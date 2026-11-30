@@ -143,15 +143,26 @@ it('uses the resharer’s own link and requires a buyer choice before a legacy r
 
  await expectOk(command(buyer,'bind_visit',{visitToken:lastVisit.visitToken}));await expectOk(command(buyer,'bind_visit',{visitToken:firstVisit.visitToken}));
  expect(await service.mine(buyer.memberId)).toMatchObject({relation:null,pendingReferrer:null,linkReferrer:{code:codeA}});
+ const sourceReader=await expectOk(app.inject({method:'POST',url:'/v1/identity/dev',payload:{externalUserId:'sharing-source-reader',displayName:'合成来源查看员',
+  consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
+ await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+  SELECT $1,k,'fixture','sharing source visibility','test','integration_fixture' FROM unnest(ARRAY['member.manage','member.profile.read']) k`,[sourceReader.memberId]);
+ const memberSharing=async(id:string)=>(await expectOk(app.inject({url:`/v1/management/users?view=sharing&q=${id}`,headers:auth(sourceReader)}))).items[0].sharing;
+ const firstChoice=await service.previewReferrer(buyer.memberId,codeA);
+ expect(await memberSharing(buyer.memberId)).toMatchObject({assignedReferrerName:null,linkSourceName:firstChoice.label});
+ const genericVisit={visitKey:'synthetic-generic-only-visit'};
+ await expectOk(app.inject({method:'POST',url:`/v1/shares/${generic.shareId}/visits`,payload:genericVisit}));
+ await expectOk(app.inject({method:'POST',url:`/v1/shares/${generic.shareId}/attributions/identity`,headers:auth(sourceReader),payload:genericVisit}));
+ expect(await memberSharing(sourceReader.memberId)).toMatchObject({assignedReferrerName:null,linkSourceName:firstChoice.label});
  const noChoiceOrder=await seedOrder(buyer);
  expect((await pool.query('SELECT 1 FROM commission_order_snapshot WHERE order_id=$1',[noChoiceOrder.id])).rowCount).toBe(0);
- const firstChoice=await service.previewReferrer(buyer.memberId,codeA);
  expect(firstChoice).toMatchObject({eligible:true,current:null});
  await expectOk(command(buyer,'change_referrer',{code:codeA,confirmed:true,expectedVersion:0}));
  expect((await service.mine(buyer.memberId)).relation).toMatchObject({code:codeA,expiresAt:null,source:'member_choice'});
  first=await seedOrder(buyer);expect((await pool.query('SELECT referrer_member_id,basis_points FROM commission_order_snapshot WHERE order_id=$1',[first.id])).rows[0]).toEqual({referrer_member_id:a.memberId,basis_points:1000});
  const preview=await service.previewReferrer(buyer.memberId,codeB);await expectOk(command(buyer,'change_referrer',{code:codeB,confirmed:true,expectedVersion:preview.current!.version}));
  await expectOk(command(buyer,'bind_visit',{visitToken:firstVisit.visitToken}));expect((await service.mine(buyer.memberId)).relation!.code).toBe(codeB);
+ expect(await memberSharing(buyer.memberId)).toMatchObject({assignedReferrerName:preview.label,linkSourceName:firstChoice.label});
  expect((await command(buyer,'change_referrer',{code:codeA,confirmed:false,expectedVersion:3})).statusCode).toBe(422);
  const own=await service.visit(shareA,'synthetic-self-visit-0003');await expectOk(command(a,'bind_visit',{visitToken:own.visitToken}));
  expect(await service.mine(a.memberId)).toMatchObject({relation:null,pendingReferrer:null,linkReferrer:null});
@@ -306,7 +317,12 @@ it('allows only the configured highest administrator to promote and open V2 with
   expect(await service.mine(lookalike.memberId)).toMatchObject({canApply:false,canShare:false});
   expect((await command(lookalike,'apply',{})).json().code).toBe('SHARING_PURCHASE_REQUIRED');
   const promotion=await expectOk(command(root,'share',{productCode:'sharing-test-product'}));
-  expect(await service.visit(promotion.shareId,'synthetic-root-before-agreement')).toMatchObject({visitToken:null});
+  const rootVisit=await service.visit(promotion.shareId,'synthetic-root-before-agreement');
+  expect(rootVisit.visitToken).toEqual(expect.any(String));
+  await expectOk(command(lookalike,'bind_visit',{visitToken:rootVisit.visitToken}));
+  const visitor=await expectOk(app.inject({url:`/v1/management/users?view=sharing&q=${lookalike.memberId}`,headers:auth(root)}));
+  expect(visitor.items[0]?.sharing).toMatchObject({assignedReferrerName:null,linkSourceName:'合成最高管理员'});
+  expect(await service.mine(lookalike.memberId)).toMatchObject({relation:null,pendingReferrer:null,linkReferrer:null});
   expect(await service.previewReferrer(lookalike.memberId,code)).toMatchObject({eligible:false});
   expect((await command(root,'payee',{})).json().code).toBe('SHARING_AGREEMENT_REQUIRED');
   expect((await command(root,'apply',{})).json().code).toBe('SHARING_AGREEMENT_REQUIRED');
@@ -405,10 +421,15 @@ it('records simple approval, binds only after valid orders, and clears expired V
   expect((await service.orders(officer.memberId,{id:legacyOrder.id})).items[0]).toMatchObject({availableCents:2640});
   expect(await service.mine(customer.memberId)).toMatchObject({relation:null,pendingReferrer:null});
   const customerDetail=()=>expectOk(app.inject({url:`/v1/management/users/${customer.memberId}/sections/sharing`,headers:auth(manager)}));
-  expect((await customerDetail()).data).toMatchObject({relation:null,pendingReferrer:null});
+  const visited=(await customerDetail()).data;
+  expect(visited).toMatchObject({relation:null,pendingReferrer:null,assignedReferrerName:null,linkSourceName:expect.any(String)});
   await expectOk(command(customer,'change_referrer',{code:codes[0],confirmed:true,expectedVersion:0}));
   expect(await service.mine(customer.memberId)).toMatchObject({relation:null,pendingReferrer:{code:codes[0],eligible:true},linkReferrer:null});
-  expect((await customerDetail()).data).toMatchObject({relation:null,pendingReferrer:{code:codes[0],label:expect.any(String),eligible:true}});
+  const confirmed=(await customerDetail()).data;
+  expect(confirmed).toMatchObject({relation:null,pendingReferrer:{code:codes[0],label:expect.any(String),eligible:true},
+   assignedReferrerName:visited.linkSourceName,linkSourceName:visited.linkSourceName});
+  const directory=await expectOk(app.inject({url:`/v1/management/users?view=sharing&q=${customer.memberId}`,headers:auth(manager)}));
+  expect(directory.items[0]?.sharing).toMatchObject({referrerName:null,assignedReferrerName:visited.linkSourceName,linkSourceName:visited.linkSourceName});
   expect((await pool.query('SELECT state FROM sharing_v2_referral_intent WHERE id=$1',[oldIntent])).rows[0]).toEqual({state:'superseded'});
   expect((await pool.query('SELECT sharing_v2_intent_id FROM commission_order_snapshot WHERE order_id=$1',[legacyOrder.id])).rows[0]).toEqual({sharing_v2_intent_id:oldIntent});
   const pendingList=await expectOk(app.inject({method:'GET',headers:auth(manager),

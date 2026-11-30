@@ -44,7 +44,8 @@ export class MemberAdministration{
    activity:{careDays:s.care?userNumber(r.care_days):null,streak:s.care?userNumber(r.streak):null,publicPosts:userNumber(r.post_count),recentAt:r.recent_at??null},
    rewards:s.rewards?{availableCoupons:userNumber(r.usable_coupons),unclaimedRewards:userNumber(r.unclaimed_rewards)}:null,
    sharing:s.sharing?{state:r.officer_state??'none',code:r.officer_code??null,version:r.officer_version??null,
-    referrerCode:r.referrer_code??null,referrerName:r.referrer_name??null,referrerSource:r.referrer_source??null,directCount:userNumber(r.direct_count)}:null};
+    referrerCode:r.referrer_code??null,referrerName:r.referrer_name??null,referrerSource:r.referrer_source??null,
+    assignedReferrerName:r.assigned_referrer_name??null,linkSourceName:r.link_source_name??null,directCount:userNumber(r.direct_count)}:null};
  }
  private canonicalOnly(){return !['test','development'].includes(this.config.env);}
  private search(query:UserQuery,scope:UserScope,args:unknown[]){
@@ -95,8 +96,8 @@ export class MemberAdministration{
    questionnaire:care?{version:care.version,completedAt:care.completed_at,erasedAt:base.erased_at??null,healthChoice:scope.care?care.health_choice:undefined,questions:base.erased_at?[]:questions}:null};
  }
  async section(actorId:string|undefined,targetInput:string,section:string,input:Record<string,unknown>={}){const target=userId(targetInput);return transaction(this.pool,async c=>{
-  const{actor,scope,caps}=await this.context(c,actorId);await this.target(c,target,scope);
-  const result=await memberAdministrationSection(this,c,actor,target,section,input,scope,caps);await this.audit(c,actor,target,'member.admin.section',{section,purpose:section==='care'||section==='profile'&&scope.care?'care_profile_and_sample_selection':undefined});return result;
+  const{actor,scope,caps}=await this.context(c,actorId),member=await this.target(c,target,scope);
+  const result=await memberAdministrationSection(this,c,actor,target,section,input,scope,caps,member.sharing);await this.audit(c,actor,target,'member.admin.section',{section,purpose:section==='care'||section==='profile'&&scope.care?'care_profile_and_sample_selection':undefined});return result;
  },'REPEATABLE READ');}
  async contact(actorId:string|undefined,targetInput:string,input:Record<string,unknown>={}){input=userInput(input,['kind','addressId','reason']);const target=userId(targetInput),reason=userReason(input.reason??'用户管理查看联系资料');return transaction(this.pool,async c=>{
   const{actor,scope}=await this.context(c,actorId);if(!scope.contact)userFail('CAPABILITY_REQUIRED','当前账号没有联系资料查看权限',403);await this.target(c,target,scope);

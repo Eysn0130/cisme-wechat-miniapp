@@ -20,6 +20,8 @@ export function userProjectionSql(s:Pick<UserScope,'points'|'orders'|'care'|'rew
  so.state AS officer_state,so.referral_code AS officer_code,so.version AS officer_version,
  relation.officer_id AS referrer_id,referrer.referral_code AS referrer_code,referring_member.display_name AS referrer_name,
  relation.source AS referrer_source,relation.version AS relation_version,
+ COALESCE(confirmed_referrer.display_name,referring_member.display_name) AS assigned_referrer_name,
+ link_owner.display_name AS link_source_name,
  COALESCE(direct.direct_count,0)::int AS direct_count,
  GREATEST(care.last_at,ord.last_at,ugc.last_at,sup.last_at) AS recent_at
  FROM member m LEFT JOIN member_card_number mc ON mc.member_id=m.id
@@ -49,6 +51,17 @@ export function userProjectionSql(s:Pick<UserScope,'points'|'orders'|'care'|'rew
    AND relation.effective_at<=$1 AND (relation.expires_at IS NULL OR relation.expires_at>$1)
  LEFT JOIN sharing_officer referrer ON referrer.member_id=relation.officer_id
  LEFT JOIN member referring_member ON referring_member.id=referrer.member_id AND referring_member.status<>'deleted'
+ LEFT JOIN sharing_v2_referral_intent confirmation ON confirmation.buyer_id=m.id AND ${yes(s.sharing)}
+   AND confirmation.state='pending' AND confirmation.source='member_choice'
+ LEFT JOIN member confirmed_referrer ON confirmed_referrer.id=confirmation.officer_id AND confirmed_referrer.status<>'deleted'
+ LEFT JOIN LATERAL(SELECT candidate.member_id FROM (
+   (SELECT l.officer_id AS member_id,v.visited_at AS visited_at,v.id FROM sharing_visit v JOIN sharing_link l ON l.share_id=v.share_id
+    WHERE v.visitor_id=m.id AND v.bound_at IS NOT NULL AND l.officer_id<>m.id ORDER BY v.visited_at,v.id LIMIT 1)
+   UNION ALL
+   SELECT a.sharer_member_id,v.first_seen_at,v.id FROM share_attribution a JOIN share_visit v ON v.id=a.share_visit_id
+    WHERE a.converted_member_id=m.id AND a.conversion_type='identity' AND v.visitor_member_id=m.id
+ ) candidate WHERE ${yes(s.sharing)} ORDER BY candidate.visited_at,candidate.id LIMIT 1) first_link ON true
+ LEFT JOIN member link_owner ON link_owner.id=first_link.member_id AND link_owner.status<>'deleted'
  LEFT JOIN LATERAL(SELECT count(*) AS direct_count FROM sharing_customer_relation r JOIN member buyer ON buyer.id=r.buyer_id
    WHERE ${yes(s.sharing)} AND r.officer_id=m.id AND buyer.status='active' AND buyer.registration_completed_at IS NOT NULL
    AND r.removed_at IS NULL AND r.effective_at<=$1 AND (r.expires_at IS NULL OR r.expires_at>$1))direct ON true

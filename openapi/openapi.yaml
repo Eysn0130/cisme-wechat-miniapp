@@ -4197,7 +4197,11 @@ components:
         commerce: {type: [object, 'null']}
         activity: {type: object}
         rewards: {type: [object, 'null']}
-        sharing: {type: [object, 'null']}
+        sharing:
+          type: [object, 'null']
+          properties:
+            assignedReferrerName: {type: [string, 'null'], description: Current name for administrative display of a member-confirmed referrer or an effective relation}
+            linkSourceName: {type: [string, 'null'], description: Current name of the owner of the earliest recognized share source without inferring a referrer or commission}
     UserAdministrationContact:
       type: object
       required: [expiresInSeconds]

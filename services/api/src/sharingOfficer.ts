@@ -243,14 +243,15 @@ export class SharingOfficerService {
   if(!/^[0-9a-f]{32}$/.test(shareId))fail('SHARING_LINK_NOT_FOUND','分享链接不可用',404);
   const visitKey=text(visitKeyInput,'访问凭据',16,160);
   return transaction(this.pool,async client=>{
-   const link=(await client.query(`SELECT l.product_code,o.state,p.publication_status,p.qualification_status,m.status AS member_status
+   const link=(await client.query(`SELECT l.officer_id,l.product_code,o.state,p.publication_status,p.qualification_status,m.status AS member_status
     FROM sharing_link l JOIN sharing_officer o ON o.member_id=l.officer_id JOIN member m ON m.id=o.member_id
     LEFT JOIN catalog_product p ON p.code=l.product_code WHERE l.share_id=$1`,[shareId])).rows[0];
    if(!link||link.product_code&&(link.publication_status!=='published'||link.qualification_status!=='eligible'))
     fail('SHARING_LINK_NOT_FOUND','分享内容当前不可查看',404);
    const productCode: string | null = link.product_code || null;
    const policy=(await client.query(currentSharingPolicySql)).rows[0];
-   if(link.state!=='active'||link.member_status!=='active'||!policy?.enabled)return {productCode,visitToken:null};
+   if(link.member_status!=='active'||!policy?.enabled||!await canPromoteSharingOfficer(client,this.config,link.officer_id,link.state))
+    return {productCode,visitToken:null};
    const token=randomBytes(32).toString('base64url');
    const visit=(await client.query(`INSERT INTO sharing_visit(share_id,visit_key,token_hash,token_ciphertext)
     VALUES($1,$2,$3,$4) ON CONFLICT(share_id,visit_key) DO UPDATE SET visit_key=EXCLUDED.visit_key RETURNING token_ciphertext`,

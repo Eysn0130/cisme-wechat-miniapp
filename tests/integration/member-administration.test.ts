@@ -53,7 +53,7 @@ it('presents and counts only effective, unexpired member relations',async()=>{
  const listRow=async()=>(await service.list(reader.memberId,{view:'sharing'})).items.find(r=>r.id===member.memberId)!;
  const relation=async()=>(await service.section(reader.memberId,member.memberId,'sharing') as any).data.relation;
  await pool.query("INSERT INTO sharing_customer_relation(buyer_id,officer_id,source,effective_at,expires_at,policy_id) VALUES($1,$2,'first_touch',now()-interval '2 day',now()-interval '1 day',$3)",[member.memberId,reader.memberId,policy]);
- expect((await listRow()).sharing).toMatchObject({referrerCode:null,referrerName:null});
+ expect((await listRow()).sharing).toMatchObject({referrerCode:null,referrerName:null,assignedReferrerName:null,linkSourceName:null});
  expect(await relation()).toBeNull();
  await pool.query('UPDATE sharing_customer_relation SET expires_at=NULL WHERE buyer_id=$1',[member.memberId]);
  expect((await listRow()).sharing).toMatchObject({referrerCode:code,referrerName:'reader'});
@@ -61,7 +61,7 @@ it('presents and counts only effective, unexpired member relations',async()=>{
  expect(original).toMatchObject({referral_code:code,referrer_name:'reader'});
  const renamed=await app.inject({method:'PUT',url:'/v1/me/profile',headers:auth(reader),payload:{displayName:'推荐人新昵称'}});
  expect(renamed.statusCode,renamed.body).toBe(200);
- expect((await listRow()).sharing).toMatchObject({referrerCode:code,referrerName:'推荐人新昵称'});
+ expect((await listRow()).sharing).toMatchObject({referrerCode:code,referrerName:'推荐人新昵称',assignedReferrerName:'推荐人新昵称'});
  expect(await relation()).toEqual({...original,referrer_name:'推荐人新昵称'});
  expect((await service.overview(reader.memberId,reader.memberId)).member.sharing?.directCount).toBe(1);
  await pool.query("UPDATE sharing_customer_relation SET effective_at=now()+interval '1 day' WHERE buyer_id=$1",[member.memberId]);
