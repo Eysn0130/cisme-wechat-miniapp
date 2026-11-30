@@ -8,6 +8,7 @@ import { RequestCoordinator } from "./request-coordinator";
 import { sendJsonRequest, type TransportHandle } from "./http";
 import { guestCommunityRouteAllowed } from "./route-access";
 import { clearSupportDraftHandoffs } from "./support-draft-handoff";
+import { releaseShareVisitSession } from "./share-visit-store";
 const app = { get globalData() { return getApp<IAppOption>().globalData; } };
 const authReturnKey = "cisme.authReturnUrl";
 const tabRoutes = new Set(["/pages/home/index", "/pages/shop/index", "/pages/community/index", "/pages/profile/index"]);
@@ -38,8 +39,10 @@ function normalizedAuthPath(url: string): string {
   return url.split("?")[0] ?? url;
 }
 
-export function setSessionToken(token: string): void {
-  if(app.globalData.sessionToken&&app.globalData.sessionToken!==token)wx.removeStorageSync("cisme.officer-visits.v1");
+export function setSessionToken(token: string, allowAnonymousShareRecovery = false): void {
+  if (app.globalData.sessionToken && app.globalData.sessionToken !== token) {
+    releaseShareVisitSession(allowAnonymousShareRecovery);
+  }
   rejectedSession = null;
   for (const release of privateDownloads) release();
   invalidateCommerceRecoveryContext();
@@ -332,7 +335,7 @@ function performRequest<T>(options: RequestOptions): { promise: Promise<T>; abor
           const accountUnavailable=problem?.code === "AUTH_REVOKED";
           const ownMemberMissing=response.statusCode===404&&path==="/v1/me"&&problem?.code === "MEMBER_NOT_FOUND";
           if ((response.statusCode === 401 || ownMemberMissing) && token && app.globalData.sessionToken === token) {
-            setSessionToken("");
+            setSessionToken("", problem?.code === "AUTH_EXPIRED");
             if(!accountUnavailable)rejectedSession={token,environment};
             if (!accountUnavailable && authMode === "required" && currentRouteUrl() === origin) beginAuthentication(origin);
           }else if(response.statusCode===401&&token&&app.globalData.privacyRightsToken===token){

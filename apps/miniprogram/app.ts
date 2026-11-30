@@ -3,7 +3,8 @@ import { pruneUgcBackups } from "./services/ugc-local-backup";
 import { miniProgramApiOrigins, miniProgramCloudFunctions, remoteDebugApiOrigin, type RemoteDebugQuery } from "./release-config";
 import { chromeStyle, readChromeMetrics } from "./services/layout";
 import { acceptWechatReceiptReferrer } from "./services/wechat-receipt-return";
-import {flushOfficerVisits} from './services/officer-attribution';
+import { attributePendingShare } from './services/share';
+import { identifyShareVisitor } from './services/share-visit-store';
 import { request } from "./services/api";
 import { confirmMemberEntry, memberEntryReady } from "./services/member-entry";
 import { hasCompleteLoginProfile, type SetupProfile } from "./services/member-setup";
@@ -57,13 +58,15 @@ App({
     acceptWechatReceiptReferrer(options?.referrerInfo);
     const token = this.globalData.sessionToken;
     if (!token) return;
-    void flushOfficerVisits().catch(() => {});
+    void attributePendingShare().catch(() => {});
     // The public entry replaces Account as the first route. Restore an existing
     // member quietly; an absent, expired or incomplete session stays browsable.
     void Promise.resolve().then(async () => {
       if (token !== this.globalData.sessionToken || memberEntryReady()) return;
       const member = await request<SetupProfile>({ path: "/v1/me", authMode: "optional" });
-      if (member?.id && hasCompleteLoginProfile(member)) confirmMemberEntry(token);
+      if (token !== this.globalData.sessionToken || !member?.id) return;
+      identifyShareVisitor(token, member.id);
+      if (hasCompleteLoginProfile(member) && confirmMemberEntry(token)) void attributePendingShare().catch(() => {});
     }).catch(() => {});
   }
 });

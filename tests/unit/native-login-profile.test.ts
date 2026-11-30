@@ -16,7 +16,7 @@ beforeEach(async()=>{
  wxMock={getAccountInfoSync:()=>({miniProgram:{envVersion:'trial'}}),getDeviceInfo:()=>({platform:'ios'}),getStorageSync:()=>'',setStorageSync:vi.fn(),switchTab:vi.fn(),login:vi.fn(async()=>({code:'identity-code'})),enableAlertBeforeUnload:vi.fn(),disableAlertBeforeUnload:vi.fn(),pageScrollTo:vi.fn(),showToast:vi.fn()};
  Object.assign(globalThis,{wx:wxMock,getApp:()=>({globalData:{get sessionToken(){return m.token;}}}),getCurrentPages:()=>[{route:'pages/account/index'}],Page:(d:any)=>{page={...d,data:{...d.data},setData(p:any,cb?:()=>void){Object.assign(this.data,p);cb?.();}};}});
  m.request.mockImplementation(async(o:any)=>{
-  if(o.path==='/v1/identity/wechat')return{sessionToken:'current-session',onboardingRequired:true,phoneBindingEnabled:true};
+  if(o.path==='/v1/identity/wechat')return{sessionToken:'current-session',memberId:owner,onboardingRequired:true,phoneBindingEnabled:true};
   if(o.path==='/v1/me/profile'&&o.method==='PUT'){expect(m.token).toBe('current-session');expect(o.data.expectedVersion).toBe(profile.profile_revision);profile={...profile,display_name:o.data.displayName,profile_revision:profile.profile_revision+1,completed_at:'2026-11-13T00:00:00Z',...(o.data.avatarDataUrl?{avatar_data_url:'canonical',avatar_revision:'a'.repeat(64)}:{})};return{...profile};}
   if(o.path==='/v1/me/profile')return{...profile};
   if(o.path==='/v1/me/phone'){if(o.method==='POST'){expect(m.token).toBe('current-session');phone={bound:true,enabled:true,masked:'***0001'};}return{...phone};}
@@ -99,6 +99,19 @@ it.each(['continueLogin','login'])('does not let the retained-session %s shortcu
 it('leaves an unfinished login as public browsing while retaining the canonical server member',async()=>{
  phone.bound=true;await page.loginTap();expect(page.data.loginStage).toBe('avatar');await page.browseCommunity();
  expect(m.token).toBe('');expect(page.loginFlowToken).toBe('');expect(writes()).toEqual([]);expect(wxMock.setStorageSync).toHaveBeenCalledWith('cisme.guestBrowsing',true);expect(wxMock.switchTab).toHaveBeenCalledWith(expect.objectContaining({url:'/pages/community/index'}));
+});
+it('stamps existing share proofs with the authenticated owner before profile confirmation', async () => {
+ const state = new Map<string, unknown>();
+ const { officerVisitStorage } = await import('../../apps/miniprogram/services/share-visit-store');
+ const visit = { origin:'[null,null]', shareId:'a'.repeat(32), visitKey:'anonymous-share-visit', token:'A'.repeat(43) };
+ state.set(officerVisitStorage, [visit]);
+ wxMock.getStorageSync = (key: string) => state.get(key);
+ wxMock.setStorageSync = (key: string, value: unknown) => state.set(key, value);
+ await page.loginTap();
+ expect(page.data.loginStage).toBe('avatar');
+ expect(state.get(officerVisitStorage)).toEqual([expect.objectContaining({...visit, memberId:owner})]);
+ expect(m.share).not.toHaveBeenCalled();
+ expect(writes()).toEqual([]);
 });
 it('takes the final native form value even if quick-fill has not emitted an input event',async()=>{
  phone.bound=true;profile.avatar_data_url='saved';await page.loginTap();expect(page.data.loginName).toBe('');
