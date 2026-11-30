@@ -48,11 +48,26 @@ export class MemberAdministration{
     assignedReferrerName:r.assigned_referrer_name??null,linkSourceName:r.link_source_name??null,directCount:userNumber(r.direct_count)}:null};
  }
  private canonicalOnly(){return !['test','development'].includes(this.config.env);}
- private search(query:UserQuery,scope:UserScope,args:unknown[]){
+ private async shareFilterMember(c:DbClient, value:string){
+  const number=/^(?:No\.?\s*)?0*(\d{1,10})$/i.exec(value);
+  const match=number?'n.number=$1::bigint':/^CM[0-9A-F]{10}$/i.test(value)?'n.user_code=upper($1)':'lower(m.display_name)=lower($1)';
+  const rows=(await c.query<{id:string}>(`SELECT m.id FROM member m JOIN member_card_number n ON n.member_id=m.id
+    WHERE m.status<>'deleted' AND m.registration_completed_at IS NOT NULL AND ${match}
+    ${this.canonicalOnly()?"AND EXISTS(SELECT 1 FROM wechat_identity w WHERE w.member_id=m.id AND w.provider='wechat_miniprogram' AND w.app_id='wx4eac2d4fb11d299b')":''}
+    LIMIT 2`,[number?.[1]??value])).rows;
+  if(rows.length>1)userFail('USER_SHARING_FILTER_AMBIGUOUS','有同名会员，请用会员编号筛选');
+  return rows[0]?.id;
+ }
+ private async search(c:DbClient,query:UserQuery,scope:UserScope,args:unknown[]){
   const p=(v:unknown)=>{args.push(v);return '$'+args.length;};const conds=[] as string[];
   if(query.account!=='all')conds.push(`u.account_status=${p(query.account)}`);
   if(query.onboarding!=='all')conds.push(query.onboarding==='complete'?`u.onboarding_completed_at IS NOT NULL AND u.care_erased_at IS NULL`:`(u.onboarding_completed_at IS NULL OR u.care_erased_at IS NOT NULL)`);
   if(query.officer!=='all')conds.push(query.officer==='none'?'u.officer_state IS NULL':`u.officer_state=${p(query.officer)}`);
+  for(const [value,column] of [[query.referrer,'assigned_referrer_id'],[query.linkSource,'link_source_id']] as const){
+   if(!value)continue;
+   const id=await this.shareFilterMember(c,value);
+   conds.push(id?`u.${column}=${p(id)}::uuid`:'false');
+  }
   if(query.q){const phone=userPhoneHash(query.q,this.config,scope),number=/^(?:No\.?\s*)?0*(\d{1,10})$/i.exec(query.q);
    if(phone)conds.push(`EXISTS(SELECT 1 FROM member_contact x WHERE x.member_id=u.id AND x.phone_hmac=${p(phone)})`);
    else if(number)conds.push(`u.card_number::bigint=${p(number[1])}::bigint`);
@@ -65,11 +80,12 @@ export class MemberAdministration{
  async list(actorId:string|undefined,input:Record<string,unknown>={}){
   const query=userQuery(input);return transaction(this.pool,async c=>{
    const {actor,scope}=await this.context(c,actorId);userQueryAccess(query,scope);
-   const now=new Date(),args:unknown[]=[now],where=this.search(query,scope,args),base=userProjectionSql(scope,this.canonicalOnly(),this.config.env),key=userCursorScope(actor,query,scope),cursor=userCursor(query.cursor,key,query.sort),sort=this.sort(query),order=query.direction==='asc'?'ASC':'DESC';
+   const now=new Date(),args:unknown[]=[now],where=await this.search(c,query,scope,args),base=userProjectionSql(scope,this.canonicalOnly(),this.config.env),key=userCursorScope(actor,query,scope),cursor=userCursor(query.cursor,key,query.sort),sort=this.sort(query),order=query.direction==='asc'?'ASC':'DESC';
    const totalArgs=[...args],boundary=cursor?`AND (${sort},u.id)${order==='ASC'?'>':'<'}($${args.push(cursor.value)}::${['registered','recent'].includes(query.sort)?'timestamptz':'bigint'},$${args.push(cursor.id)}::uuid)`:'';
    args.push(query.limit+1);
    const rows=(await c.query(`WITH u AS(${base}) SELECT u.*,(${sort})::text AS sort_value FROM u WHERE ${where} ${boundary} ORDER BY ${sort} ${order},u.id ${order} LIMIT $${args.length}`,args)).rows;
-   const count=(await c.query(`WITH u AS(${userCountSql(scope,this.canonicalOnly())}) SELECT count(*)::int AS count FROM u WHERE ${where}`,totalArgs)).rows[0].count;
+   const countBase=query.referrer||query.linkSource?base:userCountSql(scope,this.canonicalOnly());
+   const count=(await c.query(`WITH u AS(${countBase}) SELECT count(*)::int AS count FROM u WHERE ${where}`,totalArgs)).rows[0].count;
    const page=rows.slice(0,query.limit),last=page.at(-1);await this.audit(c,actor,null,'member.admin.list',{view:query.view,resultCount:page.length,searchUsed:Boolean(query.q),phoneSearch:Boolean(userPhoneHash(query.q,this.config,scope))});
    return {scope,query:{...query,cursor:undefined,q:query.q},items:page.map(r=>this.row(r,scope)),total:count,nextCursor:rows.length>query.limit&&last?userNext(key,last.sort_value,last.id):null,asOf:now};
   },'REPEATABLE READ');
@@ -112,11 +128,12 @@ export class MemberAdministration{
   input=userInput(input,['query','ids']);const query=userQuery((input.query===undefined?{}:input.query) as Record<string,unknown>);let ids:string[]|null=null;
   if(input.ids!==undefined){if(!Array.isArray(input.ids)||!input.ids.length||input.ids.length>500)userFail('USER_EXPORT_SELECTION_INVALID','请核对所选用户');ids=[...new Set(input.ids.map(userId))];}
   return transaction(this.pool,async c=>{const{actor,scope}=await this.context(c,actorId);if(!scope.export)userFail('CAPABILITY_REQUIRED','当前账号没有用户导出权限',403);userQueryAccess(query,scope);
-   const args:unknown[]=[new Date()],where=this.search(query,scope,args),selection=ids?`AND u.id=ANY($${args.push(ids)}::uuid[])`:'';
-   const rows=(await c.query(`WITH u AS(${userProjectionSql(scope,this.canonicalOnly(),this.config.env)})SELECT * FROM u WHERE ${where} ${selection} ORDER BY ${this.sort(query)} ${query.direction==='asc'?'ASC':'DESC'},u.id LIMIT 10001`,args)).rows;
+   const args:unknown[]=[new Date()],where=await this.search(c,query,scope,args),selection=ids?`AND u.id=ANY($${args.push(ids)}::uuid[])`:'';
+   const order=query.direction==='asc'?'ASC':'DESC';
+   const rows=(await c.query(`WITH u AS(${userProjectionSql(scope,this.canonicalOnly(),this.config.env)})SELECT * FROM u WHERE ${where} ${selection} ORDER BY ${this.sort(query)} ${order},u.id ${order} LIMIT 10001`,args)).rows;
    if(rows.length>10000)userFail('USER_EXPORT_TOO_LARGE','结果较多，请缩小筛选后导出；没有导出部分结果');if(ids&&rows.length!==ids.length)userFail('USER_EXPORT_SELECTION_CHANGED','所选用户已变化，请刷新后重新选择',409);
-   const heads=['会员编号','用户编号','昵称','账号状态','建档状态','注册时间',...(scope.orders?['已付订单','实付金额','退款金额']:[]),...(scope.points?['可用积分','冻结积分','订单预占']:[]),...(scope.care?['护理天数','当前连续天数']:[]),...(scope.rewards?['可用正装券','待领取活动奖励']:[]),...(scope.sharing?['分享官状态','分享官用户编号']:[])];
-   const data=rows.map(r=>{const m=this.row(r,scope);return [m.cardNumber??'',m.userCode,m.displayName,m.accountStatus,m.onboarding,new Date(m.createdAt).toISOString(),...(m.commerce?[m.commerce.paidOrderCount,(m.commerce.paidCents/100).toFixed(2),(m.commerce.refundedCents/100).toFixed(2)]:[]),...(m.points?[m.points.available,m.points.frozen,m.points.reserved]:[]),...(scope.care?[m.activity.careDays,m.activity.streak]:[]),...(m.rewards?[m.rewards.availableCoupons,m.rewards.unclaimedRewards]:[]),...(m.sharing?[m.sharing.state,m.sharing.code??'']:[])];});
+   const heads=['会员编号','用户编号','昵称','账号状态','建档状态','注册时间',...(scope.orders?['已付订单','实付金额','退款金额']:[]),...(scope.points?['可用积分','冻结积分','订单预占']:[]),...(scope.care?['护理天数','当前连续天数']:[]),...(scope.rewards?['可用正装券','待领取活动奖励']:[]),...(scope.sharing?['分享官状态','分享官用户编号','推荐人','本人确认推荐人','首次链接来源','有效归属分享官']:[])];
+   const data=rows.map(r=>{const m=this.row(r,scope);return [m.cardNumber??'',m.userCode,m.displayName,m.accountStatus,m.onboarding,new Date(m.createdAt).toISOString(),...(m.commerce?[m.commerce.paidOrderCount,(m.commerce.paidCents/100).toFixed(2),(m.commerce.refundedCents/100).toFixed(2)]:[]),...(m.points?[m.points.available,m.points.frozen,m.points.reserved]:[]),...(scope.care?[m.activity.careDays,m.activity.streak]:[]),...(m.rewards?[m.rewards.availableCoupons,m.rewards.unclaimedRewards]:[]),...(m.sharing?[m.sharing.state,m.sharing.code??'',m.sharing.assignedReferrerName??'',r.confirmed_referrer_name??'',m.sharing.linkSourceName??'',m.sharing.referrerName??'']:[])];});
    const csv='\uFEFF'+[heads,...data].map(row=>row.map(csvCell).join(',')).join('\r\n');if(Buffer.byteLength(csv)>4*1024*1024)userFail('USER_EXPORT_TOO_LARGE','导出文件较大，请缩小筛选；没有导出部分结果');
    await this.audit(c,actor,null,'member.admin.export',{count:rows.length,selection:Boolean(ids),view:query.view,sha256:createHash('sha256').update(csv).digest('hex'),fields:heads});return {csv,count:rows.length,asOf:args[0]};
   },'REPEATABLE READ');

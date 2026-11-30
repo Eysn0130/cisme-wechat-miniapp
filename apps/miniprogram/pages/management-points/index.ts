@@ -3,7 +3,7 @@ import {request,requireMemberAccess,retainMemberSnapshot} from '../../services/a
 import {authorityProjection,hasCapability,type AuthorityProjection} from '../../services/authority';
 import {currentChromeStyle} from '../../services/layout';
 import {commerceContextRevision} from '../../services/commerce-command-store';
-import {clientOperationKey} from '../../services/orders';
+import {clientOperationKey,matchShipmentCarrier,scanShipmentNumber,type ShipmentCarrier} from '../../services/orders';
 import {redemptionLabels,type PointsRedemption} from '../../services/points';
 import {beijingCivilInstant} from '../../services/business-time';
 type Row=PointsRedemption&{address:Record<string,string>};
@@ -16,7 +16,7 @@ Page({
  token:'',context:0,visible:false,epoch:0,target:{memberId:'',redemptionId:''},openedTarget:false,pendingCommand:null as PendingCommand|null,
  data:{suggestionRows:[] as Array<{id:string;memberId:string;name:string;userCode:string;body:string;version:number}>,suggestionError:'',offerSelected:null as any,offerMode:'redeem',offerPoints:'',offerEnabled:true,offerLimit:'0',discountEnabled:true,promoChoice:'daily',promoStarts:'',promoEnds:'',targetMemberId:'',chromeStyle:currentChromeStyle(),authority:null as AuthorityProjection|null,loading:true,busy:false,commandPending:false,error:'',notice:'',canFulfill:false,canPolicy:false,canFeature:false,canProduct:false,
   offers:[] as Array<{skuId:string;skuVersion:number;points:number;redeemable:boolean;memberLimit:number;discountEnabled:boolean;promotionStartsAt:string|null;promotionEndsAt:string|null;productId:string;productVersion:number;name:string;label:string;shoppingPointsMultiplier:number;publicationStatus:string;publicationLabel:string}>,reconciliation:[] as Array<{member_id:string;checked_at:string}>,policies:[] as any[],items:[] as Row[],nextCursor:null as string|null,state:'placed',states:[{id:'placed',label:'待发货'},{id:'return_requested',label:'退货待核对'},{id:'all',label:'全部兑换'}],
-  selected:null as Row|null,carrier:'',tracking:'',reason:'',postId:'',featureReason:'',policyVersion:'',startsAt:'',ruleFields:[] as Array<{id:string;label:string;value:string}>,policyOpen:false,expandedPolicy:''},
+  selected:null as Row|null,carrier:'',carrierCode:'',carrierChoices:[] as ShipmentCarrier[],tracking:'',reason:'',postId:'',featureReason:'',policyVersion:'',startsAt:'',ruleFields:[] as Array<{id:string;label:string;value:string}>,policyOpen:false,expandedPolicy:''},
  onLoad(q:Record<string,string|undefined>={}){this.target={memberId:q.memberId||'',redemptionId:q.redemptionId||''};this.setData({targetMemberId:this.target.memberId});if(q.redemptionId)this.setData({state:'all'});},
  onShow(){this.visible=true;this.epoch++;this.token=getApp<IAppOption>().globalData.sessionToken;this.context=commerceContextRevision();if(this.pendingCommand&&(this.pendingCommand.token!==this.token||this.pendingCommand.context!==this.context))this.pendingCommand=null;this.setData({busy:false,policyOpen:false,commandPending:!!this.pendingCommand});if(!retainMemberSnapshot(this))this.setData({authority:null,items:[],policies:[],selected:null,offers:[],reconciliation:[],postId:'',featureReason:'',policyVersion:'',startsAt:'',reason:'',tracking:'',carrier:''});if(!requireMemberAccess())return;void this.load();},
  onHide(){this.visible=false;this.epoch++;this.setData({suggestionRows:[],offerSelected:null,suggestionError:'',authority:null,selected:null,reason:'',carrier:'',tracking:'',items:[],canFulfill:false,canPolicy:false,canFeature:false,canProduct:false});},onUnload(){this.onHide();this.pendingCommand=null;},onResize(){this.setData({chromeStyle:currentChromeStyle()});},
@@ -29,18 +29,44 @@ Page({
   if(canFeature)void this.loadSuggestionReview(epoch);if(canFulfill)await this.readRedemptions(false,epoch);
  }catch(e){if(this.current(epoch))this.setData({loading:false,authority:null,error:(e as {title?:string}).title||'积分管理暂时无法加载，请重试。'});}},
  async readRedemptions(more=false,epoch=0){epoch=epoch||this.epoch;if(!this.data.canFulfill||more&&!this.data.nextCursor)return;this.setData({loading:true,error:''});try{const next=await request<{items:Row[];nextCursor:string|null}>({path:`/v1/management/points/redemptions?state=${this.data.state}${more?'&cursor='+encodeURIComponent(this.data.nextCursor!):''}${this.target.memberId?'&memberId='+encodeURIComponent(this.target.memberId):''}${this.target.redemptionId?'&redemptionId='+encodeURIComponent(this.target.redemptionId):''}`});if(!this.current(epoch))return;
-  const previous=more?this.data.items:[],ids=new Set(previous.map(r=>r.id));this.setData({items:previous.concat(next.items.filter(r=>!ids.has(r.id)).map(r=>({...r,stateLabel:redemptionLabels[r.state]??'待核对'}))),nextCursor:next.nextCursor});if(!this.openedTarget&&this.target.redemptionId){this.openedTarget=true;const row=this.data.items.find(r=>r.id===this.target.redemptionId);if(row)this.setData({selected:row});else this.setData({error:'兑换记录不存在或不属于该用户'});}
+  const previous=more?this.data.items:[],ids=new Set(previous.map(r=>r.id));this.setData({items:previous.concat(next.items.filter(r=>!ids.has(r.id)).map(r=>({...r,stateLabel:redemptionLabels[r.state]??'待核对'}))),nextCursor:next.nextCursor});if(!this.openedTarget&&this.target.redemptionId){this.openedTarget=true;const row=this.data.items.find(r=>r.id===this.target.redemptionId);if(row)this.setData({selected:row,carrier:'',carrierCode:'',carrierChoices:[],tracking:''});else this.setData({error:'兑换记录不存在或不属于该用户'});}
  }catch{if(this.current(epoch))this.setData({error:'兑换列表暂时无法加载，请重试。'});}finally{if(this.current(epoch))this.setData({loading:false});}},
  selectState(e:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.loading||this.data.commandPending)return;const state=String(e.currentTarget.dataset.id);if(!this.data.states.some(s=>s.id===state))return;this.setData({state,items:[],nextCursor:null});void this.readRedemptions();},more(){void this.readRedemptions(true);},
- choose(e:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.commandPending)return;const selected=this.data.items.find(r=>r.id===e.currentTarget.dataset.id);if(selected)this.setData({selected,carrier:'',tracking:'',reason:'',error:''});},
- input(e:WechatMiniprogram.Input){const key=String(e.currentTarget.dataset.field);if(this.data.busy||this.data.commandPending||!['carrier','tracking','reason','postId','featureReason','policyVersion','startsAt'].includes(key))return;this.setData({[key]:e.detail.value});},
+ choose(e:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.commandPending)return;const selected=this.data.items.find(r=>r.id===e.currentTarget.dataset.id);if(selected)this.setData({selected,carrier:'',carrierCode:'',carrierChoices:[],tracking:'',reason:'',error:''});},
+ input(e:WechatMiniprogram.Input){const key=String(e.currentTarget.dataset.field);if(this.data.busy||this.data.commandPending||!['carrier','tracking','reason','postId','featureReason','policyVersion','startsAt'].includes(key))return;this.setData({[key]:e.detail.value,...(key==='carrier'?{carrierCode:''}:key==='tracking'?{carrierChoices:[],...(this.data.carrierCode?{carrier:'',carrierCode:''}:{})}:{})});},
+ async detectCarrier(){
+  const selected=this.data.selected,epoch=this.epoch,tracking=this.data.tracking.normalize('NFKC').trim();
+  if(selected?.state!=='placed'||!this.data.canFulfill||this.data.busy||this.data.commandPending||!/^[A-Za-z0-9-]{6,64}$/.test(tracking))return;
+  try{
+   const {candidates}=await matchShipmentCarrier(tracking);
+   if(this.current(epoch)&&this.data.selected?.id===selected.id&&this.data.tracking.normalize('NFKC').trim()===tracking&&!this.data.busy&&!this.data.commandPending)
+    this.setData({carrierChoices:candidates});
+  }catch{/* The manual carrier field remains available. */}
+ },
+ selectCarrier(e:WechatMiniprogram.TouchEvent){
+  if(this.data.busy||this.data.commandPending)return;
+  const carrier=this.data.carrierChoices.find(c=>c.id===e.currentTarget.dataset.id);
+  if(carrier)this.setData({carrier:carrier.name,carrierCode:carrier.id,carrierChoices:[]});
+ },
+ async scanTracking(){
+  const selected=this.data.selected,epoch=this.epoch;
+  if(selected?.state!=='placed'||!this.data.canFulfill||this.data.busy||this.data.commandPending)return;
+  try{
+   const tracking=await scanShipmentNumber(80);
+   if(tracking&&this.current(epoch)&&this.data.selected?.id===selected.id){
+    this.setData({tracking,carrierChoices:[],...(this.data.carrierCode?{carrier:'',carrierCode:''}:{})});
+    void this.detectCarrier();
+   }
+  }catch(error){if(this.current(epoch)&&this.data.selected?.id===selected.id)this.setData({error:(error as {title?:string}).title??'扫码未完成，请输入运单号。'});}
+ },
  close(){if(!this.data.busy)this.setData({selected:null,policyOpen:false,offerSelected:null});},
  async fulfill(){const selected=this.data.selected;if(!selected||this.data.busy||this.data.commandPending||!this.data.canFulfill||!['placed','return_requested'].includes(selected.state))return;
   if(this.data.reason.trim().length<4||this.data.reason.trim().length>500){this.setData({error:'请填写4–500字的处理依据。'});return;}
-  if(selected.state==='placed'&&(!this.data.carrier.trim()||this.data.carrier.trim().length>50||!/^[A-Za-z0-9-]{6,80}$/.test(this.data.tracking.trim()))){this.setData({error:'请填写承运商和6–80位真实运单号。'});return;}
+  const carrierName=this.data.carrier.normalize('NFKC').trim(),trackingNumber=this.data.tracking.normalize('NFKC').trim(),carrierCode=this.data.carrierCode;
+  if(selected.state==='placed'&&(!carrierName||carrierName.length>50||!/^[A-Za-z0-9-]{6,80}$/.test(trackingNumber))){this.setData({error:'请填写承运商和6–80位真实运单号。'});return;}
   const action=selected.state==='placed'?'ship':'return_received',epoch=this.epoch;
   const answer=await wx.showModal({title:action==='ship'?'确认已交付承运商？':'确认已收到并核对退货？',content:action==='ship'?'按填写的真实运单保存发货事实。':'退回该笔原积分；退回商品不会自动恢复为可售库存。',confirmText:'确认保存'});if(!answer.confirm||!this.current(epoch))return;
-  await this.command(`/v1/management/points/redemptions/${selected.id}/${action}`,{expectedVersion:selected.version,reason:this.data.reason,...(action==='ship'?{carrierName:this.data.carrier,trackingNumber:this.data.tracking}:{})});},
+  await this.command(`/v1/management/points/redemptions/${selected.id}/${action}`,{expectedVersion:selected.version,reason:this.data.reason,...(action==='ship'?{carrierName,trackingNumber,...(carrierCode?{carrierCode}:{})}:{})});},
  openOffer(e:WechatMiniprogram.TouchEvent){if(!this.data.canProduct||this.data.busy||this.data.commandPending)return;const offer=this.data.offers.find(r=>r.skuId===e.currentTarget.dataset.id);if(!offer)return;const local=(date:string|null)=>date?new Date(Date.parse(date)+8*3600000).toISOString().slice(0,16).replace('T',' '):'';
   this.setData({offerSelected:offer,offerMode:e.currentTarget.dataset.mode==='shopping'?'shopping':'redeem',offerPoints:String(offer.points),offerEnabled:offer.redeemable,offerLimit:String(offer.memberLimit),discountEnabled:offer.discountEnabled,promoChoice:offer.shoppingPointsMultiplier===3?'presale':'daily',promoStarts:local(offer.promotionStartsAt),promoEnds:local(offer.promotionEndsAt),error:''});},
  offerInput(e:WechatMiniprogram.Input){const field=String(e.currentTarget.dataset.field);if(this.data.busy||this.data.commandPending||!['offerPoints','offerLimit','promoStarts','promoEnds'].includes(field))return;this.setData({[field]:e.detail.value});},

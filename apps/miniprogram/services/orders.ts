@@ -20,6 +20,7 @@ export interface OrderShipment {
   holdReason?:"aftersale"|"refund";
   shippedAt?:string; deliveredAt?:string|null; receiptConfirmedAt?:string|null; autoReceiptAt?:string|null; wechatSyncState?:string;
   logisticsMessageState?:'queued'|'retry'|'dispatching'|'registered'|'unknown'|'review'|'cancelled'|null;
+  logisticsMessageOriginal?:boolean;
   wechatReceipt?: (WechatReceiptState&{observedLabel?:string;displayLabel?:string})|null;
 }
 export interface WechatReceiptState {source:'wechat_get_order';status:'unverified'|'awaiting_shipping'|'shipped'|'confirmed'|'completed'|'refunded'|'settlement_pending'|'unknown';
@@ -33,6 +34,16 @@ export function myShipment(id:string,page:object):Promise<OrderShipment>{
 }
 export interface ShipmentCarrier {id:string;name:string}
 export function shipmentCarriers(page:object){return pageRead<{carriers:ShipmentCarrier[]}>(page,{path:"/v1/management/shipments/carriers"});}
+export function matchShipmentCarrier(trackingNumber:string){
+  return request<{available:boolean;ambiguous:boolean;candidates:ShipmentCarrier[]}>({path:'/v1/management/shipments/carrier-match',method:'POST',data:{trackingNumber}});
+}
+export function scanShipmentNumber(limit=64){
+  return new Promise<string>((resolve,reject)=>wx.scanCode({onlyFromCamera:true,scanType:['barCode','qrCode'],success:result=>{
+    const value=result.result.normalize('NFKC').trim();
+    if(value.length>limit||!/^[A-Za-z0-9-]{6,80}$/.test(value))reject({title:'请扫描快递面单上的运单号'});
+    else resolve(value);
+  },fail:error=>error.errMsg.includes('cancel')?resolve(''):reject(error)}));
+}
 export interface OrderTracking {orderId:string;shipmentId:string;source:"wechat_logistics";observedAt:string;
   events:Array<{time:string;code:number;state:string;message:string}>}
 export function myTracking(id:string,page:object):Promise<OrderTracking>{
@@ -147,6 +158,7 @@ export function dispatchShipment(id:string,input:ShipmentDispatchInput,idempoten
   return request({path:`/v1/management/commerce/orders/${encodeURIComponent(id)}/shipment`,method:"POST",data:input,idempotencyKey,cacheTags:["orders","authority"]});
 }
 
-export function reconcileShipment(id:string,evidenceReference:string,idempotencyKey:string){
-  return request<{state:string;queryOutcome:string;queryOnly:true}>({path:`/v1/management/commerce/orders/${encodeURIComponent(id)}/shipment/reconcile`,method:"POST",data:{evidenceReference},idempotencyKey,cacheTags:["orders","authority"]});
+export type ShipmentCorrection={shipmentVersion:number;carrierCode:string;carrierName:string;trackingNumber:string};
+export function reconcileShipment(id:string,evidenceReference:string,idempotencyKey:string,correction?:ShipmentCorrection){
+  return request<{state:string;queryOutcome:string;queryOnly:true;correctionRecorded?:boolean}>({path:`/v1/management/commerce/orders/${encodeURIComponent(id)}/shipment/reconcile`,method:"POST",data:{evidenceReference,...(correction?{correction}:{})},idempotencyKey,cacheTags:["orders","authority"]});
 }

@@ -111,6 +111,20 @@ it('retains displayed rows during refresh and removes them on an explicit filter
  await list();const pending=deferred();m.read.mockReturnValueOnce(pending.promise);const read=page.load(false,true);expect(page.data.items).toHaveLength(1);expect(page.data.resultReady).toBe(true);pending.resolve({scope,items:[{...row,points:{...row.points,available:851}}],total:1,nextCursor:null});await read;expect(page.data.items[0].points.available).toBe(851);const next=deferred();m.read.mockReturnValueOnce(next.promise);page.apply({...page.data.query,q:'different'});expect(page.data.items).toEqual([]);next.resolve({scope,items:[],total:0,nextCursor:null});await flush();
 });
 
+it('discards an export option answered after leaving or changing administrator',async()=>{
+ await list();
+ const picker=deferred();
+ (wx.showActionSheet as any).mockReturnValueOnce(picker.promise);
+ const pending=page.exportUsers();
+ expect(page.data.exporting).toBe(true);
+ await page.exportUsers();
+ expect(wx.showActionSheet).toHaveBeenCalledTimes(1);
+ page.onHide();m.token='operator-b';page.onShow();await flush();
+ picker.resolve({tapIndex:0});await pending;
+ expect(page.data.exporting).toBe(false);
+ expect(m.request).not.toHaveBeenCalled();
+});
+
 const roleData={version:'a'.repeat(64),rootOwner:false,requiredCapabilities:[],capabilities:[],groups:[{label:'用户',items:[{capability:'member.profile.read',label:'用户资料'},{capability:'member.contact.read',label:'联系资料'}]}]};
 it('opens administrator settings only for a server-approved root and keeps root ownership protected',async()=>{
  await inspector();const count=m.read.mock.calls.length;await component.openAdministrator();expect(m.read).toHaveBeenCalledTimes(count);expect(component.data.roleSheet).toBe(false);

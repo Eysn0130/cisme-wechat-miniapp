@@ -1,4 +1,5 @@
 import {request} from './api';
+import {syncShareVisitRecovery} from './share-visit-sync';
 import {canRecoverShareVisit, newShareVisit, officerVisitStorage as storage, sameShareVisit as same, shareVisitOrigin as origin, type OfficerVisit as Visit} from './share-visit-store';
 function queue():Visit[]{const r=wx.getStorageSync(storage);if(r===''||r==null)return[];
  if(!Array.isArray(r)||r.some(v=>!v||typeof v.origin!=='string'||!/^[a-f0-9]{32}$/.test(v.shareId)||typeof v.visitKey!=='string'||v.visitKey.length<16||v.token&&!/^[A-Za-z0-9_-]{43}$/.test(v.token)))throw {code:'SHARING_RECOVERY_INVALID',title:'推荐信息需要重新核对，请联系客服'};return r;}
@@ -39,6 +40,9 @@ export function flushOfficerVisits():Promise<void>{
  if(flushing&&flushingOwner===session+from)return flushing;
  flushingOwner=session+from;
  const task=(async()=>{for(;;){
+  try{await syncShareVisitRecovery();}catch(error){
+   if((error as {status?:number})?.status!==404)throw error;
+  }
   const entries=queue().filter(canRecoverShareVisit);if(!entries.length)return;
   for(const saved of entries){
    if(session!==getApp<IAppOption>().globalData.sessionToken||from!==origin())return;

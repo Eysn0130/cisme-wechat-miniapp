@@ -11,8 +11,31 @@ beforeEach(()=>{vi.resetModules();vi.clearAllMocks();m.token='';m.origin='https:
 it('persists a failed anonymous visit and retries the same visit key before binding on login',async()=>{
  const api=await import('../../apps/miniprogram/services/officer-attribution');m.request.mockRejectedValueOnce({code:'NETWORK_ERROR'});
  await expect(api.incomingOfficerShare(a,'test-product')).rejects.toMatchObject({code:'NETWORK_ERROR'});const original=m.request.mock.calls[0]![0].data.visitKey;expect(storage.get(key)).toHaveLength(1);
- m.token='owner-a';m.request.mockImplementation(async(o:any)=>o.path.includes('/visits')?{productCode:'test-product',visitToken:tokenA}:{recorded:true});
- await api.flushOfficerVisits();expect(m.request.mock.calls[1]![0].data.visitKey).toBe(original);expect(m.request.mock.calls[2]![0]).toMatchObject({idempotencyKey:'touch-'+tokenA,data:{action:'bind_visit',input:{visitToken:tokenA}}});expect(storage.get(key)).toHaveLength(0);
+ m.token='owner-a';m.request.mockImplementation(async(o:any)=>{
+  if(o.path==='/v1/me/share-visits/recover')throw {status:404};
+  return o.path.includes('/visits')?{productCode:'test-product',visitToken:tokenA}:{recorded:true};
+ });
+ await api.flushOfficerVisits();expect(m.request.mock.calls[2]![0].data.visitKey).toBe(original);expect(m.request.mock.calls[3]![0]).toMatchObject({idempotencyKey:'touch-'+tokenA,data:{action:'bind_visit',input:{visitToken:tokenA}}});expect(storage.get(key)).toHaveLength(0);
+});
+
+it('sends both clicks in original capture order and retains unacknowledged data on a lost response',async()=>{
+ const api=await import('../../apps/miniprogram/services/officer-attribution');
+ const store=await import('../../apps/miniprogram/services/share-visit-store');
+ m.request.mockRejectedValueOnce({code:'NETWORK_TIMEOUT'}).mockResolvedValueOnce({productCode:null,visitToken:tokenB});
+ await expect(api.incomingOfficerShare(a)).rejects.toMatchObject({code:'NETWORK_TIMEOUT'});
+ await api.incomingOfficerShare(b);
+ const original=store.shareRecoveryEntries(true).map(x=>x.payload);
+ expect(original.map(x=>x.shareId)).toEqual([a,b]);
+ expect(original[0]?.capture?.stream).toBe(original[1]?.capture?.stream);
+ m.token='verified-session';
+ store.identifyShareVisitor(m.token,'verified-member');
+ m.request.mockRejectedValueOnce({code:'NETWORK_TIMEOUT'});
+ await expect(api.flushOfficerVisits()).rejects.toMatchObject({code:'NETWORK_TIMEOUT'});
+ expect(storage.get(key)).toHaveLength(2);
+ m.request.mockResolvedValueOnce({settledShareVisits:[0,1]});
+ await api.flushOfficerVisits();
+ expect(m.request).toHaveBeenLastCalledWith(expect.objectContaining({path:'/v1/me/share-visits/recover',data:{visits:original}}));
+ expect(storage.get(key)).toEqual([]);
 });
 it('keeps a gift or community referral that has no catalog product',async()=>{
  const api=await import('../../apps/miniprogram/services/officer-attribution');

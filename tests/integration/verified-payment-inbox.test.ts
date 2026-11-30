@@ -1319,3 +1319,58 @@ it('records server-timed dispatch and confirms only eligible non-courier handoff
   expect((await pool.query("SELECT actor_principal_id FROM commerce_shipment_event WHERE shipment_id=$1 AND event_type='receipt_confirmed'",[shipment.id])).rows)
     .toEqual([{actor_principal_id:'system:wechat-receipt'}]);
 });
+
+it('reads back a corrected WeChat parcel without rewriting dispatch, settlement or ledger facts',async()=>{
+  const {loadConfig}=await import('@cisme/config');
+  const {ShippingSyncService}=await import('../../services/api/src/shippingSync.js');
+  const {OrderFulfillmentService}=await import('../../services/api/src/orderFulfillment.js');
+  const {DeliveryAddressService}=await import('../../services/api/src/deliveryAddress.js');
+  const {AftersaleService}=await import('../../services/api/src/aftersale.js');
+  const {TEST_DATABASE_URL}=await import('@cisme/testkit');
+  const actor=(await pool.query("INSERT INTO member(display_name) VALUES('Synthetic correction operator') RETURNING id")).rows[0].id;
+  await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+    VALUES($1,'commerce.fulfillment.manage','fixture','Synthetic correction','test','integration_fixture')`,[actor]);
+  const config=loadConfig({APP_ENV:'test',DATABASE_URL:TEST_DATABASE_URL,APP_SESSION_SECRET:'correction-fixture',
+    UPLOAD_TOKEN_SECRET:'correction-upload',CONTACT_ENCRYPTION_KEY:'31'.repeat(32),CONTACT_HASH_KEY:'32'.repeat(32)});
+  const addresses=new DeliveryAddressService(pool,config),authority=new AuthorityService(pool,'test');
+  const initial='SYNTH-OLD-PARCEL',changed='SYNTH-NEW-PARCEL';
+  let officialParcel=initial,queries=0;
+  const sync=new ShippingSyncService(pool,authority,{enabled:true,appId,merchantId,encryptionKey:'41'.repeat(32),hashKey:'42'.repeat(32),keyVersion:'correction-fixture'},
+    {query:async(_binding,parcel)=>{queries++;return {decision:parcel.trackingNumber===officialParcel?'matched':'conflict',platformOrderState:2,inComplaint:false};},
+      uploadOnce:async()=>{throw Error('Correction may not upload a parcel');}});
+  const service=new OrderFulfillmentService(pool,authority,addresses,sync,true);
+  const dbTime=()=>pool.query('SELECT clock_timestamp() AS time').then(r=>r.rows[0].time as Date);
+  const order=await seedOrder('SHIPCOR01',null,await dbTime());
+  const paid=notification(order.number,'4200000000000000SHIPCOR01','EV-CORRECTION-001',(await dbTime()).toISOString());
+  const received=await processor.receive(paid.rawBody,paid.headers);
+  expect(await processor.processOne(received.inboxId)).toBe('applied');
+  const originalOrder=(await pool.query('SELECT * FROM commerce_order WHERE id=$1',[order.id])).rows[0];
+  const sealed=addresses.sealOrderSnapshot(buyer,order.id,{recipientName:'合成收件人',phone:'13800000000',province:'上海市',city:'上海市',district:'浦东新区',detail:'测试地址1号',postalCode:'200000',nationalCode:'310115',provinceCode:'310000',cityCode:'310100',districtCode:'310115'});
+  await pool.query(`INSERT INTO commerce_order_address(order_id,encrypted_payload,payload_hmac,key_version,source_address_id,source_address_version)
+    VALUES($1,$2,$3,$4,$5,1)`,[order.id,sealed.encryptedPayload,sealed.payloadHmac,sealed.keyVersion,addressId]);
+  const staged=await service.dispatch(actor,order.id,'parcel-original-0001',{expectedOrderVersion:originalOrder.version,
+    carrierCode:'SF',carrierName:'顺丰速运',trackingNumber:initial,evidenceReference:'fixture-handoff'});
+  const original=(await pool.query('SELECT * FROM commerce_shipment WHERE id=$1',[staged.id])).rows[0];
+  expect(await sync.processOne(original.shipping_sync_id)).toBe('synced');
+  const originalSync=(await pool.query('SELECT * FROM commerce_shipping_sync WHERE id=$1',[original.shipping_sync_id])).rows[0];
+  const newFact={evidenceReference:'fixture-correction',correction:{shipmentVersion:1,carrierCode:'YTO',carrierName:'圆通速递',trackingNumber:changed}};
+  expect(await service.reconcileShipping(actor,order.id,'parcel-unmatched-0001',newFact)).toMatchObject({queryOnly:true,correctionRecorded:false});
+  expect(await service.detailMine(buyer,order.id)).toMatchObject({carrierName:'顺丰速运',trackingNumber:initial,version:1});
+  officialParcel=changed;
+  const result=await service.reconcileShipping(actor,order.id,'parcel-corrected-0001',newFact);
+  expect(result).toMatchObject({queryOnly:true,correctionRecorded:true,queryOutcome:'matched'});
+  const beforeReplay=queries;
+  expect(await service.reconcileShipping(actor,order.id,'parcel-corrected-0001',newFact)).toEqual(result);
+  expect(queries).toBe(beforeReplay);
+  await expect(service.reconcileShipping(actor,order.id,'parcel-stale-0001',newFact)).rejects.toMatchObject({code:'SHIPMENT_CORRECTION_STATE_CHANGED'});
+  expect(await service.detailMine(buyer,order.id)).toMatchObject({carrierName:'圆通速递',trackingNumber:changed,version:2,receiptConfirmedAt:null});
+  expect(await service.managementList(actor,{state:'shipped',orderNumber:order.number})).toMatchObject({items:[{carrierName:'圆通速递'}]});
+  expect((await pool.query('SELECT * FROM commerce_shipment WHERE id=$1',[staged.id])).rows[0]).toEqual({...original,version:2});
+  expect((await pool.query('SELECT * FROM commerce_shipping_sync WHERE id=$1',[original.shipping_sync_id])).rows[0]).toEqual(originalSync);
+  expect((await pool.query('SELECT * FROM commerce_order WHERE id=$1',[order.id])).rows[0]).toEqual(originalOrder);
+  expect((await pool.query('SELECT count(*)::int n FROM commerce_shipment_correction WHERE shipment_id=$1',[staged.id])).rows[0].n).toBe(1);
+  await expect(pool.query('DELETE FROM commerce_shipment_correction WHERE shipment_id=$1',[staged.id])).rejects.toThrow();
+  await new AftersaleService(pool,authority).request(buyer,order.id,'parcel-return-open-01',{kind:'return_refund',reason:'合成已发货退货申请'});
+  await expect(service.reconcileShipping(actor,order.id,'parcel-blocked-0001',{...newFact,correction:{...newFact.correction,shipmentVersion:2}}))
+    .rejects.toMatchObject({code:'SHIPMENT_CORRECTION_STATE_CHANGED'});
+});

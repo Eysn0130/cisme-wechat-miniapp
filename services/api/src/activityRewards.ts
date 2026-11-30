@@ -12,6 +12,9 @@ import {launchFulfillmentPolicy} from './fulfillmentPolicy.js';
 import {fulfillmentWorkbook} from './fulfillmentWorkbook.js';
 import {rewardBundles,rewardBundle,rewardTerms,rewardId,rewardKey,rewardBody,rewardInt,rewardText,rewardRecommendation,visibleVoucherState,rewardFailure as fail,type RewardTerms} from './rewardPolicy.js';
 import {reserveRewardComponents,settleRewardClaim} from './rewardLedger.js';
+import {deliveryParcel} from './deliveryCarrier.js';
+
+const rewardParcelOptions={requireCode:false,trackingLimit:80,problem:'REWARD_TRACKING_INVALID'} as const;
 
 /** Caller must already hold owner/fulfillment/export authority. */
 export function openRewardShipment(config:AppConfig,r:Record<string,any>):string|null{
@@ -40,7 +43,7 @@ export class ActivityRewardService {
    const evidence=action==='reward.activity.configure'?{code:source.code,title:source.title,terms:source.terms,action:source.action,reason:source.reason}:
     action==='reward.stock.adjust'?{code:source.code,delta:source.delta,reason:source.reason}:
     action==='reward.bundle.stock.adjust'?{bundleCode:source.bundleCode,delta:source.delta,reason:'管理员调整旅行洗护套库存'}:
-    ['reward.voucher.revoke','reward.resolve_return','reward.reject_return'].includes(action)?{reason:source.reason}:{};
+    ['reward.voucher.revoke','reward.correct_shipment','reward.resolve_return','reward.reject_return'].includes(action)?{reason:source.reason}:{};
    await c.query('INSERT INTO reward_event(actor_member_id,action,object_id,operation_id,request_sha256,details) VALUES($1,$2,$3,$4,$5,$6)',[owner,action,(result as any)?.id??owner,operation,fingerprint,{result,...evidence}]);
    if(cap)await this.authority.requireWithClient(c,owner,cap);if(guard)await guard(c,owner);return result;
   },'SERIALIZABLE');
@@ -48,7 +51,9 @@ export class ActivityRewardService {
  private voucherView(r:any,now:Date){return {id:r.id,activityId:r.activity_id,activityTitle:r.title,name:'旅行洗护套兑换券',state:visibleVoucherState(r,now),version:r.version,claimId:r.claim_id,issuedAt:r.issued_at.toISOString(),expiresAt:r.expires_at.toISOString(),terms:r.terms_snapshot};}
  private claimView(r:any){return {id:r.id,claimNumber:r.claim_number,memberId:r.member_id,voucherId:r.voucher_id,state:r.state,version:r.version,item:r.item_snapshot,terms:r.terms_snapshot,
   shippingCents:r.shipping_cents,questionnaireVersion:r.questionnaire_version,surveyVersion:r.survey_version,recommendation:r.recommendation,
-  carrierName:r.carrier_name,shippedAt:r.shipped_at?.toISOString()??null,receivedAt:r.received_at?.toISOString()??null,createdAt:r.created_at.toISOString(),updatedAt:r.updated_at.toISOString(),aftersaleReason:r.aftersale_reason,memberName:r.display_name??null,userCode:r.user_code??null,cardNumber:r.card_number??null};}
+  carrierName:r.carrier_name,carrierCode:r.carrier_code??null,shippedAt:r.shipped_at?.toISOString()??null,receivedAt:r.received_at?.toISOString()??null,createdAt:r.created_at.toISOString(),
+  dispatchDueAt:r.state==='placed'?new Date(r.created_at.getTime()+(r.terms_snapshot?.dispatchHours??72)*3_600_000).toISOString():null,
+  updatedAt:r.updated_at.toISOString(),aftersaleReason:r.aftersale_reason,memberName:r.display_name??null,userCode:r.user_code??null,cardNumber:r.card_number??null};}
  private async bundleViews(c:DbClient){const stock=(await c.query('SELECT * FROM reward_component_inventory ORDER BY code')).rows;return rewardBundles.map(b=>({...b,availableQuantity:Math.min(...b.components.map(code=>{const r=stock.find(r=>r.code===code);return r?.confirmed?r.stock_on_hand-r.reserved_quantity:0;})),stockConfirmed:b.components.every(code=>stock.some(r=>r.code===code&&r.confirmed))}));}
  private shareToken(row:{id:string;version:number}){
   const key=this.config.contacts.hashKey;if(!key||!/^[a-f0-9]{64}$/i.test(key))fail('REWARD_STORAGE_UNAVAILABLE','礼遇暂不可用，请稍后重试',503);
@@ -231,9 +236,9 @@ export class ActivityRewardService {
   });
  }
  async operate(actor:string|undefined,claimId:string,keyInput:string,action:string,input:unknown,now=new Date()){
-  const b=rewardBody(input,['expectedVersion','carrierName','trackingNumber','reason']),id=rewardId(claimId),version=rewardInt(b.expectedVersion);
-  if(!['cancel','receive','ship','request_return','resolve_return','reject_return'].includes(action))fail('REWARD_ACTION_INVALID','请选择有效操作');
-  const management=['ship','resolve_return','reject_return'].includes(action);
+  const b=rewardBody(input,['expectedVersion','carrierName','carrierCode','trackingNumber','reason']),id=rewardId(claimId),version=rewardInt(b.expectedVersion);
+  if(!['cancel','receive','ship','correct_shipment','request_return','resolve_return','reject_return'].includes(action))fail('REWARD_ACTION_INVALID','请选择有效操作');
+  const management=['ship','correct_shipment','resolve_return','reject_return'].includes(action);
   return this.command(actor,keyInput,`reward.${action}`,{id,...b},async(c,owner)=>{
    const r=(await c.query('SELECT * FROM activity_reward_claim WHERE id=$1 FOR UPDATE',[id])).rows[0];
    if(!r||!management&&r.member_id!==owner)fail('REWARD_NOT_FOUND','领取订单不存在',404);
@@ -242,11 +247,20 @@ export class ActivityRewardService {
    if(action==='cancel'){
     if(r.state!=='placed')fail('REWARD_ALREADY_DISPATCHED','请通过售后处理这笔领取',409);
     await settleRewardClaim(c,r,'cancel_unshipped',now);next='cancelled';
-   }else if(action==='ship'){
-    if(r.state!=='placed')fail('REWARD_STATE_INVALID','当前订单不可发货',409);
-    const carrier=rewardText(b.carrierName,1,50),tracking=rewardText(b.trackingNumber,6,80);
-    if(!/^[A-Za-z0-9-]{6,80}$/.test(tracking))fail('REWARD_TRACKING_INVALID','请填写真实物流单号');
-    patch.carrier=carrier;patch.shipment=this.sealShipment(r.member_id,r.id,tracking);patch.shipped=now;next='shipped';
+   }else if(action==='ship'||action==='correct_shipment'){
+    const correcting=action==='correct_shipment';
+    if(r.state!==(correcting?'shipped':'placed'))fail('REWARD_STATE_INVALID','当前订单不可登记物流',409);
+    const parcel=deliveryParcel(b,rewardParcelOptions);
+    if(correcting){
+     const reason=rewardText(b.reason,3,500);
+     if(r.carrier_name===parcel.carrierName&&(r.carrier_code??'')===parcel.carrierCode&&this.openShipment(r)===parcel.trackingNumber)
+      fail('REWARD_SHIPMENT_UNCHANGED','请填写更正后的物流信息',422);
+     await c.query(`INSERT INTO activity_reward_shipment_revision(claim_id,previous_version,
+       previous_carrier_name,previous_carrier_code,previous_shipment_encrypted,corrected_by,reason)
+       VALUES($1,$2,$3,$4,$5,$6,$7)`,[id,version,r.carrier_name,r.carrier_code,r.shipment_encrypted,owner,reason]);
+    }else{patch.shipped=now;next='shipped';}
+    patch.carrier=parcel.carrierName;patch.carrierCode=parcel.carrierCode||null;
+    patch.shipment=this.sealShipment(r.member_id,r.id,parcel.trackingNumber);
    }else if(action==='receive'){
     if(r.state!=='shipped')fail('REWARD_STATE_INVALID','请在收到包裹后确认收货',409);
     next='received';patch.received=now;
@@ -266,7 +280,11 @@ export class ActivityRewardService {
      await c.query("UPDATE member_purchase_coupon SET state='revoked',version=version+1 WHERE source_claim_id=$1 AND state='available'",[r.id]);
     }
    }
-   const updated=(await c.query(`UPDATE activity_reward_claim SET state=$2,version=version+1,updated_at=$3,carrier_name=COALESCE($4,carrier_name),shipment_encrypted=COALESCE($5,shipment_encrypted),shipped_at=COALESCE($6,shipped_at),received_at=COALESCE($7,received_at),aftersale_reason=COALESCE($8,aftersale_reason),previous_state=COALESCE($9,previous_state) WHERE id=$1 RETURNING id,state,version`,[r.id,next,now,patch.carrier??null,patch.shipment??null,patch.shipped??null,patch.received??null,patch.reason??null,patch.previous??null])).rows[0];return updated;
+   const updated=(await c.query(`UPDATE activity_reward_claim SET state=$2,version=version+1,updated_at=$3,carrier_name=COALESCE($4,carrier_name),
+    carrier_code=CASE WHEN $4::text IS NULL THEN carrier_code ELSE $10 END,
+    shipment_encrypted=COALESCE($5,shipment_encrypted),shipped_at=COALESCE($6,shipped_at),received_at=COALESCE($7,received_at),
+    aftersale_reason=COALESCE($8,aftersale_reason),previous_state=COALESCE($9,previous_state)
+    WHERE id=$1 RETURNING id,state,version`,[r.id,next,now,patch.carrier??null,patch.shipment??null,patch.shipped??null,patch.received??null,patch.reason??null,patch.previous??null,patch.carrierCode??null])).rows[0];return updated;
   },management?'commerce.fulfillment.manage':undefined);
  }
  async previewShipments(actor:string|undefined,activityId:string,raw:string,sha256:string){
@@ -274,8 +292,9 @@ export class ActivityRewardService {
   const lines=raw.split('\n').map(line=>line.split('\t'));if(!lines.length||lines.length>500||lines.some(x=>x.length!==3))fail('REWARD_IMPORT_INVALID','每批最多500笔领取订单');
   return transaction(this.pool,async c=>{await this.authority.requireWithClient(c,actor,'commerce.fulfillment.manage');
    const rows=(await c.query(`SELECT c.*,m.display_name FROM activity_reward_claim c JOIN reward_voucher v ON v.id=c.voucher_id JOIN member m ON m.id=c.member_id WHERE v.activity_id=$1 AND c.claim_number=ANY($2::text[])`,[activity,lines.map(x=>x[0])])).rows;
-   const seen=new Set<string>(),waybills=new Set<string>();const entries=lines.map(([number,carrier,tracking],index)=>{
-    if(!number||!carrier||!tracking||!/^[A-Za-z0-9-]{8,40}$/.test(number)||carrier.length>50||!/^[A-Za-z0-9-]{6,80}$/.test(tracking))fail('REWARD_IMPORT_INVALID','请核对表格物流信息');
+   const seen=new Set<string>(),waybills=new Set<string>();const entries=lines.map(([number,carrierName,trackingNumber],index)=>{
+    if(!number||!/^[A-Za-z0-9-]{8,40}$/.test(number))fail('REWARD_IMPORT_INVALID','请核对表格物流信息');
+    const {carrierName:carrier,trackingNumber:tracking}=deliveryParcel({carrierName,trackingNumber},{...rewardParcelOptions,problem:'REWARD_IMPORT_INVALID'});
     const r=rows.find(x=>x.claim_number===number),duplicate=seen.has(number)||waybills.has(carrier+':'+tracking);seen.add(number);waybills.add(carrier+':'+tracking);
     const already=Boolean(r?.shipped_at&&r.carrier_name===carrier&&this.openShipment(r)===tracking);
     const problem=duplicate?'领取单或物流单号重复':!r?'当前活动无此领取单':r.state!=='placed'&&!already?'状态已变化，请打开订单核对':null;
@@ -287,8 +306,9 @@ export class ActivityRewardService {
  }
  async importShipments(actor:string|undefined,activityId:string,keyInput:string,input:unknown,now=new Date()){
   const activity=rewardId(activityId),body=rewardBody(input,['entries']);if(!Array.isArray(body.entries)||body.entries.length<1||body.entries.length>500)fail('REWARD_IMPORT_INVALID','每批须为1至500笔领取订单');
-  const seen=new Set<string>(),waybills=new Set<string>();const entries=body.entries.map(value=>{const b=rewardBody(value,['id','expectedVersion','carrierName','trackingNumber']);const id=rewardId(b.id),version=rewardInt(b.expectedVersion),carrier=rewardText(b.carrierName,1,50),tracking=rewardText(b.trackingNumber,6,80);
-   if(!/^[A-Za-z0-9-]{6,80}$/.test(tracking)||seen.has(id)||waybills.has(carrier+':'+tracking))fail('REWARD_IMPORT_INVALID','领取单或物流单号重复、无效');seen.add(id);waybills.add(carrier+':'+tracking);return {id,expectedVersion:version,carrierName:carrier,trackingNumber:tracking};}).sort((a,b)=>a.id.localeCompare(b.id));
+  const seen=new Set<string>(),waybills=new Set<string>();const entries=body.entries.map(value=>{const b=rewardBody(value,['id','expectedVersion','carrierName','trackingNumber']);const id=rewardId(b.id),version=rewardInt(b.expectedVersion);
+   const {carrierName:carrier,trackingNumber:tracking}=deliveryParcel(b,{...rewardParcelOptions,problem:'REWARD_IMPORT_INVALID'});
+   if(seen.has(id)||waybills.has(carrier+':'+tracking))fail('REWARD_IMPORT_INVALID','领取单或物流单号重复、无效');seen.add(id);waybills.add(carrier+':'+tracking);return {id,expectedVersion:version,carrierName:carrier,trackingNumber:tracking};}).sort((a,b)=>a.id.localeCompare(b.id));
   return this.command(actor,keyInput,'reward.shipment.import',{activityId:activity,entries},async(c,owner)=>{
    const rows=(await c.query(`SELECT c.* FROM activity_reward_claim c JOIN reward_voucher v ON v.id=c.voucher_id WHERE v.activity_id=$1 AND c.id=ANY($2::uuid[]) ORDER BY c.id FOR UPDATE OF c`,[activity,entries.map(x=>x.id)])).rows;
    if(rows.length!==entries.length)fail('REWARD_IMPORT_CHANGED','存在不属于当前活动的领取单，请重新上传核对',409);

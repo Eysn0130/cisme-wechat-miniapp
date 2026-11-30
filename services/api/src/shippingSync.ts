@@ -3,6 +3,7 @@ import type pg from 'pg';
 import { DomainError } from '@cisme/domain';
 import { AuthorityService } from './authority.js';
 import { transaction, type DbClient } from './db.js';
+import {deliveryParcel} from './deliveryCarrier.js';
 import { shippingSyncAction, unifiedShippingPayload, type ShippingBinding, type ShippingSyncState,
   type UnifiedParcel, type WechatOrderShippingClient } from './wechatOrderShipping.js';
 
@@ -11,6 +12,8 @@ type Row = { id: string; order_id: string; created_by_member_id: string; request
   state: ShippingSyncState; query_attempts: number; claim_token: string | null };
 type Options = { enabled: boolean; appId: string; merchantId: string;
   encryptionKey: string; hashKey: string; keyVersion: string };
+type Correction = ReturnType<typeof deliveryParcel> & {shipmentVersion:number};
+type CorrectionTarget={id:string;version:number;delivery_method:string;carrier_name:string;logistics_state:string;receipt_confirmed_at:Date|null};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function fail(code: string, status = 409): never { throw new DomainError(code, '发货操作需核对，请保留原记录联系运营处理', status); }
 function view(row: Row) { return { id: row.id, orderId: row.order_id, state: row.state, queryAttempts: row.query_attempts }; }
@@ -34,7 +37,7 @@ export class ShippingSyncService {
     const bytes = Buffer.concat([cipher.update(JSON.stringify(parcel), 'utf8'), cipher.final()]);
     return Buffer.concat([iv, cipher.getAuthTag(), bytes]).toString('base64');
   }
-  private open(row: Row): UnifiedParcel {
+  private open(row: Pick<Row,'id'|'order_id'|'encrypted_parcel'|'key_version'>): UnifiedParcel {
     if (row.key_version !== this.options.keyVersion) fail('SHIPPING_KEY_VERSION_UNAVAILABLE', 503);
     try {
       const bytes = Buffer.from(row.encrypted_parcel, 'base64');
@@ -111,8 +114,13 @@ export class ShippingSyncService {
   }
 
   /** Internal projection; the caller must hold owner/fulfillment authority. */
-  async parcelWithClient(client: DbClient, jobId: string): Promise<UnifiedParcel> {
+  async parcelWithClient(client: DbClient, jobId: string): Promise<UnifiedParcel & {correctedCarrierName?:string;correctionId?:string}> {
     this.gate();
+    const correction=(await client.query<Pick<Row,'id'|'order_id'|'encrypted_parcel'|'key_version'>&{carrier_name:string}>(`SELECT
+      c.id,s.order_id,c.encrypted_parcel,c.key_version,c.carrier_name
+      FROM commerce_shipment s JOIN commerce_shipment_correction c ON c.shipment_id=s.id
+      WHERE s.shipping_sync_id=$1 ORDER BY c.source_version DESC LIMIT 1`,[jobId])).rows[0];
+    if(correction)return {...this.open(correction),correctionId:correction.id,correctedCarrierName:correction.carrier_name};
     const row=(await client.query<Row>('SELECT * FROM commerce_shipping_sync WHERE id=$1',[jobId])).rows[0];
     if(!row) fail('SHIPPING_PROPOSAL_MISSING');
     return this.open(row);
@@ -120,14 +128,33 @@ export class ShippingSyncService {
 
   /** Explicit operator recovery is QUERY ONLY. Never resets attempts or enables upload.
    * Provider I/O is outside DB transactions; authority/binding are rechecked on return. */
-  async reconcile(actor: string | undefined, orderId: string, requestKey: string, raw: Record<string, unknown>) {
+  async reconcile(actor: string | undefined, orderId: string, requestKey: string, raw: Record<string, unknown>,
+    receiverMask?: (client:DbClient)=>Promise<string>) {
     this.gate(); await this.authority.require(actor, 'commerce.fulfillment.manage');
     if (!UUID.test(orderId) || !/^[A-Za-z0-9._:-]{8,100}$/.test(requestKey)
-      || Object.keys(raw).some(key => key !== 'evidenceReference')
+      || Object.keys(raw).some(key => !['evidenceReference','correction'].includes(key))
       || typeof raw.evidenceReference !== 'string' || !/^[A-Za-z0-9._:-]{8,120}$/.test(raw.evidenceReference))
       fail('SHIPPING_RECOVERY_INPUT_INVALID', 422);
+    let correction: Correction|undefined;
+    if(raw.correction!==undefined){
+      if(!raw.correction||typeof raw.correction!=='object'||Array.isArray(raw.correction))fail('SHIPPING_RECOVERY_INPUT_INVALID',422);
+      const value=raw.correction as Record<string,unknown>;
+      if(Object.keys(value).some(key=>!['shipmentVersion','carrierName','carrierCode','trackingNumber'].includes(key))
+        ||!Number.isSafeInteger(value.shipmentVersion)||Number(value.shipmentVersion)<1)fail('SHIPPING_RECOVERY_INPUT_INVALID',422);
+      correction={...deliveryParcel(value,{requireCode:true,trackingLimit:64,problem:'SHIPPING_RECOVERY_INPUT_INVALID'}),shipmentVersion:Number(value.shipmentVersion)};
+    }
     const fingerprint = createHmac('sha256', Buffer.from(this.options.hashKey, 'hex'))
-      .update(JSON.stringify({ orderId, evidenceReference: raw.evidenceReference })).digest('hex');
+      .update(JSON.stringify({ orderId, evidenceReference: raw.evidenceReference, ...(correction?{correction}:{}) })).digest('hex');
+    const correctionTarget=async(client:DbClient,version:number)=>{
+      const target=(await client.query<CorrectionTarget>(`SELECT id,version,delivery_method,carrier_name,logistics_state,receipt_confirmed_at
+        FROM commerce_shipment WHERE order_id=$1 FOR UPDATE`,[orderId])).rows[0];
+      if(!target||target.version!==version||target.delivery_method!=='express'||target.logistics_state!=='shipped'
+        ||target.receipt_confirmed_at||(await client.query(`SELECT 1 FROM commerce_aftersale_case
+          WHERE order_id=$1 AND state NOT IN ('cancelled','rejected')
+          UNION ALL SELECT 1 FROM commission_refund_intent WHERE order_id=$1 AND state<>'closed'`,[orderId])).rowCount)
+        fail('SHIPMENT_CORRECTION_STATE_CHANGED');
+      return target;
+    };
     const replay = async (client: DbClient) => {
       const record = (await client.query(`SELECT request_hash,response_body FROM idempotency_operation
         WHERE principal_id=$1 AND operation='commerce.shipping.reconcile' AND idempotency_key=$2`,
@@ -140,8 +167,18 @@ export class ShippingSyncService {
       const prior = await replay(client); if (prior) return { prior };
       const binding = await this.binding(client, orderId);
       const row = (await client.query<Row>('SELECT * FROM commerce_shipping_sync WHERE order_id=$1', [orderId])).rows[0];
-      if (!row || row.state !== 'manual_review') fail('SHIPPING_MANUAL_REVIEW_REQUIRED');
-      return { row, binding, parcel: this.open(row) };
+      if (!row || (row.state !== 'manual_review' && (!correction||row.state!=='synced'))) fail('SHIPPING_MANUAL_REVIEW_REQUIRED');
+      const original=this.open(row);
+      if(!correction)return {row,binding,parcel:original};
+      const target=await correctionTarget(client,correction.shipmentVersion);
+      const current=await this.parcelWithClient(client,row.id);
+      if(current.carrierCode===correction.carrierCode&&current.trackingNumber===correction.trackingNumber
+        && (current.correctedCarrierName??target.carrier_name)===correction.carrierName)
+        throw new DomainError('SHIPMENT_CORRECTION_UNCHANGED','请填写更正后的物流信息',422);
+      if(correction.carrierCode==='SF'&&!receiverMask)fail('SHIPPING_RECOVERY_INPUT_INVALID',422);
+      const parcel:UnifiedParcel={description:original.description,carrierCode:correction.carrierCode,trackingNumber:correction.trackingNumber,
+        ...(correction.carrierCode==='SF'?{receiverContactMasked:await receiverMask!(client)}:{})};
+      return {row,binding,parcel,target};
     });
     if (source.prior) return source.prior;
     const observation = await this.channel.query(source.binding!, source.parcel!);
@@ -153,12 +190,27 @@ export class ShippingSyncService {
       if (JSON.stringify(currentBinding) !== JSON.stringify(source.binding)) fail('SHIPPING_RECOVERY_BINDING_CHANGED');
       const row = (await client.query<Row>('SELECT * FROM commerce_shipping_sync WHERE id=$1 FOR UPDATE', [source.row!.id])).rows[0]!;
       if (!['manual_review', 'synced'].includes(row.state)) fail('SHIPPING_RECOVERY_STATE_CHANGED');
-      if (row.state === 'manual_review' && observation.decision === 'matched') {
+      let correctionRecorded=false;
+      if(correction){
+        const target=await correctionTarget(client,correction.shipmentVersion);
+        if(target.id!==source.target?.id)fail('SHIPMENT_CORRECTION_STATE_CHANGED');
+        if(observation.decision==='matched'&&observation.platformOrderState===2){
+          const correctionId=randomUUID();
+          await client.query(`INSERT INTO commerce_shipment_correction(id,shipment_id,source_version,corrected_by,carrier_name,
+            encrypted_parcel,key_version,evidence_reference,platform_order_state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          [correctionId,target.id,target.version,actor,correction.carrierName,this.seal(correctionId,orderId,source.parcel!),
+            this.options.keyVersion,raw.evidenceReference,observation.platformOrderState]);
+          await client.query('UPDATE commerce_shipment SET version=version+1 WHERE id=$1',[target.id]);
+          correctionRecorded=true;
+        }
+      }
+      const verified=observation.decision==='matched'&&(!correction||correctionRecorded);
+      if (row.state === 'manual_review' && verified) {
         await client.query(`UPDATE commerce_shipping_sync SET state='synced',last_code='MANUAL_QUERY_MATCHED',
           platform_order_state=$2,updated_at=clock_timestamp() WHERE id=$1`, [row.id, observation.platformOrderState]);
       }
-      const result = { id: row.id, orderId, state: row.state === 'synced' || observation.decision === 'matched' ? 'synced' : 'manual_review',
-        queryOutcome: observation.decision, queryOnly: true };
+      const result = { id: row.id, orderId, state: row.state === 'synced' || verified ? 'synced' : 'manual_review',
+        queryOutcome: observation.decision, queryOnly: true, ...(correction?{correctionRecorded}:{}) };
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
         VALUES($1,'commerce.shipping.reconcile','commerce_shipping_sync',$2,$3,$4)`,
         [`member:${actor}`,row.id,{...result,evidenceReference:raw.evidenceReference,platformOrderState:observation.platformOrderState},`shipping-reconcile:${row.id}`]);

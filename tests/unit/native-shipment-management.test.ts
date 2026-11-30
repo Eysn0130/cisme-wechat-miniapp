@@ -1,8 +1,8 @@
 import {beforeEach,it,expect,vi} from 'vitest';
 import {shanghaiShipmentInstant} from '../../apps/miniprogram/services/shipment-time';
-const calls=vi.hoisted(()=>({authority:vi.fn(),order:vi.fn(),shipment:vi.fn(),carriers:vi.fn(),dispatch:vi.fn(),reconcile:vi.fn()}));
+const calls=vi.hoisted(()=>({authority:vi.fn(),order:vi.fn(),shipment:vi.fn(),carriers:vi.fn(),dispatch:vi.fn(),reconcile:vi.fn(),match:vi.fn(),scan:vi.fn(),operationKey:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/authority',()=>({requireCapability:calls.authority}));
-vi.mock('../../apps/miniprogram/services/orders',()=>({managementOrder:calls.order,managementShipment:calls.shipment,shipmentCarriers:calls.carriers,dispatchShipment:calls.dispatch,reconcileShipment:calls.reconcile,clientOperationKey:()=> 'synthetic-shipment-key'}));
+vi.mock('../../apps/miniprogram/services/orders',()=>({managementOrder:calls.order,managementShipment:calls.shipment,shipmentCarriers:calls.carriers,dispatchShipment:calls.dispatch,reconcileShipment:calls.reconcile,matchShipmentCarrier:calls.match,scanShipmentNumber:calls.scan,clientOperationKey:calls.operationKey}));
 vi.mock('../../apps/miniprogram/services/commerce',()=>({centsToYuan:(n:number)=>String(n/100)}));
 vi.mock('../../apps/miniprogram/services/layout',()=>({currentChromeStyle:()=>''}));
 let definition:any,session='operator-a';
@@ -13,6 +13,7 @@ beforeEach(async()=>{
  vi.resetModules();for(const call of Object.values(calls))call.mockReset();session='operator-a';
  calls.authority.mockResolvedValue({capabilities:['commerce.order.read','commerce.fulfillment.manage']});calls.order.mockResolvedValue(fixture);
  calls.shipment.mockResolvedValue({orderId:fixture.id,logisticsState:'awaiting_dispatch'});calls.carriers.mockResolvedValue({carriers:[{id:'SF',name:'合成承运商'}]});
+ calls.operationKey.mockReturnValue('synthetic-shipment-key');
  (globalThis as any).Page=(p:unknown)=>{definition=p;};(globalThis as any).getApp=()=>({globalData:{sessionToken:session}});
  (globalThis as any).wx={showModal:vi.fn((options:any)=>options.success({confirm:true})),
   showActionSheet:vi.fn((options:any)=>options.success({tapIndex:1})),navigateBack:vi.fn()};
@@ -98,3 +99,26 @@ it('selects a carrier without asking the operator for its code and generates an 
 it('retains manual recovery for a failed carrier lookup and ignores a late list after switching accounts',async()=>{const page=mount();calls.carriers.mockRejectedValueOnce({status:503});await page.onShow();await vi.waitFor(()=>expect(page.data.carriersError).toContain('手动填写'));expect(page.data.canDispatch).toBe(true);let done!:(value:any)=>void;calls.carriers.mockImplementationOnce(()=>new Promise(resolve=>done=resolve));const read=page.loadCarriers();session='operator-b';done({carriers:[{id:'SF',name:'must not arrive'}]});await read;expect(page.data.carriers).toEqual([]);});
 
 it('does not call carrier metadata for an already shipped or refund-paused order',async()=>{calls.shipment.mockResolvedValue({id:'shipped',orderId:fixture.id,logisticsState:'shipped'});const page=mount();await page.onShow();expect(calls.carriers).not.toHaveBeenCalled();calls.order.mockResolvedValue({...fixture,refundedCents:100});calls.shipment.mockResolvedValue({orderId:fixture.id,logisticsState:'awaiting_dispatch'});await page.onShow();expect(calls.carriers).not.toHaveBeenCalled();});
+
+it('waits for selection when recognition is ambiguous and invalidates an auto-filled carrier on a new waybill',async()=>{
+ const page=mount();await page.onShow();const carrier={id:'SF',name:'合成顺丰'};
+ page.setTracking('SYNTHETIC-FIRST');calls.match.mockResolvedValueOnce({available:true,ambiguous:true,candidates:[carrier]});
+ await page.detectCarrier();expect(page.data.form.carrierCode).toBe('');expect(page.data.carrierSuggestions).toEqual([carrier]);
+ calls.scan.mockResolvedValueOnce('SYNTHETIC-SCAN');calls.match.mockResolvedValueOnce({available:true,ambiguous:false,candidates:[carrier]});
+ await page.scanTracking();expect(page.data.form).toMatchObject({carrierCode:'SF',trackingNumber:'SYNTHETIC-SCAN'});
+ page.setTracking('SYNTHETIC-NEW');expect(page.data.form.carrierCode).toBe('');
+});
+
+it('retries the same correction after a lost reply and on return to the same order',async()=>{
+ const page=mount();const shipped={id:'saved',orderId:fixture.id,deliveryMethod:'express',logisticsState:'shipped',wechatSyncState:'synced',version:1};
+ calls.shipment.mockResolvedValue(shipped);await page.onShow();page.openCorrection();page.data.form={...form};
+ calls.reconcile.mockRejectedValueOnce({status:504});await page.reconcile();
+ expect(page.data.shippingQueryPending).toBe(true);expect(calls.operationKey).toHaveBeenCalledTimes(1);
+ page.onHide();
+ calls.shipment.mockResolvedValue({...shipped,version:2,trackingNumber:form.trackingNumber});await page.onShow();
+ expect(page.data.shippingQueryPending).toBe(true);
+ calls.reconcile.mockResolvedValueOnce({correctionRecorded:true,state:'synced',queryOnly:true});
+ await page.reconcile();expect(calls.reconcile.mock.calls[1]).toEqual(calls.reconcile.mock.calls[0]);
+ expect(page.data.shippingQueryPending).toBe(false);expect(page.data.shipment.version).toBe(2);expect(calls.dispatch).not.toHaveBeenCalled();
+ page.onUnload();
+});

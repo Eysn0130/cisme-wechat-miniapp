@@ -10,6 +10,7 @@ import type { WechatLogisticsClient, LogisticsBinding } from './wechatLogistics.
 import { validateShippingBinding, type NoCourierDelivery, type UnifiedParcel } from './wechatOrderShipping.js';
 import { receiptView } from './wechatReceipt.js';
 import { recordShipmentReceipt } from './shipmentReceipt.js';
+import {deliveryParcel} from './deliveryCarrier.js';
 
 type DispatchEvidence = { evidenceReference: string; expectedOrderVersion: number };
 type Dispatch = DispatchEvidence & ({ deliveryMethod?: undefined; carrierCode: string; carrierName: string;
@@ -45,16 +46,12 @@ function dispatchInput(raw: Record<string,unknown>, mode: 'single'|'batch' = 'si
     return {deliveryMethod:raw.deliveryMethod,...evidence};
   }
   const allowed=['carrierCode','carrierName','trackingNumber','shippedAt','evidenceReference','expectedOrderVersion'];
-  if(Object.keys(raw).some(k=>!allowed.includes(k)) || typeof raw.carrierCode!=='string'
-    || !/^[A-Z0-9_]{2,32}$/.test(raw.carrierCode) || typeof raw.trackingNumber!=='string'
-    || !/^[A-Za-z0-9-]{6,64}$/.test(raw.trackingNumber) || typeof raw.carrierName!=='string'
-    || !raw.carrierName.trim() || Array.from(raw.carrierName).length>80
-    || /[\u0000-\u001f\u007f]/.test(raw.carrierName))fail('SHIPMENT_INPUT_INVALID',422);
+  if(Object.keys(raw).some(k=>!allowed.includes(k)))fail('SHIPMENT_INPUT_INVALID',422);
+  const parcel=deliveryParcel(raw,{requireCode:true,trackingLimit:64,problem:'SHIPMENT_INPUT_INVALID'});
   const shippedAt=typeof raw.shippedAt==='string'?raw.shippedAt:undefined;
   if((raw.shippedAt!==undefined || mode==='batch') && (!shippedAt || !Number.isFinite(Date.parse(shippedAt))
     || new Date(shippedAt).toISOString()!==shippedAt))fail('SHIPMENT_INPUT_INVALID',422);
-  return {carrierCode:raw.carrierCode,carrierName:raw.carrierName.trim(),trackingNumber:raw.trackingNumber,
-    ...(shippedAt?{shippedAt}:{}),...evidence};
+  return {...parcel,...(shippedAt?{shippedAt}:{}),...evidence};
 }
 
 /** Local physical facts first; WeChat synchronization is an independent durable
@@ -80,16 +77,23 @@ export class OrderFulfillmentService {
       FROM commerce_wechat_receipt_observation WHERE order_id=$1`,[row.order_id])).rows[0];
     const message=(await client.query(`SELECT response_body->>'state' AS state FROM idempotency_operation
       WHERE operation='commerce.logistics.message' AND idempotency_key=$1 AND business_key=$2`,[row.id,row.order_id])).rows[0]?.state;
-    return {id:row.id,orderId:row.order_id,deliveryMethod:row.delivery_method,carrierCode:parcel.carrierCode??null,carrierName:row.carrier_name,
+    return {id:row.id,orderId:row.order_id,deliveryMethod:row.delivery_method,carrierCode:parcel.carrierCode??null,carrierName:parcel.correctedCarrierName??row.carrier_name,
       trackingNumber:parcel.trackingNumber??null,logisticsState:row.logistics_state,version:row.version,
       shippedAt:row.shipped_at.toISOString(),deliveredAt:row.delivered_at?.toISOString()??null,
       autoReceiptAt:row.delivery_method==='express'?null:new Date(row.shipped_at.getTime()+autoReceiptHours*3_600_000).toISOString(),
       receiptConfirmedAt:row.receipt_confirmed_at?.toISOString()??null,wechatSyncState:sync.state,
       logisticsMessageState:['queued','retry','dispatching','registered','unknown','review','cancelled'].includes(message)?message:null,
+      ...(parcel.correctionId&&message?{logisticsMessageOriginal:true}:{}),
       wechatReceipt:platform?.observed_at?receiptView(platform.platform_order_state,platform.in_complaint,platform.observed_at):null};
   }
   async reconcileShipping(actor:string|undefined,orderId:string,requestKey:string,raw:Record<string,unknown>){
-    this.gate(); return this.sync.reconcile(actor,orderId,requestKey,raw);
+    this.gate();return this.sync.reconcile(actor,orderId,requestKey,raw,async client=>{
+      const address=(await client.query(`SELECT o.member_id,a.encrypted_payload,a.payload_hmac,a.key_version
+        FROM commerce_order o JOIN commerce_order_address a ON a.order_id=o.id WHERE o.id=$1`,[orderId])).rows[0];
+      if(!address)fail('SHIPMENT_ADDRESS_REQUIRED');
+      const snapshot=this.addresses.openOrderSnapshot(address.member_id,orderId,address.encrypted_payload,address.payload_hmac,address.key_version);
+      return `****${snapshot.phone.slice(-4)}`;
+    });
   }
   async dispatch(actor:string|undefined,orderId:string,requestKey:string,raw:Record<string,unknown>){
     this.gate();await this.authority.require(actor,'commerce.fulfillment.manage');
@@ -181,7 +185,7 @@ export class OrderFulfillmentService {
       validateShippingBinding(binding);
       const parcel=await this.sync.parcelWithClient(client,row.shipping_sync_id);
       if(parcel.deliveryMethod)fail('LOGISTICS_NO_COURIER',404);
-      return {owner,shipmentId:row.id,binding,parcel};
+      return {owner,shipmentId:row.id,version:row.version,binding,parcel};
     });
     if(!this.logistics)fail('LOGISTICS_NOT_ENABLED',503);
     // No transaction/authority lock is held over this provider call.
@@ -189,6 +193,8 @@ export class OrderFulfillmentService {
     return transaction(this.pool,async client=>{
       await requireActiveMemberWithClient(client,actor);
       if(!(await client.query('SELECT 1 FROM commerce_order WHERE id=$1 AND member_id=$2',[orderId,source.owner])).rowCount)fail('ORDER_NOT_FOUND',404);
+      if(!(await client.query('SELECT 1 FROM commerce_shipment WHERE id=$1 AND version=$2',[source.shipmentId,source.version])).rowCount)
+        fail('LOGISTICS_BINDING_CHANGED');
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
         VALUES($1,'commerce.shipment.tracking_read','commerce_shipment',$2,$3,$4)`,
         [`member:${source.owner}`,source.shipmentId,{source:'wechat_logistics',eventCount:result.events.length},`tracking:${source.shipmentId}`]);
@@ -229,11 +235,14 @@ export class OrderFulfillmentService {
     return transaction(this.pool,async client=>{
       await this.authority.requireWithClient(client,actor,'commerce.fulfillment.manage');
       const rows=(await client.query(`SELECT o.id,o.order_number,o.member_id,o.version,o.paid_at,
-        s.id AS shipment_id,s.shipping_sync_id,s.shipped_at,s.logistics_state,s.carrier_name,s.receipt_confirmed_at,
+        s.id AS shipment_id,s.shipping_sync_id,s.shipped_at,s.logistics_state,
+        COALESCE(correction.carrier_name,s.carrier_name) AS carrier_name,s.receipt_confirmed_at,
         w.platform_order_state,w.in_complaint,w.observed_at,
         a.encrypted_payload,a.payload_hmac,a.key_version,
         (SELECT string_agg(l.product_name || ' × ' || l.quantity,'；' ORDER BY l.line_number) FROM commerce_order_line l WHERE l.order_id=o.id) AS items
         FROM commerce_order o LEFT JOIN commerce_shipment s ON s.order_id=o.id
+        LEFT JOIN LATERAL (SELECT carrier_name FROM commerce_shipment_correction
+          WHERE shipment_id=s.id ORDER BY source_version DESC LIMIT 1) correction ON TRUE
         LEFT JOIN commerce_wechat_receipt_observation w ON w.order_id=o.id
         LEFT JOIN commerce_order_address a ON a.order_id=o.id
         WHERE o.status='paid' AND o.transaction_source_kind='verified_commerce'
@@ -255,7 +264,7 @@ export class OrderFulfillmentService {
         if(!r.encrypted_payload)fail('SHIPMENT_ADDRESS_REQUIRED');
         const a=this.addresses.openOrderSnapshot(r.member_id,r.id,r.encrypted_payload,r.payload_hmac,r.key_version);
         const parcel=r.shipping_sync_id?await this.sync.parcelWithClient(client,r.shipping_sync_id):null;
-        cells.push([r.order_number,r.id,String(r.version),r.paid_at.toISOString(),r.items,r.logistics_state??'awaiting_dispatch',a.recipientName,a.phone,a.province,a.city,a.district,a.detail,parcel?.carrierCode??'',r.carrier_name??'',parcel?.trackingNumber??'',r.shipped_at?.toISOString()??'']);
+        cells.push([r.order_number,r.id,String(r.version),r.paid_at.toISOString(),r.items,r.logistics_state??'awaiting_dispatch',a.recipientName,a.phone,a.province,a.city,a.district,a.detail,parcel?.carrierCode??'',parcel?.correctedCarrierName??r.carrier_name??'',parcel?.trackingNumber??'',r.shipped_at?.toISOString()??'']);
       }
       const workbook=fulfillmentWorkbook(cells);
       await this.authority.requireWithClient(client,actor,'commerce.fulfillment.manage');

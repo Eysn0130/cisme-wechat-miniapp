@@ -6,7 +6,7 @@ import type {ShippingSyncService} from './shippingSync.js';
 import {validateShippingBinding} from './wechatOrderShipping.js';
 import type {QueryRegistration} from './wechatLogisticsQuery.js';
 export type PaidParcelOptions={appId:string;merchantId:string;imageUrl:(code:string)=>string};
-export type PaidParcel={owner:string;shipmentId:string;registration:QueryRegistration};
+export type PaidParcel={owner:string;shipmentId:string;correctionId?:string;registration:QueryRegistration};
 function fail(code:string,status=409):never{throw new DomainError(code,'物流信息需要核对，请通过原订单联系客服',status);}
 /** Exact own paid parcel, shared by buyer query and future-shipment notifications.
  * No gift claims, guessed transaction IDs, mutable address-book or operator OpenID. */
@@ -36,7 +36,7 @@ export class PaidParcelSource {
     const opened=this.addresses.openOrderSnapshot(owner,orderId,address.encrypted_payload,address.payload_hmac,address.key_version);
     const lines=(await client.query('SELECT product_code,product_name FROM commerce_order_line WHERE order_id=$1 ORDER BY line_number',[orderId])).rows;
     if(!lines.length||lines.length>10)fail('LOGISTICS_GOODS_REQUIRED');
-    return {owner,shipmentId:shipment.id,registration:{binding,carrierCode:parcel.carrierCode,trackingNumber:parcel.trackingNumber,
+    return {owner,shipmentId:shipment.id,...(parcel.correctionId?{correctionId:parcel.correctionId}:{}),registration:{binding,carrierCode:parcel.carrierCode,trackingNumber:parcel.trackingNumber,
       receiverPhone:opened.phone,goods:lines.map(line=>({goods_name:Array.from(String(line.product_name)).slice(0,60).join(''),
         goods_img_url:this.options.imageUrl(line.product_code)})),orderDetailPath:`pages/order-detail/index?id=${orderId}`}};
   }

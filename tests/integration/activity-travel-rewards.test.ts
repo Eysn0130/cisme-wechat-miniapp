@@ -203,6 +203,32 @@ describe('TRV native service and HTTP business authority',()=>{
   expect((await rewards.mine(x.p.memberId)).coupons[0]?.state).toBe('locked');
   await transaction(pool,c=>settlePurchaseCoupon(c,order.json().id,'consume',new Date()));expect((await rewards.mine(x.p.memberId)).coupons[0]?.state).toBe('used');
  });
+ it('keeps the original shipment and blocks corrections after gift aftersales start',async()=>{
+  const x=await ready(),r=await claim(x),before=await rewards.detail(x.p.memberId,r.id);
+  expect(Date.parse(before.dispatchDueAt!)-Date.parse(before.createdAt)).toBe(72*3600000);
+  const send=(actor:any,action:string,body:object,operation=key())=>app.inject({
+   method:'POST',url:`/v1/management/rewards/claims/${r.id}/${action}`,headers:{...auth(actor),'idempotency-key':operation},payload:body});
+  const first=await send(operator,'ship',{expectedVersion:1,carrierCode:'SF',carrierName:'顺丰速运',trackingNumber:'GIFT-FIRST-789'});
+  expect(first.statusCode,first.body).toBe(200);
+  const original=(await pool.query('SELECT shipment_encrypted,shipped_at FROM activity_reward_claim WHERE id=$1',[r.id])).rows[0];
+  const fix={expectedVersion:2,carrierCode:'YTO',carrierName:'圆通速递',trackingNumber:'GIFT-SECOND-789',reason:'已核对交寄凭证'};
+  expect((await send(x.p,'correct_shipment',fix)).statusCode).toBe(403);
+  const operation=key();
+  const [one,replayed]=await Promise.all([send(operator,'correct_shipment',fix,operation),send(operator,'correct_shipment',fix,operation)]);
+  expect(one.statusCode,one.body).toBe(200);expect(replayed.json()).toEqual(one.json());
+  const detail=await rewards.detail(x.p.memberId,r.id);
+  expect(Date.parse(detail.shippedAt!)).toBe(original.shipped_at.getTime());
+  expect(detail).toMatchObject({version:3,carrierCode:'YTO',carrierName:'圆通速递',trackingNumber:fix.trackingNumber});
+  const audit=(await pool.query('SELECT previous_carrier_code,previous_shipment_encrypted,reason FROM activity_reward_shipment_revision WHERE claim_id=$1',[r.id])).rows;
+  expect(audit).toEqual([{previous_carrier_code:'SF',previous_shipment_encrypted:original.shipment_encrypted,reason:fix.reason}]);
+  await rewards.operate(x.p.memberId,r.id,key(),'request_return',{expectedVersion:3,reason:'合成运输损坏反馈'});
+  expect((await send(operator,'correct_shipment',{...fix,expectedVersion:4})).statusCode).toBe(409);
+  const stock=await pool.query('SELECT code,stock_on_hand FROM reward_component_inventory ORDER BY code');
+  expect((await send(operator,'resolve_return',{expectedVersion:4,reason:'已核对退回礼品'})).statusCode).toBe(200);
+  expect((await pool.query('SELECT code,stock_on_hand FROM reward_component_inventory ORDER BY code')).rows).toEqual(stock.rows);
+  expect(await rewards.detail(x.p.memberId,r.id)).toMatchObject({state:'closed',trackingNumber:fix.trackingNumber});
+  await expect(pool.query('DELETE FROM activity_reward_shipment_revision WHERE claim_id=$1',[r.id])).rejects.toThrow();
+ });
  it('exports bounded, text-only workbook rows under both member and product authority',async()=>{
   const result=await rewards.export(operator.memberId,activity.id,'issued');expect(result.count).toBeGreaterThan(0);expect(result.workbook.subarray(0,2).toString()).toBe('PK');
   const p=await person();await expect(rewards.export(p.memberId,activity.id,'issued')).rejects.toMatchObject({code:'CAPABILITY_REQUIRED'});

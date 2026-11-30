@@ -1,4 +1,4 @@
-import {captureValidContentShare} from './memberPointsTasks.js';
+import {attributeContentShareVisit, recordContentShareVisit} from './contentShareVisit.js';
 import {saveMemberUsage,privateUsageDigest} from './memberPointsClub.js';
 import {lockPointWallet} from './pointsLedger.js';
 import {memberCardNumberProjection} from './memberCard.js';
@@ -15,7 +15,7 @@ import { assertMilestone, assertTimezone, deriveDueMilestone, DomainError, miles
 import type { AppConfig } from "@cisme/config";
 import { readSnapshot, transaction, type DbClient } from "./db.js";
 import {memberPointsExtras} from './memberPointsClub.js';
-import {activePointPolicy,sweepMemberPoints} from './pointsLedger.js';
+import {sweepMemberPoints} from './pointsLedger.js';
 import { enqueue } from "./outbox.js";
 import { type ObjectStorage } from "./storage.js";
 import { EVENT_DELIVERY_POLICIES, type EventType } from "@cisme/contracts";
@@ -155,7 +155,7 @@ export class PlatformService {
     if (!result.rows[0]?.enabled) throw new DomainError(`SWITCH_${key.toUpperCase()}_OFF`, `Operation disabled: ${result.rows[0]?.reason ?? "emergency switch"}`, 503);
   }
 
-  async identity(input: { provider: "wechat_miniprogram" | "dev_test"; appId: string; openid: string; unionid?: string; displayName: string; adapter: "wechat" | "dev"; consents: Array<{ documentType: string; version: string }> }, now: Date) {
+  async identity(input: { provider: "wechat_miniprogram" | "dev_test"; appId: string; openid: string; unionid?: string; displayName: string; adapter: "wechat" | "dev"; consents: Array<{ documentType: string; version: string }> }, now: Date, recoverShares?: (client: DbClient, memberId: string) => Promise<number[]>) {
     if (input.adapter === "dev" && !this.config.allowDevAdapters) throw new DomainError("DEV_ADAPTER_FORBIDDEN", "Development identity adapter is disabled", 503);
     const displayName = input.displayName?.trim();
     if (!displayName || Array.from(displayName).length > 40) throw new DomainError("IDENTITY_DISPLAY_NAME_INVALID", "Display name is required and must not exceed 40 characters", 422);
@@ -212,7 +212,8 @@ export class PlatformService {
       });
       const onboardingRequired=Boolean((await client.query(`SELECT 1 FROM member_care_profile
         WHERE member_id=$1 AND required AND completed_at IS NULL`,[memberId])).rowCount);
-      return { memberId, identityId, principalId, onboardingRequired };
+      const settledShareVisits = recoverShares ? await recoverShares(client,memberId) : undefined;
+      return { memberId, identityId, principalId, onboardingRequired, ...(settledShareVisits ? {settledShareVisits} : {}) };
     });
   }
 
@@ -557,52 +558,14 @@ export class PlatformService {
     if (!normalizedVisitKey || normalizedVisitKey.length < 16 || normalizedVisitKey.length > 100) {
       throw new DomainError("SHARE_VISIT_KEY_INVALID", "Visit key must be 16 to 100 characters", 422);
     }
-    return transaction(this.pool, async (client) => {
-      const link = await client.query<{ id: string; state: string; expires_at: Date }>("SELECT id, state, expires_at FROM share_link WHERE share_id=$1 FOR UPDATE", [shareId]);
-      const row = link.rows[0];
-      if (!row || row.state !== "active" || row.expires_at.getTime() <= now.getTime()) {
-        if (row?.state === "active") await client.query("UPDATE share_link SET state='expired' WHERE id=$1", [row.id]);
-        throw new DomainError("SHARE_NOT_FOUND", "Share link is invalid or expired", 404);
-      }
-      const visit = await client.query<{ id: string }>(`INSERT INTO share_visit(id, share_link_id, visit_key, first_seen_at, last_seen_at)
-        VALUES ($1,$2,$3,$4,$4)
-        ON CONFLICT (share_link_id, visit_key) DO UPDATE SET last_seen_at=GREATEST(share_visit.last_seen_at, EXCLUDED.last_seen_at)
-        RETURNING id`, [randomUUID(), row.id, normalizedVisitKey, now]);
-      return { visitId: visit.rows[0]!.id, shareId, recorded: true };
-    });
+    return transaction(this.pool, client => recordContentShareVisit(client, shareId, normalizedVisitKey, now));
   }
 
   async attributeShareIdentity(memberId: string | undefined, shareId: string, visitKey: string, now: Date) {
     const owner = requireMember(memberId);
-    return transaction(this.pool, async (client) => {
-      const visit = await client.query<{ target_type:string;target_ref:string;visit_id: string; sharer_member_id: string; visitor_member_id: string | null; first_seen_at: Date; state: string }>(`SELECT sl.target_type,sl.target_ref,sv.id AS visit_id, sl.member_id AS sharer_member_id, sv.visitor_member_id, sv.first_seen_at, sl.state
-        FROM share_visit sv JOIN share_link sl ON sl.id=sv.share_link_id
-        WHERE sl.share_id=$1 AND sv.visit_key=$2 FOR UPDATE OF sv`, [shareId, visitKey]);
-      const row = visit.rows[0];
-      if (!row) throw new DomainError("SHARE_VISIT_NOT_FOUND", "Share visit must be recorded before attribution", 404);
-      if (row.visitor_member_id && row.visitor_member_id !== owner) throw new DomainError("SHARE_VISIT_ALREADY_BOUND", "This visit belongs to another member", 409);
-      if (row.state === "revoked" || now.getTime() < row.first_seen_at.getTime() || now.getTime() - row.first_seen_at.getTime() > 30 * 86400_000) return { shareId, credited: false, reason: "ATTRIBUTION_WINDOW_EXPIRED" };
-      await client.query("UPDATE share_visit SET visitor_member_id=COALESCE(visitor_member_id,$1), last_seen_at=GREATEST(last_seen_at,$2) WHERE id=$3", [owner, now, row.visit_id]);
-      if (row.sharer_member_id === owner) return { shareId, credited: false, reason: "SELF_ATTRIBUTION" };
-      await captureValidContentShare(client,row,owner,now);
-      const attributionId = randomUUID();
-      const created = await client.query<{ id: string }>(`INSERT INTO share_attribution(id, share_visit_id, sharer_member_id, converted_member_id, conversion_type, occurred_at)
-        VALUES ($1,$2,$3,$4,'identity',$5)
-        ON CONFLICT (converted_member_id, conversion_type) DO NOTHING
-        RETURNING id`, [attributionId, row.visit_id, row.sharer_member_id, owner, now]);
-      if (!created.rows[0]) {
-        const existing = await client.query<{ share_visit_id: string }>("SELECT share_visit_id FROM share_attribution WHERE converted_member_id=$1 AND conversion_type='identity'", [owner]);
-        return { shareId, credited: existing.rows[0]?.share_visit_id === row.visit_id, reason: existing.rows[0]?.share_visit_id === row.visit_id ? "ALREADY_RECORDED" : "FIRST_TOUCH_ALREADY_RECORDED" };
-      }
-      await enqueue(client, {
-        eventType: "share.identity.attributed.v1", aggregateType: "share_attribution", aggregateId: attributionId, aggregateVersion: 1,
-        businessKey: `share:${shareId}:identity:${owner}`, payload: { shareId, shareVisitId: row.visit_id, sharerMemberId: row.sharer_member_id, convertedMemberId: owner }, occurredAt: now
-      });
-      const registered=(await client.query<{created_at:Date}>('SELECT registration_completed_at AS created_at FROM member WHERE id=$1',[owner])).rows[0];
-      if((row.target_type==='invite'||(await activePointPolicy(client,now))?.rules.taskVersion===2)&&registered&&registered.created_at>=row.first_seen_at&&registered.created_at<=now&&await activePointPolicy(client,registered.created_at))
-        await client.query(`INSERT INTO member_points_referral(member_id,referrer_member_id,share_attribution_id,created_at)
-          VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,[owner,row.sharer_member_id,attributionId,now]);
-      return { shareId, credited: true, attributionId };
+    return transaction(this.pool, async client => {
+      await client.query('SELECT id FROM member WHERE id=$1 FOR UPDATE',[owner]);
+      return attributeContentShareVisit(client, owner, shareId, visitKey, now);
     }, "SERIALIZABLE");
   }
 

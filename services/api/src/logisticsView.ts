@@ -41,23 +41,24 @@ export class LogisticsViewService {
   async view(actor:string|undefined,orderId:string){
     if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(orderId))fail('ORDER_NOT_FOUND',404);
     const source=await transaction(this.pool,client=>this.parcels.read(client,actor,orderId)),hash=this.fingerprint(source);
+    const registrationId=source.correctionId??source.shipmentId;
     // A platform permission error leaves no dispatch intent and can be retried
     // after the operator enables the query component.
     await this.channel.assertReady(source.registration.binding);
     const prior=await transaction(this.pool,async client=>{
       const current=await this.parcels.read(client,actor,orderId);if(this.fingerprint(current)!==hash)fail('LOGISTICS_BINDING_CHANGED');
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`${operation}:${source.shipmentId}`]);
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`${operation}:${registrationId}`]);
       const row=(await client.query(`SELECT request_hash,response_body FROM idempotency_operation
-        WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3`,[`member:${source.owner}`,operation,source.shipmentId])).rows[0];
+        WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3`,[`member:${source.owner}`,operation,registrationId])).rows[0];
       if(row){
         if(row.request_hash!==hash)fail('LOGISTICS_BINDING_CHANGED');
         const saved=row.response_body as Saved;
         if(saved.state==='ready')return saved;
         if(saved.state!=='rejected')fail('LOGISTICS_QUERY_OUTCOME_UNKNOWN',503);
         await client.query(`UPDATE idempotency_operation SET response_body=$4,response_status=202
-          WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3`,[`member:${source.owner}`,operation,source.shipmentId,{state:'dispatching'}]);
+          WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3`,[`member:${source.owner}`,operation,registrationId,{state:'dispatching'}]);
       }else await client.query(`INSERT INTO idempotency_operation(principal_id,operation,idempotency_key,business_key,request_hash,response_status,response_body)
-        VALUES($1,$2,$3,$3,$4,202,$5)`,[`member:${source.owner}`,operation,source.shipmentId,hash,{state:'dispatching'}]);
+        VALUES($1,$2,$3,$3,$4,202,$5)`,[`member:${source.owner}`,operation,registrationId,hash,{state:'dispatching'}]);
       return null;
     });
     let saved=prior;
@@ -69,20 +70,20 @@ export class LogisticsViewService {
         // Timeouts, aborted requests and unknown responses keep dispatching.
         if(error instanceof LogisticsRegistrationRejected)await this.pool.query(`UPDATE idempotency_operation SET response_body=$4,response_status=503
           WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3 AND response_body->>'state'='dispatching'`,
-          [`member:${source.owner}`,operation,source.shipmentId,{state:'rejected'}]);
+          [`member:${source.owner}`,operation,registrationId,{state:'rejected'}]);
         throw error;
       }
-      saved={state:'ready',sealed:this.seal(token,source.owner,source.shipmentId),keyVersion:this.options.keyVersion};
+      saved={state:'ready',sealed:this.seal(token,source.owner,registrationId),keyVersion:this.options.keyVersion};
       await this.pool.query(`UPDATE idempotency_operation SET response_body=$4,response_status=200
         WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3 AND response_body->>'state'='dispatching'`,
-        [`member:${source.owner}`,operation,source.shipmentId,saved]);
+        [`member:${source.owner}`,operation,registrationId,saved]);
     }
     return transaction(this.pool,async client=>{
       const current=await this.parcels.read(client,actor,orderId);if(this.fingerprint(current)!==hash)fail('LOGISTICS_BINDING_CHANGED');
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
         VALUES($1,'commerce.shipment.logistics_view','commerce_shipment',$2,$3,$4)`,
         [`member:${source.owner}`,source.shipmentId,{source:'wechat_logistics_plugin'},`logistics-view:${source.shipmentId}`]);
-      return {orderId,shipmentId:source.shipmentId,source:'wechat_logistics_plugin' as const,waybillToken:this.open(saved!,source.owner,source.shipmentId)};
+      return {orderId,shipmentId:source.shipmentId,source:'wechat_logistics_plugin' as const,waybillToken:this.open(saved!,source.owner,registrationId)};
     });
   }
 }

@@ -6,6 +6,7 @@ import {AuthorityService} from './authority.js';
 import {DeliveryAddressService} from './deliveryAddress.js';
 import {enqueue} from './outbox.js';
 import {launchFulfillmentPolicy} from './fulfillmentPolicy.js';
+import {deliveryParcel} from './deliveryCarrier.js';
 import {activePointPolicy,pointPolicyByVersion,lockPointWallet,sweepMemberPoints,pointTransaction,pointEntry,offsetPointDebt,returnSpentMemberLot} from './pointsLedger.js';
 const hash=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 function fail(code:string,title:string,status=422):never{throw new DomainError(code,title,status);}
@@ -18,7 +19,7 @@ type Lot={id:string;grant_id:string;available_amount:number;expires_at:Date|null
 export class PointsGiftService{
  constructor(private pool:pg.Pool,private authority:AuthorityService,private addresses:DeliveryAddressService,private environment:string){}
  private view(r:any){return {id:r.id,skuId:r.sku_id,quantity:r.quantity,pointsCost:r.points_cost,item:r.item_snapshot,state:r.state,version:r.version,
-   carrierName:r.carrier_name,trackingNumber:r.tracking_number,createdAt:r.created_at,updatedAt:r.updated_at};}
+   carrierName:r.carrier_name,...(r.carrier_code?{carrierCode:r.carrier_code}:{}),trackingNumber:r.tracking_number,createdAt:r.created_at,updatedAt:r.updated_at};}
  async offers(memberId:string|undefined,now=new Date(),management=false){
   const member=owner(memberId);if(management)await this.authority.require(member,'commerce.product.manage');return transaction(this.pool,async c=>{await lockPointWallet(c,member,true);const policy=await activePointPolicy(c,now);
    const rows=(await c.query(`SELECT s.id AS sku_id,p.id AS product_id,p.version AS product_version,effective_shopping_points_multiplier(p.id,$3::timestamptz) AS shopping_points_multiplier,p.points_promotion_starts_at,p.points_promotion_ends_at,p.points_discount_enabled,p.publication_status,p.qualification_status,p.name,p.image_path,s.label,s.version AS sku_version,s.points_price,s.points_redeemable,s.points_member_limit,(pr.version+s.version-1) AS version,pr.amount_cents AS unit_price_cents,
@@ -129,7 +130,7 @@ export class PointsGiftService{
     nextCursor:last?Buffer.from(JSON.stringify({at:last.cursor_at,id:last.id,...(target?{target}:{}),...(redemption?{redemption}:{})})).toString('base64url'):null};
  }
  async operate(memberId:string|undefined,redemptionId:string,keyInput:string,action:string,input:unknown,now=new Date()){
-  const actor=owner(memberId),operation=key(keyInput),b=body(input,['expectedVersion','carrierName','trackingNumber','reason']),version=int(b.expectedVersion);
+  const actor=owner(memberId),operation=key(keyInput),b=body(input,['expectedVersion','carrierCode','carrierName','trackingNumber','reason']),version=int(b.expectedVersion);
   if(!['cancel','ship','receive','request_return','return_received'].includes(action))fail('POINTS_GIFT_ACTION_INVALID','兑换操作无效');
   const reason=typeof b.reason==='string'?b.reason.trim():'';if(reason.length<4||reason.length>500)fail('POINTS_GIFT_REASON_REQUIRED','请填写至少4字的操作说明');
   const fingerprint=hash({redemptionId,action,...b});
@@ -144,11 +145,11 @@ export class PointsGiftService{
    if(r.version!==version)fail('POINTS_GIFT_CHANGED','兑换状态已有更新，请重新核对',409);
    const next:Record<string,[string,string]>={cancel:['placed','cancelled'],ship:['placed','shipped'],receive:['shipped','received'],request_return:[r.state==='shipped'?'shipped':'received','return_requested'],return_received:['return_requested','returned']};
    if(r.state!==next[action]![0])fail('POINTS_GIFT_STATE_INVALID','当前状态不能执行此操作',409);
-   const carrier=typeof b.carrierName==='string'?b.carrierName.trim():null,tracking=typeof b.trackingNumber==='string'?b.trackingNumber.trim():null;
-   if(action==='ship'&&(!carrier||carrier.length>50||!tracking||!/^[A-Za-z0-9-]{6,80}$/.test(tracking)))fail('POINTS_GIFT_TRACKING_REQUIRED','请填写真实承运商与运单号');
+   const parcel=action==='ship'?deliveryParcel(b,{requireCode:false,trackingLimit:80,problem:'POINTS_GIFT_TRACKING_REQUIRED'}):undefined;
    if(action==='cancel'||action==='return_received')await this.refund(c,r,now,action==='cancel');
    const updated=(await c.query(`UPDATE member_points_redemption SET state=$2,version=version+1,updated_at=$3,
-    carrier_name=COALESCE($4,carrier_name),tracking_number=COALESCE($5,tracking_number) WHERE id=$1 RETURNING *`,[redemptionId,next[action]![1],now,action==='ship'?carrier:null,action==='ship'?tracking:null])).rows[0];
+    carrier_name=COALESCE($4,carrier_name),tracking_number=COALESCE($5,tracking_number),carrier_code=COALESCE($6,carrier_code)
+    WHERE id=$1 RETURNING *`,[redemptionId,next[action]![1],now,parcel?.carrierName??null,parcel?.trackingNumber??null,parcel?.carrierCode||null])).rows[0];
    await c.query(`INSERT INTO member_points_redemption_event(redemption_id,action,operation_id,actor_member_id,request_sha256,reason,occurred_at)
     VALUES($1,$2,$3,$4,$5,$6,$7)`,[redemptionId,action,operation,actor,fingerprint,reason,now]);return this.view(updated);
   });

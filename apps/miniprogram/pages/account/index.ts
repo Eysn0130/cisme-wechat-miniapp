@@ -1,7 +1,8 @@
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { ensureWechatPrivacy } from "../../services/wechat-privacy";
 import {prepareOfficerLoginVisits} from '../../services/officer-attribution';
-import {identifyShareVisitor} from '../../services/share-visit-store';
+import {acknowledgeShareRecovery, identifyShareVisitor, shareRecoveryEntries} from '../../services/share-visit-store';
+import {syncShareVisitRecovery} from '../../services/share-visit-sync';
 import { publishMemberIdentity } from "../../services/member-identity";
 import { needsLoginName, hasCompleteLoginProfile } from "../../services/member-setup";
 import { confirmMemberEntry, memberEntryReady } from "../../services/member-entry";
@@ -397,9 +398,11 @@ Page({
       // this default only for a new member; later logins retain saved profile.
       const base = { displayName: "CISME 会员", consents: [{ documentType: "privacy", version: legalDocuments.privacy }, { documentType: "terms", version: legalDocuments.terms }] };
       if (legalDocuments.crossBorder) base.consents.push({documentType:"cross_border",version:legalDocuments.crossBorder});
-      let result: { sessionToken: string; memberId: string; onboardingRequired?:boolean };
+      let result: {sessionToken:string;memberId:string;onboardingRequired?:boolean;settledShareVisits?:number[]};
       const runtime = getApp<IAppOption>().globalData;
       void prepareOfficerLoginVisits().catch(()=>{});
+      const shareVisits=shareRecoveryEntries(true);
+      const loginData={...base,...(shareVisits.length?{shareVisits:shareVisits.map(item=>item.payload)}:{})};
       if(!this.data.pageAlive||this.data.authAttempt!==attempt)return;
       if(this.data.legalAttempt!==legalAttempt||!this.data.agreementAccepted||(legalDocuments.crossBorder&&!this.data.crossBorderAccepted)){this.setData({error:'协议状态已更新，请确认后重新登录。'},scrollToAccountError);return;}
       if (shouldUseDevelopmentIdentity(account.miniProgram.envVersion, wx.getDeviceInfo().platform, runtime.remoteDebugMode, Boolean(runtime.cloudFunction))) {
@@ -407,7 +410,7 @@ Page({
         wx.setStorageSync("cisme.devUserId", deviceId);
         this.setData({ identityCommitStarted: true });
         wx.enableAlertBeforeUnload({ message: "登录正在处理中，离开后请先确认账号状态。" });
-        result = await request({ path: "/v1/identity/dev", method: "POST", authMode: "public", data: { ...base, externalUserId: deviceId } });
+        result = await request({ path: "/v1/identity/dev", method: "POST", authMode: "public", data: { ...loginData, externalUserId: deviceId } });
       } else {
         const login = await wx.login();
         if (!this.data.pageAlive || this.data.authAttempt !== attempt) return;
@@ -420,13 +423,15 @@ Page({
         }
         this.setData({ identityCommitStarted: true });
         wx.enableAlertBeforeUnload({ message: "登录正在处理中，离开后请先确认账号状态。" });
-        result = await request({ path: "/v1/identity/wechat", method: "POST", authMode: "public", data: { ...base, code: login.code } });
+        result = await request({ path: "/v1/identity/wechat", method: "POST", authMode: "public", data: { ...loginData, code: login.code } });
       }
       if (!this.data.pageAlive || this.data.authAttempt !== attempt) return;
       setSessionToken(result.sessionToken);
       this.loginFlowToken=result.sessionToken;
       this.loginOwnerId=result.memberId || "";
       identifyShareVisitor(result.sessionToken, this.loginOwnerId);
+      if(Array.isArray(result.settledShareVisits))acknowledgeShareRecovery(shareVisits,result.settledShareVisits);
+      void syncShareVisitRecovery().catch(()=>{});
       const destination = memberLoginDestination(this.authenticationReturnUrl);
       if (result.onboardingRequired && destination !== careHome) {
         runtime.onboardingReturnUrl = destination;

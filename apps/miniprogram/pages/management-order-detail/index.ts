@@ -1,7 +1,7 @@
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { requireCapability } from "../../services/authority";
 import { centsToYuan } from "../../services/commerce";
-import { managementOrder, managementShipment, shipmentCarriers, type ShipmentCarrier, dispatchShipment, reconcileShipment, clientOperationKey, orderLineSummary, type CommerceOrder, type ManagementOrderAddress, type NoCourierDelivery, type OrderShipment, type ShipmentDispatchInput } from "../../services/orders";
+import { managementOrder, managementShipment, shipmentCarriers, matchShipmentCarrier, scanShipmentNumber, type ShipmentCarrier, dispatchShipment, reconcileShipment, clientOperationKey, orderLineSummary, type CommerceOrder, type ManagementOrderAddress, type NoCourierDelivery, type OrderShipment, type ShipmentDispatchInput, type ShipmentCorrection } from "../../services/orders";
 import { currentChromeStyle } from "../../services/layout";
 import {cancelPageReads, pageRead} from "../../services/page-requests";
 import { downloadPrivateMedia, request } from "../../services/api";
@@ -41,12 +41,13 @@ Page({
  refreshTimer:null as ReturnType<typeof setInterval>|null,
  refreshInFlight:false,
  pendingDispatch:null as {key:string;input:ShipmentDispatchInput}|null,
+ pendingShippingQuery:null as {key:string;evidence:string;correction?:ShipmentCorrection}|null,
  caseSnapshot:null as RefundReviewCase|null,
  caseImageRead:null as CaseImageRead|null,
  pendingDecision:null as DecisionAttempt|null,
  data:{chromeStyle:currentChromeStyle(),id:"",order:null as any,shipment:null as OrderShipment|null,shipmentLabel:"",shippedLabel:"",syncLabel:"",messageLabel:"",canReadShipment:false,canDispatch:false,canOpenAftersale:false,...emptyAftersale,
   caseImages:[] as CaseImage[],caseImagesBusy:false,caseImagesMore:false,caseImagesError:false,
-  decisionBusy:false,decisionRetry:false,decisionFeedback:"",shipmentLoading:false,shipmentError:"",carriers:[] as ShipmentCarrier[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersLoading:false,carriersError:"",dispatchBusy:false,dispatchRecovery:false,dispatchMessage:"",form:emptyForm(),loading:true,navigating:false,error:"",invalidId:false,pageAlive:true,epoch:0},
+  decisionBusy:false,decisionRetry:false,decisionFeedback:"",shipmentLoading:false,shipmentError:"",carriers:[] as ShipmentCarrier[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersLoading:false,carriersError:"",dispatchBusy:false,dispatchRecovery:false,dispatchMessage:"",correcting:false,shippingQueryPending:false,autoCarrier:false,carrierSuggestions:[] as ShipmentCarrier[],carrierMatchHint:"",form:emptyForm(),loading:true,navigating:false,error:"",invalidId:false,pageAlive:true,epoch:0},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
  onLoad(query:Record<string,string|undefined>){const id=query.id??"";this.setData({id,invalidId:!orderIdPattern.test(id)});},
  async onShow(){
@@ -60,20 +61,20 @@ Page({
   this.resetCaseImages();
   this.setData({carriers:[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersLoading:false,carriersError:"",order:null,shipment:null,
    canReadShipment:false,canDispatch:false,canOpenAftersale:false,...emptyAftersale,decisionBusy:false,decisionRetry:false,decisionFeedback:"",
-   form:emptyForm(),dispatchBusy:false,dispatchRecovery:false,dispatchMessage:"",shipmentError:""});
+   form:emptyForm(),correcting:false,shippingQueryPending:false,autoCarrier:false,carrierSuggestions:[],carrierMatchHint:"",dispatchBusy:false,dispatchRecovery:false,dispatchMessage:"",shipmentError:""});
  },
- onUnload(){this.onHide();this.pendingDecision=null;},
+ onUnload(){this.onHide();this.pendingDecision=null;this.pendingShippingQuery=null;},
  current(epoch:number,token:string){return this.data.pageAlive&&this.data.epoch===epoch&&token===getApp<IAppOption>().globalData.sessionToken;},
  normalize(order:CommerceOrder<ManagementOrderAddress>){return {...order,statusLabel:order.aftersale?aftersaleLabels[order.aftersale.phase]:order.status==="paid"&&(order.refundedCents??0)>0?(order.refundedCents!>=order.totalCents?"已退款":"部分退款"):(labels[order.status]??order.status),totalYuan:centsToYuan(order.totalCents),creditYuan:centsToYuan(order.creditTenderCents),cashYuan:centsToYuan(order.cashPayableCents),createdLabel:new Date(order.createdAt).toLocaleString("zh-CN",{hour12:false,timeZone:"Asia/Shanghai"}),lines:order.lines.map(line=>({...line,totalYuan:centsToYuan(line.totalCents)})),addressSummary:order.address?`${order.address.province}${order.address.city}${order.address.district}`:""};},
  async load(){
   if(this.data.dispatchBusy||this.data.decisionBusy)return;
   const epoch=++this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
-  if(this.lastReadToken!==token)this.pendingDecision=null;
+  if(this.lastReadToken!==token){this.pendingDecision=null;this.pendingShippingQuery=null;}
   this.lastReadToken=token;
   this.pendingDispatch=null;this.capabilities=[];this.caseSnapshot=null;
   this.resetCaseImages();
   this.setData({order:null,shipment:null,canReadShipment:false,canDispatch:false,canOpenAftersale:false,...emptyAftersale,
-   decisionRetry:false,decisionFeedback:"",form:emptyForm(),loading:true,error:"",shipmentError:"",dispatchRecovery:false,dispatchMessage:""});
+   decisionRetry:false,decisionFeedback:"",correcting:false,autoCarrier:false,form:emptyForm(),shippingQueryPending:!!this.pendingShippingQuery,loading:true,error:"",shipmentError:"",dispatchRecovery:false,dispatchMessage:this.pendingShippingQuery?"上次查询结果待核对。":""});
   if(this.data.invalidId){if(this.current(epoch,token))this.setData({loading:false,error:"请从订单列表选择一笔订单。"});return;}
   const allowed=await requireCapability("commerce.order.read");
   if(!this.current(epoch,token))return;
@@ -96,12 +97,12 @@ Page({
  },
  async recheckOrder(){
   const order=this.data.order,epoch=this.data.epoch,token=this.lastReadToken;
-  if(!order||this.refreshInFlight||this.data.loading||this.data.navigating||this.data.dispatchBusy||this.pendingDispatch||this.data.decisionBusy
+  if(!order||this.refreshInFlight||this.data.loading||this.data.navigating||this.data.dispatchBusy||this.pendingDispatch||this.pendingShippingQuery||this.data.decisionBusy
     ||!this.current(epoch,token))return;
   this.refreshInFlight=true;
   try{
    const latest=await managementOrder(this.data.id);
-   if(!this.current(epoch,token)||this.data.navigating||this.data.dispatchBusy||this.pendingDispatch||this.data.decisionBusy)return;
+   if(!this.current(epoch,token)||this.data.navigating||this.data.dispatchBusy||this.pendingDispatch||this.pendingShippingQuery||this.data.decisionBusy)return;
    if(latest.version!==order.version||latest.aftersale?.caseId!==order.aftersale?.caseId
      ||latest.aftersale?.phase!==order.aftersale?.phase||latest.aftersaleCaseId!==order.aftersaleCaseId
      ||latest.refundedCents!==order.refundedCents){await this.load();return;}
@@ -330,7 +331,7 @@ Page({
     :shipment.holdReason==='refund'?"退款处理中，暂停发货"
     :shipment.autoReceiptAt&&shipment.logisticsState==='shipped'?"已发货":deliveryLabels[shipment.logisticsState]??"状态待核对";
    const canDispatch=this.data.canReadShipment&&!this.data.order?.aftersale&&!shipment.holdReason;
-   this.setData({shipment,canDispatch,shippedLabel,shipmentLabel,syncLabel:syncLabels[shipment.wechatSyncState??""]??"微信同步尚未开始",messageLabel:({queued:"物流消息待登记",retry:"物流消息稍后重试",dispatching:"物流消息结果待核对",registered:"物流消息已登记",unknown:"物流消息结果待核对",review:"物流消息需人工核对",cancelled:"物流消息已停止"} as Record<string,string>)[shipment.logisticsMessageState??""]??""});
+   this.setData({shipment,canDispatch,shippedLabel,shipmentLabel,syncLabel:syncLabels[shipment.wechatSyncState??""]??"微信同步尚未开始",messageLabel:shipment.logisticsMessageOriginal?"物流消息对应原运单":({queued:"物流消息待登记",retry:"物流消息稍后重试",dispatching:"物流消息结果待核对",registered:"物流消息已登记",unknown:"物流消息结果待核对",review:"物流消息需人工核对",cancelled:"物流消息已停止"} as Record<string,string>)[shipment.logisticsMessageState??""]??""});
    if(canDispatch&&shipment.logisticsState==="awaiting_dispatch"&&!this.data.order?.refundedCents&&this.data.order?.status==="paid"&&this.data.order.transactionSourceKind==="verified_commerce")void this.loadCarriers();
    if(shipment.id&&this.pendingDispatch){this.pendingDispatch=null;this.setData({form:emptyForm(),dispatchRecovery:false,dispatchMessage:"已核对到发货记录。"});}
   }catch(error){if(this.current(epoch,token)){const status=(error as {status?:number}).status;
@@ -344,7 +345,7 @@ Page({
  },
  async loadCarriers(){
   const epoch=this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
-  if(!this.current(epoch,token)||token!==this.lastReadToken||!this.data.canDispatch||this.data.shipment?.logisticsState!=="awaiting_dispatch"||this.data.carriersLoading)return;
+  if(!this.current(epoch,token)||token!==this.lastReadToken||!this.data.canDispatch||(!this.data.correcting&&this.data.shipment?.logisticsState!=="awaiting_dispatch")||this.data.carriersLoading)return;
   this.setData({carriersLoading:true,carriersError:""});
   try{const result=await shipmentCarriers(this);
    if(!this.current(epoch,token)||!this.data.canDispatch)return;
@@ -357,30 +358,94 @@ Page({
   }}finally{if(this.current(epoch,token))this.setData({carriersLoading:false});}
  },
  selectCarrier(event:WechatMiniprogram.PickerChange){
-  if(this.data.dispatchBusy||this.pendingDispatch||!this.data.canDispatch||this.lastReadToken!==getApp<IAppOption>().globalData.sessionToken)return;
+  if(this.data.dispatchBusy||this.pendingDispatch||this.pendingShippingQuery||!this.data.canDispatch||this.lastReadToken!==getApp<IAppOption>().globalData.sessionToken)return;
   const index=Number(event.detail.value),row=this.data.carriers[index-1];if(!Number.isSafeInteger(index)||!row)return;
-  this.setData({carrierIndex:index,form:{...this.data.form,carrierCode:row.id,carrierName:row.name},dispatchMessage:""});
+  this.setData({carrierIndex:index,form:{...this.data.form,carrierCode:row.id,carrierName:row.name},autoCarrier:false,dispatchMessage:""});
  },
- shipmentInput(event:WechatMiniprogram.Input){if(this.data.dispatchBusy||this.pendingDispatch||!this.data.canDispatch)return;const field=event.currentTarget.dataset.field as keyof ReturnType<typeof emptyForm>;
+ shipmentInput(event:WechatMiniprogram.Input){if(this.data.dispatchBusy||this.pendingDispatch||this.pendingShippingQuery||!this.data.canDispatch)return;const field=event.currentTarget.dataset.field as keyof ReturnType<typeof emptyForm>;
   if(!Object.prototype.hasOwnProperty.call(emptyForm(),field))return;
   const value=event.detail.value.trim();
-  this.setData({form:{...this.data.form,[field]:field==='carrierCode'?value.normalize('NFKC').toUpperCase():field==='trackingNumber'?value.normalize('NFKC'):value},dispatchMessage:""});},
+  if(field==="trackingNumber"){this.setTracking(value.normalize('NFKC'));return;}
+  this.setData({form:{...this.data.form,[field]:field==='carrierCode'?value.normalize('NFKC').toUpperCase():value},dispatchMessage:"",...(field==='carrierCode'||field==='carrierName'?{autoCarrier:false}:{})});},
+ setTracking(trackingNumber:string){
+  const form={...this.data.form,trackingNumber};
+  if(this.data.autoCarrier&&this.data.form.trackingNumber!==trackingNumber){
+   form.carrierCode='';form.carrierName='';
+   this.setData({autoCarrier:false,carrierIndex:0});
+  }
+  this.setData({form,carrierSuggestions:[],carrierMatchHint:"",dispatchMessage:""});
+ },
+
+ async detectCarrier(){
+  const trackingNumber=this.data.form.trackingNumber,epoch=this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
+  if(!/^[A-Za-z0-9-]{6,64}$/.test(trackingNumber)||this.data.dispatchBusy||this.pendingDispatch||this.pendingShippingQuery||!this.data.canDispatch)return;
+  const current=()=>this.current(epoch,token)&&this.data.canDispatch&&this.data.form.trackingNumber===trackingNumber;
+  try{
+   const {available,ambiguous,candidates}=await matchShipmentCarrier(trackingNumber);
+   if(!current())return;
+   const unique=!ambiguous&&candidates.length===1&&!this.data.form.carrierCode?candidates[0]:undefined;
+   this.setData({carrierSuggestions:unique?[]:candidates,carrierMatchHint:available?(!candidates.length?"未识别到承运商":unique?"已预选承运商，请核对":"请选择实际承运商"):"请手动选择承运商",
+    ...(unique?{autoCarrier:true,form:{...this.data.form,carrierCode:unique.id,carrierName:unique.name},carrierIndex:this.data.carriers.findIndex(x=>x.id===unique.id)+1}:{})});
+  }catch{if(current())this.setData({carrierMatchHint:"请手动选择承运商"});}
+ },
+ selectSuggestion(event:WechatMiniprogram.TouchEvent){
+  const row=this.data.carrierSuggestions.find(c=>c.id===event.currentTarget.dataset.id);
+  if(!row||this.data.dispatchBusy||this.pendingShippingQuery||!this.data.canDispatch)return;
+  this.setData({form:{...this.data.form,carrierCode:row.id,carrierName:row.name},autoCarrier:false,carrierIndex:this.data.carriers.findIndex(x=>x.id===row.id)+1,carrierSuggestions:[],carrierMatchHint:""});
+ },
+ async scanTracking(){
+  const epoch=this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
+  if(!this.data.canDispatch||this.data.dispatchBusy||this.pendingDispatch||this.pendingShippingQuery)return;
+  try{
+   const trackingNumber=await scanShipmentNumber();
+   if(!trackingNumber||!this.current(epoch,token)||!this.data.canDispatch)return;
+   this.setTracking(trackingNumber);
+   void this.detectCarrier();
+  }catch(error){if(this.current(epoch,token))this.setData({dispatchMessage:(error as {title?:string}).title??"扫码未完成，请输入运单号。"});}
+ },
+ openCorrection(){
+  const shipment=this.data.shipment;
+  if(!this.data.canDispatch||this.data.dispatchBusy||this.pendingShippingQuery||this.data.order?.refundedCents||shipment?.deliveryMethod!=='express'||shipment.logisticsState!=='shipped'||shipment.receiptConfirmedAt)return;
+  this.setData({correcting:true,autoCarrier:false,carrierIndex:0,form:emptyForm(),carrierSuggestions:[],carrierMatchHint:"",dispatchMessage:""});
+  void this.loadCarriers();
+ },
+ closeCorrection(){if(!this.data.dispatchBusy&&!this.pendingShippingQuery)this.setData({correcting:false,autoCarrier:false,form:emptyForm(),carrierSuggestions:[],carrierMatchHint:"",dispatchMessage:""});},
  async reconcile(){
   if(this.lastReadToken!==getApp<IAppOption>().globalData.sessionToken){await this.load();return;}
-  if(this.data.dispatchBusy||!this.data.pageAlive||!this.data.canDispatch||this.data.shipment?.wechatSyncState!=="manual_review")return;
-  const evidence=this.data.form.evidenceReference;
-  if(!/^[A-Za-z0-9._:-]{8,120}$/.test(evidence)){this.setData({dispatchMessage:"请填写本次人工核对记录编号（8–120 位字母、数字或 . _ : -）。"});return;}
+  const shipment=this.data.shipment;
+  if(this.data.dispatchBusy||!this.data.pageAlive||!this.data.canReadShipment)return;
+  let attempt=this.pendingShippingQuery;
+  if(!attempt){
+   const correcting=this.data.correcting;
+   if(!this.data.canDispatch||!shipment||
+     shipment.wechatSyncState!=="manual_review"&&(!correcting||shipment.wechatSyncState!=="synced"))return;
+   const {carrierCode,carrierName,trackingNumber,evidenceReference}=this.data.form;
+   if(correcting&&(!shipment.version||!/^[A-Z0-9_]{2,32}$/.test(carrierCode)||!carrierName||!/^[A-Za-z0-9-]{6,64}$/.test(trackingNumber))){
+    this.setData({dispatchMessage:"请选择快递公司并填写更正后的运单号。"});return;
+   }
+   if(!/^[A-Za-z0-9._:-]{8,120}$/.test(evidenceReference)){this.setData({dispatchMessage:"请填写本次人工核对记录编号（8–120 位字母、数字或 . _ : -）。"});return;}
+   attempt={key:clientOperationKey("shipping-query"),evidence:evidenceReference,
+    ...(correcting?{correction:{shipmentVersion:shipment.version!,carrierCode,carrierName,trackingNumber}}:{})};
+  }
+  this.pendingShippingQuery=attempt;
   const epoch=this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
-  this.setData({dispatchBusy:true,dispatchMessage:""});
+  this.setData({dispatchBusy:true,shippingQueryPending:true,dispatchMessage:""});
   try{
-   const result=await reconcileShipment(this.data.id,evidence,clientOperationKey("shipping-query"));
+   const result=await reconcileShipment(this.data.id,attempt.evidence,attempt.key,attempt.correction);
    if(!this.current(epoch,token))return;
-   this.setData({dispatchMessage:result.state==="synced"?"已确认微信记录为同一包裹，未重复上传，也未改变签收或退款记录。":"微信尚未确认同一包裹，已保留核对记录。请排查平台原订单，不要重复发货。"});
+   this.pendingShippingQuery=null;
+   this.setData({shippingQueryPending:false});
+   if(attempt.correction){
+    if(result.correctionRecorded)this.setData({correcting:false,autoCarrier:false,form:emptyForm(),carrierMatchHint:"",carrierSuggestions:[],dispatchMessage:"已核对微信并记录新运单。"});
+    else this.setData({dispatchMessage:"微信记录尚未确认新运单，请在微信后台核对后重试。"});
+   }else this.setData({dispatchMessage:result.state==="synced"?"已确认微信记录为同一包裹。":"微信尚未确认同一包裹，请核对平台原订单。"});
    await this.readShipment(epoch,token);
   }catch(error){if(this.current(epoch,token)){
    const status=(error as {status?:number}).status;
+   if(status&&status<500){this.pendingShippingQuery=null;this.setData({shippingQueryPending:false});}
    if(status===401||status===403)this.setData({order:null,shipment:null,canDispatch:false,form:emptyForm(),error:"登录状态或履约权限已变化，请返回管理中心重试。"});
-   else this.setData({dispatchMessage:(error as {title?:string}).title??"暂时无法核对微信结果，已保存的交寄记录不变。请稍后重试。"});
+   else if(status===409){this.setData({correcting:false,dispatchMessage:(error as {title?:string}).title??"订单或运单状态已更新，请重新核对。"});await this.readShipment(epoch,token);}
+   else this.setData({dispatchMessage:this.pendingShippingQuery?"查询结果待核对，重试会沿用原记录。":(error as {title?:string}).title??"暂时无法核对微信结果。"});
   }}finally{if(this.current(epoch,token))this.setData({dispatchBusy:false});}
  },
  submitShipment(){return this.submitDispatch('express');},
