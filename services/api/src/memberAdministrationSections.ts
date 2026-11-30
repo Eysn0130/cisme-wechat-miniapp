@@ -11,7 +11,7 @@ import {DeliveryAddressService} from './deliveryAddress.js';
 type Row=Record<string,any>;
 const names:Record<string,string>={net_run:'净润洗发水',net_xie:'净屑洗发水',essence:'护理精华'};
 function required(value:boolean){if(!value)userFail('CAPABILITY_REQUIRED','当前账号没有此分类的查看权限',403);}
-export async function memberAdministrationSection(service:MemberAdministration,c:DbClient,actor:string,target:string,section:string,input:Row,scope:UserScope,caps:Capability[]){
+export async function memberAdministrationSection(service:MemberAdministration,c:DbClient,actor:string,target:string,section:string,input:Row,scope:UserScope,caps:Capability[],sharing:{assignedReferrerName:string|null;linkSourceName:string|null}|null){
  if(!userSections.includes(section as any))userFail('USER_SECTION_INVALID','资料分类无效');
  if(section==='profile')return {section,data:await service.profile(c,target,scope)};
  const permission:Record<string,boolean>={addresses:scope.contact,care:scope.care,points:scope.points,vouchers:scope.rewards||scope.points,orders:scope.orders,aftersales:scope.orders,sharing:scope.sharing,'sharing-orders':scope.commission,settlements:scope.commission,posts:true,comments:true,support:scope.support,privacy:scope.privacy,logs:true};required(permission[section]===true);
@@ -36,6 +36,7 @@ export async function memberAdministrationSection(service:MemberAdministration,c
   const outstanding=orders.map(sharingOrderView).reduce((n,r)=>userNumber(n+r.outstandingRecoveryCents),0);
   return {section,data:{officer:officerView(officer),policy:officerPolicyView(policy),relation:relation??null,
    pendingReferrer:pending?{code:pending.code,label:pending.label,eligible:pending.eligible}:null,
+   assignedReferrerName:sharing?.assignedReferrerName??null,linkSourceName:sharing?.linkSourceName??null,
    orderCount:scope.commission?orders.length:null,commission:scope.commission?{...buckets,outstandingRecoveryCents:outstanding,taxCents:userNumber(paid.tax),netCents:userNumber(paid.net)}:null,canManage:scope.manage,canFinance:scope.finance}};
  }
  const limit=pageLimit(input.limit),key=pageScope(['member-admin-section',actor,target,section,scope,input.day??null]),cursor=readPageCursor(input.cursor,key);

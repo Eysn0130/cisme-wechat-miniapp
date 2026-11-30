@@ -20,30 +20,35 @@ it('stops category reads after permission is revoked instead of exposing an acti
  page.changeView({detail:{value:'commerce'}});expect(m.read).toHaveBeenCalledTimes(count);expect(page.data.query.view).toBe('profile');
 });
 async function inspector(contact?:any){m.read.mockResolvedValue({member:row,scope,...(contact?{contact}:{})});await import('../../apps/miniprogram/pages/management-members/components/member-inspector/index');component.activate();await flush();}
-it('keeps a member-confirmed future referral separate from the current referral and labels a link visit as a visit',async()=>{
+it('shows the confirmed referrer and first link owner in details without an order status',async()=>{
  await inspector();component.setData({tab:'business',section:'sharing'});
- m.read.mockResolvedValueOnce({data:{officer:null,relation:null,pendingReferrer:{code:'CM1111111111',label:'合成分享官',eligible:true}}});
+ m.read.mockResolvedValueOnce({data:{officer:null,relation:null,assignedReferrerName:'合成推荐人',linkSourceName:'合成链接分享官'}});
  await component.loadTab();
- expect(component.data.sharingRows).toEqual(expect.arrayContaining([{label:'当前推荐人',value:'—'},
-   {label:'待生效推荐人',value:'合成分享官'}]));
+ expect(component.data.sharingRows).toEqual([{label:'本人资格',value:'未申请'},
+   {label:'推荐人',value:'合成推荐人'},{label:'首次链接来源',value:'合成链接分享官'}]);
  const {recordView}=await import('../../apps/miniprogram/pages/management-members/service');
  expect(recordView({kind:'audit',title:'sharing.bind_visit'}).title).toBe('记录分享链接访问');
 });
-it('uses the current referring member name for both sharing columns and refreshes both after a rename',async()=>{
+it('uses the same confirmed name in both columns and identifies a link-only source',async()=>{
  await list();
- const sharing={state:'active',code:'CM1111111111',referrerCode:'CM2222222222',referrerName:'会员乙'};
- const reply=(name:string)=>({scope,total:2,nextCursor:null,items:[
-  {...row,sharing:{...sharing,referrerName:name}},
-  {...row,id:other,displayName:'无生效归属',sharing:{state:'active',code:'CM3333333333'}},
+ const sharing={state:'active',code:'CM1111111111',referrerName:'既有归属',linkSourceName:'链接主人'};
+ const reply=(name:string)=>({scope,total:3,nextCursor:null,items:[
+  {...row,sharing:{...sharing,assignedReferrerName:name}},
+  {...row,id:other,displayName:'仅访问链接',sharing:{state:'none',linkSourceName:'链接主人'}},
+  {...row,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',displayName:'无分享记录',sharing:{state:'none'}},
  ]});
  m.read.mockResolvedValue(reply('会员乙'));
  await page.load();
  page.changeView({detail:{value:'sharing'}});
  expect(page.data.fields.map((field:any)=>field.label)).toEqual(['分享官','推荐人','本人资格']);
  const names=(index:number)=>page.data.items[index].cells.slice(0,2).map((cell:any)=>cell.value);
+ const notes=(index:number)=>page.data.items[index].cells.slice(0,2).map((cell:any)=>cell.note);
  expect(page.data.items[0].displayName).toBe('会员甲');
  expect(names(0)).toEqual(['会员乙','会员乙']);
- expect(names(1)).toEqual(['—','—']);
+ expect(notes(0)).toEqual(['首次链接 · 链接主人','']);
+ expect(names(1)).toEqual(['链接主人','链接主人']);
+ expect(notes(1)).toEqual(['链接来源','链接来源']);
+ expect(names(2)).toEqual(['—','—']);
  m.read.mockResolvedValue(reply('乙的新昵称'));
  page.onPullDownRefresh();await flush();
  expect(names(0)).toEqual(['乙的新昵称','乙的新昵称']);
