@@ -13,7 +13,7 @@ Page({
  onUnload(){this.onHide();this.cleanup();this.raw=[];this.setData({items:[],selected:[],selectedMember:'',inspectorVisible:false,scope:null});},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},onPullDownRefresh(){void this.load(false,true);},onReachBottom(){void this.load(true);},
  current(epoch?:number){if(this.context!==userContext()){this.raw=[];this.setData({items:[],scope:null,selected:[],selectedMember:'',inspectorVisible:false,loading:false,loadingMore:false});return false;}return this.visible&&(epoch==null||epoch===this.epoch);},
- async load(more=false,retain=true):Promise<void>{if(!this.current()||more&&(this.data.loading||this.data.loadingMore||!this.data.nextCursor))return;cancelUserReads(this);const epoch=++this.epoch,q={...this.data.query};this.setData({...(more?{loadingMore:true,moreError:''}:{loading:true,error:'',...(!retain?{items:[],resultReady:false}: {})})});
+ async load(more=false,retain=true):Promise<void>{if(!this.current()||this.data.exporting||more&&(this.data.loading||this.data.loadingMore||!this.data.nextCursor))return;cancelUserReads(this);const epoch=++this.epoch,q={...this.data.query};this.setData({...(more?{loadingMore:true,moreError:''}:{loading:true,error:'',...(!retain?{items:[],resultReady:false}: {})})});
   try{const result=await userSearch<{scope:UserScope;items:UserRow[];total:number;nextCursor:string|null}>(this,q,more?this.data.nextCursor:null);if(!this.current(epoch))return;
    const prepared=await prepareUserRows(result.items);if(!this.current(epoch))return;this.raw=more?[...this.raw,...prepared.filter(v=>!this.raw.some(r=>r.id===v.id))]:prepared;const available=columns(q.view,result.scope),choice=this.fieldChoice[q.view],fields=choice?available.filter(f=>choice.includes(f.id)):available.slice(0,3),selected=more?this.data.selected:this.data.selected.filter(id=>this.raw.some(r=>r.id===id));
    this.setData({scope:result.scope,tabs:allowedViews(result.scope),fields,items:this.raw.map(r=>rowView(r,fields,selected)),total:result.total,nextCursor:result.nextCursor,selected,loading:false,resultReady:true,loadingMore:false,error:'',moreError:'',sortLabel:this.sortName(q.sort),filtered:q.account!=='all'||q.onboarding!=='all'||q.officer!=='all'||Boolean(q.referrer||q.linkSource)});
@@ -30,7 +30,7 @@ Page({
    const available=columns(view,this.data.scope),choice=this.fieldChoice[view],fields=choice?available.filter(f=>choice.includes(f.id)):available.slice(0,3);
    this.setData({query:{...this.data.query,view},fields,items:this.raw.map(r=>rowView(r,fields,[])),selected:[],selecting:false,sheet:''});
   }else this.apply({...this.data.query,view,sort:'registered'});},
- apply(query:UserQuery){this.setData({query,selected:[],selecting:false,sheet:'',nextCursor:null});void this.load(false,false);},
+ apply(query:UserQuery){if(this.data.exporting)return;this.setData({query,selected:[],selecting:false,sheet:'',nextCursor:null});void this.load(false,false);},
  openFilter(){const q=this.data.query,s=this.data.scope,sortValues=['registered','number',...(s?.orders?['paid']:[]),...(s?.points?['points']:[]),...(s?.care?['care','recent']:[])];this.setData({sheet:'filter',draft:{...q},accountIndex:accountValues.indexOf(q.account),onboardingIndex:onboardingValues.indexOf(q.onboarding),officerIndex:officerValues.indexOf(q.officer),sortValues,sorts:sortValues.map(v=>this.sortName(v)),sortIndex:sortValues.indexOf(q.sort),directionIndex:q.direction==='asc'?1:0});},
  pick(e:WechatMiniprogram.PickerChange){const key=String(e.currentTarget.dataset.key);if(['accountIndex','onboardingIndex','officerIndex','sortIndex','directionIndex'].includes(key))this.setData({[key]:Number(e.detail.value)});},
  editShareFilter(e:WechatMiniprogram.Input){
@@ -55,7 +55,26 @@ Page({
  administratorUpdated(){void this.load(false,true);},
  administratorSelect(){if(!this.data.scope?.administrators||!this.current())return;this.setData({administratorSelecting:!this.data.administratorSelecting,selecting:false,selected:[]});},
  close(){this.setData({sheet:''});},stop(){},retry(){void this.load();},more(){void this.load(true);},
- async exportUsers(){if(this.data.exporting||!this.data.scope?.export||!this.current())return;const selected=this.data.selected,choices=selected.length?[`导出所选 ${selected.length} 人`,`导出当前筛选 ${this.data.total} 人`]:[`导出当前筛选 ${this.data.total} 人`];let choice:WechatMiniprogram.ShowActionSheetSuccessCallbackResult;try{choice=await wx.showActionSheet({itemList:choices});}catch{return;}const epoch=this.epoch;if(!this.current(epoch))return;this.setData({exporting:true,error:''});try{const result=await request<{csv:string;count:number}>({path:'/v1/management/users/export',method:'POST',data:{query:this.data.query,...(selected.length&&choice.tapIndex===0?{ids:[...selected]}:{})}});if(!this.current(epoch))return;const path=wx.env.USER_DATA_PATH+'/user-management-'+Date.now()+'.csv',release=registerPrivateExport(path);this.files.push(release);wx.getFileSystemManager().writeFileSync(path,result.csv,'utf8');wx.shareFileMessage({filePath:path,fileName:'用户管理.csv',fail:()=>{if(this.current())wx.showToast({title:'未发送，可重新导出',icon:'none'});}});}catch(e){if(this.current(epoch))this.setData({error:userError(e)});}finally{if(this.current(epoch))this.setData({exporting:false});}},
+ async exportUsers(){
+  if(this.data.exporting||this.data.loading||!this.data.resultReady||!this.data.total||!this.data.scope?.export||!this.current())return;
+  const epoch=this.epoch,query={...this.data.query},selected=[...this.data.selected];
+  const all=`导出当前筛选 ${this.data.total} 人`;
+  const choices=selected.length?[`导出所选 ${selected.length} 人`,all]:[all];
+  this.setData({exporting:true,error:''});
+  try{
+   let choice:WechatMiniprogram.ShowActionSheetSuccessCallbackResult;
+   try{choice=await wx.showActionSheet({itemList:choices});}catch{return;}
+   if(!this.current(epoch))return;
+   const result=await request<{csv:string;count:number}>({path:'/v1/management/users/export',method:'POST',
+    data:{query,...(selected.length&&choice.tapIndex===0?{ids:selected}:{})}});
+   if(!this.current(epoch))return;
+   const path=wx.env.USER_DATA_PATH+'/user-management-'+Date.now()+'.csv',release=registerPrivateExport(path);
+   this.files.push(release);
+   wx.getFileSystemManager().writeFileSync(path,result.csv,'utf8');
+   wx.shareFileMessage({filePath:path,fileName:'用户管理.csv',fail:()=>{if(this.current(epoch))wx.showToast({title:'未发送，可重新导出',icon:'none'});}});
+  }catch(e){if(this.current(epoch))this.setData({error:userError(e)});}
+  finally{if(this.current(epoch))this.setData({exporting:false});}
+ },
  cleanup(){for(const release of this.files)release();this.files=[];},
  commercial(){wx.navigateTo({url:'/pages/management-members/commercial/index'});},
  back(){wx.navigateBack({fail:()=>wx.redirectTo({url:'/pages/management/index'})});}
