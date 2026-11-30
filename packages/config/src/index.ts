@@ -70,6 +70,7 @@ export interface AppConfig {
   media: { directUploadEnabled: boolean; ugcScanBaseUrl: string | null; ugcScanWorkerMode: 'embedded' | 'standalone';
     ugcImageSafetyMode: 'wechat_v2_async' | 'wechat_v1_sync' };
   commerce: { orderFlowEnabled: boolean; quoteTtlMinutes: number; pendingOrderTtlMinutes: number;
+    carrierRecognitionFile?: string;
     fulfillment?: { appId: string; merchantId: string; authorizationFile?: string };
     simulatedPayment?: { appId: string; merchantId: string; channelUrl: string;
       transferSceneId?: string };
@@ -329,6 +330,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
 
   const fulfillmentEnabled=bool(env.COMMERCE_FULFILLMENT_ENABLED);
+  const carrierRecognitionFile=env.COMMERCE_CARRIER_RECOGNITION_FILE?.trim();
+  if(carrierRecognitionFile&&(!carrierRecognitionFile.startsWith('/')||carrierRecognitionFile.includes('\0')))
+    throw new Error('FAIL_CLOSED:COMMERCE_CARRIER_RECOGNITION_FILE_ABSOLUTE_REQUIRED');
   const fulfillment=fulfillmentEnabled?{
     appId:required('WECHAT_APP_ID',env.WECHAT_APP_ID),
     merchantId:required('COMMERCE_FULFILLMENT_MERCHANT_ID',env.COMMERCE_FULFILLMENT_MERCHANT_ID),
@@ -404,6 +408,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ugcImageSafetyMode: ugcImageSafetyMode as 'wechat_v2_async' | 'wechat_v1_sync' },
     commerce: {
       orderFlowEnabled,
+      ...(carrierRecognitionFile?{carrierRecognitionFile}:{}),
       ...(fulfillment?{fulfillment}:{}),
       quoteTtlMinutes: integer("COMMERCE_QUOTE_TTL_MINUTES", env.COMMERCE_QUOTE_TTL_MINUTES, 10, 1, 60),
       pendingOrderTtlMinutes: integer("COMMERCE_PENDING_ORDER_TTL_MINUTES", env.COMMERCE_PENDING_ORDER_TTL_MINUTES, 30, 5, 120),

@@ -21,7 +21,9 @@ export function userProjectionSql(s:Pick<UserScope,'points'|'orders'|'care'|'rew
  relation.officer_id AS referrer_id,referrer.referral_code AS referrer_code,referring_member.display_name AS referrer_name,
  relation.source AS referrer_source,relation.version AS relation_version,
  COALESCE(confirmed_referrer.display_name,referring_member.display_name) AS assigned_referrer_name,
- link_owner.display_name AS link_source_name,
+ COALESCE(confirmed_referrer.id,referring_member.id) AS assigned_referrer_id,
+ confirmed_referrer.display_name AS confirmed_referrer_name,
+ link_owner.display_name AS link_source_name,link_owner.id AS link_source_id,
  COALESCE(direct.direct_count,0)::int AS direct_count,
  GREATEST(care.last_at,ord.last_at,ugc.last_at,sup.last_at) AS recent_at
  FROM member m LEFT JOIN member_card_number mc ON mc.member_id=m.id
@@ -55,12 +57,18 @@ export function userProjectionSql(s:Pick<UserScope,'points'|'orders'|'care'|'rew
    AND confirmation.state='pending' AND confirmation.source='member_choice'
  LEFT JOIN member confirmed_referrer ON confirmed_referrer.id=confirmation.officer_id AND confirmed_referrer.status<>'deleted'
  LEFT JOIN LATERAL(SELECT candidate.member_id FROM (
-   (SELECT l.officer_id AS member_id,v.visited_at AS visited_at,v.id FROM sharing_visit v JOIN sharing_link l ON l.share_id=v.share_id
-    WHERE v.visitor_id=m.id AND v.bound_at IS NOT NULL AND l.officer_id<>m.id ORDER BY v.visited_at,v.id LIMIT 1)
+   SELECT l.officer_id AS member_id,v.visited_at,v.id,v.capture_stream,v.capture_order
+    FROM sharing_visit v JOIN sharing_link l ON l.share_id=v.share_id
+    WHERE v.visitor_id=m.id AND v.bound_at IS NOT NULL AND l.officer_id<>m.id
    UNION ALL
-   SELECT a.sharer_member_id,v.first_seen_at,v.id FROM share_attribution a JOIN share_visit v ON v.id=a.share_visit_id
-    WHERE a.converted_member_id=m.id AND a.conversion_type='identity' AND v.visitor_member_id=m.id
- ) candidate WHERE ${yes(s.sharing)} ORDER BY candidate.visited_at,candidate.id LIMIT 1) first_link ON true
+   SELECT l.member_id,v.first_seen_at,v.id,v.capture_stream,v.capture_order
+    FROM share_visit v JOIN share_link l ON l.id=v.share_link_id
+    WHERE v.visitor_member_id=m.id AND l.member_id<>m.id AND (v.capture_stream IS NOT NULL OR EXISTS (
+      SELECT 1 FROM share_attribution a WHERE a.share_visit_id=v.id AND a.converted_member_id=m.id AND a.conversion_type='identity'))
+ ) candidate WHERE ${yes(s.sharing)}
+   ORDER BY min(candidate.visited_at) OVER(PARTITION BY COALESCE(candidate.capture_stream,candidate.id::text)),
+     COALESCE(candidate.capture_stream,candidate.id::text),candidate.capture_order,candidate.id
+   LIMIT 1) first_link ON true
  LEFT JOIN member link_owner ON link_owner.id=first_link.member_id AND link_owner.status<>'deleted'
  LEFT JOIN LATERAL(SELECT count(*) AS direct_count FROM sharing_customer_relation r JOIN member buyer ON buyer.id=r.buyer_id
    WHERE ${yes(s.sharing)} AND r.officer_id=m.id AND buyer.status='active' AND buyer.registration_completed_at IS NOT NULL

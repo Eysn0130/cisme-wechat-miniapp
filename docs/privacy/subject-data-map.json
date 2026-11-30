@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "eac9a58eef7bc47c31799bc6fad39acaf8560ce65e4fe06f1e92f63dfc196d0b",
+  "migrationSetSha256": "b4e6511e98f9a0e05ba3904fa30976a92e315d25d5a2ddfeafeec580b04a02a9",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -53,12 +53,47 @@
         "key_version",
         "shipment_encrypted",
         "operation_id",
-        "request_sha256"
+        "request_sha256",
+        "carrier_code"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
       "retention": "TRANSACTION_POLICY_AND_LEGAL_HOLD",
       "fullSubjectResolverStatus": "OWNER_SESSION_PROJECTOR_IMPLEMENTED"
+    },
+    {
+      "table": "activity_reward_shipment_revision",
+      "subjectPaths": [
+        [
+          "activity_reward_shipment_revision.claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "activity_reward_shipment_revision.corrected_by -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [
+        "corrected_by"
+      ],
+      "specialHandling": "The recipient receives their own historical carrier name and correction time, never encrypted waybills, operator identifiers or free-form reasons. Object-specific retention and legal holds apply.",
+      "exportFields": [
+        "claim_id",
+        "previous_carrier_name",
+        "created_at"
+      ],
+      "excludedFields": [
+        "previous_version",
+        "previous_carrier_code",
+        "previous_shipment_encrypted",
+        "corrected_by",
+        "reason"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
+      "fullSubjectResolverStatus": "TYPED_RESOLVER_REQUIRED"
     },
     {
       "table": "appeal",
@@ -1351,6 +1386,43 @@
         "created_by_member_id",
         "created_at",
         "delivery_method"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
+      "fullSubjectResolverStatus": "TYPED_RESOLVER_REQUIRED"
+    },
+    {
+      "table": "commerce_shipment_correction",
+      "subjectPaths": [
+        [
+          "commerce_shipment_correction.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_shipment_correction.corrected_by -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [
+        "corrected_by"
+      ],
+      "specialHandling": "The original transaction and shipment remain available. The buyer receives their own verified carrier name and time, never encrypted parcels, internal evidence references or operator identifiers. Object-specific retention and legal holds apply.",
+      "exportFields": [
+        "shipment_id",
+        "carrier_name",
+        "verified_at"
+      ],
+      "excludedFields": [
+        "id",
+        "source_version",
+        "corrected_by",
+        "encrypted_parcel",
+        "key_version",
+        "evidence_reference",
+        "platform_order_state"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -5353,7 +5425,8 @@
         "address_hmac",
         "key_version",
         "operation_id",
-        "request_sha256"
+        "request_sha256",
+        "carrier_code"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -6705,7 +6778,7 @@
         ]
       ],
       "actorColumns": [],
-      "specialHandling": "Follow each distinct subject role; shared rows require field-specific projection.",
+      "specialHandling": "Follow each distinct subject role; shared rows require field-specific projection. Verified identity may recover interrupted link observations. Client capture stream/order and receipt are internal and excluded from member or administrator exports.",
       "exportFields": [],
       "excludedFields": [
         "id",
@@ -6713,7 +6786,10 @@
         "visit_key",
         "visitor_member_id",
         "first_seen_at",
-        "last_seen_at"
+        "last_seen_at",
+        "capture_stream",
+        "capture_order",
+        "identity_pending"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -8085,7 +8161,7 @@
         ]
       ],
       "actorColumns": [],
-      "specialHandling": "visitor_id is the visitor; link.officer_id is a different subject. Export only the requesting visitor’s fact; never export customer visits to a promoter. visit_key/token_hash/token_ciphertext are anti-replay opaque binding credentials and excluded. Anonymous facts contain no member identity until authenticated binding.",
+      "specialHandling": "visitor_id is the visitor; link.officer_id is a different subject. Export only the requesting visitor’s fact; never export customer visits to a promoter. visit_key/token_hash/token_ciphertext are anti-replay opaque binding credentials and excluded. Anonymous facts contain no member identity until authenticated binding. Verified identity may recover interrupted link observations. Client capture stream/order and receipt are internal and excluded from member or administrator exports.",
       "exportFields": [
         "id",
         "share_id",
@@ -8096,7 +8172,9 @@
         "token_ciphertext",
         "token_hash",
         "visit_key",
-        "visitor_id"
+        "visitor_id",
+        "capture_stream",
+        "capture_order"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",

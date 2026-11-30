@@ -68,7 +68,7 @@
     <text wx:if="{{shipment.id && messageLabel}}">{{messageLabel}}</text>
     <text wx:if="{{shipment.wechatReceipt}}">{{shipment.wechatReceipt.label}}</text>
     <text wx:if="{{shipment.receiptConfirmedAt && !shipment.autoReceiptAt && shipment.wechatReceipt.status!=='confirmed' && shipment.wechatReceipt.status!=='completed'}}">商城已记录收货</text>
-    <block wx:if="{{canDispatch && shipment.wechatSyncState==='manual_review'}}">
+    <block wx:if="{{canDispatch && !shippingQueryPending && !correcting && shipment.wechatSyncState==='manual_review'}}">
       <text>微信同步需要人工核对，发货记录已保存。</text>
       <label>
         <text>人工核对记录编号</text>
@@ -76,7 +76,9 @@
       </label>
       <button class="primary-button {{dispatchBusy ? 'control--disabled' : ''}}" bindtap="reconcile" disabled="{{dispatchBusy}}" loading="{{dispatchBusy}}">重新查询微信结果</button>
     </block>
-    <block wx:if="{{canDispatch && shipment.logisticsState==='awaiting_dispatch' && !order.refundedCents && order.status==='paid' && order.transactionSourceKind==='verified_commerce'}}">
+    <button wx:if="{{canDispatch && !shippingQueryPending && !order.refundedCents && !correcting && shipment.deliveryMethod==='express' && shipment.logisticsState==='shipped' && !shipment.receiptConfirmedAt && (shipment.wechatSyncState==='manual_review' || shipment.wechatSyncState==='synced')}}" class="text-button {{dispatchBusy ? 'control--disabled' : ''}}" bindtap="openCorrection" disabled="{{dispatchBusy}}">更正运单</button>
+    <block wx:if="{{canDispatch && !shippingQueryPending && (correcting || shipment.logisticsState==='awaiting_dispatch') && !order.refundedCents && order.status==='paid' && order.transactionSourceKind==='verified_commerce'}}">
+      <text wx:if="{{correcting}}">微信后台更正后，在这里核对新运单。</text>
       <block wx:if="{{!dispatchRecovery}}">
         <label>
           <text>快递公司</text>
@@ -101,13 +103,24 @@
         </block>
         <label>
           <text>运单号</text>
-          <input data-keyboard-field="input" hold-keyboard="{{false}}" data-field="trackingNumber" bindinput="shipmentInput" value="{{form.trackingNumber}}" maxlength="64" type="text" disabled="{{dispatchBusy}}" aria-label="真实运单号" placeholder="包裹实际运单号"/>
+          <input data-keyboard-field="input" hold-keyboard="{{false}}" data-field="trackingNumber" bindinput="shipmentInput" bindblur="detectCarrier" value="{{form.trackingNumber}}" maxlength="64" type="text" disabled="{{dispatchBusy}}" aria-label="真实运单号" placeholder="包裹实际运单号"/>
         </label>
       </block>
-      <button class="primary-button shipment-submit {{dispatchBusy ? 'control--disabled' : ''}}" bindtap="submitShipment" disabled="{{dispatchBusy}}" loading="{{dispatchBusy}}">{{dispatchRecovery ? '重试原发货登记' : '确认快递发货'}}</button>
-      <button wx:if="{{!dispatchRecovery}}" class="secondary {{dispatchBusy ? 'control--disabled' : ''}}" bindtap="submitWithoutLogistics" disabled="{{dispatchBusy}}">无需物流</button>
+      <view wx:if="{{!dispatchRecovery}}" class="shipment-carrier-error">
+        <button class="text-button {{dispatchBusy ? 'control--disabled' : ''}}" bindtap="scanTracking" disabled="{{dispatchBusy}}">扫码填单号</button>
+        <text wx:if="{{carrierMatchHint}}" aria-role="status">{{carrierMatchHint}}</text>
+        <button wx:for="{{carrierSuggestions}}" wx:key="id" class="text-button {{dispatchBusy ? 'control--disabled' : ''}}" bindtap="selectSuggestion" data-id="{{item.id}}" disabled="{{dispatchBusy}}">{{item.name}}</button>
+      </view>
+      <block wx:if="{{correcting}}">
+        <label><text>核对记录编号</text><input data-keyboard-field="input" hold-keyboard="{{false}}" data-field="evidenceReference" bindinput="shipmentInput" value="{{form.evidenceReference}}" maxlength="120" disabled="{{dispatchBusy}}" aria-label="更正物流的核对记录编号"/></label>
+        <button class="primary-button shipment-submit {{dispatchBusy ? 'control--disabled' : ''}}" bindtap="reconcile" disabled="{{dispatchBusy}}" loading="{{dispatchBusy}}">核对并记录新运单</button>
+        <button class="text-button {{dispatchBusy ? 'control--disabled' : ''}}" bindtap="closeCorrection" disabled="{{dispatchBusy}}">取消更正</button>
+      </block>
+      <button wx:if="{{!correcting}}" class="primary-button shipment-submit {{dispatchBusy ? 'control--disabled' : ''}}" bindtap="submitShipment" disabled="{{dispatchBusy}}" loading="{{dispatchBusy}}">{{dispatchRecovery ? '重试原发货登记' : '确认快递发货'}}</button>
+      <button wx:if="{{!dispatchRecovery && !correcting}}" class="secondary {{dispatchBusy ? 'control--disabled' : ''}}" bindtap="submitWithoutLogistics" disabled="{{dispatchBusy}}">无需物流</button>
     </block>
   </block>
+  <button wx:if="{{shippingQueryPending}}" class="text-button {{dispatchBusy ? 'control--disabled' : ''}}" bindtap="reconcile" disabled="{{dispatchBusy}}">核对上次查询</button>
   <text wx:if="{{dispatchMessage}}" aria-live="polite">{{dispatchMessage}}</text>
   <button class="text-button {{dispatchBusy ? 'text-button--disabled' : ''}}" bindtap="load" disabled="{{dispatchBusy}}">刷新核对原订单</button>
 </view>

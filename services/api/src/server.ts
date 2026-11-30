@@ -3,6 +3,8 @@ import {pendingRegistrationRoute} from './memberRegistration.js';
 import {userPhoneQuery,userFail} from './memberAdministrationPolicy.js';
 import {MemberAdministration} from './memberAdministration.js';
 import {SharingOfficerService} from "./sharingOfficer.js";
+import {recoverShareVisits} from "./shareVisitRecovery.js";
+import {carrierSuggestions} from "./deliveryCarrier.js";
 import {SharingOfficerFinance} from "./sharingOfficerFinance.js";
 import {SharingOfficerAssets} from "./sharingOfficerAssets.js";
 import {sharingFail} from "./sharingOfficerPolicy.js";
@@ -35,7 +37,7 @@ import { DomainError } from "@cisme/domain";
 import type { CareMilestoneCommandInput, CareVersionCommandInput, EmergencySwitchKey, WorkerQueue } from "@cisme/contracts";
 import { bearer, issueSessionToken, verifySessionToken } from "./auth.js";
 import { installRequestBudgets, dependencySignal } from "./operationBudget.js";
-import { createPool, requestBudgetPool } from "./db.js";
+import { createPool, requestBudgetPool, transaction } from "./db.js";
 import { PrivacyRights } from "./privacyRights.js";
 import { AccountClosure, type SuppressionRemote } from './accountClosure.js';
 import { createCosSuppressionRemote } from './accountClosureRemote.js';
@@ -225,6 +227,11 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   return officers.memberCommand(r.memberId,String(r.headers['idempotency-key']??''),r.body.action,r.body.input);
  });
  app.post<{Params:{shareId:string};Body:{visitKey:unknown}}>('/v1/officer-shares/:shareId/visits',{bodyLimit:2000,config:{rateLimit:{max:60,timeWindow:'1 minute'}}},r=>officers.visit(r.params.shareId,r.body?.visitKey));
+ app.post<{Body:{visits?:unknown}}>('/v1/me/share-visits/recover',{bodyLimit:16_000},async r=>{
+  if (!r.memberId) throw new DomainError('AUTH_REQUIRED','请先登录会员账号',401);
+  const owner=r.memberId;
+  return {settledShareVisits:await transaction(pool,c=>recoverShareVisits(c,officers,owner,r.body?.visits,service.now()))};
+ });
  app.post<{Body:{shareId:unknown}}>('/v1/me/sharing-officer/share-assets',{bodyLimit:2000},r=>officerAssets.assets(r.memberId,r.body?.shareId));
  app.get<{Querystring:{section?:string;cursor?:string;limit?:string;filter?:string;batchId?:string;lineId?:string;memberId?:string;version?:string;customerFilter?:string}}>('/v1/management/sharing-officer',(r,reply)=>{
   reply.header('Cache-Control','private, no-store');return officerFinance.management(r.memberId,r.query);
@@ -565,9 +572,10 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
 
   app.post("/v1/identity/dev", async (request) => {
     if (!config.allowDevAdapters) throw new DomainError("DEV_ADAPTER_FORBIDDEN", "Development identity adapter is disabled", 503);
-    const body = request.body as { externalUserId: string; displayName: string; consents: Array<{ documentType: string; version: string }> };
+    const body = request.body as { externalUserId: string; displayName: string; consents: Array<{ documentType: string; version: string }>; shareVisits?:unknown };
     const now = service.now(devClock(request));
-    const result = await service.identity({ provider: "dev_test", appId: "dev", openid: `dev:${body.externalUserId}`, displayName: body.displayName, adapter: "dev", consents: body.consents }, now);
+    const result = await service.identity({ provider: "dev_test", appId: "dev", openid: `dev:${body.externalUserId}`, displayName: body.displayName, adapter: "dev", consents: body.consents }, now,
+      body.shareVisits ? (c,owner)=>recoverShareVisits(c,officers,owner,body.shareVisits,now) : undefined);
     return { ...result, sessionToken: issueSessionToken({ principalId: result.principalId, memberId: result.memberId, adapter: "dev", provider: "dev_test", appId: "dev" }, config.sessionSecret) };
   });
 
@@ -575,7 +583,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
 
   app.post("/v1/identity/wechat", async (request) => {
     if (!config.wechat.appId || !config.wechat.appSecret) throw new DomainError("WECHAT_NOT_CONFIGURED", "WeChat credentials are not configured", 503);
-    const body = (request.body ?? {}) as { code: unknown; displayName: string; consents: Array<{ documentType: string; version: string }> };
+    const body = (request.body ?? {}) as { code: unknown; displayName: string; consents: Array<{ documentType: string; version: string }>; shareVisits?:unknown };
     const session = await exchangeWechatIdentity(config.wechat.appId,config.wechat.appSecret,body.code,
       config.env==='test'?dependencies.wechatIdentityFetcher:undefined);
     const now = service.now();
@@ -587,7 +595,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
       displayName: body.displayName,
       adapter: "wechat",
       consents: body.consents
-    }, now);
+    }, now, body.shareVisits ? (c,owner)=>recoverShareVisits(c,officers,owner,body.shareVisits,now) : undefined);
     return { ...result, phoneBindingEnabled: phone.enabled(), sessionToken: issueSessionToken({ principalId: result.principalId, memberId: result.memberId, adapter: "wechat", provider: "wechat_miniprogram", appId: config.wechat.appId }, config.sessionSecret) };
   });
 
@@ -876,7 +884,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   app.post<{Params:{voucherId:string}}>('/v1/management/rewards/vouchers/:voucherId/revoke',request=>activityRewards.revoke(request.memberId,request.params.voucherId,idempotencyKey(request),request.body));
   app.get<{Params:{claimId:string}}>('/v1/management/rewards/claims/:claimId',request=>activityRewards.detail(request.memberId,request.params.claimId,true));
   app.post<{Params:{claimId:string;action:string}}>('/v1/management/rewards/claims/:claimId/:action',request=>{
-    if(!['ship','resolve_return','reject_return'].includes(request.params.action))throw new DomainError('REWARD_ACTION_INVALID','请选择有效管理操作',422);
+    if(!['ship','correct_shipment','resolve_return','reject_return'].includes(request.params.action))throw new DomainError('REWARD_ACTION_INVALID','请选择有效管理操作',422);
     return activityRewards.operate(request.memberId,request.params.claimId,idempotencyKey(request),request.params.action,request.body);
   });
   app.get<{Params:{activityId:string;kind:string};Querystring:{after?:string;from?:string;through?:string;state?:string}}>('/v1/management/rewards/activities/:activityId/export/:kind',async(request,reply)=>{
@@ -1026,6 +1034,14 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     shipmentRequired().reconcileShipping(request.memberId,request.params.orderId,idempotencyKey(request),(request.body??{}) as Record<string,unknown>));
   app.get("/v1/management/shipments/carriers",async request=>
     shipmentRequired().carriers(request.memberId));
+  app.post<{Body:{trackingNumber?:unknown}}>('/v1/management/shipments/carrier-match',{bodyLimit:1000},async(request,reply)=>{
+    reply.header('Cache-Control','private, no-store');
+    await authority.require(request.memberId,'commerce.fulfillment.manage');
+    const result=await carrierSuggestions(config.commerce.carrierRecognitionFile,request.body?.trackingNumber,
+      async()=> (await shipmentRequired().carriers(request.memberId)).carriers);
+    await authority.require(request.memberId,'commerce.fulfillment.manage');
+    return result;
+  });
   app.get<{Querystring:Record<string,unknown>}>("/v1/management/shipments",async request=>
     shipmentRequired().managementList(request.memberId,request.query));
   app.get<{Querystring:Record<string,unknown>}>("/v1/management/shipments/export",async(request,reply)=>{

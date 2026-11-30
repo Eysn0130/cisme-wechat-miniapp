@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import type { AppEnvironment } from '@cisme/config';
 import {registrationProfileComplete} from './memberRegistration.js';
 import { memberDisplayIdentities } from './displayIdentity.js';
+import { finishPendingContentShareVisits } from './contentShareVisit.js';
 import type { CommunityIdentityBadge } from '@cisme/contracts';
 
 export interface MemberProfileInput {
@@ -65,8 +66,11 @@ export class MemberProfile {
         [memberId, handle || null, avatarData, avatarRevision, visible, publicStatus, input.wechatHandle !== undefined, publicChanged]);
       // Row locking makes confirmation and identifier allocation atomic. A
       // lost response or a second login cannot create another membership.
-      if (member.registration_completed_at === null)
-        await client.query('UPDATE member SET registration_completed_at=clock_timestamp() WHERE id=$1', [memberId]);
+      if (member.registration_completed_at === null) {
+        const completed = (await client.query<{registration_completed_at: Date}>(
+          'UPDATE member SET registration_completed_at=clock_timestamp() WHERE id=$1 RETURNING registration_completed_at', [memberId])).rows[0]!;
+        await finishPendingContentShareVisits(client, memberId, completed.registration_completed_at);
+      }
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,trace_id)
         VALUES($1,'member.profile_updated','member',$2,$3,gen_random_uuid()::text)`,
         [`member:${memberId}`, memberId, visible ? 'USER_PROFILE_COMMUNITY_REQUEST' : 'USER_PROFILE_PRIVATE']);

@@ -6,6 +6,7 @@ interface ShareVisit {
   visitKey: string;
   memberId?: string;
   awaitingIdentity?: true;
+  capture?: {stream: string; order: number};
 }
 
 export interface OfficerVisit extends ShareVisit {
@@ -20,6 +21,7 @@ export interface ContentVisit extends ShareVisit {
 
 export const officerVisitStorage = "cisme.officer-visits.v1";
 export const contentVisitStorage = "cisme.pendingShareAttribution";
+const captureStorage = "cisme.share-visit-capture";
 let owner: { session: string; origin: string; memberId: string } | undefined;
 
 export function shareVisitOrigin(): string {
@@ -35,8 +37,14 @@ function shareVisitMember(): string | undefined {
 
 export function newShareVisit(shareId: string): ShareVisit {
   const memberId = shareVisitMember();
+  const origin = shareVisitOrigin();
+  const previous = wx.getStorageSync?.<{origin: string; stream: string; order: number}>(captureStorage);
+  const capture = previous?.origin === origin && previous.order < 2_000_000_000
+    ? {stream: previous.stream, order: previous.order + 1}
+    : {stream: `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2).padEnd(10,'0')}`, order: 1};
+  wx.setStorageSync(captureStorage,{origin,...capture});
   return {
-    origin: shareVisitOrigin(), shareId,
+    origin, shareId, capture,
     visitKey: `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`,
     ...(memberId ? { memberId } : { awaitingIdentity: true })
   };
@@ -66,6 +74,26 @@ export function contentVisits(): ContentVisit[] {
       && visit.visitKey.length >= 16 && visit.visitKey.length <= 100);
 }
 
+export function shareRecoveryEntries(forLogin = false) {
+  return [officerVisitStorage,contentVisitStorage].flatMap(key =>
+    visitList(key).filter(entry=>entry && canRecoverShareVisit(entry) &&
+      (!forLogin || !entry.memberId) && Boolean(entry.capture)).map(entry=>{
+      const base = {shareId:entry.shareId,visitKey:entry.visitKey,capture:entry.capture};
+      const payload = key===officerVisitStorage
+        ? {...base,kind:'officer',productCode:(entry as OfficerVisit).productCode}
+        : {...base,kind:'content',target:(entry as ContentVisit).target};
+      return {key,entry,payload};
+    })).sort((a,b)=>a.entry.capture!.order-b.entry.capture!.order).slice(0,24);
+}
+
+export function acknowledgeShareRecovery(sent: ReturnType<typeof shareRecoveryEntries>, settled: number[]) {
+  const acknowledged=new Set(settled);
+  for(const key of [officerVisitStorage,contentVisitStorage]) {
+    const finished=sent.filter((item,index)=>item.key===key && acknowledged.has(index));
+    if(finished.length)wx.setStorageSync(key,visitList(key).filter(entry=>!finished.some(item=>sameShareVisit(item.entry,entry))));
+  }
+}
+
 export function identifyShareVisitor(session: string, memberId: string): void {
   if (!session || typeof memberId !== "string" || !memberId || session !== getApp<IAppOption>().globalData.sessionToken) return;
   const origin = shareVisitOrigin();
@@ -84,6 +112,7 @@ export function identifyShareVisitor(session: string, memberId: string): void {
 
 export function releaseShareVisitSession(allowAnonymousRecovery: boolean): void {
   owner = undefined;
+  if(!allowAnonymousRecovery)wx.removeStorageSync?.(captureStorage);
   const origin = shareVisitOrigin();
   for (const key of [officerVisitStorage, contentVisitStorage]) {
     const visits = visitList(key);

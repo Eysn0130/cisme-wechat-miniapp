@@ -128,6 +128,9 @@ export async function collectMemberPortableData(client:DbClient,config:AppConfig
         s.shipped_at,s.delivered_at,s.receipt_confirmed_at FROM commerce_shipment s
         JOIN commerce_order o ON o.id=s.order_id WHERE o.member_id=$1
         ORDER BY s.shipped_at,s.id`,[memberId])).rows,
+      shipmentCorrections:(await client.query(`SELECT c.shipment_id,c.carrier_name,c.verified_at
+        FROM commerce_shipment_correction c JOIN commerce_shipment s ON s.id=c.shipment_id
+        JOIN commerce_order o ON o.id=s.order_id WHERE o.member_id=$1 ORDER BY c.verified_at,c.id`,[memberId])).rows,
       shipmentEvents:(await client.query(`SELECT e.shipment_id,e.event_type,e.occurred_at
         FROM commerce_shipment_event e JOIN commerce_shipment s ON s.id=e.shipment_id
         JOIN commerce_order o ON o.id=s.order_id WHERE o.member_id=$1

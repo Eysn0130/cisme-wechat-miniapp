@@ -7,23 +7,30 @@ export const userSections=['profile','addresses','care','points','vouchers','ord
 export type UserView=typeof userViews[number];
 export type UserSection=typeof userSections[number];
 export type UserScope={profile:true;contact:boolean;care:boolean;orders:boolean;points:boolean;rewards:boolean;issueRewards:boolean;administrators:boolean;sharing:boolean;commission:boolean;finance:boolean;support:boolean;privacy:boolean;moderate:boolean;manage:boolean;export:boolean};
-export type UserQuery={q:string;view:UserView;account:string;onboarding:string;officer:string;sort:string;direction:'asc'|'desc';limit:number;cursor?:string};
+export type UserQuery={q:string;view:UserView;account:string;onboarding:string;officer:string;referrer?:string;linkSource?:string;sort:string;direction:'asc'|'desc';limit:number;cursor?:string};
 export function userFail(code:string,title:string,status=422):never{throw new DomainError(code,title,status);}
 export function userId(value:unknown){if(typeof value!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value))userFail('MEMBER_ID_INVALID','会员编号无效');return value.toLowerCase();}
 export function userInput(value:unknown,keys:readonly string[]):Record<string,unknown>{if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!keys.includes(k)))userFail('USER_INPUT_INVALID','请核对提交内容');return value as Record<string,unknown>;}
 export function userQuery(input:Record<string,unknown>={}):UserQuery{
- input=userInput(input,['q','view','account','onboarding','officer','sort','direction','limit','cursor']);
+ input=userInput(input,['q','view','account','onboarding','officer','referrer','linkSource','sort','direction','limit','cursor']);
  if(input.q!==undefined&&typeof input.q!=='string'||input.cursor!==undefined&&typeof input.cursor!=='string'||input.limit!==undefined&&!['string','number'].includes(typeof input.limit))userFail('USER_FILTER_INVALID','筛选条件无效');
  const one=(key:string,values:readonly string[],fallback:string)=>{const v=input[key]??fallback;if(typeof v!=='string'||!values.includes(v))userFail('USER_FILTER_INVALID','筛选条件无效');return v;};
  const q=typeof input.q==='string'?input.q.trim():'';if(q.length>80||/[\u0000-\u001f\u007f]/.test(q))userFail('USER_SEARCH_INVALID','请缩短搜索内容');
  const n=input.limit==null||input.limit===''?30:Number(input.limit);if(!Number.isSafeInteger(n)||n<1||n>50)userFail('PAGE_LIMIT_INVALID','每页数量须为1至50');
- return {q,view:one('view',userViews,'profile') as UserView,account:one('account',['all','active','blocked'],'all'),onboarding:one('onboarding',['all','complete','incomplete'],'all'),officer:one('officer',['all','none','pending','active','promotion_only','rejected','suspended','terminated'],'all'),sort:one('sort',['registered','number','paid','points','care','recent'],'registered'),direction:one('direction',['asc','desc'],'desc') as 'asc'|'desc',limit:n,...(typeof input.cursor==='string'&&input.cursor?{cursor:input.cursor}:{})};
+ const filters:Pick<UserQuery,'referrer'|'linkSource'>={};
+ for(const key of ['referrer','linkSource'] as const){
+  const value=input[key];
+  if(value===undefined)continue;
+  if(typeof value!=='string'||value.length>80||/[\u0000-\u001f\u007f]/.test(value))userFail('USER_FILTER_INVALID','请核对会员编号或昵称');
+  if(value.trim())filters[key]=value.trim();
+ }
+ return {q,view:one('view',userViews,'profile') as UserView,account:one('account',['all','active','blocked'],'all'),onboarding:one('onboarding',['all','complete','incomplete'],'all'),officer:one('officer',['all','none','pending','active','promotion_only','rejected','suspended','terminated'],'all'),...filters,sort:one('sort',['registered','number','paid','points','care','recent'],'registered'),direction:one('direction',['asc','desc'],'desc') as 'asc'|'desc',limit:n,...(typeof input.cursor==='string'&&input.cursor?{cursor:input.cursor}:{})};
 }
 export function userQueryAccess(q:UserQuery,s:UserScope){
  if((q.view==='commerce'||q.sort==='paid')&&!s.orders)userFail('CAPABILITY_REQUIRED','当前账号没有订单查看权限',403);
  if((q.view==='activity'||q.sort==='care'||q.sort==='recent')&&!s.care)userFail('CAPABILITY_REQUIRED','当前账号没有护理服务资料权限',403);
  if((q.view==='assets'||q.sort==='points')&&!s.points)userFail('CAPABILITY_REQUIRED','当前账号没有积分查看权限',403);
- if((q.view==='sharing'||q.officer!=='all')&&!s.sharing)userFail('CAPABILITY_REQUIRED','当前账号没有推广资料权限',403);
+ if((q.view==='sharing'||q.officer!=='all'||q.referrer||q.linkSource)&&!s.sharing)userFail('CAPABILITY_REQUIRED','当前账号没有推广资料权限',403);
 }
 export const userPhoneQuery=(q:unknown)=>typeof q==='string'&&/^(?:1\d{10}|\+[1-9]\d{4,18})$/.test(q.trim());
 export function userPhoneHash(q:string,config:AppConfig,scope:UserScope){

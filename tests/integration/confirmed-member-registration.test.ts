@@ -15,8 +15,8 @@ const consents=[{documentType:'privacy',version:'synthetic-registration-v1'},{do
 const avatar='data:image/jpeg;base64,'+jpeg.encode({data:Buffer.alloc(16*16*4,180),width:16,height:16},80).data.toString('base64');
 let app:Awaited<ReturnType<typeof createApp>>,admin:any;
 const headers=(sessionToken:string)=>({authorization:`Bearer ${sessionToken}`});
-async function login(code:string){
-  const r=await app.inject({method:'POST',url:'/v1/identity/wechat',payload:{code,displayName:'CISME 会员',consents}});
+async function login(code:string,shareVisits?:unknown[]){
+  const r=await app.inject({method:'POST',url:'/v1/identity/wechat',payload:{code,displayName:'CISME 会员',consents,...(shareVisits?{shareVisits}:{})}});
   expect(r.statusCode,r.body).toBe(200);return r.json();
 }
 async function state(){return (await pool.query(`SELECT
@@ -133,4 +133,59 @@ it('records the visit after confirmed WeChat registration and attributes only af
   expect(chosen.statusCode,chosen.body).toBe(200);
   const relation=(await pool.query('SELECT officer_id,source FROM sharing_customer_relation WHERE buyer_id=$1',[buyer.memberId])).rows;
   expect(relation).toEqual([{officer_id:admin.memberId,source:'member_choice'}]);
+});
+
+it('recovers a verified draft on a second device and retains the initial offline source in the list and export',async()=>{
+  await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+    VALUES($1,'member.manage','isolated-source-audit','Source recovery fixture','test','integration_fixture')`,[admin.memberId]);
+  const createSource=async(label:string)=>{
+    const result=await app.inject({method:'POST',url:'/v1/identity/dev',payload:{externalUserId:label,displayName:label,consents}});
+    const owner=result.json();
+    await pool.query(`INSERT INTO sharing_officer(member_id,referral_code,state,version)
+      SELECT member_id,user_code,'active',1 FROM member_card_number WHERE member_id=$1`,[owner.memberId]);
+    const link=await app.inject({method:'POST',url:'/v1/shares',headers:{...headers(owner.sessionToken),'idempotency-key':'recover-share-'+owner.memberId},
+      payload:{targetType:'invite',targetRef:'home'}});
+    expect(link.statusCode,link.body).toBe(200);
+    const card=(await pool.query('SELECT number FROM member_card_number WHERE member_id=$1',[owner.memberId])).rows[0];
+    return {...link.json(),memberId:owner.memberId,cardNumber:String(card.number)};
+  };
+  const first=await createSource('首次来源测试');
+  const second=await createSource('第二次来源测试');
+  const laterVisit='isolated-second-device-link';
+  const secondVisited=await app.inject({method:'POST',url:`/v1/officer-shares/${second.officerShareId}/visits`,payload:{visitKey:laterVisit}});
+  expect(secondVisited.statusCode).toBe(200);
+  const stream='isolated-test-capture-stream';
+  const visits=[
+    {kind:'officer',shareId:first.officerShareId,visitKey:'isolated-original-offline',capture:{stream,order:1}},
+    {kind:'content',shareId:first.shareId,visitKey:'isolated-original-content',target:{type:'invite',ref:'home'},capture:{stream,order:2}},
+    {kind:'officer',shareId:second.officerShareId,visitKey:laterVisit,capture:{stream,order:3}},
+  ];
+  const deviceA=await login('same-member-two-devices',visits);
+  expect(deviceA.settledShareVisits).toEqual([0,1,2]);
+  expect((await pool.query('SELECT count(*)::int AS n FROM share_attribution WHERE converted_member_id=$1',[deviceA.memberId])).rows[0]?.n).toBe(0);
+  const adminRead=async(path:string,payload?:object)=>{
+    const r=await app.inject({method:payload?'POST':'GET',url:'/v1/management/users'+path,
+      headers:headers(admin.sessionToken),...(payload?{payload}:{})});
+    expect(r.statusCode,r.body).toBe(200);
+    return r.json();
+  };
+  expect((await app.inject({url:'/v1/management/users/'+deviceA.memberId+'/sections/sharing',headers:headers(admin.sessionToken)})).statusCode).toBe(404);
+  const deviceB=await login('same-member-two-devices');
+  expect(deviceB.memberId).toBe(deviceA.memberId);
+  const profile=await app.inject({method:'PUT',url:'/v1/me/profile',headers:headers(deviceB.sessionToken),
+    payload:{displayName:'隔离换设备会员',avatarDataUrl:avatar,expectedVersion:0}});
+  expect(profile.statusCode,profile.body).toBe(200);
+  const detail=await adminRead('/'+deviceB.memberId+'/sections/sharing');
+  expect(detail.data).toMatchObject({linkSourceName:'首次来源测试',assignedReferrerName:null});
+  const claims=await adminRead('/search',{view:'sharing',linkSource:first.cardNumber});
+  expect(claims.items.map((item:{id:string})=>item.id)).toEqual([deviceB.memberId]);
+  const exported=await adminRead('/export',{query:{view:'sharing',linkSource:'首次来源测试'}});
+  expect(exported.count).toBe(1);
+  expect(exported.csv).toContain('首次链接来源');
+  expect(exported.csv).toContain('首次来源测试');
+  const other=await login('different-member-share-proof',visits);
+  expect((await pool.query('SELECT count(*)::int AS n FROM sharing_visit WHERE visitor_id=$1',[other.memberId])).rows[0]?.n).toBe(0);
+  expect((await pool.query('SELECT count(*)::int AS n FROM sharing_visit WHERE visitor_id=$1',[deviceB.memberId])).rows[0]?.n).toBe(2);
+  expect((await pool.query('SELECT count(*)::int AS n FROM share_attribution WHERE converted_member_id=$1',[deviceB.memberId])).rows[0]?.n).toBe(1);
+  expect((await pool.query('SELECT count(*)::int AS n FROM commission_order_snapshot WHERE buyer_member_id=$1',[deviceB.memberId])).rows[0]?.n).toBe(0);
 });

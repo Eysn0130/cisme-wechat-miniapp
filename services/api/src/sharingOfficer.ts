@@ -242,7 +242,9 @@ export class SharingOfficerService {
  async visit(shareId:string,visitKeyInput:unknown){
   if(!/^[0-9a-f]{32}$/.test(shareId))fail('SHARING_LINK_NOT_FOUND','分享链接不可用',404);
   const visitKey=text(visitKeyInput,'访问凭据',16,160);
-  return transaction(this.pool,async client=>{
+  return transaction(this.pool,client=>this.recordVisit(client,shareId,visitKey));
+ }
+ async recordVisit(client:DbClient,shareId:string,visitKey:string){
    const link=(await client.query(`SELECT l.officer_id,l.product_code,o.state,p.publication_status,p.qualification_status,m.status AS member_status
     FROM sharing_link l JOIN sharing_officer o ON o.member_id=l.officer_id JOIN member m ON m.id=o.member_id
     LEFT JOIN catalog_product p ON p.code=l.product_code WHERE l.share_id=$1`,[shareId])).rows[0];
@@ -257,7 +259,6 @@ export class SharingOfficerService {
     VALUES($1,$2,$3,$4) ON CONFLICT(share_id,visit_key) DO UPDATE SET visit_key=EXCLUDED.visit_key RETURNING token_ciphertext`,
     [shareId,visitKey,sharingHash(token),this.seal({token},`sharing-visit:${shareId}:${visitKey}`)])).rows[0];
    return {productCode,visitToken:this.unseal(visit.token_ciphertext,`sharing-visit:${shareId}:${visitKey}`).token};
-  });
  }
  private async bindVisit(client:DbClient,actor:string,input:Row){
   const token=text(input.visitToken,'访问凭据',43,43),hash=sharingHash(token);

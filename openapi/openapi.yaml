@@ -129,7 +129,7 @@ paths:
           application/json:
             schema:
               type: object
-              description: Same closed query fields as GET users, including role-bound cursor. Does not create or mutate member assets.
+              description: Same closed query fields as GET users, including role-bound cursor. With sharing permission, referrer and linkSource accept a member number, user code, or unique current nickname. Both filters match the resolved member, not a copied display label.
       responses:
         '200':
           description: Current role-scoped query result; private and no-store
@@ -1175,6 +1175,7 @@ paths:
             type: string
             enum:
               - ship
+              - correct_shipment
               - resolve_return
               - reject_return
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1835,6 +1836,17 @@ paths:
       security: []
       requestBody: {$ref: '#/components/requestBodies/Identity'}
       responses: {'200': {$ref: '#/components/responses/Identity'}, '502': {$ref: '#/components/responses/Problem'}}
+  /v1/me/share-visits/recover:
+    post:
+      tags: [Attribution]
+      operationId: recoverMemberShareVisits
+      security: [{session: []}]
+      x-acceptance-ids: [SO-ATTR-03, SO-ATTR-FORWARD-01]
+      description: Saves only the authenticated member's original share observations. Safe for a verified registration draft. A valid receipt never creates a referral relationship or an order.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {visits: {$ref: '#/components/schemas/ShareVisitRecoveryBatch'}}}}}}
+      responses:
+        '200': {description: Finalized input positions to clear from the original device queue, content: {application/json: {schema: {type: object, properties: {settledShareVisits: {type: array, items: {type: integer}}}}}}}
+        '401': {$ref: '#/components/responses/Problem'}
   /v1/identity/wechat/privacy-rights:
     post:
       tags: [Identity]
@@ -3079,7 +3091,7 @@ paths:
       tags: [Commerce]
       operationId: reconcileShipmentShipping
       security: [{session: []}]
-      description: Query-only manual recovery. Never uploads or resets attempts; only a bound matching platform parcel can resolve manual_review. Authority is checked again after external I/O, with an audit and idempotent response.
+      description: Query-only manual recovery with current authority and version rechecked after external I/O. For an unreceived express shipment, correction requires the entered parcel to match the current shipped parcel verified by WeChat. A correction adds an immutable revision and retains the original dispatch and all payment facts.
       parameters: [{$ref: '#/components/parameters/OrderId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody:
         required: true
@@ -3091,6 +3103,15 @@ paths:
               required: [evidenceReference]
               properties:
                 evidenceReference: {type: string, minLength: 8, maxLength: 120, pattern: '^[A-Za-z0-9._:-]+$'}
+                correction:
+                  type: object
+                  additionalProperties: false
+                  required: [shipmentVersion, carrierCode, carrierName, trackingNumber]
+                  properties:
+                    shipmentVersion: {type: integer, minimum: 1}
+                    carrierCode: {type: string, pattern: '^[A-Z0-9_]{2,32}$'}
+                    carrierName: {type: string, minLength: 1, maxLength: 80}
+                    trackingNumber: {type: string, pattern: '^[A-Za-z0-9-]{6,64}$'}
       responses: {'200': {description: Audited matched or unresolved query result; never confirms physical receipt or refund}, '403': {$ref: '#/components/responses/Problem'}, '409': {$ref: '#/components/responses/Problem'}, '422': {$ref: '#/components/responses/Problem'}, '503': {$ref: '#/components/responses/Problem'}}
   /v1/management/shipments:
     get:
@@ -3123,6 +3144,43 @@ paths:
                         name: {type: string, maxLength: 80}
         '403': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
+  /v1/management/shipments/carrier-match:
+    post:
+      operationId: matchShipmentCarrier
+      summary: 根据实际运单号提供承运商候选
+      description: Requires current fulfillment authority before and after reading candidates. Checks against the official directory when recognition is configured. An ambiguous result requires an operator choice and stores no shipment.
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [trackingNumber]
+              properties:
+                trackingNumber: {type: string, pattern: '^[A-Za-z0-9-]{6,64}$'}
+      responses:
+        '200':
+          description: Private, non-cacheable recognition availability and directory-matched choices
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available, ambiguous, candidates]
+                properties:
+                  available: {type: boolean}
+                  ambiguous: {type: boolean}
+                  candidates:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: {type: string, pattern: '^[A-Z0-9_]{2,32}$'}
+                        name: {type: string, maxLength: 80}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
   /v1/management/shipments/export:
     get:
       security: [{session: []}]
@@ -3970,6 +4028,9 @@ paths:
                 carrierName:
                   type: string
                   maxLength: 50
+                carrierCode:
+                  type: string
+                  pattern: '^[A-Z0-9_]{2,32}$'
                 trackingNumber:
                   type: string
                   pattern: ^[A-Za-z0-9-]{6,80}$
@@ -4144,7 +4205,7 @@ components:
     AddressId: {name: addressId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
     OrderId: {name: orderId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
   requestBodies:
-    Identity: {required: true, content: {application/json: {schema: {type: object, required: [displayName, consents], properties: {code: {type: string}, externalUserId: {type: string}, displayName: {type: string}, consents: {type: array, minItems: 2, items: {type: object, required: [documentType, version], properties: {documentType: {type: string}, version: {type: string}}}}}}}}}
+    Identity: {required: true, content: {application/json: {schema: {type: object, required: [displayName, consents], properties: {code: {type: string}, externalUserId: {type: string}, displayName: {type: string}, shareVisits: {$ref: '#/components/schemas/ShareVisitRecoveryBatch'}, consents: {type: array, minItems: 2, items: {type: object, required: [documentType, version], properties: {documentType: {type: string}, version: {type: string}}}}}}}}}
     UgcReaction: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [kind, active], properties: {kind: {type: string, enum: [like, save]}, active: {type: boolean}}}}}}
     UgcComment: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [body], properties: {body: {type: string, minLength: 1, maxLength: 1000}, parentId: {$ref: '#/components/schemas/Uuid'}, replyToId: {$ref: '#/components/schemas/Uuid'}}}}}}
     UgcExpectedVersion: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [expectedVersion], properties: {expectedVersion: {type: integer, minimum: 1}}}}}}
@@ -4162,7 +4223,7 @@ components:
     CommissionRateDecision: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [decision], properties: {decision: {type: string, enum: [active, rejected]}}}}}}
   responses:
     CommunityPreview: {description: Persisted local-preview state with PostgreSQL-authoritative transactional aggregate version, content: {application/json: {schema: {type: object, required: [preview, liked, saved, likeCount, saveCount, commentCount, aggregateVersion, comments, truncated, nextCursor, asOf], properties: {preview: {const: true}, asOf: {type: string, format: date-time}, liked: {type: boolean}, saved: {type: boolean}, likeCount: {type: integer}, saveCount: {type: integer}, commentCount: {type: integer}, aggregateVersion: {type: integer, minimum: 0}, truncated: {type: boolean}, nextCursor: {type: [string, 'null']}, comments: {type: array, maxItems: 100, items: {type: object, required: [id, body, status, authorName, isMine, createdAt, likeCount, liked], properties: {id: {$ref: '#/components/schemas/Uuid'}, body: {type: string}, status: {enum: [pending, published, rejected, deleted]}, authorName: {type: string}, isMine: {type: boolean}, createdAt: {type: string, format: date-time}, parentId: {type: [string, 'null']}, replyToId: {type: [string, 'null']}, replyToName: {type: [string, 'null']}, likeCount: {type: integer}, liked: {type: boolean}}}}}}}}}
-    Identity: {description: Member identity and short-lived signed session, content: {application/json: {schema: {type: object, required: [memberId, identityId, principalId, sessionToken], properties: {memberId: {$ref: '#/components/schemas/Uuid'}, identityId: {$ref: '#/components/schemas/Uuid'}, principalId: {type: string}, sessionToken: {type: string}}}}}}
+    Identity: {description: Member identity and short-lived signed session, content: {application/json: {schema: {type: object, required: [memberId, identityId, principalId, sessionToken], properties: {memberId: {$ref: '#/components/schemas/Uuid'}, identityId: {$ref: '#/components/schemas/Uuid'}, principalId: {type: string}, sessionToken: {type: string}, settledShareVisits: {type: array, items: {type: integer}}}}}}}
     Care: {description: Authoritative care view, content: {application/json: {schema: {$ref: '#/components/schemas/CareView'}}}}
     Problem: {description: Versioned problem details, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
   schemas:
@@ -4216,6 +4277,19 @@ components:
         csv: {type: string, description: UTF-8 BOM CSV, at most 10000 rows and 4 MiB; rejects rather than truncates. No UUIDs, contacts, health answers or payee data.}
         count: {type: integer, minimum: 0, maximum: 10000}
         asOf: {type: string, format: date-time}
+    ShareVisitRecoveryBatch:
+      type: array
+      maxItems: 24
+      items:
+        type: object
+        required: [kind, shareId, visitKey, capture]
+        properties:
+          kind: {type: string, enum: [officer, content]}
+          shareId: {type: string, minLength: 32, maxLength: 32}
+          visitKey: {type: string, minLength: 16, maxLength: 100}
+          capture: {type: object, required: [stream, order], properties: {stream: {type: string, minLength: 16, maxLength: 64}, order: {type: integer, minimum: 1, maximum: 2000000000}}}
+          productCode: {type: string, maxLength: 100}
+          target: {type: object, required: [type, ref], properties: {type: {type: string, enum: [invite, product, post]}, ref: {type: string, maxLength: 200}}}
     SharingMemberCommand: {"type":"object","additionalProperties":false,"required":["action","input"],"properties":{"action":{"type":"string","enum":["apply","payee","share","bind_visit","change_referrer"]},"input":{"type":"object","description":"Action-specific fields are validated by the authoritative server. Rates use basisPoints; all currency values use integer CNY cents. Review/paid/void/change-referrer commands require expectedVersion. A payment record requires finance reviewed tax, actual payment attestation, unique bank reference, and payee version unchanged."}}}
     SharingManagementCommand: {"type":"object","additionalProperties":false,"required":["action","input"],"properties":{"action":{"type":"string","enum":["policy","officer_state","customer_relation","prepare_month","review_line","void_line","record_payment","record_recovery"]},"input":{"type":"object","description":"Action-specific fields are validated by the authoritative server. Rates use basisPoints; all currency values use integer CNY cents. Review/paid/void/change-referrer commands require expectedVersion. A payment record requires finance reviewed tax, actual payment attestation, unique bank reference, and payee version unchanged. For customer_relation, send memberId, buyerId, expectedVersion, expectedControlVersion, expectedOfficerVersion, remove, confirmed=true, and reason."}}}
     RewardShare:
@@ -4416,6 +4490,16 @@ components:
         carrierName:
           oneOf:
             - type: string
+            - type: 'null'
+        carrierCode:
+          oneOf:
+            - type: string
+              pattern: '^[A-Z0-9_]{2,32}$'
+            - type: 'null'
+        dispatchDueAt:
+          oneOf:
+            - type: string
+              format: date-time
             - type: 'null'
         trackingNumber:
           oneOf:
@@ -4893,6 +4977,9 @@ components:
           type: string
           minLength: 1
           maxLength: 50
+        carrierCode:
+          type: string
+          pattern: '^[A-Z0-9_]{2,32}$'
         trackingNumber:
           type: string
           pattern: ^[A-Za-z0-9-]{6,80}$

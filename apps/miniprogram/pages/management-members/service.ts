@@ -4,7 +4,7 @@ import {cancelPageReads,pageRead} from '../../services/page-requests';
 import {commerceContextRevision} from '../../services/commerce-command-store';
 export type UserScope={profile:boolean;contact:boolean;care:boolean;orders:boolean;points:boolean;rewards:boolean;issueRewards:boolean;administrators:boolean;sharing:boolean;commission:boolean;finance:boolean;support:boolean;privacy:boolean;moderate:boolean;manage:boolean;export:boolean};
 export type UserRow={id:string;displayName:string;userCode?:string;cardNumber:string|null;avatar:string|null;avatarRevision?:string|null;administrator?:boolean;highestAdministrator?:boolean;accountStatus:string;onboarding:string;createdAt:string;phoneMasked:string|null;points:any;commerce:any;activity:any;rewards:any;sharing:any};
-export type UserQuery={q:string;view:string;account:string;onboarding:string;officer:string;sort:string;direction:string};
+export type UserQuery={q:string;view:string;account:string;onboarding:string;officer:string;referrer?:string;linkSource?:string;sort:string;direction:string};
 export const initialQuery:UserQuery={q:'',view:'profile',account:'all',onboarding:'all',officer:'all',sort:'registered',direction:'desc'};
 export const views=[{id:'profile',label:'资料'},{id:'commerce',label:'消费'},{id:'activity',label:'活跃'},{id:'assets',label:'权益'},{id:'sharing',label:'分享官'}];
 export const labels:Record<string,string>={active:'正常',blocked:'已停用',complete:'已建档',incomplete:'待建档',erased:'已撤回',none:'未申请',pending:'待审核',rejected:'未通过',promotion_only:'已开通推广',suspended:'已暂停',terminated:'已终止',unused:'待领取',available:'可用',reserved:'已预占',locked:'订单占用',used:'已使用',claimed:'已领取',expired:'已过期',revoked:'已撤销',pending_payment:'待付款',paid:'已付款',cancelled:'已取消',refunded:'已退款',shipped:'已发货',received:'已收货',awaiting_dispatch:'待发货',requested:'已申请',need_info:'待补充',awaiting_return:'待退货',return_in_transit:'退货中',return_received:'退货已收',quality_checked:'已检验',refund_pending:'退款中',prepared:'待审核',reviewed:'待付款',void:'已作废',voided:'已作废',placed:'待发货',return_requested:'退货处理中',returned:'已退回',aftersale_requested:'售后中',waiting_human:'待人工接入',human_waiting:'待接入',human_assigned:'人工接待',published:'已发布',open:'处理中',waiting:'待接入',human_active:'人工接待',resolved:'已解决',closed:'已结束',submitted:'已提交',processing:'处理中',completed:'已完成',withdrawn:'已撤回'};
@@ -14,7 +14,7 @@ export function date(value:unknown,short=false){if(!value)return '—';const d=n
 export function userContext(){const a=getApp<IAppOption>().globalData;return a.sessionToken+'|'+a.apiBaseUrl+'|'+commerceContextRevision();}
 export const userRead=<T=any>(owner:object,path:string)=>pageRead<T>(owner,{path});
 export const userError=(e:unknown)=>(e as {title?:string})?.title||'暂未加载，请重试';
-export const queryString=(q:UserQuery)=>Object.entries(q).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
+export const queryString=(q:UserQuery)=>Object.entries(q).filter(([,v])=>v!==undefined).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
 export function allowedViews(s:UserScope){return views.filter(v=>v.id==='profile'||v.id==='commerce'&&s.orders||v.id==='activity'&&s.care||v.id==='assets'&&s.points||v.id==='sharing'&&s.sharing);}
 export type Column={id:string;label:string;width:number};
 export function columns(view:string,s:UserScope):Column[]{const list:Column[]=[];const add=(allowed:boolean,id:string,label:string,width=78)=>{if(allowed)list.push({id,label,width});};
@@ -58,7 +58,7 @@ export function recordView(r:any){let title=r.title,amount='',meta=[r.number,dat
 const searches=new WeakMap<object,Set<()=>void>>();
 export function cancelUserReads(owner:object){cancelPageReads(owner);for(const cancel of searches.get(owner)??[])cancel();searches.delete(owner);}
 export async function userSearch<T=any>(owner:object,q:UserQuery,cursor?:string|null):Promise<T>{
- if(!/^(?:1\d{10}|\+[1-9]\d{4,18})$/.test(q.q))return userRead<T>(owner,'/v1/management/users?'+queryString(q)+(cursor?'&cursor='+encodeURIComponent(cursor):''));
+ if(!q.referrer&&!q.linkSource&&!/^(?:1\d{10}|\+[1-9]\d{4,18})$/.test(q.q))return userRead<T>(owner,'/v1/management/users?'+queryString(q)+(cursor?'&cursor='+encodeURIComponent(cursor):''));
  let handles=searches.get(owner);if(!handles){handles=new Set();searches.set(owner,handles);}let cancel:(()=>void)|undefined;
  try{return await request<T>({path:'/v1/management/users/search',method:'POST',data:{...q,...(cursor?{cursor}:{})},registerAbort:fn=>{cancel=fn;handles!.add(fn);}});}catch(e){if((e as {code?:string}).code==='NETWORK_TIMEOUT')throw {code:'NETWORK_TIMEOUT',title:'加载超时，请重试'};throw e;}finally{if(cancel)handles.delete(cancel);}
 }
