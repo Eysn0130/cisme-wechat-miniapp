@@ -54,3 +54,96 @@ it('resolves a queued anonymous visit before identity creation and blocks only a
 });
 
 it('preserves a pending visit when App.onShow runs before the app instance exists, then binds once after readiness',async()=>{const api=await import('../../apps/miniprogram/services/officer-attribution'),entry={origin:JSON.stringify([m.origin,null]),shareId:a,visitKey:'synthetic-startup-visit-key',token:tokenA};storage.set(key,[entry]);(globalThis as any).getApp=()=>undefined;await expect(api.flushOfficerVisits()).resolves.toBeUndefined();expect(storage.get(key)).toEqual([entry]);expect(m.request).not.toHaveBeenCalled();m.token='confirmed-owner';(globalThis as any).getApp=()=>({globalData:{sessionToken:m.token,apiBaseUrl:m.origin}});m.request.mockResolvedValue({recorded:true});await api.flushOfficerVisits();expect(m.request).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({idempotencyKey:'touch-'+tokenA}));expect(storage.get(key)).toEqual([]);});
+
+it('keeps unfinished registration visits for the verified member through leaving and a new session', async () => {
+ const shares = await import('../../apps/miniprogram/services/officer-attribution');
+ const store = await import('../../apps/miniprogram/services/share-visit-store');
+ m.request.mockResolvedValueOnce({productCode:null,visitToken:tokenA});
+ await shares.incomingOfficerShare(a);
+ m.token = 'first-session';
+ store.identifyShareVisitor(m.token, 'first-member');
+ m.request.mockRejectedValueOnce({code:'MEMBER_REGISTRATION_REQUIRED'});
+ await expect(shares.flushOfficerVisits()).rejects.toMatchObject({code:'MEMBER_REGISTRATION_REQUIRED'});
+ store.releaseShareVisitSession(false);
+ expect(storage.get(key)).toEqual([expect.objectContaining({memberId:'first-member',token:tokenA})]);
+
+ m.token = 'other-session';
+ store.identifyShareVisitor(m.token, 'other-member');
+ const before = m.request.mock.calls.length;
+ await shares.flushOfficerVisits();
+ expect(m.request).toHaveBeenCalledTimes(before);
+ store.releaseShareVisitSession(false);
+
+ // Simulate restoring the same identity after the original app process ended.
+ vi.resetModules();
+ const restoredShares = await import('../../apps/miniprogram/services/officer-attribution');
+ const restoredStore = await import('../../apps/miniprogram/services/share-visit-store');
+ m.token = 'fresh-session';
+ restoredStore.identifyShareVisitor(m.token, 'first-member');
+ m.request.mockResolvedValueOnce({recorded:true});
+ await restoredShares.flushOfficerVisits();
+ expect(m.request).toHaveBeenLastCalledWith(expect.objectContaining({idempotencyKey:'touch-'+tokenA}));
+ expect(storage.get(key)).toEqual([]);
+});
+
+it('preserves a new anonymous click if the retained login expires before identity recovery', async () => {
+ const shares = await import('../../apps/miniprogram/services/officer-attribution');
+ const store = await import('../../apps/miniprogram/services/share-visit-store');
+ m.token = 'expired-session';
+ m.request.mockResolvedValueOnce({productCode:null,visitToken:tokenA});
+ m.request.mockRejectedValueOnce({code:'AUTH_EXPIRED'});
+ await expect(shares.incomingOfficerShare(a)).rejects.toMatchObject({code:'AUTH_EXPIRED'});
+ store.releaseShareVisitSession(true);
+ expect(storage.get(key)).toHaveLength(1);
+ m.token = 'current-session';
+ store.identifyShareVisitor(m.token, 'current-member');
+ m.request.mockResolvedValueOnce({recorded:true});
+ await shares.flushOfficerVisits();
+ expect(m.request).toHaveBeenLastCalledWith(expect.objectContaining({idempotencyKey:'touch-'+tokenA}));
+ expect(storage.get(key)).toEqual([]);
+});
+
+it('recovers earlier legacy-link clicks after offline resolution without crossing member logins', async () => {
+ const shares = await import('../../apps/miniprogram/services/share');
+ const store = await import('../../apps/miniprogram/services/share-visit-store');
+ const visits = () => storage.get(store.contentVisitStorage);
+ m.request.mockRejectedValueOnce({code:'NETWORK_TIMEOUT'});
+ await shares.registerIncomingShare(a, 'invite', 'home');
+ const firstKey = visits()[0].visitKey;
+ m.request.mockResolvedValueOnce({targetType:'invite',targetRef:'home'}).mockResolvedValueOnce({recorded:true});
+ await shares.registerIncomingShare(b, 'invite', 'home');
+ expect(visits()).toHaveLength(2);
+ m.token = 'first-session';
+ store.identifyShareVisitor(m.token, 'first-member');
+ store.releaseShareVisitSession(false);
+ m.token = 'other-session';
+ store.identifyShareVisitor(m.token, 'other-member');
+ const before = m.request.mock.calls.length;
+ await shares.attributePendingShare();
+ expect(m.request).toHaveBeenCalledTimes(before);
+ store.releaseShareVisitSession(false);
+ m.token = 'new-first-session';
+ store.identifyShareVisitor(m.token, 'first-member');
+ m.request.mockImplementation(async options => options.method === 'POST'
+  ? {recorded:true} : {targetType:'invite',targetRef:'home'});
+ await shares.attributePendingShare();
+ const submitted = m.request.mock.calls.slice(before).map(([options]) => options);
+ expect(submitted.find(options => options.path.endsWith('/visits'))?.data.visitKey).toBe(firstKey);
+ expect(submitted.filter(options => options.path.endsWith('/attributions/identity')).map(options => options.path))
+  .toEqual([`/v1/shares/${a}/attributions/identity`, `/v1/shares/${b}/attributions/identity`]);
+ expect(visits()).toEqual([]);
+});
+
+it('recovers the already-recorded legacy pending payload used before this version', async () => {
+ const shares = await import('../../apps/miniprogram/services/share');
+ const store = await import('../../apps/miniprogram/services/share-visit-store');
+ storage.set(store.contentVisitStorage, {shareId:a,visitKey:'legacy-recorded-visit'});
+ m.token = 'member-session';
+ store.identifyShareVisitor(m.token, 'member');
+ m.request.mockResolvedValueOnce({credited:true});
+ await shares.attributePendingShare();
+ expect(m.request).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+  path:`/v1/shares/${a}/attributions/identity`,data:{visitKey:'legacy-recorded-visit'}
+ }));
+ expect(storage.get(store.contentVisitStorage)).toEqual([]);
+});

@@ -1,6 +1,7 @@
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { ensureWechatPrivacy } from "../../services/wechat-privacy";
 import {prepareOfficerLoginVisits} from '../../services/officer-attribution';
+import {identifyShareVisitor} from '../../services/share-visit-store';
 import { publishMemberIdentity } from "../../services/member-identity";
 import { needsLoginName, hasCompleteLoginProfile } from "../../services/member-setup";
 import { confirmMemberEntry, memberEntryReady } from "../../services/member-entry";
@@ -145,6 +146,7 @@ Page({
         return;
       }
       if(!me||typeof me.id!=="string"||!me.id)throw new Error("MEMBER_RESTORE_RESPONSE_INVALID");
+      identifyShareVisitor(token, me.id);
       if(!hasCompleteLoginProfile(me)){
         this.loginFlowToken = token;
         this.loginOwnerId = me.id;
@@ -304,6 +306,7 @@ Page({
       if(!current())return;
       if(!profile?.id||typeof profile.display_name!=='string'||!Number.isSafeInteger(profile.profile_revision)||this.loginOwnerId&&profile.id!==this.loginOwnerId)throw Error('LOGIN_PROFILE_INVALID');
       this.loginOwnerId=profile.id;
+      identifyShareVisitor(token, profile.id);
       let draft=loginAvatarDrafts.get(this);if(draft&&(draft.token!==token||draft.owner!==profile.id)){loginAvatarDrafts.delete(this);draft=undefined;}
       if(profile.avatar_data_url){loginAvatarDrafts.delete(this);draft=undefined;}
       const avatarUrl=draft?.local??await localMemberAvatar(profile.avatar_data_url,profile.avatar_revision);if(!current())return;
@@ -394,7 +397,7 @@ Page({
       // this default only for a new member; later logins retain saved profile.
       const base = { displayName: "CISME 会员", consents: [{ documentType: "privacy", version: legalDocuments.privacy }, { documentType: "terms", version: legalDocuments.terms }] };
       if (legalDocuments.crossBorder) base.consents.push({documentType:"cross_border",version:legalDocuments.crossBorder});
-      let result: { sessionToken: string; onboardingRequired?:boolean };
+      let result: { sessionToken: string; memberId: string; onboardingRequired?:boolean };
       const runtime = getApp<IAppOption>().globalData;
       void prepareOfficerLoginVisits().catch(()=>{});
       if(!this.data.pageAlive||this.data.authAttempt!==attempt)return;
@@ -420,7 +423,10 @@ Page({
         result = await request({ path: "/v1/identity/wechat", method: "POST", authMode: "public", data: { ...base, code: login.code } });
       }
       if (!this.data.pageAlive || this.data.authAttempt !== attempt) return;
-      setSessionToken(result.sessionToken);this.loginFlowToken=result.sessionToken;this.loginOwnerId="";
+      setSessionToken(result.sessionToken);
+      this.loginFlowToken=result.sessionToken;
+      this.loginOwnerId=result.memberId || "";
+      identifyShareVisitor(result.sessionToken, this.loginOwnerId);
       const destination = memberLoginDestination(this.authenticationReturnUrl);
       if (result.onboardingRequired && destination !== careHome) {
         runtime.onboardingReturnUrl = destination;
