@@ -68,7 +68,8 @@ it('tells an empty promotion list apart from a failed read and opens the exact a
  await component.loadTab();
  expect(component.data.error).toBe('未能读取该项记录，请重试');
  m.read.mockResolvedValueOnce({items:[{id:other,kind:'sharing_order',title:'合成商品',orderStatus:'paid',
-  fulfillmentState:'unshipped',cashMerchandiseCents:29800,pendingCents:8940,source:{kind:'sharing_order',id:other}}]});
+  fulfillmentState:'unshipped',cashMerchandiseCents:29800,pendingCents:8940,source:{kind:'order',id:other},
+  promotionSource:{kind:'sharing_order',id:other}}]});
  await component.loadTab();
  expect(component.data.records[0]).toMatchObject({stateLabel:'待发货',amount:'¥298.00'});
  component.openRecord({currentTarget:{dataset:{id:other}}});

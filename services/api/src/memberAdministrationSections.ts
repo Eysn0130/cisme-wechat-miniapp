@@ -45,7 +45,10 @@ export async function memberAdministrationSection(service:MemberAdministration,c
  if(section==='sharing-orders'){
   sql=`SELECT x.*,x.created_at::text AS cursor_at FROM(${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1)x WHERE ($2::timestamptz IS NULL OR (x.created_at,x.order_id)<($2,$3::uuid)) ORDER BY x.created_at DESC,x.order_id DESC LIMIT $4`;
   const rows=(await c.query(sql,args)).rows.map(r=>({...r,id:r.order_id,cursorAt:r.cursor_at}));const page=finishPage(rows,limit,key);
-  return {section,items:page.items.map(r=>({kind:'sharing_order',...sharingOrderView(r),title:r.product_name,number:r.order_number,occurredAt:r.paid_at,source:{kind:'sharing_order',id:r.order_id}})),nextCursor:page.nextCursor,hasMore:page.hasMore};
+  return {section,items:page.items.map(r=>({
+   kind:'sharing_order',...sharingOrderView(r),title:r.product_name,number:r.order_number,occurredAt:r.paid_at,
+   source:scope.orders?{kind:'order',id:r.order_id}:null,promotionSource:{kind:'sharing_order',id:r.order_id}
+  })),nextCursor:page.nextCursor,hasMore:page.hasMore};
  }
  if(section==='care'){
   const day=input.day==null?null:String(input.day);if(day!==null&&(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day))userFail('CARE_USAGE_PAGE_INVALID','护理日期无效');args.push(day);

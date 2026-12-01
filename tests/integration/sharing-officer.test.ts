@@ -317,7 +317,13 @@ it('shows the same verified payment, refund, coupon-free order and paid sharing 
  const sharing:any=await admin.section(manager.memberId,b.memberId,'sharing');
  expect(sharing.data.commission).toMatchObject({settledCents:1584,taxCents:84,netCents:1500,outstandingRecoveryCents:0});
  const promoted:any=await admin.section(manager.memberId,b.memberId,'sharing-orders');
- expect(promoted.items.find((r:any)=>r.id===historical.id)).toMatchObject({settledCents:1584,outstandingRecoveryCents:0,source:{kind:'sharing_order',id:historical.id}});
+ expect(promoted.items.find((r:any)=>r.id===historical.id)).toMatchObject({settledCents:1584,outstandingRecoveryCents:0,
+  source:{kind:'order',id:historical.id},promotionSource:{kind:'sharing_order',id:historical.id}});
+ const commissionReader=await expectOk(app.inject({method:'POST',url:'/v1/identity/dev',payload:{
+  externalUserId:'sharing-commission-only-source',displayName:'合成推广查阅人',consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
+ for(const cap of ['member.profile.read','commission.read'])await pool.query("INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source) VALUES($1,$2,'fixture','promotion-only order source','test','integration_fixture')",[commissionReader.memberId,cap]);
+ const commissionOrders:any=await admin.section(commissionReader.memberId,b.memberId,'sharing-orders');
+ expect(commissionOrders.items.find((r:any)=>r.id===historical.id)).toMatchObject({source:null,promotionSource:{kind:'sharing_order',id:historical.id}});
  const exactOrder=await finance.management(manager.memberId,{section:'orders',memberId:b.memberId,orderId:historical.id});
  expect('items' in exactOrder&&exactOrder.items.map((r:any)=>r.id)).toEqual([historical.id]);
  const wrongOwner=await finance.management(manager.memberId,{section:'orders',memberId:a.memberId,orderId:historical.id});

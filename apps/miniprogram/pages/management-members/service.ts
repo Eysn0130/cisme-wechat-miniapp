@@ -66,7 +66,8 @@ export function recordView(r:any){let title=r.title,amount='',meta=[r.number,dat
  else if(r.amountCents!=null)amount=money(r.amountCents);
  if(r.expiresAt)details.push('有效至 '+date(r.expiresAt));
  const stateLabel=r.kind==='address'?(r.isDefault?'默认':''):r.kind==='audit'?'':r.kind==='sharing_order'?officerOrderStatus(r):labels[r.state]||r.state||'';
- return {...r,title,meta,amount,details,body:r.note??r.body??'',stateLabel,actor:r.actor??'',navigable:Boolean(r.source)};
+ const source=r.promotionSource??r.source;
+ return {...r,source,title,meta,amount,details,body:r.note??r.body??'',stateLabel,actor:r.actor??'',navigable:Boolean(source)};
 }
 
 // Exact phone search is a read-only POST so phone values never enter URL/access logs.
