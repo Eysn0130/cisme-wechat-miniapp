@@ -12,7 +12,7 @@ import {
   requestStillOwned,
   type QuoteClock
 } from "../../services/checkout-state";
-import { clientOperationKey, createCheckoutQuote, isolatedCreditSummary, memberAddresses, orderRuntimeStatus, type CheckoutAddress, type CheckoutQuote } from "../../services/orders";
+import { clientOperationKey, createCheckoutQuote, isolatedCreditSummary, memberAddresses, orderRuntimeStatus, orderSkuLabel, type CheckoutAddress, type CheckoutQuote } from "../../services/orders";
 import { pendingCheckoutQuote, submitCheckoutOrder, checkoutQuoteRejected } from '../../services/commerce-command-recovery';
 import { currentChromeStyle } from "../../services/layout";
 import {eligibleCoupons,rewardExpiry,type EligibleCoupon} from '../../services/rewards';
@@ -163,7 +163,8 @@ Page({
       // A public catalog failure must not be mistaken for an expired member session.
       const productRead = catalogDetail(this.data.productCode).catch(() => { throw { code: "CATALOG_READ_UNAVAILABLE" }; });
       const [rawProduct, addressBook, runtimeResponse] = await Promise.all([productRead, memberAddresses(), orderRuntimeStatus()]);
-      const product={...rawProduct,image:nativeCatalogImage(rawProduct.image)};
+      const product={...rawProduct,image:nativeCatalogImage(rawProduct.image),
+        variants:rawProduct.variants.map(sku=>({...sku,label:orderSkuLabel({productName:rawProduct.name,skuLabel:sku.label})||sku.label}))};
       const runtime=validateRuntime(runtimeResponse);
       const credit=runtime.isolatedCreditCheckoutAvailable?await isolatedCreditSummary().catch(()=>null):null;
       if (!requestStillOwned(this.ownership(), epoch, ownerToken) || attempt !== this.loadAttempt) return;

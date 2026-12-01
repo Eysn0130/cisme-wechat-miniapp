@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "3cc0f986db68ecd2f2135ade9ebbf8cc5c69629a17ceda390dce87b87d7c47da",
+  "packageSourceSha256": "7b295727facb2761b0688f142f87c8c6c1715572e2cfa9576d2141d5dfe7c792",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,7 +316,7 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-01 绑定物流导入、订单与支付修复合并候选源码。全路由、大字号和真机矩阵仍待另行验收。",
+  "note": "2026-12-01 绑定物流导入、订单商品样式与支付修复候选源码。全路由、大字号和真机矩阵仍待另行验收。",
   "previousSourceRecord": {
     "packageSourceSha256": "6c0c95883ae4e81f39a4e7b92518345e67e5c0ecfdf45d479202712bdfdae384",
     "scope": "Previous package and its scoped evidence. 2026-11-28 当前包核对分享官开通状态标题与推广间距、资格筛选默认全部、当前与待生效推荐人的展示。完整路由、字号与真机仍须单独验收。"

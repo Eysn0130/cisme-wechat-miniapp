@@ -1,3 +1,4 @@
+import { nativeCatalogImage } from "../../services/catalog";
 import { clearAuthenticationRedirectSuppression, historicalCommerceClosed, historicalCommerceToken, requireHistoricalCommerceAccess, retainMemberSnapshot } from "../../services/api";
 import { commerceContextRevision } from "../../services/commerce-command-store";
 import { cancelPageReads } from "../../services/page-requests";
@@ -30,7 +31,14 @@ Page({
   onUnload(){this.onHide();this.data.pageAlive=false;},
   current(attempt:number,token:string){return this.data.pageAlive&&this.data.visible&&this.data.loadAttempt===attempt&&this.lastToken===token&&token===historicalCommerceToken()&&this.lastRevision===commerceContextRevision();},
   canOpen(){return this.data.coreReady&&this.current(this.data.loadAttempt,this.lastToken)&&!this.data.navigating;},
-  normalize(items:CommerceOrderSummary[]){return items.map(item=>({...item,statusLabel:orderStatusLabel(item),totalYuan:centsToYuan(item.totalCents),createdLabel:beijingDateTimeLabel(item.createdAt),summary:item.lines.map(orderLineSummary).join("；")}));},
+  normalize(items:CommerceOrderSummary[]){
+    return items.map(item=>{
+      const firstLine=item.lines[0];
+      return {...item,statusLabel:orderStatusLabel(item),totalYuan:centsToYuan(item.totalCents),
+        createdLabel:beijingDateTimeLabel(item.createdAt),previewImage:firstLine?nativeCatalogImage(firstLine.image):'',
+        summary:item.lines.map(orderLineSummary).join('；')};
+    });
+  },
   async load(event?:WechatMiniprogram.TouchEvent){
     if(!this.data.visible||!this.data.pageAlive)return;
     if(event?.type)clearAuthenticationRedirectSuppression();this.syncSession();

@@ -1,3 +1,4 @@
+@import "../../styles/order-product.wxss";
 @import "../../styles/read-loading.wxss";
 @import "../../styles/shipment-tracking.wxss";
 @import "../../styles/fulfillment-policy.wxss";
@@ -103,32 +104,15 @@
   background: var(--cisme-card);
 }
 
-.line-item {
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-  padding: 24rpx 0;
+.order-lines {
+  border-top: 1rpx solid var(--cisme-line);
   border-bottom: 1rpx solid var(--cisme-line);
+  padding: 8rpx 0;
 }
 
-.line-item__image {
-  width: 112rpx;
-  height: 112rpx;
-  flex: none;
-  border-radius: var(--cisme-radius-control);
-  background: var(--cisme-page);
-}
+.order-lines .order-product { padding: 10rpx 0; }
+.order-lines .detail-copy { margin: 10rpx 0; }
 
-.line-item__description {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: 5rpx;
-  overflow-wrap: anywhere;
-}
-
-.line-item__name,
 .order-address__recipient {
   color: var(--cisme-ink);
   font-size: .875rem;
@@ -136,23 +120,10 @@
   line-height: 1.45;
 }
 
-.line-item__sku {
-  color: var(--cisme-muted);
-  font-size: .8125rem;
-  line-height: 1.4;
-}
-
-.line-item__price,
 .money-card strong {
   color: var(--cisme-ink);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-}
-
-.line-item__price {
-  font-size: .875rem;
-  overflow-wrap: anywhere;
-  text-align: right;
 }
 
 .money-card {
@@ -239,7 +210,7 @@
 
 .payment-boundary image { width: 30rpx; height: 30rpx; flex: none; }
 @media (max-width: 345px) {
-  .line-item__image { width: 92rpx; height: 92rpx; }
+  .order-lines .order-product__image { width: 92rpx; height: 92rpx; }
   .order-receipt { padding-right: 20rpx; padding-left: 20rpx; }
 }
 
