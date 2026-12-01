@@ -1,2 +1,3 @@
-.member-avatar { position:relative; flex:none; }
+.member-avatar { position:relative; display:flex; align-items:center; justify-content:center; flex:none; }
+.member-avatar--fill { width:100%; height:100%; }
 .member-avatar__image { display:block; width:100%; height:100%; border-radius:50%; background:var(--cisme-lilac,#ece2f1); }

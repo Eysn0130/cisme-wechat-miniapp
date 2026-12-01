@@ -4,6 +4,19 @@ import {clientOperationKey} from './orders';
 import {commerceUuid} from './commerce-command-store';
 export const officerLabels:Record<string,string>={pending:'待审核',rejected:'未通过',active:'已开通',promotion_only:'已开通推广',suspended:'已暂停',terminated:'已终止',prepared:'待审核',reviewed:'待付款',paid:'已付款',voided:'已撤销'};
 export const officerMoney=(value:number|null|undefined)=>value==null?'—':(value/100).toFixed(2);
+export function officerOrderStatus(r:any,heldForRecovery=0){
+ if(r.orderStatus==='pending_payment')return '待付款';
+ if(['cancelled','expired','closed'].includes(r.orderStatus))return '已关闭';
+ if(r.disputed)return '售后处理中';
+ if(r.outstandingRecoveryCents||heldForRecovery)return '待核对冲回';
+ if(r.refundedMerchandiseCents>0&&r.refundedMerchandiseCents>=r.cashMerchandiseCents)return '已退款';
+ if(r.paymentHeldCents)return '结算中';
+ if(r.settledCents)return '已结算';
+ if(r.availableCents)return '可结算';
+ if(r.fulfillmentState==='unshipped')return '待发货';
+ if(r.fulfillmentState==='shipped')return '待收货';
+ return r.pendingCents?'待计酬':r.paidAt?'无可结算佣金':'未计佣';
+}
 export function officerDate(value:string|null|undefined){if(!value)return'';const d=new Date(value);if(!Number.isFinite(d.getTime()))return'';const n=new Date(d.getTime()+8*3600_000);return n.toISOString().slice(0,16).replace('T',' ');}
 export const officerError=(error:unknown)=>String((error as {title?:string})?.title||'暂未完成，请重试');
 export function officerHistoryRow(r:any){const label:Record<string,string>={accrual:'佣金入账',refund_reversal:'退款冲回',release:'转为可结算',settlement:'财务已结算',refund_record:'商品退款',payment_record:'月结付款记录',recovery_record:'冲回已核对'};

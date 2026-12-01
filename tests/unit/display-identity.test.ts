@@ -1,8 +1,17 @@
 import { expect, it, vi } from "vitest";
 import { memberDisplayIdentities } from "../../services/api/src/displayIdentity";
-import { communityIdentityBadge, identityLabel, claimIdentityBadgeIntro, memberIdentityBadge } from "../../apps/miniprogram/services/display-identity";
+import { avatarIdentityBadge, communityIdentityBadge, identityLabel, claimIdentityBadgeIntro, memberIdentityBadge } from "../../apps/miniprogram/services/display-identity";
 import { officialEditorialPublisherId } from "../../apps/miniprogram/services/editorial-publisher";
 import { feedColumnPatch, projectFeedCards } from "../../apps/miniprogram/services/feed-projection";
+
+it("omits the badge for ordinary or unknown avatars and preserves each verified role", () => {
+  for (const identity of ["member", "", undefined, "invalid"]) expect(avatarIdentityBadge(identity, false)).toBe("");
+  for (const identity of ["sharing-officer", "administrator", "support", "official"]) {
+    expect(avatarIdentityBadge(identity, false)).toBe(identity);
+    expect(avatarIdentityBadge(identity, true)).toBe(identity);
+  }
+  expect(avatarIdentityBadge("member", true)).toBe("commercial");
+});
 
 it("uses effective administrative and explicit display grants together, and counts a sharing officer independently", async () => {
   const rows = [

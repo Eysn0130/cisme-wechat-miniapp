@@ -5,10 +5,8 @@
     <view class="profile-identity">
       <view class="profile-avatar-wrap">
         <button class="profile-avatar-button {{navigating ? 'control--disabled' : ''}}" bindtap="openAccount" aria-label="前往设置修改头像与昵称{{commercialEligible ? '，CISME 商业会员' : ''}}" disabled="{{navigating}}">
-          <image class="profile-avatar" src="{{memberAvatar}}" mode="aspectFill" bindload="onProfileAvatarLoad" data-member-id="{{member.id}}" data-avatar-src="{{memberAvatar}}"/>
+          <member-avatar fill="{{true}}" src="{{memberAvatar}}" kind="{{profileIdentityBadge}}" commercial="{{commercialEligible}}" image-class="profile-avatar" bind:avatarload="onProfileAvatarLoad" data-member-id="{{member.id}}" data-avatar-src="{{memberAvatar}}" badge-size="{{profileIdentityBadge ? 34 : 39}}" intro="{{profileBadgeIntro}}" decorative="{{true}}"/>
         </button>
-        <identity-badge wx:if="{{profileIdentityBadge || !commercialEligible}}" kind="{{profileIdentityBadge || 'member'}}" size="{{34}}" intro="{{profileBadgeIntro}}" decorative="{{true}}"/>
-        <image wx:elif="{{commercialEligible}}" class="profile-member-seal" src="/assets/icons/member-seal-plum.svg" mode="aspectFit" aria-hidden="true"/>
       </view>
       <view class="profile-identity__copy">
         <button class="profile-identity__edit {{navigating ? 'control--disabled' : ''}}" bindtap="openAccount" disabled="{{navigating}}"

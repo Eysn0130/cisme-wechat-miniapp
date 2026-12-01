@@ -233,7 +233,17 @@ it('generates monthly held sources, rechecks changed payee/refunds and records r
  expect((await command(manager,'review_line',{lineId:line.id,expectedVersion:line.version,taxCents:1761,taxNote:'合成超额扣税'},true)).statusCode).toBe(422);
  const reviewed=await expectOk(command(manager,'review_line',{lineId:line.id,expectedVersion:line.version,taxCents:176,taxNote:'合成财务审核；不代表真实税率'},true));
  expect(await walletMetrics(b)).toMatchObject({pendingCents:1760,availableCents:1760,settledNetCents:0});
+ const scopedPayee=(memberId:string,expectedVersion:number)=>app.inject({method:'POST',
+  url:'/v1/management/sharing-officer/payee/'+memberId,headers:auth(manager),payload:{lineId:line.id,expectedVersion}});
+ const lockedPayee=await scopedPayee(b.memberId,reviewed.version);
+ expect(lockedPayee.statusCode).toBe(200);
+ expect(lockedPayee.json()).toMatchObject({version:1,account:'SYNTHETIC-ACCOUNT-ONLY'});
+ expect((await scopedPayee(a.memberId,reviewed.version)).statusCode).toBe(409);
  await expectOk(command(b,'payee',{legalName:'合成收款人更新',channel:'合成银行',account:'SYNTHETIC-ACCOUNT-UPDATED',expectedVersion:1}));
+ const withheldDetails=await scopedPayee(b.memberId,reviewed.version);
+ expect(withheldDetails.statusCode).toBe(409);
+ expect(withheldDetails.json()).toMatchObject({code:'SHARING_PAYEE_CHANGED'});
+ expect(withheldDetails.body).not.toContain('SYNTHETIC-ACCOUNT');
  const sourceClock=async()=>(await pool.query('SELECT clock_timestamp() AS at')).rows[0].at.toISOString();
  const payInput={lineId:line.id,expectedVersion:reviewed.version,paidConfirmed:true,paymentReference:'SYNTHETIC-PAYEE-CHANGED',paymentNote:'合成记录',paidAt:await sourceClock()};
  const changed=await command(manager,'record_payment',payInput,true);expect(changed.statusCode).toBe(409);expect(changed.json().code).toBe('SHARING_PAYEE_CHANGED');
@@ -246,6 +256,8 @@ it('generates monthly held sources, rechecks changed payee/refunds and records r
  const checked=await expectOk(command(manager,'review_line',{lineId:line.id,expectedVersion:line.version,taxCents:84,taxNote:'合成财务核定金额；不代表真实税率'},true));
  await new Promise(resolve=>setTimeout(resolve,5));const input={lineId:line.id,expectedVersion:checked.version,paidConfirmed:true,paymentReference:'SYNTHETIC-PAID-'+line.id,paymentNote:'隔离测试人工付款结果，不发生任何真实转账',paidAt:await sourceClock()},key='sharing-payment-exact-replay';
  const paid=await expectOk(command(manager,'record_payment',input,true,key));expect(paid).toMatchObject({state:'paid',grossCents:1584,taxCents:84,netCents:1500});
+ await expectOk(command(b,'payee',{legalName:'合成收款人再更新',channel:'合成银行',account:'SYNTHETIC-ACCOUNT-NEW',expectedVersion:2}));
+ expect((await scopedPayee(b.memberId,paid.version)).json()).toMatchObject({version:2,account:'SYNTHETIC-ACCOUNT-UPDATED'});
  expect(await walletMetrics(b)).toMatchObject({pendingCents:0,availableCents:1760,paymentHeldCents:0,settledCents:1584,settledTaxCents:84,settledNetCents:1500});
  expect(await expectOk(command(manager,'record_payment',input,true,key))).toEqual(paid);
  expect((await command(manager,'record_payment',input,true)).statusCode).toBe(409);
@@ -286,7 +298,7 @@ it('generates official API assets, refreshes an expired token once, caches asset
 });
 it('exports only owner sharing/settlement records with decrypted owner payee details and no referred customer identity',async()=>{
  const client=await pool.connect();try{const exported=await collectSharingPortableData(client,config,b.memberId);
-  expect(exported.payee).toMatchObject({legalName:'合成收款人更新',account:'SYNTHETIC-ACCOUNT-UPDATED'});
+  expect(exported.payee).toMatchObject({legalName:'合成收款人再更新',account:'SYNTHETIC-ACCOUNT-NEW'});
   const safe=JSON.stringify(exported);expect(safe).not.toContain(buyer.memberId);expect(safe).not.toContain(other.memberId);expect(safe).not.toContain('encrypted_payload');expect(safe).not.toContain('token_hash');
  }finally{client.release();}
 });
@@ -305,7 +317,12 @@ it('shows the same verified payment, refund, coupon-free order and paid sharing 
  const sharing:any=await admin.section(manager.memberId,b.memberId,'sharing');
  expect(sharing.data.commission).toMatchObject({settledCents:1584,taxCents:84,netCents:1500,outstandingRecoveryCents:0});
  const promoted:any=await admin.section(manager.memberId,b.memberId,'sharing-orders');
- expect(promoted.items.find((r:any)=>r.id===historical.id)).toMatchObject({settledCents:1584,outstandingRecoveryCents:0,source:{kind:'order',id:historical.id}});
+ expect(promoted.items.find((r:any)=>r.id===historical.id)).toMatchObject({settledCents:1584,outstandingRecoveryCents:0,source:{kind:'sharing_order',id:historical.id}});
+ const exactOrder=await finance.management(manager.memberId,{section:'orders',memberId:b.memberId,orderId:historical.id});
+ expect('items' in exactOrder&&exactOrder.items.map((r:any)=>r.id)).toEqual([historical.id]);
+ const wrongOwner=await finance.management(manager.memberId,{section:'orders',memberId:a.memberId,orderId:historical.id});
+ expect('items' in wrongOwner&&wrongOwner.items).toEqual([]);
+ expect(sharing.data.commission).toMatchObject(await walletMetrics(b));
  const settlements:any=await admin.section(manager.memberId,b.memberId,'settlements');
  expect(settlements.items.find((r:any)=>r.id===line.id)).toMatchObject({grossCents:1584,taxCents:84,netCents:1500,state:'paid',source:null});
  expect(JSON.stringify(settlements)).not.toContain('SYNTHETIC-PAID-');
@@ -708,6 +725,7 @@ it('repairs a paid order once after a verified approval and keeps the buyer rela
  const exact=await seedOrder(shopper,false,false,{shareId,visitKey},false);
  const initialPayment=await pay(exact);
  const paidBefore=(await pool.query('SELECT paid_at,version FROM commerce_order WHERE id=$1',[exact.id])).rows[0];
+ expect(await hasSharingOrderAttributionGap(pool)).toBe(true);
  await pool.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
     VALUES('fixture','commerce.order.create','commerce_order',$1,'{"sharingAttribution":"tracked"}','synthetic-gap')`,[exact.id]);
  expect(await hasSharingOrderAttributionGap(pool)).toBe(true);

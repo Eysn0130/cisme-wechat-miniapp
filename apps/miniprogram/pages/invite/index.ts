@@ -3,6 +3,7 @@ import { requireMemberAccess, retainMemberSnapshot } from "../../services/api";
 import { clearAuthenticationRedirectSuppression, request } from "../../services/api";
 import { currentChromeStyle } from "../../services/layout";
 import {commerceContextRevision} from '../../services/commerce-command-store';
+import {defaultMemberAvatar,localMemberAvatar} from '../../services/member-avatar';
 
 type ShareLink = { officerShareId?:string|null; shareId: string; targetType: string; targetRef: string; state: string; createdAt: string; expiresAt: string };
 const shortCode = (id: string) => id.slice(0, 8).toUpperCase();
@@ -13,13 +14,13 @@ const dateLabel = (value: string) => {
 
 Page({
   shareOwner:'',shareContext:-1,
-  data: { invitationReady:false,shareReady:false,chromeStyle: currentChromeStyle(), loading: true, preparing: false, leaving: false, pageAlive: true, attempt: 0, displayName: "CISME 会员", shareId: "", officerShareId:"",shareCode: "待生成", expiresAt: "", commercialEligible:false, referralAvailable:false, referralCode:"", referralError:"", history: [] as Array<ShareLink & { code: string; date: string; label: string }>, error: "" },
+  data: { invitationReady:false,shareReady:false,chromeStyle: currentChromeStyle(), loading: true, preparing: false, leaving: false, pageAlive: true, attempt: 0, displayName: "CISME 会员",memberAvatar:defaultMemberAvatar,memberBadge:'',shareId: "", officerShareId:"",shareCode: "待生成", expiresAt: "", commercialEligible:false, referralAvailable:false, referralCode:"", referralError:"", history: [] as Array<ShareLink & { code: string; date: string; label: string }>, error: "" },
   onLoad() { wx.hideShareMenu(); },
   onResize() { this.setData({ chromeStyle: currentChromeStyle() }); },
   onShow() {
     this.data.pageAlive = true;
     if (!retainMemberSnapshot(this)) {
-      this.setData({ invitationReady:false,shareReady:false,attempt: this.data.attempt + 1, loading: true, preparing: false, displayName: "CISME 会员", shareId: "", officerShareId:"",shareCode: "待生成",
+      this.setData({ invitationReady:false,shareReady:false,attempt: this.data.attempt + 1, loading: true, preparing: false, displayName: "CISME 会员",memberAvatar:defaultMemberAvatar,memberBadge:'',shareId: "", officerShareId:"",shareCode: "待生成",
         expiresAt: "", commercialEligible: false, referralAvailable:false, referralCode: "", referralError: "", history: [], error: "" });
       wx.hideShareMenu();
     }
@@ -39,17 +40,19 @@ Page({
       expiresAt: "", commercialEligible: false, referralAvailable:false, referralCode: "", history: [] } : {}) });
     wx.hideShareMenu();
     try {
-      const [member, links, commercial] = await Promise.all([request<{ display_name: string }>({ path: "/v1/me" }), request<ShareLink[]>({ path: "/v1/me/shares?targetType=invite" }),
+      const [member, links, commercial] = await Promise.all([request<{display_name:string;avatar_data_url?:string;avatar_revision?:string;displayIdentity?:string}>({ path: "/v1/me/profile" }), request<ShareLink[]>({ path: "/v1/me/shares?targetType=invite" }),
         request<{canShare:boolean;officer:{state:string;referralCode:string}|null}>({path:"/v1/me/sharing-officer"}).catch(()=>({canShare:false,officer:null}))]);
+      if (!this.data.pageAlive || attempt !== this.data.attempt || token !== getApp<IAppOption>().globalData.sessionToken||context!==commerceContextRevision()) return;
+      const memberAvatar=await localMemberAvatar(member.avatar_data_url,member.avatar_revision);
       if (!this.data.pageAlive || attempt !== this.data.attempt || token !== getApp<IAppOption>().globalData.sessionToken||context!==commerceContextRevision()) return;
       this.shareOwner=token;this.shareContext=context;
       const invitations = links.filter((link) => link.targetType === "invite" && link.targetRef === "home");
       const active = invitations.find((link) => link.state === "active");
       const referralAvailable=commercial.canShare===true&&commercial.officer?.state==='active';
-      this.setData({ invitationReady:true,displayName: member.display_name || "CISME 会员", shareId: active?.shareId ?? "",officerShareId:'', shareCode: active ? shortCode(active.shareId) : "待生成", expiresAt: active?.expiresAt ?? "", commercialEligible:referralAvailable,referralAvailable,referralCode:commercial.officer?.referralCode||'',referralError:'', history: invitations.slice(0, 5).map((link) => ({ ...link, code: shortCode(link.shareId), date: dateLabel(link.createdAt), label: link.state === "active" ? "可分享" : link.state === "expired" ? "已过期" : "已失效" })), loading: false });
+      this.setData({ invitationReady:true,displayName: member.display_name || "CISME 会员",memberAvatar,memberBadge:member.displayIdentity??'',shareId: active?.shareId ?? "",officerShareId:'', shareCode: active ? shortCode(active.shareId) : "待生成", expiresAt: active?.expiresAt ?? "", commercialEligible:referralAvailable,referralAvailable,referralCode:commercial.officer?.referralCode||'',referralError:'', history: invitations.slice(0, 5).map((link) => ({ ...link, code: shortCode(link.shareId), date: dateLabel(link.createdAt), label: link.state === "active" ? "可分享" : link.state === "expired" ? "已过期" : "已失效" })), loading: false });
       if (active || referralAvailable) void this.prepareCurrentShare(attempt);
     } catch {
-      if (this.data.pageAlive && attempt === this.data.attempt) this.setData({ invitationReady:false,shareId:"",shareCode:"待生成",referralCode:"",commercialEligible:false,referralAvailable:false,history:[],loading: false, error: "暂时无法加载邀请记录，请重试。" });
+      if (this.data.pageAlive && attempt === this.data.attempt&&token===getApp<IAppOption>().globalData.sessionToken&&context===commerceContextRevision()) this.setData({ invitationReady:false,memberAvatar:defaultMemberAvatar,memberBadge:'',shareId:"",shareCode:"待生成",referralCode:"",commercialEligible:false,referralAvailable:false,history:[],loading: false, error: "暂时无法加载邀请记录，请重试。" });
     }
   },
   async prepareCurrentShare(attempt: number) {

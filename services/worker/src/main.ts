@@ -46,9 +46,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     error=>console.error('CISME_WECHAT_TRADE_FAILED',safeFailureFields(error)),60_000):null;
   let sharingGapReported=false;
   const sharingWorker=startWorkerLoop(async()=>{
-    const gap=await hasSharingOrderAttributionGap(pool);
-    if(gap&&!sharingGapReported)console.error('CISME_SHARING_ORDER_ATTRIBUTION_GAP');
-    sharingGapReported=gap;
+    try{
+      const gap=await hasSharingOrderAttributionGap(pool);
+      if(gap&&!sharingGapReported)console.error('CISME_SHARING_ORDER_ATTRIBUTION_GAP');
+      sharingGapReported=gap;
+    }catch(error){console.error('CISME_SHARING_ATTRIBUTION_AUDIT_FAILED',safeFailureFields(error));}
     await releaseSharingCommissions(pool);
     await assessSharingV2Performance(pool);
     return false;

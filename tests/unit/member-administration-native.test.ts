@@ -25,7 +25,8 @@ it('shows the confirmed referrer and first link owner in details without an orde
  m.read.mockResolvedValueOnce({data:{officer:null,relation:null,assignedReferrerName:'合成推荐人',linkSourceName:'合成链接分享官'}});
  await component.loadTab();
  expect(component.data.sharingRows).toEqual([{label:'本人资格',value:'未申请'},
-   {label:'推荐人',value:'合成推荐人'},{label:'首次链接来源',value:'合成链接分享官'}]);
+   {label:'推荐人',value:'合成推荐人'},{label:'首次链接来源',value:'合成链接分享官'},
+   {label:'当前有效归属',value:'暂无'},{label:'有效归属客户',value:'0'}]);
  const {recordView}=await import('../../apps/miniprogram/pages/management-members/service');
  expect(recordView({kind:'audit',title:'sharing.bind_visit'}).title).toBe('记录分享链接访问');
 });
@@ -57,6 +58,23 @@ it('uses actual card identity and independent account/onboarding columns',async(
 it('clears selection on a filter change and sends the complete applied query',async()=>{await list();page.toggleSelect();page.select({currentTarget:{dataset:{id}}});expect(page.data.selected).toEqual([id]);page.openFilter();page.setData({accountIndex:2,onboardingIndex:1});page.applyFilter();await flush();expect(page.data.selected).toEqual([]);expect(m.read.mock.calls.at(-1)![1].path).toContain('account=blocked');expect(m.read.mock.calls.at(-1)![1].path).toContain('onboarding=complete');});
 it('drops a delayed previous search and a different operator’s result',async()=>{await list();const slow=deferred();m.read.mockReturnValueOnce(slow.promise);page.apply({...page.data.query,q:'old'});m.read.mockResolvedValue({scope,items:[{...row,id:other,displayName:'新结果'}],total:1,nextCursor:null});page.apply({...page.data.query,q:'new'});await flush();slow.resolve({scope,items:[row],total:1,nextCursor:null});await flush();expect(page.data.items[0].displayName).toBe('新结果');const lost=deferred();m.read.mockReturnValue(lost.promise);page.load();m.token='operator-b';lost.resolve({scope,items:[row],total:1,nextCursor:null});await flush();expect(page.data.items).toEqual([]);});
 it('does not open a forged list identifier or a record outside the loaded subject',async()=>{await list();page.inspect({currentTarget:{dataset:{id:other}}});expect(page.data.inspectorVisible).toBe(false);page.inspect({currentTarget:{dataset:{id}}});expect(page.data.selectedMember).toBe(id);await inspector();component.openRecord({currentTarget:{dataset:{id:other}}});expect(wx.navigateTo).not.toHaveBeenCalled();});
+it('tells an empty promotion list apart from a failed read and opens the exact attributed order',async()=>{
+ await inspector();component.setData({tab:'business',section:'sharing-orders'});
+ m.read.mockResolvedValueOnce({items:[]});
+ await component.loadTab();
+ expect(component.data.emptyLabel).toBe('暂无已核验付款的推广订单');
+ expect(component.data.error).toBe('');
+ m.read.mockResolvedValueOnce({});
+ await component.loadTab();
+ expect(component.data.error).toBe('未能读取该项记录，请重试');
+ m.read.mockResolvedValueOnce({items:[{id:other,kind:'sharing_order',title:'合成商品',orderStatus:'paid',
+  fulfillmentState:'unshipped',cashMerchandiseCents:29800,pendingCents:8940,source:{kind:'sharing_order',id:other}}]});
+ await component.loadTab();
+ expect(component.data.records[0]).toMatchObject({stateLabel:'待发货',amount:'¥298.00'});
+ component.openRecord({currentTarget:{dataset:{id:other}}});
+ expect(wx.navigateTo).toHaveBeenLastCalledWith(expect.objectContaining({url:
+  '/pages/management-sharing/index?memberId='+id+'&tab=orders&orderId='+other}));
+});
 it('restores target context without retaining hidden contact values',async()=>{
  await inspector({phone:'synthetic private phone'});expect(component.data.phoneText).toBe('synthetic private phone');component.deactivate();expect(component.data.phoneText).toBe('');expect(component.data.member).toBeNull();component.activate();await flush();expect(component.data.member.id).toBe(id);
 });

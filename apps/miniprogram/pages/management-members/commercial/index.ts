@@ -6,8 +6,12 @@ import { commerceContextRevision } from "../../../services/commerce-command-stor
 import { request } from "../../../services/api";
 import { authorityProjection, hasCapability, requireCapability } from "../../../services/authority";
 import { currentChromeStyle } from "../../../services/layout";
+import { localMemberAvatar } from "../../../services/member-avatar";
 
-type MemberRow={id:string;displayName:string;accountStatus:string;membershipState:string;commercialEligible:boolean;expiresAt:string|null;referralCode:string|null;directReferralCount?:number};
+type MemberRow={id:string;displayName:string;accountStatus:string;membershipState:string;commercialEligible:boolean;expiresAt:string|null;referralCode:string|null;directReferralCount?:number;avatar?:string|null;avatarRevision?:string|null;displayIdentity?:string};
+async function prepareMemberRow({avatar,avatarRevision,...row}:MemberRow){
+  return {...row,avatarSrc:await localMemberAvatar(avatar,avatarRevision),expiresLabel:dateLabel(row.expiresAt)};
+}
 type RateProposal={id:string;memberId:string|null;displayName:string;action:"override"|"inherit";basisPoints:number|null;effectiveAt:string;version:number;createdBy:string;reason:string};
 type GlobalRate={basisPoints:number|null;effectiveAt:string|null;serverTime:string;suggestedEffectiveAt:string;policyKind:string;paymentAvailable:boolean;rateOptions:number[]};
 type RateForm={percent:string;date:string;time:string;reason:string};
@@ -17,7 +21,7 @@ Page({
   lastToken:"",lastRevision:-1,
   globalRateCommand:null as null|{key:string;basisPoints:number;effectiveAt:string;reason:string},
   rateDecisionCommand:null as null|{id:string;key:string;decision:"active"|"rejected";expectedVersion:number;reason:string},
-  data:{chromeStyle:currentChromeStyle(),q:"",appliedQuery:"",filter:"all",filters:[{id:"all",label:"全部"},{id:"members",label:"会员"},{id:"ordinary",label:"普通用户"}],summary:{all:0,members:0,ordinary:0},items:[] as Array<MemberRow&{initial:string}>,pending:[] as Array<RateProposal&{rateLabel:string}>,canApprove:false,canReadCommission:false,
+  data:{chromeStyle:currentChromeStyle(),q:"",appliedQuery:"",filter:"all",filters:[{id:"all",label:"全部"},{id:"members",label:"会员"},{id:"ordinary",label:"普通用户"}],summary:{all:0,members:0,ordinary:0},items:[] as Awaited<ReturnType<typeof prepareMemberRow>>[],pending:[] as Array<RateProposal&{rateLabel:string}>,canApprove:false,canReadCommission:false,
     canManageRate:false,globalRate:null as GlobalRate|null,globalRateLabel:"",globalRateError:"",globalRateStatus:"",globalRateFormVisible:false,
     globalRateForm:{percent:"",date:"",time:"",reason:""} as RateForm,rateOptions:[] as string[],rateBasisPoints:[] as number[],globalRateFormIndex:0,
     globalRateBusy:false,pendingVisible:false,
@@ -55,8 +59,9 @@ Page({
     try{
       const query=`?q=${encodeURIComponent(q)}&filter=${filter}&limit=30`;
       const members=await pageRead<{items:MemberRow[];summary:{all:number;members:number;ordinary:number};matchingTotal:number;loadedCount:number;nextCursor:string|null}>(this,{path:`/v1/management/members${query}`});
+      const items=await Promise.all(members.items.map(prepareMemberRow));
       if(!this.data.alive||this.data.attempt!==attempt||(token!==getApp<IAppOption>().globalData.sessionToken||this.lastRevision!==commerceContextRevision()))return;
-      this.setData({items:members.items.map(row=>({...row,initial:row.displayName?.slice(0,1)||"C",expiresLabel:dateLabel(row.expiresAt)})),summary:members.summary,
+      this.setData({items,summary:members.summary,
         appliedQuery:q,matchingTotal:members.matchingTotal,loadedCount:members.loadedCount,nextCursor:members.nextCursor,
         loading:false,membersLoaded:true});
       if(canApprove)void this.loadPending(attempt,token);
@@ -87,7 +92,9 @@ Page({
       if(!this.data.alive||attempt!==this.data.attempt||(token!==getApp<IAppOption>().globalData.sessionToken||this.lastRevision!==commerceContextRevision())||
         q!==this.data.appliedQuery||filter!==this.data.filter||cursor!==this.data.nextCursor)return;
       const seen=new Set(this.data.items.map(row=>row.id));
-      const appended=page.items.filter(row=>!seen.has(row.id)).map(row=>({...row,initial:row.displayName?.slice(0,1)||"C",expiresLabel:dateLabel(row.expiresAt)}));
+      const appended=await Promise.all(page.items.filter(row=>!seen.has(row.id)).map(prepareMemberRow));
+      if(!this.data.alive||attempt!==this.data.attempt||token!==getApp<IAppOption>().globalData.sessionToken||
+        this.lastRevision!==commerceContextRevision()||cursor!==this.data.nextCursor)return;
       const items=[...this.data.items,...appended];
       this.setData({items,loadedCount:items.length,matchingTotal:page.matchingTotal,nextCursor:page.nextCursor,loadingMore:false});
     }catch(error){if(this.data.alive&&attempt===this.data.attempt&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision())

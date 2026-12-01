@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyAddressDraft, makeStoredAddressDraft, mergeAddressDraft, parseQuickAddress, recoverStoredAddressDraft, touchAddressField, validateAddressDraft } from "../../apps/miniprogram/services/address-draft";
+import { emptyAddressDraft, makeStoredAddressDraft, mergeAddressDraft, parseQuickAddress, recoverStoredAddressDraft, touchAddressField, validateAddressDraft } from "../../apps/miniprogram/pages/settings/address-draft";
 
 describe("address draft contract", () => {
   it("parses common name, phone and Chinese region text locally but requires region confirmation", () => {

@@ -2,7 +2,7 @@
   "navigationBarTitleText": "我的",
   "usingComponents": {
     "card-foil": "/components/card-foil/index",
-    "identity-badge": "/components/identity-badge/index",
+    "member-avatar": "/components/member-avatar/index",
     "points-celebration": "../../components/points-celebration/index"
   }
 }

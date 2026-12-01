@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "1defece90bce8252aeb7afbf01cd80d7cf23104c41cbc86114a2d0bea43fc656",
+  "packageSourceSha256": "084adc852759b1276745b519eb11b0bff74ab7a5367bfddd11da5396f4f1da3b",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-01 绑定商品分享归属、结算弱网重试、推广订单卡片、用户表行距及头像徽章候选源码。全路由、大字号和真机矩阵仍待另行验收。",
+  "note": "2026-12-01 用户详情、推广归属对账、月结收款核验和全站头像组件候选源码。全路由、大字号和真机矩阵仍待另行验收。",
   "previousSourceRecord": {
-    "packageSourceSha256": "7d312dfb7d4c4bc09f93ea48a1994314d33ad1c0324d5dde191f381f34443ae2",
-    "scope": "2026-12-01 物流导入、订单商品样式与支付修复候选。原有取证仅覆盖当时包与已记录的状态。"
+    "packageSourceSha256": "1defece90bce8252aeb7afbf01cd80d7cf23104c41cbc86114a2d0bea43fc656",
+    "scope": "2026-12-01 推广归属、结算弱网重试、推广订单卡片、用户行距及上轮原生验收。"
   },
   "pendingSourceRebind": false
 }

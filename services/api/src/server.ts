@@ -234,7 +234,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   return {settledShareVisits:await transaction(pool,c=>recoverShareVisits(c,officers,owner,r.body?.visits,service.now()))};
  });
  app.post<{Body:{shareId:unknown}}>('/v1/me/sharing-officer/share-assets',{bodyLimit:2000},r=>officerAssets.assets(r.memberId,r.body?.shareId));
- app.get<{Querystring:{section?:string;cursor?:string;limit?:string;filter?:string;batchId?:string;lineId?:string;memberId?:string;version?:string;customerFilter?:string}}>('/v1/management/sharing-officer',(r,reply)=>{
+ app.get<{Querystring:{section?:string;cursor?:string;limit?:string;filter?:string;batchId?:string;lineId?:string;memberId?:string;version?:string;customerFilter?:string;orderId?:string}}>('/v1/management/sharing-officer',(r,reply)=>{
   reply.header('Cache-Control','private, no-store');return officerFinance.management(r.memberId,r.query);
  });
  app.get<{Params:{id:string};Querystring:{cursor?:string;limit?:string}}>('/v1/management/sharing-officer/orders/:id',r=>officerFinance.orderDetail(r.memberId,r.params.id,true,r.query));
@@ -242,8 +242,11 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   if(!r.body||typeof r.body.action!=='string'||!r.body.input||Array.isArray(r.body.input)||typeof r.body.input!=='object')sharingFail('SHARING_INPUT_INVALID','请求内容无效',422);
   return officerFinance.command(r.memberId,String(r.headers['idempotency-key']??''),r.body.action,r.body.input);
  });
- app.post<{Params:{memberId:string}}>('/v1/management/sharing-officer/payee/:memberId',{bodyLimit:1000},async(r,reply)=>{
-  reply.header('Cache-Control','no-store');return officers.readPayee(r.memberId,r.params.memberId);
+ app.post<{Params:{memberId:string};Body:{lineId?:unknown;expectedVersion?:unknown}}>('/v1/management/sharing-officer/payee/:memberId',{bodyLimit:1000},async(r,reply)=>{
+  reply.header('Cache-Control','no-store');
+  const line=r.body;
+  if(line&&(typeof line!=='object'||Array.isArray(line)))sharingFail('SHARING_INPUT_INVALID','请求内容无效',422);
+  return officers.readPayee(r.memberId,r.params.memberId,line&&('lineId' in line||'expectedVersion' in line)?line:undefined);
  });
  app.get<{Params:{batchId:string};Querystring:{limit?:string;cursor?:string}}>('/v1/management/sharing-officer/batches/:batchId/export',async(r,reply)=>{
   reply.header('Cache-Control','no-store');return officerFinance.exportBatch(r.memberId,r.params.batchId,r.query);

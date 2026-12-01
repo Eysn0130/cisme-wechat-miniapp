@@ -14,8 +14,7 @@
         bindtap="open" bindlongpress="revealActions" bindtouchstart="swipeStart" bindtouchend="swipeEnd" bindtouchcancel="swipeCancel" disabled="{{!coreReady || navigating || !!removingId}}"
         aria-label="打开 {{item.memberDisplayName}} 的会话{{item.memberBadgeLabel ? '，' + item.memberBadgeLabel : ''}}，{{item.statusLabel}}{{item.teamUnreadCount ? '，' + item.unreadLabel + ' 条未读' : ''}}。长按可显示操作">
         <view class="queue-avatar-wrap">
-          <view class="queue-avatar {{item.memberAvatar !== '/assets/icons/user-circle-plum.svg' ? 'queue-avatar--photo' : ''}}"><image src="{{item.memberAvatar}}" mode="aspectFill" data-key="{{item.identityKey}}" binderror="onAvatarError" aria-hidden="true"/></view>
-          <identity-badge wx:if="{{item.identityKey}}" kind="{{item.memberBadge || 'member'}}" size="{{30}}"/>
+          <view class="queue-avatar {{item.memberAvatar !== '/assets/icons/user-circle-plum.svg' ? 'queue-avatar--photo' : ''}}"><member-avatar fill="{{true}}" src="{{item.memberAvatar}}" kind="{{item.identityKey ? item.memberBadge : ''}}" placeholder-size-rpx="{{42}}" badge-size="{{30}}" data-key="{{item.identityKey}}" bind:avatarerror="onAvatarError" decorative="{{true}}"/></view>
         </view>
         <view class="queue-copy">
           <view class="queue-row"><strong>{{item.memberDisplayName}}</strong><small>{{item.timeLabel}}</small></view>

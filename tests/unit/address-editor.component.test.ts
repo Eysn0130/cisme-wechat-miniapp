@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { emptyAddressDraft } from "../../apps/miniprogram/services/address-draft";
+import { emptyAddressDraft } from "../../apps/miniprogram/pages/settings/address-draft";
 
 const require = createRequire(import.meta.url);
 const simulate = require("miniprogram-simulate") as {

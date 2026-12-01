@@ -36,7 +36,7 @@
 
       <button wx:if="{{(!pendingDestination || renewalMode) && !legalLoading && !legalTextsReady}}" class="text-button account-legal-retry {{loading || leaving ? 'text-button--disabled' : ''}}" disabled="{{loading || leaving}}" bindtap="syncLegalDocuments">重新加载协议</button>
       <view wx:if="{{notice}}" class="account-notice" aria-live="polite">{{notice}}</view>
-      <view wx:if="{{loginStage === 'avatar' || loginStage === 'nickname'}}" class="account-avatar"><image class="account-avatar__image" src="{{avatarUrl}}" mode="aspectFill" aria-label="会员头像"/></view>
+      <view wx:if="{{loginStage === 'avatar' || loginStage === 'nickname'}}" class="account-avatar"><member-avatar fill="{{true}}" src="{{avatarUrl}}" label="会员头像"/></view>
       <view wx:if="{{loginStage === 'nickname'}}" class="account-nickname"><input data-keyboard-field="input" hold-keyboard="{{false}}" type="nickname" name="nickname" value="{{loginName}}" maxlength="40" placeholder="使用微信昵称" disabled="{{loading || leaving}}" bindinput="editLoginName" bindblur="editLoginName" bindnicknamereview="reviewLoginName" confirm-type="done" bindconfirm="saveLoginNickname" aria-label="确认微信昵称"/></view>
       <canvas type="2d" id="member-avatar-canvas" class="account-avatar-canvas" aria-hidden="true"/>
       <view wx:if="{{error}}" id="account-error-summary" class="state state--error" aria-live="assertive" aria-atomic="true"><text class="state-error__copy">{{error}}</text></view>

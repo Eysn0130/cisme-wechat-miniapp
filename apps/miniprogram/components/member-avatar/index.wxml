@@ -1,4 +1,6 @@
-<view class="member-avatar" style="width:{{size}}px;height:{{size}}px">
-  <image class="member-avatar__image" src="{{imageSrc}}" mode="aspectFill" data-src="{{imageSrc}}" binderror="imageError" aria-hidden="true"/>
-  <identity-badge kind="{{kind || 'member'}}" size="{{badgeSize}}" decorative="{{decorative}}"/>
+<view class="member-avatar {{fill ? 'member-avatar--fill' : ''}}" style="{{fill ? '' : 'width:' + (sizeRpx ? sizeRpx + 'rpx' : size + 'px') + ';height:' + (sizeRpx ? sizeRpx + 'rpx' : size + 'px')}}">
+  <image class="member-avatar__image image-class" src="{{imageSrc}}" mode="{{mode}}" lazy-load="{{lazyLoad}}" data-src="{{imageSrc}}"
+    style="{{isPlaceholder && placeholderSizeRpx ? 'width:' + placeholderSizeRpx + 'rpx;height:' + placeholderSizeRpx + 'rpx' : ''}}"
+    bindload="imageLoad" binderror="imageError" aria-label="{{label}}" aria-hidden="{{!label}}"/>
+  <identity-badge kind="{{kind}}" commercial="{{commercial}}" size="{{badgeSize}}" intro="{{intro}}" decorative="{{decorative}}"/>
 </view>

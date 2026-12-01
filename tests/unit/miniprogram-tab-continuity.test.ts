@@ -108,7 +108,7 @@ beforeEach(async () => {
   replies.set("/v1/catalog?limit=20", { items: [product], nextCursor: null });
   replies.set("/v1/catalog/synthetic-product", product);
   replies.set(`/v1/community/authors/${authorId}?limit=20`, { author: { id: authorId, name: "合成作者", avatar:"",avatarRevision:null,membershipLabel:"CISME会员",bio:"",bioRevision:null,following:false,isMine:false,canFollow:true,followArticleId:story.id,postCount:1 }, items:[{...story,authorId,kind:"editorial"}], nextCursor: null });
-  replies.set("/v1/me", member); replies.set("/v1/me/shares?targetType=invite", []);
+  replies.set("/v1/me", member); replies.set("/v1/me/profile", member); replies.set("/v1/me/shares?targetType=invite", []);
   replies.set("/v1/me/orders?limit=20", { items: [{ id: "synthetic-order", status: "paid", createdAt: "2026-11-03T10:00:00Z", totalCents: 2000, orderNumber: "SYNTHETIC", lines: [{ productName: "合成商品", skuLabel: "规格甲", quantity: 1 }] }], nextCursor: null });
   m.request.mockImplementation(async ({ path }: any) => {
     if (held.has(path)) return held.get(path)!.promise;
@@ -345,7 +345,7 @@ describe("native tab return presentation while real read paths revalidate", () =
     ["shop", "/v1/catalog?limit=20", ".shop-catalog", {}],
     ["product", "/v1/catalog/synthetic-product", ".product-gallery", { id: "synthetic-product" }],
     ["community-author", `/v1/community/authors/${authorId}?limit=20`, ".author-head", { authorId, editorialSource: true }],
-    ["invite", "/v1/me", ".invite-card", {}],
+    ["invite", "/v1/me/profile", ".invite-card", {}],
     ["orders", "/v1/me/orders?limit=20", ".order-card", {}]
   ])("keeps %s content mounted on return while its actual read remains pending", async (route, path, selector, initial) => {
     const { page, rendered } = await mount(route as string); page.setData(initial);

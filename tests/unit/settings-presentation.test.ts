@@ -14,7 +14,7 @@ function mount(patch: Record<string, unknown> = {}) {
     addresses: [], addressesReady: true, addressesLoading: false, addressesError: "",
     consents: [], editingProfile: false, editingAddresses: false,
     careProfileOpen: false, canManageMembers: false, ...patch
-  }, usingComponents: { "address-editor": empty, "care-onboarding": empty, "points-celebration": empty, "identity-badge": empty } });
+  }, usingComponents: { "address-editor": empty, "care-onboarding": empty, "points-celebration": empty, "member-avatar": empty } });
   const view = simulate.render(id);
   view.attach(document.body);
   rendered.push(view);

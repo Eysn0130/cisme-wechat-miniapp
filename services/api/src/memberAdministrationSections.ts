@@ -5,13 +5,13 @@ import {userSections,userFail,userNumber,type UserScope} from './memberAdministr
 import {pageLimit,pageScope,readPageCursor,finishPage} from './keysetPage.js';
 import {openPointsNote} from './memberPointsClub.js';
 import {careDayRewards} from './careUsageRewards.js';
-import {sharingOrderProjection,sharingOrderView,officerView,officerPolicyView,currentSharingPolicySql,pendingSharingReferrer} from './sharingOfficer.js';
-import {commissionOrderBuckets} from './commissionPolicy.js';
+import {sharingOrderProjection,sharingOrderView,officerView,officerPolicyView,currentSharingPolicySql,pendingSharingReferrer,sharingWalletTotals,verifiedSharingOrderSql} from './sharingOfficer.js';
+import {sharingV2BasisPoints} from './sharingOfficerV2.js';
 import {DeliveryAddressService} from './deliveryAddress.js';
 type Row=Record<string,any>;
 const names:Record<string,string>={net_run:'净润洗发水',net_xie:'净屑洗发水',essence:'护理精华'};
 function required(value:boolean){if(!value)userFail('CAPABILITY_REQUIRED','当前账号没有此分类的查看权限',403);}
-export async function memberAdministrationSection(service:MemberAdministration,c:DbClient,actor:string,target:string,section:string,input:Row,scope:UserScope,caps:Capability[],sharing:{assignedReferrerName:string|null;linkSourceName:string|null}|null){
+export async function memberAdministrationSection(service:MemberAdministration,c:DbClient,actor:string,target:string,section:string,input:Row,scope:UserScope,caps:Capability[],sharing:{assignedReferrerName:string|null;linkSourceName:string|null;directCount:number}|null){
  if(!userSections.includes(section as any))userFail('USER_SECTION_INVALID','资料分类无效');
  if(section==='profile')return {section,data:await service.profile(c,target,scope)};
  const permission:Record<string,boolean>={addresses:scope.contact,care:scope.care,points:scope.points,vouchers:scope.rewards||scope.points,orders:scope.orders,aftersales:scope.orders,sharing:scope.sharing,'sharing-orders':scope.commission,settlements:scope.commission,posts:true,comments:true,support:scope.support,privacy:scope.privacy,logs:true};required(permission[section]===true);
@@ -30,22 +30,22 @@ export async function memberAdministrationSection(service:MemberAdministration,c
    WHERE r.buyer_id=$1 AND r.removed_at IS NULL
     AND r.effective_at<=transaction_timestamp() AND (r.expires_at IS NULL OR r.expires_at>transaction_timestamp())`,[target])).rows[0];
   const pending=await pendingSharingReferrer(c,target,policy?.enabled===true);
-  const orders=scope.commission?(await c.query(`${sharingOrderProjection} WHERE s.program='sharing_officer' AND s.referrer_member_id=$1`,[target])).rows:[];
-  const buckets=commissionOrderBuckets(orders.map(r=>({accruedCents:userNumber(r.accrued),reversedCents:userNumber(r.reversed),releasedCents:userNumber(r.released),paidCents:userNumber(r.paid),heldCents:userNumber(r.held)})));
-  const paid=scope.commission?(await c.query("SELECT COALESCE(sum(tax_cents),0)::text AS tax,COALESCE(sum(net_cents),0)::text AS net FROM sharing_settlement_line WHERE member_id=$1 AND state='paid'",[target])).rows[0]:{tax:0,net:0};
-  const outstanding=orders.map(sharingOrderView).reduce((n,r)=>userNumber(n+r.outstandingRecoveryCents),0);
-  return {section,data:{officer:officerView(officer),policy:officerPolicyView(policy),relation:relation??null,
+  const wallet=scope.commission?await sharingWalletTotals(c,target):null;
+  const payeeOnFile=scope.finance?Boolean((await c.query('SELECT 1 FROM sharing_payee WHERE member_id=$1',[target])).rowCount):undefined;
+  return {section,data:{officer:officerView(officer),policy:officerPolicyView(officer?.v2_application_version&&policy?{...policy,basis_points:sharingV2BasisPoints}:policy),relation:relation??null,
    pendingReferrer:pending?{code:pending.code,label:pending.label,eligible:pending.eligible}:null,
    assignedReferrerName:sharing?.assignedReferrerName??null,linkSourceName:sharing?.linkSourceName??null,
-   orderCount:scope.commission?orders.length:null,commission:scope.commission?{...buckets,outstandingRecoveryCents:outstanding,taxCents:userNumber(paid.tax),netCents:userNumber(paid.net)}:null,canManage:scope.manage,canFinance:scope.finance}};
+   customerCount:sharing?.directCount??0,payeeOnFile,orderCount:wallet?.metrics.orderCount??null,
+   commission:wallet?{...wallet.breakdown,...wallet.metrics,taxCents:wallet.metrics.settledTaxCents,netCents:wallet.metrics.settledNetCents}:null,
+   canManage:scope.manage,canFinance:scope.finance}};
  }
  const limit=pageLimit(input.limit),key=pageScope(['member-admin-section',actor,target,section,scope,input.day??null]),cursor=readPageCursor(input.cursor,key);
  const args:unknown[]=[target,cursor?.at??null,cursor?.id??null,limit+1];let sql='',map:(r:Row)=>Row=(r)=>r;
  const bound="($2::timestamptz IS NULL OR (x.at,x.id)<($2,$3::uuid))";
  if(section==='sharing-orders'){
-  sql=`SELECT x.*,x.created_at::text AS cursor_at FROM(${sharingOrderProjection} WHERE s.program='sharing_officer' AND s.referrer_member_id=$1)x WHERE ($2::timestamptz IS NULL OR (x.created_at,x.order_id)<($2,$3::uuid)) ORDER BY x.created_at DESC,x.order_id DESC LIMIT $4`;
+  sql=`SELECT x.*,x.created_at::text AS cursor_at FROM(${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1)x WHERE ($2::timestamptz IS NULL OR (x.created_at,x.order_id)<($2,$3::uuid)) ORDER BY x.created_at DESC,x.order_id DESC LIMIT $4`;
   const rows=(await c.query(sql,args)).rows.map(r=>({...r,id:r.order_id,cursorAt:r.cursor_at}));const page=finishPage(rows,limit,key);
-  return {section,items:page.items.map(r=>({kind:'sharing_order',...sharingOrderView(r),title:r.product_name,number:r.order_number,occurredAt:r.created_at,source:scope.orders?{kind:'order',id:r.order_id}:null})),nextCursor:page.nextCursor,hasMore:page.hasMore};
+  return {section,items:page.items.map(r=>({kind:'sharing_order',...sharingOrderView(r),title:r.product_name,number:r.order_number,occurredAt:r.paid_at,source:{kind:'sharing_order',id:r.order_id}})),nextCursor:page.nextCursor,hasMore:page.hasMore};
  }
  if(section==='care'){
   const day=input.day==null?null:String(input.day);if(day!==null&&(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day))userFail('CARE_USAGE_PAGE_INVALID','护理日期无效');args.push(day);
@@ -105,7 +105,7 @@ export async function memberAdministrationSection(service:MemberAdministration,c
   sql=`SELECT x.* FROM(SELECT a.id,a.created_at AS at,a.created_at::text AS cursor_at,a.action,a.reason_code,NULL::text AS care_day
    FROM audit_log a WHERE a.principal_id='member:'||$1::uuid::text
    AND a.action NOT LIKE 'member.admin.%' AND a.object_type<>'care_cycle'
-   AND a.action !~ '^(catalog[.]|commission[.]|points_action[.]|tester_enrollment[.]|emergency_switch[.]|worker_failure[.]|support[.](assign|reply|purge)|sharing[.](policy|officer_state|review_line|record_payment|record_recovery|prepare_month|void_line))'
+   AND a.action !~ '^(catalog[.]|commission[.]|points_action[.]|tester_enrollment[.]|emergency_switch[.]|worker_failure[.]|support[.](assign|reply|purge)|sharing[.](admin[.]|policy|officer_state|review_line|record_payment|record_recovery|prepare_month|void_line|payee_read|settlement_export|customer_relation|approve_order_attribution|order_attribution[.]))'
    AND (${scope.care?'true':'false'} OR (a.object_type NOT IN ('care_cycle','member_care_profile','member_points_checkin') AND a.action !~ '^(care_|care[.]|member[.]care)'))
    AND (${scope.orders?'true':'false'} OR a.action !~ '^(commerce[.]|order[.])')
    AND (${scope.support?'true':'false'} OR a.action NOT LIKE 'support.%')
