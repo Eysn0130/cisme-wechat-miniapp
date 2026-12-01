@@ -6,10 +6,11 @@ import {currentChromeStyle,shouldReduceMotion} from '../../services/layout';
 import {cancelPageReads} from '../../services/page-requests';
 import {commerceContextRevision} from '../../services/commerce-command-store';
 import {catalogList,type CatalogProduct} from '../../services/commerce';
-import {rewardManagement,rewardManagementCommand,rewardClaim,rewardReceipt,abandonReward,exportRewards,prepareRewardShare,rewardCopy,rewardDate,rewardExpiry,rewardState,
- type RewardManagement,type RewardActivity,type RewardClaim,type RewardTerms,type RewardShare} from '../../services/rewards';
+import {rewardClaim,rewardReceipt,abandonReward,rewardCopy,rewardDate,rewardExpiry,rewardState,
+ type RewardClaim,type RewardTerms,type RewardShare} from '../../services/rewards';
 import {pendingReward,prepareReward,forgetReward,type RewardPending} from '../../services/reward-command-store';
-import {previewRewardShipments,type RewardShipmentEntry,type RewardShipmentMissing} from './shipment-import';
+import {rewardManagement,rewardManagementCommand,exportRewards,prepareRewardShare,previewRewardShipments,
+ type RewardManagement,type RewardActivity,type RewardShipmentEntry,type RewardShipmentMissing} from './management-api';
 import {pendingRewardShipment,prepareRewardShipment,forgetRewardShipment,type RewardShipmentPending} from './shipment-command';
 const exportsList=[{code:'awarded',name:'领券会员'},{code:'issued',name:'已发券'},{code:'claimed',name:'已领取'},{code:'pending_dispatch',name:'待发货'},{code:'unclaimed',name:'未领取'}];
 const exportState={exportKind:'',exportAfter:'',exportCount:0,exportDone:false};
