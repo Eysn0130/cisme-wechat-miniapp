@@ -3,6 +3,7 @@
   "usingComponents": {
     "address-editor": "/components/address-editor/index",
     "care-onboarding": "/components/care-onboarding/index",
-    "points-celebration": "../../components/points-celebration/index"
+    "points-celebration": "../../components/points-celebration/index",
+    "identity-badge": "/components/identity-badge/index"
   }
 }

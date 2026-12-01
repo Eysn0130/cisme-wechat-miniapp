@@ -1,0 +1,4 @@
+<view class="member-avatar" style="width:{{size}}px;height:{{size}}px">
+  <image class="member-avatar__image" src="{{imageSrc}}" mode="aspectFill" data-src="{{imageSrc}}" binderror="imageError" aria-hidden="true"/>
+  <identity-badge kind="{{kind || 'member'}}" size="{{badgeSize}}" decorative="{{decorative}}"/>
+</view>

@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "e12166e93e020b59e29a768f181c503f8cd94909081e18befac4947264b4f6d3",
+  "packageSourceSha256": "93cf15bf1e7b8a06dbbbba3d97c83583b9e629ba12ec9f0ae2460e9ef4a82d48",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,7 +316,7 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-01 绑定分享官商品自动归属与推广订单卡片候选源码。全路由、大字号和真机矩阵仍待另行验收。",
+  "note": "2026-12-01 绑定分享官商品自动归属、推广订单卡片及用户头像徽章候选源码。全路由、大字号和真机矩阵仍待另行验收。",
   "previousSourceRecord": {
     "packageSourceSha256": "7d312dfb7d4c4bc09f93ea48a1994314d33ad1c0324d5dde191f381f34443ae2",
     "scope": "2026-12-01 物流导入、订单商品样式与支付修复候选。原有取证仅覆盖当时包与已记录的状态。"

@@ -11,8 +11,8 @@ Component({
   data: { mark: "", label: "" },
   observers: {
     kind(kind: string) {
-      const mark = ["sharing-officer", "administrator", "official", "support"].includes(kind) ? kind : "";
-      this.setData({ mark, label: identityLabel(mark) });
+      const label = identityLabel(kind);
+      this.setData({ mark: label ? kind : "", label });
     }
   }
 });

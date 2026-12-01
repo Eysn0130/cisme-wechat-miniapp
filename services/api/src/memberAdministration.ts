@@ -11,6 +11,7 @@ import {openContact} from './privacyPortableData.js';
 import {careQuestions,careProfilePortableQuery,openCareAnswers} from './careOnboarding.js';
 import {memberAdministrationSection} from './memberAdministrationSections.js';
 import {csvCell} from './sharingOfficerPolicy.js';
+import {memberDisplayIdentities} from './displayIdentity.js';
 type Row=Record<string,any>;
 export function memberAdminCardNumber(number:string|null){return number?`No. ${number.padStart(5,'0')}`:null;}
 export function memberAdminPoints(r:Row){
@@ -87,13 +88,15 @@ export class MemberAdministration{
    const countBase=query.referrer||query.linkSource?base:userCountSql(scope,this.canonicalOnly());
    const count=(await c.query(`WITH u AS(${countBase}) SELECT count(*)::int AS count FROM u WHERE ${where}`,totalArgs)).rows[0].count;
    const page=rows.slice(0,query.limit),last=page.at(-1);await this.audit(c,actor,null,'member.admin.list',{view:query.view,resultCount:page.length,searchUsed:Boolean(query.q),phoneSearch:Boolean(userPhoneHash(query.q,this.config,scope))});
-   return {scope,query:{...query,cursor:undefined,q:query.q},items:page.map(r=>this.row(r,scope)),total:count,nextCursor:rows.length>query.limit&&last?userNext(key,last.sort_value,last.id):null,asOf:now};
+   const identities=await memberDisplayIdentities(c,this.config.env,page.map(r=>r.id));
+   return {scope,query:{...query,cursor:undefined,q:query.q},items:page.map(r=>({...this.row(r,scope),displayIdentity:identities.get(r.id)?.privateIdentity??'member'})),total:count,nextCursor:rows.length>query.limit&&last?userNext(key,last.sort_value,last.id):null,asOf:now};
   },'REPEATABLE READ');
  }
  async target(c:DbClient,target:string,scope:UserScope){const r=(await c.query(`WITH u AS(${userProjectionSql(scope,this.canonicalOnly(),this.config.env)})SELECT * FROM u WHERE id=$2`,[new Date(),userId(target)])).rows[0];if(!r)userFail('MEMBER_NOT_FOUND','会员不存在或已注销',404);return this.row(r,scope);}
  async overview(actorId:string|undefined,target:string){return transaction(this.pool,async c=>{const{actor,scope}=await this.context(c,actorId),member=await this.target(c,target,scope);
   const contact=scope.contact?{phone:await this.readPhone(c,actor,member.id,'用户管理查看手机号')}:undefined;
-  await this.audit(c,actor,member.id,'member.admin.view');return {member,scope,...(contact?{contact}:{})};
+  const identities=await memberDisplayIdentities(c,this.config.env,[member.id]);
+  await this.audit(c,actor,member.id,'member.admin.view');return {member:{...member,displayIdentity:identities.get(member.id)?.privateIdentity??'member'},scope,...(contact?{contact}:{})};
  },'REPEATABLE READ');}
  private async readPhone(c:DbClient,actor:string,target:string,reason:string){
   const row=(await c.query('SELECT phone_encrypted,key_version FROM member_contact WHERE member_id=$1',[target])).rows[0],phone=openContact(this.config,target,row);

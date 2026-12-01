@@ -1,1 +1,1 @@
-{"navigationStyle":"custom","enablePullDownRefresh":true,"usingComponents":{"section-tabs":"/components/section-tabs/index","member-inspector":"/pages/management-members/components/member-inspector/index"}}
+{"navigationStyle":"custom","enablePullDownRefresh":true,"usingComponents":{"section-tabs":"/components/section-tabs/index","member-inspector":"/pages/management-members/components/member-inspector/index","member-avatar":"/components/member-avatar/index"}}

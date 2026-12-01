@@ -1,1 +1,1 @@
-{"navigationBarTitleText":"社区帖子管理","usingComponents":{"section-tabs":"/components/section-tabs/index"}}
+{"navigationBarTitleText":"社区帖子管理","usingComponents":{"section-tabs":"/components/section-tabs/index","member-avatar":"/components/member-avatar/index"}}

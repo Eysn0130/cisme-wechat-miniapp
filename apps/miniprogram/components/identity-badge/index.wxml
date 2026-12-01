@@ -1,3 +1,3 @@
-<view wx:if="{{mark}}" class="identity-badge {{intro ? 'identity-badge--intro' : ''}}" style="width:{{size}}rpx;height:{{size}}rpx">
-  <image class="identity-badge__image" src="/assets/icons/identity-{{mark}}.svg" mode="aspectFit" aria-label="{{label}}" aria-hidden="{{decorative}}" />
+<view wx:if="{{mark}}" class="identity-badge {{mark === 'member' ? 'identity-badge--member' : ''}} {{intro ? 'identity-badge--intro' : ''}}" style="width:{{size}}rpx;height:{{size}}rpx">
+  <image class="identity-badge__image" src="{{mark === 'member' ? '/assets/icons/user-muted.svg' : '/assets/icons/identity-' + mark + '.svg'}}" mode="aspectFit" aria-label="{{label}}" aria-hidden="{{decorative}}" />
 </view>
