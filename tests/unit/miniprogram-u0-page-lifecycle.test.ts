@@ -1,13 +1,14 @@
-vi.mock('../../apps/miniprogram/services/officer-attribution',()=>({flushOfficerVisits:async()=>{}}));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createQuoteClock } from "../../apps/miniprogram/services/checkout-state";
 import { productEditableRevision } from "../../apps/miniprogram/services/product-draft-state";
 
 const requestMock = vi.hoisted(() => vi.fn());
+const flushVisitsMock = vi.hoisted(() => vi.fn());
 const requireMemberAccessMock = vi.hoisted(() => vi.fn(() => true));
 const retainMemberSnapshotMock = vi.hoisted(() => vi.fn(() => true));
 const uploadAuthorizedMock = vi.hoisted(() => vi.fn());
 const downloadPrivateMediaMock = vi.hoisted(() => vi.fn(() => ({ promise: Promise.resolve("/tmp/support-image.jpg"), abort: vi.fn() })));
+vi.mock("../../apps/miniprogram/services/officer-attribution", () => ({ flushOfficerVisits: flushVisitsMock }));
 
 vi.mock("../../apps/miniprogram/services/api", () => ({
   request: requestMock,
@@ -50,6 +51,7 @@ function selectedOperatorQuestion() {
 beforeEach(() => {
   vi.resetModules();
   requestMock.mockReset();
+  flushVisitsMock.mockReset().mockResolvedValue(undefined);
   requireMemberAccessMock.mockReset();
   requireMemberAccessMock.mockReturnValue(true);
   retainMemberSnapshotMock.mockReset();
@@ -278,6 +280,24 @@ describe("U0 native page lifecycle regressions", () => {
     await vi.waitFor(()=>expect(requestMock.mock.calls.filter(([options])=>options.method==="POST")).toHaveLength(1));
     resolveCreate({ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",lines:[] });
     await first;
+  });
+
+  it("retries the selected attribution and keeps the quote if the network prevents binding", async () => {
+    const source = { shareId: "a".repeat(32), visitKey: "synthetic-product-visit" };
+    flushVisitsMock.mockRejectedValueOnce({ code: "NETWORK_TIMEOUT" }).mockRejectedValueOnce({ code: "NETWORK_TIMEOUT" });
+    await vi.importActual("../../apps/miniprogram/pages/checkout/index");
+    const quote = { id: checkoutQuoteId, expiresAt: "2099-09-12T01:00:00.000Z", serverTime: "2099-09-12T00:00:00.000Z" };
+    const page = mountedPage(capturedPage!, { quote, loading: false, runtimeEnabled: true }, { mounted: true, visible: true, sharingSource: source });
+
+    await page.confirmOrder();
+
+    expect(flushVisitsMock.mock.calls).toEqual([[source], [source]]);
+    expect(requestMock).not.toHaveBeenCalled();
+    expect(page.data).toMatchObject({ quote, busy: false, recoveryQuoteId: "", error: "网络不稳定，请重试提交订单。" });
+    requestMock.mockResolvedValueOnce({ id: checkoutMemberId }).mockResolvedValueOnce({ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", lines: [] });
+    await page.confirmOrder();
+    expect(flushVisitsMock).toHaveBeenLastCalledWith(source);
+    expect(requestMock.mock.calls.filter(([options]) => options.method === "POST")).toHaveLength(1);
   });
 
   it("unlocks a retained checkout after an in-flight request was interrupted by backgrounding", async () => {

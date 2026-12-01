@@ -34,27 +34,35 @@ export async function prepareOfficerLoginVisits():Promise<void>{
   await resolve(saved);if(from!==origin())throw {title:'登录环境已更新，请重新登录'};
  }
 }
-export function flushOfficerVisits():Promise<void>{
+async function bindQueuedVisit(saved:Visit,current:()=>boolean){
+ if(!current())return;
+ if(!saved.token)await resolve(saved);
+ const entry=queue().find(v=>same(v,saved));
+ if(!current()||!entry||!canRecoverShareVisit(entry))return;
+ if(!entry.token)throw {title:'推荐信息暂未同步，请重试'};
+ try{await request({path:'/v1/me/sharing-officer/commands',method:'POST',authMode:'optional',idempotencyKey:`touch-${entry.token}`,data:{action:'bind_visit',input:{visitToken:entry.token}}});}
+ catch(error){if(!['SHARING_VISIT_ALREADY_BOUND','SHARING_VISIT_NOT_FOUND'].includes(String((error as {code?:string})?.code)))throw error;}
+ if(current())discard(entry);
+}
+export function flushOfficerVisits(target?:Pick<Visit,'shareId'|'visitKey'>):Promise<void>{
  const data=getApp<IAppOption>()?.globalData;
  // App.onShow may run before getApp exposes the newly registered instance.
  // Leave durable visits untouched; account confirmation/next onShow retries.
  if(!data?.sessionToken||!data.apiBaseUrl)return Promise.resolve();
  const session=data.sessionToken,from=origin();
+ const current=()=>session===getApp<IAppOption>().globalData.sessionToken&&from===origin();
+ if(target)return Promise.resolve().then(()=>{
+  if(!current())return;
+  const visit=queue().find(v=>v.shareId===target.shareId&&v.visitKey===target.visitKey&&canRecoverShareVisit(v));
+  if(visit)return bindQueuedVisit(visit,current);
+ });
  if(flushing&&flushingOwner===session+from)return flushing;
  flushingOwner=session+from;
- const task=(async()=>{for(;;){
+ const task=(async()=>{while(current()){
   try{await syncShareVisitRecovery();}catch(error){
    if((error as {status?:number})?.status!==404)throw error;
   }
   const entries=queue().filter(canRecoverShareVisit);if(!entries.length)return;
-  for(const saved of entries){
-   if(session!==getApp<IAppOption>().globalData.sessionToken||from!==origin())return;
-   if(!saved.token)await resolve(saved);
-   const entry=queue().find(v=>same(v,saved));if(!entry||!canRecoverShareVisit(entry))continue;if(!entry.token)throw {title:'推荐信息暂未同步，请重试'};
-   if(session!==getApp<IAppOption>().globalData.sessionToken||from!==origin())return;
-   try{await request({path:'/v1/me/sharing-officer/commands',method:'POST',authMode:'optional',idempotencyKey:`touch-${entry.token}`,data:{action:'bind_visit',input:{visitToken:entry.token}}});}
-   catch(error){if(!['SHARING_VISIT_ALREADY_BOUND','SHARING_VISIT_NOT_FOUND'].includes(String((error as {code?:string})?.code)))throw error;}
-   if(session!==getApp<IAppOption>().globalData.sessionToken||from!==origin())return;discard(entry);
-  }
+  for(const saved of entries)await bindQueuedVisit(saved,current);
  }})();flushing=task;void task.finally(()=>{if(flushing===task)flushing=null;}).catch(()=>{});return task;
 }
