@@ -6,6 +6,7 @@ import { deleteEditorialComment,editorialCommentReviewQueue,reviewEditorialComme
 import {commerceContextRevision} from "../../services/commerce-command-store";
 import { currentChromeStyle } from "../../services/layout";
 import { localMemberAvatar } from "../../services/member-avatar";
+import { communityIdentityBadge } from "../../services/display-identity";
 
 type Candidate = { id: string; authorId: string; state: string; revision: number; publishedRevision: number | null; version: number; title: string; body: string;
   aiUsage: string; rightsConfirmed: boolean; publicConsentConfirmed: boolean; moderationState: string;
@@ -24,7 +25,7 @@ const handledElsewhere = (error: unknown) => [404, 409].includes(Number((error a
 const reviewStatusLabel=(status:string)=>({pending:"待审核",published:"已公开",rejected:"已退回",hidden:"已隐藏"}[status]||status);
 const reviewSafetyLabel=(state:string)=>({pending:"检查中",safe:"已通过",review:"需核对",risky:"未通过",error:"检查未完成"}[state]||"未完成");
 const commentReviewConflict=(error:unknown)=>(error as {title?:string})?.title||"评论状态已变化，请刷新核对后再操作。";
-type ReviewRow=EditorialReviewComment&{dateLabel:string;statusLabel:string;safetyLabel:string;avatar:string;initial:string};
+type ReviewRow=EditorialReviewComment&{dateLabel:string;statusLabel:string;safetyLabel:string;avatar:string;initial:string;identityBadge:ReturnType<typeof communityIdentityBadge>};
 Page({
   reviewVisible:true,editorialQueueEpoch:0,editorialReviewOwner:0,governanceEpoch:0,governanceAction:0,governanceOwner:"",
   data: { moderationSource:false,governanceTab:"reports" as "reports"|"appeals",governanceItems:[] as any[],governanceCursor:null as string|null,governanceTotal:null as number|null,governancePublicEnabled:false,candidateStateLabels:{draft:'草稿',pending_review:'待审核',published:'已公开',rejected:'已退回',hidden:'已下架',deleted:'已删除'},mediaStateLabels:{authorized:'待上传',uploaded:'已上传',scanning:'检测中',approved:'已通过',rejected:'已退回',deleting:'删除中',deleted:'已删除'},reviewDecisionLabels:{approve:'通过审核',reject:'退回修改',publish:'公开',hide:'下架',restore:'恢复'},editorialSource:false,articleId:"",queueState:"published" as EditorialCommentReviewState,queueItems:[] as ReviewRow[],queueCursor:null as string|null,queueHasMore:false,queueTabs:[{id:"published",label:"已公开"},{id:"reported",label:"被举报"},{id:"pending",label:"历史待审"},{id:"rejected",label:"已退回"},{id:"hidden",label:"已隐藏"}],chromeStyle: currentChromeStyle(), postId: "", candidate: null as Candidate | null,
@@ -72,7 +73,7 @@ Page({
       const byId=new Map((more?this.data.queueItems:[]).map(item=>[item.id,item]));
       for(const item of result.items){
         const author=result.authors[item.authorId],name=author?.name||item.authorName;
-        byId.set(item.id,{...item,authorName:name,avatar:await localMemberAvatar(author?.avatar,author?.avatarRevision),initial:Array.from(name)[0]||"C",dateLabel:new Date(item.createdAt).toLocaleString("zh-CN"),statusLabel:reviewStatusLabel(item.status),safetyLabel:reviewSafetyLabel(item.safetyState)});
+        byId.set(item.id,{...item,authorName:name,avatar:await localMemberAvatar(author?.avatar,author?.avatarRevision),identityBadge:communityIdentityBadge(author?.identityBadge,item.authorId),initial:Array.from(name)[0]||"C",dateLabel:new Date(item.createdAt).toLocaleString("zh-CN"),statusLabel:reviewStatusLabel(item.status),safetyLabel:reviewSafetyLabel(item.safetyState)});
       }
       if(!this.currentEditorialQueue(epoch,token))return;
       this.setData({queueItems:[...byId.values()],queueCursor:result.nextCursor,queueHasMore:result.hasMore,loading:false});

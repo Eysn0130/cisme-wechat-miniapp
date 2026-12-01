@@ -322,3 +322,23 @@ it('clears private finance and payee data when the management page hides',async(
 it('stops a delayed permission response from restoring a hidden management page',async()=>{
  const q=deferred();m.authority.mockReturnValue(q.promise);const p=await mount('admin');p.onShow();p.onHide();q.resolve({capabilities:['commission.settlement.approve']});await flush();expect(m.read).not.toHaveBeenCalled();expect(p.data.scope).toBeNull();
 });
+
+
+it('projects paid promotion cards through real fulfillment states without a buyer action',async()=>{
+ const order={id:'order-fixture',orderStatus:'paid',paidAt:'2026-12-01T02:14:00Z',productName:'头皮紧致修护精华液',
+  skuLabel:'头皮紧致修护精华液 100mL',productImage:'/assets/commerce/product2-hero-v2.jpg',
+  quantity:1,cashMerchandiseCents:29800,basisPoints:1000,pendingCents:2980,availableCents:0};
+ const rows=[
+  {...order,id:'await-shipment',fulfillmentState:'unshipped'},
+  {...order,id:'await-receipt',fulfillmentState:'shipped'},
+  {...order,id:'await-release',fulfillmentState:'received'},
+  {...order,id:'released',fulfillmentState:'received',pendingCents:0,availableCents:2980}
+ ];
+ m.read.mockImplementation(async(_page:any,path:string)=>path.includes('/orders?')?{items:rows,nextCursor:null}:approvedReview);
+ const p=await mount('consumer');
+ p.onShow();await flush();
+ p.changeTab({detail:{value:'orders'}});await flush();
+ expect(p.data.items.map((item:any)=>item.label)).toEqual(['待发货','待收货','待计酬','可结算']);
+ expect(p.data.items[0]).toMatchObject({variant:'100mL',image:order.productImage,quantity:1,cash:'298.00'});
+ expect(m.command).not.toHaveBeenCalled();
+});

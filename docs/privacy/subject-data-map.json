@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "f9511d0f59ce9eeff4b50fbbc986d061ea5d1d5846a500ed75ee98097f7a82a3",
+  "migrationSetSha256": "402b343980c5134aa97c2900e0c472626e173ff98daa1e8d532ba41c068692d3",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -849,7 +849,7 @@
         ]
       ],
       "actorColumns": [],
-      "specialHandling": "Follow each distinct subject role; shared rows require field-specific projection.",
+      "specialHandling": "The quote owner is the buyer. sharing_source links the quote to an authenticated visit to another member’s product share. Keep the raw share and visit keys out of member and administrator exports.",
       "exportFields": [],
       "excludedFields": [
         "id",
@@ -884,7 +884,8 @@
         "points_maximum",
         "coupon_id",
         "coupon_discount_cents",
-        "coupon_version"
+        "coupon_version",
+        "sharing_source"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",

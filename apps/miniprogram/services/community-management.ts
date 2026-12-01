@@ -1,9 +1,10 @@
 import {request} from './api';
 import {pageRead} from './page-requests';
+import type {CommunityIdentityBadge} from './display-identity';
 
 export type PostPlacement='recommend'|'featured'|'hidden';
 export type ManagedCommunityPost={id:string;version:number;revision:number;title:string;body:string;authorId:string;author:string;
-  avatar:string;avatarRevision:string|null;coverId:string|null;publishedAt:string;state:'published'|'hidden';placement:PostPlacement;likeCount:number;commentCount:number};
+  avatar:string;avatarRevision:string|null;identityBadge?:CommunityIdentityBadge;coverId:string|null;publishedAt:string;state:'published'|'hidden';placement:PostPlacement;likeCount:number;commentCount:number};
 export type ManagedCommunityPage={items:ManagedCommunityPost[];matchingTotal:number;nextCursor:string|null};
 export const communityPostId=(value:unknown):value is string=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 export async function managedCommunityPosts(owner:object,state:PostPlacement,q:string,cursor?:string|null):Promise<ManagedCommunityPage>{

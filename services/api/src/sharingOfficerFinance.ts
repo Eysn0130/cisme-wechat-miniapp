@@ -108,7 +108,7 @@ export class SharingOfficerFinance {
    const actor=await requireActiveMemberWithClient(client,actorId),orderId=id(orderInput);
    if(management){const allowed=await this.service.authority.has(actor,'commission.read')||await this.service.authority.has(actor,'commission.settlement.approve');if(!allowed)fail('CAPABILITY_REQUIRED','没有佣金订单查看权限',403);}
    const raw=(await client.query(`${sharingOrderProjection} WHERE s.order_id=$1 AND s.program='sharing_officer'
-    AND ($2::boolean OR s.referrer_member_id=$3)`,[orderId,management,actor])).rows[0];
+    AND ($2::boolean OR (s.referrer_member_id=$3 AND o.paid_at IS NOT NULL AND payment.id IS NOT NULL))`,[orderId,management,actor])).rows[0];
    if(!raw)fail('SHARING_ORDER_NOT_FOUND','推广订单不存在',404);
    const scope=pageScope(['sharing-movements',actor,orderId,management]),limit=pageLimit(query.limit),cursor=readPageCursor(query.cursor,scope);
    const records=(await client.query(`WITH records AS (

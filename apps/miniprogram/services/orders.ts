@@ -115,7 +115,7 @@ export function memberAddresses(page?: object): Promise<{ enabled: boolean; maxA
   return page ? pageRead(page, options) : request(options);
 }
 export function createCheckoutQuote(input: { skuId: string; quantity: number; addressId: string; addressVersion: number;
-  creditCents?:number;points?:number;couponId?:string }, idempotencyKey: string): Promise<CheckoutQuote> {
+  creditCents?:number;points?:number;couponId?:string; sharingSource?:{shareId:string;visitKey:string} }, idempotencyKey: string): Promise<CheckoutQuote> {
   return request({ path: "/v1/me/commerce/quotes", method: "POST", data: input, idempotencyKey, cacheTags: ["catalog", "orders"] });
 }
 export function createPendingOrder(quoteId: string, idempotencyKey: string): Promise<CommerceOrder<MemberOrderAddress>> {

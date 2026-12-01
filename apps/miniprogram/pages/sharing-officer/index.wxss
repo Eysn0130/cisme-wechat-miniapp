@@ -1,4 +1,28 @@
 @import '../../styles/sharing-officer.wxss';
+@import '../../styles/order-product.wxss';
+.officer-order-thumb {
+  flex: none;
+  position: relative;
+  width: 112rpx;
+  height: 112rpx;
+  overflow: hidden;
+  border-radius: var(--cisme-radius-control);
+}
+.officer-order-thumb .order-product__image {
+  display: block;
+}
+.officer-order-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 3rpx 1rpx;
+  background: rgba(37, 26, 44, .88);
+  color: #fff;
+  font-size: .6875rem;
+  line-height: 1.2;
+  text-align: center;
+}
 .officer-summary {
   display:flex;
   flex-wrap:wrap;

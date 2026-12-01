@@ -35,12 +35,12 @@ function signedFact(payload:any,eventType:string,eventId:string,originalType:str
  const signature=sign('RSA-SHA256',Buffer.concat([Buffer.from(`${timestamp}\n${requestNonce}\n`),rawBody,Buffer.from('\n')]),platform.privateKey).toString('base64');
  return {rawBody,headers:{'Wechatpay-Serial':'PUB_KEY_ID_3000000001','Wechatpay-Timestamp':timestamp,'Wechatpay-Nonce':requestNonce,'Wechatpay-Signature':signature}};
 }
-async function seedOrder(owner:any,historical=false,qualified=false){
+async function seedOrder(owner:any,historical=false,qualified=false,sharingSource?:{shareId:string;visitKey:string}){
  const orderProduct=qualified?qualProduct:product,orderSku=qualified?qualSku:sku,unit=qualified?29800:10000,discount=qualified?0:1200,shipping=qualified?0:500,net=unit-discount,total=net+shipping;
  const orderId=randomUUID(),quote=randomUUID(),number='CM20261113'+randomBytes(6).toString('hex').toUpperCase();
  const now=new Date(),at=historical?new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-1,5,2)):new Date(now.getTime()-5000),expires=new Date(at.getTime()+3600_000);
- await pool.query(`INSERT INTO commerce_checkout_quote(id,member_id,product_id,sku_id,address_id,address_version,quantity,currency,unit_price_cents,subtotal_cents,member_discount_cents,shipping_cents,total_cents,pricing_rule_version,product_version,sku_version,price_version,status,idempotency_key,request_hash,expires_at,consumed_at,created_at)
-  VALUES($1,$2,$3,$4,$5,1,1,'CNY',${unit},${unit},${discount},${shipping},${total},'sharing-synthetic-v1',1,1,1,'consumed',$6,$7,$8,$9,$9)`,[quote,owner.memberId,orderProduct,orderSku,address,'sharing-quote-'+quote,'a'.repeat(64),expires,at]);
+ await pool.query(`INSERT INTO commerce_checkout_quote(id,member_id,product_id,sku_id,address_id,address_version,quantity,currency,unit_price_cents,subtotal_cents,member_discount_cents,shipping_cents,total_cents,pricing_rule_version,product_version,sku_version,price_version,status,idempotency_key,request_hash,expires_at,consumed_at,created_at,sharing_source)
+  VALUES($1,$2,$3,$4,$5,1,1,'CNY',${unit},${unit},${discount},${shipping},${total},'sharing-synthetic-v1',1,1,1,'consumed',$6,$7,$8,$9,$9,$10)`,[quote,owner.memberId,orderProduct,orderSku,address,'sharing-quote-'+quote,'a'.repeat(64),expires,at,sharingSource??null]);
  await pool.query(`INSERT INTO commerce_order(id,order_number,member_id,source_quote_id,status,currency,subtotal_cents,member_discount_cents,shipping_cents,total_cents,pricing_rule_version,expires_at,created_at,updated_at,transaction_source_kind)
   VALUES($1,$2,$3,$4,'pending_payment','CNY',${unit},${discount},${shipping},${total},'sharing-synthetic-v1',$5,$6,$6,'verified_commerce')`,[orderId,number,owner.memberId,quote,expires,at]);
  await pool.query(`INSERT INTO commerce_order_line(order_id,line_number,product_id,sku_id,product_code,product_name,sku_code,sku_label,quantity,unit_price_cents,line_subtotal_cents,line_discount_cents,line_total_cents)
@@ -70,12 +70,12 @@ async function refund(order:any,amount:number,paymentId:string){
  const fact=signedFact({mchid:merchantId,out_trade_no:order.number,transaction_id:order.transactionId,out_refund_no:ref,refund_id:'PR'+randomBytes(10).toString('hex'),refund_status:'SUCCESS',success_time:new Date().toISOString(),amount:{total:9300,refund:amount,payer_total:9300,payer_refund:amount}},'REFUND.SUCCESS','refund-'+ref,'refund');
  const received=await refunds.receive(fact.rawBody,fact.headers);expect(await refunds.processOne(received.inboxId)).toBe('applied');expect((await refunds.receive(fact.rawBody,fact.headers)).inboxId).toBe(received.inboxId);return received;
 }
-async function ship(order:any,sameDay=false){
+async function ship(order:any,sameDay=false,receive=true){
  const sync=(await pool.query(`INSERT INTO commerce_shipping_sync(order_id,created_by_member_id,request_key,request_hmac,encrypted_parcel,key_version,evidence_reference)
   VALUES($1,$2,$3,$4,'synthetic-only','v1','synthetic-fixture') RETURNING id`,[order.id,manager.memberId,'shipping-'+order.id,'a'.repeat(64)])).rows[0].id;
  const shipmentDelay=sameDay?2000:86400_000,receipt=new Date(order.at.getTime()+2*shipmentDelay);
  await pool.query(`INSERT INTO commerce_shipment(order_id,shipping_sync_id,carrier_name,shipped_at,receipt_confirmed_at,created_by_member_id)
-  VALUES($1,$2,'合成承运商',$3,$4,$5)`,[order.id,sync,new Date(order.at.getTime()+shipmentDelay),receipt,manager.memberId]);
+  VALUES($1,$2,'合成承运商',$3,$4,$5)`,[order.id,sync,new Date(order.at.getTime()+shipmentDelay),receive?receipt:null,manager.memberId]);
 }
 beforeAll(async()=>{
  await resetDatabase(pool);app=await createApp({config,pool,storage:createApiGatewayStorage(config)});
@@ -549,4 +549,54 @@ it('approves a pending V2.0 application using its original agreement and without
  expect(await service.mine(applicant.memberId)).toMatchObject({canShare:true,officer:{state:'active',agreementVersion:'V2.0'}});
  expect((await pool.query(`SELECT agreement_digest,verification_reference,sharing_v2_approval_at(member_id,application_version) AS approval
   FROM sharing_v2_application WHERE member_id=$1`,[applicant.memberId])).rows).toEqual([{agreement_digest:doc.agreement_digest,verification_reference:null,approval:expect.any(Date)}]);
+});
+
+
+it('automatically tracks only a paid matching product checkout and binds the customer after receipt',async()=>{
+ const identity=(name:string)=>expectOk(app.inject({method:'POST',url:'/v1/identity/dev',payload:{externalUserId:name,displayName:name,consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
+ const [seller,resharer,customer,unrelated]=await Promise.all(['sharing-auto-owner','sharing-auto-resharer','sharing-auto-buyer','sharing-auto-other'].map(identity));
+ for(const officer of [seller,resharer]){
+  await pool.query(`INSERT INTO sharing_officer(member_id,referral_code,state)
+   SELECT member_id,user_code,'active' FROM member_card_number WHERE member_id=$1`,[officer.memberId]);
+ }
+ const policy=(await service.mine(seller.memberId)).policy!;
+ await expectOk(command(manager,'policy',{enabled:true,attributionDays:null,priority:'first',selfPurchase:false,
+  basisPoints:1000,releaseDays:0,reason:'自动归属隔离验收',expectedVersion:policy.version},true));
+ const original=(await expectOk(command(seller,'share',{productCode:'sharing-test-product'}))).shareId;
+ const own=(await expectOk(command(resharer,'share',{productCode:'sharing-test-product'}))).shareId;
+ expect(own).not.toBe(original);
+ const bind=async(shareId:string,visitKey:string)=>{
+  const {visitToken}=await service.visit(shareId,visitKey);
+  await expectOk(command(customer,'bind_visit',{visitToken}));
+  return {shareId,visitKey};
+ };
+ const picked=await bind(original,'synthetic-auto-original-0001');
+ const otherLink=await bind(own,'synthetic-auto-reshare-0001');
+ const generic=await expectOk(app.inject({method:'POST',url:'/v1/shares',headers:{...auth(seller),'idempotency-key':'auto-generic-share'},payload:{targetType:'invite',targetRef:'home'}}));
+ const noTarget=await bind(generic.officerShareId,'synthetic-auto-generic-0001');
+ const snapshot=async(order:any)=>(await pool.query(`SELECT referrer_member_id,sharing_visit_id,sharing_relation_event_id
+   FROM commission_order_snapshot WHERE order_id=$1`,[order.id])).rows[0];
+ expect(await snapshot(await seedOrder(customer))).toBeUndefined();
+ expect(await snapshot(await seedOrder(customer,false,false,noTarget))).toBeUndefined();
+ expect(await snapshot(await seedOrder(customer,false,true,picked))).toBeUndefined();
+ expect(await snapshot(await seedOrder(unrelated,false,false,picked))).toBeUndefined();
+ const order=await seedOrder(customer,false,false,picked);
+ expect(await snapshot(order)).toMatchObject({referrer_member_id:seller.memberId,sharing_visit_id:expect.any(String),sharing_relation_event_id:null});
+ expect((await service.mine(customer.memberId)).relation).toBeNull();
+ expect((await service.orders(seller.memberId,{id:order.id})).items).toHaveLength(0);
+ expect((await app.inject({method:'GET',url:'/v1/me/sharing-officer/orders/'+order.id,headers:auth(seller)})).statusCode).toBe(404);
+ await pay(order);
+ expect((await service.orders(seller.memberId,{id:order.id})).items[0]).toMatchObject({productName:'合成分享商品',skuLabel:'One',fulfillmentState:'unshipped',pendingCents:880,availableCents:0});
+ expect((await service.orders(resharer.memberId,{id:order.id})).items).toHaveLength(0);
+ await ship(order,true,false);
+ expect((await service.orders(seller.memberId,{id:order.id})).items[0]).toMatchObject({fulfillmentState:'shipped',availableCents:0});
+ await releaseSharingCommissions(pool);
+ expect((await service.mine(customer.memberId)).relation).toBeNull();
+ await pool.query('UPDATE commerce_shipment SET receipt_confirmed_at=$2,version=version+1 WHERE order_id=$1',[order.id,new Date(order.at.getTime()+4000)]);
+ await releaseSharingCommissions(pool);
+ await releaseSharingCommissions(pool);
+ expect((await service.orders(seller.memberId,{id:order.id})).items[0]).toMatchObject({fulfillmentState:'received',availableCents:880});
+ expect((await service.mine(customer.memberId)).relation).toMatchObject({source:'product_checkout'});
+ expect((await pool.query("SELECT count(*)::int AS n FROM sharing_relation_event WHERE buyer_id=$1 AND source='product_checkout'",[customer.memberId])).rows[0].n).toBe(1);
+ expect(await snapshot(await seedOrder(customer,false,false,otherLink))).toMatchObject({referrer_member_id:seller.memberId,sharing_relation_event_id:expect.any(String)});
 });

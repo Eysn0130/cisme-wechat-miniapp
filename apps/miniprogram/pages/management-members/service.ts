@@ -1,9 +1,10 @@
 import {localMemberAvatar} from '../../services/member-avatar';
+import type {MemberDisplayIdentity} from '../../services/display-identity';
 import {request} from '../../services/api';
 import {cancelPageReads,pageRead} from '../../services/page-requests';
 import {commerceContextRevision} from '../../services/commerce-command-store';
 export type UserScope={profile:boolean;contact:boolean;care:boolean;orders:boolean;points:boolean;rewards:boolean;issueRewards:boolean;administrators:boolean;sharing:boolean;commission:boolean;finance:boolean;support:boolean;privacy:boolean;moderate:boolean;manage:boolean;export:boolean};
-export type UserRow={id:string;displayName:string;userCode?:string;cardNumber:string|null;avatar:string|null;avatarRevision?:string|null;administrator?:boolean;highestAdministrator?:boolean;accountStatus:string;onboarding:string;createdAt:string;phoneMasked:string|null;points:any;commerce:any;activity:any;rewards:any;sharing:any};
+export type UserRow={id:string;displayName:string;userCode?:string;cardNumber:string|null;avatar:string|null;avatarRevision?:string|null;displayIdentity?:MemberDisplayIdentity;administrator?:boolean;highestAdministrator?:boolean;accountStatus:string;onboarding:string;createdAt:string;phoneMasked:string|null;points:any;commerce:any;activity:any;rewards:any;sharing:any};
 export type UserQuery={q:string;view:string;account:string;onboarding:string;officer:string;referrer?:string;linkSource?:string;sort:string;direction:string};
 export const initialQuery:UserQuery={q:'',view:'profile',account:'all',onboarding:'all',officer:'all',sort:'registered',direction:'desc'};
 export const views=[{id:'profile',label:'资料'},{id:'commerce',label:'消费'},{id:'activity',label:'活跃'},{id:'assets',label:'权益'},{id:'sharing',label:'分享官'}];
@@ -34,10 +35,8 @@ export function rowView(r:UserRow,fields:Column[],selected:string[]=[]){
  const assignedName=r.sharing?.assignedReferrerName??r.sharing?.referrerName;
  const sourceName=r.sharing?.linkSourceName;
  const referrerName=assignedName||sourceName||'—';
- const sourceOnlyNote=!assignedName&&sourceName?'链接来源':'';
- const notes:Record<string,string>={assignedOfficer:assignedName&&sourceName?`来源 · ${sourceName}`:sourceOnlyNote,referrer:sourceOnlyNote};
  const values:Record<string,string>={points:number(r.points?.available),frozen:number(r.points?.frozen),reserved:number(r.points?.reserved),debt:number(r.points?.debt),orders:number(r.commerce?.paidOrderCount),paid:money(r.commerce?.paidCents),refunds:money(r.commerce?.refundedCents),net:money(r.commerce?.netCents),aftersales:number(r.commerce?.openAftersales),onboarding:labels[r.onboarding]||r.onboarding,account:labels[r.accountStatus]||r.accountStatus,phone:r.phoneMasked||'未绑定',registered:date(r.createdAt,true),care:number(r.activity.careDays),streak:number(r.activity.streak),posts:number(r.activity.publicPosts),recent:date(r.activity.recentAt,true),coupons:number(r.rewards?.availableCoupons),rewards:number(r.rewards?.unclaimedRewards),officer:r.sharing?.state==='active'?'已开通':labels[r.sharing?.state]||'未申请',assignedOfficer:referrerName,referrer:referrerName,direct:number(r.sharing?.directCount)};
- return {...r,selected:selected.includes(r.id),cells:fields.map(f=>({...f,value:values[f.id]??'—',note:notes[f.id]||''}))};}
+ return {...r,selected:selected.includes(r.id),cells:fields.map(f=>({...f,value:values[f.id]??'—'}))};}
 export const sections=[{id:'orders',label:'订单',scope:'orders'},{id:'aftersales',label:'售后',scope:'orders'},{id:'care',label:'护理记录',scope:'care'},{id:'points',label:'积分明细',scope:'points'},{id:'vouchers',label:'券与兑换',scope:'rewardsOrPoints'},{id:'sharing',label:'分享官与归属',scope:'sharing'},{id:'sharing-orders',label:'推广订单',scope:'commission'},{id:'settlements',label:'月结记录',scope:'commission'},{id:'posts',label:'公开内容',scope:'profile'},{id:'comments',label:'公开评论',scope:'profile'},{id:'support',label:'客服',scope:'support'},{id:'addresses',label:'地址',scope:'contact'},{id:'privacy',label:'隐私请求',scope:'privacy'}];
 export function allowedSections(s:UserScope){return sections.filter(v=>v.scope==='rewardsOrPoints'?s.rewards||s.points:v.scope==='sharingOrFinance'?s.sharing||s.finance:s[v.scope as keyof UserScope]);}
 const pointTitles:Record<string,string>={daily:'今日护理',note:'护理感受',streak7:'连续7天',streak30:'连续30天',grant_available:'获得积分',grant_frozen:'积分冻结',unfreeze:'积分解冻',debt_created:'待抵扣积分',questionnaire:'首次建档',care_day:'今日护理',care_note:'护理感受',care_streak:'连续护理',shopping:'购物奖励',first_order:'首单奖励',signup:'注册奖励',spend:'积分使用',reserve:'订单预占',release:'预占释放',expire:'积分到期',reversal:'积分退回',issue:'获得积分',grant:'获得积分',debt_offset:'抵扣待冲积分'};

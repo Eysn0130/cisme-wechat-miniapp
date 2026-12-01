@@ -7,6 +7,7 @@ import { DomainError } from "@cisme/domain";
 import { transaction, type DbClient } from "./db.js";
 import { AuthorityService, requireActiveMemberWithClient } from "./authority.js";
 import { communityAuthors, publishedPostAuthors } from "./memberProfile.js";
+import { memberDisplayIdentities } from "./displayIdentity.js";
 import { validateGatewayUpload, type ObjectStorage } from "./storage.js";
 import { pendingReviewRevisionSql, reviewableRevisionSql } from "./ugcVisibility.js";
 import { finishPage, pageLimit, pageScope, readPageCursor } from "./keysetPage.js";
@@ -918,7 +919,8 @@ export class FormalUgcService{
         revision:r.published_revision,publishedAt:r.published_at,state:r.state,placement:r.state==='hidden'?'hidden':r.featured?'featured':'recommend',
         authorId:r.author_member_id,author:r.display_name||'CISME 会员',avatar:r.avatar_data_url||'',avatarRevision:r.avatar_revision,
         coverId:r.cover_id,likeCount:r.like_count,commentCount:r.comment_count})),limit,scope);
-      return {...page,items:page.items.map(({cursorAt:_,...row})=>row),matchingTotal:total};
+      const identities=await memberDisplayIdentities(client,this.config.env,[...new Set<string>(page.items.map(row=>row.authorId))]);
+      return {...page,items:page.items.map(({cursorAt:_,...row})=>({...row,identityBadge:identities.get(row.authorId)?.publicBadge})),matchingTotal:total};
     });
   }
 

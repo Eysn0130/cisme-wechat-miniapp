@@ -949,10 +949,10 @@ export class PlatformService {
       const consents = scope === "settings" ? await client.query(`SELECT cg.id,cg.submission_id,cg.purpose,cg.active,cg.granted_at,cg.granted_at::text AS cursor_at,rr.requested_at AS revoked_at,rr.reason AS revocation_reason
         FROM consent_grant cg LEFT JOIN revocation_request rr ON rr.consent_grant_id=cg.id WHERE cg.member_id=$1 ORDER BY cg.granted_at DESC,id DESC LIMIT 21`, [owner]) : null;
       const businessVersion = Math.max(Number(memberRow.profile_revision ?? 0), Number(care?.version ?? 0), Number(points?.projection?.version ?? 0));
-      const displayIdentity = scope === "profile" ? (await memberDisplayIdentities(client, this.config.env, [owner])).get(owner)?.privateIdentity : undefined;
+      const displayIdentity = scope !== "home" ? (await memberDisplayIdentities(client, this.config.env, [owner])).get(owner)?.privateIdentity : undefined;
       const memberView = displayIdentity ? { ...memberRow, displayIdentity } : memberRow;
       return { scope, asOf: asOf.toISOString(), businessVersion, member: memberView, care, points, onboardingRequired:memberRow.care_onboarding_required,
-        settings: scope === "settings" ? { profile: memberRow, phone: { enabled: Boolean(this.config.wechat.phoneBindingEnabled), bound: Boolean(memberRow.bound_at), masked: memberRow.phone_masked ?? null }, consents: consents!.rows.slice(0, 20).map(({cursor_at: _cursorAt,...grant})=>grant), consentsNextCursor: consents!.rows.length > 20 ? pageCursor({ at: consents!.rows[19].cursor_at, id: consents!.rows[19].id }) : null } : null };
+        settings: scope === "settings" ? { profile: memberView, phone: { enabled: Boolean(this.config.wechat.phoneBindingEnabled), bound: Boolean(memberRow.bound_at), masked: memberRow.phone_masked ?? null }, consents: consents!.rows.slice(0, 20).map(({cursor_at: _cursorAt,...grant})=>grant), consentsNextCursor: consents!.rows.length > 20 ? pageCursor({ at: consents!.rows[19].cursor_at, id: consents!.rows[19].id }) : null } : null };
     });
   }
 

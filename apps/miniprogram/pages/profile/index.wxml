@@ -7,7 +7,7 @@
         <button class="profile-avatar-button {{navigating ? 'control--disabled' : ''}}" bindtap="openAccount" aria-label="前往设置修改头像与昵称{{commercialEligible ? '，CISME 商业会员' : ''}}" disabled="{{navigating}}">
           <image class="profile-avatar" src="{{memberAvatar}}" mode="aspectFill" bindload="onProfileAvatarLoad" data-member-id="{{member.id}}" data-avatar-src="{{memberAvatar}}"/>
         </button>
-        <identity-badge wx:if="{{profileIdentityBadge}}" kind="{{profileIdentityBadge}}" size="{{34}}" intro="{{profileBadgeIntro}}" decorative="{{true}}"/>
+        <identity-badge wx:if="{{profileIdentityBadge || !commercialEligible}}" kind="{{profileIdentityBadge || 'member'}}" size="{{34}}" intro="{{profileBadgeIntro}}" decorative="{{true}}"/>
         <image wx:elif="{{commercialEligible}}" class="profile-member-seal" src="/assets/icons/member-seal-plum.svg" mode="aspectFit" aria-hidden="true"/>
       </view>
       <view class="profile-identity__copy">

@@ -45,9 +45,9 @@ it('uses the same confirmed name in both columns and identifies a link-only sour
  const notes=(index:number)=>page.data.items[index].cells.slice(0,2).map((cell:any)=>cell.note);
  expect(page.data.items[0].displayName).toBe('会员甲');
  expect(names(0)).toEqual(['会员乙','会员乙']);
- expect(notes(0)).toEqual(['来源 · 链接主人','']);
+ expect(notes(0)).toEqual([undefined,undefined]);
  expect(names(1)).toEqual(['链接主人','链接主人']);
- expect(notes(1)).toEqual(['链接来源','链接来源']);
+ expect(notes(1)).toEqual([undefined,undefined]);
  expect(names(2)).toEqual(['—','—']);
  m.read.mockResolvedValue(reply('乙的新昵称'));
  page.onPullDownRefresh();await flush();

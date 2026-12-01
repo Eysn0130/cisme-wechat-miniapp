@@ -12,7 +12,7 @@
         <image wx:if="{{item.coverSrc}}" class="post-row__cover" src="{{item.coverSrc}}" mode="aspectFill" lazy-load/>
         <view class="post-row__copy"><text class="post-row__title">{{item.displayTitle}}</text><text wx:if="{{item.excerpt&&item.title}}" class="post-row__excerpt">{{item.excerpt}}</text></view>
       </view>
-      <view class="post-row__author"><image src="{{item.avatarSrc}}" mode="aspectFill"/><text class="post-row__name">{{item.author}}</text><text class="post-row__date">{{item.dateLabel}}</text></view>
+      <view class="post-row__author"><member-avatar src="{{item.avatarSrc}}" kind="{{item.identityBadge}}" size="{{18}}" badge-size="{{18}}"/><text class="post-row__name">{{item.author}}</text><text class="post-row__date">{{item.dateLabel}}</text></view>
       <view class="post-row__footer"><text class="post-row__stats">{{item.likeCount}} 赞 · {{item.commentCount}} 评论</text><view class="post-row__actions">
         <button wx:if="{{item.state==='published'}}" class="text-button {{loading||!!busyId?'control--disabled':''}}" data-id="{{item.id}}" data-action="{{item.placement==='featured'?'recommend':'featured'}}" bindtap="act" disabled="{{loading||!!busyId}}">{{item.placement==='featured'?'移回推荐':'设为精选'}}</button>
         <button wx:if="{{item.state==='published'}}" class="text-button {{loading||!!busyId?'control--disabled':''}}" data-id="{{item.id}}" data-action="hide" bindtap="act" disabled="{{loading||!!busyId}}">下架</button>

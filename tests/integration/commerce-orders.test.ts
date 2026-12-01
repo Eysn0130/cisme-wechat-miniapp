@@ -103,6 +103,21 @@ describe("R4-B isolated pending-payment order flow", () => {
     expect(conflict.statusCode).toBe(409); expect(conflict.json().code).toBe("IDEMPOTENCY_CONFLICT");
   });
 
+  it("keeps the product share reference in the checkout quote and binds it to idempotency", async () => {
+    const target=(await app.inject({method:"GET",url:"/v1/me/addresses",headers:auth(buyerA.sessionToken)})).json().addresses[0];
+    const source={shareId:"f".repeat(32),visitKey:"synthetic-officer-checkout-visit"};
+    const request=(sharingSource:typeof source)=>app.inject({method:"POST",url:"/v1/me/commerce/quotes",
+      headers:{...auth(buyerA.sessionToken),"idempotency-key":"sharing-source-checkout-01"},
+      payload:{skuId:product.variants[0].id,quantity:1,addressId:target.id,addressVersion:target.version,sharingSource}});
+    const first=await request(source);
+    expect(first.statusCode).toBe(200);
+    const id=first.json().id;
+    expect(first.json()).not.toHaveProperty("sharingSource");
+    expect((await pool.query("SELECT sharing_source FROM commerce_checkout_quote WHERE id=$1",[id])).rows[0].sharing_source).toEqual(source);
+    expect((await request(source)).json().id).toBe(id);
+    expect((await request({...source,visitKey:"synthetic-different-officer-visit"})).statusCode).toBe(409);
+  });
+
   it("rejects inherited quotes whose formal payment cannot follow the approved refund allocation",async()=>{
     const target=(await app.inject({method:"GET",url:"/v1/me/addresses",headers:auth(buyerA.sessionToken)})).json().addresses[0];
     const formal=new CommerceOrderService(pool,{} as AuthorityService,{} as DeliveryAddressService,

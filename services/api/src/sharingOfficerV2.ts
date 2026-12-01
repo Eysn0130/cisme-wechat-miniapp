@@ -38,30 +38,43 @@ export async function clearSharingV2Referrals(client:DbClient,officer:string){
  return removed.rowCount??0;
 }
 
-export async function bindSharingV2ReleasedOrder(client:DbClient,orderId:string){
- const snapshot=(await client.query(`SELECT s.buyer_member_id,s.referrer_member_id,s.sharing_v2_intent_id,s.sharing_policy_id,s.sharing_v2_application_version
-  FROM commission_order_snapshot s WHERE s.order_id=$1 AND s.sharing_v2_intent_id IS NOT NULL`,[orderId])).rows[0];
+export async function bindReleasedSharingCustomer(client:DbClient,orderId:string){
+ const snapshot=(await client.query(`SELECT buyer_member_id,referrer_member_id,sharing_v2_intent_id,
+   sharing_visit_id,sharing_policy_id,sharing_v2_application_version
+   FROM commission_order_snapshot WHERE order_id=$1 AND program='sharing_officer'
+     AND (sharing_v2_intent_id IS NOT NULL OR (sharing_relation_event_id IS NULL AND sharing_visit_id IS NOT NULL))`,[orderId])).rows[0];
  if(!snapshot)return;
  const buyer=snapshot.buyer_member_id;
  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-relation:${buyer}`]);
- const intent=(await client.query(`SELECT i.*,o.state AS officer_state,o.v2_application_version,m.status,m2.status AS buyer_status,p.attribution_days
-  FROM sharing_v2_referral_intent i JOIN sharing_officer o ON o.member_id=i.officer_id
-  JOIN member m ON m.id=o.member_id JOIN member m2 ON m2.id=i.buyer_id
-  JOIN sharing_policy p ON p.id=$2
-  WHERE i.id=$1 FOR UPDATE OF i FOR SHARE OF o,m,m2`,[snapshot.sharing_v2_intent_id,snapshot.sharing_policy_id])).rows[0];
- // Previously created orders still release their locked commission. A link-only intent cannot establish a customer.
- if(intent?.state!=='pending'||intent.source!=='member_choice'
-  ||intent.officer_state!=='active'||intent.status!=='active'||intent.buyer_status!=='active'||
-  intent.v2_application_version!==snapshot.sharing_v2_application_version)return;
+ const choice=snapshot.sharing_v2_intent_id
+  ? (await client.query(`SELECT i.officer_id,i.visit_id,i.source,o.v2_application_version,p.attribution_days
+    FROM sharing_v2_referral_intent i JOIN sharing_officer o ON o.member_id=i.officer_id
+    JOIN member m ON m.id=i.officer_id JOIN member buyer ON buyer.id=i.buyer_id
+    JOIN sharing_policy p ON p.id=$2
+    WHERE i.id=$1 AND i.state='pending' AND i.source='member_choice'
+      AND o.state='active' AND m.status='active' AND buyer.status='active'
+      AND o.v2_application_version IS NOT DISTINCT FROM $3::int
+    FOR UPDATE OF i FOR SHARE OF o,m,buyer`,[snapshot.sharing_v2_intent_id,snapshot.sharing_policy_id,snapshot.sharing_v2_application_version])).rows[0]
+  : (await client.query(`SELECT o.member_id AS officer_id,$4::uuid AS visit_id,'product_checkout' AS source,
+      o.v2_application_version,p.attribution_days
+    FROM sharing_officer o JOIN member m ON m.id=o.member_id JOIN member buyer ON buyer.id=$1
+    JOIN sharing_policy p ON p.id=$3
+    WHERE o.member_id=$2 AND o.state='active' AND m.status='active' AND buyer.status='active'
+      AND o.v2_application_version IS NOT DISTINCT FROM $5::int
+      AND sharing_product_customer_available(buyer.id,o.member_id)
+    FOR SHARE OF o,m,buyer`,[buyer,snapshot.referrer_member_id,snapshot.sharing_policy_id,snapshot.sharing_visit_id,snapshot.sharing_v2_application_version])).rows[0];
+ if(!choice)return;
  const prior=(await client.query("SELECT officer_id FROM sharing_customer_relation WHERE buyer_id=$1 FOR UPDATE",[buyer])).rows[0];
  const version=(await client.query(`SELECT COALESCE(max(version),0)+1 AS version FROM sharing_relation_event WHERE buyer_id=$1`,[buyer])).rows[0].version;
  await client.query(`INSERT INTO sharing_relation_event(buyer_id,version,from_officer_id,to_officer_id,visit_id,source)
-  VALUES($1,$2,$3,$4,$5,$6)`,[buyer,version,prior?.officer_id??null,intent.officer_id,intent.visit_id,intent.source]);
+  VALUES($1,$2,$3,$4,$5,$6)`,[buyer,version,prior?.officer_id??null,choice.officer_id,choice.visit_id,choice.source]);
  await client.query(`INSERT INTO sharing_customer_relation(buyer_id,officer_id,visit_id,source,effective_at,expires_at,policy_id,version)
   VALUES($1,$2,$3,$4,clock_timestamp(),clock_timestamp()+make_interval(days=>$7),$5,$6)
   ON CONFLICT(buyer_id) DO UPDATE SET officer_id=$2,visit_id=$3,source=$4,effective_at=excluded.effective_at,expires_at=excluded.expires_at,policy_id=$5,version=$6,removed_at=NULL`,
- [buyer,intent.officer_id,intent.visit_id,intent.source,snapshot.sharing_policy_id,version,intent.v2_application_version?null:intent.attribution_days]);
- await client.query("UPDATE sharing_v2_referral_intent SET state='bound' WHERE id=$1",[intent.id]);
+ [buyer,choice.officer_id,choice.visit_id,choice.source,snapshot.sharing_policy_id,version,choice.v2_application_version?null:choice.attribution_days]);
+ if(snapshot.sharing_v2_intent_id){
+  await client.query("UPDATE sharing_v2_referral_intent SET state='bound' WHERE id=$1",[snapshot.sharing_v2_intent_id]);
+ }
 }
 
 export async function assessSharingV2Performance(pool:pg.Pool,limit=25,asOf?:Date){
