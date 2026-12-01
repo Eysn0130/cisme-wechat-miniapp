@@ -114,6 +114,13 @@ it('does not equate paid with unfulfilled or expose unknown order codes',async()
   expect(review).toMatchObject({statusLabel:'已付款 · 待核对',createdLabel:'2026-11-16 13:46',summary:'头皮紧致修护精华液 · 100ml × 1'});
 });
 
+it('shows the confirmed-payment guidance before any ordinary payment deadline',()=>{
+  const markup=readFileSync('apps/miniprogram/pages/order-detail/index.wxml','utf8');
+  const guidance=[...markup.matchAll(/<text class="order-hero__copy" ([^>]+)>/g)].map(match=>match[1]);
+  expect(guidance[0]).toBe('wx:if="{{order.paymentReview}}"');
+  expect(guidance.slice(1).every(condition=>condition?.startsWith('wx:elif='))).toBe(true);
+});
+
 it('does not publish a fixed payment-closed claim on browsing and order pages',()=>{
   for(const name of ['shop','orders']){
     const text=readFileSync(`apps/miniprogram/pages/${name}/index.wxml`,'utf8');
