@@ -16,22 +16,16 @@
   </view>
 <view class="page page--stack management-order-detail"><view wx:if="{{loading && !refreshing}}" class="page-read-loading" aria-role="status" aria-label="正在读取最新订单与权限…"><view class="page-read-loading__indicator"/></view><view wx:if="{{error}}" class="state state--error"><text>{{error}}</text><button wx:if="{{invalidId}}" class="text-button" bindtap="back">返回</button><button wx:else class="text-button" bindtap="load">重试</button></view><block wx:if="{{order}}">
 <view class="manage-order-overview">
-  <text class="manage-order-number" user-select>订单号 {{order.orderNumber}}</text>
   <text class="manage-order-status" aria-role="heading">{{caseHeadline || (order.status === 'paid' && !order.aftersale && !order.refundedCents && shipment ? shipmentLabel : order.statusLabel)}}</text>
+  <text class="manage-order-number" user-select>订单号 {{order.orderNumber}}</text>
   <view wx:if="{{caseAmount}}" class="manage-order-overview__amount">
     <text class="manage-order-value">¥{{caseAmount}}</text>
     <text class="manage-order-subtle">申请金额</text>
   </view>
 </view>
-<view class="manage-order-section manage-order-items">
-  <view wx:for="{{order.lines}}" wx:key="id" class="manage-order-row manage-order-row--product">
-    <image class="manage-order-product__image" src="{{item.image}}" mode="aspectFill" aria-hidden="true"/>
-    <view class="manage-order-product">
-      <text class="manage-order-product__name">{{item.productName}}</text>
-      <text class="manage-order-subtle">{{item.skuLabel}} × {{item.quantity}}</text>
-    </view>
-    <text class="manage-order-value">¥{{item.totalYuan}}</text>
-  </view>
+<view class="manage-order-section manage-order-items" aria-label="商品明细">
+  <include src="../../templates/order-products.wxml"/>
+  <text wx:if="{{!order.lines.length}}" class="manage-order-subtle">暂无商品明细</text>
 </view>
 <view class="manage-order-section manage-order-address">
   <view class="manage-order-address__heading">

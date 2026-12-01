@@ -1,0 +1,9 @@
+<view wx:for="{{order.lines}}" wx:key="id" class="order-product {{index ? 'order-product--divided' : ''}}">
+  <image class="order-product__image" src="{{item.image}}" mode="aspectFill" aria-hidden="true"/>
+  <view class="order-product__content">
+    <text class="order-product__name">{{item.productName}}</text>
+    <text class="order-product__spec">{{item.skuLabel}} × {{item.quantity}}</text>
+    <text wx:if="{{item.quantity > 1 || item.unitPriceYuan !== item.totalYuan}}" class="order-product__spec">单价 ¥{{item.unitPriceYuan}}</text>
+  </view>
+  <text class="order-product__amount">¥{{item.totalYuan}}</text>
+</view>

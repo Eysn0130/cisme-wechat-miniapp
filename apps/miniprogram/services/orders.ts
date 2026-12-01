@@ -1,6 +1,7 @@
 import { request } from "./api";
 import { pageRead } from "./page-requests";
 import type { OrderAftersale } from './order-aftersale';
+import {catalogSkuLabel} from "./catalog";
 
 export type PendingOrderStatus = "pending_payment" | "cancelled" | "expired" | "paid";
 export interface CheckoutAddress {
@@ -76,9 +77,7 @@ export function orderPaymentReviewLabel(order:Pick<CommerceOrder,'paymentReview'
   return order.paymentReview==='confirming'?'已付款 · 确认中':null;
 }
 export function orderSkuLabel(line:{productName:string;skuLabel:string}):string{
-  const product=line.productName?.trim()||"";
-  const variant=line.skuLabel?.trim()||"";
-  return product&&variant.startsWith(product)?variant.slice(product.length).replace(/^[\s·｜|:：-]+/u,""):variant;
+  return catalogSkuLabel(line.productName,line.skuLabel);
 }
 export function orderLineSummary(line: {productName:string;skuLabel:string;quantity:number}): string {
   const variant=orderSkuLabel(line);

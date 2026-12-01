@@ -11,3 +11,9 @@ export function nativeCatalogImage(image: string | null | undefined): string {
 export function hiddenHistoricalCatalogImage(image: string | null | undefined): boolean {
   return Boolean(image?.startsWith("/assets/cisme/") && image !== syntheticOwnedCatalogImage);
 }
+
+export function catalogSkuLabel(productName: string, skuLabel: string): string {
+  const product=productName?.trim()||"";
+  const variant=skuLabel?.trim()||"";
+  return product&&variant.startsWith(product)?variant.slice(product.length).replace(/^[\s·｜|:：-]+/u,""):variant;
+}

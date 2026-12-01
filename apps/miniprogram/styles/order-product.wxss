@@ -1,0 +1,39 @@
+.order-product {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+}
+.order-product__image {
+  flex: none;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: var(--cisme-radius-control);
+  background: var(--cisme-page);
+}
+.order-product__content {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5rpx;
+  overflow-wrap: anywhere;
+}
+.order-product__name {
+  color: var(--cisme-ink);
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.order-product__spec {
+  color: var(--cisme-muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+.order-product__amount {
+  flex: none;
+  color: var(--cisme-ink);
+  font-size: .875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.order-product--divided { border-top: 1rpx solid var(--cisme-line); }

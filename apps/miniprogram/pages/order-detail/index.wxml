@@ -79,7 +79,21 @@
 </page-container>
 
 <block wx:if="{{order}}">
-<view class="order-hero"><text class="order-hero__status" aria-role="heading" aria-label="{{!coreReady?'正在核对最新订单状态，暂不可操作':order.statusLabel}}">{{!coreReady?'正在核对 · '+order.statusLabel:order.statusLabel}}</text><text class="order-hero__copy" wx:if="{{order.paymentReview}}">微信已确认付款，订单核对中。</text><text class="order-hero__copy" wx:elif="{{closedRights && order.status==='pending_payment'}}">账号已注销，不能发起新付款；如已付款，请从本单售后联系客服核对。</text><text class="order-hero__copy" wx:elif="{{order.status==='pending_payment'&&runtimeMode==='formal'&&isolatedPayment}}">请于 {{order.expiresLabel}} 前付款</text><text class="order-hero__copy" wx:elif="{{order.status==='pending_payment'&&isolatedPayment}}">测试订单，不会实际扣款 · {{order.expiresLabel}} 到期</text><text class="order-hero__copy" wx:elif="{{order.status==='pending_payment'&&paymentRecovery}}">暂时无法付款，可查询已有付款结果。</text><text class="order-hero__copy" wx:elif="{{order.status==='pending_payment'}}">暂时无法付款 · {{order.expiresLabel}} 到期</text><text class="order-hero__number" user-select>订单号 {{order.orderNumber}}</text></view>
+<view class="order-hero">
+  <text class="order-hero__status" aria-role="heading" aria-label="{{!coreReady?'正在核对最新订单状态，暂不可操作':order.statusLabel}}">{{!coreReady?'正在核对 · '+order.statusLabel:order.statusLabel}}</text>
+  <block wx:if="{{order.status==='pending_payment'&&!order.paymentReview}}">
+    <text class="order-hero__copy" wx:if="{{closedRights}}">账号已注销，不能发起新付款；如已付款，请从本单售后联系客服核对。</text>
+    <text class="order-hero__copy" wx:elif="{{runtimeMode==='formal'&&isolatedPayment}}">请于 {{order.expiresLabel}} 前付款</text>
+    <text class="order-hero__copy" wx:elif="{{isolatedPayment}}">测试订单，不会实际扣款 · {{order.expiresLabel}} 到期</text>
+    <text class="order-hero__copy" wx:elif="{{paymentRecovery}}">暂时无法付款，可查询已有付款结果。</text>
+    <text class="order-hero__copy" wx:else>暂时无法付款 · {{order.expiresLabel}} 到期</text>
+  </block>
+  <text class="order-hero__number" user-select>订单号 {{order.orderNumber}}</text>
+</view>
+<view class="order-lines" aria-label="商品明细">
+  <include src="../../templates/order-products.wxml"/>
+  <text wx:if="{{!order.lines.length}}" class="detail-copy">暂无商品明细</text>
+</view>
 <view class="order-service">
   <view class="shipment-card" aria-live="polite">
     <view class="shipment-card__heading">
@@ -118,17 +132,6 @@
   </button>
 </view>
 <view class="order-receipt">
-  <view class="order-lines">
-    <view wx:for="{{order.lines}}" wx:key="id" class="line-item">
-      <image class="line-item__image" src="{{item.image}}" mode="aspectFill" aria-hidden="true"/>
-      <view class="line-item__description">
-        <text class="line-item__name">{{item.productName}}</text>
-        <text class="line-item__sku">{{item.skuLabel}} × {{item.quantity}}</text>
-        <text wx:if="{{item.quantity > 1 || item.unitPriceYuan !== item.totalYuan}}" class="line-item__sku">单价 ¥{{item.unitPriceYuan}}</text>
-      </view>
-      <text class="line-item__price">¥{{item.totalYuan}}</text>
-    </view>
-  </view>
   <view class="money-card"><view><text>商品小计</text><strong>¥{{order.subtotalYuan}}</strong></view><view wx:if="{{order.couponDiscountCents>0}}"><text>体验正装券</text><strong>− ¥{{order.couponDiscountYuan}}</strong></view><view wx:if="{{order.memberDiscountCents>0&&(!order.couponDiscountCents||order.pointsSpent>0)}}"><text>{{order.pointsSpent>0?'积分抵扣（'+order.pointsSpent+'分）':'会员优惠'}}</text><strong>− ¥{{order.pointsDiscountYuan}}</strong></view><view><text>运费</text><strong>¥{{order.shippingYuan}}</strong></view><view class="money-total"><text>合计</text><strong>¥{{order.totalYuan}}</strong></view><view wx:if="{{order.creditTenderCents>0}}"><text>{{runtimeMode==='test'?'测试购物权益':'购物权益抵扣'}}</text><strong>− ¥{{order.creditYuan}}</strong></view><view wx:if="{{order.creditTenderCents>0}}" class="money-total"><text>{{runtimeMode==='test'?'模拟支付金额':'现金支付部分'}}</text><strong>¥{{order.cashYuan}}</strong></view></view>
 </view>
 <view class="order-section order-address">

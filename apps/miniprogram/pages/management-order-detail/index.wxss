@@ -1,3 +1,4 @@
+@import "../../styles/order-product.wxss";
 @import "../../styles/management-workbench.wxss";
 @import "../../styles/read-loading.wxss";
 .manage-order-scroll {
@@ -138,17 +139,7 @@
   line-height: 1.4;
 }
 .manage-order-items { padding: 18rpx 0; }
-.manage-order-row--product { align-items: center; justify-content: flex-start; padding: 10rpx 0; }
-.manage-order-product__image { flex: none; width: 112rpx; height: 112rpx; border-radius: 14rpx; background: var(--cisme-page); }
-.manage-order-row--product .manage-order-product { flex: 1; overflow-wrap: anywhere; }
-.manage-order-row--product .manage-order-value { flex: none; }
-.manage-order-product {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5rpx;
-}
-.manage-order-product__name { font-weight: 500; }
+.manage-order-items .order-product { padding: 10rpx 0; }
 .manage-order-date { text-align: right; flex: 1; }
 .manage-order-address { padding: 12rpx 0 24rpx; }
 .manage-order-address__heading { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; min-height: var(--cisme-hit-target); }
