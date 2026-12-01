@@ -17,12 +17,12 @@ CISME 只使用腾讯官方微信开发者工具及其内置 CLI 作为当前发
 | 本地模拟器 | 工程和接口联调 | 正式 AppID 已验证微信兑换及云部署；本地 PostgreSQL/对象存储/API 可用开发身份，云调用禁止开发身份；发布角色与资格仍须核对 | 真机、正式微信身份或体验版 |
 | 受控真机调试 | 开发成员连接当前 DevTools 会话 | `develop` 环境、专用编译条件；同局域网私网 API 或严格 `https://*.trycloudflare.com` 临时隧道；短时 QR | 体验版、公开消费者分发、持久测试环境、正式域名或生产微信身份 |
 | 开发版二维码 | 开发者真机验证 | 真实 AppID、受邀开发成员、HTTPS 测试 API、开发版二维码 | 体验成员可用或已上传版本 |
-| 体验版 | 团队/审核前封闭测试 | 真实微信身份、体验成员、测试环境、邀请制投稿、护理、简明积分解释、品牌自有/单独签字精选 | 正式审核、用户内容公开、真实支付或公众 UGC |
+| 体验版 | 指定成员验收正式候选包 | 共用正式 API、身份、权限、公开素材和业务记录。获准操作实际生效 | 已提审、已向公众发布或新增角色授权 |
 | 正式版 | 经平台审核后的公众产品 | 只开放当前 release group 已通过的能力 | “体验版没报错即可上线” |
 
-开发版、体验版、正式版共用同一领域合同，但使用独立环境、数据库、对象存储、密钥、App 会话和证据。体验版数据不得迁移为正式会员资产，除非有单独的数据迁移与用户告知方案。
+2026-11-30 用户确认，微信体验版和正式版共用正式 API 及业务记录。开发版二维码和开发工具连接独立 HTTPS、数据库、对象存储、密钥和会话，合成数据留在该环境。
 
-## 3. 当前体验版范围
+## 3. 历史 R0 独立验证范围
 
 保留：微信身份、协议接受、护理周期与记录、有效邀请任务、原子领取、原图/截图上传、投稿进度、人工领奖审核/补件/申诉、简明积分解释、品牌自有或已单独签字的只读精选、少 SKU 浏览、设置与许可。外部领奖投稿即使通过审核也保持私有，不能自动进入精选。
 
@@ -53,7 +53,7 @@ CISME 只使用腾讯官方微信开发者工具及其内置 CLI 作为当前发
 3. 配置 request/upload/download 合法域名和有效 TLS；体验/正式环境不得关闭域名校验。
 4. 添加体验成员并限定名单；体验二维码不得公开传播。
 5. 仅在准备启用 CI 时生成代码上传密钥，存入受保护密钥库并设置 IP 白名单；密钥文件禁止进入仓库、聊天、日志和制品。
-6. 体验版使用独立 HTTPS API、数据库和对象存储；交易、UGC、积分消费开关保持关闭。
+6. 读取正式 HTTPS、协议、已批准商品、支付、分享官和活动配置。开发版预览使用独立 API、数据库和对象存储，合成测试在该环境执行。
 7. 无真实交易 profile 时，体验成员登录后复制自己的“体验登记编号”，由 `review_lead/support` 在内部后台凭唯一签收/测试履约证据登记。命令只生成 qualification fact 与一个 PLANNED 护理周期，有审计且不能冒充订单、支付、库存或收入。
 
 ## 6. 工程配置
@@ -61,8 +61,7 @@ CISME 只使用腾讯官方微信开发者工具及其内置 CLI 作为当前发
 1. 核验 `apps/miniprogram/project.config.json` 中的 AppID 确属目标小程序，并由管理员/项目成员权限证明；当前 AppID 的微信凭据兑换和云部署已验证，仍须核对发布角色及体验成员。AppID 不是私钥，仍必须与目标项目和 CI 期望值一致。
 2. 在 `apps/miniprogram/release-config.ts` 填写公共 HTTPS origin：
    - `preview`：开发版二维码在手机上访问的 API；
-   - `trial`：体验版 API；
-   - `release`：正式版 API，正式提审前才填写。
+   - `trial`、`release`：共同使用正式 API `https://api.cisme.cn`，环境与业务权限由正式服务核验。
 3. 测试后台必须使用真实微信 `jscode2session`；`ALLOW_DEV_ADAPTERS=false`。生产/体验密钥缺失时服务必须 fail closed。
 
 ## 7. 命令
@@ -107,7 +106,7 @@ WECHAT_RELEASE_DESC='CISME R0 封闭体验：护理、邀请投稿与积分账' 
 npm run wechat:upload -- --confirm-upload
 ```
 
-首次受控体验的 `wechat:preflight:trial` 使用真实证明设置 `WECHAT_APP_ID`、`WECHAT_PRIVACY_GUIDE_CONFIGURED`、`WECHAT_LEGAL_TEXTS_APPROVED`、`WECHAT_SERVER_DOMAINS_CONFIGURED`、`WECHAT_DEMO_SCOPE_APPROVED`、`WECHAT_EXPERIENCE_MEMBERS_CONFIGURED`、`WECHAT_DEVELOPER_UPLOAD_CONFIRMED`、`WECHAT_REAL_IDENTITY_VERIFIED`、`WECHAT_TEST_TARGET_ISOLATED_VERIFIED`、`WECHAT_TEST_PAYMENTS_DISABLED_VERIFIED` 与 `WECHAT_TEST_PUBLIC_UGC_DISABLED_VERIFIED`。这些值仅在对应证据已经取得后设为 `true`；当前源码哈希及包结构必须匹配。体验中再取得 iOS/Android、弱网和逐页证据，作为待提审候选门槛，不能把它们当作首次体验的前置条件（PRD §15.6）。
+首次受控体验的 `wechat:preflight:trial` 使用真实证明设置 `WECHAT_APP_ID`、`WECHAT_PRIVACY_GUIDE_CONFIGURED`、`WECHAT_LEGAL_TEXTS_APPROVED`、`WECHAT_SERVER_DOMAINS_CONFIGURED`、`WECHAT_DEMO_SCOPE_APPROVED`、`WECHAT_EXPERIENCE_MEMBERS_CONFIGURED`、`WECHAT_DEVELOPER_UPLOAD_CONFIRMED` 和 `WECHAT_REAL_IDENTITY_VERIFIED`。独立环境的证明 `WECHAT_TEST_TARGET_ISOLATED_VERIFIED` 用于开发版预览。这些值仅在对应证据已经取得后设为 `true`；当前源码哈希及包结构必须匹配。体验中再取得 iOS/Android、弱网和逐页证据，作为待提审候选门槛，不能把它们当作首次体验的前置条件（PRD §15.6）。
 
 二维码和 CLI 信息只写入被 Git 忽略的 `docs/evidence/wechat/`，不会进入提交历史。上传成功后仍需通过获允许的微信公众平台流程把该开发版本设为体验版；本项目不自动提交审核或发布正式版。
 

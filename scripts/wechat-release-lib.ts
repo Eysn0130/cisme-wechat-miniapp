@@ -33,9 +33,7 @@ export function validateInternalTestPackageSafety(input: Pick<WeChatCiPreviewInp
   "testTargetIsolated" | "capabilitiesApproved" | "testMembersConfigured">): string[] {
   const errors: string[] = [];
   if (!input.testTargetIsolated) errors.push("INTERNAL_TEST_TARGET_ISOLATION_PROOF_REQUIRED");
-  // The approved scope includes real commerce and direct UGC publication.
-  // Isolation and actual runtime authorizations still apply; the word "trial"
-  // must not require those capabilities to remain permanently disabled.
+  // Isolated developer builds can exercise capabilities authorized for staging.
   if (!input.capabilitiesApproved) errors.push("INTERNAL_TEST_CAPABILITIES_APPROVAL_REQUIRED");
   if (!input.testMembersConfigured) errors.push("INTERNAL_TEST_MEMBERS_SCOPE_PROOF_REQUIRED");
   return errors;
@@ -85,7 +83,7 @@ export function validateWeChatRelease(input: WeChatReleaseInput): string[] {
   if (input.target === "release" && !input.manualGates.miniProgramFilingCompleted) {
     errors.push("MINIPROGRAM_FILING_REQUIRED");
   }
-  if (input.target === "release" && input.editorialPreviewContentExcluded !== true) {
+  if ((input.target === "trial" || input.target === "release") && input.editorialPreviewContentExcluded !== true) {
     errors.push("UNAPPROVED_EDITORIAL_PREVIEW_BUNDLED");
   }
   if (input.target === "trial" && !input.manualGates.experienceMembersConfigured) {
