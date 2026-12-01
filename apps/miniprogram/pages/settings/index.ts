@@ -9,7 +9,7 @@ import { clearAuthenticationRedirectSuppression, request, resumeAuthentication, 
 import { currentChromeStyle, motionDuration } from "../../services/layout";
 import { authorityProjection, hasCapability } from "../../services/authority";
 import { beijingDateParts } from "../../services/business-time";
-import { emptyAddressDraft, makeStoredAddressDraft, mergeAddressDraft, parseQuickAddress, recoverStoredAddressDraft, touchAddressField, validateAddressDraft, type AddressDraft, type AddressField, type AddressLabel, type StoredAddressDraft } from "../../services/address-draft";
+import { emptyAddressDraft, makeStoredAddressDraft, mergeAddressDraft, parseQuickAddress, recoverStoredAddressDraft, touchAddressField, validateAddressDraft, type AddressDraft, type AddressField, type AddressLabel, type StoredAddressDraft } from "./address-draft";
 
 function scrollToSettingsError() {
   wx.pageScrollTo({ selector: "#settings-error-summary", duration: motionDuration(200) });

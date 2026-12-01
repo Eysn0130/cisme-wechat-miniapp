@@ -4,6 +4,6 @@
     "address-editor": "/components/address-editor/index",
     "care-onboarding": "/components/care-onboarding/index",
     "points-celebration": "../../components/points-celebration/index",
-    "identity-badge": "/components/identity-badge/index"
+    "member-avatar": "/components/member-avatar/index"
   }
 }

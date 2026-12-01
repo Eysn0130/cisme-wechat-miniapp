@@ -112,7 +112,8 @@ export class MemberAdministration{
   const agreements=(await c.query(`SELECT DISTINCT ON(document_type) document_type AS type,document_version AS version,accepted_at AS "acceptedAt" FROM consent_acceptance WHERE member_id=$1 AND document_type IN ('terms','privacy') ORDER BY document_type,accepted_at DESC,id DESC`,[target])).rows;
   const grants=scope.manage?(await c.query("SELECT capability FROM authority_grant WHERE member_id=$1 AND environment=$2 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>clock_timestamp()) ORDER BY capability",[target,this.config.env])).rows.map(r=>r.capability):undefined;
   return {agreements,...(grants?{capabilities:grants}:{}),birthday:base.birthday_month_day??null,wechatHandle:scope.contact?base.wechat_handle??null:null,profileVersion:base.profile_revision??0,updatedAt:base.updated_at??null,phoneBoundAt:base.bound_at??null,
-   questionnaire:care?{version:care.version,completedAt:care.completed_at,erasedAt:base.erased_at??null,healthChoice:scope.care?care.health_choice:undefined,questions:base.erased_at?[]:questions}:null};
+   questionnaire:{version:care?.version??null,completedAt:care?.completed_at??null,erasedAt:base.erased_at??null,
+    healthChoice:scope.care?care?.health_choice??null:undefined,questions:base.erased_at?[]:questions}};
  }
  async section(actorId:string|undefined,targetInput:string,section:string,input:Record<string,unknown>={}){const target=userId(targetInput);return transaction(this.pool,async c=>{
   const{actor,scope,caps}=await this.context(c,actorId),member=await this.target(c,target,scope);

@@ -7,6 +7,7 @@ import { commissionOrderBuckets } from "./commissionPolicy.js";
 import type { AppConfig } from "@cisme/config";
 import {snapshotSharingOfficer} from "./sharingOfficer.js";
 import { finishPage, pageLimit, pageScope, readPageCursor } from "./keysetPage.js";
+import {memberDisplayIdentities} from './displayIdentity.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const codePattern = /^CM[A-HJ-NP-Z2-9]{10}$/;
@@ -245,12 +246,13 @@ export class CommercialMembershipService {
     const filter = input.filter === "members" || input.filter === "ordinary" ? input.filter : "all";
     const limit=pageLimit(input.limit),scope=pageScope(["members",q,filter,canReadCommission]),cursor=readPageCursor(input.cursor,scope);
     const rows = await this.pool.query(`SELECT a.id,a.display_name,a.status,a.created_at,a.created_at::text AS cursor_at,m.state AS membership_state,m.expires_at,
+      p.avatar_data_url,p.avatar_revision,
       (a.status='active' AND m.state='active' AND m.effective_at<=now()
         AND (m.expires_at IS NULL OR m.expires_at>now())) AS commercial_eligible,
       CASE WHEN $4::boolean THEN c.code ELSE NULL END AS code,
       CASE WHEN $4::boolean THEN c.state ELSE NULL END AS code_state,
       CASE WHEN $4::boolean THEN COALESCE(r.direct_count,0)::int ELSE NULL END AS direct_referral_count
-      FROM member a LEFT JOIN commercial_membership m ON m.member_id=a.id
+      FROM member a LEFT JOIN commercial_membership m ON m.member_id=a.id LEFT JOIN member_profile p ON p.member_id=a.id
       LEFT JOIN commercial_referral_code c ON c.member_id=a.id
       LEFT JOIN LATERAL (SELECT count(*) AS direct_count FROM commercial_referral_relation WHERE referrer_member_id=a.id) r ON true
       WHERE a.status<>'deleted' AND ($1='' OR a.display_name ILIKE '%'||$1||'%' OR a.id::text ILIKE $1||'%' OR ($4::boolean AND c.code ILIKE $1||'%'))
@@ -271,9 +273,10 @@ export class CommercialMembershipService {
       FROM member a LEFT JOIN commercial_membership m ON m.member_id=a.id WHERE a.status<>'deleted'`);
     const page=finishPage(rows.rows.map(row => ({ id:row.id,cursorAt:row.cursor_at, displayName:row.display_name, accountStatus:row.status,
       membershipState:row.membership_state ?? "none",commercialEligible:row.commercial_eligible===true,
-      expiresAt:row.expires_at, referralCode:row.code_state==="active"?row.code:null,
+      expiresAt:row.expires_at,avatar:row.avatar_data_url??null,avatarRevision:row.avatar_revision??null,referralCode:row.code_state==="active"?row.code:null,
       ...(canReadCommission?{directReferralCount:row.direct_referral_count}:{})})),limit,scope);
-    return { ...page,items:page.items.map(({cursorAt:_,...item})=>item),matchingTotal:matching.rows[0]?.total??0,
+    const display=await memberDisplayIdentities(this.pool,this.authority.environment,page.items.map(item=>item.id));
+    return { ...page,items:page.items.map(({cursorAt:_,...item})=>({...item,displayIdentity:display.get(item.id)?.privateIdentity??'member'})),matchingTotal:matching.rows[0]?.total??0,
       summary:{ all:totals.rows[0]?.all_count ?? 0,members:totals.rows[0]?.member_count ?? 0,
       ordinary:(totals.rows[0]?.all_count ?? 0)-(totals.rows[0]?.member_count ?? 0) } };
   }

@@ -1,11 +1,11 @@
 import {cancelPageReads} from '../../../../services/page-requests';
 import {request} from '../../../../services/api';
 import {sectionTabValue} from '../../../../services/section-tabs';
-import {administratorSelection,prepareUserRows,number,money,date,labels,userContext,userRead,userError,allowedSections,recordView,type UserScope,type UserRow} from '../../service';
+import {administratorSelection,prepareUserRows,number,money,date,labels,userContext,userRead,userError,allowedSections,emptySectionLabel,recordView,type UserScope,type UserRow} from '../../service';
 type Runtime={epoch:number;context:string;target:string;alive:boolean;loaded:string;administratorOpened:boolean;rolePending:any;roleEpoch:number};
 const states=new WeakMap<object,Runtime>();
 function runtime(owner:object){let state=states.get(owner);if(!state){state={epoch:0,context:'',target:'',alive:true,loaded:'',administratorOpened:false,rolePending:null,roleEpoch:0};states.set(owner,state);}return state;}
-const clean={member:null as UserRow|null,scope:null as UserScope|null,profile:null as any,sectionData:null as any,records:[] as ReturnType<typeof recordView>[],nextCursor:null as string|null,error:'',phoneText:'',copyBusy:false,roleSheet:false,roleLoading:false,roleBusy:false,roleLocked:false,roleError:'',roleVersion:'',roleRootOwner:false,roleRequired:[] as string[],roleGroups:[] as any[],roleSelected:[] as string[],roleOriginal:[] as string[],metrics:[] as Array<{label:string;value:string;section:string}>,wideMetrics:false,facts:[] as Array<{label:string;value:string}>,profileRows:[] as Array<{label:string;value:string;copy?:boolean}>,sharingRows:[] as Array<{label:string;value:string}>,memberStatus:'',onboardingLabel:'',registeredLabel:''};
+const clean={member:null as UserRow|null,scope:null as UserScope|null,profile:null as any,sectionData:null as any,records:[] as ReturnType<typeof recordView>[],nextCursor:null as string|null,emptyLabel:'',error:'',phoneText:'',copyBusy:false,roleSheet:false,roleLoading:false,roleBusy:false,roleLocked:false,roleError:'',roleVersion:'',roleRootOwner:false,roleRequired:[] as string[],roleGroups:[] as any[],roleSelected:[] as string[],roleOriginal:[] as string[],metrics:[] as Array<{label:string;value:string;section:string}>,wideMetrics:false,facts:[] as Array<{label:string;value:string}>,profileRows:[] as Array<{label:string;value:string;copy?:boolean}>,sharingRows:[] as Array<{label:string;value:string}>,memberStatus:'',onboardingLabel:'',registeredLabel:''};
 Component({
  options:{styleIsolation:'apply-shared'},
  properties:{visible:{type:Boolean,value:false},active:{type:Boolean,value:false},memberId:{type:String,value:''},full:{type:Boolean,value:false},initialTab:{type:String,value:'overview'},initialSection:{type:String,value:'orders'},initialDay:{type:String,value:''},administratorMode:{type:Boolean,value:false}},
@@ -21,7 +21,7 @@ Component({
    if(s.points)metrics.push({label:'可用积分',value:number(m.points.available),section:'points'});if(s.orders)metrics.push({label:'净消费',value:money(m.commerce.netCents),section:'orders'});if(s.care)metrics.push({label:'护理天数',value:number(m.activity.careDays),section:'care'});if(s.rewards)metrics.push({label:'可用券',value:number(m.rewards.availableCoupons+m.rewards.unclaimedRewards),section:'vouchers'});
    const section=sections.some(v=>v.id===this.data.section)?this.data.section:sections[0]?.id||'posts';this.setData({member:m,scope:s,phoneText:s.contact?r.contact?.phone??'':'',sections,metrics,wideMetrics:metrics.some(v=>v.value.length>8),section,sectionLabel:sections.find(v=>v.id===section)?.label||'',memberStatus:labels[m.accountStatus]||m.accountStatus,onboardingLabel:labels[m.onboarding]||m.onboarding,registeredLabel:date(m.createdAt),facts:[{label:'建档',value:labels[m.onboarding]||m.onboarding},{label:'注册',value:date(m.createdAt)}],loading:false});if(this.properties.administratorMode&&s.administrators&&!runtime(this).administratorOpened){runtime(this).administratorOpened=true;void this.openAdministrator();}else if(this.data.tab!=='overview')await this.loadTab();
   }catch(e){if(this.current(epoch)){if([401,403,404].includes((e as {status?:number}).status??0))this.setData({...clean,metrics:[],facts:[],profileRows:[]});this.setData({error:userError(e)});}}finally{if(this.current(epoch))this.setData({loading:false});}},
-  async loadTab(more=false):Promise<void>{if(!this.current()||!this.data.member||more&&!this.data.nextCursor)return;cancelPageReads(this);const epoch=++runtime(this).epoch,tab=this.data.tab,section=tab==='profile'?'profile':tab==='logs'?'logs':this.data.section,target=this.properties.memberId,key=tab+'/'+section+'/'+this.data.day,retain=runtime(this).loaded===key;this.setData({...(more?{moreLoading:true}:retain?{loading:true}:{loading:true,records:[],profile:null,sectionData:null,profileRows:[],sharingRows:[],nextCursor:null}),error:''});try{const q=more?'?cursor='+encodeURIComponent(this.data.nextCursor!):'?limit=20',path='/v1/management/users/'+target+'/sections/'+section+q+(section==='care'&&this.data.day?'&day='+encodeURIComponent(this.data.day):''),r=await userRead<any>(this,path);if(!this.current(epoch))return;
+  async loadTab(more=false):Promise<void>{if(!this.current()||!this.data.member||more&&!this.data.nextCursor)return;cancelPageReads(this);const epoch=++runtime(this).epoch,tab=this.data.tab,section=tab==='profile'?'profile':tab==='logs'?'logs':this.data.section,target=this.properties.memberId,day=section==='care'?this.data.day:'',key=tab+'/'+section+'/'+day,retain=runtime(this).loaded===key;this.setData({...(more?{moreLoading:true}:retain?{loading:true}:{loading:true,records:[],profile:null,sectionData:null,profileRows:[],sharingRows:[],nextCursor:null,emptyLabel:''}),error:''});try{const path='/v1/management/users/'+target+'/sections/'+section+'?limit=20'+(more?'&cursor='+encodeURIComponent(this.data.nextCursor!):'')+(day?'&day='+encodeURIComponent(day):''),r=await userRead<any>(this,path);if(!this.current(epoch))return;
    if(section==='profile'){const p=r.data;const questionLabels:Record<string,string>={source:'了解来源',age_group:'年龄段',gender:'性别',concerns:'护理关注',dye_perm:'近期染烫',shedding:'掉发情况',dandruff:'头屑情况',purchase_factors:'选购偏好',buying_habit:'购买习惯',preference:'体验偏好'};const profileRows:Array<{label:string;value:string;copy?:boolean}>=[{label:'生日',value:p.birthday||'未填写'},...(this.data.scope?.contact?[{label:'微信号',value:p.wechatHandle||'未填写',copy:Boolean(p.wechatHandle)}]:[]),...(p.questionnaire?.erasedAt?[{label:'护理档案',value:'已撤回'}]:(p.questionnaire?.questions??[]).map((v:any)=>({label:questionLabels[v.id]||v.title.replace(/[？?]$/,''),value:v.status==='answered'?v.values.join('、'):v.status==='undisclosed'||v.status==='declined'?'不愿透露':v.status==='not_authorized'?'未授权':'未填写'})))];for(const a of p.agreements??[])profileRows.push({label:a.type==='terms'?'用户协议':'隐私指引',value:a.version+' · '+date(a.acceptedAt)});if(p.capabilities){const groups:Record<string,string>={'member':'用户管理','commerce':'商城与交易','support':'客服','commission':'推广财务','community':'社区管理','editorial':'官方内容','privacy':'隐私受理'};const roles=[...new Set(p.capabilities.map((v:string)=>groups[v.split('.')[0]!]||'其他'))];profileRows.push({label:'管理职责',value:roles.length?roles.join('、'):'普通会员'});}this.setData({profile:p,profileRows});}
    else if(section==='sharing'){
     const p=r.data,o=p.officer,c=p.commission;
@@ -30,10 +30,19 @@ Component({
      {label:'本人资格',value:o?(o.state==='active'?'已开通':labels[o.state]||o.state):'未申请'},
      {label:'推荐人',value:assignedName||'—'},
      {label:'首次链接来源',value:p.linkSourceName||'—'},
+     {label:'当前有效归属',value:p.relation?.referrer_name||'暂无'},
+     {label:'有效归属客户',value:number(p.customerCount)},
+     ...(typeof p.payeeOnFile==='boolean'?[{label:'收款资料',value:p.payeeOnFile?'已填写':'未填写'}]:[]),
      ...(c?[{label:'待结算',value:money(c.pendingCents)},{label:'可结算',value:money(c.availableCents)},{label:'已结算税前',value:money(c.paidCents??c.settledCents)},{label:'已扣税',value:money(c.taxCents)},{label:'实付净额',value:money(c.netCents)},{label:'待核对冲回',value:money(c.outstandingRecoveryCents??c.recoveryCents)}]:[])
     ]});
    }
-   else this.setData({records:[...(more?this.data.records:[]),...(r.items??[]).map(recordView)].filter((v,i,a)=>a.findIndex(x=>x.id===v.id)===i),nextCursor:r.nextCursor??null});runtime(this).loaded=key;
+   else {
+    if(!Array.isArray(r.items))throw {title:'未能读取该项记录，请重试'};
+    const records=[...(more?this.data.records:[]),...r.items.map(recordView)];
+    this.setData({records:[...new Map(records.map(v=>[v.id,v])).values()],nextCursor:r.nextCursor??null,
+     emptyLabel:emptySectionLabel(section,day)});
+   }
+   runtime(this).loaded=key;
   }catch(e){if(this.current(epoch)){if(more&&(e as {code?:string}).code==='PAGE_CURSOR_INVALID'){this.setData({nextCursor:null,moreLoading:false});await this.loadTab();return;}if([401,403,404].includes((e as {status?:number}).status??0))this.setData({...clean,metrics:[],facts:[],profileRows:[]});this.setData({error:userError(e)});}}finally{if(this.current(epoch))this.setData({loading:false,moreLoading:false});}},
   tabChange(e:WechatMiniprogram.CustomEvent){const tab=sectionTabValue(e);if(!this.data.tabs.some(t=>t.id===tab)||tab===this.data.tab)return;this.setData({tab,day:'',records:[],error:''});if(tab==='overview')void this.load();else void this.loadTab();},
   businessChange(e:WechatMiniprogram.CustomEvent){this.openSection(sectionTabValue(e));},
@@ -51,6 +60,7 @@ Component({
    else if(source.kind==='reward_claim'||source.kind==='reward_voucher')url='/pages/management-rewards/index?memberId='+memberId+'&'+(source.kind==='reward_claim'?'claimId':'voucherId')+'='+id;
    else if(source.kind==='points_gift')url='/pages/management-points/index?memberId='+memberId+'&redemptionId='+id;
    else if(source.kind==='privacy')url='/pages/management-privacy/index?memberId='+memberId+'&requestId='+id;
+   else if(source.kind==='sharing_order')url='/pages/management-sharing/index?memberId='+memberId+'&tab=orders&orderId='+id;
    else if(source.kind==='sharing_settlement')url='/pages/management-sharing/index?memberId='+memberId+'&tab=batches&batchId='+encodeURIComponent(source.batchId)+'&lineId='+id;
    if(url)wx.navigateTo({url,fail:()=>{if(this.current())wx.showToast({title:'暂未打开，请重试',icon:'none'});}});
   },

@@ -1,7 +1,8 @@
 import{stripTypeScriptTypes}from'node:module';
 import{runInNewContext}from'node:vm';
 import{sectionTabs}from'../../apps/miniprogram/services/section-tabs';
-import{identityLabel}from'../../apps/miniprogram/services/display-identity';
+import{avatarIdentityBadge,identityLabel}from'../../apps/miniprogram/services/display-identity';
+import{defaultMemberAvatar}from'../../apps/miniprogram/services/member-avatar';
 import{nativeCampaignComponent}from'./native-campaign';
 import {readFileSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
@@ -35,14 +36,18 @@ export function nativePageComponents(simulate:{load:(definition:any)=>string}):R
  runInNewContext(stripTypeScriptTypes(foil),{Component:(value:any)=>{definition=value;},shouldReduceMotion:()=>true});
  const cardFoil=simulate.load({...definition,template:readFileSync('apps/miniprogram/components/card-foil/index.wxml','utf8')});
  const badge=readFileSync('apps/miniprogram/components/identity-badge/index.ts','utf8').replace(/^import[^\n]*\n/gm,'');
- runInNewContext(stripTypeScriptTypes(badge),{Component:(value:any)=>{definition=value;},identityLabel});
+ runInNewContext(stripTypeScriptTypes(badge),{Component:(value:any)=>{definition=value;},avatarIdentityBadge,identityLabel});
  const identityBadge=simulate.load({...definition,template:readFileSync('apps/miniprogram/components/identity-badge/index.wxml','utf8')});
+ const avatar=readFileSync('apps/miniprogram/components/member-avatar/index.ts','utf8').replace(/^import[^\n]*\n/gm,'');
+ runInNewContext(stripTypeScriptTypes(avatar),{Component:(value:any)=>{definition=value;},defaultMemberAvatar});
+ const memberAvatar=simulate.load({...definition,usingComponents:{'identity-badge':identityBadge},
+  template:readFileSync('apps/miniprogram/components/member-avatar/index.wxml','utf8')});
  const toast=readFileSync('apps/miniprogram/components/status-toast/index.ts','utf8');
  runInNewContext(stripTypeScriptTypes(toast),{Component:(value:any)=>{definition=value;}});
  const statusToast=simulate.load({...definition,template:readFileSync('apps/miniprogram/components/status-toast/index.wxml','utf8')});
  // The independent reward lifecycle is exercised by onboarding-feedback.test.ts;
  // tab snapshot fixtures have no first-completion intent or points receipt.
- return {'care-campaign':nativeCampaignComponent(simulate),'section-tabs':section,'card-foil':cardFoil,'identity-badge':identityBadge,'status-toast':statusToast,
+ return {'care-campaign':nativeCampaignComponent(simulate),'section-tabs':section,'card-foil':cardFoil,'member-avatar':memberAvatar,'status-toast':statusToast,
   'reward-checkout':simulate.load({properties:{voucher:String,active:Boolean},template:'<view></view>'}),
   'reward-moment':simulate.load({properties:{owner:String,open:Boolean},template:'<view></view>'}),
   'points-celebration':simulate.load({properties:{owner:String,enabled:Boolean},template:'<view></view>'})};

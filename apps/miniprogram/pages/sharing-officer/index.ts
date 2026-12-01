@@ -11,7 +11,7 @@ import {catalogShareCover,catalogSkuLabel,nativeCatalogImage} from '../../servic
 import {campaignEssenceCode} from '../../services/home-campaign';
 import {sectionTabValue} from '../../services/section-tabs';
 import {beginQualificationPurchase,consumeQualificationReturn,discardQualificationPurchase,qualificationPurchaseQuery} from '../../services/sharing-qualification-purchase';
-import {officerRead,officerCommand,officerPending,resolveOfficerPending,officerMoney,officerDate,officerError,officerLabels,officerHistoryRow,type OfficerPending} from '../../services/sharing-officer';
+import {officerRead,officerCommand,officerPending,resolveOfficerPending,officerMoney,officerDate,officerError,officerLabels,officerHistoryRow,officerOrderStatus,type OfficerPending} from '../../services/sharing-officer';
 const tabs=[{id:'overview',label:'推广'},{id:'orders',label:'推广订单'},{id:'settlements',label:'结算'}];
 type AgreementIdentity={version:string;digest:string;effectiveOn:string};
 type AgreementDocument=Omit<AgreementIdentity,'effectiveOn'>&{
@@ -27,24 +27,12 @@ function sameAgreement(agreement:AgreementDocument|null,confirmation:AgreementId
 }
 function orderRow(r:any,holdAll:boolean){
  const available=r.availableCents??0,heldForRecovery=holdAll?available:0;
- let label = '待计酬';
- if(r.orderStatus==='pending_payment')label='待付款';
- else if(['cancelled','expired','closed'].includes(r.orderStatus))label='已关闭';
- else if(r.disputed)label='售后处理中';
- else if(r.outstandingRecoveryCents||heldForRecovery)label='待核对冲回';
- else if(r.refundedMerchandiseCents>0 && r.refundedMerchandiseCents>=r.cashMerchandiseCents)label='已退款';
- else if(r.paymentHeldCents)label='结算中';
- else if(r.settledCents)label='已结算';
- else if(r.availableCents)label='可结算';
- else if(r.fulfillmentState==='unshipped')label='待发货';
- else if(r.fulfillmentState==='shipped')label='待收货';
- else if(!r.pendingCents)label=r.paidAt?'无可结算佣金':'未计佣';
  return {...r,date:officerDate(r.paidAt??r.createdAt),cash:officerMoney(r.cashMerchandiseCents),
   refund:officerMoney(r.refundedMerchandiseCents),
   pending:officerMoney((r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0)+heldForRecovery),
   available:officerMoney(available-heldForRecovery),
   settled:officerMoney(r.settledCents),recovery:officerMoney(r.outstandingRecoveryCents),
-  rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label,
+  rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label:officerOrderStatus(r,heldForRecovery),
   image:catalogShareCover(nativeCatalogImage(r.productImage),'/pages/sharing-officer/assets'),variant:catalogSkuLabel(r.productName,r.skuLabel)};
 }
 function settlementRow(r:any){return {...r,date:officerDate(r.paidAt||r.createdAt),gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),label:officerLabels[r.state]||r.state};}

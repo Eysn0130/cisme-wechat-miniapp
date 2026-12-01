@@ -254,7 +254,7 @@ describe("mini-program page behavior", () => {
   it('keeps manual address fields and leaves an existing draft intact after picker cancellation',async()=>{
     (globalThis as any).getApp=()=>({globalData:{sessionToken:'member-a'}});wxMock.chooseAddress=vi.fn();
     await vi.importActual("../../apps/miniprogram/pages/settings/index");
-    const {emptyAddressDraft,touchAddressField}=await vi.importActual<typeof import('../../apps/miniprogram/services/address-draft')>('../../apps/miniprogram/services/address-draft');
+    const {emptyAddressDraft,touchAddressField}=await vi.importActual<typeof import('../../apps/miniprogram/pages/settings/address-draft')>('../../apps/miniprogram/pages/settings/address-draft');
     const settings=mountedPage(capturedPage!,{memberId:'member-a',addressEditorOpen:true,addressDraft:touchAddressField(emptyAddressDraft(),'recipientName','手工收件人')});
     settings.importWechatAddress();let options=wxMock.chooseAddress.mock.calls[0]![0];settings.onHide();options.fail({errMsg:'chooseAddress:fail cancel'});
     expect(settings.data.addressDraft.recipientName).toBe('手工收件人');expect(settings.data.addressesError).toBe('');
@@ -408,7 +408,7 @@ describe("mini-program page behavior", () => {
   it("keeps an address draft on version conflict instead of overwriting the server", async () => {
     Object.assign(globalThis, { getApp: () => ({ globalData: { sessionToken: "member-session" } }) });
     requestMock.mockRejectedValueOnce({ status: 409, code: "DELIVERY_ADDRESS_CHANGED", title: "地址已更新" });
-    const { emptyAddressDraft, mergeAddressDraft } = await vi.importActual<typeof import("../../apps/miniprogram/services/address-draft")>("../../apps/miniprogram/services/address-draft");
+    const { emptyAddressDraft, mergeAddressDraft } = await vi.importActual<typeof import("../../apps/miniprogram/pages/settings/address-draft")>("../../apps/miniprogram/pages/settings/address-draft");
     const base = mergeAddressDraft(emptyAddressDraft(1, 0.5), { recipientName: "林女士", phone: "13800000001", region: ["广东省", "深圳市", "南山区"], regionCodes: ["440000", "440300", "440305"], regionSource: "picker", regionNeedsConfirmation: false, detail: "护理路 8 号" }, false);
     await vi.importActual("../../apps/miniprogram/pages/settings/index");
     const page = mountedPage(capturedPage!, { pageAlive: true, memberId: "member-a", addressEditorOpen: true, addressDirty: true, addressesEnabled: true, addressDraft: { ...base, id: "address-1", expectedVersion: 2, clientRequestKey: "" } });

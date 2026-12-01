@@ -3,6 +3,7 @@ import type {MemberDisplayIdentity} from '../../services/display-identity';
 import {request} from '../../services/api';
 import {cancelPageReads,pageRead} from '../../services/page-requests';
 import {commerceContextRevision} from '../../services/commerce-command-store';
+import {officerOrderStatus} from '../../services/sharing-officer';
 export type UserScope={profile:boolean;contact:boolean;care:boolean;orders:boolean;points:boolean;rewards:boolean;issueRewards:boolean;administrators:boolean;sharing:boolean;commission:boolean;finance:boolean;support:boolean;privacy:boolean;moderate:boolean;manage:boolean;export:boolean};
 export type UserRow={id:string;displayName:string;userCode?:string;cardNumber:string|null;avatar:string|null;avatarRevision?:string|null;displayIdentity?:MemberDisplayIdentity;administrator?:boolean;highestAdministrator?:boolean;accountStatus:string;onboarding:string;createdAt:string;phoneMasked:string|null;points:any;commerce:any;activity:any;rewards:any;sharing:any};
 export type UserQuery={q:string;view:string;account:string;onboarding:string;officer:string;referrer?:string;linkSource?:string;sort:string;direction:string};
@@ -38,19 +39,35 @@ export function rowView(r:UserRow,fields:Column[],selected:string[]=[]){
  const values:Record<string,string>={points:number(r.points?.available),frozen:number(r.points?.frozen),reserved:number(r.points?.reserved),debt:number(r.points?.debt),orders:number(r.commerce?.paidOrderCount),paid:money(r.commerce?.paidCents),refunds:money(r.commerce?.refundedCents),net:money(r.commerce?.netCents),aftersales:number(r.commerce?.openAftersales),onboarding:labels[r.onboarding]||r.onboarding,account:labels[r.accountStatus]||r.accountStatus,phone:r.phoneMasked||'未绑定',registered:date(r.createdAt,true),care:number(r.activity.careDays),streak:number(r.activity.streak),posts:number(r.activity.publicPosts),recent:date(r.activity.recentAt,true),coupons:number(r.rewards?.availableCoupons),rewards:number(r.rewards?.unclaimedRewards),officer:r.sharing?.state==='active'?'已开通':labels[r.sharing?.state]||'未申请',assignedOfficer:referrerName,referrer:referrerName,direct:number(r.sharing?.directCount)};
  return {...r,selected:selected.includes(r.id),cells:fields.map(f=>({...f,value:values[f.id]??'—'}))};}
 export const sections=[{id:'orders',label:'订单',scope:'orders'},{id:'aftersales',label:'售后',scope:'orders'},{id:'care',label:'护理记录',scope:'care'},{id:'points',label:'积分明细',scope:'points'},{id:'vouchers',label:'券与兑换',scope:'rewardsOrPoints'},{id:'sharing',label:'分享官与归属',scope:'sharing'},{id:'sharing-orders',label:'推广订单',scope:'commission'},{id:'settlements',label:'月结记录',scope:'commission'},{id:'posts',label:'公开内容',scope:'profile'},{id:'comments',label:'公开评论',scope:'profile'},{id:'support',label:'客服',scope:'support'},{id:'addresses',label:'地址',scope:'contact'},{id:'privacy',label:'隐私请求',scope:'privacy'}];
-export function allowedSections(s:UserScope){return sections.filter(v=>v.scope==='rewardsOrPoints'?s.rewards||s.points:v.scope==='sharingOrFinance'?s.sharing||s.finance:s[v.scope as keyof UserScope]);}
+export function allowedSections(s:UserScope){return sections.filter(v=>v.scope==='rewardsOrPoints'?s.rewards||s.points:s[v.scope as keyof UserScope]);}
+const emptySections:Record<string,string>={orders:'暂无本人订单',aftersales:'暂无售后记录',care:'暂无护理记录',points:'暂无积分明细',vouchers:'暂无券与兑换记录',
+ 'sharing-orders':'暂无已核验付款的推广订单',settlements:'暂无月结记录',posts:'暂无公开内容',comments:'暂无公开评论',support:'暂无客服会话',
+ addresses:'暂无收货地址',privacy:'暂无隐私请求',logs:'暂无本人操作记录'};
+export const emptySectionLabel=(section:string,day:string)=>section==='care'&&day?'该日暂无护理记录':emptySections[section]??'暂无记录';
 const pointTitles:Record<string,string>={daily:'今日护理',note:'护理感受',streak7:'连续7天',streak30:'连续30天',grant_available:'获得积分',grant_frozen:'积分冻结',unfreeze:'积分解冻',debt_created:'待抵扣积分',questionnaire:'首次建档',care_day:'今日护理',care_note:'护理感受',care_streak:'连续护理',shopping:'购物奖励',first_order:'首单奖励',signup:'注册奖励',spend:'积分使用',reserve:'订单预占',release:'预占释放',expire:'积分到期',reversal:'积分退回',issue:'获得积分',grant:'获得积分',debt_offset:'抵扣待冲积分'};
 export function recordView(r:any){let title=r.title,amount='',meta=[r.number,date(r.occurredAt)].filter(Boolean).join(' · '),details=[] as string[];
  if(r.kind==='audit'){const names:Record<string,string>={'member.profile_updated':'更新个人资料','care.usage.save':'保存护理记录','consent.accept':'同意服务条款','consent.revoke':'撤回授权','care.profile.save':'更新护理档案','care.profile.complete':'完成首次建档','care_profile.save':'更新护理档案','care_profile.complete':'完成首次建档','commerce.quote.create':'确认商品与数量','commerce.order.create':'提交订单','commerce.order.cancel':'取消订单','reward.quote':'选择洗护套','reward.claim':'领取活动奖励','reward.receive':'确认奖励收货','reward.cancel':'取消奖励领取','sharing.apply':'申请分享官','sharing.bind_visit':'记录分享链接访问','sharing.change_referrer':'确认推荐人'};title=names[r.title]||(/^care/.test(r.title)?'更新护理记录':/^sharing/.test(r.title)?'更新分享官资料':/^commerce|^order/.test(r.title)?'订单操作':/^support/.test(r.title)?'联系客服':/^ugc|^editorial|^community/.test(r.title)?'社区互动':/^privacy/.test(r.title)?'资料权利申请':'账号操作');}
  else if(r.kind==='points'){title=pointTitles[r.title]||pointTitles[r.component]||pointTitles[r.state]||'积分变动';const sum=(r.changes.available||0)+(r.changes.frozen||0)+(r.changes.reserved||0);amount=sum?(sum>0?'+':'')+number(sum):'';details=Object.entries(r.changes).filter(([,v])=>Number(v)!==0).map(([k,v])=>({available:'可用',frozen:'冻结',reserved:'预占',debt:'待抵扣',used:'已用',expired:'到期'} as Record<string,string>)[k]+' '+(Number(v)>0?'+':'')+number(v));}
  else if(r.kind==='care'){meta=r.day+' · '+date(r.updatedAt,true);amount=r.rewards?`${Math.max(0,r.rewards.pointsGranted-r.rewards.pointsReversed-r.rewards.debtOffset)} 分`:'';}
- else if(r.kind==='settlement'){amount=money(r.netCents);details=['税前 '+money(r.grossCents),'扣税 '+money(r.taxCents)];}
- else if(r.kind==='sharing_order'){amount=money(r.cashMerchandiseCents);details=['待结算 '+money(r.pendingCents),'可结算 '+money(r.availableCents),'已结算 '+money(r.settledCents)];}
+ else if(r.kind==='settlement'){amount=r.netCents==null?'':money(r.netCents);details=['税前 '+money(r.grossCents),r.taxCents==null?'扣税待审核':'扣税 '+money(r.taxCents),...(r.paidAt?['付款 '+date(r.paidAt)]:[])];}
+ else if(r.kind==='sharing_order'){amount=money(r.cashMerchandiseCents);details=[
+  ...(r.skuLabel?[r.skuLabel+(r.quantity?' · × '+r.quantity:'')]:[]),
+  '待结算 '+money((r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0)),
+  '可结算 '+money(r.availableCents),'已结算 '+money(r.settledCents)];}
+ else if(r.kind==='order'){
+  const paymentKnown=r.paidCents>0||['awaiting_dispatch','shipped','received','refunded'].includes(r.state);
+  amount=money(paymentKnown?r.paidCents:r.amountCents);
+  if(r.refundedCents>0)details.push('已退款 '+money(r.refundedCents));
+  if(r.couponDiscountCents>0)details.push('优惠券 '+money(r.couponDiscountCents));
+  if(r.pointsSpent>0)details.push('使用 '+number(r.pointsSpent)+' 积分');
+ }
  else if(r.kind==='purchase_coupon'){amount=money(r.amount);details=['满 '+money(r.threshold)+' 可用'];}
  else if(r.kind==='points_gift')amount=number(r.amount)+' 分';
  else if(r.amountCents!=null)amount=money(r.amountCents);
  if(r.expiresAt)details.push('有效至 '+date(r.expiresAt));
- return {...r,title,meta,amount,details,body:r.note??r.body??'',stateLabel:r.kind==='address'?(r.isDefault?'默认':''):r.kind==='audit'?'':labels[r.state]||r.state||'',actor:r.actor??'',navigable:Boolean(r.source)};
+ const stateLabel=r.kind==='address'?(r.isDefault?'默认':''):r.kind==='audit'?'':r.kind==='sharing_order'?officerOrderStatus(r):labels[r.state]||r.state||'';
+ const source=r.promotionSource??r.source;
+ return {...r,source,title,meta,amount,details,body:r.note??r.body??'',stateLabel,actor:r.actor??'',navigable:Boolean(source)};
 }
 
 // Exact phone search is a read-only POST so phone values never enter URL/access logs.

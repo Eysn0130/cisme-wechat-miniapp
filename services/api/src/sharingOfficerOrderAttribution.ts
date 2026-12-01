@@ -36,9 +36,9 @@ export async function approveSharingOrderAttribution(client:DbClient,actor:strin
   return {orderId,recorded:true};
 }
 
-/** Independent read-back of orders explicitly marked as having locked their sharing attribution. */
+/** Check the recent checkout trail and the effective relationship references independently of writes. */
 export async function hasSharingOrderAttributionGap(pool:pg.Pool){
-  const result=await pool.query<{gap:boolean}>(`SELECT EXISTS(
+  const result=await pool.query<{gap:boolean}>(`SELECT (EXISTS(
     SELECT 1 FROM audit_log a JOIN commerce_order o ON o.id=a.object_id
     LEFT JOIN commission_order_snapshot s ON s.order_id=o.id
     LEFT JOIN commission_payment_inbox p ON p.order_id=o.id AND p.state='applied'
@@ -51,6 +51,20 @@ export async function hasSharingOrderAttributionGap(pool:pg.Pool){
           AND (e.referrer_member_id IS DISTINCT FROM s.referrer_member_id OR
             e.amount_cents IS DISTINCT FROM ((s.cash_merchandise_cents-v.discount_cents)*s.basis_points+5000)/10000)
       )))
-  ) AS gap`);
+  ) OR EXISTS(
+    SELECT 1 FROM sharing_customer_relation r
+    LEFT JOIN sharing_relation_event e ON e.buyer_id=r.buyer_id AND e.version=r.version
+    LEFT JOIN sharing_visit v ON v.id=r.visit_id LEFT JOIN sharing_link l ON l.share_id=v.share_id
+    WHERE r.removed_at IS NULL AND r.effective_at<=statement_timestamp()
+      AND (r.expires_at IS NULL OR r.expires_at>statement_timestamp())
+      AND (e.id IS NULL OR e.to_officer_id IS DISTINCT FROM r.officer_id OR e.visit_id IS DISTINCT FROM r.visit_id
+        OR r.visit_id IS NOT NULL AND (v.visitor_id IS DISTINCT FROM r.buyer_id OR l.officer_id IS DISTINCT FROM r.officer_id))
+  ) OR EXISTS(
+    SELECT 1 FROM commerce_order o JOIN commerce_checkout_quote q ON q.id=o.source_quote_id
+    WHERE o.status='paid' AND o.transaction_source_kind='verified_commerce' AND q.sharing_source IS NOT NULL
+      AND o.paid_at>=statement_timestamp()-interval '7 days'
+      AND NOT EXISTS(SELECT 1 FROM commission_order_snapshot s WHERE s.order_id=o.id)
+      AND EXISTS(SELECT 1 FROM sharing_paid_quote_attribution(o.id))
+  )) AS gap`);
   return result.rows[0]?.gap===true;
 }

@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import type {DbClient} from './db.js';
 import {transaction} from './db.js';
 import {requireActiveMemberWithClient} from './authority.js';
-import {SharingOfficerService,sharingOrderProjection,sharingOrderView,currentSharingPolicySql,officerPolicyView} from './sharingOfficer.js';
+import {SharingOfficerService,sharingOrderProjection,sharingOrderView,currentSharingPolicySql,officerPolicyView,verifiedSharingOrderSql} from './sharingOfficer.js';
 import {sharingMemberCards,sharingReviewDetail,sharingReviewQueue} from './sharingOfficerReview.js';
 import {sharingAdminCustomers} from './sharingOfficerCustomerAdmin.js';
 import {sharingFail as fail,sharingId as id,sharingInt as int,sharingText as text,sharingMonth,sharingTax,csvCell} from './sharingOfficerPolicy.js';
@@ -31,13 +31,13 @@ export class SharingOfficerFinance {
    return {...page,items:page.items.map(({cursorAt:_,...r})=>r)};
   },'REPEATABLE READ');
  }
- async management(actorId:string|undefined,query:{section?:string;cursor?:unknown;limit?:unknown;filter?:string;batchId?:string;lineId?:string;memberId?:string;version?:string;customerFilter?:string}={}){
+ async management(actorId:string|undefined,query:{section?:string;cursor?:unknown;limit?:unknown;filter?:string;batchId?:string;lineId?:string;memberId?:string;version?:string;customerFilter?:string;orderId?:string}={}){
   return transaction(this.service.pool,async client=>{
    const actor=await requireActiveMemberWithClient(client,actorId),capabilities=await this.service.authority.projection(actor);
    const canManage=capabilities.capabilities.includes('member.manage'),canConfigure=capabilities.capabilities.includes('commission.rate.manage'),
     canRead=capabilities.capabilities.includes('commission.read'),canFinance=capabilities.capabilities.includes('commission.settlement.approve');
    if(!canManage&&!canConfigure&&!canRead&&!canFinance)fail('CAPABILITY_REQUIRED','没有分享官管理权限',403);
-   const section=query.section??'officers',limit=pageLimit(query.limit),scope=pageScope(['sharing-admin',actor,section==='officers'?'officers-by-event':section,query.filter??'',query.batchId??'',query.lineId??'',query.memberId??'']);
+   const section=query.section??'officers',limit=pageLimit(query.limit),scope=pageScope(['sharing-admin',actor,section==='officers'?'officers-by-event':section,query.filter??'',query.batchId??'',query.lineId??'',query.memberId??'',query.orderId??'']);
    const cursor=section==='customers'?null:readPageCursor(query.cursor,scope);
    const target=query.memberId?id(query.memberId).toLowerCase():null;
    const profile=capabilities.capabilities.includes('member.profile.read'),canReadPoints=profile&&capabilities.capabilities.includes('commerce.money.reconcile');
@@ -75,11 +75,13 @@ export class SharingOfficerFinance {
    }
    if(section==='orders'){
     if(!canRead&&!canFinance)fail('CAPABILITY_REQUIRED','没有佣金订单查看权限',403);
-    const rows=(await client.query(`${sharingOrderProjection} WHERE s.program='sharing_officer'
+    await authority.requireWithClient(client,actor,canRead?'commission.read':'commission.settlement.approve');
+    const rows=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql}
      AND ($1::timestamptz IS NULL OR (s.created_at,s.order_id)<($1,$2::uuid))
      AND ($4::uuid IS NULL OR EXISTS(SELECT 1 FROM sharing_settlement_allocation a WHERE a.line_id=$4 AND a.order_id=s.order_id)) AND ($5::uuid IS NULL OR s.referrer_member_id=$5)
+     AND ($6::uuid IS NULL OR s.order_id=$6)
      ORDER BY s.created_at DESC,s.order_id DESC LIMIT $3`,
-     [cursor?.at??null,cursor?.id??null,limit+1,query.lineId?id(query.lineId):null,target])).rows;
+     [cursor?.at??null,cursor?.id??null,limit+1,query.lineId?id(query.lineId):null,target,query.orderId?id(query.orderId):null])).rows;
     const page=finishPage(rows.map(r=>({...sharingOrderView(r),cursorAt:r.created_at.toISOString()})),limit,scope);
     return {...result,...page,items:page.items.map(({cursorAt:_,...r})=>r)};
    }
@@ -108,8 +110,8 @@ export class SharingOfficerFinance {
   return transaction(this.service.pool,async client=>{
    const actor=await requireActiveMemberWithClient(client,actorId),orderId=id(orderInput);
    if(management){const allowed=await this.service.authority.has(actor,'commission.read')||await this.service.authority.has(actor,'commission.settlement.approve');if(!allowed)fail('CAPABILITY_REQUIRED','没有佣金订单查看权限',403);}
-   const raw=(await client.query(`${sharingOrderProjection} WHERE s.order_id=$1 AND s.program='sharing_officer'
-    AND ($2::boolean OR (s.referrer_member_id=$3 AND o.paid_at IS NOT NULL AND payment.id IS NOT NULL))`,[orderId,management,actor])).rows[0];
+   const raw=(await client.query(`${sharingOrderProjection} WHERE s.order_id=$1 AND ${verifiedSharingOrderSql}
+    AND ($2::boolean OR s.referrer_member_id=$3)`,[orderId,management,actor])).rows[0];
    if(!raw)fail('SHARING_ORDER_NOT_FOUND','推广订单不存在',404);
    const scope=pageScope(['sharing-movements',actor,orderId,management]),limit=pageLimit(query.limit),cursor=readPageCursor(query.cursor,scope);
    const records=(await client.query(`WITH records AS (

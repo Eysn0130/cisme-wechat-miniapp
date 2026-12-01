@@ -122,6 +122,28 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  LEFT JOIN commerce_shipment ship ON ship.order_id=s.order_id
  LEFT JOIN sharing_v2_application agreement ON agreement.member_id=s.referrer_member_id AND agreement.application_version=s.sharing_v2_application_version`;
 
+export const verifiedSharingOrderSql="s.program='sharing_officer' AND o.paid_at IS NOT NULL AND payment.id IS NOT NULL";
+export async function sharingWalletTotals(client:DbClient,memberId:string){
+ const rows=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1`,[memberId])).rows.map(sharingOrderView);
+ const metrics={pendingCents:0,availableCents:0,paymentHeldCents:0,settledCents:0,outstandingRecoveryCents:0,
+  paidMerchandiseCents:0,refundedMerchandiseCents:0,orderCount:rows.length};
+ const breakdown={creditConvertedCents:0,recoveryCents:0,reservedRecoveryCents:0,netEarnedCents:0};
+ for(const row of rows){
+  for(const key of ['availableCents','paymentHeldCents','settledCents','outstandingRecoveryCents'] as const)metrics[key]+=row[key];
+  for(const key of ['creditConvertedCents','recoveryCents','reservedRecoveryCents','netEarnedCents'] as const)breakdown[key]+=row[key];
+  metrics.pendingCents+=row.pendingCents+row.paymentHeldCents-row.reservedRecoveryCents;
+  metrics.paidMerchandiseCents+=row.cashMerchandiseCents;
+  metrics.refundedMerchandiseCents+=row.refundedMerchandiseCents;
+ }
+ if(metrics.outstandingRecoveryCents>0){
+  metrics.pendingCents+=metrics.availableCents;
+  metrics.availableCents=0;
+ }
+ const paid=(await client.query(`SELECT COALESCE(sum(tax_cents),0)::text AS tax,COALESCE(sum(net_cents),0)::text AS net
+  FROM sharing_settlement_line WHERE member_id=$1 AND state='paid'`,[memberId])).rows[0];
+ return {metrics:{...metrics,settledTaxCents:Number(paid.tax),settledNetCents:Number(paid.net)},breakdown};
+}
+
 export class SharingOfficerService {
  constructor(readonly pool:pg.Pool,readonly authority:AuthorityService,private config:AppConfig){}
  private effectiveAgreementDate(){
@@ -161,21 +183,7 @@ export class SharingOfficerService {
     LEFT JOIN sharing_v2_application a ON a.member_id=o.member_id AND a.application_version=o.v2_application_version
     WHERE o.member_id=$1`,[actor])).rows[0];
    const payee=(await client.query('SELECT version,updated_at FROM sharing_payee WHERE member_id=$1',[actor])).rows[0];
-   const rows=(await client.query(`${sharingOrderProjection} WHERE s.referrer_member_id=$1 AND s.program='sharing_officer'
-     AND o.paid_at IS NOT NULL AND payment.id IS NOT NULL`,[actor])).rows.map(sharingOrderView);
-   const metrics={pendingCents:0,availableCents:0,paymentHeldCents:0,settledCents:0,outstandingRecoveryCents:0,paidMerchandiseCents:0,refundedMerchandiseCents:0,orderCount:rows.length};
-   for(const row of rows){
-    for(const k of ['availableCents','paymentHeldCents','settledCents','outstandingRecoveryCents'] as const)metrics[k]+=row[k];
-    metrics.pendingCents+=row.pendingCents+row.paymentHeldCents-row.reservedRecoveryCents;
-    metrics.paidMerchandiseCents+=row.cashMerchandiseCents;
-    metrics.refundedMerchandiseCents+=row.refundedMerchandiseCents;
-   }
-   if(metrics.outstandingRecoveryCents>0){
-    metrics.pendingCents+=metrics.availableCents;
-    metrics.availableCents=0;
-   }
-   const paid=(await client.query(`SELECT COALESCE(sum(tax_cents),0)::text AS tax,COALESCE(sum(net_cents),0)::text AS net
-    FROM sharing_settlement_line WHERE member_id=$1 AND state='paid'`,[actor])).rows[0];
+   const {metrics}=await sharingWalletTotals(client,actor);
    const relation=await this.relationWithClient(client,actor);
    const pendingReferrer=await pendingSharingReferrer(client,actor,p?.enabled===true);
    const linkReferrer=!relation&&!pendingReferrer&&p?.enabled ? await this.linkReferrer(client,actor,p) : null;
@@ -189,7 +197,7 @@ export class SharingOfficerService {
     qualification,canApply,...(rootException?{rootException:true}:{}),
     ...(offersApplication?{applicationAgreement:applicationAgreement(this.effectiveAgreementDate())}:{}),
     canShare:Boolean(p?.enabled&&(officer?.state==='active'||promotionOnly&&rootException)),payee:payee?{version:payee.version,updatedAt:payee.updated_at}:null,
-    metrics:{...metrics,settledTaxCents:Number(paid.tax),settledNetCents:Number(paid.net)}};
+    metrics};
   },'REPEATABLE READ');
  }
  async commandStatus(actorId:string|undefined,keyInput:string,abandon=false){
@@ -396,21 +404,30 @@ export class SharingOfficerService {
   await this.setChosenRelation(client,actor,officer.member_id,at,p,prior);
   return this.relationWithClient(client,actor);
  }
- async readPayee(actorId:string|undefined,targetInput:string){
+ async readPayee(actorId:string|undefined,targetInput:string,settlement?:{lineId?:unknown;expectedVersion?:unknown}){
   return transaction(this.pool,async client=>{
    const actor=await this.authority.requireWithClient(client,actorId,'commission.settlement.approve'),target=id(targetInput);
-   const row=(await client.query('SELECT * FROM sharing_payee WHERE member_id=$1',[target])).rows[0];
-   if(!row)fail('SHARING_PAYEE_MISSING','会员尚未提交收款资料');
-   await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,trace_id)
-    VALUES($1,'sharing.payee_read','sharing_payee',$2,$3)`,[`member:${actor}`,target,randomUUID()]);
-   return {...this.unseal(row.encrypted_payload,`sharing-payee:${target}`),version:row.version};
+   const lineId=settlement?id(settlement.lineId):null;
+   const line=lineId?(await client.query(`SELECT state,version,payee_version,payee_snapshot FROM sharing_settlement_line
+     WHERE id=$1 AND member_id=$2 FOR SHARE`,[lineId,target])).rows[0]:null;
+   if(settlement&&(!line||line.version!==int(settlement.expectedVersion,'结算版本',1,2_000_000_000)))
+    fail('VERSION_CONFLICT','结算记录已更新，请重新加载');
+   if(line?.state==='voided')fail('SHARING_LINE_FINAL','本条月结已撤销');
+   const payee=line?.state==='paid'?null:(await client.query('SELECT version,encrypted_payload FROM sharing_payee WHERE member_id=$1 FOR SHARE',[target])).rows[0];
+   if(line?.state==='reviewed'&&(!payee||payee.version!==line.payee_version))
+    fail('SHARING_PAYEE_CHANGED','收款资料已变化，请重新审核后付款');
+   const locked=line?.state==='reviewed'||line?.state==='paid';
+   const payload=locked?line.payee_snapshot:payee?.encrypted_payload,version=locked?line.payee_version:payee?.version;
+   if(!payload)fail('SHARING_PAYEE_MISSING','该记录尚无可核对的收款资料');
+   await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
+    VALUES($1,'sharing.payee_read','sharing_payee',$2,$3,$4)`,[`member:${actor}`,target,lineId?{lineId}:null,randomUUID()]);
+   return {...this.unseal(payload,`sharing-payee:${target}`),version};
   });
  }
  async orders(actorId:string|undefined,query:{limit?:unknown;cursor?:unknown;id?:string;lineId?:string}={}){
   return transaction(this.pool,async client=>{
    const actor=await requireActiveMemberWithClient(client,actorId),scope=pageScope(['officer-orders',actor,query.id??'',query.lineId??'']),limit=pageLimit(query.limit),cursor=readPageCursor(query.cursor,scope);
-   const rows=(await client.query(`${sharingOrderProjection} WHERE s.program='sharing_officer' AND s.referrer_member_id=$1
-    AND o.paid_at IS NOT NULL AND payment.id IS NOT NULL
+   const rows=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1
     AND ($2::uuid IS NULL OR s.order_id=$2) AND ($3::timestamptz IS NULL OR (s.created_at,s.order_id)<($3,$4::uuid))
     AND ($6::uuid IS NULL OR EXISTS(SELECT 1 FROM sharing_settlement_allocation a JOIN sharing_settlement_line l ON l.id=a.line_id WHERE a.order_id=s.order_id AND a.line_id=$6 AND l.member_id=$1))
     ORDER BY s.created_at DESC,s.order_id DESC LIMIT $5`,[actor,query.id?id(query.id):null,cursor?.at??null,cursor?.id??null,limit+1,query.lineId?id(query.lineId):null])).rows;

@@ -5,7 +5,7 @@
     <block wx:if="{{invitationReady && !error}}">
       <view class="invite-card">
         <text class="invite-eyebrow">我的邀请</text>
-        <view class="invite-avatar"><image class="invite-avatar-image" src="/assets/icons/user-circle-plum.svg" mode="aspectFit" aria-label="默认会员头像"/></view>
+        <view class="invite-avatar"><member-avatar fill="{{true}}" src="{{memberAvatar}}" kind="{{memberBadge}}" badge-size="{{48}}" placeholder-size-rpx="{{156}}" label="我的头像"/></view>
         <view class="invite-title"><text class="invite-title-line">邀请朋友一起</text><text class="invite-title-line">记录头皮护理</text></view>
 
         <text class="invite-validity">分享链接有效期 30 天</text>
