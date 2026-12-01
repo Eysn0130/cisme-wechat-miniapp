@@ -41,17 +41,17 @@ describe("WeChat release preflight", () => {
   });
   it("permits source-only developer upload before trial acceptance while rejecting wrong AppID or unsafe origins",()=>{
     const input={projectAppId:"wx4eac2d4fb11d299b",expectedAppId:"wx4eac2d4fb11d299b",
-      privacyCheckEnabled:true,devtoolsCliAvailable:true,trialApiOrigin:"https://staging-api.cisme.cn",
-      releaseApiOrigin:"https://api.cisme.cn"};
+      privacyCheckEnabled:true,devtoolsCliAvailable:true,trialApiOrigin:miniProgramApiOrigins.trial,
+      releaseApiOrigin:miniProgramApiOrigins.release};
     expect(validateWeChatSourceUpload(input)).toEqual([]);
     expect(validateWeChatSourceUpload({...input,expectedAppId:"wx0000000000000000"})).toContain("WECHAT_APP_ID_MISMATCH");
     expect(validateWeChatSourceUpload({...input,trialApiOrigin:"http://127.0.0.1:18080"})).toContain("TRIAL_HTTPS_API_ORIGIN_REQUIRED");
     expect(validateWeChatSourceUpload({...input,releaseApiOrigin:"https://api.cisme.cn/other"})).toContain("RELEASE_HTTPS_API_ORIGIN_REQUIRED");
   });
-  it("keeps preview and trial on staging while release targets the registered production API", () => {
+  it("sends the experience and formal versions to the same registered production API", () => {
     expect(miniProgramApiOrigins.preview).toBe("https://staging-api.cisme.cn");
-    expect(miniProgramApiOrigins.trial).toBe("https://staging-api.cisme.cn");
     expect(miniProgramApiOrigins.release).toBe("https://api.cisme.cn");
+    expect(miniProgramApiOrigins.trial).toBe(miniProgramApiOrigins.release);
     expect(miniProgramApiOrigins.devtools).toBe("https://staging-api.cisme.cn");
   });
 
@@ -188,6 +188,7 @@ describe("WeChat release preflight", () => {
       apiOrigin: "https://demo-api.cisme.example",
       privacyCheckEnabled: true,
       devtoolsCliAvailable: true,
+      editorialPreviewContentExcluded: true,
       manualGates: completeGates
     })).toEqual([]);
     expect(validateWeChatCiPreview({
@@ -211,6 +212,7 @@ describe("WeChat release preflight", () => {
       apiOrigin: "https://demo-api.cisme.example",
       privacyCheckEnabled: true,
       devtoolsCliAvailable: true,
+      editorialPreviewContentExcluded: true,
       manualGates: { ...completeGates, developerUploadConfirmed: false, realWeChatIdentityVerified: false }
     };
     expect(validateWeChatRelease(input)).toEqual([
@@ -249,7 +251,9 @@ describe("WeChat release preflight", () => {
       expect(failure).toMatchObject({ code: 1 });
       const trial = JSON.parse((failure as { stderr: string }).stderr);
       expect(trial.errors).toContain("REAL_WECHAT_IDENTITY_PROOF_REQUIRED");
-      expect(trial.errors).toContain("INTERNAL_TEST_TARGET_ISOLATION_PROOF_REQUIRED");
+      expect(trial.errors).toContain("EXPERIENCE_MEMBERS_PROOF_REQUIRED");
+      expect(trial.errors).toContain("PRODUCTION_SELLABLE_CATALOG_EMPTY");
+      expect(trial.errors).not.toContain("INTERNAL_TEST_TARGET_ISOLATION_PROOF_REQUIRED");
       expect(trial.errors.some((error: string) => error.startsWith("DESIGN_QA_ROUTE_MATRIX_INCOMPLETE"))).toBe(false);
       expect(trial.errors.some((error: string) => error.startsWith("DESIGN_QA_DEVICE_EVIDENCE_REQUIRED"))).toBe(false);
       expect(releaseFailure).toMatchObject({ code: 1 });
@@ -265,9 +269,11 @@ describe("WeChat release preflight", () => {
         expect(receipt.publicLegalProbe).toMatchObject({ origin: miniProgramApiOrigins[target], path: "/v1/legal", ok: false, code: "LEGAL_NOT_PUBLISHED", status: 200 });
       }
       const requests = (await readFile(probePath, "utf8")).trim().split("\n").map(line => JSON.parse(line));
+      const formalChecks = ["/health/ready","/v1/identity/capabilities","/v1/capabilities","/v1/ugc/status","/v1/catalog"]
+        .map(path => miniProgramApiOrigins.release + path);
       expect(requests.map(request => request.url).sort()).toEqual([
         `${miniProgramApiOrigins.trial}/v1/legal`, `${miniProgramApiOrigins.release}/v1/legal`,
-        ...["/health/ready","/v1/identity/capabilities","/v1/capabilities","/v1/ugc/status","/v1/catalog"].map(path=>miniProgramApiOrigins.release+path)
+        ...formalChecks, ...formalChecks
       ].sort());
     } finally {
       await rm(fixtureRoot, { recursive: true, force: true });
@@ -334,7 +340,7 @@ describe("WeChat release preflight", () => {
       .toEqual(expect.arrayContaining(["SERVER_DOMAIN_ALLOWLIST_PROOF_REQUIRED", "MINIPROGRAM_FILING_REQUIRED"]));
   });
 
-  it("excludes retired editorial text and portraits from the formal package", async () => {
+  it("excludes retired editorial text and portraits from experience and formal packages", async () => {
     const files = await bundledUnapprovedEditorialFiles(resolve("apps/miniprogram"));
     expect(files).toEqual([]);
     const input = {
@@ -345,7 +351,8 @@ describe("WeChat release preflight", () => {
     expect(validateWeChatRelease(input)).toEqual(["UNAPPROVED_EDITORIAL_PREVIEW_BUNDLED"]);
     expect(validateWeChatRelease({ ...input, editorialPreviewContentExcluded: files.length === 0 }))
       .not.toContain("UNAPPROVED_EDITORIAL_PREVIEW_BUNDLED");
-    expect(validateWeChatRelease({ ...input, target: "trial" })).toEqual([]);
+    expect(validateWeChatRelease({ ...input, target: "trial" })).toEqual(["UNAPPROVED_EDITORIAL_PREVIEW_BUNDLED"]);
+    expect(validateWeChatRelease({ ...input, target: "trial", editorialPreviewContentExcluded: true })).toEqual([]);
   });
 
   it("fails a direct isolated CI invocation before loading the upload tool when release gates are absent", async () => {

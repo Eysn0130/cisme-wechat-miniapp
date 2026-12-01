@@ -2,16 +2,16 @@ export type MiniProgramRuntime = "devtools" | "preview" | "trial" | "release";
 
 export interface CloudHttpTarget { env: string; name: string }
 
-// CloudBase stays out of the staging preview/trial path. Production remains fail-closed.
+// CloudBase stays out of the current public HTTPS runtime paths.
 export const miniProgramCloudFunctions: Partial<Record<MiniProgramRuntime, CloudHttpTarget>> = {};
+const productionApiOrigin = "https://api.cisme.cn";
 
 /**
  * These URLs are public release metadata, not credentials.
  *
- * - devtools: real WeChat identity and the isolated experience API.
+ * - devtools: real WeChat identity and the isolated staging API.
  * - preview: QR codes opened on a physical device (envVersion=develop).
- * - trial: WeChat experience version.
- * - release: audited production version.
+ * - trial and release: the same production API and business records.
  *
  * Cloud targets take precedence when configured. Otherwise device runtimes
  * require an HTTPS API origin registered in the Mini Program console.
@@ -19,8 +19,8 @@ export const miniProgramCloudFunctions: Partial<Record<MiniProgramRuntime, Cloud
 export const miniProgramApiOrigins: Record<MiniProgramRuntime, string> = {
   devtools: "https://staging-api.cisme.cn",
   preview: "https://staging-api.cisme.cn",
-  trial: "https://staging-api.cisme.cn",
-  release: "https://api.cisme.cn"
+  trial: productionApiOrigin,
+  release: productionApiOrigin
 };
 
 export type RemoteDebugQuery = Record<string, string | undefined>;

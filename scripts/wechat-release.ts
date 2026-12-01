@@ -58,14 +58,17 @@ function run(executable: string, args: string[]): Promise<void> {
 
 const projectConfig = JSON.parse(await readFile(projectConfigPath, "utf8")) as { appid?: string };
 const appConfig = JSON.parse(await readFile(appConfigPath, "utf8")) as { __usePrivacyCheck__?: boolean };
-const apiOrigin = miniProgramApiOrigins[target === "local" ? "devtools" : target];
-const editorialBundledFiles = target === "release" ? await bundledUnapprovedEditorialFiles(projectPath) : [];
+const formalTarget = target === "trial" || target === "release";
+const runtime = target === "local" ? "devtools" : formalTarget ? "release" : "preview";
+const apiOrigin = miniProgramApiOrigins[runtime];
+const cloudTarget = miniProgramCloudFunctions[runtime];
+const editorialBundledFiles = formalTarget && command === "preflight" ? await bundledUnapprovedEditorialFiles(projectPath) : [];
 const releaseInput = {
   target,
   projectAppId: projectConfig.appid ?? "",
   ...(process.env.WECHAT_APP_ID ? { expectedAppId: process.env.WECHAT_APP_ID } : {}),
   apiOrigin,
-  ...(miniProgramCloudFunctions[target === "local" ? "devtools" : target] ? { cloudTarget: miniProgramCloudFunctions[target === "local" ? "devtools" : target]! } : {}),
+  ...(cloudTarget ? { cloudTarget } : {}),
   cloudTransportVerified: flag("WECHAT_CLOUD_HTTP_TRANSPORT_VERIFIED"),
   privacyCheckEnabled: appConfig.__usePrivacyCheck__ === true,
   devtoolsCliAvailable: await exists(devtoolsCli),
@@ -100,11 +103,6 @@ if (target === "preview") {
   const designQa = await evaluateDesignQaEvidence(root);
   errors.push(...designQa.structuralErrors,...uploadMainErrors());
 } else if (target === "trial") {
-  errors.push(...validateInternalTestPackageSafety({
-    testTargetIsolated: flag("WECHAT_TEST_TARGET_ISOLATED_VERIFIED"),
-    capabilitiesApproved: flag("WECHAT_TEST_CAPABILITIES_APPROVED"),
-    testMembersConfigured: flag("WECHAT_EXPERIENCE_MEMBERS_CONFIGURED")
-  }));
   const designQa = await evaluateDesignQaEvidence(root);
   errors.push(...designQa.structuralErrors);
 } else if (target === "release") {
@@ -115,10 +113,10 @@ if (target === "preview") {
 
 // The configured public endpoint must actually answer before producing another
 // ordinary QR. This does not replace console, device or environment-identity proof.
-const publicLegalProbe = command !== "upload" && target !== "local" && !miniProgramCloudFunctions[target]
+const publicLegalProbe = command !== "upload" && target !== "local" && !cloudTarget
   ? await probeLegalEndpoint(apiOrigin) : null;
 if (publicLegalProbe && !publicLegalProbe.ok) errors.push(`PUBLIC_LEGAL_BOOTSTRAP_FAILED:${publicLegalProbe.code}`);
-const productionRuntimeProbe = target === "release" ? await probeProductionRuntime() : null;
+const productionRuntimeProbe = command === "preflight" && formalTarget ? await probeProductionRuntime() : null;
 if (productionRuntimeProbe) errors.push(...productionRuntimeProbe.errors);
 
 if (errors.length) {

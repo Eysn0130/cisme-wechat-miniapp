@@ -12,8 +12,10 @@ import { dismissNativeKeyboardOnTap, observeNativeKeyboard } from "./services/na
 
 function runtimeApiConfig(query: RemoteDebugQuery): { origin: string; remoteDebugMode: boolean; cloudFunction?: import("./release-config").CloudHttpTarget } {
   const { miniProgram } = wx.getAccountInfoSync();
-  if (miniProgram.envVersion === "trial") return { origin: miniProgramApiOrigins.trial, remoteDebugMode: false, ...(miniProgramCloudFunctions.trial ? { cloudFunction: miniProgramCloudFunctions.trial } : {}) };
-  if (miniProgram.envVersion === "release") return { origin: miniProgramApiOrigins.release, remoteDebugMode: false, ...(miniProgramCloudFunctions.release ? { cloudFunction: miniProgramCloudFunctions.release } : {}) };
+  if (miniProgram.envVersion === "trial" || miniProgram.envVersion === "release") {
+    const cloudFunction = miniProgramCloudFunctions.release;
+    return { origin: miniProgramApiOrigins.release, remoteDebugMode: false, ...(cloudFunction ? { cloudFunction } : {}) };
+  }
   const platform = wx.getDeviceInfo().platform;
   const remoteOrigin = remoteDebugApiOrigin(miniProgram.envVersion, platform, query);
   if (remoteOrigin) return { origin: remoteOrigin, remoteDebugMode: true };
