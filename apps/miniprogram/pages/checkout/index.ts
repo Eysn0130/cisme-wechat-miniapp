@@ -1,7 +1,7 @@
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {flushOfficerVisits} from '../../services/officer-attribution';
 import {validateRuntime} from "../../services/commerce-runtime";
-import {nativeCatalogImage} from "../../services/catalog";
+import {catalogSkuLabel,nativeCatalogImage} from "../../services/catalog";
 import { requireMemberAccess, resumeAuthentication, retainMemberSnapshot } from "../../services/api";
 import { catalogDetail, centsToYuan, type CatalogProduct, type CatalogSku } from "../../services/commerce";
 import {
@@ -12,7 +12,7 @@ import {
   requestStillOwned,
   type QuoteClock
 } from "../../services/checkout-state";
-import { clientOperationKey, createCheckoutQuote, isolatedCreditSummary, memberAddresses, orderRuntimeStatus, orderSkuLabel, type CheckoutAddress, type CheckoutQuote } from "../../services/orders";
+import { clientOperationKey, createCheckoutQuote, isolatedCreditSummary, memberAddresses, orderRuntimeStatus, type CheckoutAddress, type CheckoutQuote } from "../../services/orders";
 import { pendingCheckoutQuote, submitCheckoutOrder, checkoutQuoteRejected } from '../../services/commerce-command-recovery';
 import { currentChromeStyle } from "../../services/layout";
 import {eligibleCoupons,rewardExpiry,type EligibleCoupon} from '../../services/rewards';
@@ -164,7 +164,7 @@ Page({
       const productRead = catalogDetail(this.data.productCode).catch(() => { throw { code: "CATALOG_READ_UNAVAILABLE" }; });
       const [rawProduct, addressBook, runtimeResponse] = await Promise.all([productRead, memberAddresses(), orderRuntimeStatus()]);
       const product={...rawProduct,image:nativeCatalogImage(rawProduct.image),
-        variants:rawProduct.variants.map(sku=>({...sku,label:orderSkuLabel({productName:rawProduct.name,skuLabel:sku.label})||sku.label}))};
+        variants:rawProduct.variants.map(sku=>({...sku,label:catalogSkuLabel(rawProduct.name,sku.label)||sku.label}))};
       const runtime=validateRuntime(runtimeResponse);
       const credit=runtime.isolatedCreditCheckoutAvailable?await isolatedCreditSummary().catch(()=>null):null;
       if (!requestStillOwned(this.ownership(), epoch, ownerToken) || attempt !== this.loadAttempt) return;
