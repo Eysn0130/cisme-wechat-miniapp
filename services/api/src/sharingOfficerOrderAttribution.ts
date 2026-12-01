@@ -45,7 +45,7 @@ export async function hasSharingOrderAttributionGap(pool:pg.Pool){
     LEFT JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=p.id
     LEFT JOIN commission_ledger_entry e ON e.order_id=o.id AND e.kind='accrual'
     WHERE a.action='commerce.order.create' AND a.after_state->>'sharingAttribution'='tracked'
-      AND a.created_at>=clock_timestamp()-interval '7 days'
+      AND a.created_at>=statement_timestamp()-interval '7 days'
       AND (s.program IS DISTINCT FROM 'sharing_officer' OR (o.status='paid' AND (
         v.payment_inbox_id IS NULL OR ((s.cash_merchandise_cents-v.discount_cents)*s.basis_points+5000)/10000>0
           AND (e.referrer_member_id IS DISTINCT FROM s.referrer_member_id OR

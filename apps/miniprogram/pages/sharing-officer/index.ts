@@ -7,16 +7,12 @@ import {currentChromeStyle,shouldReduceMotion} from '../../services/layout';
 import {cancelPageReads} from '../../services/page-requests';
 import {commerceContextRevision} from '../../services/commerce-command-store';
 import {catalogList} from '../../services/commerce';
-import {catalogSkuLabel,nativeCatalogImage} from '../../services/catalog';
+import {catalogShareCover,catalogSkuLabel,nativeCatalogImage} from '../../services/catalog';
 import {campaignEssenceCode} from '../../services/home-campaign';
 import {sectionTabValue} from '../../services/section-tabs';
 import {beginQualificationPurchase,consumeQualificationReturn,discardQualificationPurchase,qualificationPurchaseQuery} from '../../services/sharing-qualification-purchase';
 import {officerRead,officerCommand,officerPending,resolveOfficerPending,officerMoney,officerDate,officerError,officerLabels,officerHistoryRow,type OfficerPending} from '../../services/sharing-officer';
 const tabs=[{id:'overview',label:'推广'},{id:'orders',label:'推广订单'},{id:'settlements',label:'结算'}];
-const promotionPhotoFocus:Readonly<Record<string,string|undefined>>={
- '/assets/commerce/product2-hero-v2.jpg':'essence',
- '/assets/commerce/product1-hero-v2.jpg':'shampoo',
-};
 type AgreementIdentity={version:string;digest:string;effectiveOn:string};
 type AgreementDocument=Omit<AgreementIdentity,'effectiveOn'>&{
  effectiveOn:string|null;title:string;brand:string;subtitle:string;tagline:string[];draftNotice:string;parties:string[];
@@ -29,12 +25,13 @@ const agreementReset={agreementOpen:false,agreementClosing:false,agreementSecond
 function sameAgreement(agreement:AgreementDocument|null,confirmation:AgreementIdentity|null) {
  return !!agreement?.effectiveOn&&!!confirmation&&agreement.version===confirmation.version&&agreement.digest===confirmation.digest&&agreement.effectiveOn===confirmation.effectiveOn;
 }
-function orderRow(r:any){
+function orderRow(r:any,holdAll:boolean){
+ const available=r.availableCents??0,heldForRecovery=holdAll?available:0;
  let label = '待计酬';
  if(r.orderStatus==='pending_payment')label='待付款';
  else if(['cancelled','expired','closed'].includes(r.orderStatus))label='已关闭';
  else if(r.disputed)label='售后处理中';
- else if(r.outstandingRecoveryCents)label='待核对冲回';
+ else if(r.outstandingRecoveryCents||heldForRecovery)label='待核对冲回';
  else if(r.refundedMerchandiseCents>0 && r.refundedMerchandiseCents>=r.cashMerchandiseCents)label='已退款';
  else if(r.paymentHeldCents)label='结算中';
  else if(r.settledCents)label='已结算';
@@ -43,10 +40,12 @@ function orderRow(r:any){
  else if(r.fulfillmentState==='shipped')label='待收货';
  else if(!r.pendingCents)label=r.paidAt?'无可结算佣金':'未计佣';
  return {...r,date:officerDate(r.paidAt??r.createdAt),cash:officerMoney(r.cashMerchandiseCents),
-  refund:officerMoney(r.refundedMerchandiseCents),pending:officerMoney(r.pendingCents),available:officerMoney(r.availableCents),
+  refund:officerMoney(r.refundedMerchandiseCents),
+  pending:officerMoney((r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0)+heldForRecovery),
+  available:officerMoney(available-heldForRecovery),
   settled:officerMoney(r.settledCents),recovery:officerMoney(r.outstandingRecoveryCents),
   rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label,
-  image:nativeCatalogImage(r.productImage),variant:catalogSkuLabel(r.productName,r.skuLabel)};
+  image:catalogShareCover(nativeCatalogImage(r.productImage),'/pages/sharing-officer/assets'),variant:catalogSkuLabel(r.productName,r.skuLabel)};
 }
 function settlementRow(r:any){return {...r,date:officerDate(r.paidAt||r.createdAt),gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),label:officerLabels[r.state]||r.state};}
 const giftClear={giftActivities:[] as OfficerRewardOffers['activities'],giftActivityId:'',giftActivityTitle:'',giftActivityIndex:0,giftBundles:[] as any[],giftShare:null as any,giftShareBusy:false,giftError:'',giftAvailable:false,detailBusy:false};
@@ -161,7 +160,8 @@ Page({
    if(!this.data.referrerOnly&&this.data.tab!=='overview'){
     const page=await officerRead(this,`/v1/me/sharing-officer/${this.data.tab}?limit=20${this.data.tab==='orders'&&this.data.orderLineId?'&lineId='+this.data.orderLineId:''}${more&&this.data.nextCursor?'&cursor='+encodeURIComponent(this.data.nextCursor):''}`);
     if(!this.current(epoch))return;
-    const rows=page.items.map(this.data.tab==='orders'?orderRow:settlementRow);
+    const holdsForRecovery=wallet.metrics.outstandingRecoveryCents>0;
+    const rows=this.data.tab==='orders'?page.items.map((row:any)=>orderRow(row,holdsForRecovery)):page.items.map(settlementRow);
     this.setData({items:more?[...this.data.items,...rows]:rows,nextCursor:page.nextCursor,hasMore:page.hasMore});
    }
   }catch(error){
@@ -198,8 +198,8 @@ Page({
  async giftDetails(e:WechatMiniprogram.TouchEvent){const code=String(e.currentTarget.dataset.code);if(!['moisture','dandruff'].includes(code)||!this.current()||this.data.detailBusy)return;const epoch=this.epoch;this.setData({detailBusy:true});try{const images=await prepareRewardDetailImages('sharing-officer');if(this.current(epoch))wx.previewImage({current:images[code as 'moisture'|'dandruff'],urls:[images.moisture,images.dandruff]});}catch{if(this.current(epoch))wx.showToast({title:'图片暂不可用，请重试',icon:'none'});}finally{if(this.current(epoch))this.setData({detailBusy:false});}},
  async loadProducts(more=false,epoch?:number){const page=await catalogList(more&&this.data.productCursor?this.data.productCursor:undefined,this);if(!this.current(epoch))return;
   const products=page.items.map((product:any)=>{
-   const displayImage=nativeCatalogImage(product.imagePath||product.image||'');
-   return {...product,displayImage,photoFocus:promotionPhotoFocus[displayImage]??'',price:product.price!==null?officerMoney(product.price):''};
+   const displayImage=catalogShareCover(nativeCatalogImage(product.imagePath||product.image),'/pages/sharing-officer/assets');
+   return {...product,displayImage,price:product.price!==null?officerMoney(product.price):''};
   });
   this.setData({products:[...(more?this.data.products:[]),...products],productCursor:page.nextCursor,moreProducts:Boolean(page.nextCursor)});},
  qualifyPurchase(){
@@ -317,14 +317,27 @@ Page({
  async previewReferrer(){if(this.data.busy)return;const epoch=this.epoch;this.setData({busy:true,error:'',preview:null});try{const p=await officerRead(this,'/v1/me/sharing-officer/referrer-preview?code='+encodeURIComponent(this.data.code.trim().toUpperCase()));if(this.current(epoch))this.setData({preview:p});}catch(e){if(this.current(epoch))this.setData({error:officerError(e)});}finally{if(this.current(epoch))this.setData({busy:false});}},
  async promote(e:WechatMiniprogram.TouchEvent){if(!this.data.wallet?.canShare||this.data.busy||this.data.pending)return;const product=this.data.products.find(p=>p.code===e.currentTarget.dataset.code);if(!product)return;
   const epoch=this.epoch;this.setData({busy:true,error:'',share:null,assets:null,sheet:'share',selected:product});
-  try{const share=await officerCommand(this.data.memberId,'share',{productCode:product.code});if(!this.current(epoch))return;this.setData({share});wx.showShareMenu({menus:['shareAppMessage']});
+  try{const share=await officerCommand(this.data.memberId,'share',{productCode:product.code});if(!this.current(epoch))return;
+   const imageUrl=/\.(?:jpe?g|png)$/i.test(product.displayImage)?product.displayImage:'/assets/cisme/onboarding-pearl-seal-v1.png';
+   this.setData({share:{...share,title:product.name,productCode:product.code,imageUrl}});
+   wx.showShareMenu({menus:['shareAppMessage']});
    const assets=await request<any>({path:'/v1/me/sharing-officer/share-assets',method:'POST',data:{shareId:share.shareId}});if(!this.current(epoch))return;
    this.cleanupQr();this.qrPath=`${wx.env.USER_DATA_PATH}/sharing-${share.shareId}.png`;wx.getFileSystemManager().writeFileSync(this.qrPath,assets.qrPngBase64,'base64');this.setData({assets:{...assets,qrPath:this.qrPath}});
   }catch(e){if(this.current(epoch))this.setData({error:officerError(e),pending:officerPending(this.data.memberId)});}finally{if(this.current(epoch))this.setData({busy:false});}},
- copyLink(){const url=this.data.assets?.urlLink;if(url)wx.setClipboardData({data:url});},
+ openTimeline(){
+  const productCode=this.data.share?.productCode;
+  if(!this.current()||!this.data.wallet?.canShare||!productCode||this.data.busy)return;
+  wx.navigateTo({url:`/pages/product/index?id=${encodeURIComponent(productCode)}&shareTimeline=1`,
+   fail:()=>wx.showToast({title:'商品页暂时无法打开，请重试',icon:'none'})});
+ },
  previewCode(){if(this.qrPath)wx.previewImage({current:this.qrPath,urls:[this.qrPath]});},
  cleanupQr(){if(this.qrPath){try{wx.getFileSystemManager().unlinkSync(this.qrPath);}catch{}this.qrPath='';}},
- onShareAppMessage(){if(this.data.giftMode){const share=this.current()&&this.data.wallet?.canShare&&this.data.giftShare?.activityId===this.data.giftActivityId?this.data.giftShare:null;return {title:'送你一份旅行洗护礼遇',path:share?.path??'/pages/home/index',imageUrl:'/assets/cisme/travel-reward-share-v2.jpg'};}return {title:this.data.selected?.name||'CISME',path:this.current()&&this.data.wallet?.canShare?this.data.share?.path||'/pages/shop/index':'/pages/shop/index'};},
+ onShareAppMessage(){
+  if(this.data.giftMode){const share=this.current()&&this.data.wallet?.canShare&&this.data.giftShare?.activityId===this.data.giftActivityId?this.data.giftShare:null;return {title:'送你一份旅行洗护礼遇',path:share?.path??'/pages/home/index',imageUrl:'/assets/cisme/travel-reward-share-v2.jpg'};}
+  const share=this.current()&&this.data.wallet?.canShare?this.data.share:null;
+  return share?.path?{title:share.title,path:share.path,imageUrl:share.imageUrl}
+    :{title:'CISME',path:'/pages/shop/index',imageUrl:'/assets/cisme/onboarding-pearl-seal-v1.png'};
+ },
  async detail(e:WechatMiniprogram.TouchEvent){if(this.data.busy)return;const selected=this.data.items.find(v=>v.id===e.currentTarget.dataset.id);if(!selected)return;this.setData({sheet:'detail',selected,history:[],historyCursor:null,historyMore:false});if(this.data.tab==='orders')await this.readHistory();},
  async readHistory(more=false){const selected=this.data.selected;if(!selected||this.data.sheet!=='detail'||this.data.historyLoading)return;const epoch=this.epoch;this.setData({historyLoading:true});try{
   const data=await officerRead(this,`/v1/me/sharing-officer/orders/${selected.id}?limit=20${more&&this.data.historyCursor?'&cursor='+encodeURIComponent(this.data.historyCursor):''}`);

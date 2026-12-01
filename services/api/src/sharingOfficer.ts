@@ -87,14 +87,16 @@ export function officerView(r:Row|undefined){return r?{state:r.state,version:r.v
  ...(r.agreement_version?{agreementVersion:r.agreement_version}:{})}:null;}
 export function sharingOrderView(r:Row){
  const buckets=commissionBuckets({accruedCents:Number(r.accrued),reversedCents:Number(r.reversed),releasedCents:Number(r.released),paidCents:Number(r.paid),heldCents:Number(r.held)});
+ const disputed=r.disputed===true;
  return {id:r.order_id,orderNumber:r.order_number,createdAt:r.created_at,paidAt:r.paid_at,orderStatus:r.order_status,
   officerCode:r.officer_code,productName:r.product_name,skuLabel:r.sku_label,productImage:r.product_image,quantity:r.quantity,
   fulfillmentState:r.receipt_confirmed_at?'received':r.shipped_at?'shipped':'unshipped',
   basisPoints:r.basis_points,policyVersion:r.policy_version,
   ...(r.agreement_version?{agreementVersion:r.agreement_version}:{}),
   cashMerchandiseCents:Number(r.cash_merchandise_cents),refundedMerchandiseCents:Number(r.refunded),
-  ...buckets,recoveredCents:Number(r.recovered),outstandingRecoveryCents:Math.max(0,buckets.recoveryCents-Number(r.recovered)),
-  disputed:r.disputed===true,receiptAt:r.receipt_confirmed_at,eligibleAt:r.receipt_confirmed_at?new Date(new Date(r.receipt_confirmed_at).getTime()+r.release_days*86400_000).toISOString():null};
+  ...buckets,pendingCents:buckets.pendingCents+(disputed?buckets.availableCents:0),
+  availableCents:disputed?0:buckets.availableCents,recoveredCents:Number(r.recovered),outstandingRecoveryCents:Math.max(0,buckets.recoveryCents-Number(r.recovered)),
+  disputed,receiptAt:r.receipt_confirmed_at,eligibleAt:r.receipt_confirmed_at?new Date(new Date(r.receipt_confirmed_at).getTime()+r.release_days*86400_000).toISOString():null};
 }
 export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_at,o.paid_at,o.status AS order_status,
  so.referral_code AS officer_code,s.basis_points,s.cash_merchandise_cents-COALESCE(amounts.discount_cents,0) AS cash_merchandise_cents,
@@ -159,10 +161,19 @@ export class SharingOfficerService {
     LEFT JOIN sharing_v2_application a ON a.member_id=o.member_id AND a.application_version=o.v2_application_version
     WHERE o.member_id=$1`,[actor])).rows[0];
    const payee=(await client.query('SELECT version,updated_at FROM sharing_payee WHERE member_id=$1',[actor])).rows[0];
-   const rows=(await client.query(`${sharingOrderProjection} WHERE s.referrer_member_id=$1 AND s.program='sharing_officer'`,[actor])).rows.map(sharingOrderView);
-   const metrics={pendingCents:0,availableCents:0,paymentHeldCents:0,settledCents:0,outstandingRecoveryCents:0,paidMerchandiseCents:0,refundedMerchandiseCents:0,orderCount:0};
-   for(const row of rows){for(const k of ['pendingCents','availableCents','paymentHeldCents','settledCents','outstandingRecoveryCents'] as const)metrics[k]+=row[k];
-    if(row.paidAt){metrics.paidMerchandiseCents+=row.cashMerchandiseCents;metrics.refundedMerchandiseCents+=row.refundedMerchandiseCents;metrics.orderCount++;}}
+   const rows=(await client.query(`${sharingOrderProjection} WHERE s.referrer_member_id=$1 AND s.program='sharing_officer'
+     AND o.paid_at IS NOT NULL AND payment.id IS NOT NULL`,[actor])).rows.map(sharingOrderView);
+   const metrics={pendingCents:0,availableCents:0,paymentHeldCents:0,settledCents:0,outstandingRecoveryCents:0,paidMerchandiseCents:0,refundedMerchandiseCents:0,orderCount:rows.length};
+   for(const row of rows){
+    for(const k of ['availableCents','paymentHeldCents','settledCents','outstandingRecoveryCents'] as const)metrics[k]+=row[k];
+    metrics.pendingCents+=row.pendingCents+row.paymentHeldCents-row.reservedRecoveryCents;
+    metrics.paidMerchandiseCents+=row.cashMerchandiseCents;
+    metrics.refundedMerchandiseCents+=row.refundedMerchandiseCents;
+   }
+   if(metrics.outstandingRecoveryCents>0){
+    metrics.pendingCents+=metrics.availableCents;
+    metrics.availableCents=0;
+   }
    const paid=(await client.query(`SELECT COALESCE(sum(tax_cents),0)::text AS tax,COALESCE(sum(net_cents),0)::text AS net
     FROM sharing_settlement_line WHERE member_id=$1 AND state='paid'`,[actor])).rows[0];
    const relation=await this.relationWithClient(client,actor);
