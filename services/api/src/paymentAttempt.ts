@@ -3,26 +3,25 @@ import { DomainError } from "@cisme/domain";
 import { transaction, type DbClient } from "./db.js";
 import { CommerceOrderService } from "./commerceOrders.js";
 import { VerifiedPaymentInbox } from "./verifiedPaymentInbox.js";
-import { WechatPayV3Client, assertPaymentQueryBinding } from "./wechatPayV3.js";
+import { WechatPayV3Client } from "./wechatPayV3.js";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type Attempt={id:string;order_id:string;out_trade_no:string;member_id:string;payer_openid:string;
   app_id:string;merchant_id:string;amount_cents:string;currency:string;expires_at:Date;
   state:"prepared"|"prepay_ready"|"unknown"|"closed"|"paid";prepay_id:string|null;
   request_lease_until:Date|null;request_lease_token:string|null;first_dispatch_started_at:Date|null};
-type OrderAttempt=Attempt & {order_status:string;order_version:number;product_name:string|null};
+type OrderAttempt=Attempt & {order_status:string;order_version:number;product_name:string|null;verified_payment:boolean};
 
-function queryBoundPayment(channel:WechatPayV3Client,row:Attempt){
+function queryBoundPayment(channel:WechatPayV3Client,row:Attempt,inbox:Pick<VerifiedPaymentInbox,"queryOriginal">){
   const binding={appId:row.app_id,merchantId:row.merchant_id,outTradeNo:row.out_trade_no,
     totalCents:Number(row.amount_cents),currency:'CNY' as const,payerOpenid:row.payer_openid};
-  return channel.queryByMerchantOrderNumber(row.out_trade_no)
-    .then(channelOrder=>assertPaymentQueryBinding(channelOrder,binding));
+  return inbox.queryOriginal(channel,binding);
 }
 
 /** The channel must confirm the original number is closed before expiry can
  * release its inventory. Lost or inconsistent responses leave the order held. */
 export async function reconcileExpiredPaymentAttempts(pool:pg.Pool,channel:WechatPayV3Client,
-  inbox:Pick<VerifiedPaymentInbox,'receiveQueried'>,binding:{appId:string;merchantId:string},limit=4){
+  inbox:Pick<VerifiedPaymentInbox,'queryOriginal'>,binding:{appId:string;merchantId:string},limit=4){
   for(let index=0;index<limit;index++){
     const row=await transaction(pool,async client=>{
       const candidate=(await client.query<{id:string}>(`
@@ -44,14 +43,13 @@ export async function reconcileExpiredPaymentAttempts(pool:pg.Pool,channel:Wecha
     },'READ COMMITTED',1);
     if(!row)break;
     try{
-      let observed=await queryBoundPayment(channel,row);
-      if(observed.trade_state==='NOTPAY'){
+      let observed=await queryBoundPayment(channel,row,inbox);
+      if(observed.tradeState==='NOTPAY'){
         // A lost close response may still have closed the order or raced a payment.
         await channel.closeByMerchantOrderNumber(row.out_trade_no).catch(()=>{});
-        observed=await queryBoundPayment(channel,row);
+        observed=await queryBoundPayment(channel,row,inbox);
       }
-      if(observed.trade_state==='SUCCESS')await inbox.receiveQueried(channel,row.out_trade_no);
-      if(observed.trade_state==='CLOSED')await transaction(pool,async client=>{
+      if(observed.tradeState==='CLOSED')await transaction(pool,async client=>{
         const order=await client.query(`SELECT 1 FROM commerce_order WHERE id=$1 AND status='pending_payment' FOR UPDATE`,[row.order_id]);
         if(!order.rowCount)return;
         const closed=await client.query(`UPDATE commerce_payment_attempt p SET state='closed',request_lease_until=NULL,updated_at=clock_timestamp()
@@ -83,7 +81,8 @@ export class PaymentAttemptService{
   private async attempt(orderId:string,memberId:string):Promise<OrderAttempt>{
     if(!UUID.test(orderId))throw new DomainError("ORDER_ID_INVALID","订单编号无效",422);
     const row=(await this.pool.query<OrderAttempt>(`SELECT a.*,o.status AS order_status,o.version AS order_version,
-      l.product_name FROM commerce_payment_attempt a JOIN commerce_order o ON o.id=a.order_id
+      l.product_name,EXISTS(SELECT 1 FROM commission_payment_inbox f WHERE f.order_id=o.id) AS verified_payment
+      FROM commerce_payment_attempt a JOIN commerce_order o ON o.id=a.order_id
       LEFT JOIN LATERAL (SELECT product_name FROM commerce_order_line WHERE order_id=o.id ORDER BY line_number LIMIT 1) l ON true
       WHERE a.order_id=$1 AND a.member_id=$2 AND o.transaction_source_kind='verified_commerce'`,
       [orderId,memberId])).rows[0];
@@ -99,7 +98,7 @@ export class PaymentAttemptService{
   }
 
   private async queryAttempt(row:Attempt){
-    return queryBoundPayment(this.channel,row);
+    return queryBoundPayment(this.channel,row,this.inbox);
   }
 
   private async audit(client:DbClient|pg.Pool,actor:string,action:string,orderId:string,
@@ -115,6 +114,7 @@ export class PaymentAttemptService{
       throw new DomainError("PAYMENT_ATTEMPT_CONFIG_MISMATCH","支付意图配置不一致",409);
     if(current.order_status!=="pending_payment"||current.state==="paid"||current.state==="closed")
       throw new DomainError("PAYMENT_ORDER_NOT_PENDING","订单已不在待支付状态",409);
+    if(current.verified_payment)return {orderId,state:"verified_pending" as const,simulation:this.options.simulation??true};
     if(current.expires_at<=new Date())throw new DomainError("PAYMENT_ORDER_EXPIRED","订单支付时间已结束",409);
     if(current.state==="prepay_ready")return this.ready(current);
     const claim=await transaction(this.pool,async client=>{
@@ -142,22 +142,23 @@ export class PaymentAttemptService{
           if(!(error instanceof DomainError&&error.code==="WECHAT_PAY_ORDER_NOT_FOUND"))throw error;
         }
         if(queried){
-          if(queried.trade_state==="SUCCESS"){
-            const persisted=await this.inbox.receiveQueried(this.channel,current.out_trade_no);
+          if(queried.receipt){
             await this.audit(this.pool,principalId,"commerce.payment_intent.query_verified",orderId,
-              {state:"unknown"},{state:"verified_pending",inboxId:persisted.inboxId},traceId);
+              {state:"unknown"},{state:"verified_pending",inboxId:queried.receipt.inboxId},traceId);
             return {orderId,state:"verified_pending" as const,simulation:this.options.simulation??true};
           }
-          if(queried.trade_state==="CLOSED"){
+          if(queried.tradeState==="CLOSED"){
             await transaction(this.pool,async client=>{
-              const closed=await client.query(`UPDATE commerce_payment_attempt SET state='closed',request_lease_until=NULL,
-                updated_at=clock_timestamp() WHERE id=$1 AND state='unknown'`,[current.id]);
+              const closed=await client.query(`UPDATE commerce_payment_attempt p SET state='closed',request_lease_until=NULL,
+                updated_at=clock_timestamp() WHERE id=$1 AND state='unknown' AND request_lease_token=$2
+                AND NOT EXISTS(SELECT 1 FROM commission_payment_inbox f WHERE f.order_id=p.order_id)`,
+                [current.id,claimed.request_lease_token]);
               if(closed.rowCount)await this.audit(client,principalId,"commerce.payment_intent.channel_closed",orderId,
                 {state:"unknown"},{state:"closed"},traceId);
             });
             throw new DomainError("PAYMENT_CHANNEL_CLOSED","渠道订单已关闭",409);
           }
-          if(queried.trade_state!=="NOTPAY")
+          if(queried.tradeState!=="NOTPAY")
             throw new DomainError("PAYMENT_CHANNEL_UNRESOLVED","渠道支付状态待确认，请稍后重查",409);
         }
         if(claimed.first_dispatch_started_at)
@@ -173,6 +174,8 @@ export class PaymentAttemptService{
         const order=await client.query(`SELECT 1 FROM commerce_order WHERE id=$1 AND member_id=$2
           AND status='pending_payment' FOR UPDATE`,[orderId,memberId]);
         if(!order.rowCount)throw new DomainError('PAYMENT_ORDER_NOT_PENDING','订单已不在待支付状态',409);
+        if((await client.query("SELECT 1 FROM commission_payment_inbox WHERE order_id=$1 LIMIT 1",[orderId])).rowCount)
+          throw new DomainError("PAYMENT_ALREADY_SUCCEEDED","微信已确认付款，订单正在核对",409);
         return client.query(`UPDATE commerce_payment_attempt SET
           first_dispatch_started_at=clock_timestamp() WHERE id=$1 AND state='unknown'
           AND request_lease_token=$2 AND first_dispatch_started_at IS NULL AND expires_at>clock_timestamp() RETURNING id`,
@@ -208,15 +211,15 @@ export class PaymentAttemptService{
     if(!memberId||!principalId)throw new DomainError("AUTH_REQUIRED","请先登录后继续",401);
     const current=await this.attempt(orderId,memberId);
     if(current.order_status==="paid")return {orderId,state:"paid" as const,simulation:this.options.simulation??true};
+    if(current.verified_payment)return {orderId,state:"verified_pending" as const,simulation:this.options.simulation??true};
     if(current.order_status!=="pending_payment")return {orderId,state:current.order_status,simulation:this.options.simulation??true};
     const queried=await this.queryAttempt(current);
-    if(queried.trade_state==="SUCCESS"){
-      const persisted=await this.inbox.receiveQueried(this.channel,current.out_trade_no);
+    if(queried.receipt){
       await this.audit(this.pool,principalId,"commerce.payment_intent.refresh_verified",orderId,
-        {state:current.state},{state:"verified_pending",inboxId:persisted.inboxId},traceId);
-      return {orderId,state:"verified_pending" as const,inboxId:persisted.inboxId,simulation:this.options.simulation??true};
+        {state:current.state},{state:"verified_pending",inboxId:queried.receipt.inboxId},traceId);
+      return {orderId,state:"verified_pending" as const,inboxId:queried.receipt.inboxId,simulation:this.options.simulation??true};
     }
-    return {orderId,state:String(queried.trade_state??"unknown").toLowerCase(),simulation:this.options.simulation??true};
+    return {orderId,state:queried.tradeState.toLowerCase(),simulation:this.options.simulation??true};
   }
 
   async cancel(memberId:string|undefined,principalId:string|undefined,orderId:string,
@@ -225,20 +228,23 @@ export class PaymentAttemptService{
     const current=await this.attempt(orderId,memberId);
     if(current.order_status!=="pending_payment")
       throw new DomainError("ORDER_NOT_CANCELLABLE","当前订单状态不可取消",409);
+    if(current.verified_payment)
+      throw new DomainError("PAYMENT_ALREADY_SUCCEEDED","微信已确认付款，订单正在核对",409);
     let state:string;
-    try{state=String((await this.queryAttempt(current)).trade_state);}
+    try{state=(await this.queryAttempt(current)).tradeState;}
     catch(error){
       if(error instanceof DomainError&&error.code==="WECHAT_PAY_ORDER_NOT_FOUND"&&current.state==="prepared")
         state="ORDER_NOT_EXIST";
       else throw error;
     }
-    if(state==="SUCCESS"){
-      await this.inbox.receiveQueried(this.channel,current.out_trade_no);
-      throw new DomainError("PAYMENT_ALREADY_SUCCEEDED","渠道已确认支付，订单待更新",409);
-    }
     if(state==="NOTPAY"){
-      await this.channel.closeByMerchantOrderNumber(current.out_trade_no);
-      state=String((await this.queryAttempt(current)).trade_state);
+      // A lost close response or a concurrent successful payment still
+      // requires a signed read of the original order before any local change.
+      await this.channel.closeByMerchantOrderNumber(current.out_trade_no).catch(()=>{});
+      state=(await this.queryAttempt(current)).tradeState;
+    }
+    if(state==="SUCCESS"){
+      throw new DomainError("PAYMENT_ALREADY_SUCCEEDED","微信已确认付款，订单正在核对",409);
     }
     if(state!=="CLOSED"&&state!=="ORDER_NOT_EXIST")
       throw new DomainError("PAYMENT_CHANNEL_UNRESOLVED","渠道支付状态待确认，不释放库存",409);

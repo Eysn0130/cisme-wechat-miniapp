@@ -47,6 +47,17 @@ it("accepts only a signed, decrypted and order-bound JSAPI success fact",()=>{
   const unknown=notification();unknown.headers["Wechatpay-Serial"]="unknown";expect(()=>verifyPaymentNotification(unknown)).toThrow();
 });
 
+it("requires a complete signed coupon total and accepts the optional query payer currency",()=>{
+  const amount={total:50_000,payer_total:49_990,currency:"CNY"};
+  const coupon={coupon_id:"wechat-discount-fixture",amount:10,scope:"GLOBAL"};
+  const paid=(rows:unknown,value=amount)=>assertPaymentBinding({...transaction,amount:value,promotion_detail:rows},binding);
+  expect(paid([coupon])).toMatchObject({payerTotalCents:49_990,verifiedDiscountCents:10});
+  expect(paid([{...coupon,amount:5},{...coupon,amount:5}]).verifiedDiscountCents).toBeNull();
+  expect(paid([{...coupon,amount:9}]).verifiedDiscountCents).toBeNull();
+  expect(paid([{...coupon,currency:"USD"}]).verifiedDiscountCents).toBeNull();
+  expect(paid([], {...amount,payer_total:50_000}).compositionStatus).toBe("full_cash");
+});
+
 it("queries an unknown result using the original merchant order number and verifies the response",async()=>{
   let seenUrl="";
   const fetcher=(async(url:string|URL|Request,init?:RequestInit)=>{

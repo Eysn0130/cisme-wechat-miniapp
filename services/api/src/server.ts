@@ -59,6 +59,7 @@ import { SupportService } from "./supportService.js";
 import { CommerceCatalogService } from "./commerceCatalog.js";
 import { CommerceOrderService } from "./commerceOrders.js";
 import { ActivityRewardService } from './activityRewards.js';
+import { parcelTracking } from './parcelTracking.js';
 import { PaymentAttemptService } from "./paymentAttempt.js";
 import { VerifiedPaymentInbox } from "./verifiedPaymentInbox.js";
 import { VerifiedRefundInbox } from "./verifiedRefundInbox.js";
@@ -211,7 +212,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     config.privacy.suppressionDirectory?accountClosure:undefined);
   const memberPointsClub=new MemberPointsClub(pool,config,authority);
   const memberPointsTasks=new MemberPointsTasks(pool,config,authority);
-  const pointsGifts=new PointsGiftService(pool,authority,deliveryAddresses,config.env);
+  const pointsGifts=new PointsGiftService(pool,authority,deliveryAddresses,config.env,parcelTracking(config));
   const activityRewards=new ActivityRewardService(pool,config,authority,deliveryAddresses);
  const officers=new SharingOfficerService(pool,authority,config),officerFinance=new SharingOfficerFinance(officers),officerAssets=new SharingOfficerAssets(officers,
   {appId:config.wechat.appId,appSecret:config.wechat.appSecret,environment:config.wechat.sharingEnvironment},config.env==="test"?dependencies.sharingFetcher:undefined);
@@ -861,6 +862,10 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   app.post('/v1/me/rewards/quotes',request=>activityRewards.quote(request.memberId,idempotencyKey(request),request.body));
   app.post('/v1/me/rewards/claims',request=>activityRewards.claim(request.memberId,idempotencyKey(request),request.body));
   app.get<{Params:{claimId:string}}>('/v1/me/rewards/claims/:claimId',request=>activityRewards.detail(request.memberId,request.params.claimId));
+  app.get<{Params:{claimId:string};Querystring:{version?:string}}>('/v1/me/rewards/claims/:claimId/tracking',(request,reply)=>{
+    reply.header('Cache-Control','private, no-store');
+    return activityRewards.tracking(request.memberId,request.params.claimId,request.query.version);
+  });
   app.post<{Params:{claimId:string;action:string}}>('/v1/me/rewards/claims/:claimId/:action',request=>{
     if(!['cancel','receive','request_return'].includes(request.params.action))throw new DomainError('REWARD_ACTION_INVALID','请选择有效操作',422);
     return activityRewards.operate(request.memberId,request.params.claimId,idempotencyKey(request),request.params.action,request.body);
@@ -1008,16 +1013,22 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     const asset=catalogPublicImageByName(request.params.name);
     return reply.header('ETag',`"${asset.sha256}"`).type('image/jpeg').send(asset.bytes);
   });
-  app.post<{Params:{orderId:string}}>("/v1/me/orders/:orderId/shipment/logistics-view",async request=>{
+  const trackingVersion=(value:unknown)=>{
+    if(value===undefined)return undefined;
+    if(typeof value!=='string'||!/^[1-9]\d{0,9}$/.test(value)||Number(value)>2_000_000_000)
+      throw new DomainError('LOGISTICS_QUERY_INPUT_INVALID','请刷新原订单后查看物流',422);
+    return Number(value);
+  };
+  app.post<{Params:{orderId:string};Querystring:{version?:string}}>("/v1/me/orders/:orderId/shipment/logistics-view",async request=>{
     if(!localFulfillment)throw new DomainError('FULFILLMENT_NOT_ENABLED','物流详情暂不可用',503);
     if(Object.keys((request.body??{}) as object).length)throw new DomainError('LOGISTICS_QUERY_INPUT_INVALID','请从原订单查看物流',422);
-    return localFulfillment.logisticsView.view(request.memberId,request.params.orderId);
+    return localFulfillment.logisticsView.view(request.memberId,request.params.orderId,trackingVersion(request.query.version));
   });
   app.get<{Params:{orderId:string}}>("/v1/me/orders/:orderId/shipment",async request=>
     shipmentRequired().detailMine(request.memberId,request.params.orderId,request.authScope==='privacy_rights'));
-  app.get<{Params:{orderId:string}}>("/v1/me/orders/:orderId/shipment/tracking",async(request,reply)=>{
+  app.get<{Params:{orderId:string};Querystring:{version?:string}}>("/v1/me/orders/:orderId/shipment/tracking",async(request,reply)=>{
     reply.header('Cache-Control','no-store, private');
-    return shipmentRequired().trackingMine(request.memberId,request.params.orderId,request.authScope==='privacy_rights');
+    return shipmentRequired().trackingMine(request.memberId,request.params.orderId,request.authScope==='privacy_rights',trackingVersion(request.query.version));
   });
   app.get("/v1/management/logistics/capabilities",async(request,reply)=>{
     reply.header('Cache-Control','no-store, private');
@@ -1030,8 +1041,10 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   });
   app.post<{Params:{orderId:string}}>("/v1/me/orders/:orderId/wechat-receipt/query",async request=>
     receiptRequired().queryMine(request.memberId,request.params.orderId));
-  app.get<{Params:{orderId:string}}>("/v1/management/commerce/orders/:orderId/shipment",async request=>
-    shipmentRequired().detailManagement(request.memberId,request.params.orderId));
+  app.get<{Params:{orderId:string};Querystring:{includeDeliveryAddress?:string}}>("/v1/management/commerce/orders/:orderId/shipment",async(request,reply)=>{
+    reply.header('Cache-Control','private, no-store');
+    return shipmentRequired().detailManagement(request.memberId,request.params.orderId,request.query.includeDeliveryAddress==='1');
+  });
   app.post<{Params:{orderId:string}}>("/v1/management/commerce/orders/:orderId/shipment",async request=>
     shipmentRequired().dispatch(request.memberId,request.params.orderId,idempotencyKey(request),(request.body??{}) as Record<string,unknown>));
   app.post<{Params:{orderId:string}}>("/v1/management/commerce/orders/:orderId/shipment/reconcile",async request=>
@@ -1260,6 +1273,10 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   app.put('/v1/me/points/birthday',request=>memberPointsClub.birthday(request.memberId,request.body,service.now(devClock(request))));
   app.get('/v1/me/points/gifts',request=>pointsGifts.offers(request.memberId,service.now(devClock(request))));
   app.get<{Querystring:{cursor?:string}}>('/v1/me/points/redemptions',request=>pointsGifts.list(request.memberId,false,request.query));
+  app.get<{Params:{id:string};Querystring:{version?:string}}>('/v1/me/points/redemptions/:id/tracking',(request,reply)=>{
+    reply.header('Cache-Control','private, no-store');
+    return pointsGifts.tracking(request.memberId,request.params.id,request.query.version);
+  });
   app.get<{Querystring:{cursor?:string;state?:string;memberId?:string;redemptionId?:string}}>('/v1/management/points/redemptions',request=>pointsGifts.list(request.memberId,true,request.query));
   app.post('/v1/me/points/redemptions',request=>pointsGifts.redeem(request.memberId,idempotencyKey(request),request.body,service.now(devClock(request))));
   app.get<{Params:{operationId:string}}>('/v1/me/points/commands/:operationId',request=>pointsGifts.commandReceipt(request.memberId,request.params.operationId));

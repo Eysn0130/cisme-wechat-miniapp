@@ -25,15 +25,16 @@ export class WechatReceiptWatch {
       JOIN commerce_shipping_sync y ON y.id=s.shipping_sync_id AND y.order_id=o.id
       WHERE o.id=$1`,[orderId])).rows[0];
     if(!order||order.status!=='paid'||order.transaction_source_kind!=='verified_commerce')return {status:'invalid'};
-    const payments=(await client.query(`SELECT p.member_id,p.app_id,p.merchant_id,p.payer_openid,p.out_trade_no,p.amount_cents,
-      i.id AS payment_inbox_id,i.provider_transaction_id,i.payer_total_cents
+    const payments=(await client.query(`SELECT p.member_id,p.app_id,p.merchant_id,p.payer_openid,p.out_trade_no,p.amount_cents,i.amount_cents AS channel_total_cents,
+      i.id AS payment_inbox_id,i.provider_transaction_id,v.payer_total_cents
       FROM commerce_payment_attempt p JOIN commission_payment_inbox i
         ON i.order_id=p.order_id AND i.app_id=p.app_id AND i.merchant_id=p.merchant_id
-      WHERE p.order_id=$1 AND p.state='paid' AND i.state='applied' AND i.composition_status='full_cash'`,[orderId])).rows;
+      JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=i.id
+      WHERE p.order_id=$1 AND p.state='paid' AND i.state='applied'`,[orderId])).rows;
     if(payments.length!==1)return {status:'invalid'};
     const paid=payments[0];
     if(paid.member_id!==order.member_id||paid.app_id!==this.appId||paid.merchant_id!==this.merchantId
-      ||paid.out_trade_no!==order.order_number||Number(paid.amount_cents)!==Number(paid.payer_total_cents))return {status:'invalid'};
+      ||paid.out_trade_no!==order.order_number||Number(paid.amount_cents)!==Number(paid.channel_total_cents))return {status:'invalid'};
     const binding:ShippingBinding={merchantId:paid.merchant_id,merchantOrderNumber:paid.out_trade_no,
       transactionId:paid.provider_transaction_id,payerOpenid:paid.payer_openid,
       payerTotalCents:Number(paid.payer_total_cents)};
@@ -54,7 +55,7 @@ export class WechatReceiptWatch {
       JOIN commission_payment_inbox i ON i.order_id=o.id AND i.app_id=p.app_id AND i.merchant_id=p.merchant_id
       WHERE y.state='synced' AND o.status='paid' AND o.transaction_source_kind='verified_commerce'
         AND p.state='paid' AND p.app_id=$1 AND p.merchant_id=$2
-        AND i.state='applied' AND i.composition_status='full_cash'
+        AND i.state='applied'
         AND NOT EXISTS(SELECT 1 FROM commerce_wechat_receipt_observation w WHERE w.order_id=o.id)
       ORDER BY y.order_id LIMIT 20 ON CONFLICT(order_id) DO NOTHING`,[this.appId,this.merchantId]);
     return result.rowCount??0;

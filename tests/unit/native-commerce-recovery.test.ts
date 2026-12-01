@@ -83,13 +83,14 @@ describe("MONEY-RECOVERY-01: existing Page reproduction",()=>{
   });
 });
 
-describe.each(["commission","order-detail"] as const)("recovery refresh ownership: %s",name=>{
+describe("commission recovery refresh ownership",()=>{
+  const name="commission";
   it.each(["foreground","resumed","hidden"])("starts one refresh without a superseded lookup after %s acknowledgement",async state=>{
     await ready(name);
     const {putCommerceCommand}=await import("../../apps/miniprogram/services/commerce-command-store");
-    const kind=name==="commission"?"settlement":"refund",key="test-000";
+    const kind="settlement",key="test-000";
     putCommerceCommand({version:1,ownerId:id,environment:JSON.stringify(["https://synthetic.invalid",null]),
-      kind,objectId:kind==="refund"?id:null,key,payload:{amountCents:100,reason:"合成原申请"},createdAt:1,dispatched:true});
+      kind,objectId:null,key,payload:{amountCents:100,reason:"合成原申请"},createdAt:1,dispatched:true});
     page.setData({recoveryRows:[{key,kind,label:"原申请已记录",recorded:true,retryable:false}]});
     const pending=deferred(),original=mocks.request.getMockImplementation()!;
     mocks.request.mockImplementation(o=>o.path.startsWith("/v1/me/commerce/command-receipts/")?pending.promise:original(o));
@@ -97,7 +98,7 @@ describe.each(["commission","order-detail"] as const)("recovery refresh ownershi
     const action=page.resolveRecovery({currentTarget:{dataset:{key}}});await flush();
     if(state!=="foreground")page.onHide();
     if(state==="resumed")page.onShow();
-    pending.resolve({version:1,memberId:id,kind,status:"recorded",record:{id,state:"requested",amountCents:100,...(kind==="refund"?{orderId:id}:{})}});
+    pending.resolve({version:1,memberId:id,kind,status:"recorded",record:{id,state:"requested",amountCents:100}});
     await action;await flush();
     expect(page.data.busy).toBe(false);
     expect(mocks.request.mock.calls.filter(([o])=>o.path===corePath(name))).toHaveLength(state==="hidden"?0:1);
@@ -105,4 +106,22 @@ describe.each(["commission","order-detail"] as const)("recovery refresh ownershi
     // foreground snapshot. No immediately-cancelled intermediate profile read.
     expect(mocks.request.mock.calls.filter(([o])=>o.path==="/v1/me/profile")).toHaveLength(state==="hidden"?1:2);
   });
+});
+
+it.each(["visible","hidden"])("reconciles an existing order receipt without replaying a command while %s",async state=>{
+  await ready("order-detail");
+  const {putCommerceCommand,readCommerceCommands}=await import("../../apps/miniprogram/services/commerce-command-store");
+  putCommerceCommand({version:1,ownerId:id,environment:JSON.stringify(["https://synthetic.invalid",null]),
+    kind:"refund",objectId:id,key:"original-refund",payload:{amountCents:100,reason:"合成原申请"},createdAt:1,dispatched:true});
+  const pending=deferred(),original=mocks.request.getMockImplementation()!;
+  mocks.request.mockImplementation(o=>o.path.startsWith("/v1/me/commerce/command-receipts/")?pending.promise:original(o));
+  mocks.request.mockClear();
+  const automatic=page.loadRecovery();await flush();
+  if(state==="hidden")page.onHide();
+  pending.resolve({version:1,memberId:id,kind:"refund",status:"recorded",record:{id,orderId:id,state:"requested",amountCents:100}});
+  await automatic;await flush();
+  expect(readCommerceCommands()).toHaveLength(state==="hidden"?1:0);
+  expect(mocks.request.mock.calls.filter(([o])=>o.path===corePath("order-detail"))).toHaveLength(state==="hidden"?0:1);
+  expect(mocks.request.mock.calls.every(([o])=>!o.method||o.method==="GET")).toBe(true);
+  expect(wx.showModal).not.toHaveBeenCalled();
 });

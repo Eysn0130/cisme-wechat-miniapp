@@ -15,7 +15,8 @@ const config = loadConfig({
   APP_ENV: "test", DATABASE_URL: TEST_DATABASE_URL, APP_SESSION_SECRET: "commerce-order-session",
   ADMIN_API_TOKEN: "legacy-admin", UPLOAD_TOKEN_SECRET: "commerce-order-upload", OBJECT_STORAGE_DRIVER: "api_gateway",
   CONTACT_ENCRYPTION_KEY: "11".repeat(32), CONTACT_HASH_KEY: "22".repeat(32), CONTACT_KEY_VERSION: "order-test-v1",
-  COMMERCE_ORDER_FLOW_ENABLED: "true", COMMERCE_QUOTE_TTL_MINUTES: "10", COMMERCE_PENDING_ORDER_TTL_MINUTES: "30"
+  COMMERCE_ORDER_FLOW_ENABLED: "true", COMMERCE_QUOTE_TTL_MINUTES: "10", COMMERCE_PENDING_ORDER_TTL_MINUTES: "30",
+  COMMERCE_FULFILLMENT_ENABLED: "true", COMMERCE_FULFILLMENT_MERCHANT_ID: "1900000001", WECHAT_APP_ID: "wx4eac2d4fb11d299b"
 });
 let app: FastifyInstance;
 let operator: any;
@@ -169,6 +170,28 @@ describe("R4-B isolated pending-payment order flow", () => {
     expect(management.statusCode).toBe(200);
     expect(management.json().address).toEqual({ recipientNameMasked: "合**", phoneMasked: "****1001", province: "上海市", city: "上海市", district: "浦东新区" });
     expect(JSON.stringify(management.json())).not.toContain("合成测试路");
+    const list = await app.inject({url:"/v1/management/commerce/orders",headers:auth(operator.sessionToken)});
+    expect(list.json().items.find((entry:{id:string})=>entry.id===created.json().id))
+      .toMatchObject({buyerName:"order-buyer-a",buyerNumber:expect.any(String),address:null});
+    expect(list.body).not.toContain("13800001001");
+    const warehouse=await identity("order-warehouse");
+    await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+      VALUES($1,'commerce.fulfillment.manage','fixture','Synthetic address read','test','integration_fixture')`,[warehouse.memberId]);
+    const shipmentPath=`/v1/management/commerce/orders/${created.json().id}/shipment`;
+    const snapshotPath=shipmentPath+'?includeDeliveryAddress=1';
+    expect((await app.inject({url:snapshotPath,headers:auth(operator.sessionToken)})).statusCode).toBe(403);
+    expect((await app.inject({url:shipmentPath,headers:auth(warehouse.sessionToken)})).json()).not.toHaveProperty('deliveryAddress');
+    const dispatchDetail=await app.inject({url:snapshotPath,headers:auth(warehouse.sessionToken)});
+    expect(dispatchDetail.statusCode,dispatchDetail.body).toBe(200);
+    expect(dispatchDetail.headers['cache-control']).toBe('private, no-store');
+    expect(dispatchDetail.json().deliveryAddress).toEqual({recipientName:'合成收货人1001',phone:'13800001001',
+      province:'上海市',city:'上海市',district:'浦东新区',detail:'合成测试路 1001 号'});
+    const audit=(await pool.query(`SELECT principal_id,before_state,after_state FROM audit_log
+      WHERE action='commerce.shipment.delivery_address_read' AND object_id=$1`,[created.json().id])).rows;
+    expect(audit).toEqual([{principal_id:`member:${warehouse.memberId}`,before_state:null,after_state:null}]);
+    await pool.query(`UPDATE authority_grant SET revoked_at=now(),revoked_by='fixture'
+      WHERE member_id=$1 AND capability='commerce.fulfillment.manage'`,[warehouse.memberId]);
+    expect((await app.inject({url:snapshotPath,headers:auth(warehouse.sessionToken)})).statusCode).toBe(403);
     expect((await app.inject({ method: "GET", url: `/v1/me/orders/${created.json().id}`, headers: auth(buyerB.sessionToken) })).statusCode).toBe(404);
     const ownDetail = await app.inject({ method: "GET", url: `/v1/me/orders/${created.json().id}`, headers: auth(buyerA.sessionToken) });
     expect(ownDetail.statusCode).toBe(200);

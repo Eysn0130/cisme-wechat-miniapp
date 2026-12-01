@@ -9,7 +9,11 @@ import {clientOperationKey,memberAddresses,type CheckoutAddress} from '../../ser
 import {readMyPoints,readPointsClub,readPointsGifts,readMyRedemptions,redemptionLabels,type PointsTask,type PointRules,type PointsSnapshot,type PointsClub,type PointsGift,type PointsRedemption} from '../../services/points';
 import {pendingPointsGift,preparePointsGift,dispatchPointsGift,inspectPointsGift} from '../../services/points-gift-recovery';
 import {nativeCatalogImage} from '../../services/catalog';
+import {beijingDateParts} from '../../services/business-time';
 type GuideTaskRow=PointsTask&{complete:boolean;statusLabel:string;actionLabel:string};
+type GiftTrackEvent={time:string;label:string;message:string};
+type GiftTrackReply={status:'available'|'empty'|'unavailable';events:GiftTrackEvent[]};
+type GiftTrackView={id:string;version:number;loading:boolean;message:string;events:Array<GiftTrackEvent&{key:string;date:string}>};
 const rewardCheckIntervalMs=5_000;
 const readRetryDelaysMs=[2_000,5_000,15_000];
 function guideTaskRow(task:PointsTask):GuideTaskRow{
@@ -37,7 +41,7 @@ function pointRuleRows(r:PointRules){if(r.taskVersion===2)return [
    {title:'异常和权益',copy:'新规则仅处理生效后的新事实，每笔奖励有唯一来源。已使用奖励被撤回后形成欠分，后续所得优先冲抵，欠分未清不能使用积分。规则变更提前公示，已到账积分按原权益保留，积分到账后可查看明细，异常可联系客服。'}];}
 Page({
   dismissNativeKeyboardOnTap,
- token:'',context:0,visible:false,syncing:false,readFailures:0,connected:true,
+ token:'',context:0,visible:false,syncing:false,readFailures:0,connected:true,trackingAttempt:0,
  syncTimer:null as ReturnType<typeof setTimeout>|null,
  networkListener:null as ((result: {isConnected?:boolean;errMsg?:string})=>void)|null,
  data:{guideMode:false,taskRows:[] as GuideTaskRow[],suggestionOpen:false,suggestionBody:'',suggestionKey:'',suggestionPendingBody:'',suggestions:[] as Array<{id:string;body:string;state:string;reason:string|null}>,suggestionBusy:false,suggestionError:'',chromeStyle:currentChromeStyle(),points:null as PointsSnapshot|null,club:null as PointsClub|null,balanceClass:'',loading:true,loadingMore:false,
@@ -45,7 +49,7 @@ Page({
   section:'earn',sections:[{id:'earn',label:'赚积分'},{id:'ledger',label:'积分明细'},{id:'gifts',label:'积分兑换'}],
   source:'all',sources:[{id:'all',label:'全部'},{id:'earn',label:'获得'},{id:'spend',label:'使用'},{id:'expiry',label:'失效'},{id:'adjustment',label:'其他变动'}],
   gifts:[] as PointsGift[],redemptions:[] as PointsRedemption[],addresses:[] as CheckoutAddress[],giftSelected:null as PointsGift|null,selectedAddressId:'',
-  rulesOpen:false,
+  rulesOpen:false,giftTracking:null as GiftTrackView|null,
   redemptionsCursor:null as string|null,redemptionsLoading:false,redemptionsError:'',giftQuantity:1,giftTotal:0,addressesState:'loading',addressError:'',recoveryPending:false,recoveryRetryable:false,recoveryKey:'',expiryDate:'',upcomingRules:[] as Array<{version:string;startsLabel:string;rows:Array<{title:string;copy:string}>}>,rulesRows:[] as Array<{title:string;copy:string}>},
  onLoad(query:Record<string,string|undefined>={}){this.data.pageAlive=true;this.setData({guideMode:query.guide==='1'});},onResize(){this.setData({chromeStyle:currentChromeStyle()});},
  onShow(){this.visible=true;this.data.pageAlive=true;const token=getApp<IAppOption>().globalData.sessionToken,context=commerceContextRevision();
@@ -63,13 +67,13 @@ Page({
    wx.onNetworkStatusChange(this.networkListener);
   }
   if(!token&&this.data.guideMode){void this.loadPublicGuide();return;}if(!requireMemberAccess()){this.setData({loading:false,error:'登录后即可查看积分。'});return;}
-  this.setData({navigating:false,busy:false,suggestionBusy:false,loadingMore:false,redemptionsLoading:false});void this.load();
+  this.setData({navigating:false,busy:false,suggestionBusy:false,loadingMore:false,redemptionsLoading:false,giftTracking:null});void this.load();
  },
  onHide(){
-  this.visible=false;this.data.loadAttempt++;this.syncing=false;
+  this.visible=false;this.data.loadAttempt++;this.trackingAttempt++;this.syncing=false;
   this.stopSync();cancelPageReads(this);
   if(this.networkListener){wx.offNetworkStatusChange(this.networkListener);this.networkListener=null;}
-  this.setData({busy:false,suggestionBusy:false});
+  this.setData({busy:false,suggestionBusy:false,giftTracking:null});
  },
  onUnload(){this.data.pageAlive=false;this.onHide();},
  current(attempt?:number){return this.data.pageAlive&&this.visible&&(attempt??this.data.loadAttempt)===this.data.loadAttempt&&this.token===getApp<IAppOption>().globalData.sessionToken&&this.context===commerceContextRevision();},
@@ -199,6 +203,33 @@ Page({
  async recoverGift(e:WechatMiniprogram.TouchEvent){if(!this.current()||this.data.busy||!this.data.club)return;const command=pendingPointsGift(this.data.club.memberId);if(!command)return;const action=String(e.currentTarget.dataset.action),attempt=this.data.loadAttempt;this.setData({busy:true,actionError:''});
   try{if(action==='retry')await dispatchPointsGift(command);else if(action==='abandon'){const answer=await wx.showModal({title:'取消尚未受理的原操作？',content:'原兑换已经完成时会显示原记录；尚未受理时会阻止这笔原请求以后再执行。',confirmText:'核对并取消'});if(!answer.confirm||!this.current(attempt))return;await inspectPointsGift(command,true);}else{const r=await inspectPointsGift(command);if(r.status==='not_found'&&this.current(attempt))this.setData({actionError:'尚未查到原兑换，可重试原操作，或取消尚未受理的原操作。'});}if(this.current(attempt)){this.setData({busy:false});await this.load();}}
   catch(e){if(this.current(attempt))this.setData({actionError:(e as {title?:string}).title||'原兑换暂时无法核对，请稍后重试。'});}finally{if(this.current(attempt))this.setData({busy:false});}
+ },
+ copyGiftTracking(e:WechatMiniprogram.TouchEvent){
+  if(!this.current())return;
+  const number=this.data.redemptions.find(row=>row.id===e.currentTarget.dataset.id)?.trackingNumber;
+  if(number)wx.setClipboardData({data:number});
+ },
+ async loadGiftTracking(e:WechatMiniprogram.TouchEvent){
+  const row=this.data.redemptions.find(item=>item.id===e.currentTarget.dataset.id);
+  const active=this.data.giftTracking;
+  if(!this.current()||this.data.busy||!row?.trackingNumber||active?.loading&&active.id===row.id&&active.version===row.version)return;
+  const {id,version}=row,attempt=++this.trackingAttempt;
+  const current=()=>this.current()&&attempt===this.trackingAttempt&&this.data.redemptions.some(item=>item.id===id&&item.version===version);
+  const base={id,version,loading:false,message:'',events:[]};
+  this.setData({giftTracking:{...base,loading:true}});
+  try{
+   const result=await pageRead<GiftTrackReply>(this,{path:`/v1/me/points/redemptions/${encodeURIComponent(id)}/tracking?version=${version}`,cacheTags:['points']});
+   if(!current())return;
+   this.setData({giftTracking:{...base,message:result.status==='unavailable'?'暂无法查到轨迹，可复制单号查询':'',
+    events:result.events.map((event,index)=>{
+     const {date,time}=beijingDateParts(event.time);
+     return {...event,key:`${event.time}:${index}`,date:`${date.replace(/-/g,'.')} ${time}`};
+    })}});
+  }catch(error){
+   if(!current())return;
+   if((error as {code?:string})?.code==='POINTS_GIFT_CHANGED'){this.setData({giftTracking:null});await this.load();return;}
+   this.setData({giftTracking:{...base,message:'查询失败，请稍后重试'}});
+  }
  },
  async giftAction(e:WechatMiniprogram.TouchEvent){if(!this.current()||this.data.busy)return;const id=String(e.currentTarget.dataset.id),action=String(e.currentTarget.dataset.action),r=this.data.redemptions.find(x=>x.id===id);if(!r||!['cancel','receive','request_return'].includes(action))return;const attempt=this.data.loadAttempt;
   const answer=await wx.showModal({title:action==='cancel'?'取消这笔礼品兑换？':action==='receive'?'已收到这份礼品？':'申请退回礼品？',content:action==='cancel'?'发货前取消会退回这笔兑换的原积分。':action==='receive'?'请在本人实际收到礼品后确认。':'请联系客服确认退货地址；工作人员收到并核对后退回原积分。',confirmText:'确认'});if(!answer.confirm||!this.current(attempt))return;this.setData({busy:true,actionError:''});

@@ -1,4 +1,5 @@
 <page-meta root-font-size="system"/>
+<import src="../../templates/shipment-tracking.wxml"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root" style="{{chromeStyle}}">
 <view aria-hidden="{{rulesOpen || giftSelected !== null || suggestionOpen}}">
 <view class="topbar points-topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button><text class="topbar__title">{{guideMode ? '积分攻略' : '我的积分'}}</text><button class="points-rules-link" bindtap="openRules" aria-label="查看积分规则">规则</button></view>
@@ -38,7 +39,25 @@
   <view wx:if="{{recoveryPending}}" class="club-notice"><text>上次兑换待确认</text><view class="club-actions"><button class="club-text {{busy ? 'control--disabled' : ''}}" data-action="inspect" bindtap="recoverGift" disabled="{{busy}}">核对原兑换</button><button wx:if="{{recoveryRetryable}}" class="club-text {{busy ? 'control--disabled' : ''}}" data-action="retry" bindtap="recoverGift" disabled="{{busy}}">重试原操作</button><button wx:if="{{recoveryKey}}" class="club-text {{busy ? 'control--disabled' : ''}}" data-action="abandon" bindtap="recoverGift" disabled="{{busy}}">取消未受理操作</button></view></view>
   <text class="guide-section-title">为自己，选一份回馈</text><view class="club-gifts"><button wx:for="{{gifts}}" wx:key="skuId" class="club-gift {{busy || recoveryPending || !club.enabled || item.availableQuantity < 1 ? 'control--disabled' : ''}}" data-id="{{item.skuId}}" bindtap="chooseGift" disabled="{{busy || recoveryPending || !club.enabled || item.availableQuantity < 1}}"><image wx:if="{{item.image}}" class="club-gift-image" src="{{item.image}}" mode="aspectFit"/><text class="club-task-title">{{item.name}}</text><text class="club-copy">{{item.label}}</text><text class="club-gift-price">{{item.points}} 积分</text><text class="club-copy">{{item.stockLabel}}</text><text wx:if="{{points && item.points > points.projection.available}}" class="club-copy">距离兑换，还差{{item.points - points.projection.available}}积分</text></button></view>
   <view wx:if="{{!gifts.length && !giftError && !loading}}" class="ledger-empty"><text class="club-title">好礼正在准备中</text><text class="club-copy">有可兑换礼品时会在这里展示。</text></view><text wx:if="{{giftError}}" class="club-error" aria-live="polite">{{giftError}}</text>
-  <view class="ledger-head"><text class="ledger-head__title">我的兑换</text></view><view wx:for="{{redemptions}}" wx:key="id" class="club-card"><view class="club-card-heading"><text class="club-task-title">{{item.item.name}} × {{item.quantity}}</text><text>{{item.stateLabel}}</text></view><text class="club-copy">使用 {{item.pointsCost}} 积分</text><text wx:if="{{item.trackingNumber}}" class="club-copy">{{item.carrierName}} · {{item.trackingNumber}}</text><view class="club-actions"><button wx:if="{{item.state === 'placed'}}" class="club-text {{busy ? 'control--disabled' : ''}}" data-id="{{item.id}}" data-action="cancel" bindtap="giftAction" disabled="{{busy}}">取消兑换</button><button wx:if="{{item.state === 'shipped'}}" class="club-text {{busy ? 'control--disabled' : ''}}" data-id="{{item.id}}" data-action="receive" bindtap="giftAction" disabled="{{busy}}">确认收货</button><button wx:if="{{item.state === 'shipped' || item.state === 'received'}}" class="club-text {{busy ? 'control--disabled' : ''}}" data-id="{{item.id}}" data-action="request_return" bindtap="giftAction" disabled="{{busy}}">申请退货</button><button wx:if="{{item.state === 'return_requested'}}" class="club-text" bindtap="openSupport">联系客服处理退货</button></view></view>
+  <view class="ledger-head"><text class="ledger-head__title">我的兑换</text></view>
+  <view wx:for="{{redemptions}}" wx:key="id" class="club-card">
+   <view class="club-card-heading"><text class="club-task-title">{{item.item.name}} × {{item.quantity}}</text><text>{{item.stateLabel}}</text></view>
+   <text class="club-copy">使用 {{item.pointsCost}} 积分</text>
+   <block wx:if="{{item.trackingNumber}}">
+    <text class="club-copy">{{item.carrierName}} · {{item.trackingNumber}}</text>
+    <template wx:if="{{giftTracking.id === item.id && giftTracking.version === item.version && !giftTracking.loading}}" is="shipment-tracking" data="{{events: giftTracking.events, message: giftTracking.message}}"/>
+    <view class="club-actions">
+     <button class="club-text" data-id="{{item.id}}" bindtap="copyGiftTracking">复制单号</button>
+     <button class="club-text {{busy || (giftTracking.id === item.id && giftTracking.version === item.version && giftTracking.loading) ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="loadGiftTracking" disabled="{{busy || (giftTracking.id === item.id && giftTracking.version === item.version && giftTracking.loading)}}">{{giftTracking.id === item.id && giftTracking.version === item.version ? (giftTracking.loading ? '查询中…' : '更新物流') : '查看物流详情'}}</button>
+    </view>
+   </block>
+   <view class="club-actions">
+    <button wx:if="{{item.state === 'placed'}}" class="club-text {{busy ? 'control--disabled' : ''}}" data-id="{{item.id}}" data-action="cancel" bindtap="giftAction" disabled="{{busy}}">取消兑换</button>
+    <button wx:if="{{item.state === 'shipped'}}" class="club-text {{busy ? 'control--disabled' : ''}}" data-id="{{item.id}}" data-action="receive" bindtap="giftAction" disabled="{{busy}}">确认收货</button>
+    <button wx:if="{{item.state === 'shipped' || item.state === 'received'}}" class="club-text {{busy ? 'control--disabled' : ''}}" data-id="{{item.id}}" data-action="request_return" bindtap="giftAction" disabled="{{busy}}">申请退货</button>
+    <button wx:if="{{item.state === 'return_requested'}}" class="club-text" bindtap="openSupport">联系客服处理退货</button>
+   </view>
+  </view>
  </block>
  <text wx:if="{{error}}" class="club-error" aria-live="polite">{{error}}</text>
 </view></view>

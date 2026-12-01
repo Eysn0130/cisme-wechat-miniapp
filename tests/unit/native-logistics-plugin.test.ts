@@ -31,8 +31,12 @@ it('does not load the plugin before a verified server capability or open after h
   expect(open).not.toHaveBeenCalled();expect(JSON.stringify(page.data)).not.toContain(result.waybillToken);
 });
 it('recovers a failed plugin download without losing waybill copying',async()=>{
-  mocks.request.mockResolvedValue(result);(globalThis as any).requirePlugin.async.mockRejectedValue(Error('offline'));
+  mocks.request.mockResolvedValueOnce(result).mockResolvedValueOnce({orderId:id,shipmentId,source:'wechat_logistics',
+    observedAt:'2026-11-30T06:30:00Z',events:[{time:'2026-11-30T06:26:00Z',message:'合成轨迹：已揽收'}]});
+  (globalThis as any).requirePlugin.async.mockRejectedValue(Error('offline'));
   await page.openLogistics();expect(open).not.toHaveBeenCalled();expect(page.data.trackingLoading).toBe(false);
+  expect(mocks.request.mock.calls[1]![0].path).toBe(`/v1/me/orders/${id}/shipment/tracking`);
+  expect(page.data.tracking.events).toMatchObject([{message:'合成轨迹：已揽收'}]);
   await page.copyWaybill();expect((globalThis as any).wx.setClipboardData).toHaveBeenCalledWith({data:'SF123456789001'});
 });
 it.each(['hidden','changed member','changed shipment'])('never opens a stale response after %s',async kind=>{
@@ -44,5 +48,17 @@ it('keeps waybill copying available when official query is unavailable',async()=
   mocks.request.mockRejectedValue({title:'物流详情暂未开通，可以复制运单号查询或联系客服'});await page.openLogistics();
   expect(page.data.trackingError).toContain('复制运单号');expect(open).not.toHaveBeenCalled();
   await page.copyWaybill();expect((globalThis as any).wx.setClipboardData).toHaveBeenCalledWith({data:'SF123456789001'});
-  page.data.closedRights=true;await page.openLogistics();expect(mocks.request).toHaveBeenCalledTimes(1);
+  page.data.closedRights=true;await page.openLogistics();expect(mocks.request).toHaveBeenCalledTimes(2);
+});
+it('uses the same versioned shipment for the plugin and the inline carrier fallback',async()=>{
+  page.data.shipment.version=3;
+  mocks.request.mockResolvedValueOnce(result).mockResolvedValueOnce({orderId:id,shipmentId,source:'jd_logistics',
+    observedAt:'2026-12-01T01:30:00Z',events:[{time:'2026-12-01T01:15:00Z',label:'派送中',message:'隔离轨迹'}]});
+  (globalThis as any).requirePlugin.async.mockRejectedValue(Error('offline'));
+  await page.openLogistics();
+  expect(mocks.request.mock.calls.map(call=>call[0].path)).toEqual([
+    `/v1/me/orders/${id}/shipment/logistics-view?version=3`,`/v1/me/orders/${id}/shipment/tracking?version=3`
+  ]);
+  expect(page.data.tracking.events).toMatchObject([{date:'2026.12.01 09:15',label:'派送中',message:'隔离轨迹'}]);
+  page.onHide();expect(page.data.tracking).toBeNull();
 });

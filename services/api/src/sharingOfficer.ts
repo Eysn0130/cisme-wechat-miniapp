@@ -92,11 +92,14 @@ export function sharingOrderView(r:Row){
   disputed:r.disputed===true,receiptAt:r.receipt_confirmed_at,eligibleAt:r.receipt_confirmed_at?new Date(new Date(r.receipt_confirmed_at).getTime()+r.release_days*86400_000).toISOString():null};
 }
 export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_at,o.paid_at,o.status AS order_status,
- so.referral_code AS officer_code,s.basis_points,s.cash_merchandise_cents,s.sharing_v2_application_version,agreement.agreement_version,p.version AS policy_version,p.release_days,
+ so.referral_code AS officer_code,s.basis_points,s.cash_merchandise_cents-COALESCE(amounts.discount_cents,0) AS cash_merchandise_cents,
+ s.sharing_v2_application_version,agreement.agreement_version,p.version AS policy_version,p.release_days,
  (SELECT string_agg(l.product_name,'、' ORDER BY l.line_number) FROM commerce_order_line l WHERE l.order_id=s.order_id) AS product_name,
  (SELECT sum(l.quantity)::int FROM commerce_order_line l WHERE l.order_id=s.order_id) AS quantity,
  ship.receipt_confirmed_at,
- COALESCE((SELECT sum(i.eligible_merchandise_refund_cents) FROM commission_refund_intent i WHERE i.order_id=s.order_id AND i.state='succeeded'),0)::text AS refunded,
+ COALESCE((SELECT sum(CASE WHEN amounts.discount_cents>0 THEN a.payer_refund_cents ELSE i.eligible_merchandise_refund_cents END)
+   FROM commission_refund_intent i JOIN commerce_refund_amount a ON a.refund_intent_id=i.id
+   WHERE i.order_id=s.order_id AND i.state='succeeded'),0)::text AS refunded,
  COALESCE((SELECT sum(e.amount_cents) FROM commission_ledger_entry e WHERE e.order_id=s.order_id AND e.kind='accrual'),0)::text AS accrued,
  COALESCE((SELECT -sum(e.amount_cents) FROM commission_ledger_entry e WHERE e.order_id=s.order_id AND e.kind='refund_reversal'),0)::text AS reversed,
  COALESCE((SELECT sum(e.amount_cents) FROM commission_ledger_entry e WHERE e.order_id=s.order_id AND e.kind='release'),0)::text AS released,
@@ -105,6 +108,8 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  COALESCE((SELECT sum(r.amount_cents) FROM sharing_recovery r WHERE r.order_id=s.order_id),0)::text AS recovered,
  ${sharingDisputeSql('s')} AS disputed
  FROM commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id JOIN sharing_policy p ON p.id=s.sharing_policy_id JOIN sharing_officer so ON so.member_id=s.referrer_member_id
+ LEFT JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
+ LEFT JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
  LEFT JOIN commerce_shipment ship ON ship.order_id=s.order_id
  LEFT JOIN sharing_v2_application agreement ON agreement.member_id=s.referrer_member_id AND agreement.application_version=s.sharing_v2_application_version`;
 

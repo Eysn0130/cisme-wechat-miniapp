@@ -1,25 +1,22 @@
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {currentCreditOwner} from '../../services/points-feedback';
-import { loadRecordedCommands, type RecordedGroup } from "../../services/commerce-command-discovery";
-import type { CommerceCommandKind } from "../../services/commerce-command-store";
 import { commerceContextRevision } from "../../services/commerce-command-store";
-import { acknowledgeCommerceCommand, executeCommerceCommand, readCommerceRecovery, retryCommerceCommand, type RecoveryView } from "../../services/commerce-command-recovery";
+import { executeCommerceCommand, readCommerceRecovery } from "../../services/commerce-command-recovery";
 import { cancelPageReads, pageRead } from "../../services/page-requests";
 import { cancelRuntimeRead, initialRuntimeView, runtimeActions, runtimeReadOwner, runtimeView, validateRuntime } from "../../services/commerce-runtime";
 import { historicalCommerceClosed, historicalCommerceToken, request, requireHistoricalCommerceAccess } from "../../services/api";
 import { centsToYuan } from "../../services/commerce";
 import { aftersaleLabels } from '../../services/order-aftersale';
 import { nativeCatalogImage } from "../../services/catalog";
-import { clientOperationKey, myOrder, myShipment, myTracking, myLogisticsView, confirmMyReceipt, queryMyWechatReceipt, type OrderShipment, type OrderTracking, orderRuntimeStatus, type CommerceOrder, type MemberOrderAddress } from "../../services/orders";
+import { clientOperationKey, myOrder, orderPaymentReviewLabel, orderSkuLabel, type OrderShipment, orderRuntimeStatus, type CommerceOrder, type MemberOrderAddress } from "../../services/orders";
+import {beijingDateTimeLabel} from '../../services/business-time';
+import { myShipment, myTracking, myLogisticsView, confirmMyReceipt, queryMyWechatReceipt, trackingRows } from "./shipment";
 import { beginWechatReceiptReturn, clearWechatReceiptReturn, takeWechatReceiptReturn } from "../../services/wechat-receipt-return";
 import { currentChromeStyle, shouldReduceMotion } from "../../services/layout";
 import { supportPollDelay } from "../../services/support-thread-state";
 import { campaignEssenceCode } from "../../services/home-campaign";
 import { markQualificationCompleted, qualificationOrderOwner, qualificationReturnDistance } from "../../services/sharing-qualification-purchase";
 const labels:Record<string,string>={pending_payment:"待支付",cancelled:"已取消",expired:"已超时",paid:"已支付"};
-const receiptLabels:Record<string,string>={unverified:"微信记录：待核对",awaiting_shipping:"微信记录：待发货",shipped:"微信记录：已发货",
-  confirmed:"微信记录：已确认收货",completed:"微信记录：交易完成",refunded:"微信记录：已退款",
-  settlement_pending:"微信记录：资金待结算",unknown:"微信记录：需人工核对"};
 type RefundRow={id:string;orderId:string;amountCents:number;state:string;refundState:string|null;reason:string;createdAt:string;
   cashRefundCents:number|null;creditReturnCents:number|null;amountLabel?:string;stateLabel?:string;
   cashLabel?:string;creditLabel?:string};
@@ -52,11 +49,11 @@ Page({
   dismissNativeKeyboardOnTap,
   lastSessionToken:"",lastSessionRevision:-1,
   merchantOrderNumber:"",
-  wechatReturn:null as 'success'|'fail'|'cancel'|null,shipmentAttempt:0,receiptQueryAttempt:0,
+  wechatReturn:null as 'success'|'fail'|'cancel'|null,shipmentAttempt:0,receiptQueryAttempt:0,receiptAutoKey:"",
   launchAftersale:false,
   sheetTimer:null as ReturnType<typeof setTimeout>|null,sheetFailures:0,sheetReadEpoch:0,sheetPollInFlight:false,sheetValidationError:false,
-  data:{rewardOwner:'',recordedHistoryOpen:false,fulfillmentOpen:false,recordedGroups:[] as RecordedGroup[],...initialRuntimeView(),closedRights:false,recoveryRows:[] as RecoveryView[],recoveryLoading:false,recoveryError:"",coreReady:false,visible:true,readEpoch:0,runtimeEpoch:0,refreshOnShow:false,chromeStyle:currentChromeStyle(),id:"",order:null as (CommerceOrder<MemberOrderAddress>&Record<string,unknown>)|null,
-    tracking:null as (Omit<OrderTracking,"events">&{observedLabel:string;events:Array<OrderTracking["events"][number]&{timeLabel:string;key:string}>})|null,trackingLoading:false,trackingError:"",shipment:null as (OrderShipment&{stateLabel:string;shippedLabel:string;noCourier:boolean})|null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,isolatedPayment:false,paymentRecovery:false,refunds:[] as RefundRow[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null as string|null,refundLoading:false,refundMoreLoading:false,refundError:"",
+  data:{rewardOwner:'',fulfillmentOpen:false,...initialRuntimeView(),closedRights:false,coreReady:false,visible:true,readEpoch:0,runtimeEpoch:0,refreshOnShow:false,chromeStyle:currentChromeStyle(),id:"",order:null as (CommerceOrder<MemberOrderAddress>&Record<string,unknown>)|null,
+    tracking:null as {events:ReturnType<typeof trackingRows>}|null,trackingLoading:false,trackingError:"",shipment:null as (OrderShipment&{stateLabel:string;shippedLabel:string;noCourier:boolean})|null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,isolatedPayment:false,paymentRecovery:false,refunds:[] as RefundRow[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null as string|null,refundLoading:false,refundMoreLoading:false,refundError:"",
     refundFormVisible:false,refundAmount:"",refundReason:"",refundKey:"",actionStatus:"",actionError:"",
     loading:true,busy:false,navigating:false,error:"",invalidId:false,cancelKey:"",pageAlive:true,epoch:0,
     qualificationPurchase:false,qualificationMoment:false,qualificationReduced:false,
@@ -90,7 +87,7 @@ Page({
   syncSession(){const token=historicalCommerceToken(),changed=token!==this.lastSessionToken||this.lastSessionRevision!==commerceContextRevision();
     if(changed){this.stopQualificationMoment();this.stopPaymentFollowup();this.paymentFollowupPending=false;}
     if(changed&&this.merchantOrderNumber)this.setData({id:''});
-    if(changed){clearWechatReceiptReturn();this.wechatReturn=null;this.receiptQueryAttempt+=1;this.lastSessionToken=token;this.lastSessionRevision=commerceContextRevision();this.data.epoch+=1;this.setData({recordedHistoryOpen:false,fulfillmentOpen:false,recordedGroups:[],...initialRuntimeView(),recoveryRows:[],recoveryLoading:false,recoveryError:"",busy:false,coreReady:false,isolatedPayment:false,paymentRecovery:false,order:null,tracking:null,trackingLoading:false,trackingError:"",shipment:null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,refunds:[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null,
+    if(changed){clearWechatReceiptReturn();this.wechatReturn=null;this.receiptQueryAttempt+=1;this.lastSessionToken=token;this.lastSessionRevision=commerceContextRevision();this.data.epoch+=1;this.setData({fulfillmentOpen:false,...initialRuntimeView(),busy:false,coreReady:false,isolatedPayment:false,paymentRecovery:false,order:null,tracking:null,trackingLoading:false,trackingError:"",shipment:null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,refunds:[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null,
       refundFormVisible:false,refundAmount:"",refundReason:"",refundKey:"",cancelKey:"",actionError:"",actionStatus:""});}
     if(changed){this.stopSheetPoll();this.sheetReadEpoch+=1;this.sheetValidationError=false;this.setData({supportSheetOpen:false,sheetCasesReady:false,sheetLinesReady:false,sheetHasRemaining:false,sheetWholeOrder:false,sheetFulfillment:'',sheetApplicationLabel:'',sheetAvailable:[],sheetReapplying:false,sheetPreviousCase:null,sheetCaseLabel:"",sheetCaseAmount:"",sheetLoading:false,sheetSubmitting:false,sheetCase:null,sheetBasisIndex:0,sheetKindIndex:1,sheetReason:"",sheetAttempt:null,sheetKeyboardHeight:0,sheetError:""});}
     },
@@ -110,7 +107,7 @@ Page({
       statusLabel: order.aftersale ? aftersaleLabels[order.aftersale.phase]
         : order.status === "paid" && (order.refundedCents ?? 0) > 0
           ? (order.refundedCents! >= order.totalCents ? "已退款" : "部分退款")
-          : (labels[order.status] ?? order.status),
+          : (orderPaymentReviewLabel(order) ?? labels[order.status] ?? order.status),
       totalYuan: centsToYuan(order.totalCents),
       subtotalYuan: centsToYuan(order.subtotalCents),
       discountYuan: centsToYuan(order.memberDiscountCents),
@@ -119,10 +116,11 @@ Page({
       shippingYuan: centsToYuan(order.shippingCents),
       creditYuan: centsToYuan(order.creditTenderCents),
       cashYuan: centsToYuan(order.cashPayableCents),
-      createdLabel: new Date(order.createdAt).toLocaleString("zh-CN", {hour12: false}),
-      expiresLabel: new Date(order.expiresAt).toLocaleString("zh-CN", {hour12: false}),
+      createdLabel: beijingDateTimeLabel(order.createdAt),
+      expiresLabel: beijingDateTimeLabel(order.expiresAt),
       lines: order.lines.map(line => ({
         ...line,
+        skuLabel:orderSkuLabel(line),
         image: nativeCatalogImage(line.image),
         unitPriceYuan: centsToYuan(line.unitPriceCents),
         totalYuan: centsToYuan(line.totalCents)
@@ -135,42 +133,27 @@ Page({
   onHide(){this.data.visible=false;this.data.readEpoch+=1;this.data.runtimeEpoch+=1;this.receiptQueryAttempt+=1;this.trackingAttempt+=1;
     this.stopQualificationMoment();
     this.stopPaymentFollowup();
-    this.stopSheetPoll();this.sheetReadEpoch+=1;this.data.refreshOnShow=true;this.setData({isolatedPayment:false,paymentRecovery:false,receiptQueryLoading:false,trackingLoading:false,sheetKeyboardHeight:0});cancelPageReads(this);cancelRuntimeRead(this);},
+    this.stopSheetPoll();this.sheetReadEpoch+=1;this.data.refreshOnShow=true;this.setData({isolatedPayment:false,paymentRecovery:false,receiptQueryLoading:false,tracking:null,trackingLoading:false,trackingError:'',sheetKeyboardHeight:0});cancelPageReads(this);cancelRuntimeRead(this);},
   finishAction(epoch:number,token:string,refreshCore=false){if(!this.current(epoch,token))return;
     this.setData({busy:false});if(this.data.visible&&(refreshCore||this.data.refreshOnShow)){this.data.refreshOnShow=false;void this.load();}else if(this.data.visible)void this.loadRecovery();},
 
   toggleFulfillment(){this.setData({fulfillmentOpen:!this.data.fulfillmentOpen});},
-  toggleRecordedHistory(){this.setData({recordedHistoryOpen:!this.data.recordedHistoryOpen});},
-  refreshRecordedCommands(){
-    if(!this.data.visible||!this.data.coreReady)return;
-    const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=historicalCommerceToken();
-    void loadRecordedCommands(this,this.recoveryScope(),()=>this.readCurrent(epoch,token,readEpoch));
-  },
-  moreRecordedCommands(event:WechatMiniprogram.BaseEvent){
-    if(!this.data.visible||!this.data.coreReady)return;
-    const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=historicalCommerceToken();
-    void loadRecordedCommands(this,this.recoveryScope(),()=>this.readCurrent(epoch,token,readEpoch),String(event.currentTarget.dataset.kind) as CommerceCommandKind);
-  },
   recoveryScope(){return {group:"order" as const,objectId:this.data.id};},
-  async loadRecovery(){if(!this.data.visible||!this.data.coreReady||this.data.busy)return;
+  async loadRecovery(){
+    if(!this.data.visible||!this.data.coreReady||this.data.busy)return;
     const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=historicalCommerceToken();
-    const current=()=>this.readCurrent(epoch,token,readEpoch);
-    this.setData({recoveryLoading:true,recoveryError:""});
-    try{const recoveryRows=await readCommerceRecovery(this,this.recoveryScope(),current);if(current())this.setData({recoveryRows,recoveryLoading:false});}
-    catch{if(current())this.setData({recoveryLoading:false,recoveryError:"上次操作暂时无法核对，请重试查询，不要重复申请。"});}
-  },
-  async resolveRecovery(event:WechatMiniprogram.BaseEvent){
-    const key=String(event.currentTarget.dataset.key??""),row=this.data.recoveryRows.find(item=>item.key===key);
-    if(!row||!this.canAct()||this.data.busy||!row.recorded&&!(row.kind==="cancel"||this.data.isolatedPayment))return;
-    const epoch=this.data.epoch,token=historicalCommerceToken();
-    const current=()=>this.current(epoch,token)&&this.data.visible&&this.data.coreReady&&(row.recorded||(row.kind==="cancel"||this.data.isolatedPayment));
-    const answer=await this.confirmOperation({title:row.recorded?"确认已核对原操作？":"重试原操作？",content:row.recorded?"原申请已记录。请先查看付款、退款或到账进度，再开始新的申请。":"将先查询原结果，并使用最初确认的金额和内容重试；后续修改不会提交。重试可能继续原付款、退款或取消订单操作。",confirmText:row.recorded?"已核对":"重试原操作"});
-    if(!answer.confirm||!current()||this.data.busy)return;
-    this.setData({busy:true,recoveryError:""});
-    try{if(row.recorded)await acknowledgeCommerceCommand(key,this.recoveryScope(),current);else await retryCommerceCommand(key,this.recoveryScope(),current);
-      if(current())this.setData({actionStatus:"原操作已核对，请查看对应记录；这不代表款项已到账。"});
-    }catch(error){if(current())this.setData({recoveryError:(error as {title?:string})?.title||"原操作仍未核实，请稍后重查或联系客服。"});}
-    finally{this.finishAction(epoch,token,true);}
+    const current=()=>this.readCurrent(epoch,token,readEpoch)&&!this.data.busy;
+    for(const delay of [0,1500,4500]){
+      if(!current())return;
+      if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+      if(!current())return;
+      try{
+        const rows=await readCommerceRecovery(this,this.recoveryScope(),current,true);
+        if(!current())return;
+        if(rows.some(row=>row.recorded)){void this.load();return;}
+        if(!rows.length)return;
+      }catch{/* Retry read-only while this order and session are still current. */}
+    }
   },
   retryRuntime(){if(this.data.closedRights||!this.data.visible||this.data.busy||this.confirmationPending)return;
     if(this.lastSessionToken!==historicalCommerceToken()){void this.load();return;}
@@ -199,13 +182,14 @@ Page({
       if(order.id!==this.data.id||!Number.isSafeInteger(order.version)||this.data.order&&order.version<this.data.order.version)throw new Error("Invalid or obsolete order projection");
       const qualificationPaid=this.data.qualificationPurchase&&order.status==='paid';
       const paymentSettled=this.paymentFollowupPending&&order.status!=='pending_payment';
-      if(paymentSettled)this.paymentFollowupPending=false;
+      if(paymentSettled||order.paymentReview==='attention')this.paymentFollowupPending=false;
+      else if(order.paymentReview==='confirming')this.paymentFollowupPending=true;
       this.setData({order:this.normalize(order),coreReady:true,loading:false,
         ...(qualificationPaid?{actionStatus:'',actionError:''}:
           paymentSettled?{actionStatus:order.status==='paid'?'付款已确认。':'',actionError:''}:{})});
       if(this.data.qualificationPurchase)void this.confirmSharingQualification(order);
       this.waitForPaymentConfirmation();
-      if(!this.data.closedRights){this.applyRuntime();void this.loadRecovery();this.refreshRecordedCommands();}
+      if(!this.data.closedRights){this.applyRuntime();void this.loadRecovery();}
       void this.loadShipment();void this.loadRefunds(epoch,token);
       if(this.wechatReturn){const returned=this.wechatReturn;this.wechatReturn=null;void this.queryWechatReceipt(false,returned);}
       if(this.launchAftersale){this.launchAftersale=false;this.openAftersale();}
@@ -269,7 +253,7 @@ Page({
         if(this.paymentFollowupTimer!==timer||!waiting())return;
         const order=await myOrder(id,this);
         if(this.paymentFollowupTimer!==timer||!waiting())return;
-        if(order.id===id&&order.status!=='pending_payment'){void this.load();return;}
+        if(order.id===id&&(order.status!=='pending_payment'||order.paymentReview!==this.data.order?.paymentReview)){void this.load();return;}
       }catch{
         if(this.paymentFollowupTimer!==timer||!waiting())return;
         // The existing order controls remain available if reconciliation is slow.
@@ -290,17 +274,23 @@ Page({
       if(row.orderId!==this.data.id||!labels[row.logisticsState]||row.id&&(!Number.isSafeInteger(row.version)||row.version!<1))throw new Error("Invalid shipment");
       const order=this.data.order;
       const noCourier=row.deliveryMethod==='local_delivery'||row.deliveryMethod==='pickup';
-      const stateLabel=noCourier&&row.receiptConfirmedAt?"已收货"
+      const stateLabel=row.receiptConfirmedAt?"已收货"
         :!row.id&&!order?.aftersale&&(order?.refundedCents??0)>0?"退款后暂停发货"
         :row.holdReason==='aftersale'?"售后处理中，暂停发货"
         :row.holdReason==='refund'?"退款处理中，暂停发货"
         :!row.id&&order?.status==='cancelled'?"订单已取消":!row.id&&order?.status==='expired'?"订单已关闭":labels[row.logisticsState]!;
       const shippedLabel=row.shippedAt&&Number.isFinite(Date.parse(row.shippedAt))
         ?new Date(row.shippedAt).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'}):'';
-      this.setData({shipment:{...row,stateLabel,shippedLabel,noCourier,wechatReceipt:row.wechatReceipt?
-        {...row.wechatReceipt,displayLabel:receiptLabels[row.wechatReceipt.status]??"微信记录：需人工核对",observedLabel:row.wechatReceipt.observedAt?
-          new Date(row.wechatReceipt.observedAt).toLocaleString('zh-CN',{hour12:false}):''}:null},shipmentLoading:false,
+      this.setData({shipment:{...row,stateLabel,shippedLabel,noCourier},shipmentLoading:false,
         ...(row.receiptConfirmedAt?{receiptKey:"",receiptVersion:0}:{})});
+      const receiptKey=`${epoch}:${row.id}:${row.version}`;
+      if(!this.data.closedRights&&row.id&&!noCourier&&!row.receiptConfirmedAt&&row.wechatSyncState==='synced'
+        &&order?.status==='paid'&&order.transactionSourceKind==='verified_commerce'
+        &&(!row.wechatReceipt||!row.wechatReceipt.observedAt&&!row.wechatReceipt.canOpenComponent)
+        &&!this.data.receiptQueryLoading&&this.receiptAutoKey!==receiptKey){
+        this.receiptAutoKey=receiptKey;
+        void this.queryWechatReceipt(false,undefined,0,true);
+      }
     }catch(error){if(this.readCurrent(epoch,token,readEpoch)&&attempt===this.shipmentAttempt)this.setData({shipment:null,shipmentLoading:false,shipmentError:errorTitle(error,"物流记录暂时无法读取，请重试或联系客服。")});}
   },
   async copyWaybill(){
@@ -311,12 +301,15 @@ Page({
   },
   async openLogistics(){
     if(this.data.closedRights||!this.canAct()||this.data.busy||this.data.shipmentLoading||this.data.trackingLoading||!this.data.shipment?.id||this.data.shipment.noCourier
-      ||this.data.order?.transactionSourceKind!=='verified_commerce')return;
-    const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=historicalCommerceToken(),shipmentId=this.data.shipment.id,attempt=++this.trackingAttempt;
-    const current=()=>this.readCurrent(epoch,token,readEpoch)&&attempt===this.trackingAttempt&&this.data.shipment?.id===shipmentId;
+      ||!this.data.shipment.trackingNumber)return;
+    if(this.data.order?.transactionSourceKind!=='verified_commerce'){await this.loadTracking();return;}
+    const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=historicalCommerceToken(),shipmentId=this.data.shipment.id,
+      version=this.data.shipment.version,attempt=++this.trackingAttempt;
+    const current=()=>this.readCurrent(epoch,token,readEpoch)&&attempt===this.trackingAttempt&&this.data.shipment?.id===shipmentId&&this.data.shipment.version===version;
     this.setData({trackingLoading:true,trackingError:''});
+    let fallback=false;
     try{
-      const result=await myLogisticsView(this.data.id);if(!current())return;
+      const result=await myLogisticsView(this.data.id,version);if(!current())return;
       if(result.orderId!==this.data.id||result.shipmentId!==shipmentId||result.source!=='wechat_logistics_plugin'
         ||typeof result.waybillToken!=='string'||result.waybillToken.length<20||result.waybillToken.length>4096||/[\s\u0000-\u001f\u007f]/.test(result.waybillToken))throw Error('Invalid logistics view');
       // A buyer-only capability stays in this call, never page data or storage.
@@ -324,22 +317,30 @@ Page({
       if(!current())return;
       if(typeof plugin?.openWaybillTracking!=='function')throw Error('Logistics plugin unavailable');
       await plugin.openWaybillTracking({waybillToken:result.waybillToken});
-    }catch{if(current())this.setData({trackingError:'暂时无法打开微信物流，可查看轨迹或复制运单号。'});}
+    }catch(error){
+      if(!current())return;
+      if((error as {code?:string})?.code==='LOGISTICS_BINDING_CHANGED'){await this.loadShipment();return;}
+      fallback=true;
+    }
     finally{if(current())this.setData({trackingLoading:false});}
+    if(fallback&&current())await this.loadTracking();
   },
   async loadTracking(){
     if(this.data.closedRights||!this.canAct()||this.data.busy||this.data.shipmentLoading||this.data.trackingLoading||!this.data.shipment?.id||this.data.shipment.noCourier)return;
     const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=historicalCommerceToken(),
-      shipmentId=this.data.shipment.id,attempt=++this.trackingAttempt;
-    const current=()=>this.readCurrent(epoch,token,readEpoch)&&attempt===this.trackingAttempt&&this.data.shipment?.id===shipmentId;
+      shipmentId=this.data.shipment.id,version=this.data.shipment.version,attempt=++this.trackingAttempt;
+    const current=()=>this.readCurrent(epoch,token,readEpoch)&&attempt===this.trackingAttempt&&this.data.shipment?.id===shipmentId&&this.data.shipment.version===version;
     this.setData({tracking:null,trackingLoading:true,trackingError:""});
-    try{const row=await myTracking(this.data.id,this);
+    try{const row=await myTracking(this.data.id,this,version);
       if(!current())return;
-      if(row.orderId!==this.data.id||row.shipmentId!==shipmentId||row.source!=="wechat_logistics"||!Number.isFinite(Date.parse(row.observedAt))
-        ||!Array.isArray(row.events)||row.events.length>100||row.events.some(e=>!Number.isFinite(Date.parse(e.time))||typeof e.message!=="string"||e.message.length>2000))throw Error("Invalid tracking");
-      this.setData({tracking:{...row,observedLabel:new Date(row.observedAt).toLocaleString("zh-CN",{hour12:false}),
-        events:row.events.map((event,index)=>({...event,key:`${event.time}:${index}`,timeLabel:new Date(event.time).toLocaleString("zh-CN",{hour12:false})}))},trackingLoading:false});
-    }catch{if(current())this.setData({tracking:null,trackingLoading:false,trackingError:"暂时无法提供物流轨迹。已记录的运单仍可查看，请稍后重试或联系客服。"});}
+      if(row.orderId!==this.data.id||row.shipmentId!==shipmentId||!['wechat_logistics','jd_logistics'].includes(row.source)||!Number.isFinite(Date.parse(row.observedAt))
+        ||!Array.isArray(row.events)||row.events.length>200||row.events.some(e=>!Number.isFinite(Date.parse(e.time))||typeof e.message!=="string"||e.message.length>2000))throw Error("Invalid tracking");
+      this.setData({tracking:{events:trackingRows(row.events)},trackingLoading:false});
+    }catch(error){
+      if(!current())return;
+      if((error as {code?:string})?.code==='LOGISTICS_BINDING_CHANGED'){await this.loadShipment();return;}
+      this.setData({tracking:null,trackingLoading:false,trackingError:"暂无法查到轨迹，可稍后重试或复制运单号查询"});
+    }
   },
   async confirmReceipt(){
     if(this.data.closedRights||!this.canAct()||this.data.busy||this.data.shipmentLoading||!this.data.shipment?.id||!this.data.shipment.version||this.data.shipment.receiptConfirmedAt)return;
@@ -354,27 +355,28 @@ Page({
     finally{this.finishAction(epoch,token,true);}
   },
   async confirmWechatReceipt(){void this.queryWechatReceipt(this.data.shipment?.wechatReceipt?.canOpenComponent===true);},
-  async refreshWechatReceipt(){void this.queryWechatReceipt(false);},
-  async queryWechatReceipt(open:boolean,returned?:'success'|'fail'|'cancel',retries=2){
+  async queryWechatReceipt(open:boolean,returned?:'success'|'fail'|'cancel',retries=2,quiet=false){
     if(this.data.closedRights||!this.canAct()||this.data.busy||this.data.receiptQueryLoading||this.data.order?.status!=='paid'
       ||this.data.order.transactionSourceKind!=='verified_commerce')return;
     const epoch=this.data.epoch,token=historicalCommerceToken(),id=this.data.id,attempt=++this.receiptQueryAttempt;
     const current=()=>this.current(epoch,token)&&this.data.visible&&this.data.order?.id===id&&attempt===this.receiptQueryAttempt;
-    this.setData({receiptQueryLoading:true,receiptQueryError:'',actionError:'',actionStatus:''});
+    this.setData({receiptQueryLoading:true,receiptQueryError:'',...(quiet?{}:{actionError:'',actionStatus:''})});
     try{
       const result=await queryMyWechatReceipt(id);
       if(!current())return;
       if(result.orderId!==id||this.data.shipment?.id&&result.shipmentId!==this.data.shipment.id)throw Error('Invalid receipt binding');
-      this.setData({receiptQueryLoading:false,actionStatus:returned==='cancel'?'已取消微信确认，原订单仍可查看。'
-        :returned==='fail'?'微信确认未完成；原订单仍可查看。'
-        :result.status==='confirmed'||result.status==='completed'?result.label
-        :returned==='success'?'正在更新收货状态，请稍后刷新微信记录。'
-        :result.canOpenComponent?'微信记录已更新，可在收到全部商品后确认收货。':result.label});
-      void this.loadShipment();
+      const received=result.status==='confirmed'||result.status==='completed';
+      this.setData({receiptQueryLoading:false,...(quiet?{}:{actionStatus:received?'已确认收货':''})});
+      const shipment=this.data.shipment;
+      if(!quiet||received)void this.loadShipment();
+      else if(shipment&&shipment.id===result.shipmentId){
+        const {source,status,label,inComplaint,observedAt,canOpenComponent}=result;
+        this.setData({shipment:{...shipment,wechatReceipt:{source,status,label,inComplaint,observedAt,canOpenComponent}}});
+      }
       if(returned==='success'&&retries>0&&result.status!=='confirmed'&&result.status!=='completed'
         &&result.status!=='refunded'){
         const delay=retries===2?2000:5000;
-        setTimeout(()=>{if(current()&&!this.data.receiptQueryLoading)void this.queryWechatReceipt(false,'success',retries-1);},delay);
+        setTimeout(()=>{if(current()&&!this.data.receiptQueryLoading)void this.queryWechatReceipt(false,'success',retries-1,true);},delay);
       }
       if(!open)return;
       if(!result.canOpenComponent||!result.component?.transactionId){this.setData({actionError:'当前订单暂不能打开微信确认收货；可稍后刷新状态或联系客服。'});return;}
@@ -388,7 +390,7 @@ Page({
       try{api.openBusinessView({businessType:'weappOrderConfirm',extraData:{transaction_id:result.component.transactionId},
         fail:()=>{clearWechatReceiptReturn();if(current())this.setData({actionError:'微信确认收货页面暂时无法打开，请稍后重试或联系客服。'});}});}
       catch{clearWechatReceiptReturn();if(current())this.setData({actionError:'微信确认收货页面暂时无法打开，请稍后重试或联系客服。'});}
-    }catch{if(current())this.setData({receiptQueryLoading:false,actionStatus:'',receiptQueryError:'暂时无法查询微信记录。上次有效记录仍保留，请重试或联系售后服务。'});}
+    }catch{if(current())this.setData({receiptQueryLoading:false,...(quiet?{}:{actionStatus:'',receiptQueryError:'暂时无法核对收货状态，请稍后重试。'})});}
   },
   applyRuntime(){const ready=this.canAct()&&this.data.runtimeState==="ready"&&this.data.order?.transactionSourceKind==="verified_commerce",actions=runtimeActions(this.data.runtimeStatus);
     this.setData({isolatedPayment:ready&&actions.money,paymentRecovery:ready&&(actions.money||actions.recovery)});
@@ -442,7 +444,7 @@ Page({
     catch(error){if(current())this.setData({busy:false,actionError:errorTitle(error,"退款申请结果暂不确定；再次提交会使用同一请求编号。")});}
     finally{this.finishAction(epoch,token);}},
   async preparePayment(){const order=this.data.order;
-    if(!this.canAct()||this.data.busy||!order||order.status!=="pending_payment"||!this.data.isolatedPayment)return;
+    if(!this.canAct()||this.data.busy||!order||order.status!=="pending_payment"||order.paymentReview||!this.data.isolatedPayment)return;
     const epoch=this.data.epoch,token=historicalCommerceToken(),id=order.id;
     const current=()=>this.current(epoch,token)&&this.data.order?.id===id;
     this.setData({busy:true,actionError:"",actionStatus:""});
@@ -451,7 +453,7 @@ Page({
       if(!current())return;
       if(result.state==="verified_pending"){
         this.paymentFollowupPending=true;
-        this.setData({actionStatus:"已收到支付渠道的结果，订单仍在核对中；暂未确认付款完成。"});
+        this.setData({order:this.normalize({...order,paymentReview:'confirming'}),actionStatus:""});
         this.waitForPaymentConfirmation();
       }
       else if(result.simulation)this.setData({actionStatus:"测试支付已准备好，不会发起真实微信付款或扣款。"});
@@ -476,13 +478,13 @@ Page({
     this.setData({actionError:""});
     try{const result=await request<{state:string}>({path:`/v1/me/orders/${id}/payment-intent`});
       if(!current())return;
-      this.setData({actionStatus:result.state==="verified_pending"?"已收到支付渠道的结果，订单仍在核对中；暂未确认付款完成。":
+      this.setData({actionStatus:result.state==="verified_pending"?"微信已确认付款，订单正在更新。":
         result.state==="paid"?"付款已确认。":result.state==="notpay"?"渠道仍未确认付款。":"原单状态待确认，请稍后重查。"});
       if(result.state==="paid"){this.paymentFollowupPending=false;this.data.refreshOnShow=true;}
       if(result.state==="verified_pending")this.paymentFollowupPending=true;
     }catch(error){if(current())this.setData({actionError:errorTitle(error,"原单暂时无法核对，请稍后重试。")});}
     finally{if(current())this.waitForPaymentConfirmation();}},
-  async cancel(){const order=this.data.order;if(this.data.closedRights||!this.canAct()||this.data.busy||order?.status!=="pending_payment"||
+  async cancel(){const order=this.data.order;if(this.data.closedRights||!this.canAct()||this.data.busy||order?.status!=="pending_payment"||order.paymentReview||
       order.transactionSourceKind==="verified_commerce"&&!this.data.isolatedPayment)return;
     const epoch=this.data.epoch,token=historicalCommerceToken(),id=order.id,version=order.version;
     const current=()=>this.current(epoch,token)&&this.data.order?.id===id&&this.data.order.version===version;

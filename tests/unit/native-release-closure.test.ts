@@ -12,7 +12,7 @@ vi.mock('../../apps/miniprogram/services/api', () => ({
 }));
 vi.mock('../../apps/miniprogram/services/layout', () => ({currentChromeStyle: () => ''}));
 vi.mock('../../apps/miniprogram/services/orders', async (original) => ({
-  orderLineSummary:(await original<typeof import('../../apps/miniprogram/services/orders')>()).orderLineSummary,
+  ...await original<typeof import('../../apps/miniprogram/services/orders')>(),
   clientOperationKey: (prefix: string) => `${prefix}-${Math.random().toString(36).slice(2)}`,
   myOrders: vi.fn()
 }));
@@ -109,6 +109,9 @@ it('does not equate paid with unfulfilled or expose unknown order codes',async()
   const view=page();
   const rows=view.normalize(['paid','new_unrecognized'].map(status=>({status,totalCents:1,createdAt:'2026-09-23T00:00:00Z',lines:[]})));
   expect(rows[0].statusLabel).toBe('已付款');expect(rows[1].statusLabel).toBe('状态更新中');
+  const [review]=view.normalize([{status:'pending_payment',paymentReview:'attention',totalCents:29800,
+    createdAt:'2026-11-16T05:46:05Z',lines:[{productName:'头皮紧致修护精华液',skuLabel:'头皮紧致修护精华液100ml',quantity:1}]}]);
+  expect(review).toMatchObject({statusLabel:'已付款 · 待核对',createdLabel:'2026-11-16 13:46',summary:'头皮紧致修护精华液 · 100ml × 1'});
 });
 
 it('does not publish a fixed payment-closed claim on browsing and order pages',()=>{

@@ -12,18 +12,20 @@ function fail(code:string,status=409):never{throw new DomainError(code,'物流�
  * No gift claims, guessed transaction IDs, mutable address-book or operator OpenID. */
 export class PaidParcelSource {
   constructor(private addresses:DeliveryAddressService,private sync:ShippingSyncService,private options:PaidParcelOptions){}
-  async read(client:DbClient,actor:string|undefined,orderId:string):Promise<PaidParcel>{
+  async read(client:DbClient,actor:string|undefined,orderId:string,expectedVersion?:number):Promise<PaidParcel>{
     const owner=await requireActiveMemberWithClient(client,actor);
     const order=(await client.query(`SELECT id,order_number,status,transaction_source_kind FROM commerce_order WHERE id=$1 AND member_id=$2`,[orderId,owner])).rows[0];
     if(!order)fail('ORDER_NOT_FOUND',404);
     if(order.status!=='paid'||order.transaction_source_kind!=='verified_commerce')fail('LOGISTICS_PAYMENT_BINDING_REQUIRED');
-    const shipment=(await client.query('SELECT id,shipping_sync_id,delivery_method FROM commerce_shipment WHERE order_id=$1',[orderId])).rows[0];
+    const shipment=(await client.query('SELECT id,shipping_sync_id,delivery_method,version FROM commerce_shipment WHERE order_id=$1',[orderId])).rows[0];
     if(!shipment)fail('SHIPMENT_NOT_FOUND',404);
     if(shipment.delivery_method!=='express')fail('LOGISTICS_NO_COURIER',404);
+    if(expectedVersion!==undefined&&shipment.version!==expectedVersion)fail('LOGISTICS_BINDING_CHANGED');
     const payments=(await client.query(`SELECT p.app_id,p.merchant_id,p.payer_openid,p.out_trade_no,
-      i.provider_transaction_id,i.payer_total_cents FROM commerce_payment_attempt p
+      i.provider_transaction_id,v.payer_total_cents FROM commerce_payment_attempt p
       JOIN commission_payment_inbox i ON i.order_id=p.order_id AND i.app_id=p.app_id AND i.merchant_id=p.merchant_id
-      WHERE p.order_id=$1 AND p.state='paid' AND i.state='applied' AND i.composition_status='full_cash'`,[orderId])).rows;
+      JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=i.id
+      WHERE p.order_id=$1 AND p.state='paid' AND i.state='applied'`,[orderId])).rows;
     if(payments.length!==1||payments[0].out_trade_no!==order.order_number
       ||payments[0].app_id!==this.options.appId||payments[0].merchant_id!==this.options.merchantId)fail('LOGISTICS_PAYMENT_BINDING_REQUIRED');
     const paid=payments[0],binding={appId:paid.app_id,merchantId:paid.merchant_id,merchantOrderNumber:paid.out_trade_no,

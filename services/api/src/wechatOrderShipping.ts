@@ -40,7 +40,7 @@ function text(value: unknown, max: number): value is string {
 export function validateShippingBinding(binding: ShippingBinding): void {
   if (!/^\d{6,20}$/.test(binding.merchantId) || !/^[A-Za-z0-9_*-]{1,32}$/.test(binding.merchantOrderNumber)
     || !text(binding.transactionId, 64) || !text(binding.payerOpenid, 128)
-    || !Number.isSafeInteger(binding.payerTotalCents) || binding.payerTotalCents <= 0)
+    || !Number.isSafeInteger(binding.payerTotalCents) || binding.payerTotalCents < 0)
     fail('WECHAT_SHIPPING_BINDING_INVALID');
 }
 function validateParcel(parcel: UnifiedParcel): void {
@@ -184,12 +184,14 @@ export class WechatOrderShippingClient {
           redirect: 'error', signal: dependencySignal(15000) });
       if (!response.ok) fail('WECHAT_SHIPPING_PROVIDER_HTTP_ERROR', 502);
       const body = await boundedWechatJson<JsonObject>(response);
+      if (path === 'get_order' && body.errcode === 10060001) fail('WECHAT_SHIPPING_ORDER_NOT_FOUND', 409);
       // Error 10060023 (unchanged) is not proof that OUR parcel was recorded.
       if (body.errcode !== 0) fail('WECHAT_SHIPPING_PROVIDER_REJECTED', 502);
       return body;
-    } catch {
+    } catch (error) {
       // Fetch errors can contain access-token URLs. Never expose them or an
       // upstream errmsg. A failed upload has an UNKNOWN external outcome.
+      if (error instanceof DomainError && error.code === 'WECHAT_SHIPPING_ORDER_NOT_FOUND') throw error;
       fail(path === 'get_order' ? 'WECHAT_SHIPPING_QUERY_UNAVAILABLE' : 'WECHAT_SHIPPING_UPLOAD_OUTCOME_UNKNOWN', 503);
     }
   }

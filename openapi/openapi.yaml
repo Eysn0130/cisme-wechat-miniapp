@@ -674,6 +674,49 @@ paths:
           $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
+  /v1/me/rewards/claims/{claimId}/tracking:
+    get:
+      tags:
+        - Rewards
+      operationId: getOwnTravelRewardTracking
+      summary: Read carrier observations for the current gift shipment as the claim owner
+      security:
+        - session: []
+      x-release-stage: V2.1-R4-TRV
+      x-acceptance-ids:
+        - TRV-FULFILL-01
+      parameters:
+        - in: path
+          name: claimId
+          required: true
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - in: query
+          name: version
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2000000000
+      responses:
+        '200':
+          description: Carrier observations, an empty result, or no available query for this shipment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParcelTracking'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
   /v1/me/rewards/claims/{claimId}/{action}:
     post:
       tags:
@@ -2390,11 +2433,11 @@ paths:
       tags: [Commerce, Authority]
       operationId: managementCommerceOrders
       security: [{session: []}]
-      description: Requires commerce.order.read; the list does not read delivery snapshots and always returns address as null. Masked delivery detail is available only from the authorized detail endpoint.
+      description: Requires commerce.order.read. The list includes the buyer display name and member number when present. Delivery address is always null.
       parameters:
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/PageLimit'}
-        - {in: query, name: stage, schema: {type: string, enum: [all, pending_payment, unshipped, shipped, completed, refunded, closed]}}
+        - {in: query, name: stage, schema: {type: string, enum: [all, pending_payment, payment_review, unshipped, shipped, completed, refunded, closed]}}
         - {in: query, name: from, schema: {type: string, format: date}, description: Inclusive creation date in Asia/Shanghai.}
         - {in: query, name: through, schema: {type: string, format: date}, description: Inclusive creation date in Asia/Shanghai.}
       responses: {'200': {description: Cursor-paged order summary list with address always null}, '403': {$ref: '#/components/responses/Problem'}}
@@ -3073,7 +3116,7 @@ paths:
       tags: [Commerce]
       operationId: myShipmentLogisticsView
       security: [{session: []}]
-      parameters: [{$ref: '#/components/parameters/OrderId'}]
+      parameters: [{$ref: '#/components/parameters/OrderId'}, {in: query, name: version, schema: {type: integer, minimum: 1, maximum: 2000000000}}]
       description: Explicit active-buyer action for this application's verified paid shipment. Registers the existing waybill with the official query component, using a separately revocable logistics.query.register grant. Encrypted durable per-shipment token cache and dispatch-before-network journal prevent automatic redispatch after unknown outcomes. No courier purchase, local receipt, refund or settlement change. Token is an owner-only capability and must never enter page data or storage.
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false}}}}
       responses: {'200': {description: Buyer-only official plugin capability, content: {application/json: {schema: {type: object, additionalProperties: false, required: [orderId, shipmentId, source, waybillToken], properties: {orderId: {$ref: '#/components/schemas/Uuid'}, shipmentId: {$ref: '#/components/schemas/Uuid'}, source: {type: string, const: wechat_logistics_plugin}, waybillToken: {type: string, minLength: 20, maxLength: 4096}}}}}}, '403': {$ref: '#/components/responses/Problem'}, '404': {$ref: '#/components/responses/Problem'}, '409': {$ref: '#/components/responses/Problem'}, '503': {$ref: '#/components/responses/Problem'}}
@@ -3081,9 +3124,15 @@ paths:
     get:
       operationId: myShipmentTracking
       security: [{session: []}]
-      parameters: [{$ref: '#/components/parameters/OrderId'}]
-      description: Owner-only bound waybill query with post-network active-member recheck, no-store response and count-only audit. Requires a separately approved logistics grant; no local receipt, delivery, refund or settlement mutation.
-      responses: {'200': {description: At most 100 timestamped WeChat logistics observations}, '404': {$ref: '#/components/responses/Problem'}, '503': {$ref: '#/components/responses/Problem'}}
+      parameters: [{$ref: '#/components/parameters/OrderId'}, {in: query, name: version, schema: {type: integer, minimum: 1, maximum: 2000000000}}]
+      description: Active owner only. Reads the current waybill using an authorized carrier or the bound WeChat logistics account. Rechecks membership and shipment after external I/O. The optional version rejects superseded parcels for current clients.
+      responses:
+        '200': {description: Newest-first observations from wechat_logistics or jd_logistics, with shipment and order identifiers, observedAt and events}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
   /v1/management/logistics/capabilities:
     get:
       operationId: managementLogisticsCapabilities
@@ -3111,8 +3160,10 @@ paths:
       tags: [Commerce]
       operationId: managementShipment
       security: [{session: []}]
-      parameters: [{$ref: '#/components/parameters/OrderId'}]
-      responses: {'200': {description: Shipment detail restricted to current commerce.fulfillment.manage authority}, '403': {$ref: '#/components/responses/Problem'}}
+      parameters:
+        - {$ref: '#/components/parameters/OrderId'}
+        - {in: query, name: includeDeliveryAddress, schema: {type: string, enum: ['1']}, description: Include the recipient name phone and full address from the original order snapshot for dispatch.}
+      responses: {'200': {description: Private no-store shipment detail restricted to current commerce.fulfillment.manage authority. Address access is audited without recording its contents.}, '403': {$ref: '#/components/responses/Problem'}}
     post:
       tags: [Commerce]
       operationId: dispatchShipment
@@ -3793,6 +3844,27 @@ paths:
               additionalProperties: false
               required: []
               properties: {}
+  /v1/me/points/redemptions/{id}/tracking:
+    get:
+      tags: [Commerce]
+      operationId: memberPointsRedemptionTracking
+      summary: Current carrier observations for the owner of a shipped points gift
+      security: [{session: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
+        - {in: query, name: version, required: true, schema: {type: integer, minimum: 1, maximum: 10000000}}
+      responses:
+        '200':
+          description: Carrier observations or unavailable tracking
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ParcelTracking'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
   /v1/me/points/redemptions/{id}/{action}:
     post:
       tags:
@@ -4484,6 +4556,33 @@ components:
         - issuedAt
         - expiresAt
         - terms
+    ParcelTracking:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - events
+      properties:
+        status:
+          type: string
+          enum: [available, empty, unavailable]
+        events:
+          type: array
+          description: Carrier observations in descending timestamp order
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [time, label, message]
+            properties:
+              time:
+                type: string
+                format: date-time
+              label:
+                type: string
+              message:
+                type: string
+                maxLength: 200
     TravelRewardClaim:
       type: object
       properties:

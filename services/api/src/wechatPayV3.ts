@@ -11,11 +11,15 @@ export type PaymentTransaction={appid?:unknown;mchid?:unknown;out_trade_no?:unkn
   promotion_detail?:unknown;payer?:{openid?:unknown}};
 export type RefundTransaction={mchid?:unknown;out_trade_no?:unknown;transaction_id?:unknown;out_refund_no?:unknown;
   refund_id?:unknown;refund_status?:unknown;success_time?:unknown;
-  amount?:{total?:unknown;refund?:unknown;payer_total?:unknown;payer_refund?:unknown;currency?:unknown}};
+  amount?:{total?:unknown;refund?:unknown;payer_total?:unknown;payer_refund?:unknown;discount_refund?:unknown;currency?:unknown}};
 export type RefundQueryResult=Omit<RefundTransaction,"refund_status">&{status?:unknown;create_time?:unknown};
 export interface PaymentBinding{appId:string;merchantId:string;outTradeNo:string;totalCents:number;currency:"CNY";payerOpenid:string;}
 export interface RefundBinding{merchantId:string;outTradeNo:string;providerTransactionId:string;outRefundNo:string;
-  totalCents:number;refundCents:number;payerTotalCents:number;payerRefundCents:number;}
+  totalCents:number;refundCents:number;payerTotalCents:number;payerRefundCents:number|null;}
+export function expectedPayerRefund(total:number,payerTotal:number,refund:number,plannedCash:number){
+  if(payerTotal===total)return plannedCash;
+  return refund===total?payerTotal:null;
+}
 export interface TransferBinding{appId:string;merchantId:string;outBillNo:string;payeeOpenid:string;
   amountCents:number;sceneId:string;remark:string;notifyUrl:string;
   sceneReportInfos?:ReadonlyArray<{info_type:string;info_content:string}>;}
@@ -91,21 +95,43 @@ export function assertPaymentBinding(transaction:PaymentTransaction,binding:Paym
     typeof transaction.transaction_id!=="string"||!transaction.transaction_id||
     typeof transaction.success_time!=="string"||!Number.isFinite(Date.parse(transaction.success_time)))
     reject("微信支付事实与订单、金额或付款身份不匹配");
-  // total is the channel order amount, not proof of what the payer paid. The
-  // official success callback includes payer_total; query responses may omit
-  // it. Preserve an authenticated payment regardless, but do not release
-  // stock or accrue commission for an unknown/discounted composition.
+  // The original channel amount and the customer's cash contribution are
+  // different facts. An incomplete but authenticated success is durable and
+  // can be completed later by a signed query of the same transaction.
   const payerTotal=transaction.amount?.payer_total;
   const payerTotalCents=Number.isSafeInteger(payerTotal)&&Number(payerTotal)>=0&&
     Number(payerTotal)<=binding.totalCents?Number(payerTotal):null;
+  const payerCurrency=transaction.amount?.payer_currency;
+  const currencyMatches=payerCurrency===undefined||payerCurrency===binding.currency;
   const compositionSupported=payerTotalCents===binding.totalCents&&
-    transaction.amount?.payer_currency==="CNY"&&
+    currencyMatches&&
     (transaction.promotion_detail===undefined||
       Array.isArray(transaction.promotion_detail)&&transaction.promotion_detail.length===0);
+  const discountCents=payerTotalCents===null?null:binding.totalCents-payerTotalCents;
+  const verifiedDiscountCents=discountCents!==null&&discountCents>0&&
+    currencyMatches&&matchesWechatDiscount(transaction.promotion_detail,discountCents)?discountCents:null;
   return {providerTransactionId:transaction.transaction_id,orderNumber:binding.outTradeNo,
     totalCents:binding.totalCents,currency:binding.currency,merchantId:binding.merchantId,appId:binding.appId,
     paidAt:new Date(transaction.success_time).toISOString(),payerTotalCents,
-    compositionStatus:compositionSupported?"full_cash" as const:"unknown_or_discounted" as const};
+    compositionStatus:compositionSupported?"full_cash" as const:"unknown_or_discounted" as const,verifiedDiscountCents};
+}
+
+function matchesWechatDiscount(value:unknown,discountCents:number){
+  if(!Array.isArray(value)||value.length<1||value.length>100)return false;
+  const seen=new Set<string>();
+  let sum=0;
+  for(const promotion of value){
+    if(!promotion||typeof promotion!=="object")return false;
+    const {coupon_id:id,amount,scope,currency}=promotion as Record<string,unknown>;
+    if(typeof id!=="string"||!id.trim()||id.length>64||seen.has(id)||
+      typeof amount!=="number"||!Number.isSafeInteger(amount)||amount<1||amount>discountCents||
+      (scope!==undefined&&scope!=="GLOBAL"&&scope!=="SINGLE")||
+      (currency!==undefined&&currency!=="CNY"))return false;
+    seen.add(id);
+    sum+=amount;
+    if(sum>discountCents)return false;
+  }
+  return sum===discountCents;
 }
 export function decodePaymentNotification(input:{rawBody:Uint8Array;headers:HeaderMap;publicKeys:ReadonlyMap<string,string>;
   apiV3Key:string;now?:Date}){
@@ -152,29 +178,33 @@ export function decodeTransferNotification(input:{rawBody:Uint8Array;headers:Hea
   return {eventId:notification.id,serial,transfer};
 }
 export function assertRefundBinding(refund:RefundTransaction,binding:RefundBinding,status:"SUCCESS"|"CLOSED"|"ABNORMAL"|"PROCESSING"){
-  const amount=refund.amount;
+  const amount=refund.amount,payerRefund=amount?.payer_refund;
   if(refund.mchid!==binding.merchantId||refund.out_trade_no!==binding.outTradeNo||
     refund.transaction_id!==binding.providerTransactionId||refund.out_refund_no!==binding.outRefundNo||
     typeof refund.refund_id!=="string"||refund.refund_id.length<8||refund.refund_status!==status||
     amount?.total!==binding.totalCents||amount?.refund!==binding.refundCents||
-    amount?.payer_total!==binding.payerTotalCents||amount?.payer_refund!==binding.payerRefundCents||
+    amount?.payer_total!==binding.payerTotalCents||(amount?.currency!==undefined&&amount.currency!=="CNY")||
+    typeof payerRefund!=="number"||!Number.isSafeInteger(payerRefund)||payerRefund<0||
+    (binding.payerRefundCents!==null&&payerRefund!==binding.payerRefundCents)||
     !Number.isSafeInteger(binding.totalCents)||!Number.isSafeInteger(binding.refundCents)||
-    !Number.isSafeInteger(binding.payerTotalCents)||!Number.isSafeInteger(binding.payerRefundCents)||
+    !Number.isSafeInteger(binding.payerTotalCents)||
     binding.totalCents<=0||binding.refundCents<=0||binding.refundCents>binding.totalCents||
-    binding.payerTotalCents<=0||binding.payerTotalCents>binding.totalCents||
-    binding.payerRefundCents<=0||binding.payerRefundCents>binding.payerTotalCents||
-    binding.payerRefundCents>binding.refundCents)
+    binding.payerTotalCents<0||binding.payerTotalCents>binding.totalCents||
+    payerRefund>binding.payerTotalCents||payerRefund>binding.refundCents||
+    binding.refundCents-payerRefund>binding.totalCents-binding.payerTotalCents||
+    (amount?.discount_refund!==undefined&&amount.discount_refund!==binding.refundCents-payerRefund))
     reject("微信退款事实与原交易或商户退款单不匹配");
   if(status==="SUCCESS"&&
     (typeof refund.success_time!=="string"||!Number.isFinite(Date.parse(refund.success_time))))
     reject("微信退款成功时间无效");
   return {providerRefundId:refund.refund_id,status,totalCents:binding.totalCents,
-    refundCents:binding.refundCents,payerRefundCents:binding.payerRefundCents,
+    refundCents:binding.refundCents,payerRefundCents:payerRefund,
     succeededAt:status==="SUCCESS"?new Date(String(refund.success_time)).toISOString():null};
 }
 export function assertRefundQueryBinding(result:RefundQueryResult,binding:RefundBinding){
   const status=String(result.status);
   if(!["SUCCESS","CLOSED","ABNORMAL","PROCESSING"].includes(status)||result.amount?.currency!=="CNY"||
+    (result.mchid!==undefined&&result.mchid!==binding.merchantId)||
     typeof result.create_time!=="string"||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(result.create_time)||
     !Number.isFinite(Date.parse(result.create_time)))
     reject("微信退款查询状态、币种或受理时间无效");

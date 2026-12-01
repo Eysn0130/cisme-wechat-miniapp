@@ -371,10 +371,13 @@ export class CommercialMembershipService {
     }else{
       const attributed=section==="attributed-orders";
       const result=await this.pool.query(`SELECT o.id,o.order_number,o.status,o.total_cents,o.created_at,o.created_at::text AS cursor_at,
-        o.transaction_source_kind,l.product_name,s.basis_points,s.source_kind AS attribution_source_kind,s.cash_merchandise_cents,
+        o.transaction_source_kind,l.product_name,s.basis_points,s.source_kind AS attribution_source_kind,
+        s.cash_merchandise_cents-COALESCE(v.discount_cents,0) AS cash_merchandise_cents,
         (SELECT COALESCE(sum(e.amount_cents),0)::bigint FROM commission_ledger_entry e WHERE e.order_id=o.id) AS commission_net_cents
         FROM commerce_order o LEFT JOIN commerce_order_line l ON l.order_id=o.id AND l.line_number=1
         LEFT JOIN commission_order_snapshot s ON s.order_id=o.id
+        LEFT JOIN commission_payment_inbox p ON p.order_id=o.id AND p.state='applied'
+        LEFT JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=p.id
         WHERE ${attributed?"s.referrer_member_id":"o.member_id"}=$1
           AND ($2::timestamptz IS NULL OR (o.created_at,o.id)<($2::timestamptz,$3::uuid))
         ORDER BY o.created_at DESC,o.id DESC LIMIT $4`,[id,cursor?.at??null,cursor?.id??null,limit+1]);

@@ -1,0 +1,7 @@
+.parcel-timeline{color:var(--cisme-muted);font-size:13px;line-height:1.55;word-break:normal;margin:12rpx 0}
+.parcel-timeline .parcel-heading{display:block;color:var(--cisme-ink);font-weight:600;margin-bottom:12rpx}
+.parcel-node{position:relative;margin-left:6rpx;border-left:1rpx solid var(--cisme-line);padding:0 0 20rpx 24rpx}
+.parcel-dot{position:absolute;left:-6rpx;top:12rpx;width:12rpx;height:12rpx;border-radius:50%;background:var(--cisme-line)}
+.parcel-dot-active{background:var(--cisme-plum)}
+.parcel-event{display:flex;align-items:baseline;flex-wrap:wrap;gap:6rpx 16rpx}
+.parcel-timeline .parcel-state{color:var(--cisme-ink);font-weight:500}

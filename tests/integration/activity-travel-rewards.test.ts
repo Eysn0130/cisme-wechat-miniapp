@@ -8,6 +8,7 @@ import {createApiGatewayStorage} from '../../services/api/src/storage';
 import {ActivityRewardService} from '../../services/api/src/activityRewards';
 import {AuthorityService} from '../../services/api/src/authority';
 import {DeliveryAddressService} from '../../services/api/src/deliveryAddress';
+import type {ParcelTracking} from '../../services/api/src/parcelTracking';
 import {CareOnboardingService,careQuestions} from '../../services/api/src/careOnboarding';
 import {settlePurchaseCoupon} from '../../services/api/src/rewardLedger';
 import {transaction} from '../../services/api/src/db';
@@ -203,6 +204,42 @@ describe('TRV native service and HTTP business authority',()=>{
   expect((await rewards.mine(x.p.memberId)).coupons[0]?.state).toBe('locked');
   await transaction(pool,c=>settlePurchaseCoupon(c,order.json().id,'consume',new Date()));expect((await rewards.mine(x.p.memberId)).coupons[0]?.state).toBe('used');
  });
+ it('returns only the current owner’s gift tracking without changing fulfillment or issuing a coupon',async()=>{
+  const x=await ready(),r=await claim(x);
+  const trackingUrl=(version:number)=>`/v1/me/rewards/claims/${r.id}/tracking?version=${version}`;
+  await rewards.operate(operator.memberId,r.id,key(),'ship',{expectedVersion:1,carrierName:'京东快递',trackingNumber:'JD-FIXTURE-GIFT01'});
+  expect((await rewards.detail(x.p.memberId,r.id)).carrierCode).toBe('JD');
+  await pool.query('UPDATE activity_reward_claim SET carrier_code=NULL WHERE id=$1',[r.id]);
+  const unconfigured=await app.inject({url:trackingUrl(2),headers:auth(x.p)});
+  expect(unconfigured.statusCode,unconfigured.body).toBe(200);
+  expect(unconfigured.headers['cache-control']).toBe('private, no-store');
+  expect(unconfigured.json()).toEqual({status:'unavailable',events:[]});
+  expect((await app.inject({url:trackingUrl(2),headers:auth(operator)})).statusCode).toBe(404);
+  expect((await app.inject({url:trackingUrl(1),headers:auth(x.p)})).statusCode).toBe(409);
+
+  let answer!:(value:ParcelTracking)=>void;
+  let queried!:()=>void;
+  const projection=new Promise<ParcelTracking>(resolve=>answer=resolve);
+  const started=new Promise<void>(resolve=>queried=resolve);
+  let delay=false,calls=0;
+  const available:ParcelTracking={status:'available',events:[{time:'2026-12-01T01:30:00.000Z',label:'已签收',message:'隔离签收节点'}]};
+  const tracked=new ActivityRewardService(pool,config,new AuthorityService(pool,'test'),new DeliveryAddressService(pool,config),async parcel=>{
+   calls++;
+   expect(parcel).toEqual({carrierCode:'JD',carrierName:'京东快递',trackingNumber:'JD-FIXTURE-GIFT01'});
+   if(delay){queried();return projection;}
+   return available;
+  });
+  await expect(tracked.tracking(operator.memberId,r.id,'2')).rejects.toMatchObject({code:'REWARD_NOT_FOUND'});
+  expect(calls).toBe(0);
+  expect(await tracked.tracking(x.p.memberId,r.id,'2')).toEqual(available);
+  expect(await rewards.detail(x.p.memberId,r.id)).toMatchObject({state:'shipped',receivedAt:null,couponId:null});
+  delay=true;
+  const prior=expect(tracked.tracking(x.p.memberId,r.id,'2')).rejects.toMatchObject({code:'REWARD_CHANGED'});
+  await started;
+  await rewards.operate(operator.memberId,r.id,key(),'correct_shipment',{expectedVersion:2,carrierCode:'JD',carrierName:'京东快递',trackingNumber:'JD-FIXTURE-GIFT02',reason:'隔离更正凭证'});
+  answer(available);
+  await prior;
+ });
  it('keeps the original shipment and blocks corrections after gift aftersales start',async()=>{
   const x=await ready(),r=await claim(x),before=await rewards.detail(x.p.memberId,r.id);
   expect(Date.parse(before.dispatchDueAt!)-Date.parse(before.createdAt)).toBe(72*3600000);
@@ -304,12 +341,12 @@ it('exports the exact filtered gift fulfillment with frozen recipient data, both
 it('previews real gift shipment rows and registers a confirmed workbook atomically with exact replay',async()=>{
  const a=await ready(),b=await ready(),ca=await claim(a),cb=await claim(b),ra=await rewards.detail(operator.memberId,ca.id,true),rb=await rewards.detail(operator.memberId,cb.id,true);
  const recent=await rewards.management(operator.memberId,{activityId:activity.id,claimCursor:'start'});expect(recent.claims.slice(0,2).map(c=>c.id)).toEqual([cb.id,ca.id]);await expect(rewards.management(operator.memberId,{activityId:activity.id,claimCursor:'invalid'})).rejects.toMatchObject({code:'PAGE_CURSOR_INVALID'});
- const url=`/v1/management/rewards/activities/${activity.id}/shipments`,xlsx=fulfillmentWorkbook([['领取单号','承运商','物流单号'],[ra.claimNumber,'合成承运商','SYNBULK00001'],[rb.claimNumber,'合成承运商','SYNBULK00002']]);
+ const url=`/v1/management/rewards/activities/${activity.id}/shipments`,xlsx=fulfillmentWorkbook([['领取单号','承运商','物流单号'],[ra.claimNumber,'京东快递','SYNBULK00001'],[rb.claimNumber,'合成承运商','SYNBULK00002']]);
  const payload={filename:'合成礼品发货.xlsx',contentBase64:xlsx.toString('base64')};
  expect((await app.inject({method:'POST',url:url+'/preview',headers:auth(a.p),payload})).statusCode).toBe(403);
  const mixedPayload={...payload,contentBase64:fulfillmentWorkbook([
   ['领取单号','承运商','物流单号'],
-  [ra.claimNumber,'合成承运商','SYNBULK00001'],['','',''],[rb.claimNumber,'合成承运商','']
+  [ra.claimNumber,'京东快递','SYNBULK00001'],['','',''],[rb.claimNumber,'合成承运商','']
  ]).toString('base64')};
  const review=(override:Record<string,unknown>)=>app.inject({method:'POST',url:url+'/preview',headers:auth(operator),payload:override});
  expect((await review(mixedPayload)).statusCode).toBe(422);
@@ -331,9 +368,10 @@ it('previews real gift shipment rows and registers a confirmed workbook atomical
  const entries=preview.json().entries.map((x:any)=>({id:x.id,expectedVersion:x.expectedVersion,carrierName:x.carrierName,trackingNumber:x.trackingNumber}));
  const changed=entries.map((x:any,i:number)=>i===1?{...x,expectedVersion:x.expectedVersion+1}:x);
  const rejected=await app.inject({method:'POST',url:url+'/import',headers:{...auth(operator),'idempotency-key':key()},payload:{entries:changed}});expect(rejected.statusCode,rejected.body).toBe(409);expect((await rewards.detail(a.p.memberId,ca.id)).state).toBe('placed');
- const operation=key(),submit=()=>app.inject({method:'POST',url:url+'/import',headers:{...auth(operator),'idempotency-key':operation},payload:{entries:entries.slice(0,1)}});
+ const confirmed=mixed.json().entries.map(({id,expectedVersion,carrierName,trackingNumber}:any)=>({id,expectedVersion,carrierName,trackingNumber}));
+ const operation=key(),submit=()=>app.inject({method:'POST',url:url+'/import',headers:{...auth(operator),'idempotency-key':operation},payload:{entries:confirmed}});
  const result=await submit();expect(result.statusCode,result.body).toBe(200);expect(result.json()).toMatchObject({state:'shipped',count:1});expect((await submit()).json()).toEqual(result.json());
- expect(await rewards.detail(a.p.memberId,ca.id)).toMatchObject({state:'shipped',trackingNumber:'SYNBULK00001',version:2});
+ expect(await rewards.detail(a.p.memberId,ca.id)).toMatchObject({state:'shipped',carrierCode:'JD',trackingNumber:'SYNBULK00001',version:2});
  expect(await rewards.detail(b.p.memberId,cb.id)).toMatchObject({state:'placed',version:1});
  const receipt={status:'found',action:'reward.shipment.import',record:{id:activity.id,state:'shipped',count:1}};
  expect(await rewards.commandReceipt(operator.memberId,operation)).toMatchObject(receipt);

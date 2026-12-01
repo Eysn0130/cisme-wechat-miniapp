@@ -1,17 +1,17 @@
-import {beijingDateParts} from '../../services/business-time';
 import {sectionTabValue} from '../../services/section-tabs';
 import { authorityProjection } from "../../services/authority";
 import { clearAuthenticationRedirectSuppression, requireMemberAccess, retainMemberSnapshot } from "../../services/api";
 import { commerceContextRevision } from "../../services/commerce-command-store";
 import { cancelPageReads } from "../../services/page-requests";
 import { centsToYuan } from "../../services/commerce";
-import { orderLineSummary, managementOrders, type CommerceOrderSummary } from "../../services/orders";
+import { nativeCatalogImage } from "../../services/catalog";
+import { managementOrders, orderPaymentReviewLabel, orderSkuLabel, type CommerceOrderSummary } from "../../services/orders";
 import { currentChromeStyle } from "../../services/layout";
 import { aftersaleLabels } from '../../services/order-aftersale';
 const labels:Record<string,string>={pending_payment:"待支付",cancelled:"已取消",expired:"已超时",paid:"已付款"};
 Page({
   lastToken:"",lastRevision:-1,
-  data:{stage:'all',from:'',through:'',totalCount:null as number|null,canRewards:false,canAftersale:false,stages:[{id:'all',label:'全部'},{id:'pending_payment',label:'待付款'},{id:'unshipped',label:'待发货'},{id:'shipped',label:'已发货'},{id:'completed',label:'已完成'},{id:'refunded',label:'已退款'},{id:'closed',label:'已关闭'}],hasSnapshot:false,chromeStyle:currentChromeStyle(),items:[] as any[],nextCursor:null as string|null,loading:true,refreshing:false,loadingMore:false,navigating:false,error:"",pageAlive:true,visible:true,coreReady:false,loadAttempt:0},
+  data:{stage:'all',from:'',through:'',totalCount:null as number|null,canRewards:false,canAftersale:false,stages:[{id:'all',label:'全部'},{id:'pending_payment',label:'待付款'},{id:'payment_review',label:'付款待核对'},{id:'unshipped',label:'待发货'},{id:'shipped',label:'已发货'},{id:'completed',label:'已完成'},{id:'refunded',label:'已退款'},{id:'closed',label:'已关闭'}],hasSnapshot:false,chromeStyle:currentChromeStyle(),items:[] as any[],nextCursor:null as string|null,loading:true,refreshing:false,loadingMore:false,navigating:false,error:"",pageAlive:true,visible:true,coreReady:false,loadAttempt:0},
   onResize(){this.setData({chromeStyle:currentChromeStyle()});},
   syncSession(){const token=getApp<IAppOption>().globalData.sessionToken,revision=commerceContextRevision();
     if(token!==this.lastToken||revision!==this.lastRevision){cancelPageReads(this);this.data.loadAttempt+=1;this.lastToken=token;this.lastRevision=revision;
@@ -23,10 +23,20 @@ Page({
   onUnload(){this.onHide();this.data.pageAlive=false;},
   current(attempt:number,token:string){return this.data.pageAlive&&this.data.visible&&this.data.loadAttempt===attempt&&this.lastToken===token&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision();},
   canOpen(){return this.data.coreReady&&this.current(this.data.loadAttempt,this.lastToken)&&!this.data.navigating;},
-  normalize(items:CommerceOrderSummary[]){return items.map(item=>({...item,statusLabel:item.aftersale?aftersaleLabels[item.aftersale.phase]
-    :item.status==="paid"&&(item.refundedCents??0)>0?(item.refundedCents!>=item.totalCents?"已退款":"部分退款")
-    :item.status==='paid'?({unshipped:'待发货',shipped:'已发货',completed:'已完成'}[item.fulfillmentState??'unshipped']??'已付款')
-    :(labels[item.status]??"状态待核对"),totalYuan:centsToYuan(item.totalCents),createdLabel:beijingDateParts(item.createdAt).date+' '+beijingDateParts(item.createdAt).time,summary:item.lines.map(orderLineSummary).join("；")}));},
+  normalize(items:CommerceOrderSummary[]){
+    return items.map(item=>{
+      const [first,...otherLines]=item.lines;
+      const spec=first?[orderSkuLabel(first),`${first.quantity}件`,
+        otherLines.length?`另 ${otherLines.reduce((count,line)=>count+line.quantity,0)} 件`:''].filter(Boolean).join(' · '):'';
+      const statusLabel=item.aftersale?aftersaleLabels[item.aftersale.phase]
+        :item.status==="paid"&&(item.refundedCents??0)>0?(item.refundedCents!>=item.totalCents?"已退款":"部分退款")
+        :item.status==='paid'?({unshipped:'待发货',shipped:'已发货',completed:'已完成'}[item.fulfillmentState??'unshipped']??'已付款')
+        :(orderPaymentReviewLabel(item)??labels[item.status]??"状态待核对");
+      return {...item,statusLabel,totalYuan:centsToYuan(item.totalCents),
+        cardTitle:first?.productName??'商品订单',cardImage:nativeCatalogImage(first?.image),cardSpec:spec,
+        buyerCode:item.buyerNumber?`No. ${item.buyerNumber.padStart(5,'0')}`:''};
+    });
+  },
   async load(event?:WechatMiniprogram.TouchEvent){
     if(!this.data.visible||!this.data.pageAlive)return;
     if(event?.type)clearAuthenticationRedirectSuppression();this.syncSession();

@@ -18,6 +18,7 @@ import { catalogPublicImageUrl } from './catalogPublicMedia.js';
 import { WechatLogisticsQueryClient,WechatLogisticsMessageClient,type LogisticsMessageCapability,type LogisticsQueryCapability,type LogisticsQueryChannel } from './wechatLogisticsQuery.js';
 import { WechatLogisticsClient, type LogisticsCapability } from './wechatLogistics.js';
 import {PaidParcelSource} from './paidParcel.js';
+import {parcelTracking} from './parcelTracking.js';
 import {LogisticsMessageService} from './logisticsMessages.js';
 import {WechatTradeAccountClient} from './wechatTradeAccount.js';
 import {WechatTradeEvents} from './wechatTradeEvents.js';
@@ -97,7 +98,8 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
       hashKey:derive(config.contacts.hashKey!,'cisme-logistics-message-binding-v1'),keyVersion:config.contacts.keyVersion});
   const queryChannel=testQueryChannel??new WechatLogisticsQueryClient(token,authorize,fetch,'query',()=>{cached=undefined;});
   const service=new OrderFulfillmentService(pool,authority,addresses,sync,true,new WechatLogisticsClient(token,authorize),messages,
-    queryChannel.carriers?()=>queryChannel.carriers!({appId:profile.appId,merchantId:profile.merchantId}):undefined);
+    queryChannel.carriers?()=>queryChannel.carriers!({appId:profile.appId,merchantId:profile.merchantId}):undefined,
+    config.env==='production'&&config.commerce.jdTrackingFile?parcelTracking(config):undefined);
   const logisticsView=new LogisticsViewService(pool,new DeliveryAddressService(pool,config),sync,
     queryChannel,{appId:profile.appId,merchantId:profile.merchantId,
       encryptionKey:derive(config.contacts.encryptionKey!,'cisme-logistics-query-encryption-v1'),

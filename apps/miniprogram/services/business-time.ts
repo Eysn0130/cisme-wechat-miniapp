@@ -11,3 +11,7 @@ export function beijingDateLabel(value:string|null):string{
   const date=value?beijingDateParts(value).date:'';
   return date?date.replace(/-/g,'/'):'未设置';
 }
+export function beijingDateTimeLabel(value:string):string{
+  const {date,time}=beijingDateParts(value);
+  return date?`${date} ${time}`:"";
+}

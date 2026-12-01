@@ -2,7 +2,8 @@ import { clearAuthenticationRedirectSuppression, historicalCommerceClosed, histo
 import { commerceContextRevision } from "../../services/commerce-command-store";
 import { cancelPageReads } from "../../services/page-requests";
 import { centsToYuan } from "../../services/commerce";
-import { orderLineSummary, myOrders, type CommerceOrderSummary } from "../../services/orders";
+import { orderLineSummary, orderPaymentReviewLabel, myOrders, type CommerceOrderSummary } from "../../services/orders";
+import {beijingDateTimeLabel} from '../../services/business-time';
 import { currentChromeStyle } from "../../services/layout";
 import { aftersaleLabels } from '../../services/order-aftersale';
 const labels:Record<string,string>={pending_payment:"待支付",cancelled:"已取消",expired:"已超时",paid:"已付款"};
@@ -13,7 +14,7 @@ function orderStatusLabel(item:CommerceOrderSummary){
     if(item.fulfillmentState==='completed')return '已收货';
     if(item.fulfillmentState==='shipped')return '已发货';
   }
-  return labels[item.status]??'状态更新中';
+  return orderPaymentReviewLabel(item)??labels[item.status]??'状态更新中';
 }
 Page({
   lastToken:"",lastRevision:-1,
@@ -29,7 +30,7 @@ Page({
   onUnload(){this.onHide();this.data.pageAlive=false;},
   current(attempt:number,token:string){return this.data.pageAlive&&this.data.visible&&this.data.loadAttempt===attempt&&this.lastToken===token&&token===historicalCommerceToken()&&this.lastRevision===commerceContextRevision();},
   canOpen(){return this.data.coreReady&&this.current(this.data.loadAttempt,this.lastToken)&&!this.data.navigating;},
-  normalize(items:CommerceOrderSummary[]){return items.map(item=>({...item,statusLabel:orderStatusLabel(item),totalYuan:centsToYuan(item.totalCents),createdLabel:new Date(item.createdAt).toLocaleString("zh-CN",{hour12:false}),summary:item.lines.map(orderLineSummary).join("；")}));},
+  normalize(items:CommerceOrderSummary[]){return items.map(item=>({...item,statusLabel:orderStatusLabel(item),totalYuan:centsToYuan(item.totalCents),createdLabel:beijingDateTimeLabel(item.createdAt),summary:item.lines.map(orderLineSummary).join("；")}));},
   async load(event?:WechatMiniprogram.TouchEvent){
     if(!this.data.visible||!this.data.pageAlive)return;
     if(event?.type)clearAuthenticationRedirectSuppression();this.syncSession();

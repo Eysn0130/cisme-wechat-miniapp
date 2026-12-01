@@ -1,4 +1,5 @@
 @import "../../styles/read-loading.wxss";
+@import "../../styles/shipment-tracking.wxss";
 @import "../../styles/fulfillment-policy.wxss";
 @import "../../styles/action-hierarchy.wxss";
 @import "../../components/points-celebration/index.wxss";
@@ -262,10 +263,7 @@
 .shipment-card__tracking{color:var(--cisme-ink);font-size:var(--cisme-text-action);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .shipment-card__copy{flex:none;min-height:var(--cisme-hit-target);color:var(--cisme-plum)}
 .shipment-card__details{margin:6rpx 0 0;padding:0;justify-content:flex-start}
-.receipt-status{display:flex;flex-direction:column;gap:4rpx;margin-top:16rpx;padding-top:16rpx;border-top:1rpx solid var(--cisme-line);color:var(--cisme-ink);font-size:var(--cisme-text-body);line-height:22px}
-.receipt-status__label{font-weight:500}
 .receipt-status__error{display:block;color:#8d3150;font-size:var(--cisme-text-body);line-height:22px}
-.receipt-status .detail-copy{margin-top:0}
 .shipment-card__hint{margin-top:14rpx}
 .shipment-card__primary{margin-top:12rpx}
 .shipment-card__query{width:100%;margin-top:8rpx;justify-content:flex-start;text-align:left}
@@ -484,4 +482,3 @@
 .order-paymentbar{position:fixed;z-index:35;right:0;bottom:0;left:0;display:flex;align-items:center;gap:24rpx;padding:16rpx 28rpx calc(env(safe-area-inset-bottom) + 16rpx);border-top:1rpx solid var(--cisme-line);background:#faf7fb}
 .order-paymentbar__amount{flex:none;color:var(--cisme-ink);font-size:23px;font-weight:500;line-height:1.35;font-variant-numeric:tabular-nums}
 .order-paymentbar .primary{flex:1;min-width:0;margin:0;box-shadow:none}
-.order-history__toggle{justify-content:flex-start;padding:0;color:var(--cisme-muted);font-size:.875rem}

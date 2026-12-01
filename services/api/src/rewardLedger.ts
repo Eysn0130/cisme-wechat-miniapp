@@ -55,7 +55,8 @@ export async function settlePurchaseCoupon(c:DbClient,orderId:string,mode:'consu
 }
 export async function restoreRefundedCoupon(c:DbClient,orderId:string,now:Date){
  const coupon=(await c.query("SELECT * FROM member_purchase_coupon WHERE order_id=$1 AND state='used' FOR UPDATE",[orderId])).rows[0];if(!coupon)return;
- const totals=(await c.query(`SELECT o.total_cents,COALESCE((SELECT sum(i.payer_refund_cents) FROM commission_refund_intent i WHERE i.order_id=o.id AND i.state='succeeded'),0)::text AS refunded
+ const totals=(await c.query(`SELECT o.total_cents,COALESCE((SELECT sum(a.gross_cents)
+  FROM commission_refund_intent i JOIN commerce_refund_amount a ON a.refund_intent_id=i.id WHERE i.order_id=o.id AND i.state='succeeded'),0)::text AS refunded
   FROM commerce_order o WHERE o.id=$1`,[orderId])).rows[0];
  if(!totals||Number(totals.refunded)<Number(totals.total_cents))return;
  const source=(await c.query('SELECT state FROM activity_reward_claim WHERE id=$1',[coupon.source_claim_id])).rows[0];

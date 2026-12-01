@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type pg from "pg";
 import { DomainError } from "@cisme/domain";
 import { transaction, type DbClient } from "./db.js";
-import { launchFulfillmentPolicy } from "./fulfillmentPolicy.js";
+import { launchFulfillmentPolicy, shipmentRefundHold, shipmentAftersaleHold } from "./fulfillmentPolicy.js";
 import { enqueue } from "./outbox.js";
 import { AuthorityService, requireActiveMemberWithClient, requireHistoricalMemberWithClient } from "./authority.js";
 import { DeliveryAddressService } from "./deliveryAddress.js";
@@ -13,8 +13,7 @@ import { receiptView } from './wechatReceipt.js';
 import { releaseReservedCreditForCheckout, reserveCreditForCheckout } from "./shoppingCredit.js";
 import {quoteMemberPoints,reserveMemberPoints,settleOrderPoints,pointDay} from './pointsLedger.js';
 import {quotePurchaseCoupon,reservePurchaseCoupon,settlePurchaseCoupon} from './rewardLedger.js';
-const confirmedRefundTotal=`i.payer_refund_cents+COALESCE((SELECT sum(a.amount_cents)
-  FROM commission_credit_refund_allocation a WHERE a.refund_intent_id=i.id),0)`;
+type PaymentReview='confirming'|'attention';
 
 type OrderStatus = "pending_payment" | "cancelled" | "expired" | "paid";
 type QuoteRow = {
@@ -35,6 +34,7 @@ type CatalogCheckoutRow = {
   stock_on_hand: number; reserved_quantity: number; inventory_version: number;
 };
 type OrderRow = {
+  buyer_name?: string | null; buyer_number?: string | null;
   cursor_at?:string;coupon_id:string|null;coupon_discount_cents:number;
   shopping_points_multiplier:number;points_spent:number;points_policy_version:string|null;
   fulfillment_policy: ReturnType<typeof launchFulfillmentPolicy>|null;
@@ -245,6 +245,7 @@ export class CommerceOrderService {
 
   private async orderView(client: DbClient | pg.Pool, row: OrderRow, audience: "member" | "management" = "member") {
     const refundedCents=(await this.refundedTotals(client,[row.id])).get(row.id)??0;
+    const paymentReview=row.status==='paid'?undefined:(await this.paymentReviews(client,[row.id])).get(row.id);
     const aftersale=row.status==='paid'?(await this.openAftersales(client,[row.id])).get(row.id):undefined;
     const aftersaleCaseId=audience==='management'&&row.status==='paid'
       ?aftersale?.caseId??(await client.query<{id:string}>(`SELECT id FROM commerce_aftersale_case
@@ -258,6 +259,7 @@ export class CommerceOrderService {
       province: addressPayload.province, city: addressPayload.city, district: addressPayload.district
     };
     return { id: row.id, orderNumber: row.order_number, status: row.status, refundedCents, currency: row.currency, subtotalCents: money(row.subtotal_cents),
+      ...(paymentReview?{paymentReview}:{}),
       ...(aftersale?{aftersale}:{}),
       ...(aftersaleCaseId?{aftersaleCaseId}:{}),
       ...(row.coupon_id?{couponId:row.coupon_id,couponDiscountCents:row.coupon_discount_cents}:{}),
@@ -297,14 +299,21 @@ export class CommerceOrderService {
   }
 
   private async listPage(client: DbClient, owner: string | null, limit: number, cursor: { at: string; id: string } | null,filter?:{stage:string;from:string|null;through:string|null;scope:string}) {
-    const refundSql=`COALESCE((SELECT sum(${confirmedRefundTotal}) FROM commission_refund_intent i WHERE i.order_id=o.id AND i.state='succeeded'),0)`;
-    const stages:Record<string,string>={all:'true',pending_payment:"o.status='pending_payment'",unshipped:`o.status='paid' AND ${refundSql}<o.total_cents AND NOT EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id)`,
-      shipped:`o.status='paid' AND EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id AND s.receipt_confirmed_at IS NULL)`,completed:`EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id AND s.receipt_confirmed_at IS NOT NULL)`,refunded:`${refundSql}>0`,closed:"o.status IN ('cancelled','expired')"};
+    const refundSql=`COALESCE((SELECT sum(a.gross_cents) FROM commission_refund_intent i JOIN commerce_refund_amount a ON a.refund_intent_id=i.id WHERE i.order_id=o.id AND i.state='succeeded'),0)`;
+    const receivedPayment=`EXISTS(SELECT 1 FROM commission_payment_inbox f WHERE f.order_id=o.id)`;
+    const stages:Record<string,string>={all:'true',pending_payment:`o.status='pending_payment' AND NOT ${receivedPayment}`,
+      payment_review:`o.status<>'paid' AND ${receivedPayment}`,
+      unshipped:`o.status='paid' AND ${refundSql}<o.total_cents AND NOT (${shipmentRefundHold}) AND NOT (${shipmentAftersaleHold})
+        AND NOT EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id)`,
+      shipped:`o.status='paid' AND EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id AND s.receipt_confirmed_at IS NULL)`,completed:`EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id AND s.receipt_confirmed_at IS NOT NULL)`,refunded:`${refundSql}>0`,closed:`o.status IN ('cancelled','expired') AND NOT ${receivedPayment}`};
     const predicate=stages[filter?.stage??'all']!+" AND ($4::date IS NULL OR o.created_at>=($4::date::timestamp AT TIME ZONE 'Asia/Shanghai')) AND ($5::date IS NULL OR o.created_at<(($5::date+1)::timestamp AT TIME ZONE 'Asia/Shanghai'))";
     const page = owner
       ? await client.query<OrderRow>(`SELECT commerce_order.*,created_at::text AS cursor_at FROM commerce_order WHERE member_id=$1 AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::uuid))
           ORDER BY created_at DESC,id DESC LIMIT $4`, [owner,cursor?.at??null,cursor?.id??null,limit+1])
-      : await client.query<OrderRow>(`SELECT o.*,o.created_at::text AS cursor_at FROM commerce_order o WHERE ($1::timestamptz IS NULL OR (o.created_at,o.id)<($1::timestamptz,$2::uuid)) AND ${predicate}
+      : await client.query<OrderRow>(`SELECT o.*,o.created_at::text AS cursor_at,m.display_name AS buyer_name,n.number::text AS buyer_number
+          FROM commerce_order o LEFT JOIN member m ON m.id=o.member_id AND m.status<>'deleted'
+          LEFT JOIN member_card_number n ON n.member_id=m.id
+          WHERE ($1::timestamptz IS NULL OR (o.created_at,o.id)<($1::timestamptz,$2::uuid)) AND ${predicate}
           ORDER BY o.created_at DESC,o.id DESC LIMIT $3`, [cursor?.at??null,cursor?.id??null,limit+1,filter?.from??null,filter?.through??null]);
     const hasMore = page.rows.length > limit;
     const rows = page.rows.slice(0, limit);
@@ -324,6 +333,7 @@ export class CommerceOrderService {
         FROM commerce_wechat_receipt_observation WHERE order_id=ANY($1::uuid[]) AND observed_at IS NOT NULL`,[ids]):{rows:[]};
     const byReceipt=new Map(observed.rows.map(item=>[item.order_id,item]));
     const refunded=await this.refundedTotals(client,ids);
+    const paymentReviews=await this.paymentReviews(client,rows.filter(row=>row.status!=='paid').map(row=>row.id));
     const aftersales=await this.openAftersales(client,rows.filter(row=>row.status==='paid').map(row=>row.id));
     const fulfillment=ids.length?(await client.query<{order_id:string;receipt_confirmed_at:Date|null;delivery_method:string}>(
       'SELECT order_id,receipt_confirmed_at,delivery_method FROM commerce_shipment WHERE order_id=ANY($1::uuid[])',[ids])).rows:[];
@@ -331,9 +341,19 @@ export class CommerceOrderService {
     const total=!owner?(await client.query<{n:number}>(`SELECT count(*)::int AS n FROM commerce_order o WHERE ${predicate.replaceAll('$4','$1').replaceAll('$5','$2')}`, [filter?.from??null,filter?.through??null])).rows[0]!.n:null;
     return { totalCount:total,items: rows.map(row => {
       const aftersale=aftersales.get(row.id);
+      const paymentReview=paymentReviews.get(row.id);
       return {...this.orderSummaryView(row,byOrder.get(row.id)??[],byReceipt.get(row.id),refunded.get(row.id)??0),
-        ...(shipping.get(row.id)??{fulfillmentState:'unshipped'}),...(aftersale?{aftersale}:{})};
+        ...(paymentReview?{paymentReview}:{}),
+        ...(shipping.get(row.id)??{fulfillmentState:'unshipped'}),...(aftersale?{aftersale}:{}),
+        ...(owner?{}:{buyerName:row.buyer_name??null,buyerNumber:row.buyer_number??null})};
     }), nextCursor: hasMore ? encodeCursor(rows[rows.length - 1]!,filter?.scope) : null };
+  }
+
+  private async paymentReviews(client:DbClient|pg.Pool,orderIds:string[]){
+    const rows=orderIds.length?(await client.query<{order_id:string;phase:PaymentReview}>(`SELECT order_id,
+      CASE WHEN bool_or(state='exception') THEN 'attention' ELSE 'confirming' END AS phase
+      FROM commission_payment_inbox WHERE order_id=ANY($1::uuid[]) GROUP BY order_id`,[orderIds])).rows:[];
+    return new Map(rows.map(row=>[row.order_id,row.phase]));
   }
 
   private async openAftersales(client:DbClient|pg.Pool,orderIds:string[]){
@@ -355,8 +375,9 @@ export class CommerceOrderService {
   private async refundedTotals(client:DbClient|pg.Pool,orderIds:string[]){
     if(!orderIds.length)return new Map<string,number>();
     const rows=(await client.query<{order_id:string;amount:string}>(`SELECT i.order_id,
-      sum(${confirmedRefundTotal})::text AS amount
-      FROM commission_refund_intent i WHERE i.order_id=ANY($1::uuid[]) AND i.state='succeeded'
+      sum(a.gross_cents)::text AS amount
+      FROM commission_refund_intent i JOIN commerce_refund_amount a ON a.refund_intent_id=i.id
+      WHERE i.order_id=ANY($1::uuid[]) AND i.state='succeeded'
       GROUP BY i.order_id`,[orderIds])).rows;
     return new Map(rows.map(row=>[row.order_id,money(row.amount)]));
   }
@@ -561,7 +582,7 @@ export class CommerceOrderService {
 
   async managementList(memberId: string | undefined, query: {limit?:unknown;cursor?:unknown;stage?:unknown;from?:unknown;through?:unknown}) {
     await this.authority.require(memberId,"commerce.order.read");const stage=String(query.stage??'all'),dates=managementDates(query);
-    if(!['all','pending_payment','unshipped','shipped','completed','refunded','closed'].includes(stage))throw new DomainError('ORDER_FILTER_INVALID','请选择有效订单状态',422);
+    if(!['all','pending_payment','payment_review','unshipped','shipped','completed','refunded','closed'].includes(stage))throw new DomainError('ORDER_FILTER_INVALID','请选择有效订单状态',422);
     const filter={stage,...dates,scope:pageScope(['management-orders',memberId,stage,dates])},limit=pageLimit(query.limit),cursor=decodeCursor(query.cursor,filter.scope);
     return transaction(this.pool, async client => {
       await this.authority.requireWithClient(client,memberId,"commerce.order.read");

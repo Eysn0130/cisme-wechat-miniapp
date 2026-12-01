@@ -38,15 +38,15 @@ export class LogisticsViewService {
       if(!validQueryToken(token))throw Error();return token;
     }catch{fail('LOGISTICS_QUERY_CACHE_INVALID',503);}
   }
-  async view(actor:string|undefined,orderId:string){
+  async view(actor:string|undefined,orderId:string,expectedVersion?:number){
     if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(orderId))fail('ORDER_NOT_FOUND',404);
-    const source=await transaction(this.pool,client=>this.parcels.read(client,actor,orderId)),hash=this.fingerprint(source);
+    const source=await transaction(this.pool,client=>this.parcels.read(client,actor,orderId,expectedVersion)),hash=this.fingerprint(source);
     const registrationId=source.correctionId??source.shipmentId;
     // A platform permission error leaves no dispatch intent and can be retried
     // after the operator enables the query component.
     await this.channel.assertReady(source.registration.binding);
     const prior=await transaction(this.pool,async client=>{
-      const current=await this.parcels.read(client,actor,orderId);if(this.fingerprint(current)!==hash)fail('LOGISTICS_BINDING_CHANGED');
+      const current=await this.parcels.read(client,actor,orderId,expectedVersion);if(this.fingerprint(current)!==hash)fail('LOGISTICS_BINDING_CHANGED');
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`${operation}:${registrationId}`]);
       const row=(await client.query(`SELECT request_hash,response_body FROM idempotency_operation
         WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3`,[`member:${source.owner}`,operation,registrationId])).rows[0];
@@ -79,7 +79,7 @@ export class LogisticsViewService {
         [`member:${source.owner}`,operation,registrationId,saved]);
     }
     return transaction(this.pool,async client=>{
-      const current=await this.parcels.read(client,actor,orderId);if(this.fingerprint(current)!==hash)fail('LOGISTICS_BINDING_CHANGED');
+      const current=await this.parcels.read(client,actor,orderId,expectedVersion);if(this.fingerprint(current)!==hash)fail('LOGISTICS_BINDING_CHANGED');
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
         VALUES($1,'commerce.shipment.logistics_view','commerce_shipment',$2,$3,$4)`,
         [`member:${source.owner}`,source.shipmentId,{source:'wechat_logistics_plugin'},`logistics-view:${source.shipmentId}`]);

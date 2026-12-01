@@ -4,6 +4,11 @@ import type { AddressPayload } from './deliveryAddress.js';
 /** Owner-approved launch rules, 2026-09-22 task reply. This is not a grant to
  * enable sales or a substitute for verified carrier coverage/return contacts. */
 export const LAUNCH_FULFILLMENT_POLICY_VERSION='cisme-launch-fulfillment-20260922-v1';
+// Shared by the management list, fulfillment queue and actual dispatch check.
+export const shipmentRefundHold=`EXISTS(SELECT 1 FROM commission_refund_intent WHERE order_id=o.id AND state<>'closed') OR
+  EXISTS(SELECT 1 FROM commerce_refund_request r LEFT JOIN commission_refund_intent i ON i.request_id=r.id
+    WHERE r.order_id=o.id AND (r.state='requested' OR (r.state='approved' AND (i.id IS NULL OR i.state<>'closed'))))`;
+export const shipmentAftersaleHold=`EXISTS(SELECT 1 FROM commerce_aftersale_case WHERE order_id=o.id AND state NOT IN ('cancelled','rejected'))`;
 const mainlandNames=['北京','天津','河北','山西','内蒙古','辽宁','吉林','黑龙江','上海','江苏','浙江','安徽',
   '福建','江西','山东','河南','湖北','湖南','广东','广西','海南','重庆','四川','贵州','云南','西藏','陕西','甘肃','青海','宁夏','新疆'];
 const mainlandCodes=['11','12','13','14','15','21','22','23','31','32','33','34','35','36','37','41','42','43','44','45','46','50','51','52','53','54','61','62','63','64','65'];

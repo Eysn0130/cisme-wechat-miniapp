@@ -53,9 +53,10 @@ export class ShippingSyncService {
       WHERE id=$1 FOR UPDATE`, [orderId])).rows[0];
     if (!order || order.status !== 'paid' || order.transaction_source_kind !== 'verified_commerce') fail('SHIPPING_SETTLED_ORDER_REQUIRED');
     const row = (await client.query(`SELECT p.app_id,p.merchant_id,p.payer_openid,p.out_trade_no,
-      i.provider_transaction_id,i.payer_total_cents FROM commerce_payment_attempt p
+      i.provider_transaction_id,v.payer_total_cents FROM commerce_payment_attempt p
       JOIN commission_payment_inbox i ON i.order_id=p.order_id AND i.app_id=p.app_id AND i.merchant_id=p.merchant_id
-      WHERE p.order_id=$1 AND p.state='paid' AND i.state='applied' AND i.composition_status='full_cash'`, [orderId])).rows;
+      JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=i.id
+      WHERE p.order_id=$1 AND p.state='paid' AND i.state='applied'`, [orderId])).rows;
     if (row.length !== 1 || row[0].app_id !== this.options.appId || row[0].merchant_id !== this.options.merchantId
       || row[0].out_trade_no !== order.order_number) fail('SHIPPING_PAYMENT_BINDING_REQUIRED');
     // Any unresolved/approved refund or composition conflict requires manual review.
@@ -279,9 +280,10 @@ export class ShippingSyncService {
         await upload();
         return finish('verifying', 'UPLOAD_ACKNOWLEDGED_QUERY_REQUIRED');
       } catch { return finish('verifying', 'UPLOAD_OUTCOME_UNKNOWN_QUERY_REQUIRED'); }
-    } catch {
+    } catch (error) {
       const state = claim.query_attempts >= 5 ? 'manual_review' : claim.state === 'prepared' ? 'prepared' : 'verifying';
-      return finish(state, claim.query_attempts >= 5 ? 'QUERY_RETRY_EXHAUSTED' : 'QUERY_UNAVAILABLE');
+      const missing=error instanceof DomainError&&error.code==='WECHAT_SHIPPING_ORDER_NOT_FOUND';
+      return finish(state, missing?'WECHAT_SHIPPING_ORDER_NOT_FOUND':claim.query_attempts >= 5 ? 'QUERY_RETRY_EXHAUSTED' : 'QUERY_UNAVAILABLE');
     }
   }
 }
