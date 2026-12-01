@@ -1,0 +1,4 @@
+<view wx:if="{{message}}" class="status-toast {{raised ? 'status-toast--raised' : ''}}" aria-role="status" aria-live="polite" aria-atomic="true">
+  <image wx:if="{{success}}" src="/assets/icons/check-circle-plum.svg" mode="aspectFit" aria-hidden="true"/>
+  <text>{{message}}</text>
+</view>

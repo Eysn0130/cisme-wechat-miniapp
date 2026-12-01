@@ -209,17 +209,22 @@ export class ActivityRewardService {
    return {id:claimId,state:'placed',version:1};
   });
  }
+ private commandRecord(event:{action:string;details:{result?:{id?:string;state?:string;version?:number;count?:number}}}){
+  const result=event.details.result;
+  return {id:result?.id,state:result?.state,version:result?.version,
+   ...(event.action==='reward.shipment.import'?{count:result?.count}:{})};
+ }
  async commandReceipt(actor:string|undefined,keyInput:string){
   const operation=rewardKey(keyInput);return transaction(this.pool,async c=>{const owner=await requireActiveMemberWithClient(c,actor);
    const r=(await c.query('SELECT action,details FROM reward_event WHERE actor_member_id=$1 AND operation_id=$2',[owner,operation])).rows[0];
-   return !r?{status:'not_found'}:r.action==='reward.command.abandoned'?{status:'abandoned'}:{status:'found',action:r.action,record:{id:r.details.result?.id,state:r.details.result?.state,version:r.details.result?.version}};
+   return !r?{status:'not_found'}:r.action==='reward.command.abandoned'?{status:'abandoned'}:{status:'found',action:r.action,record:this.commandRecord(r)};
   });
  }
  async abandonCommand(actor:string|undefined,keyInput:string){
   const operation=rewardKey(keyInput);return transaction(this.pool,async c=>{const owner=await requireActiveMemberWithClient(c,actor);
    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`reward-command:${owner}:${operation}`]);
    const prior=(await c.query('SELECT action,details FROM reward_event WHERE actor_member_id=$1 AND operation_id=$2',[owner,operation])).rows[0];
-   if(prior)return {status:prior.action==='reward.command.abandoned'?'abandoned':'found',action:prior.action,record:{id:prior.details.result?.id,state:prior.details.result?.state,version:prior.details.result?.version}};
+   if(prior)return {status:prior.action==='reward.command.abandoned'?'abandoned':'found',action:prior.action,record:this.commandRecord(prior)};
    await c.query("INSERT INTO reward_event(actor_member_id,action,object_id,operation_id,request_sha256,details) VALUES($1::uuid,'reward.command.abandoned',$1::uuid::text,$2,$3,'{}')",[owner,operation,this.fingerprint({abandoned:operation})]);
    return {status:'abandoned'};
   });
@@ -287,21 +292,33 @@ export class ActivityRewardService {
     WHERE id=$1 RETURNING id,state,version`,[r.id,next,now,patch.carrier??null,patch.shipment??null,patch.shipped??null,patch.received??null,patch.reason??null,patch.previous??null,patch.carrierCode??null])).rows[0];return updated;
   },management?'commerce.fulfillment.manage':undefined);
  }
- async previewShipments(actor:string|undefined,activityId:string,raw:string,sha256:string){
+ async previewShipments(actor:string|undefined,activityId:string,raw:string,sha256:string,sheet?:{
+  rowNumbers:readonly number[];
+  incompleteRows:readonly import('./fulfillmentImport.js').IncompleteRewardShipment[];
+ }){
   const activity=rewardId(activityId);if(typeof raw!=='string'||Buffer.byteLength(raw)>120000)fail('REWARD_IMPORT_INVALID','表格内容过大');
-  const lines=raw.split('\n').map(line=>line.split('\t'));if(!lines.length||lines.length>500||lines.some(x=>x.length!==3))fail('REWARD_IMPORT_INVALID','每批最多500笔领取订单');
+  const lines=raw?raw.split('\n').map(line=>line.split('\t')):[];
+  if((!sheet&&!lines.length)||lines.length+(sheet?.incompleteRows.length??0)>500||lines.some(x=>x.length!==3)||sheet&&sheet.rowNumbers.length!==lines.length)
+    fail('REWARD_IMPORT_INVALID','每批最多500笔领取订单');
   return transaction(this.pool,async c=>{await this.authority.requireWithClient(c,actor,'commerce.fulfillment.manage');
-   const rows=(await c.query(`SELECT c.*,m.display_name FROM activity_reward_claim c JOIN reward_voucher v ON v.id=c.voucher_id JOIN member m ON m.id=c.member_id WHERE v.activity_id=$1 AND c.claim_number=ANY($2::text[])`,[activity,lines.map(x=>x[0])])).rows;
+   const claimNumbers=[...lines.map(x=>x[0]),...(sheet?.incompleteRows.map(x=>x.claimNumber)??[])];
+   const rows=claimNumbers.length?(await c.query(`SELECT c.*,m.display_name FROM activity_reward_claim c JOIN reward_voucher v ON v.id=c.voucher_id JOIN member m ON m.id=c.member_id WHERE v.activity_id=$1 AND c.claim_number=ANY($2::text[])`,[activity,claimNumbers])).rows:[];
+   const claims=new Map(rows.map(row=>[row.claim_number,row]));
    const seen=new Set<string>(),waybills=new Set<string>();const entries=lines.map(([number,carrierName,trackingNumber],index)=>{
     if(!number||!/^[A-Za-z0-9-]{8,40}$/.test(number))fail('REWARD_IMPORT_INVALID','请核对表格物流信息');
     const {carrierName:carrier,trackingNumber:tracking}=deliveryParcel({carrierName,trackingNumber},{...rewardParcelOptions,problem:'REWARD_IMPORT_INVALID'});
-    const r=rows.find(x=>x.claim_number===number),duplicate=seen.has(number)||waybills.has(carrier+':'+tracking);seen.add(number);waybills.add(carrier+':'+tracking);
+    const r=claims.get(number);
+    const duplicate=seen.has(number)?'领取单号重复':waybills.has(carrier+':'+tracking)?'物流单号重复':null;
+    seen.add(number);waybills.add(carrier+':'+tracking);
     const already=Boolean(r?.shipped_at&&r.carrier_name===carrier&&this.openShipment(r)===tracking);
-    const problem=duplicate?'领取单或物流单号重复':!r?'当前活动无此领取单':r.state!=='placed'&&!already?'状态已变化，请打开订单核对':null;
-    return {row:index+2,id:r?.id??null,claimNumber:number,expectedVersion:r?.version??0,name:r?.display_name??'',item:r?.item_snapshot?.name??'',carrierName:carrier,trackingNumber:tracking,state:problem?'invalid':already?'registered':'ready',problem};
+    const problem=duplicate??(!r?'当前活动无此领取单':r.state!=='placed'&&!already?'状态已变化，请打开订单核对':null);
+    return {row:sheet?.rowNumbers[index]??index+2,id:r?.id??null,claimNumber:number,expectedVersion:r?.version??0,name:r?.display_name??'',item:r?.item_snapshot?.name??'',carrierName:carrier,trackingNumber:tracking,state:problem?'invalid':already?'registered':'ready',problem};
    });
+   const incompleteRows=sheet?.incompleteRows.map(({claimNumber,...issue})=>({...issue,problem:claims.has(claimNumber)?null:'当前活动无此领取单'}))??[];
    await this.authority.requireWithClient(c,actor,'commerce.fulfillment.manage');
-   return {sha256,entries,readyCount:entries.filter(x=>x.state==='ready').length,registeredCount:entries.filter(x=>x.state==='registered').length,errorCount:entries.filter(x=>x.state==='invalid').length};
+   return {sha256,entries,readyCount:entries.filter(x=>x.state==='ready').length,registeredCount:entries.filter(x=>x.state==='registered').length,
+    errorCount:entries.filter(x=>x.state==='invalid').length+incompleteRows.filter(x=>x.problem).length,
+    ...(sheet?{incompleteRows}:{})};
   },'REPEATABLE READ');
  }
  async importShipments(actor:string|undefined,activityId:string,keyInput:string,input:unknown,now=new Date()){

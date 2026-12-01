@@ -28,10 +28,7 @@
   <button hover-class="post-control--pressed {{leaving ? 'control--disabled' : ''}}" hover-start-time="0" hover-stay-time="80" class="topbar__back post-back {{leaving ? 'control--disabled' : ''}}" bindtap="back" disabled="{{leaving}}" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button>
   <text class="topbar__title post-nav-title">护理故事</text>
 </view>
-<view wx:if="{{commentToast && !timelineReading && !shareOverlay && !blocksOpen}}" class="post-comment-toast" aria-role="status" aria-live="polite" aria-atomic="true">
-  <image src="/assets/icons/check-circle-plum.svg" mode="aspectFit" aria-hidden="true"/>
-  <text>{{commentToast}}</text>
-</view>
+<status-toast wx:if="{{commentToast && !timelineReading && !shareOverlay && !blocksOpen}}" message="{{commentToast}}"/>
 <view class="page page--stack post-page {{timelineReading ? 'post-page--timeline' : formalSource && item && item.isMine && !composerOpen ? 'post-page--owned' : ''}}" style="{{editorialSource && commentAuthenticated && composerOpen ? 'padding-bottom:' + (composerHeight + keyboardHeight + 16) + 'px;' : ''}}" bindtouchstart="interruptReadingRestore" aria-hidden="{{shareOverlay === 'destinations'}}">
   <view wx:if="{{loading && !item}}" class="page-read-loading" aria-role="status" aria-label="正在加载护理故事"><view class="page-read-loading__indicator"/></view>
   <view wx:if="{{item && video}}" class="post-video-wrap"><video id="editorial-video" data-video-identity="{{videoEventId}}" class="post-video" style="height:{{videoHeightRpx}}rpx" src="{{video.src}}" poster="{{video.poster}}" initial-time="{{videoInitialTime}}" autoplay="{{false}}" controls="{{true}}" object-fit="contain" show-center-play-btn="{{true}}" show-fullscreen-btn="{{!timelineReading}}" enable-progress-gesture="{{true}}" bindtimeupdate="videoTimeChanged" bindended="videoEnded" binderror="videoFailed" aria-label="播放视频：{{item.title}}"/></view>

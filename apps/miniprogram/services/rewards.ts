@@ -12,10 +12,7 @@ export interface RewardClaim{memberName?:string|null;userCode?:string|null;cardN
 export interface RewardWallet{memberId:string;vouchers:RewardVoucher[];claims:RewardClaim[];moreClaims:boolean;claimsNextCursor?:string|null;coupons:PurchaseCoupon[]}
 export interface RewardSelection{memberId:string;voucher:RewardVoucher;bundles:RewardBundle[];survey:{completed:boolean;version:number;questionnaireVersion:string;recommendation:RewardBundleCode|null}}
 export interface RewardQuote{id:string;voucherId:string;bundleCode:RewardBundleCode;item:RewardBundle;surveyVersion:number;addressId:string;addressVersion:number;shippingCents:0;totalCents:0;expiresAt:string;serverTime:string}
-export interface RewardReceipt{status:'found'|'not_found'|'abandoned';action?:string;record?:{id:string;state?:string;version?:number}}
-export interface RewardShipmentEntry{row:number;id:string|null;claimNumber:string;expectedVersion:number;name:string;item:string;carrierName:string;trackingNumber:string;state:'ready'|'registered'|'invalid';problem:string|null}
-export interface RewardShipmentPreview{entries:RewardShipmentEntry[];readyCount:number;registeredCount:number;errorCount:number;skippedRows:number}
-export const previewRewardShipments=(activity:string,filename:string,contentBase64:string)=>request<RewardShipmentPreview>({path:`/v1/management/rewards/activities/${encodeURIComponent(activity)}/shipments/preview`,method:'POST',data:{filename,contentBase64}});
+export interface RewardReceipt{status:'found'|'not_found'|'abandoned';action?:string;record?:{id:string;state?:string;version?:number;count?:number}}
 export interface RewardInventory{code:string;stock_on_hand:number;reserved_quantity:number;confirmed:boolean;version:number}
 export interface RewardActivity{id:string;code:string;title:string;state:'draft'|'published'|'paused';version:number;terms:RewardTerms|null}
 export interface RewardShare{id:string;activityId:string;title:string;token:string;path:string}

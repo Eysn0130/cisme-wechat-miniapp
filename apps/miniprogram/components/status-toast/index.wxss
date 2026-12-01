@@ -1,0 +1,38 @@
+.status-toast {
+  position: fixed;
+  z-index: 55;
+  top: calc(var(--cisme-topbar-height) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 38px;
+  max-width: calc(100% - 32px);
+  padding: 6px 18px;
+  border: 1px solid #dcc9ee;
+  border-radius: 999px;
+  background: #fff;
+  color: #302638;
+  box-shadow: 0 3px 12px rgba(66, 38, 87, .10);
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.status-toast--raised { z-index: 110; }
+.status-toast image { flex: none; width: 21px; height: 21px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-toast { animation: status-toast-in 140ms ease-out; }
+}
+
+@keyframes status-toast-in {
+  from { opacity: 0; transform: translate(-50%, -4px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
