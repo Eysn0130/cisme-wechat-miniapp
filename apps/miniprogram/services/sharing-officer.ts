@@ -15,6 +15,7 @@ export function officerOrderStatus(r:any,heldForRecovery=0){
  if(r.availableCents)return '可结算';
  if(r.fulfillmentState==='unshipped')return '待发货';
  if(r.fulfillmentState==='shipped')return '待收货';
+ if(r.attributionReviewPending)return '待归属审核';
  return r.pendingCents?'待计酬':r.paidAt?'无可结算佣金':'未计佣';
 }
 export function officerDate(value:string|null|undefined){if(!value)return'';const d=new Date(value);if(!Number.isFinite(d.getTime()))return'';const n=new Date(d.getTime()+8*3600_000);return n.toISOString().slice(0,16).replace('T',' ');}

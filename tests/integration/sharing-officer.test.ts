@@ -5,7 +5,7 @@ import {testPool,resetDatabase,TEST_DATABASE_URL} from '@cisme/testkit';
 import {createApp} from '../../services/api/src/server';
 import {createApiGatewayStorage} from '../../services/api/src/storage';
 import {AuthorityService} from '../../services/api/src/authority';
-import {SharingOfficerService,snapshotSharingOfficer,releaseSharingCommissions} from '../../services/api/src/sharingOfficer';
+import {SharingOfficerService,officerShareLink,snapshotSharingOfficer,releaseSharingCommissions} from '../../services/api/src/sharingOfficer';
 import {SharingOfficerFinance} from '../../services/api/src/sharingOfficerFinance';
 import {hasSharingOrderAttributionGap} from '../../services/api/src/sharingOfficerOrderAttribution';
 import {assessSharingV2Performance,sharingV2Cutoff,sharingV2PaymentWindow,sharingV2Period} from '../../services/api/src/sharingOfficerV2';
@@ -752,4 +752,62 @@ it('repairs a paid order once after a verified approval and keeps the buyer rela
  await releaseSharingCommissions(pool);
  expect((await service.orders(officer.memberId)).items[0]).toMatchObject({id:exact.id,fulfillmentState:'received',availableCents:880});
  expect((await service.mine(shopper.memberId)).relation).toBeNull();
+});
+
+it('shows a confirmed legacy purchase before independent approval and accrues only once afterward',async()=>{
+ const identity=(name:string)=>expectOk(app.inject({method:'POST',url:'/v1/identity/dev',payload:{externalUserId:name,
+  displayName:name,consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
+ const [officer,shopper,reviewer]=await Promise.all(['confirmed-officer','confirmed-buyer','confirmed-reviewer'].map(identity));
+ for(const person of [officer,shopper,reviewer])await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+   VALUES($1,'commission.settlement.approve','fixture','isolated independent review','test','integration_fixture')`,[person.memberId]);
+ await pool.query(`INSERT INTO sharing_officer(member_id,referral_code,state)
+   SELECT member_id,user_code,'active' FROM member_card_number WHERE member_id=$1`,[officer.memberId]);
+ await pool.query(`INSERT INTO sharing_officer_event(member_id,version,to_state,actor_id,reason,occurred_at)
+   VALUES($1,1,'active',$2,'isolated-fixture',now()-interval '1 minute')`,[officer.memberId,manager.memberId]);
+ await pool.query(`INSERT INTO sharing_policy(enabled,priority,self_purchase,basis_points,release_days,reason,created_principal,created_at)
+   VALUES(true,'first',false,3000,7,'合成旧单规则','fixture',now()-interval '30 seconds')`);
+ const client=await pool.connect();
+ let link:string;
+ try{link=await officerShareLink(client,officer.memberId);}finally{client.release();}
+ const {visitToken}=await service.visit(link,'confirmed-legacy-generic-visit');
+ await expectOk(command(shopper,'bind_visit',{visitToken}));
+ await pool.query(`UPDATE sharing_visit SET visited_at=clock_timestamp()-interval '12 seconds', bound_at=clock_timestamp()-interval '10 seconds'
+   WHERE share_id=$1 AND visitor_id=$2`,[link,shopper.memberId]);
+ const original=await seedOrder(shopper,false,true,undefined,false);
+ const stage=(id:string)=>pool.query(`SELECT register_sharing_confirmed_order($1,$2,'合成运营核对原交易及归属') AS created`,[id,officer.memberId]);
+ await expect(stage(original.id)).rejects.toThrow();
+ expect((await service.mine(shopper.memberId)).relation).toBeNull();
+ const payment=await pay(original);
+ const readOriginal=async()=>(await pool.query('SELECT paid_at,version,source_quote_id FROM commerce_order WHERE id=$1',[original.id])).rows[0];
+ const originalFacts=await readOriginal();
+ expect((await stage(original.id)).rows[0].created).toBe(true);
+ expect((await stage(original.id)).rows[0].created).toBe(false);
+ expect((await service.mine(shopper.memberId)).relation).toMatchObject({source:'operations_confirmed'});
+ const clientRead=async(person:any)=>expectOk(app.inject({url:'/v1/me/sharing-officer/orders',headers:auth(person)}));
+ expect((await clientRead(officer)).items).toMatchObject([{id:original.id,attributionReviewPending:true,fulfillmentState:'unshipped',
+   cashMerchandiseCents:29800,pendingCents:0,availableCents:0}]);
+ expect((await clientRead(shopper)).items).toHaveLength(0);
+ const userDetails=await expectOk(app.inject({url:`/v1/management/users/${officer.memberId}/sections/sharing-orders`,headers:auth(manager)}));
+ expect(userDetails.items).toMatchObject([{id:original.id,attributionReviewPending:true,promotionSource:{kind:'sharing_order',id:original.id}}]);
+ const readDetail=(person:any,management:boolean)=>expectOk(app.inject({
+   url:`/v1/${management?'management':'me'}/sharing-officer/orders/${original.id}`,headers:auth(person)}));
+ expect((await readDetail(officer,false)).attributionReview).toBeUndefined();
+ expect((await readDetail(officer,true)).attributionReview).toBeUndefined();
+ expect((await readDetail(reviewer,true)).attributionReview).toEqual({reason:'合成运营核对原交易及归属'});
+ expect((await pool.query('SELECT 1 FROM commission_order_snapshot WHERE order_id=$1',[original.id])).rowCount).toBe(0);
+ expect((await pool.query('SELECT 1 FROM commission_ledger_entry WHERE order_id=$1',[original.id])).rowCount).toBe(0);
+ const next=await seedOrder(shopper,false,true);
+ expect((await pool.query('SELECT referrer_member_id FROM commission_order_snapshot WHERE order_id=$1',[next.id])).rows[0].referrer_member_id).toBe(officer.memberId);
+ const input={orderId:original.id,confirmed:true,reason:'独立核对原付款与后台确认资料'};
+ expect((await command(officer,'approve_order_attribution',input,true)).json()).toMatchObject({code:'SHARING_BENEFICIARY_REVIEW_FORBIDDEN'});
+ expect((await command(shopper,'approve_order_attribution',input,true)).json()).toMatchObject({code:'SHARING_BENEFICIARY_REVIEW_FORBIDDEN'});
+ const approved=await expectOk(command(reviewer,'approve_order_attribution',input,true,'confirmed-sharing-approval'));
+ expect(approved).toEqual({orderId:original.id,recorded:true});
+ expect(await expectOk(command(reviewer,'approve_order_attribution',input,true,'confirmed-sharing-approval'))).toEqual(approved);
+ expect((await command(reviewer,'approve_order_attribution',input,true)).statusCode).toBe(409);
+ expect(await readOriginal()).toEqual(originalFacts);
+ expect((await pool.query('SELECT kind,amount_cents,source_fact_id FROM commission_ledger_entry WHERE order_id=$1',[original.id])).rows)
+   .toEqual([{kind:'accrual',amount_cents:'8940',source_fact_id:payment}]);
+ expect((await clientRead(officer)).items).toMatchObject([{id:original.id,fulfillmentState:'unshipped',pendingCents:8940,availableCents:0}]);
+ expect((await readDetail(reviewer,true)).attributionReview).toBeUndefined();
 });

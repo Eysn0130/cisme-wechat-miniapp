@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "5d5dab690146b044e276e63887dc45be355d8bbd5ac274e2b921338848b2d9b3",
+  "migrationSetSha256": "b2eef636bebfc5882f942e74a5097be627786b9211ac1f743fd6446169604868",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -7199,6 +7199,550 @@
       "productionErasure": "DISABLED",
       "retention": "NECESSARY_QUALIFICATION_AND_FINANCIAL_EVIDENCE_WITH_LEGAL_HOLD; NO_AUTOMATIC_PURGE_POLICY_INFERRED",
       "fullSubjectResolverStatus": "COMPANY_CONFIG_OR_CREDENTIAL_CACHE_EXCLUDED_FROM_OWNER_EXPORT"
+    },
+    {
+      "table": "sharing_confirmed_order",
+      "subjectPaths": [
+        [
+          "sharing_confirmed_order.approved_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.address_id -> member_delivery_address.id",
+          "member_delivery_address.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.points_policy_version -> member_points_policy.version",
+          "member_points_policy.approved_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.points_policy_version -> member_points_policy.version",
+          "member_points_policy.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.points_share_referrer -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.points_share_visit_id -> share_visit.id",
+          "share_visit.share_link_id -> share_link.id",
+          "share_link.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.points_share_visit_id -> share_visit.id",
+          "share_visit.visitor_member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.address_id -> member_delivery_address.id",
+          "member_delivery_address.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.address_id -> member_delivery_address.id",
+          "member_delivery_address.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.points_policy_version -> member_points_policy.version",
+          "member_points_policy.approved_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.points_policy_version -> member_points_policy.version",
+          "member_points_policy.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.policy_id -> sharing_policy.id",
+          "sharing_policy.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.buyer_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.from_officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.from_officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member_card_number.member_id",
+          "member_card_number.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.from_officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> sharing_v2_application.member_id",
+          "sharing_v2_application.verified_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.from_officer_id -> sharing_officer.member_id",
+          "sharing_officer.referral_code -> member_card_number.user_code",
+          "member_card_number.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.from_officer_id -> sharing_officer.member_id",
+          "sharing_officer.v2_application_version -> sharing_v2_application.application_version",
+          "sharing_v2_application.verified_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.to_officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.to_officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member_card_number.member_id",
+          "member_card_number.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.to_officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> sharing_v2_application.member_id",
+          "sharing_v2_application.verified_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.to_officer_id -> sharing_officer.member_id",
+          "sharing_officer.referral_code -> member_card_number.user_code",
+          "member_card_number.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.to_officer_id -> sharing_officer.member_id",
+          "sharing_officer.v2_application_version -> sharing_v2_application.application_version",
+          "sharing_v2_application.verified_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.visit_id -> sharing_visit.id",
+          "sharing_visit.share_id -> sharing_link.share_id",
+          "sharing_link.officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.visit_id -> sharing_visit.id",
+          "sharing_visit.share_id -> sharing_link.share_id",
+          "sharing_link.officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member_card_number.member_id",
+          "member_card_number.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.visit_id -> sharing_visit.id",
+          "sharing_visit.share_id -> sharing_link.share_id",
+          "sharing_link.officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> sharing_v2_application.member_id",
+          "sharing_v2_application.verified_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.visit_id -> sharing_visit.id",
+          "sharing_visit.share_id -> sharing_link.share_id",
+          "sharing_link.officer_id -> sharing_officer.member_id",
+          "sharing_officer.referral_code -> member_card_number.user_code",
+          "member_card_number.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.visit_id -> sharing_visit.id",
+          "sharing_visit.share_id -> sharing_link.share_id",
+          "sharing_link.officer_id -> sharing_officer.member_id",
+          "sharing_officer.v2_application_version -> sharing_v2_application.application_version",
+          "sharing_v2_application.verified_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_confirmed_order.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.visit_id -> sharing_visit.id",
+          "sharing_visit.visitor_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [
+        "approved_by"
+      ],
+      "specialHandling": "Resolve the buyer and officer independently through the exact paid order and the operations-confirmed relation event. Reason and approval actor are restricted transaction evidence. The owner order view exposes fulfillment and review status, never the buyer identity or raw case evidence. Transaction retention and legal holds apply.",
+      "exportFields": [],
+      "excludedFields": [
+        "order_id",
+        "relation_event_id",
+        "policy_id",
+        "application_version",
+        "basis_points",
+        "cash_merchandise_cents",
+        "reason",
+        "created_at",
+        "approved_by",
+        "approved_at"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
+      "fullSubjectResolverStatus": "TYPED_RESOLVER_REQUIRED"
     },
     {
       "table": "sharing_customer_relation",
