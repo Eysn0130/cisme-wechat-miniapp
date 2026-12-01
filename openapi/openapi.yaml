@@ -1008,8 +1008,43 @@ paths:
       summary: Fulfillment-authorized in-memory XLSX preview; no shipment writes or raw file persistence
       security: [{session: []}]
       parameters: [{in: path, name: activityId, required: true, schema: {$ref: '#/components/schemas/Uuid'}}]
-      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [filename, contentBase64], properties: {filename: {type: string, maxLength: 160}, contentBase64: {type: string, maxLength: 2800000}}}}}}
-      responses: {'200': {description: Up to 500 matched claim rows with ready/registered/invalid status}, '403': {$ref: '#/components/responses/Problem'}, '422': {$ref: '#/components/responses/Problem'}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [filename, contentBase64], properties: {filename: {type: string, maxLength: 160}, contentBase64: {type: string, maxLength: 2800000}, skipIncomplete: {type: boolean, default: false, description: Opt into row-level missing logistics and empty previews for clients that show skipped rows}}}}}}
+      responses:
+        '200':
+          description: Up to 500 claim rows with ready, registered, or invalid status and blank-logistics count
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sha256, entries, readyCount, registeredCount, errorCount, skippedRows]
+                properties:
+                  sha256: {type: string}
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [row, state]
+                      properties:
+                        row: {type: integer, minimum: 2}
+                        state: {type: string, enum: [ready, registered, invalid]}
+                        problem: {type: [string, 'null']}
+                  readyCount: {type: integer, minimum: 0, maximum: 500}
+                  registeredCount: {type: integer, minimum: 0, maximum: 500}
+                  errorCount: {type: integer, minimum: 0, maximum: 500}
+                  skippedRows: {type: integer, minimum: 0, maximum: 500}
+                  incompleteRows:
+                    description: Present for opted-in clients. Coordinates are from the original worksheet.
+                    type: array
+                    items:
+                      type: object
+                      required: [row, cell, missing, problem]
+                      properties:
+                        row: {type: integer, minimum: 2}
+                        cell: {type: string}
+                        missing: {type: string, enum: [carrier, tracking]}
+                        problem: {type: [string, 'null'], description: Blocking claim mismatch when present}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
   /v1/management/rewards/activities/{activityId}/shipments/import:
     post:
       tags: [Rewards, Authority]
@@ -4736,6 +4771,11 @@ components:
             version:
               type: integer
               minimum: 1
+            count:
+              type: integer
+              minimum: 1
+              maximum: 500
+              description: Committed shipment count for reward.shipment.import
       required:
         - status
     RewardCommandResult:

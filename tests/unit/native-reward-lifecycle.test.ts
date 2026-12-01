@@ -1,9 +1,13 @@
 import {beforeEach,afterEach,describe,it,expect,vi} from 'vitest';
 const api=vi.hoisted(()=>({requireMemberAccess:vi.fn(()=>true),resumeAuthentication:vi.fn(),navigateAfterAuthentication:vi.fn()}));
-const services=vi.hoisted(()=>({exportRewards:vi.fn(),rewardManagement:vi.fn(),rewardWallet:vi.fn(),rewardSelection:vi.fn(),rewardClaim:vi.fn(),rewardReceipt:vi.fn(),abandonReward:vi.fn(),rewardQuote:vi.fn(),confirmReward:vi.fn(),operateReward:vi.fn(),acceptRewardInvitation:vi.fn(),rewardInvitation:vi.fn(),rewardCopy:vi.fn(()=> '请重试'),rewardDate:vi.fn(()=> '2026.11.13'),rewardExpiry:vi.fn(()=> '2026.12.13 08:00'),rewardState:{placed:'待发货',unused:'待领取'},purchaseCouponState:{used:'已使用'}}));
+const services=vi.hoisted(()=>({exportRewards:vi.fn(),rewardManagement:vi.fn(),previewRewardShipments:vi.fn(),rewardManagementCommand:vi.fn(),rewardWallet:vi.fn(),rewardSelection:vi.fn(),rewardClaim:vi.fn(),rewardReceipt:vi.fn(),abandonReward:vi.fn(),rewardQuote:vi.fn(),confirmReward:vi.fn(),operateReward:vi.fn(),acceptRewardInvitation:vi.fn(),rewardInvitation:vi.fn(),rewardCopy:vi.fn(()=> '请重试'),rewardDate:vi.fn(()=> '2026.11.13'),rewardExpiry:vi.fn(()=> '2026.12.13 08:00'),rewardState:{placed:'待发货',unused:'待领取'},purchaseCouponState:{used:'已使用'}}));
 const reads=vi.hoisted(()=>({cancelPageReads:vi.fn(),pageRead:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/api',()=>api);
 vi.mock('../../apps/miniprogram/services/rewards',()=>services);
+vi.mock('../../apps/miniprogram/pages/management-rewards/management-api',()=>({
+ previewRewardShipments:services.previewRewardShipments,rewardManagement:services.rewardManagement,
+ rewardManagementCommand:services.rewardManagementCommand,exportRewards:services.exportRewards,prepareRewardShare:vi.fn()
+}));
 vi.mock('../../apps/miniprogram/services/page-requests',()=>reads);
 vi.mock('../../apps/miniprogram/services/layout',()=>({currentChromeStyle:()=>'',shouldReduceMotion:()=>false}));
 const owner='11111111-1111-4111-8111-111111111111',voucher='22222222-2222-4222-8222-222222222222',quoteId='33333333-3333-4333-8333-333333333333',claimId='44444444-4444-4444-8444-444444444444';
@@ -55,6 +59,74 @@ describe('native reward interruption and result ownership',()=>{
 
 it('removes private management facts immediately when a refreshed permission check is denied',async()=>{
  await import('../../apps/miniprogram/pages/management-rewards/index');page.onLoad();page.visible=true;page.token='member-A';page.setData({manager:{vouchers:[{member_id:'private-member'}]},detail:{trackingNumber:'private-waybill'},products:[{id:'private-product'}],sheet:'detail',issueInput:'private-list'});services.rewardManagement.mockRejectedValueOnce({status:403,code:'CAPABILITY_REQUIRED'});await page.load();expect(page.data).toMatchObject({manager:null,detail:null,products:[],sheet:'',issueInput:'',loading:false});
+});
+
+describe('native shipment import preview and receipt',()=>{
+ const readyEntry={row:2,id:claimId,claimNumber:'SYNTH-CLAIM-02',expectedVersion:1,name:'示例会员',item:'礼遇',carrierName:'京东快递',trackingNumber:'JD-SYNTH-001',state:'ready',problem:null};
+ const missing={row:7,cell:'T7',missing:'tracking',problem:null};
+ const mixed={entries:[readyEntry],readyCount:1,registeredCount:0,errorCount:0,skippedRows:4,incompleteRows:[missing]};
+ async function open(){
+  await import('../../apps/miniprogram/pages/management-rewards/index');
+  page.onLoad({tab:'fulfill'});
+  page.visible=true;page.token='member-A';
+  page.setData({manager:{permissions:{fulfill:true}},memberId:owner,activityId:voucher});
+  wx.chooseMessageFile=({success}:any)=>success({tempFiles:[{name:'示例发货.xlsx',path:'wxfile://example',size:2500}]});
+  wx.getFileSystemManager=()=>({readFile:({success}:any)=>success({data:'YWJj'})});
+  page.openBulk();
+ }
+ it('shows a short notice while retaining the skipped rows and submits only complete rows on confirmation',async()=>{
+  await open();
+  vi.useFakeTimers();
+  try{
+   services.previewRewardShipments.mockResolvedValueOnce(mixed);
+   await page.chooseBulkFile();
+   expect(page.data).toMatchObject({importToast:'1 笔待补',importToastSuccess:false,importSkipped:5,importBlank:4,importMissing:[missing]});
+   expect(services.rewardManagementCommand).not.toHaveBeenCalled();
+   vi.advanceTimersByTime(2000);
+   expect(page.data.importToast).toBe('');expect(page.data.importMissing).toEqual([missing]);
+   services.rewardManagementCommand.mockResolvedValueOnce({id:voucher,count:1});
+   await page.confirmBulk();
+   expect(services.rewardManagementCommand).toHaveBeenCalledWith(`activities/${voucher}/shipments/import`,
+    {entries:[{id:claimId,expectedVersion:1,carrierName:'京东快递',trackingNumber:'JD-SYNTH-001'}]},expect.any(String));
+   expect(page.data).toMatchObject({sheet:'batch',importResult:1,importSkipped:5,importMissing:[missing],importToast:'已登记 1 笔',importToastSuccess:true,pending:null});
+   await page.confirmBulk();expect(services.rewardManagementCommand).toHaveBeenCalledOnce();
+   page.onHide();expect(page.data.importToast).toBe('');
+  }finally{vi.useRealTimers();}
+ });
+ it('keeps the operation on response loss and shows the authoritative result only after reconciliation',async()=>{
+  await open();
+  services.previewRewardShipments.mockResolvedValueOnce(mixed);
+  await page.chooseBulkFile();
+  services.rewardManagementCommand.mockRejectedValueOnce({status:503});
+  await page.confirmBulk();
+  expect(page.data.pending).toMatchObject({kind:'shipment_import',skippedCount:5});
+  const operation=page.data.pending.key;
+  expect(JSON.stringify([...storage])).not.toContain(readyEntry.trackingNumber);
+  expect(page.data.importResult).toBe(0);
+  await page.confirmBulk();expect(services.rewardManagementCommand).toHaveBeenCalledOnce();
+  services.abandonReward.mockResolvedValueOnce({status:'found',action:'reward.shipment.import',record:{id:voucher,count:1}});
+  await page.reconcile();
+  expect(services.abandonReward).toHaveBeenCalledWith(operation);
+  expect(page.data).toMatchObject({importResult:1,importSkipped:5,pending:null});
+  page.onHide();
+ });
+ it('blocks invalid and empty previews and drops a response from a hidden page',async()=>{
+  await open();
+  services.previewRewardShipments.mockResolvedValueOnce({...mixed,entries:[{...readyEntry,state:'invalid',row:9,problem:'物流单号重复'}],errorCount:1,readyCount:0});
+  await page.chooseBulkFile();
+  expect(page.data.importIssues).toEqual([{row:9,problem:'物流单号重复'}]);expect(page.data.importToast).toBe('');
+  await page.confirmBulk();expect(services.rewardManagementCommand).not.toHaveBeenCalled();
+  services.previewRewardShipments.mockResolvedValueOnce({...mixed,entries:[],incompleteRows:[],readyCount:0,skippedRows:44});
+  await page.chooseBulkFile();await page.confirmBulk();
+  expect(page.data).toMatchObject({importEntries:[],importSkipped:44});
+  expect(services.rewardManagementCommand).not.toHaveBeenCalled();
+  const review=deferred<any>();
+  services.previewRewardShipments.mockReturnValueOnce(review.promise);
+  const reading=page.chooseBulkFile();
+  await vi.waitFor(()=>expect(services.previewRewardShipments).toHaveBeenCalledTimes(3));
+  page.onHide();review.resolve(mixed);await reading;
+  expect(page.data).toMatchObject({sheet:'',importEntries:[],importToast:''});
+ });
 });
 
 describe('shared invitation native flow',()=>{

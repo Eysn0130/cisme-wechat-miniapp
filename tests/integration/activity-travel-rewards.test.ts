@@ -307,14 +307,42 @@ it('previews real gift shipment rows and registers a confirmed workbook atomical
  const url=`/v1/management/rewards/activities/${activity.id}/shipments`,xlsx=fulfillmentWorkbook([['领取单号','承运商','物流单号'],[ra.claimNumber,'合成承运商','SYNBULK00001'],[rb.claimNumber,'合成承运商','SYNBULK00002']]);
  const payload={filename:'合成礼品发货.xlsx',contentBase64:xlsx.toString('base64')};
  expect((await app.inject({method:'POST',url:url+'/preview',headers:auth(a.p),payload})).statusCode).toBe(403);
+ const mixedPayload={...payload,contentBase64:fulfillmentWorkbook([
+  ['领取单号','承运商','物流单号'],
+  [ra.claimNumber,'合成承运商','SYNBULK00001'],['','',''],[rb.claimNumber,'合成承运商','']
+ ]).toString('base64')};
+ const review=(override:Record<string,unknown>)=>app.inject({method:'POST',url:url+'/preview',headers:auth(operator),payload:override});
+ expect((await review(mixedPayload)).statusCode).toBe(422);
+ const mixed=await review({...mixedPayload,skipIncomplete:true});
+ expect(mixed.statusCode,mixed.body).toBe(200);
+ expect(mixed.json()).toMatchObject({readyCount:1,errorCount:0,skippedRows:0,entries:[{row:2,id:ca.id,state:'ready'}],
+  incompleteRows:[{row:4,cell:'C4',missing:'tracking',problem:null}]});
+ const blank=await review({...payload,skipIncomplete:true,contentBase64:fulfillmentWorkbook([
+  ['领取单号','承运商','物流单号'],[ra.claimNumber,'',''],[rb.claimNumber,'','']
+ ]).toString('base64')});
+ expect(blank.statusCode,blank.body).toBe(200);
+ expect(blank.json()).toMatchObject({readyCount:0,registeredCount:0,errorCount:0,skippedRows:2,incompleteRows:[]});
+ const duplicate=await review({...payload,skipIncomplete:true,contentBase64:fulfillmentWorkbook([
+  ['领取单号','承运商','物流单号'],[ra.claimNumber,'合成承运商','SYNBULK00001'],['','',''],[rb.claimNumber,'合成承运商','SYNBULK00001']
+ ]).toString('base64')});
+ expect(duplicate.statusCode,duplicate.body).toBe(200);
+ expect(duplicate.json().entries[1]).toMatchObject({row:4,state:'invalid',problem:'物流单号重复'});
  const preview=await app.inject({method:'POST',url:url+'/preview',headers:auth(operator),payload});expect(preview.statusCode,preview.body).toBe(200);expect(preview.json()).toMatchObject({readyCount:2,errorCount:0,registeredCount:0});expect((await rewards.detail(a.p.memberId,ca.id)).state).toBe('placed');
  const entries=preview.json().entries.map((x:any)=>({id:x.id,expectedVersion:x.expectedVersion,carrierName:x.carrierName,trackingNumber:x.trackingNumber}));
  const changed=entries.map((x:any,i:number)=>i===1?{...x,expectedVersion:x.expectedVersion+1}:x);
  const rejected=await app.inject({method:'POST',url:url+'/import',headers:{...auth(operator),'idempotency-key':key()},payload:{entries:changed}});expect(rejected.statusCode,rejected.body).toBe(409);expect((await rewards.detail(a.p.memberId,ca.id)).state).toBe('placed');
- const operation=key(),submit=()=>app.inject({method:'POST',url:url+'/import',headers:{...auth(operator),'idempotency-key':operation},payload:{entries}});
- const result=await submit();expect(result.statusCode,result.body).toBe(200);expect(result.json()).toMatchObject({state:'shipped',count:2});expect((await submit()).json()).toEqual(result.json());
+ const operation=key(),submit=()=>app.inject({method:'POST',url:url+'/import',headers:{...auth(operator),'idempotency-key':operation},payload:{entries:entries.slice(0,1)}});
+ const result=await submit();expect(result.statusCode,result.body).toBe(200);expect(result.json()).toMatchObject({state:'shipped',count:1});expect((await submit()).json()).toEqual(result.json());
  expect(await rewards.detail(a.p.memberId,ca.id)).toMatchObject({state:'shipped',trackingNumber:'SYNBULK00001',version:2});
- const again=await app.inject({method:'POST',url:url+'/preview',headers:auth(operator),payload});expect(again.json()).toMatchObject({readyCount:0,registeredCount:2,errorCount:0});
+ expect(await rewards.detail(b.p.memberId,cb.id)).toMatchObject({state:'placed',version:1});
+ const receipt={status:'found',action:'reward.shipment.import',record:{id:activity.id,state:'shipped',count:1}};
+ expect(await rewards.commandReceipt(operator.memberId,operation)).toMatchObject(receipt);
+ expect(await rewards.abandonCommand(operator.memberId,operation)).toMatchObject(receipt);
+ expect(await rewards.commandReceipt(a.p.memberId,operation)).toMatchObject({status:'not_found'});
+ const again=await review({...payload,skipIncomplete:true});expect(again.json()).toMatchObject({readyCount:1,registeredCount:1,errorCount:0});
+ const corrected=await app.inject({method:'POST',url:url+'/import',headers:{...auth(operator),'idempotency-key':key()},payload:{entries:entries.slice(1)}});
+ expect(corrected.statusCode,corrected.body).toBe(200);
+ expect((await review({...payload,skipIncomplete:true})).json()).toMatchObject({readyCount:0,registeredCount:2,errorCount:0});
  const raw=(await pool.query('SELECT details FROM reward_event WHERE actor_member_id=$1 AND operation_id=$2',[operator.memberId,operation])).rows[0];expect(JSON.stringify(raw)).not.toContain('SYNBULK00001');
  const wrong=await rewards.previewShipments(operator.memberId,activity.id,ra.claimNumber+'\t合成承运商\tSYNBULKWRONG','synthetic-hash');expect(wrong.errorCount).toBe(1);
 });

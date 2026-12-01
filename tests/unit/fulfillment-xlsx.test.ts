@@ -38,4 +38,32 @@ describe('XLSX shipping roundtrip',()=>{
     expect(parseFulfillmentWorkbook(fulfillmentWorkbook([headers,...rows])).rowCount).toBe(500);
     expect(()=>parseFulfillmentWorkbook(Buffer.alloc(2*1024*1024+1))).toThrow();
   });
+  it('lets opted-in reward previews report missing logistics with original coordinates',()=>{
+    const workbook=fulfillmentWorkbook([
+      ['领取单号','承运商','参考','物流单号'],
+      ['SYNTHCLAIM1','','',''],
+      ['','','',''],
+      ['SYNTHCLAIM4','京东快递','',''],
+      ['SYNTHCLAIM5','','','JD-SYNTH-5'],
+      ['SYNTHCLAIM6','京东快递','','JD-SYNTH-6']
+    ]);
+    expect(()=>parseFulfillmentWorkbook(workbook,'reward')).toThrow(/第4行物流信息不完整/);
+    expect(parseFulfillmentWorkbook(workbook,'reward',true)).toMatchObject({
+      rowCount:1,skippedRows:1,rowNumbers:[6],rows:'SYNTHCLAIM6\t京东快递\tJD-SYNTH-6',
+      incompleteRows:[
+        {row:4,cell:'D4',missing:'tracking',claimNumber:'SYNTHCLAIM4'},
+        {row:5,cell:'B5',missing:'carrier',claimNumber:'SYNTHCLAIM5'}
+      ]
+    });
+  });
+  it('reports empty reward previews and still rejects malformed or duplicate partial rows',()=>{
+    const rewardHeaders=['领取单号','承运商','物流单号'];
+    const blank=fulfillmentWorkbook([rewardHeaders,['SYNTHCLAIM1','','']]);
+    expect(parseFulfillmentWorkbook(blank,'reward',true)).toMatchObject({rows:'',rowCount:0,skippedRows:1,incompleteRows:[]});
+    expect(()=>parseFulfillmentWorkbook(blank,'reward')).toThrow(/至少一行/);
+    const duplicate=fulfillmentWorkbook([rewardHeaders,['SYNTHCLAIM1','京东快递',''],['SYNTHCLAIM1','京东快递','JD-SYNTH-1']]);
+    expect(()=>parseFulfillmentWorkbook(duplicate,'reward',true)).toThrow(/第3行领取单号重复/);
+    const malformed=fulfillmentWorkbook([rewardHeaders,['SYNTHCLAIM1','','JD?SYNTH']]);
+    expect(()=>parseFulfillmentWorkbook(malformed,'reward',true)).toThrow(/第2行承运商或物流单号无效/);
+  });
 });

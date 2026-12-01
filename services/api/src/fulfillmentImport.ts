@@ -61,6 +61,12 @@ function text(node:any):string{
 }
 function rich(node:any){if(!node)return '';return node.r?node.r.map((r:any)=>text(r.t)).join(''):text(node.t);}
 type Cell={value:string;type:string;style:number};
+export type IncompleteRewardShipment={
+  row:number;
+  cell:string;
+  missing:'carrier'|'tracking';
+  claimNumber:string;
+};
 function column(reference:string){const match=/^([A-X]{1,2})([1-9][0-9]{0,5})$/.exec(reference);if(!match)invalid('SHIPMENT_XLSX_CELL','单元格坐标无效');let index=0;for(const letter of match[1]!)index=index*26+letter.charCodeAt(0)-64;if(index>24)invalid('SHIPMENT_XLSX_COLUMNS','最多支持24列');return index-1;}
 function dateValue(cell:Cell,dateStyles:Set<number>,date1904:boolean,row:number){
   const value=cell.value.trim();
@@ -83,8 +89,9 @@ function dateValue(cell:Cell,dateStyles:Set<number>,date1904:boolean,row:number)
 
 /** Parses the exported template or a five-column logistics workbook. All
  * recipient/address columns are discarded; source files are never persisted. */
-export function parseFulfillmentWorkbook(bytes:Buffer,kind:'commerce'|'reward'='commerce'){
+export function parseFulfillmentWorkbook(bytes:Buffer,kind:'commerce'|'reward'='commerce',skipIncomplete=false){
   const headers=kind==='reward'?rewardHeaders:commerceHeaders;
+  const reviewedRewardColumns=kind==='reward'&&skipIncomplete;
   const files=unzip(bytes);
   const content=xml(files,'[Content_Types].xml');
   if(JSON.stringify(content).toLowerCase().includes('macroenabled'))invalid('SHIPMENT_XLSX_CONTENT','不支持宏表格');
@@ -119,18 +126,32 @@ export function parseFulfillmentWorkbook(bytes:Buffer,kind:'commerce'|'reward'='
   };
   const title=decode(rows[0]),columns=headers.map(name=>[...title].filter(([,c])=>c.value.trim()===name).map(([index])=>index));
   if(columns.some(indices=>indices.length!==1))invalid('SHIPMENT_XLSX_HEADERS',`须包含且仅包含一列：${headers.join('、')}`);
-  const indices=columns.map(a=>a[0]!),seen=new Set<string>(),logistics:string[]=[];let skipped=0;
+  const indices=columns.map(a=>a[0]!),seen=new Set<string>(),logistics:string[]=[];
+  const rowNumbers:number[]=[],incompleteRows:IncompleteRewardShipment[]=[];
+  let skipped=0;
   for(let i=1;i<rows.length;i++){
     const row=decode(rows[i]),cells=indices.map(at=>row.get(at)??{value:'',type:'inlineStr',style:0}),values=cells.map(c=>c.value.trim());
-    if(values.slice(1).every(v=>!v)){skipped++;continue;}
-    if(['1','true'].includes(String(rows[i]['@_hidden'])))invalid('SHIPMENT_XLSX_ROW',`第${i+1}行已隐藏，请取消隐藏后核对`);
-    if(values.some(v=>!v||/[\t\r\n\u0000-\u001f]/.test(v)))invalid('SHIPMENT_XLSX_ROW',`第${i+1}行物流信息不完整或含换行`);
+    if(values.slice(1).every(v=>!v)){if(!reviewedRewardColumns||values[0])skipped++;continue;}
+    const worksheetRow=Number(rows[i]['@_r']);
+    const rowNumber=reviewedRewardColumns&&Number.isInteger(worksheetRow)&&worksheetRow>=2&&worksheetRow<=1048576?worksheetRow:i+1;
+    if(['1','true'].includes(String(rows[i]['@_hidden'])))invalid('SHIPMENT_XLSX_ROW',`第${rowNumber}行已隐藏，请取消隐藏后核对`);
+    if(values.some(v=>!reviewedRewardColumns&&!v||/[\t\r\n\u0000-\u001f]/.test(v)))invalid('SHIPMENT_XLSX_ROW',`第${rowNumber}行物流信息不完整或含换行`);
     if(kind==='reward'){
       const [number,name,tracking]=values as [string,string,string];
-      if(!/^[A-Za-z0-9-]{8,40}$/.test(number)||seen.has(number))invalid('SHIPMENT_XLSX_ORDER',`第${i+1}行领取单号重复或无效`);
-      if(Array.from(name).length>50||!/^[A-Za-z0-9-]{6,80}$/.test(tracking))invalid('SHIPMENT_XLSX_ROW',`第${i+1}行承运商或物流单号无效`);
-      if(cells[2]!.type==='n')invalid('SHIPMENT_XLSX_TRACKING_TEXT',`第${i+1}行物流单号须设为文本，避免丢失前导零或长号码`);
-      seen.add(number);logistics.push([number,name,tracking].join('\t'));continue;
+      if(!/^[A-Za-z0-9-]{8,40}$/.test(number)||seen.has(number))invalid('SHIPMENT_XLSX_ORDER',`第${rowNumber}行领取单号重复或无效`);
+      seen.add(number);
+      if(Array.from(name.normalize('NFKC')).length>50||/[\u007f]/.test(name)||tracking&&!/^[A-Za-z0-9-]{6,80}$/.test(tracking))
+        invalid('SHIPMENT_XLSX_ROW',`第${rowNumber}行承运商或物流单号无效`);
+      if(tracking&&cells[2]!.type==='n')invalid('SHIPMENT_XLSX_TRACKING_TEXT',`第${rowNumber}行物流单号须设为文本，避免丢失前导零或长号码`);
+      if(!name||!tracking){
+        const missing=name?'tracking':'carrier';
+        const columnIndex=indices[missing==='carrier'?1:2]!;
+        incompleteRows.push({row:rowNumber,cell:String.fromCharCode(65+columnIndex)+rowNumber,missing,claimNumber:number});
+        continue;
+      }
+      rowNumbers.push(rowNumber);
+      logistics.push([number,name,tracking].join('\t'));
+      continue;
     }
     const [number,carrier,name,tracking]=values as [string,string,string,string,string];
     if(!/^[A-Za-z0-9_*-]{1,32}$/.test(number)||seen.has(number))invalid('SHIPMENT_XLSX_ORDER',`第${i+1}行订单号重复或无效`);
@@ -138,6 +159,8 @@ export function parseFulfillmentWorkbook(bytes:Buffer,kind:'commerce'|'reward'='
     if(cells[3]!.type==='n')invalid('SHIPMENT_XLSX_TRACKING_TEXT',`第${i+1}行运单号须设为文本，避免丢失前导零或长号码`);
     seen.add(number);logistics.push([number,carrier,name,tracking,dateValue(cells[4]!,dateStyles,date1904,i+1)].join('\t'));
   }
-  if(!logistics.length)invalid('SHIPMENT_XLSX_EMPTY','请填写至少一行物流信息');
-  return {version:1,sheetName:String(sheets[0]['@_name']??''),sha256:createHash('sha256').update(bytes).digest('hex'),rowCount:logistics.length,skippedRows:skipped,rows:logistics.join('\n')};
+  if(!logistics.length&&!reviewedRewardColumns)invalid('SHIPMENT_XLSX_EMPTY','请填写至少一行物流信息');
+  return {version:1,sheetName:String(sheets[0]['@_name']??''),sha256:createHash('sha256').update(bytes).digest('hex'),
+    rowCount:logistics.length,skippedRows:skipped,rows:logistics.join('\n'),
+    ...(reviewedRewardColumns?{rowNumbers,incompleteRows}:{})};
 }

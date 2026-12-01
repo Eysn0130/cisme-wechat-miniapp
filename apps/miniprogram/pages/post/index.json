@@ -6,6 +6,7 @@
   "onReachBottomDistance": 96,
   "usingComponents": {
     "points-celebration": "../../components/points-celebration/index",
-    "identity-badge": "/components/identity-badge/index"
+    "identity-badge": "/components/identity-badge/index",
+    "status-toast": "/components/status-toast/index"
   }
 }
