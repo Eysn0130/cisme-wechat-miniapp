@@ -30,6 +30,7 @@ const special:Record<string,string>={
  ugc_author_follow:'follower and followed are different subjects; each relationship must not imply exporting the other member profile.',
  commercial_referral_relation:'referred and referrer are different subjects; only approved own projection, never both member profiles.',
  commission_order_snapshot:'buyer and referrer are distinct; financial retention and each subject projection are independent.',
+ sharing_order_attribution_repair:'Resolve the buyer via the paid order, the separate sharing officer via the frozen visit and link, and the independent approver via approved_by. Restricted transaction evidence. Never raw-export the reason, visit, IDs, or approval actor. Transaction retention and legal holds apply.',
  commission_payment_amount_evidence:'Resolve the buyer through the original signed payment inbox and order. Only the verified cash and coupon totals may enter the existing order and financial projections. Do not export the internal payment ID or evidence hash. Transaction retention and legal holds apply.'
 };
 function paths(name:string,seen=new Set<string>()):string[][]{

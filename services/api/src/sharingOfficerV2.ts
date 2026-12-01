@@ -42,6 +42,7 @@ export async function bindReleasedSharingCustomer(client:DbClient,orderId:string
  const snapshot=(await client.query(`SELECT buyer_member_id,referrer_member_id,sharing_v2_intent_id,
    sharing_visit_id,sharing_policy_id,sharing_v2_application_version
    FROM commission_order_snapshot WHERE order_id=$1 AND program='sharing_officer'
+     AND NOT EXISTS(SELECT 1 FROM sharing_order_attribution_repair WHERE order_id=$1)
      AND (sharing_v2_intent_id IS NOT NULL OR (sharing_relation_event_id IS NULL AND sharing_visit_id IS NOT NULL))`,[orderId])).rows[0];
  if(!snapshot)return;
  const buyer=snapshot.buyer_member_id;

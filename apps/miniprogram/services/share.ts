@@ -62,7 +62,7 @@ export async function registerIncomingShare(shareId: string | undefined, targetT
 }
 
 export async function attributePendingShare(): Promise<void> {
-  try{await flushOfficerVisits();}catch{/* Checkout retries before placing an order. */}
+  try{await flushOfficerVisits();}catch{/* Kept for the next sync. */}
   const token = getApp<IAppOption>()?.globalData.sessionToken;
   if (!token) return;
   const origin = shareVisitOrigin();

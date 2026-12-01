@@ -13,18 +13,23 @@ import { receiptView } from './wechatReceipt.js';
 import { releaseReservedCreditForCheckout, reserveCreditForCheckout } from "./shoppingCredit.js";
 import {quoteMemberPoints,reserveMemberPoints,settleOrderPoints,pointDay} from './pointsLedger.js';
 import {quotePurchaseCoupon,reservePurchaseCoupon,settlePurchaseCoupon} from './rewardLedger.js';
-function checkoutSharingSource(value: unknown) {
-  if (typeof value !== "object" || value === null) return undefined;
-  const { shareId, visitKey } = value as Record<string, unknown>;
-  if (typeof shareId !== "string" || !/^[a-f0-9]{32}$/.test(shareId) ||
-      typeof visitKey !== "string" || !/^[A-Za-z0-9_-]{16,160}$/.test(visitKey)) return undefined;
-  return { shareId, visitKey };
+import type {CheckoutSharingSource,SharingOfficerService} from './sharingOfficer.js';
+
+function checkoutSharingSource(value: unknown): CheckoutSharingSource | undefined {
+  if (value === undefined) return undefined;
+  if (value && typeof value === "object") {
+    const { shareId, visitKey } = value as Record<string, unknown>;
+    if (typeof shareId === "string" && /^[a-f0-9]{32}$/.test(shareId) &&
+        typeof visitKey === "string" && /^[A-Za-z0-9_-]{16,160}$/.test(visitKey)) return { shareId, visitKey };
+  }
+  throw new DomainError("CHECKOUT_SHARING_SOURCE_INVALID", "商品分享信息无效，请从原商品链接重新进入", 422);
 }
 
 type PaymentReview='confirming'|'attention';
 
 type OrderStatus = "pending_payment" | "cancelled" | "expired" | "paid";
 type QuoteRow = {
+  sharing_source:CheckoutSharingSource|null;
   coupon_id:string|null;coupon_discount_cents:number;coupon_version:number|null;
   shopping_points_multiplier:number;points_spent:number;points_policy_version:string|null;points_offer_version:number|null;points_maximum:number;
   fulfillment_policy: ReturnType<typeof launchFulfillmentPolicy>|null;
@@ -122,6 +127,7 @@ export class CommerceOrderService {
     private readonly commercial: CommercialMembershipService,
     private readonly options: { enabled: boolean; quoteTtlMinutes: number; pendingOrderTtlMinutes: number;
       identityAppId?: string;
+      sharing?: Pick<SharingOfficerService,'recordCheckoutVisit'>;
       simulatedPayment?: { appId: string; merchantId: string; transferSceneId?: string };
       formalTestPayment?: { appId: string; merchantId: string };
       formalPayment?: { appId:string; merchantId:string; authorize:()=>void; recoveryAvailable:()=>boolean }; isolatedCreditCheckout?:boolean }
@@ -467,8 +473,18 @@ export class CommerceOrderService {
         VALUES($1,1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
         [orderId,item.product_id,item.sku_id,item.product_code,item.product_name,item.sku_code,item.sku_label,item.product_image,quote.quantity,quote.unit_price_cents,
           quote.subtotal_cents,quote.member_discount_cents,money(quote.subtotal_cents)-money(quote.member_discount_cents),creditCents]);
-      await this.commercial.snapshotOrder(client,orderId,owner,transactionSource,
-        money(quote.subtotal_cents)-money(quote.member_discount_cents)-creditCents,now);
+      const cashMerchandiseCents=money(quote.subtotal_cents)-money(quote.member_discount_cents)-creditCents;
+      const protectedSharingSource=paymentBinding&&cashMerchandiseCents>0 ? quote.sharing_source : null;
+      if(protectedSharingSource){
+        if(!this.options.sharing)throw new DomainError("CHECKOUT_SHARING_UNAVAILABLE","推广归属服务暂时不可用，请重试",503);
+        await this.options.sharing.recordCheckoutVisit(client,owner,item.product_code,protectedSharingSource);
+      }
+      const commission=await this.commercial.snapshotOrder(client,orderId,owner,transactionSource,cashMerchandiseCents,now);
+      const sharingTracked=commission?.program==='sharing_officer';
+      if(protectedSharingSource&&!sharingTracked&&
+        (await client.query("SELECT 1 FROM sharing_product_checkout_visit($1)",[orderId])).rowCount){
+        throw new DomainError("CHECKOUT_SHARING_UNAVAILABLE","推广归属记录暂未完成，请重试",503);
+      }
       await client.query(`INSERT INTO commerce_order_address(order_id,encrypted_payload,payload_hmac,key_version,source_address_id,source_address_version)
         VALUES($1,$2,$3,$4,$5,$6)`, [orderId,sealed.encryptedPayload,sealed.payloadHmac,sealed.keyVersion,address.id,address.version]);
       await client.query(`INSERT INTO commerce_inventory_reservation(order_id,sku_id,quantity,expires_at) VALUES($1,$2,$3,$4)`, [orderId,item.sku_id,quote.quantity,expiresAt]);
@@ -478,7 +494,8 @@ export class CommerceOrderService {
       await client.query(`INSERT INTO commerce_order_transition(order_id,from_status,to_status,reason_code,actor_principal_id,order_version,occurred_at)
         VALUES($1,NULL,'pending_payment','ORDER_CREATED',$2,1,$3)`, [orderId,actor,now]);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
-        VALUES($1,'commerce.order.create','commerce_order',$2,$3,$4)`, [actor,orderId,{ status:"pending_payment", totalCents:money(quote.total_cents), quantity:quote.quantity },traceId]);
+        VALUES($1,'commerce.order.create','commerce_order',$2,$3,$4)`, [actor,orderId,{ status:"pending_payment", totalCents:money(quote.total_cents), quantity:quote.quantity,
+          ...(sharingTracked?{sharingAttribution:"tracked"}:protectedSharingSource?{sharingAttribution:"ineligible"}:{}) },traceId]);
       await enqueue(client,{eventType:"commerce.order.created.v1",aggregateType:"commerce_order",aggregateId:orderId,aggregateVersion:1,
         businessKey:`commerce-order:${orderId}:v1`,payload:{orderId,orderNumber:number,status:"pending_payment",currency:quote.currency,totalCents:money(quote.total_cents)},occurredAt:now});
       await client.query(`INSERT INTO idempotency_operation(principal_id,operation,idempotency_key,business_key,request_hash,response_status,response_body)

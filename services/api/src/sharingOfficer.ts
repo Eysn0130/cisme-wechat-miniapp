@@ -12,9 +12,12 @@ import {bindReleasedSharingCustomer,clearSharingV2Referrals,setSharingV2Intent,s
 import {changeSharingCustomer} from './sharingOfficerCustomerAdmin.js';
 
 type Row=Record<string,any>;
+export type CheckoutSharingSource={shareId:string;visitKey:string};
+type OfficerVisitLink={officer_id:string;product_code:string;state:string;publication_status:string|null;
+ qualification_status:string|null;member_status:string};
 function commandCapability(action:string):Capability|null{
  if(action==='officer_state'||action==='customer_relation')return 'member.manage';if(action==='policy')return 'commission.rate.manage';
- return ['prepare_month','review_line','void_line','record_payment','record_recovery'].includes(action)?'commission.settlement.approve':null;
+ return ['prepare_month','review_line','void_line','record_payment','record_recovery','approve_order_attribution'].includes(action)?'commission.settlement.approve':null;
 }
 export const sharingHash=(input:unknown)=>createHash('sha256').update(JSON.stringify(input)).digest('hex');
 type AgreementAcceptance={version:string;digest:string;effectiveOn:string;acceptedAt:string};
@@ -254,20 +257,38 @@ export class SharingOfficerService {
   return transaction(this.pool,client=>this.recordVisit(client,shareId,visitKey));
  }
  async recordVisit(client:DbClient,shareId:string,visitKey:string){
-   const link=(await client.query(`SELECT l.officer_id,l.product_code,o.state,p.publication_status,p.qualification_status,m.status AS member_status
-    FROM sharing_link l JOIN sharing_officer o ON o.member_id=l.officer_id JOIN member m ON m.id=o.member_id
-    LEFT JOIN catalog_product p ON p.code=l.product_code WHERE l.share_id=$1`,[shareId])).rows[0];
+   const link=await this.visitLink(client,shareId);
    if(!link||link.product_code&&(link.publication_status!=='published'||link.qualification_status!=='eligible'))
     fail('SHARING_LINK_NOT_FOUND','分享内容当前不可查看',404);
    const productCode: string | null = link.product_code || null;
    const policy=(await client.query(currentSharingPolicySql)).rows[0];
    if(link.member_status!=='active'||!policy?.enabled||!await canPromoteSharingOfficer(client,this.config,link.officer_id,link.state))
     return {productCode,visitToken:null};
+   const ciphertext=await this.saveVisit(client,shareId,visitKey,null);
+   return {productCode,visitToken:this.unseal(ciphertext!,`sharing-visit:${shareId}:${visitKey}`).token};
+ }
+ /** A verified checkout can complete its own visit if background sync was interrupted. */
+ async recordCheckoutVisit(client:DbClient,buyerId:string,productCode:string,{shareId,visitKey}:CheckoutSharingSource){
+   const link=await this.visitLink(client,shareId);
+   if(!link||link.product_code!==productCode||link.officer_id===buyerId||link.state!=='active'||link.member_status!=='active'
+     ||link.publication_status!=='published'||link.qualification_status!=='eligible')return;
+   if(!(await client.query(currentSharingPolicySql)).rows[0]?.enabled)return;
+   await this.saveVisit(client,shareId,visitKey,buyerId);
+ }
+ private async visitLink(client:DbClient,shareId:string){
+   return (await client.query<OfficerVisitLink>(`SELECT l.officer_id,l.product_code,o.state,p.publication_status,p.qualification_status,m.status AS member_status
+    FROM sharing_link l JOIN sharing_officer o ON o.member_id=l.officer_id JOIN member m ON m.id=l.officer_id
+    LEFT JOIN catalog_product p ON p.code=l.product_code WHERE l.share_id=$1`,[shareId])).rows[0];
+ }
+ private async saveVisit(client:DbClient,shareId:string,visitKey:string,buyerId:string|null){
    const token=randomBytes(32).toString('base64url');
-   const visit=(await client.query(`INSERT INTO sharing_visit(share_id,visit_key,token_hash,token_ciphertext)
-    VALUES($1,$2,$3,$4) ON CONFLICT(share_id,visit_key) DO UPDATE SET visit_key=EXCLUDED.visit_key RETURNING token_ciphertext`,
-    [shareId,visitKey,sharingHash(token),this.seal({token},`sharing-visit:${shareId}:${visitKey}`)])).rows[0];
-   return {productCode,visitToken:this.unseal(visit.token_ciphertext,`sharing-visit:${shareId}:${visitKey}`).token};
+   const visit=(await client.query<{token_ciphertext:string}>(`INSERT INTO sharing_visit(share_id,visit_key,token_hash,token_ciphertext,visitor_id,bound_at)
+    VALUES($1,$2,$3,$4,$5,CASE WHEN $5::uuid IS NOT NULL THEN clock_timestamp() END)
+    ON CONFLICT(share_id,visit_key) DO UPDATE SET visitor_id=COALESCE(sharing_visit.visitor_id,EXCLUDED.visitor_id),
+      bound_at=COALESCE(sharing_visit.bound_at,EXCLUDED.bound_at)
+    WHERE EXCLUDED.visitor_id IS NULL OR sharing_visit.visitor_id IS NULL OR sharing_visit.visitor_id=EXCLUDED.visitor_id
+    RETURNING token_ciphertext`,[shareId,visitKey,sharingHash(token),this.seal({token},`sharing-visit:${shareId}:${visitKey}`),buyerId])).rows[0];
+   return visit?.token_ciphertext;
  }
  private async bindVisit(client:DbClient,actor:string,input:Row){
   const token=text(input.visitToken,'访问凭据',43,43),hash=sharingHash(token);
@@ -447,7 +468,7 @@ export async function snapshotSharingOfficer(client:DbClient,orderId:string,buye
  if(!relation||sourceKind!=='verified_commerce'&&relation.v2_application_version)return null;
  return (await client.query(`INSERT INTO commission_order_snapshot(order_id,buyer_member_id,referrer_member_id,basis_points,
   cash_merchandise_cents,source_kind,program,sharing_policy_id,sharing_visit_id,sharing_relation_event_id,sharing_v2_application_version,sharing_v2_intent_id)
-  VALUES($1,$2,$3,$4,$5,$6,'sharing_officer',$7,$8,$9,$10,$11) ON CONFLICT(order_id) DO NOTHING RETURNING order_id`,
+  VALUES($1,$2,$3,$4,$5,$6,'sharing_officer',$7,$8,$9,$10,$11) ON CONFLICT(order_id) DO NOTHING RETURNING order_id,program`,
   [orderId,buyerId,relation.officer_id,relation.v2_application_version?sharingV2BasisPoints:policy.basis_points,cashMerchandiseCents,sourceKind,policy.id,
    relation.visit_id,relation.relation_event_id,relation.v2_application_version,relation.intent_id])).rows[0]??null;
 }

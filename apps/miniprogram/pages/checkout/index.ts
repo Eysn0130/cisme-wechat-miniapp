@@ -1,5 +1,4 @@
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
-import {flushOfficerVisits} from '../../services/officer-attribution';
 import {validateRuntime} from "../../services/commerce-runtime";
 import {catalogSkuLabel,nativeCatalogImage} from "../../services/catalog";
 import { requireMemberAccess, resumeAuthentication, retainMemberSnapshot } from "../../services/api";
@@ -345,18 +344,8 @@ Page({
     const ownerToken = currentSessionToken();
     const quoteId=recovery||quote!.id,current=()=>requestStillOwned(this.ownership(),epoch,ownerToken);
     this.setData({ busy: true, error: "", recoveryQuoteId:quoteId });
-    let submitting=false;
     try {
-      if(!recovery){
-        const source=this.sharingSource;
-        if(source)await flushOfficerVisits(source).catch(error=>{
-          if(!current()||(error as {status?:number})?.status===401)throw error;
-          return flushOfficerVisits(source);
-        });
-        else void flushOfficerVisits().catch(()=>{});
-      }
       if(!current())return;
-      submitting=true;
       const order=await submitCheckoutOrder(quoteId,current);
       if(!current())return;
       this.stopCountdown();
@@ -366,7 +355,6 @@ Page({
     } catch (error) {
       if (this.authenticationFailure(error, epoch, ownerToken)) return;
       if (!requestStillOwned(this.ownership(), epoch, ownerToken)) return;
-      if(!submitting){this.setData({busy:false,recoveryQuoteId:"",error:"网络不稳定，请重试提交订单。"});return;}
       const errorCopy = problemCopy(error);
       if(checkoutQuoteRejected(error)){
         this.setData({busy:false,recoveryQuoteId:""});

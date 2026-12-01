@@ -1,5 +1,9 @@
 import { DomainError } from "@cisme/domain";
 
+export function roundedCommissionCents(cashCents:bigint,rateBps:bigint):bigint{
+  return (cashCents*rateBps+5000n)/10000n;
+}
+
 export interface CommissionLine {
   lineId:string;
   merchandiseCents:number;

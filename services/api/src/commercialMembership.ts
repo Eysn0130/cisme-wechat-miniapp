@@ -232,7 +232,7 @@ export class CommercialMembershipService {
             AND (buyer_membership.expires_at IS NULL OR buyer_membership.expires_at>$5))
         AND m.state='active' AND m.effective_at<=$5 AND (m.expires_at IS NULL OR m.expires_at>$5)
         AND c.state='active' AND sponsor.status='active'
-      ON CONFLICT(order_id) DO NOTHING RETURNING order_id,basis_points,source_kind`,
+      ON CONFLICT(order_id) DO NOTHING RETURNING order_id,basis_points,source_kind,program`,
       [orderId,buyerId,cashMerchandiseCents,sourceKind,effectiveNow,
         this.environment==='test'||this.environment==='development']);
     return result.rows[0] ?? null;

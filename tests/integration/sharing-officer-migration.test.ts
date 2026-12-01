@@ -1,17 +1,23 @@
 import {beforeAll,afterAll,it,expect} from 'vitest';
 import {readFile} from 'node:fs/promises';
 import {testPool,resetDatabase} from '@cisme/testkit';
-const pool=testPool();let up:string,down:string,v2Up:string,v2Down:string,approvalUp:string,approvalDown:string,checkoutUp:string,checkoutDown:string;
+const pool=testPool();let up:string,down:string,v2Up:string,v2Down:string,approvalUp:string,approvalDown:string,checkoutUp:string,checkoutDown:string,repairUp:string,repairDown:string;
 beforeAll(async()=>{
  await resetDatabase(pool);
  [up,down]=(await readFile('db/migrations/202611140001_sharing_officer.sql','utf8')).split('-- migrate:down') as [string,string];
  [v2Up,v2Down]=(await readFile('db/migrations/202611240001_sharing_agreement_v2.sql','utf8')).split('-- migrate:down') as [string,string];
  [approvalUp,approvalDown]=(await readFile('db/migrations/202611280001_sharing_officer_approval.sql','utf8')).split('-- migrate:down') as [string,string];
  [checkoutUp,checkoutDown]=(await readFile('db/migrations/202612010002_sharing_product_checkout.sql','utf8')).split('-- migrate:down') as [string,string];
+ [repairUp,repairDown]=(await readFile('db/migrations/202612010003_sharing_order_attribution_repair.sql','utf8')).split('-- migrate:down') as [string,string];
 });
 afterAll(async()=>{await pool.end();});
 it('removes only the unused bootstrap and reapplies while preserving prior tables',async()=>{
- const c=await pool.connect();try{await c.query('BEGIN');await c.query(checkoutDown);await c.query(checkoutUp);await c.query(checkoutDown);await c.query(approvalDown);await c.query(v2Down);await c.query(down);
+ const c=await pool.connect();try{await c.query('BEGIN');
+  await c.query(repairDown);
+  await c.query(repairUp);
+  expect((await c.query("SELECT to_regclass('public.sharing_order_attribution_repair') AS name")).rows[0].name).toBe('sharing_order_attribution_repair');
+  await c.query(repairDown);
+  await c.query(checkoutDown);await c.query(checkoutUp);await c.query(checkoutDown);await c.query(approvalDown);await c.query(v2Down);await c.query(down);
   expect((await c.query("SELECT to_regclass('public.sharing_officer') AS name")).rows[0].name).toBeNull();
   expect((await c.query("SELECT to_regclass('public.activity_reward_claim') AS name")).rows[0].name).toBe('activity_reward_claim');
   await c.query(up);expect((await c.query("SELECT count(*)::int AS n FROM sharing_policy WHERE basis_points=1000 AND attribution_days IS NULL AND priority='first' AND NOT self_purchase")).rows[0].n).toBe(1);

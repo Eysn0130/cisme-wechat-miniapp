@@ -4,29 +4,42 @@ import {canRecoverShareVisit, newShareVisit, officerVisitStorage as storage, sam
 function queue():Visit[]{const r=wx.getStorageSync(storage);if(r===''||r==null)return[];
  if(!Array.isArray(r)||r.some(v=>!v||typeof v.origin!=='string'||!/^[a-f0-9]{32}$/.test(v.shareId)||typeof v.visitKey!=='string'||v.visitKey.length<16||v.token&&!/^[A-Za-z0-9_-]{43}$/.test(v.token)))throw {code:'SHARING_RECOVERY_INVALID',title:'推荐信息需要重新核对，请联系客服'};return r;}
 const resolving=new Map<string,Promise<string|null>>();
-function discard(entry:Visit){wx.setStorageSync(storage,queue().filter(v=>!same(v,entry)));}
-async function resolve(entry:Visit):Promise<string|null>{
+function persist(operation:()=>void,forCheckout:boolean){
+ try{operation();}catch(error){if(!forCheckout)throw error;}
+}
+function discard(entry:Visit,forCheckout=false){persist(()=>wx.setStorageSync(storage,queue().filter(v=>!same(v,entry))),forCheckout);}
+async function resolve(entry:Visit,forCheckout=false):Promise<string|null>{
  const key=entry.origin+entry.visitKey;if(resolving.has(key))return resolving.get(key)!;
  const session=getApp<IAppOption>().globalData.sessionToken;
  const task=(async()=>{
   const result=await request<{productCode:string|null;visitToken:string|null}>({path:`/v1/officer-shares/${entry.shareId}/visits`,method:'POST',authMode:'public',data:{visitKey:entry.visitKey}});
   if(entry.origin!==origin()||session&&session!==getApp<IAppOption>().globalData.sessionToken)return null;
-  if(entry.productCode&&result.productCode!==entry.productCode){discard(entry);throw {code:'SHARING_TARGET_MISMATCH',title:'分享商品与链接不一致'};}
-  if(!result.visitToken){discard(entry);return result.productCode;}
+  if(entry.productCode&&result.productCode!==entry.productCode){discard(entry,forCheckout);throw {code:'SHARING_TARGET_MISMATCH',title:'分享商品与链接不一致'};}
+  if(!result.visitToken){discard(entry,forCheckout);return result.productCode;}
   if(!/^[A-Za-z0-9_-]{43}$/.test(result.visitToken))throw {title:'推荐信息暂未确认，请重试'};
-  wx.setStorageSync(storage,queue().map(v=>same(v,entry)?{...v,...(result.productCode ? {productCode:result.productCode} : {}),token:result.visitToken}:v));
+  persist(()=>wx.setStorageSync(storage,queue().map(v=>same(v,entry)?{...v,...(result.productCode ? {productCode:result.productCode} : {}),token:result.visitToken}:v)),forCheckout);
   return result.productCode;
- })();resolving.set(key,task);try{return await task;}catch(error){if(['SHARING_LINK_NOT_FOUND','SHARING_INPUT_INVALID'].includes(String((error as {code?:string})?.code))){discard(entry);return null;}throw error;}finally{if(resolving.get(key)===task)resolving.delete(key);}
+ })();resolving.set(key,task);try{return await task;}catch(error){if(['SHARING_LINK_NOT_FOUND','SHARING_INPUT_INVALID'].includes(String((error as {code?:string})?.code))){discard(entry,forCheckout);return null;}throw error;}finally{if(resolving.get(key)===task)resolving.delete(key);}
 }
 let flushing:Promise<void>|null=null,flushingOwner='';
 export async function incomingOfficerShare(
- shareId:string|undefined, expectedProduct?:string, onVisit?:(entry:Visit)=>void
+ shareId:string|undefined, expectedProduct?:string, checkout?:{onVisit:(entry:Visit)=>void;previous?:Visit}
 ):Promise<string|null>{
  if(!shareId||!/^[a-f0-9]{32}$/.test(shareId))return null;
- const entry:Visit={...newShareVisit(shareId),...(expectedProduct?{productCode:expectedProduct}:{})};
- wx.setStorageSync(storage,[...queue(),entry]);
- onVisit?.(entry);
- const product=await resolve(entry);if(getApp<IAppOption>().globalData.sessionToken)await flushOfficerVisits();return product;
+ const previous=checkout?.previous;
+ const entry:Visit=previous?.shareId===shareId&&canRecoverShareVisit(previous) ? previous :
+  {...newShareVisit(shareId,Boolean(checkout)),...(expectedProduct?{productCode:expectedProduct}:{})};
+ checkout?.onVisit(entry);
+ persist(()=>{
+  const entries=queue();
+  if(!entries.some(v=>same(v,entry)))wx.setStorageSync(storage,[...entries,entry]);
+ },Boolean(checkout));
+ const product=await resolve(entry,Boolean(checkout));
+ if(getApp<IAppOption>().globalData.sessionToken){
+  if(checkout)void flushOfficerVisits().catch(()=>{});
+  else await flushOfficerVisits();
+ }
+ return product;
 }
 /** Resolve the trusted visit before identity creation, including a retried weak-network launch. */
 export async function prepareOfficerLoginVisits():Promise<void>{
@@ -44,18 +57,13 @@ async function bindQueuedVisit(saved:Visit,current:()=>boolean){
  catch(error){if(!['SHARING_VISIT_ALREADY_BOUND','SHARING_VISIT_NOT_FOUND'].includes(String((error as {code?:string})?.code)))throw error;}
  if(current())discard(entry);
 }
-export function flushOfficerVisits(target?:Pick<Visit,'shareId'|'visitKey'>):Promise<void>{
+export function flushOfficerVisits():Promise<void>{
  const data=getApp<IAppOption>()?.globalData;
  // App.onShow may run before getApp exposes the newly registered instance.
  // Leave durable visits untouched; account confirmation/next onShow retries.
  if(!data?.sessionToken||!data.apiBaseUrl)return Promise.resolve();
  const session=data.sessionToken,from=origin();
  const current=()=>session===getApp<IAppOption>().globalData.sessionToken&&from===origin();
- if(target)return Promise.resolve().then(()=>{
-  if(!current())return;
-  const visit=queue().find(v=>v.shareId===target.shareId&&v.visitKey===target.visitKey&&canRecoverShareVisit(v));
-  if(visit)return bindQueuedVisit(visit,current);
- });
  if(flushing&&flushingOwner===session+from)return flushing;
  flushingOwner=session+from;
  const task=(async()=>{while(current()){

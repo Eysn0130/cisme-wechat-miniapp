@@ -64,20 +64,6 @@ it('retains a failed identity binding and reuses its idempotency key',async()=>{
  m.request.mockRejectedValueOnce({code:'NETWORK_TIMEOUT'});await expect(api.flushOfficerVisits()).rejects.toMatchObject({code:'NETWORK_TIMEOUT'});expect(storage.get(key)).toHaveLength(1);
  m.request.mockResolvedValue({recorded:true});await api.flushOfficerVisits();expect(m.request.mock.calls[1]![0].idempotencyKey).toBe(m.request.mock.calls[2]![0].idempotencyKey);expect(storage.get(key)).toHaveLength(0);
 });
-it('binds the checkout visit independently of other queued shares and preserves it on timeout',async()=>{
- const api=await import('../../apps/miniprogram/services/officer-attribution');
- m.request.mockResolvedValueOnce({productCode:null,visitToken:tokenA}).mockResolvedValueOnce({productCode:'test-product',visitToken:tokenB});
- await api.incomingOfficerShare(a);
- await api.incomingOfficerShare(b,'test-product');
- const selected={shareId:b,visitKey:storage.get(key)[1].visitKey};
- m.token='checkout-owner';
- m.request.mockRejectedValueOnce({code:'NETWORK_TIMEOUT'}).mockResolvedValueOnce({recorded:true});
- await expect(api.flushOfficerVisits(selected)).rejects.toMatchObject({code:'NETWORK_TIMEOUT'});
- expect(storage.get(key)).toHaveLength(2);
- await api.flushOfficerVisits(selected);
- expect(m.request.mock.calls.slice(2).map(([call])=>call.idempotencyKey)).toEqual(['touch-'+tokenB,'touch-'+tokenB]);
- expect(storage.get(key)).toEqual([expect.objectContaining({shareId:a})]);
-});
 it('drops a definitively invalid link without blocking unrelated checkout, and rejects corrupted recovery data',async()=>{
  const api=await import('../../apps/miniprogram/services/officer-attribution');m.request.mockRejectedValue({code:'SHARING_LINK_NOT_FOUND'});expect(await api.incomingOfficerShare(a)).toBeNull();expect(storage.get(key)).toHaveLength(0);
  storage.set(key,[{shareId:'bad'}]);m.token='owner-a';await expect(api.flushOfficerVisits()).rejects.toMatchObject({code:'SHARING_RECOVERY_INVALID'});
@@ -183,4 +169,18 @@ it('recovers the already-recorded legacy pending payload used before this versio
   path:`/v1/shares/${a}/attributions/identity`,data:{visitKey:'legacy-recorded-visit'}
  }));
  expect(storage.get(store.contentVisitStorage)).toEqual([]);
+});
+
+it('keeps the same checkout visit through a failed local write and a retried product scan',async()=>{
+ const api=await import('../../apps/miniprogram/services/officer-attribution');
+ (globalThis as any).wx.setStorageSync=()=>{throw Error('storage unavailable');};
+ m.request.mockRejectedValueOnce({code:'NETWORK_TIMEOUT'}).mockResolvedValueOnce({productCode:'test-product',visitToken:tokenA});
+ let attempt:any;
+ const capture=(visit:unknown)=>{attempt=visit;};
+ await expect(api.incomingOfficerShare(a,undefined,{onVisit:capture})).rejects.toMatchObject({code:'NETWORK_TIMEOUT'});
+ const original=attempt;
+ expect(original).toMatchObject({shareId:a,visitKey:expect.any(String)});
+ expect(await api.incomingOfficerShare(a,undefined,{previous:original,onVisit:capture})).toBe('test-product');
+ expect(attempt).toBe(original);
+ expect(m.request.mock.calls.map(([request])=>request.data.visitKey)).toEqual([original.visitKey,original.visitKey]);
 });
