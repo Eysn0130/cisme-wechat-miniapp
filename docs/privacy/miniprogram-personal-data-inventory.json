@@ -896,7 +896,7 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "fe7c16f50431eb3df68b25e0274afe241fd291f5349be31abe24f7d70a97495b",
+  "migrationSetSha256": "b5ec63b5aec22f38e6cb8cf7a94e16434fb64f99f3311db04d8b9559791c1437",
   "egressSignatureSha256": "33db71a72ab44e35bc11ec13634cea0334ae723a5ab47cf2c3a574eef6328e01",
   "performanceRepairReview": {
     "date": "2026-09-20",
@@ -1549,7 +1549,7 @@
     "field": "commerce_checkout_quote.sharing_source stores the two opaque visit lookup references. The locked commission snapshot holds the canonical visit ID. The relationship event identifies product checkout as its source.",
     "client": "Existing environment- and account-scoped visit recovery plus the current product-to-checkout route. No visit token, member identifier, delivery data or profile is placed in the added route parameters.",
     "visibility": "Only the attributed officer receives a verified paid order card with product image, spec, quantity, merchandise cash, fulfillment and commission states. No customer identity, contact, address, shipping number or raw visit reference is projected.",
-    "retention": "References follow existing checkout and immutable transaction evidence retention. Owner visit and relation export uses the existing collections. A paid-order correction requires the original quote and matched visit. Its restricted approval record holds the order and visit references, policy, independent approver, timestamp and short reason. No raw approval data in the officer projection or export and no new recipient."
+    "retention": "References follow existing checkout and immutable transaction evidence retention. The original quote repair path still requires matched order visit evidence. A legacy order without quote provenance can instead record one operations-confirmed relationship supported by a bound pre-order visit and verified payment. The owner card contains fulfillment and review status, no case reason, contacts or buyer identity. Only an independent finance reviewer may read the internal reason and append accrual. Pending cases do not enter the commission ledger or settlement. No new external recipients."
   },
   "sharingAgreementV2Review20261124": {
     "source": "Cooperation agreement V2.0, the V2.0.1 application approval revision, and owner-confirmed referrer replacement rules.",

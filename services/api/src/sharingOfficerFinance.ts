@@ -109,10 +109,18 @@ export class SharingOfficerFinance {
  async orderDetail(actorId:string|undefined,orderInput:string,management=false,query:{cursor?:unknown;limit?:unknown}={}){
   return transaction(this.service.pool,async client=>{
    const actor=await requireActiveMemberWithClient(client,actorId),orderId=id(orderInput);
-   if(management){const allowed=await this.service.authority.has(actor,'commission.read')||await this.service.authority.has(actor,'commission.settlement.approve');if(!allowed)fail('CAPABILITY_REQUIRED','没有佣金订单查看权限',403);}
+   const finance=management&&await this.service.authority.has(actor,'commission.settlement.approve');
+   if(management&&!finance&&!await this.service.authority.has(actor,'commission.read'))fail('CAPABILITY_REQUIRED','没有佣金订单查看权限',403);
    const raw=(await client.query(`${sharingOrderProjection} WHERE s.order_id=$1 AND ${verifiedSharingOrderSql}
     AND ($2::boolean OR s.referrer_member_id=$3)`,[orderId,management,actor])).rows[0];
    if(!raw)fail('SHARING_ORDER_NOT_FOUND','推广订单不存在',404);
+   let attributionReview: {reason:string}|undefined;
+   if(finance&&raw.attribution_review_pending){
+    await this.service.require(client,actor,'commission.settlement.approve');
+    attributionReview=(await client.query<{reason:string}>(`SELECT c.reason FROM sharing_confirmed_order c
+      JOIN sharing_relation_event e ON e.id=c.relation_event_id
+      WHERE c.order_id=$1 AND $2 NOT IN(e.buyer_id,e.to_officer_id) AND c.approved_at IS NULL`,[orderId,actor])).rows[0];
+   }
    const scope=pageScope(['sharing-movements',actor,orderId,management]),limit=pageLimit(query.limit),cursor=readPageCursor(query.cursor,scope);
    const records=(await client.query(`WITH records AS (
     SELECT e.id,e.occurred_at AS at,jsonb_build_object('kind',e.kind,'amountCents',e.amount_cents,'sourceFactId',e.source_fact_id) AS payload
@@ -127,7 +135,7 @@ export class SharingOfficerFinance {
    ) SELECT id,at,at::text AS cursor_at,payload FROM records
     WHERE ($2::timestamptz IS NULL OR (at,id)<($2,$3::uuid)) ORDER BY at DESC,id DESC LIMIT $4`,[orderId,cursor?.at??null,cursor?.id??null,limit+1])).rows;
    const page=finishPage(records.map(r=>({id:r.id,cursorAt:r.cursor_at,at:r.at,...r.payload})),limit,scope);
-   return {order:sharingOrderView(raw),...page,items:page.items.map(({cursorAt:_,...r})=>r)};
+   return {order:sharingOrderView(raw),...page,items:page.items.map(({cursorAt:_,...r})=>r),...(attributionReview?{attributionReview}:{})};
   },'REPEATABLE READ');
  }
  async command(actorId:string|undefined,key:string,action:string,input:Row){

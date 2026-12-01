@@ -92,13 +92,14 @@ export function sharingOrderView(r:Row){
   officerCode:r.officer_code,productName:r.product_name,skuLabel:r.sku_label,productImage:r.product_image,quantity:r.quantity,
   fulfillmentState:r.receipt_confirmed_at?'received':r.shipped_at?'shipped':'unshipped',
   basisPoints:r.basis_points,policyVersion:r.policy_version,
+  ...(r.attribution_review_pending?{attributionReviewPending:true}:{}),
   ...(r.agreement_version?{agreementVersion:r.agreement_version}:{}),
   cashMerchandiseCents:Number(r.cash_merchandise_cents),refundedMerchandiseCents:Number(r.refunded),
   ...buckets,pendingCents:buckets.pendingCents+(disputed?buckets.availableCents:0),
   availableCents:disputed?0:buckets.availableCents,recoveredCents:Number(r.recovered),outstandingRecoveryCents:Math.max(0,buckets.recoveryCents-Number(r.recovered)),
   disputed,receiptAt:r.receipt_confirmed_at,eligibleAt:r.receipt_confirmed_at?new Date(new Date(r.receipt_confirmed_at).getTime()+r.release_days*86400_000).toISOString():null};
 }
-export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_at,o.paid_at,o.status AS order_status,
+export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_at,o.paid_at,o.status AS order_status,s.attribution_review_pending,
  so.referral_code AS officer_code,s.basis_points,s.cash_merchandise_cents-COALESCE(amounts.discount_cents,0) AS cash_merchandise_cents,
  s.sharing_v2_application_version,agreement.agreement_version,p.version AS policy_version,p.release_days,
  (SELECT string_agg(l.product_name,'、' ORDER BY l.line_number) FROM commerce_order_line l WHERE l.order_id=s.order_id) AS product_name,
@@ -116,7 +117,14 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  COALESCE((SELECT sum(a.amount_cents) FROM sharing_settlement_allocation a JOIN sharing_settlement_line l ON l.id=a.line_id WHERE a.order_id=s.order_id AND l.state IN ('prepared','reviewed')),0)::text AS held,
  COALESCE((SELECT sum(r.amount_cents) FROM sharing_recovery r WHERE r.order_id=s.order_id),0)::text AS recovered,
  ${sharingDisputeSql('s')} AS disputed
- FROM commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id JOIN sharing_policy p ON p.id=s.sharing_policy_id JOIN sharing_officer so ON so.member_id=s.referrer_member_id
+ FROM (
+  SELECT order_id,buyer_member_id,referrer_member_id,created_at,basis_points,cash_merchandise_cents,sharing_v2_application_version,sharing_policy_id,program,source_kind,
+    false AS attribution_review_pending FROM commission_order_snapshot WHERE program='sharing_officer'
+  UNION ALL
+  SELECT c.order_id,e.buyer_id,e.to_officer_id,c.created_at,c.basis_points,c.cash_merchandise_cents,c.application_version,c.policy_id,
+    'sharing_officer','verified_commerce',true FROM sharing_confirmed_order c JOIN sharing_relation_event e ON e.id=c.relation_event_id
+    WHERE c.approved_at IS NULL
+ ) s JOIN commerce_order o ON o.id=s.order_id JOIN sharing_policy p ON p.id=s.sharing_policy_id JOIN sharing_officer so ON so.member_id=s.referrer_member_id
  LEFT JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
  LEFT JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
  LEFT JOIN commerce_shipment ship ON ship.order_id=s.order_id

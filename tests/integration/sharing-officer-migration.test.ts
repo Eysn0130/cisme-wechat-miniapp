@@ -1,7 +1,7 @@
 import {beforeAll,afterAll,it,expect} from 'vitest';
 import {readFile} from 'node:fs/promises';
 import {testPool,resetDatabase} from '@cisme/testkit';
-const pool=testPool();let up:string,down:string,v2Up:string,v2Down:string,approvalUp:string,approvalDown:string,checkoutUp:string,checkoutDown:string,repairUp:string,repairDown:string;
+const pool=testPool();let up:string,down:string,v2Up:string,v2Down:string,approvalUp:string,approvalDown:string,checkoutUp:string,checkoutDown:string,repairUp:string,repairDown:string,confirmedUp:string,confirmedDown:string;
 beforeAll(async()=>{
  await resetDatabase(pool);
  [up,down]=(await readFile('db/migrations/202611140001_sharing_officer.sql','utf8')).split('-- migrate:down') as [string,string];
@@ -9,10 +9,15 @@ beforeAll(async()=>{
  [approvalUp,approvalDown]=(await readFile('db/migrations/202611280001_sharing_officer_approval.sql','utf8')).split('-- migrate:down') as [string,string];
  [checkoutUp,checkoutDown]=(await readFile('db/migrations/202612010002_sharing_product_checkout.sql','utf8')).split('-- migrate:down') as [string,string];
  [repairUp,repairDown]=(await readFile('db/migrations/202612010003_sharing_order_attribution_repair.sql','utf8')).split('-- migrate:down') as [string,string];
+ [confirmedUp,confirmedDown]=(await readFile('db/migrations/202612010004_sharing_confirmed_order.sql','utf8')).split('-- migrate:down') as [string,string];
 });
 afterAll(async()=>{await pool.end();});
 it('removes only the unused bootstrap and reapplies while preserving prior tables',async()=>{
  const c=await pool.connect();try{await c.query('BEGIN');
+  await c.query(confirmedDown);
+  await c.query(confirmedUp);
+  expect((await c.query("SELECT to_regclass('public.sharing_confirmed_order') AS name")).rows[0].name).toBe('sharing_confirmed_order');
+  await c.query(confirmedDown);
   await c.query(repairDown);
   await c.query(repairUp);
   expect((await c.query("SELECT to_regclass('public.sharing_order_attribution_repair') AS name")).rows[0].name).toBe('sharing_order_attribution_repair');
