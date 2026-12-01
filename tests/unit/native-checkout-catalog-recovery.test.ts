@@ -1,9 +1,9 @@
 import {readFileSync} from 'node:fs';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 
-const m=vi.hoisted(()=>({catalog:vi.fn(),addresses:vi.fn(),runtime:vi.fn(),quote:vi.fn(),order:vi.fn(),authority:vi.fn(),management:vi.fn()}));
+const m=vi.hoisted(()=>({catalog:vi.fn(),addresses:vi.fn(),runtime:vi.fn(),quote:vi.fn(),order:vi.fn(),authority:vi.fn(),management:vi.fn(),prepareShare:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/layout',()=>({currentChromeStyle:()=>''}));
-vi.mock('../../apps/miniprogram/services/share',()=>({prepareShareLink:async()=>'',registerIncomingShare:vi.fn()}));
+vi.mock('../../apps/miniprogram/services/share',()=>({prepareShareLink:async()=>'',prepareShareDetails:m.prepareShare,registerIncomingShare:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/commerce',()=>({catalogDetail:m.catalog,managementCatalog:m.management,centsToYuan:(n:number)=>(n/100).toFixed(2)}));
 vi.mock('../../apps/miniprogram/services/orders',()=>({memberAddresses:m.addresses,orderRuntimeStatus:m.runtime,
  createCheckoutQuote:m.quote,createPendingOrder:m.order,clientOperationKey:()=> 'synthetic-operation',isolatedCreditSummary:vi.fn()}));
@@ -258,4 +258,24 @@ describe('catalog list permission and product creation remain separate',()=>{
   expect(source).toContain('<button wx:if="{{canCreate}}"');expect(source).toContain('当前没有可查看的商品。');
   expect(readFileSync('apps/miniprogram/pages/checkout/index.wxml','utf8')).toContain("missingProduct?'查看商品':authenticationRequired?'重新登录':'重新加载'");
  });
+});
+
+it('uses the authorized product link and the same cover for chat and Timeline',async()=>{
+ const code='aigerong-scalp-repair-essence-100',imageUrl='/pages/product/assets/product2-share.jpg';
+ const reshare='b'.repeat(32),ordinary='c'.repeat(32);
+ m.catalog.mockResolvedValue({id:'serum-id',code,name:'合成头皮精华',sourceKind:'admin',price:29800,
+  image:'/assets/commerce/product2-glass-v4b.jpg',purchaseEnabled:true,variants:[]});
+ m.prepareShare.mockResolvedValue({shareId:ordinary,officerShareId:reshare});
+ wxMock.showShareMenu.mockImplementation((options:any)=>options.success?.({}));
+ await import('../../apps/miniprogram/pages/product/index');
+ const page=mount();page.onLoad({id:code,shareTimeline:'1'});page.visible=true;
+ await page.load();
+ const query=`id=${code}&share_id=${ordinary}&officer_share=${reshare}`;
+ expect(wxMock.showShareMenu).toHaveBeenCalledWith(expect.objectContaining({menus:['shareAppMessage','shareTimeline']}));
+ expect(wxMock.showToast).toHaveBeenCalledWith(expect.objectContaining({title:expect.stringContaining('分享到朋友圈')}));
+ expect(page.onShareTimeline()).toMatchObject({query,imageUrl});
+ expect(page.onShareAppMessage()).toMatchObject({path:'/pages/product/index?'+query,imageUrl});
+ app.globalData.sessionToken='member-b';
+ expect(page.onShareTimeline()).toEqual({title:'头皮紧致修护精华液',query:'id='+code});
+ page.onUnload();
 });

@@ -1,3 +1,4 @@
+import {hasSharingOrderAttributionGap} from "../../api/src/sharingOfficerOrderAttribution.js";
 import {releaseSharingCommissions} from "../../api/src/sharingOfficer.js";
 import {assessSharingV2Performance} from "../../api/src/sharingOfficerV2.js";
 import { loadConfig } from "@cisme/config";
@@ -43,7 +44,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     error=>console.error('CISME_LOGISTICS_MESSAGE_FAILED',safeFailureFields(error)),60_000):null;
   const tradeWorker=shipping?startWorkerLoop(async()=>{await shipping.runTradeCycle();return false;},
     error=>console.error('CISME_WECHAT_TRADE_FAILED',safeFailureFields(error)),60_000):null;
-  const sharingWorker=startWorkerLoop(async()=>{await releaseSharingCommissions(pool);await assessSharingV2Performance(pool);return false;},
+  let sharingGapReported=false;
+  const sharingWorker=startWorkerLoop(async()=>{
+    const gap=await hasSharingOrderAttributionGap(pool);
+    if(gap&&!sharingGapReported)console.error('CISME_SHARING_ORDER_ATTRIBUTION_GAP');
+    sharingGapReported=gap;
+    await releaseSharingCommissions(pool);
+    await assessSharingV2Performance(pool);
+    return false;
+  },
     error=>console.error('CISME_SHARING_RELEASE_FAILED',safeFailureFields(error)),60_000);
   let lastHeartbeat=0;
   const heartbeatPath=join(tmpdir(),'cisme-worker-heartbeat.json');

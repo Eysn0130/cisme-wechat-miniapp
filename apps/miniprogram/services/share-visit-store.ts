@@ -35,16 +35,22 @@ function shareVisitMember(): string | undefined {
   }
 }
 
-export function newShareVisit(shareId: string): ShareVisit {
+export function newShareVisit(shareId: string, forCheckout = false): ShareVisit {
   const memberId = shareVisitMember();
   const origin = shareVisitOrigin();
-  const previous = wx.getStorageSync?.<{origin: string; stream: string; order: number}>(captureStorage);
-  const capture = previous?.origin === origin && previous.order < 2_000_000_000
-    ? {stream: previous.stream, order: previous.order + 1}
-    : {stream: `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2).padEnd(10,'0')}`, order: 1};
-  wx.setStorageSync(captureStorage,{origin,...capture});
+  let capture: ShareVisit["capture"];
+  try {
+    const previous = wx.getStorageSync?.<{origin: string; stream: string; order: number}>(captureStorage);
+    capture = previous?.origin === origin && previous.order < 2_000_000_000
+      ? {stream: previous.stream, order: previous.order + 1}
+      : {stream: `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2).padEnd(10,'0')}`, order: 1};
+    wx.setStorageSync(captureStorage,{origin,...capture});
+  } catch (error) {
+    if (!forCheckout) throw error;
+    capture = undefined;
+  }
   return {
-    origin, shareId, capture,
+    origin, shareId, ...(capture?{capture}:{}),
     visitKey: `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`,
     ...(memberId ? { memberId } : { awaitingIdentity: true })
   };

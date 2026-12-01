@@ -260,6 +260,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     (config.env!=="test"||!config.commerce.simulatedPayment?.transferSceneId))
     throw new Error("FAIL_CLOSED:LEGACY_DIRECT_SETTLEMENT_TEST_FIXTURE_ONLY");
   const orders = new CommerceOrderService(pool, authority, deliveryAddresses, commercial, {
+    sharing:officers,
     ...(config.wechat.appId?{identityAppId:config.wechat.appId}:{}),
     enabled: config.commerce.orderFlowEnabled,
     quoteTtlMinutes: config.commerce.quoteTtlMinutes,

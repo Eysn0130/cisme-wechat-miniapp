@@ -282,22 +282,24 @@ describe("U0 native page lifecycle regressions", () => {
     await first;
   });
 
-  it("retries the selected attribution and keeps the quote if the network prevents binding", async () => {
+  it("submits the sourced quote without waiting on client visit recovery", async () => {
     const source = { shareId: "a".repeat(32), visitKey: "synthetic-product-visit" };
-    flushVisitsMock.mockRejectedValueOnce({ code: "NETWORK_TIMEOUT" }).mockRejectedValueOnce({ code: "NETWORK_TIMEOUT" });
+    const quote = { id: checkoutQuoteId, expiresAt: "2099-09-12T01:00:00.000Z", serverTime: "2099-09-12T00:00:00.000Z",
+      subtotalCents: 1200, memberDiscountCents: 0, shippingCents: 0, totalCents: 1200, creditTenderCents: 0, cashPayableCents: 1200 };
+    requestMock.mockResolvedValueOnce(quote).mockResolvedValueOnce({ id: checkoutMemberId })
+      .mockResolvedValueOnce({ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", lines: [] });
     await vi.importActual("../../apps/miniprogram/pages/checkout/index");
-    const quote = { id: checkoutQuoteId, expiresAt: "2099-09-12T01:00:00.000Z", serverTime: "2099-09-12T00:00:00.000Z" };
-    const page = mountedPage(capturedPage!, { quote, loading: false, runtimeEnabled: true }, { mounted: true, visible: true, sharingSource: source });
+    const page = mountedPage(capturedPage!, { loading: false, runtimeEnabled: true,
+      selectedSku: {id:"synthetic-sku",priceCents:1200},addresses:[{id:"synthetic-address",version:1}],selectedAddressId:"synthetic-address" },
+      { mounted: true, visible: true, sharingSource: source });
 
+    await page.requestQuote();
     await page.confirmOrder();
 
-    expect(flushVisitsMock.mock.calls).toEqual([[source], [source]]);
-    expect(requestMock).not.toHaveBeenCalled();
-    expect(page.data).toMatchObject({ quote, busy: false, recoveryQuoteId: "", error: "网络不稳定，请重试提交订单。" });
-    requestMock.mockResolvedValueOnce({ id: checkoutMemberId }).mockResolvedValueOnce({ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", lines: [] });
-    await page.confirmOrder();
-    expect(flushVisitsMock).toHaveBeenLastCalledWith(source);
-    expect(requestMock.mock.calls.filter(([options]) => options.method === "POST")).toHaveLength(1);
+    expect(flushVisitsMock).not.toHaveBeenCalled();
+    const writes=requestMock.mock.calls.filter(([options])=>options.method==="POST").map(([options])=>options.data);
+    expect(writes).toEqual([expect.objectContaining({sharingSource:source}),{quoteId:quote.id}]);
+    page.onUnload();
   });
 
   it("unlocks a retained checkout after an in-flight request was interrupted by backgrounding", async () => {

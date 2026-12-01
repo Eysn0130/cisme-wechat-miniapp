@@ -60,16 +60,6 @@
   width:100%;
   height:100%;
 }
-/* Keep the proportions of the bundled landscape photos while centering the products. */
-.officer-product__image--essence,
-.officer-product__image--shampoo {
-  position:absolute;
-  top:0;
-  left:50%;
-  width:276rpx;
-}
-.officer-product__image--essence { transform:translateX(-73%); }
-.officer-product__image--shampoo { transform:translateX(-69%); }
 .officer-qualification {
   display:flex;
   flex-direction:column;

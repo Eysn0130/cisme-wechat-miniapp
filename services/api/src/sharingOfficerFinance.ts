@@ -1,3 +1,4 @@
+import {approveSharingOrderAttribution} from './sharingOfficerOrderAttribution.js';
 import {randomUUID} from 'node:crypto';
 import type {DbClient} from './db.js';
 import {transaction} from './db.js';
@@ -128,6 +129,8 @@ export class SharingOfficerFinance {
   },'REPEATABLE READ');
  }
  async command(actorId:string|undefined,key:string,action:string,input:Row){
+  if(action==='approve_order_attribution')return this.service.command(actorId,key,action,input,
+   (client,actor)=>approveSharingOrderAttribution(client,actor,input,key));
   if(!['prepare_month','review_line','void_line','record_payment','record_recovery'].includes(action))return this.service.adminCommand(actorId,key,action,input);
   return this.service.command(actorId,key,action,input,async(client,actor)=>{
    await this.service.require(client,actor,'commission.settlement.approve');

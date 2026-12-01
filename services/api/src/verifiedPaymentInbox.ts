@@ -1,3 +1,4 @@
+import {roundedCommissionCents} from './commissionPolicy.js';
 import { createHash } from "node:crypto";
 import type pg from "pg";
 import { DomainError } from "@cisme/domain";
@@ -237,7 +238,7 @@ export class VerifiedPaymentInbox {
         updated_at=now() WHERE id=$1`,[attempt.id]);
       if(snapshot){
         const base=BigInt(snapshot.cash_merchandise_cents)-BigInt(discount),rate=BigInt(snapshot.basis_points);
-        const commission=(base*rate+5000n)/10000n;
+        const commission=roundedCommissionCents(base,rate);
         if(commission>0n)await client.query(`INSERT INTO commission_ledger_entry(order_id,referrer_member_id,
           event_key,kind,amount_cents,source_fact_id,actor_principal_id)
           VALUES($1,$2,$3,'accrual',$4,$5,'worker:payment-inbox')`,

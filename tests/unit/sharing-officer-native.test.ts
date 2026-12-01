@@ -29,7 +29,7 @@ async function mount(kind:'consumer'|'admin',query:Record<string,string>={}){
 beforeEach(()=>{vi.resetModules();vi.clearAllMocks();m.token='owner-session';m.context=0;m.pending=null;m.reducedMotion=false;
  m.catalog.mockResolvedValue({items:[],nextCursor:null});
  (globalThis as any).getApp=()=>({globalData:{sessionToken:m.token,apiBaseUrl:'https://staging-api.cisme.cn'}});
- (globalThis as any).wx={hideShareMenu:vi.fn(),stopPullDownRefresh:vi.fn(),getStorageSync:()=>'',showToast:vi.fn(),showModal:vi.fn(),nextTick:vi.fn(),env:{USER_DATA_PATH:'/synthetic'},getFileSystemManager:()=>({unlinkSync:vi.fn()}),navigateBack:vi.fn(),navigateTo:vi.fn()};
+ (globalThis as any).wx={hideShareMenu:vi.fn(),showShareMenu:vi.fn(),stopPullDownRefresh:vi.fn(),getStorageSync:()=>'',showToast:vi.fn(),showModal:vi.fn(),nextTick:vi.fn(),env:{USER_DATA_PATH:'/synthetic'},getFileSystemManager:()=>({unlinkSync:vi.fn(),writeFileSync:vi.fn()}),navigateBack:vi.fn(),navigateTo:vi.fn()};
  m.authority.mockResolvedValue({capabilities:['member.manage','commission.rate.manage','commission.read','commission.settlement.approve']});
 });
 afterEach(()=>{page?.stopAgreementTimers?.();page?.stopReviewPolling?.();page?.stopReviewApproval?.();vi.useRealTimers();});
@@ -78,9 +78,9 @@ it('uses the server-granted highest administrator promotion and shows immediate 
  p.onShow();await flush();
  expect(p.data).toMatchObject({hasDashboard:true,qualificationPurchaseNeeded:false,stateLabel:'已开通推广'});
  expect(p.data.products).toEqual([
-  expect.objectContaining({displayImage:'/assets/commerce/product2-hero-v2.jpg',photoFocus:'essence',price:'298.00'}),
-  expect.objectContaining({displayImage:'/assets/commerce/product1-hero-v2.jpg',photoFocus:'shampoo'}),
-  expect.objectContaining({displayImage:'/synthetic/product.jpg',photoFocus:'',price:''}),
+  expect.objectContaining({displayImage:'/pages/sharing-officer/assets/product2-share.jpg',price:'298.00'}),
+  expect.objectContaining({displayImage:'/pages/sharing-officer/assets/product1-share.jpg'}),
+  expect.objectContaining({displayImage:'/synthetic/product.jpg',price:''}),
  ]);
  p.openAgreement();scrollToEnd(p);await vi.advanceTimersByTimeAsync(10000);p.agree();await vi.advanceTimersByTimeAsync(160);
  p.open(applyButton);
@@ -326,7 +326,7 @@ it('stops a delayed permission response from restoring a hidden management page'
 
 it('projects paid promotion cards through real fulfillment states without a buyer action',async()=>{
  const order={id:'order-fixture',orderStatus:'paid',paidAt:'2026-12-01T02:14:00Z',productName:'头皮紧致修护精华液',
-  skuLabel:'头皮紧致修护精华液 100mL',productImage:'/assets/commerce/product2-hero-v2.jpg',
+  skuLabel:'头皮紧致修护精华液 100mL',productImage:'/assets/commerce/product2-glass-v4b.jpg',
   quantity:1,cashMerchandiseCents:29800,basisPoints:1000,pendingCents:2980,availableCents:0};
  const rows=[
   {...order,id:'await-shipment',fulfillmentState:'unshipped'},
@@ -339,6 +339,25 @@ it('projects paid promotion cards through real fulfillment states without a buye
  p.onShow();await flush();
  p.changeTab({detail:{value:'orders'}});await flush();
  expect(p.data.items.map((item:any)=>item.label)).toEqual(['待发货','待收货','待计酬','可结算']);
- expect(p.data.items[0]).toMatchObject({variant:'100mL',image:order.productImage,quantity:1,cash:'298.00'});
+ expect(p.data.items[0]).toMatchObject({variant:'100mL',image:'/pages/sharing-officer/assets/product2-share.jpg',quantity:1,cash:'298.00'});
  expect(m.command).not.toHaveBeenCalled();
+});
+
+it('shares the displayed promotion image and opens the public product for Timeline sharing',async()=>{
+ const code='aigerong-scalp-repair-essence-100';
+ const image='/assets/commerce/product2-glass-v4b.jpg';
+ const shareId='a'.repeat(32),path=`/pages/product/index?id=${code}&officer_share=${shareId}`;
+ m.catalog.mockResolvedValue({items:[{code,image,name:'合成头皮精华',price:29800}],nextCursor:null});
+ m.read.mockImplementation(async(request:any)=>request?.path==='/v1/me/sharing-officer/share-assets'
+  ?{qrPngBase64:'synthetic'}:approvedReview);
+ m.command.mockResolvedValue({shareId,path});
+ const p=await mount('consumer');p.onShow();await flush();
+ const cover=p.data.products[0].displayImage;
+ expect(cover).toBe('/pages/sharing-officer/assets/product2-share.jpg');
+ await p.promote({currentTarget:{dataset:{code}}});
+ expect(p.onShareAppMessage()).toEqual({title:'合成头皮精华',path,imageUrl:cover});
+ p.openTimeline();
+ expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:`/pages/product/index?id=${code}&shareTimeline=1`}));
+ m.token='different-owner';
+ expect(p.onShareAppMessage()).toEqual({title:'CISME',path:'/pages/shop/index',imageUrl:'/assets/cisme/onboarding-pearl-seal-v1.png'});
 });
