@@ -19,10 +19,13 @@ async function resolve(entry:Visit):Promise<string|null>{
  })();resolving.set(key,task);try{return await task;}catch(error){if(['SHARING_LINK_NOT_FOUND','SHARING_INPUT_INVALID'].includes(String((error as {code?:string})?.code))){discard(entry);return null;}throw error;}finally{if(resolving.get(key)===task)resolving.delete(key);}
 }
 let flushing:Promise<void>|null=null,flushingOwner='';
-export async function incomingOfficerShare(shareId:string|undefined,expectedProduct?:string):Promise<string|null>{
+export async function incomingOfficerShare(
+ shareId:string|undefined, expectedProduct?:string, onVisit?:(entry:Visit)=>void
+):Promise<string|null>{
  if(!shareId||!/^[a-f0-9]{32}$/.test(shareId))return null;
  const entry:Visit={...newShareVisit(shareId),...(expectedProduct?{productCode:expectedProduct}:{})};
  wx.setStorageSync(storage,[...queue(),entry]);
+ onVisit?.(entry);
  const product=await resolve(entry);if(getApp<IAppOption>().globalData.sessionToken)await flushOfficerVisits();return product;
 }
 /** Resolve the trusted visit before identity creation, including a retried weak-network launch. */

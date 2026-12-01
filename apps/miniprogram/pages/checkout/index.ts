@@ -74,9 +74,13 @@ Page({
     countdown: "", quoteKey: "", sessionToken: "", recoveryQuoteId:""
   },
   onResize() { this.setData({ chromeStyle: currentChromeStyle() }); },
+  sharingSource:null as {shareId:string;visitKey:string}|null,
   onLoad(query: Record<string, string | undefined>) {
     this.mounted = true;
     this.qualificationKey=query.sharingQualification??'';
+    this.sharingSource = /^[a-f0-9]{32}$/.test(query.officerShare??'') && /^[A-Za-z0-9_-]{16,160}$/.test(query.officerVisit??'')
+      ? {shareId:query.officerShare!,visitKey:query.officerVisit!}
+      : null;
     if(/^[a-f0-9-]{36}$/i.test(query.rewardVoucher??'')){this.setData({rewardMode:true,rewardVoucherId:query.rewardVoucher!,rewardFromCare:query.from==='care',loading:false});return;}
     const requestedQuantity = Number(query.quantity);
     const quantity = Number.isSafeInteger(requestedQuantity) ? Math.max(1, Math.min(99, requestedQuantity)) : 1;
@@ -274,7 +278,7 @@ Page({
     this.setData({ busy: true, error: "", quoteKey });
     try {
       const quote = await createCheckoutQuote({ skuId: sku.id, quantity: this.data.quantity,
-        addressId: address.id, addressVersion: address.version,...(credit?{creditCents:credit}:{}),...(this.data.pointsInput?{points:this.data.pointsInput}:{}),...(this.data.couponId?{couponId:this.data.couponId}:{}) }, quoteKey);
+        addressId: address.id, addressVersion: address.version,...(credit?{creditCents:credit}:{}),...(this.data.pointsInput?{points:this.data.pointsInput}:{}),...(this.data.couponId?{couponId:this.data.couponId}:{}),...(this.sharingSource?{sharingSource:this.sharingSource}:{}) }, quoteKey);
       if (!requestStillOwned(this.ownership(), epoch, ownerToken)) return;
       const quoteClock = createQuoteClock(quote.expiresAt, quote.serverTime);
       this.setData({
@@ -342,7 +346,10 @@ Page({
     const quoteId=recovery||quote!.id,current=()=>requestStillOwned(this.ownership(),epoch,ownerToken);
     this.setData({ busy: true, error: "", recoveryQuoteId:quoteId });
     try {
-      if(!recovery)void flushOfficerVisits().catch(()=>{});
+      if(!recovery){
+        const visits=flushOfficerVisits().catch(()=>{});
+        if(this.sharingSource)await visits;
+      }
       if(!current())return;
       const order=await submitCheckoutOrder(quoteId,current);
       if(!current())return;

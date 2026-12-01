@@ -112,7 +112,28 @@
       <text wx:if="{{wallet.officer.state!=='promotion_only'}}" class="officer-note">收货满 {{releaseDays}} 天、无进行中售后后可结算；按月由财务处理。</text>
      </block>
      <block wx:else><view wx:if="{{orderLineId}}" class="officer-between officer-section"><text>{{sourcePeriod}} 月结来源</text><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="clearSource" disabled="{{busy}}">查看全部</button></view><view wx:if="{{!items.length&&!loading}}" class="officer-empty">{{tab==='orders'?'还没有推广订单':'暂无结算记录'}}</view>
-      <button wx:for="{{items}}" wx:key="id" class="officer-record {{busy ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="detail" disabled="{{busy}}"><view class="officer-between"><text class="officer-strong">{{tab==='orders'?item.productName:item.period+' 月结'}}</text><text class="officer-link">{{item.label}}</text></view><view class="officer-between officer-muted"><text>{{item.date}}</text><text>{{tab==='orders'?'实付 ¥'+item.cash:'税前 ¥'+item.gross}}</text></view><view wx:if="{{tab==='orders'&&item.refundedMerchandiseCents}}" class="officer-muted">已退商品款 ¥{{item.refund}}</view><view wx:if="{{tab==='settlements'&&item.taxCents!==null}}" class="officer-between officer-muted"><text>扣税 ¥{{item.tax}}</text><text>{{item.state==='paid'?'实际到账':'预计实付'}} ¥{{item.net}}</text></view></button>
+      <button wx:for="{{items}}" wx:key="id" class="officer-record {{busy ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="detail" disabled="{{busy}}">
+       <block wx:if="{{tab==='orders'}}">
+        <view class="order-product">
+         <view class="officer-order-thumb">
+          <image class="order-product__image" src="{{item.image}}" mode="aspectFill" aria-hidden="true"/>
+          <text wx:if="{{item.label==='待发货'||item.label==='待收货'}}" class="officer-order-mask">{{item.label}}</text>
+         </view>
+         <view class="order-product__content">
+          <text class="order-product__name">{{item.productName}}</text>
+          <text class="order-product__spec">{{item.variant ? item.variant+' · ' : ''}}× {{item.quantity}}</text>
+          <text wx:if="{{item.label!=='待发货'&&item.label!=='待收货'}}" class="officer-link">{{item.label}}</text>
+         </view>
+         <text class="order-product__amount">¥{{item.cash}}</text>
+        </view>
+        <view wx:if="{{item.refundedMerchandiseCents}}" class="officer-muted">已退商品款 ¥{{item.refund}}</view>
+       </block>
+       <block wx:else>
+        <view class="officer-between"><text class="officer-strong">{{item.period}} 月结</text><text class="officer-link">{{item.label}}</text></view>
+        <view class="officer-between officer-muted"><text>{{item.date}}</text><text>税前 ¥{{item.gross}}</text></view>
+        <view wx:if="{{item.taxCents!==null}}" class="officer-between officer-muted"><text>扣税 ¥{{item.tax}}</text><text>{{item.state==='paid'?'实际到账':'预计实付'}} ¥{{item.net}}</text></view>
+       </block>
+      </button>
       <button wx:if="{{hasMore}}" class="action-text officer-more {{loading||busy ? 'control--disabled' : ''}}" bindtap="more" disabled="{{loading||busy}}">加载更多</button>
      </block>
     </block>

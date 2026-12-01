@@ -7,7 +7,7 @@ import {currentChromeStyle,shouldReduceMotion} from '../../services/layout';
 import {cancelPageReads} from '../../services/page-requests';
 import {commerceContextRevision} from '../../services/commerce-command-store';
 import {catalogList} from '../../services/commerce';
-import {nativeCatalogImage} from '../../services/catalog';
+import {catalogSkuLabel,nativeCatalogImage} from '../../services/catalog';
 import {campaignEssenceCode} from '../../services/home-campaign';
 import {sectionTabValue} from '../../services/section-tabs';
 import {beginQualificationPurchase,consumeQualificationReturn,discardQualificationPurchase,qualificationPurchaseQuery} from '../../services/sharing-qualification-purchase';
@@ -29,7 +29,25 @@ const agreementReset={agreementOpen:false,agreementClosing:false,agreementSecond
 function sameAgreement(agreement:AgreementDocument|null,confirmation:AgreementIdentity|null) {
  return !!agreement?.effectiveOn&&!!confirmation&&agreement.version===confirmation.version&&agreement.digest===confirmation.digest&&agreement.effectiveOn===confirmation.effectiveOn;
 }
-function orderRow(r:any){return {...r,date:officerDate(r.createdAt),cash:officerMoney(r.cashMerchandiseCents),refund:officerMoney(r.refundedMerchandiseCents),pending:officerMoney(r.pendingCents),available:officerMoney(r.availableCents),settled:officerMoney(r.settledCents),recovery:officerMoney(r.outstandingRecoveryCents),rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label:r.orderStatus==='pending_payment'?'待付款':['cancelled','expired','closed'].includes(r.orderStatus)?'已关闭':r.disputed?'售后处理中':r.outstandingRecoveryCents?'待核对冲回':r.paymentHeldCents?'结算中':r.settledCents?'已结算':r.availableCents?'可结算':r.pendingCents?'待结算':r.paidAt?'无可结算佣金':'未计佣'};}
+function orderRow(r:any){
+ let label = '待计酬';
+ if(r.orderStatus==='pending_payment')label='待付款';
+ else if(['cancelled','expired','closed'].includes(r.orderStatus))label='已关闭';
+ else if(r.disputed)label='售后处理中';
+ else if(r.outstandingRecoveryCents)label='待核对冲回';
+ else if(r.refundedMerchandiseCents>0 && r.refundedMerchandiseCents>=r.cashMerchandiseCents)label='已退款';
+ else if(r.paymentHeldCents)label='结算中';
+ else if(r.settledCents)label='已结算';
+ else if(r.availableCents)label='可结算';
+ else if(r.fulfillmentState==='unshipped')label='待发货';
+ else if(r.fulfillmentState==='shipped')label='待收货';
+ else if(!r.pendingCents)label=r.paidAt?'无可结算佣金':'未计佣';
+ return {...r,date:officerDate(r.paidAt??r.createdAt),cash:officerMoney(r.cashMerchandiseCents),
+  refund:officerMoney(r.refundedMerchandiseCents),pending:officerMoney(r.pendingCents),available:officerMoney(r.availableCents),
+  settled:officerMoney(r.settledCents),recovery:officerMoney(r.outstandingRecoveryCents),
+  rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label,
+  image:nativeCatalogImage(r.productImage),variant:catalogSkuLabel(r.productName,r.skuLabel)};
+}
 function settlementRow(r:any){return {...r,date:officerDate(r.paidAt||r.createdAt),gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),label:officerLabels[r.state]||r.state};}
 const giftClear={giftActivities:[] as OfficerRewardOffers['activities'],giftActivityId:'',giftActivityTitle:'',giftActivityIndex:0,giftBundles:[] as any[],giftShare:null as any,giftShareBusy:false,giftError:'',giftAvailable:false,detailBusy:false};
 const cleared={...giftClear,memberId:'',wallet:null as any,metrics:{} as Record<string,string>,items:[] as any[],products:[] as any[],productCursor:null as string|null,moreProducts:false,nextCursor:null as string|null,hasMore:false,pending:null as OfficerPending|null,preview:null as any,assets:null as any,share:null as any,sheet:'',selected:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false,orderLineId:'',sourcePeriod:'',note:'',legalName:'',channel:'',account:'',code:'',error:'',agreement:null as AgreementDocument|null,agreementChecked:false,qualificationMotion:'' as QualificationMotion,qualificationPurchaseNeeded:false,qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset};

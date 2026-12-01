@@ -13,6 +13,14 @@ import { receiptView } from './wechatReceipt.js';
 import { releaseReservedCreditForCheckout, reserveCreditForCheckout } from "./shoppingCredit.js";
 import {quoteMemberPoints,reserveMemberPoints,settleOrderPoints,pointDay} from './pointsLedger.js';
 import {quotePurchaseCoupon,reservePurchaseCoupon,settlePurchaseCoupon} from './rewardLedger.js';
+function checkoutSharingSource(value: unknown) {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { shareId, visitKey } = value as Record<string, unknown>;
+  if (typeof shareId !== "string" || !/^[a-f0-9]{32}$/.test(shareId) ||
+      typeof visitKey !== "string" || !/^[A-Za-z0-9_-]{16,160}$/.test(visitKey)) return undefined;
+  return { shareId, visitKey };
+}
+
 type PaymentReview='confirming'|'attention';
 
 type OrderStatus = "pending_payment" | "cancelled" | "expired" | "paid";
@@ -189,14 +197,15 @@ export class CommerceOrderService {
 
   async quote(memberId: string | undefined, principalId: string | undefined, keyInput: string, input: Record<string, unknown>, now = new Date()) {
     this.requireEnabled(); const owner = member(memberId); const actor = principal(principalId); const idempotencyKey = key(keyInput);
-    supportedCheckoutFields(input,["skuId","quantity","addressId","addressVersion","creditCents","points","couponId"]);
+    supportedCheckoutFields(input,["skuId","quantity","addressId","addressVersion","creditCents","points","couponId","sharingSource"]);
+    const sharingSource = checkoutSharingSource(input.sharingSource);
     const requestedPoints=input.points===undefined?0:integer(input.points,'POINTS_AMOUNT_INVALID',0,2147483647);
     const creditCents=input.creditCents===undefined?0:integer(input.creditCents,"CREDIT_AMOUNT_INVALID",0,MAX_TOTAL_CENTS);
     if(creditCents&&!this.options.isolatedCreditCheckout)
       throw new DomainError("SHOPPING_CREDIT_LIVE_DISABLED","购物权益下单仅供隔离合成测试",503);
     const normalized = { skuId: uuid(input.skuId, "SKU_ID_INVALID"), quantity: integer(input.quantity, "ORDER_QUANTITY_INVALID", 1, 99),
       addressId: uuid(input.addressId, "DELIVERY_ADDRESS_NOT_FOUND"), addressVersion: version(input.addressVersion),
-      creditCents,...(requestedPoints?{points:requestedPoints}:{}),...(input.couponId?{couponId:uuid(input.couponId,'COUPON_ID_INVALID')}:{}) };
+      creditCents,...(requestedPoints?{points:requestedPoints}:{}),...(input.couponId?{couponId:uuid(input.couponId,'COUPON_ID_INVALID')}:{}), ...(sharingSource ? { sharingSource } : {}) };
     if(input.couponId!==undefined&&input.couponId!==null&&input.couponId!==''&&!normalized.couponId)throw new DomainError('COUPON_ID_INVALID','优惠券编号无效',422);
     if(creditCents&&requestedPoints)throw new DomainError('POINTS_CREDIT_COMBINATION_UNSUPPORTED','本次请单独选择积分抵扣或购物权益',422);
     if(creditCents&&normalized.couponId)throw new DomainError('COUPON_CREDIT_COMBINATION_UNSUPPORTED','请单独选择优惠券或购物权益',422);
@@ -231,11 +240,11 @@ export class CommerceOrderService {
       const inserted = await client.query<QuoteRow>(`INSERT INTO commerce_checkout_quote(member_id,product_id,sku_id,address_id,address_version,quantity,currency,
         unit_price_cents,subtotal_cents,member_discount_cents,shipping_cents,total_cents,credit_tender_cents,
         pricing_rule_version,product_version,sku_version,price_version,
-        idempotency_key,request_hash,expires_at,created_at,fulfillment_policy,points_spent,points_policy_version,points_offer_version,points_maximum,shopping_points_multiplier,coupon_id,coupon_discount_cents,coupon_version)
-        VALUES($1,$2,$3,$4,$5,$6,'CNY',$7,$8,$19,0,$20,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$21,$22,$23,$24,$25,$26,$27,$28) RETURNING *`,
+        idempotency_key,request_hash,expires_at,created_at,fulfillment_policy,points_spent,points_policy_version,points_offer_version,points_maximum,shopping_points_multiplier,coupon_id,coupon_discount_cents,coupon_version,sharing_source)
+        VALUES($1,$2,$3,$4,$5,$6,'CNY',$7,$8,$19,0,$20,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$21,$22,$23,$24,$25,$26,$27,$28,$29) RETURNING *`,
         [owner,item.product_id,item.sku_id,normalized.addressId,normalized.addressVersion,normalized.quantity,item.amount_cents,subtotal,
           creditCents,pricingRuleVersion,item.product_version,item.sku_version,item.price_version,idempotencyKey,requestHash,expiresAt,now,fulfillmentPolicy,
-          pointsQuote.discount+couponDiscount,total,requestedPoints,pointsQuote.policyVersion,pointsQuote.offerVersion,pointsQuote.maximum,item.shopping_points_multiplier,coupon?.id??null,couponDiscount,coupon?.version??null]);
+          pointsQuote.discount+couponDiscount,total,requestedPoints,pointsQuote.policyVersion,pointsQuote.offerVersion,pointsQuote.maximum,item.shopping_points_multiplier,coupon?.id??null,couponDiscount,coupon?.version??null,sharingSource??null]);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
         VALUES($1,'commerce.quote.create','commerce_checkout_quote',$2,$3,gen_random_uuid()::text)`, [actor, inserted.rows[0]!.id,
         { skuId: item.sku_id, quantity: normalized.quantity, totalCents: subtotal, expiresAt: expiresAt.toISOString() }]);

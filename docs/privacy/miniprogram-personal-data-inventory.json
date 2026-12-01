@@ -896,7 +896,7 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "c3422eac3673ef503cdc2e987c53ed3f3a6d71070291f3c8c037ab391ae517ba",
+  "migrationSetSha256": "a37b24611a60a100f30d22b84001c1264af8104ced008fdb50079c30f5ec0edf",
   "egressSignatureSha256": "33db71a72ab44e35bc11ec13634cea0334ae723a5ab47cf2c3a574eef6328e01",
   "performanceRepairReview": {
     "date": "2026-09-20",
@@ -1543,6 +1543,13 @@
     "privacy": "No referred buyer identity, phone, address or openid in officer DTO/CSV/export. No raw bank data in command receipts, logs, frontend storage or default company CSV. Authorized payee reads audited; revoked finance receipts redacted; admin hide clears sensitive memory; temporary exports registered with session cleanup.",
     "testBoundary": "One newly initialized isolated PostgreSQL16 cluster and disposable local object directory only. No real member/payment/finance records are created during acceptance. Remote-tunnel latency is not evidence of deployed co-located API/database speed; original portable-export deadline remains unchanged.",
     "physicalDeviceAccepted": false
+  },
+  "sharingProductCheckout20261201": {
+    "purpose": "Automatic single-level attribution for purchases from a server-verified, member-bound product share visit.",
+    "field": "commerce_checkout_quote.sharing_source stores the two opaque visit lookup references. The locked commission snapshot holds the canonical visit ID. The relationship event identifies product checkout as its source.",
+    "client": "Existing environment- and account-scoped visit recovery plus the current product-to-checkout route. No visit token, member identifier, delivery data or profile is placed in the added route parameters.",
+    "visibility": "Only the attributed officer receives a verified paid order card with product image, spec, quantity, merchandise cash, fulfillment and commission states. No customer identity, contact, address, shipping number or raw visit reference is projected.",
+    "retention": "References follow existing checkout and immutable transaction evidence retention. Owner visit and relation export uses the existing collections. No additional third-party recipient or historical attribution backfill."
   },
   "sharingAgreementV2Review20261124": {
     "source": "Cooperation agreement V2.0, the V2.0.1 application approval revision, and owner-confirmed referrer replacement rules.",

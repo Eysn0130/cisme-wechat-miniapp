@@ -8,7 +8,7 @@ import {transaction,type DbClient} from './db.js';
 import {commissionBuckets} from './commissionPolicy.js';
 import {sharingFail as fail,sharingText as text,sharingId as id,sharingInt as int,sharingPolicyInput} from './sharingOfficerPolicy.js';
 import {pageLimit,pageScope,readPageCursor,finishPage} from './keysetPage.js';
-import {bindSharingV2ReleasedOrder,clearSharingV2Referrals,setSharingV2Intent,sharingV2BasisPoints} from './sharingOfficerV2.js';
+import {bindReleasedSharingCustomer,clearSharingV2Referrals,setSharingV2Intent,sharingV2BasisPoints} from './sharingOfficerV2.js';
 import {changeSharingCustomer} from './sharingOfficerCustomerAdmin.js';
 
 type Row=Record<string,any>;
@@ -85,7 +85,9 @@ export function officerView(r:Row|undefined){return r?{state:r.state,version:r.v
 export function sharingOrderView(r:Row){
  const buckets=commissionBuckets({accruedCents:Number(r.accrued),reversedCents:Number(r.reversed),releasedCents:Number(r.released),paidCents:Number(r.paid),heldCents:Number(r.held)});
  return {id:r.order_id,orderNumber:r.order_number,createdAt:r.created_at,paidAt:r.paid_at,orderStatus:r.order_status,
-  officerCode:r.officer_code,productName:r.product_name,quantity:r.quantity,basisPoints:r.basis_points,policyVersion:r.policy_version,
+  officerCode:r.officer_code,productName:r.product_name,skuLabel:r.sku_label,productImage:r.product_image,quantity:r.quantity,
+  fulfillmentState:r.receipt_confirmed_at?'received':r.shipped_at?'shipped':'unshipped',
+  basisPoints:r.basis_points,policyVersion:r.policy_version,
   ...(r.agreement_version?{agreementVersion:r.agreement_version}:{}),
   cashMerchandiseCents:Number(r.cash_merchandise_cents),refundedMerchandiseCents:Number(r.refunded),
   ...buckets,recoveredCents:Number(r.recovered),outstandingRecoveryCents:Math.max(0,buckets.recoveryCents-Number(r.recovered)),
@@ -96,7 +98,9 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  s.sharing_v2_application_version,agreement.agreement_version,p.version AS policy_version,p.release_days,
  (SELECT string_agg(l.product_name,'、' ORDER BY l.line_number) FROM commerce_order_line l WHERE l.order_id=s.order_id) AS product_name,
  (SELECT sum(l.quantity)::int FROM commerce_order_line l WHERE l.order_id=s.order_id) AS quantity,
- ship.receipt_confirmed_at,
+ (SELECT l.sku_label FROM commerce_order_line l WHERE l.order_id=s.order_id ORDER BY l.line_number LIMIT 1) AS sku_label,
+ (SELECT l.image_path FROM commerce_order_line l WHERE l.order_id=s.order_id ORDER BY l.line_number LIMIT 1) AS product_image,
+ ship.shipped_at,ship.receipt_confirmed_at,
  COALESCE((SELECT sum(CASE WHEN amounts.discount_cents>0 THEN a.payer_refund_cents ELSE i.eligible_merchandise_refund_cents END)
    FROM commission_refund_intent i JOIN commerce_refund_amount a ON a.refund_intent_id=i.id
    WHERE i.order_id=s.order_id AND i.state='succeeded'),0)::text AS refunded,
@@ -374,6 +378,7 @@ export class SharingOfficerService {
   return transaction(this.pool,async client=>{
    const actor=await requireActiveMemberWithClient(client,actorId),scope=pageScope(['officer-orders',actor,query.id??'',query.lineId??'']),limit=pageLimit(query.limit),cursor=readPageCursor(query.cursor,scope);
    const rows=(await client.query(`${sharingOrderProjection} WHERE s.program='sharing_officer' AND s.referrer_member_id=$1
+    AND o.paid_at IS NOT NULL AND payment.id IS NOT NULL
     AND ($2::uuid IS NULL OR s.order_id=$2) AND ($3::timestamptz IS NULL OR (s.created_at,s.order_id)<($3,$4::uuid))
     AND ($6::uuid IS NULL OR EXISTS(SELECT 1 FROM sharing_settlement_allocation a JOIN sharing_settlement_line l ON l.id=a.line_id WHERE a.order_id=s.order_id AND a.line_id=$6 AND l.member_id=$1))
     ORDER BY s.created_at DESC,s.order_id DESC LIMIT $5`,[actor,query.id?id(query.id):null,cursor?.at??null,cursor?.id??null,limit+1,query.lineId?id(query.lineId):null])).rows;
@@ -432,7 +437,13 @@ export async function snapshotSharingOfficer(client:DbClient,orderId:string,buye
   WHERE r.buyer_id=$1 AND r.removed_at IS NULL AND r.officer_id<>$1 AND o.state='active' AND m.status='active'
    AND r.effective_at<=clock_timestamp() AND (r.expires_at IS NULL OR r.expires_at>clock_timestamp())
    AND (o.v2_application_version IS NULL OR sharing_v2_approval_at(o.member_id,o.v2_application_version) IS NOT NULL)
-  FOR SHARE OF r,o,m`,[buyerId])).rows[0];
+  FOR SHARE OF r,o,m`,[buyerId])).rows[0]??(
+    sourceKind==='verified_commerce'&&cashMerchandiseCents>0
+      ? (await client.query(`SELECT v.officer_id,v.visit_id,v.v2_application_version,
+          NULL::uuid AS relation_event_id,NULL::uuid AS intent_id
+          FROM sharing_product_checkout_visit($1) v`,[orderId])).rows[0]
+      : undefined
+  );
  if(!relation||sourceKind!=='verified_commerce'&&relation.v2_application_version)return null;
  return (await client.query(`INSERT INTO commission_order_snapshot(order_id,buyer_member_id,referrer_member_id,basis_points,
   cash_merchandise_cents,source_kind,program,sharing_policy_id,sharing_visit_id,sharing_relation_event_id,sharing_v2_application_version,sharing_v2_intent_id)
@@ -462,7 +473,7 @@ export async function releaseSharingCommissions(pool:pg.Pool,limit=50){
    const release=await client.query(`INSERT INTO commission_ledger_entry(order_id,referrer_member_id,event_key,kind,amount_cents,source_fact_id,actor_principal_id)
     SELECT order_id,referrer_member_id,$2,'release',$3,sharing_policy_id,'worker:sharing-release' FROM commission_order_snapshot WHERE order_id=$1
     ON CONFLICT(event_key) DO NOTHING`,[row.order_id,`sharing-release:${row.order_id}`,amount]);
-   if(release.rowCount){await bindSharingV2ReleasedOrder(client,row.order_id);released++;}
+   if(release.rowCount){await bindReleasedSharingCustomer(client,row.order_id);released++;}
   }return released;
  });
 }
