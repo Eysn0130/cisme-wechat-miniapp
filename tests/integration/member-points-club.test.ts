@@ -135,6 +135,14 @@ describe('member club points closed loop',()=>{
   const r=await app.inject({method:'POST',url:'/v1/me/points/redemptions',headers:headers(a),payload:{skuId:sku.id,offerVersion:1,policyVersion:policy.version,expectedPoints:10000,quantity:2,addressId:addr.id,addressVersion:addr.version}});expect(r.statusCode,r.body).toBe(200);const id=r.json().id;
   let version=1;for(const [actor,action,management,extra] of [[checker,'ship',true,{carrierName:'合成承运商',trackingNumber:'SYN12345678'}],[a,'receive',false,{}],[a,'request_return',false,{}],[checker,'return_received',true,{}]] as const){
    const step=await app.inject({method:'POST',url:`/v1/${management?'management':'me'}/points/redemptions/${id}/${action}`,headers:headers(actor),payload:{expectedVersion:version,reason:'隔离流程事实核对',...extra}});expect(step.statusCode,step.body).toBe(200);version++;
+   if(action==='ship'){
+    const url=`/v1/me/points/redemptions/${id}/tracking?version=${version}`,ownerRead=await get(a,url);
+    expect(ownerRead.statusCode,ownerRead.body).toBe(200);
+    expect(ownerRead.json()).toEqual({status:'unavailable',events:[]});
+    expect(ownerRead.headers['cache-control']).toBe('private, no-store');
+    expect((await get(checker,url)).statusCode).toBe(404);
+    expect((await get(a,url.replace('version=2','version=1'))).statusCode).toBe(409);
+   }
   }
   expect((await invariant(a)).available).toBe(40000);expect((await pool.query('SELECT stock_on_hand FROM catalog_inventory_level WHERE sku_id=$1',[sku.id])).rows[0].stock_on_hand).toBe(before-2);
   expect((await pool.query('SELECT count(*)::int n FROM commerce_payment_attempt WHERE member_id=$1',[a.memberId])).rows[0].n).toBe(0);

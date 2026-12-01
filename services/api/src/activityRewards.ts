@@ -12,7 +12,8 @@ import {launchFulfillmentPolicy} from './fulfillmentPolicy.js';
 import {fulfillmentWorkbook} from './fulfillmentWorkbook.js';
 import {rewardBundles,rewardBundle,rewardTerms,rewardId,rewardKey,rewardBody,rewardInt,rewardText,rewardRecommendation,visibleVoucherState,rewardFailure as fail,type RewardTerms} from './rewardPolicy.js';
 import {reserveRewardComponents,settleRewardClaim} from './rewardLedger.js';
-import {deliveryParcel} from './deliveryCarrier.js';
+import {deliveryParcel,storedCarrierCode} from './deliveryCarrier.js';
+import {noParcelTracking,parcelTracking,type ParcelTracking} from './parcelTracking.js';
 
 const rewardParcelOptions={requireCode:false,trackingLimit:80,problem:'REWARD_TRACKING_INVALID'} as const;
 
@@ -28,7 +29,8 @@ export function openRewardShipment(config:AppConfig,r:Record<string,any>):string
 /** Brand-award goods are independent entitlements. Their zero-cash claims never
  * manufacture channel payment facts, consume points or accrue commissions. */
 export class ActivityRewardService {
- constructor(private pool:pg.Pool,private config:AppConfig,private authority:AuthorityService,private addresses:DeliveryAddressService){}
+ constructor(private pool:pg.Pool,private config:AppConfig,private authority:AuthorityService,private addresses:DeliveryAddressService,
+  private queryTracking=parcelTracking(config)){}
  private fingerprint(value:unknown){const key=this.config.contacts.hashKey;if(!key||!(/^[a-f0-9]{64}$/i.test(key)))fail('REWARD_STORAGE_UNAVAILABLE','奖励资料暂不可用',503);return createHmac('sha256',Buffer.from(key,'hex')).update('reward-command\0').update(JSON.stringify(value)).digest('hex');}
  private async enabled(c:DbClient){if(!(await c.query("SELECT enabled FROM emergency_switch WHERE key='rewards' FOR SHARE")).rows[0]?.enabled)fail('SWITCH_REWARDS_OFF','奖励领取暂不可用，请联系客服',503);}
  private async command<T>(actor:string|undefined,keyInput:string,action:string,input:unknown,work:(c:DbClient,owner:string)=>Promise<T>,cap?:'commerce.product.manage'|'commerce.inventory.manage'|'commerce.fulfillment.manage',guard?:(c:DbClient,owner:string)=>Promise<void>){
@@ -51,7 +53,7 @@ export class ActivityRewardService {
  private voucherView(r:any,now:Date){return {id:r.id,activityId:r.activity_id,activityTitle:r.title,name:'旅行洗护套兑换券',state:visibleVoucherState(r,now),version:r.version,claimId:r.claim_id,issuedAt:r.issued_at.toISOString(),expiresAt:r.expires_at.toISOString(),terms:r.terms_snapshot};}
  private claimView(r:any){return {id:r.id,claimNumber:r.claim_number,memberId:r.member_id,voucherId:r.voucher_id,state:r.state,version:r.version,item:r.item_snapshot,terms:r.terms_snapshot,
   shippingCents:r.shipping_cents,questionnaireVersion:r.questionnaire_version,surveyVersion:r.survey_version,recommendation:r.recommendation,
-  carrierName:r.carrier_name,carrierCode:r.carrier_code??null,shippedAt:r.shipped_at?.toISOString()??null,receivedAt:r.received_at?.toISOString()??null,createdAt:r.created_at.toISOString(),
+  carrierName:r.carrier_name,carrierCode:storedCarrierCode(r.carrier_code,r.carrier_name),shippedAt:r.shipped_at?.toISOString()??null,receivedAt:r.received_at?.toISOString()??null,createdAt:r.created_at.toISOString(),
   dispatchDueAt:r.state==='placed'?new Date(r.created_at.getTime()+(r.terms_snapshot?.dispatchHours??72)*3_600_000).toISOString():null,
   updatedAt:r.updated_at.toISOString(),aftersaleReason:r.aftersale_reason,memberName:r.display_name??null,userCode:r.user_code??null,cardNumber:r.card_number??null};}
  private async bundleViews(c:DbClient){const stock=(await c.query('SELECT * FROM reward_component_inventory ORDER BY code')).rows;return rewardBundles.map(b=>({...b,availableQuantity:Math.min(...b.components.map(code=>{const r=stock.find(r=>r.code===code);return r?.confirmed?r.stock_on_hand-r.reserved_quantity:0;})),stockConfirmed:b.components.every(code=>stock.some(r=>r.code===code&&r.confirmed))}));}
@@ -240,6 +242,30 @@ export class ActivityRewardService {
    return {...this.claimView(r),address:this.addresses.openOrderSnapshot(r.member_id,r.id,r.encrypted_address,r.address_hmac,r.key_version),trackingNumber:this.openShipment(r),couponId:coupon?.id??null};
   });
  }
+ async tracking(actor:string|undefined,claimId:string,expectedVersion:unknown):Promise<ParcelTracking>{
+  const id=rewardId(claimId),version=rewardInt(typeof expectedVersion==='string'&&/^\d{1,10}$/.test(expectedVersion)?Number(expectedVersion):NaN);
+  const read=()=>transaction(this.pool,async c=>{
+   const owner=await requireActiveMemberWithClient(c,actor);
+   const r=(await c.query(`SELECT id,member_id,version,carrier_name,carrier_code,shipped_at,shipment_encrypted,key_version
+     FROM activity_reward_claim WHERE id=$1 AND member_id=$2`,[id,owner])).rows[0];
+   if(!r)fail('REWARD_NOT_FOUND','领取订单不存在',404);
+   if(r.version!==version)fail('REWARD_CHANGED','领取状态已更新，请刷新后重试',409);
+   return r;
+  });
+  const claim=await read();
+  if(!claim.shipped_at)return noParcelTracking;
+  const waybill=this.openShipment(claim);
+  if(!waybill)return noParcelTracking;
+  const result=await this.queryTracking({carrierCode:storedCarrierCode(claim.carrier_code,claim.carrier_name),
+    carrierName:claim.carrier_name,trackingNumber:waybill});
+  // The external request runs outside the transaction. Recheck the owner and
+  // shipment before returning an answer to avoid displaying a superseded parcel.
+  const current=await read();
+  if(current.shipment_encrypted!==claim.shipment_encrypted||current.carrier_code!==claim.carrier_code
+    ||current.carrier_name!==claim.carrier_name||current.key_version!==claim.key_version)
+   fail('REWARD_CHANGED','物流资料已更新，请刷新后重试',409);
+  return result;
+ }
  async operate(actor:string|undefined,claimId:string,keyInput:string,action:string,input:unknown,now=new Date()){
   const b=rewardBody(input,['expectedVersion','carrierName','carrierCode','trackingNumber','reason']),id=rewardId(claimId),version=rewardInt(b.expectedVersion);
   if(!['cancel','receive','ship','correct_shipment','request_return','resolve_return','reject_return'].includes(action))fail('REWARD_ACTION_INVALID','请选择有效操作');
@@ -258,7 +284,7 @@ export class ActivityRewardService {
     const parcel=deliveryParcel(b,rewardParcelOptions);
     if(correcting){
      const reason=rewardText(b.reason,3,500);
-     if(r.carrier_name===parcel.carrierName&&(r.carrier_code??'')===parcel.carrierCode&&this.openShipment(r)===parcel.trackingNumber)
+     if(r.carrier_name===parcel.carrierName&&(storedCarrierCode(r.carrier_code,r.carrier_name)??'')===parcel.carrierCode&&this.openShipment(r)===parcel.trackingNumber)
       fail('REWARD_SHIPMENT_UNCHANGED','请填写更正后的物流信息',422);
      await c.query(`INSERT INTO activity_reward_shipment_revision(claim_id,previous_version,
        previous_carrier_name,previous_carrier_code,previous_shipment_encrypted,corrected_by,reason)
@@ -329,8 +355,10 @@ export class ActivityRewardService {
   return this.command(actor,keyInput,'reward.shipment.import',{activityId:activity,entries},async(c,owner)=>{
    const rows=(await c.query(`SELECT c.* FROM activity_reward_claim c JOIN reward_voucher v ON v.id=c.voucher_id WHERE v.activity_id=$1 AND c.id=ANY($2::uuid[]) ORDER BY c.id FOR UPDATE OF c`,[activity,entries.map(x=>x.id)])).rows;
    if(rows.length!==entries.length)fail('REWARD_IMPORT_CHANGED','存在不属于当前活动的领取单，请重新上传核对',409);
-   const patches=entries.map(e=>{const row=rows.find(r=>r.id===e.id)!;if(row.state!=='placed'||row.version!==e.expectedVersion)fail('REWARD_IMPORT_CHANGED',`领取单${row.claim_number}已更新，本批没有登记，请重新核对`,409);return {id:row.id,carrier:e.carrierName,shipment:this.sealShipment(row.member_id,row.id,e.trackingNumber)};});
-   await c.query(`UPDATE activity_reward_claim c SET state='shipped',version=version+1,updated_at=$2,shipped_at=$2,carrier_name=p.carrier,shipment_encrypted=p.shipment FROM jsonb_to_recordset($1::jsonb) AS p(id uuid,carrier text,shipment text) WHERE c.id=p.id`,[JSON.stringify(patches),now]);
+   const patches=entries.map(e=>{const row=rows.find(r=>r.id===e.id)!;if(row.state!=='placed'||row.version!==e.expectedVersion)fail('REWARD_IMPORT_CHANGED',`领取单${row.claim_number}已更新，本批没有登记，请重新核对`,409);return {id:row.id,carrier:e.carrierName,code:storedCarrierCode(null,e.carrierName),shipment:this.sealShipment(row.member_id,row.id,e.trackingNumber)};});
+   await c.query(`UPDATE activity_reward_claim c SET state='shipped',version=version+1,updated_at=$2,shipped_at=$2,
+    carrier_name=p.carrier,carrier_code=p.code,shipment_encrypted=p.shipment
+    FROM jsonb_to_recordset($1::jsonb) AS p(id uuid,carrier text,code text,shipment text) WHERE c.id=p.id`,[JSON.stringify(patches),now]);
    return {id:activity,state:'shipped',count:entries.length,claimIds:entries.map(x=>x.id)};
   },'commerce.fulfillment.manage');
  }

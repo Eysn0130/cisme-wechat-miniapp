@@ -9,12 +9,13 @@ const dispatchShipmentMock=vi.hoisted(()=>vi.fn());
 const managementCatalogMock=vi.hoisted(()=>vi.fn());
 const requestMock=vi.hoisted(()=>vi.fn());
 vi.mock("../../apps/miniprogram/services/authority",()=>({requireCapability:requireCapabilityMock,authorityProjection:()=>requireCapabilityMock("commerce.order.read"),hasCapability:(projection:any,capability:string)=>Boolean(projection?.capabilities.includes(capability))}));
-vi.mock("../../apps/miniprogram/services/orders",()=>({managementOrder:managementOrderMock,
+vi.mock("../../apps/miniprogram/services/orders",async original=>({...await original<typeof import("../../apps/miniprogram/services/orders")>(),managementOrder:managementOrderMock,
   managementOrders:managementOrdersMock,managementShipment:managementShipmentMock,
-  shipmentCarriers:shipmentCarriersMock,dispatchShipment:dispatchShipmentMock,clientOperationKey:()=>"test-aftersale-key"}));
+  shipmentCarriers:shipmentCarriersMock,clientOperationKey:()=>"test-aftersale-key"}));
+vi.mock("../../apps/miniprogram/pages/management-order-detail/shipment",()=>({dispatchShipment:dispatchShipmentMock}));
 vi.mock("../../apps/miniprogram/services/commerce",()=>({centsToYuan:(n:number)=>(n/100).toFixed(2),
   managementCatalog:managementCatalogMock}));
-vi.mock("../../apps/miniprogram/services/layout",()=>({currentChromeStyle:()=>""}));
+vi.mock("../../apps/miniprogram/services/layout",()=>({currentChromeStyle:()=>"",shouldReduceMotion:()=>false}));
 
 vi.mock("../../apps/miniprogram/services/api",()=>({request:requestMock,requireMemberAccess:()=>Boolean(session),retainMemberSnapshot:()=>false,clearAuthenticationRedirectSuppression:vi.fn()}));
 

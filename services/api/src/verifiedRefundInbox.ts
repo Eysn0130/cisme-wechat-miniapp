@@ -4,7 +4,7 @@ import type pg from "pg";
 import { DomainError } from "@cisme/domain";
 import { transaction } from "./db.js";
 import { cumulativeCommission } from "./commissionPolicy.js";
-import { assertRefundBinding, decodeRefundNotification, type RefundTransaction, WechatPayV3Client } from "./wechatPayV3.js";
+import { assertRefundBinding, decodeRefundNotification, expectedPayerRefund, type RefundTransaction, WechatPayV3Client } from "./wechatPayV3.js";
 import { claimDueMoneyInbox, recordMoneyInboxFailure } from "./moneyInboxRetry.js";
 import { freezeCreditExposureForRefund } from "./shoppingCredit.js";
 import { closeRefundedAftersaleSupport } from "./supportAftersaleClosure.js";
@@ -46,21 +46,24 @@ export class VerifiedRefundInbox{
 
   async receiveQueried(channel:WechatPayV3Client,intentId:string){
     const intent=(await this.pool.query(`SELECT i.out_refund_no,i.refund_cents,i.payer_refund_cents,
-      o.order_number,o.total_cents,p.amount_cents,p.provider_transaction_id,p.merchant_id
+      o.order_number,o.total_cents,p.amount_cents,p.provider_transaction_id,p.merchant_id,
+      COALESCE(v.payer_total_cents,p.amount_cents) AS verified_payer_cents
       FROM commission_refund_intent i JOIN commerce_order o ON o.id=i.order_id
       JOIN commission_payment_inbox p ON p.id=i.payment_inbox_id
+      LEFT JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=p.id
       WHERE i.id=$1 AND i.execution_kind='wechat'`,[intentId])).rows[0];
     if(!intent||intent.merchant_id!==this.binding.merchantId)
       throw new DomainError("REFUND_INTENT_UNMATCHED","退款意图与原支付事实未匹配",422);
+    const total=cents(intent.amount_cents),payerTotal=cents(intent.verified_payer_cents),refund=cents(intent.refund_cents);
     const binding={merchantId:this.binding.merchantId,outTradeNo:intent.order_number,
       providerTransactionId:intent.provider_transaction_id,outRefundNo:intent.out_refund_no,
-      totalCents:cents(intent.amount_cents),refundCents:cents(intent.refund_cents),
-      payerTotalCents:cents(intent.amount_cents),payerRefundCents:cents(intent.payer_refund_cents)};
+      totalCents:total,refundCents:refund,payerTotalCents:payerTotal,
+      payerRefundCents:expectedPayerRefund(total,payerTotal,refund,cents(intent.payer_refund_cents))};
     const {result,fact,rawSha256}=await channel.queryRefundByMerchantRefundNumberWithEvidence(binding);
     if(fact.status==="PROCESSING")
       throw new DomainError("REFUND_QUERY_PROCESSING","渠道退款仍在处理中",409);
     return this.persistRefund({...result,mchid:this.binding.merchantId,
-      refund_status:fact.status},fact.status,`query:${fact.providerRefundId}:${fact.status}`,rawSha256);
+      refund_status:fact.status},fact.status,`query:${rawSha256}`,rawSha256);
   }
 
   /** Import an already completed merchant-portal full cash refund. This path
@@ -73,8 +76,9 @@ export class VerifiedRefundInbox{
     const read=async(client:pg.PoolClient)=>{
       const order=(await client.query('SELECT * FROM commerce_order WHERE id=$1 FOR UPDATE',[orderId])).rows[0];
       if(!order)throw new DomainError('ORDER_NOT_FOUND','订单不存在',404);
-      const paid=(await client.query(`SELECT * FROM commission_payment_inbox
-        WHERE order_id=$1 AND state='applied'`,[orderId])).rows;
+      const paid=(await client.query(`SELECT p.*,COALESCE(v.payer_total_cents,p.amount_cents) AS verified_payer_cents
+        FROM commission_payment_inbox p LEFT JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=p.id
+        WHERE p.order_id=$1 AND p.state='applied'`,[orderId])).rows;
       const payment=paid[0];
       if(order.status!=='paid'||order.transaction_source_kind!=='verified_commerce'||paid.length!==1||
         payment.merchant_id!==this.binding.merchantId||cents(order.credit_tender_cents)!==0||
@@ -89,12 +93,12 @@ export class VerifiedRefundInbox{
           jsonb_build_object('outRefundNo',$3::text),gen_random_uuid()::text)`,[`member:${actor}`,orderId,outRefundNo]);
       return source;
     });
-    const total=cents(original.payment.amount_cents);
+    const total=cents(original.payment.amount_cents),payerTotal=cents(original.payment.verified_payer_cents);
     // I/O is outside retried transactions; the client verifies response
     // signatures, merchant/order/transaction, currency and every cash amount.
     const evidence=await channel.queryRefundByMerchantRefundNumberWithEvidence({merchantId:this.binding.merchantId,
       outTradeNo:original.order.order_number,providerTransactionId:original.payment.provider_transaction_id,
-      outRefundNo,totalCents:total,refundCents:total,payerTotalCents:total,payerRefundCents:total});
+      outRefundNo,totalCents:total,refundCents:total,payerTotalCents:payerTotal,payerRefundCents:payerTotal});
     if(evidence.fact.status!=='SUCCESS'||!evidence.fact.succeededAt||
       Date.parse(evidence.fact.succeededAt)<new Date(original.order.paid_at).getTime())
       throw new DomainError('EXTERNAL_REFUND_NOT_COMPLETED','微信尚未确认这笔整单退款完成',409);
@@ -149,37 +153,47 @@ export class VerifiedRefundInbox{
     // Accepted intents cannot enter the POST submission worker. A crash here
     // is recovered by its existing query worker using this same refund number.
     const receipt=await this.persistRefund({...evidence.result,mchid:this.binding.merchantId,
-      refund_status:'SUCCESS'},'SUCCESS',`query:${evidence.fact.providerRefundId}:SUCCESS`,evidence.rawSha256);
+      refund_status:'SUCCESS'},'SUCCESS',`query:${evidence.rawSha256}`,evidence.rawSha256);
     return {...receipt,intentId};
   }
 
   private async persistRefund(source:RefundTransaction,status:"SUCCESS"|"CLOSED"|"ABNORMAL",eventId:string,rawHash:string){
-    if(typeof source.out_refund_no!=="string"||!refundPattern.test(source.out_refund_no))
+    const refundNumber=source.out_refund_no;
+    if(typeof refundNumber!=="string"||!refundPattern.test(refundNumber))
       throw new DomainError("REFUND_INTENT_UNMATCHED","商户退款单号未匹配",422);
-    const row=(await this.pool.query(`SELECT i.id AS intent_id,i.order_id,i.out_refund_no,i.refund_cents,
+    return transaction(this.pool,client=>this.persistBoundRefund(client,source,status,eventId,rawHash,refundNumber));
+  }
+
+  private async persistBoundRefund(client:pg.PoolClient,source:RefundTransaction,status:"SUCCESS"|"CLOSED"|"ABNORMAL",
+    eventId:string,rawHash:string,refundNumber:string){
+    const row=(await client.query(`SELECT i.id AS intent_id,i.order_id,i.out_refund_no,i.refund_cents,
       i.payer_refund_cents,o.order_number,o.total_cents,p.amount_cents AS paid_cents,
+      COALESCE(v.payer_total_cents,p.amount_cents) AS verified_payer_cents,
       p.provider_transaction_id,p.merchant_id,p.state AS payment_state
       FROM commission_refund_intent i JOIN commerce_order o ON o.id=i.order_id
       JOIN commission_payment_inbox p ON p.id=i.payment_inbox_id
-      WHERE i.out_refund_no=$1 AND i.execution_kind='wechat'`,[source.out_refund_no])).rows[0];
+      LEFT JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=p.id
+      WHERE i.out_refund_no=$1 AND i.execution_kind='wechat' FOR NO KEY UPDATE OF i`,[refundNumber])).rows[0];
     if(!row||row.merchant_id!==this.binding.merchantId||row.payment_state!=="applied")
       throw new DomainError("REFUND_INTENT_UNMATCHED","退款单或原支付事实未匹配",422);
+    const total=cents(row.paid_cents),payerTotal=cents(row.verified_payer_cents),refund=cents(row.refund_cents);
     const fact=assertRefundBinding(source,{merchantId:this.binding.merchantId,
       outTradeNo:row.order_number,providerTransactionId:row.provider_transaction_id,
-      outRefundNo:row.out_refund_no,totalCents:cents(row.paid_cents),
-      refundCents:cents(row.refund_cents),payerTotalCents:cents(row.paid_cents),
-      payerRefundCents:cents(row.payer_refund_cents)},status);
-    const equivalent=(await this.pool.query(`SELECT * FROM commission_refund_inbox
-      WHERE refund_intent_id=$1 AND provider_refund_id=$2 AND refund_status=$3
-      ORDER BY received_at,id LIMIT 1`,[row.intent_id,fact.providerRefundId,fact.status])).rows[0];
+      outRefundNo:row.out_refund_no,totalCents:total,refundCents:refund,payerTotalCents:payerTotal,
+      payerRefundCents:expectedPayerRefund(total,payerTotal,refund,cents(row.payer_refund_cents))},status);
+    const equivalent=(await client.query(`SELECT * FROM commission_refund_inbox
+      WHERE notification_id=$4 OR (refund_intent_id=$1 AND provider_refund_id=$2 AND refund_status=$3)
+      ORDER BY (notification_id=$4) DESC,received_at,id LIMIT 1`,[row.intent_id,fact.providerRefundId,fact.status,eventId])).rows[0];
     if(equivalent){
-      if(cents(equivalent.refund_cents)!==fact.refundCents||
+      if(equivalent.refund_intent_id!==row.intent_id||equivalent.provider_refund_id!==fact.providerRefundId||
+        equivalent.refund_status!==fact.status||cents(equivalent.refund_cents)!==fact.refundCents||
+        (equivalent.notification_id===eventId&&equivalent.raw_sha256!==rawHash)||
         cents(equivalent.payer_refund_cents)!==fact.payerRefundCents||
         new Date(equivalent.succeeded_at??0).toISOString()!==new Date(fact.succeededAt??0).toISOString())
         throw new DomainError("REFUND_EVENT_CONFLICT","退款事实与已收事实冲突",409);
       return {persisted:true,inboxId:equivalent.id,state:equivalent.state};
     }
-    const inserted=await this.pool.query<{id:string}>(`INSERT INTO commission_refund_inbox(
+    const inserted=await client.query<{id:string}>(`INSERT INTO commission_refund_inbox(
       notification_id,refund_intent_id,provider_refund_id,refund_status,merchant_id,out_trade_no,
       provider_transaction_id,refund_cents,payer_refund_cents,succeeded_at,raw_sha256)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (notification_id) DO NOTHING RETURNING id`,
@@ -187,13 +201,13 @@ export class VerifiedRefundInbox{
         row.provider_transaction_id,fact.refundCents,fact.payerRefundCents,fact.succeededAt,rawHash]);
     let id=inserted.rows[0]?.id;
     if(!id){
-      const prior=(await this.pool.query(`SELECT * FROM commission_refund_inbox WHERE notification_id=$1`,[eventId])).rows[0];
+      const prior=(await client.query(`SELECT * FROM commission_refund_inbox WHERE notification_id=$1`,[eventId])).rows[0];
       if(!prior||prior.refund_intent_id!==row.intent_id||prior.provider_refund_id!==fact.providerRefundId||
         prior.refund_status!==fact.status||prior.raw_sha256!==rawHash)
         throw new DomainError("REFUND_EVENT_CONFLICT","退款通知与已收事实冲突",409);
       id=prior.id;
     }
-    const state=(await this.pool.query(`SELECT state FROM commission_refund_inbox WHERE id=$1`,[id])).rows[0]?.state;
+    const state=(await client.query(`SELECT state FROM commission_refund_inbox WHERE id=$1`,[id])).rows[0]?.state;
     return {persisted:true,inboxId:id!,state};
   }
 
@@ -225,7 +239,9 @@ export class VerifiedRefundInbox{
           [intent.order_id,code,`refund-inbox:${inboxId}`]);
         return "exception" as const;
       };
-      const payment=(await client.query(`SELECT * FROM commission_payment_inbox WHERE id=$1`,[intent.payment_inbox_id])).rows[0];
+      const payment=(await client.query(`SELECT p.*,COALESCE(v.payer_total_cents,p.amount_cents) AS verified_payer_cents
+        FROM commission_payment_inbox p LEFT JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=p.id
+        WHERE p.id=$1`,[intent.payment_inbox_id])).rows[0];
       if(!order||order.transaction_source_kind!=="verified_commerce"||order.status!=="paid"||
         !payment||payment.state!=="applied"||payment.order_id!==order.id)
         return except("REFUND_ORDER_NOT_VERIFIED");
@@ -250,8 +266,14 @@ export class VerifiedRefundInbox{
       if(cents(intent.refund_cents)!==cents(intent.payer_refund_cents))
         return except("VOUCHER_REFUND_UNSUPPORTED");
       const creditTotal=cents(order.credit_tender_cents),cashTotal=cents(payment.amount_cents);
+      const payerPaid=cents(payment.verified_payer_cents),discount=cashTotal-payerPaid;
       if(cashTotal+creditTotal!==cents(order.total_cents))
         return except("REFUND_ORIGINAL_COMPOSITION_DRIFT");
+      const refundGross=cents(fact.refund_cents),refundCash=cents(fact.payer_refund_cents);
+      const expectedCash=expectedPayerRefund(cashTotal,payerPaid,refundGross,cents(intent.payer_refund_cents));
+      if(refundGross!==cents(intent.refund_cents)||refundCash>Math.min(refundGross,payerPaid)||
+        refundGross-refundCash>discount||expectedCash!==null&&refundCash!==expectedCash)
+        return except("REFUND_CHANNEL_AMOUNT_MISMATCH");
       const request=intent.request_id?(await client.query<{amount_cents:string}>(`
         SELECT amount_cents FROM commerce_refund_request WHERE id=$1 AND order_id=$2 AND state='approved'`,
         [intent.request_id,order.id])).rows[0]:undefined;
@@ -279,17 +301,24 @@ export class VerifiedRefundInbox{
       const lineCaps=new Map<string,number>(lines.map(line=>[line.id,
         cents(line.line_total_cents)-cents(line.credit_tender_cents)]));
       if(current.some(line=>!lineCaps.has(line.lineId)))return except("REFUND_LINE_NOT_IN_ORDER");
-      const prior=(await client.query(`SELECT i.id,i.payer_refund_cents,i.eligible_merchandise_refund_cents,
-        i.shipping_cash_refund_cents,
-        i.line_allocation FROM commission_refund_intent i WHERE i.order_id=$1 AND i.state='succeeded'`,[order.id])).rows;
+      const prior=(await client.query(`SELECT i.id,i.refund_cents,i.payer_refund_cents,i.eligible_merchandise_refund_cents,
+        i.shipping_cash_refund_cents,i.line_allocation,f.payer_refund_cents AS confirmed_cash
+        FROM commission_refund_intent i LEFT JOIN commission_refund_inbox f
+          ON f.refund_intent_id=i.id AND f.state='applied' AND f.refund_status='SUCCESS'
+        WHERE i.order_id=$1 AND i.state='succeeded'`,[order.id])).rows;
       const lineTotals=new Map<string,number>();
       let eligibleTotal=cents(intent.eligible_merchandise_refund_cents),payerTotal=cents(intent.payer_refund_cents),
         shippingTotal=cents(intent.shipping_cash_refund_cents);
+      let channelRefundTotal=refundGross,channelCashReturned=refundCash;
       try{
         for(const old of prior){
           eligibleTotal+=cents(old.eligible_merchandise_refund_cents);
           payerTotal+=cents(old.payer_refund_cents);
           shippingTotal+=cents(old.shipping_cash_refund_cents);
+          channelRefundTotal+=cents(old.refund_cents);
+          if(discount>0&&cents(old.refund_cents)>0&&old.confirmed_cash===null)
+            return except("REFUND_PRIOR_CHANNEL_FACT_MISSING");
+          channelCashReturned+=cents(old.confirmed_cash??old.payer_refund_cents);
           for(const line of allocations(old.line_allocation))lineTotals.set(line.lineId,
             (lineTotals.get(line.lineId)??0)+line.eligibleCashRefundCents+line.otherCashRefundCents);
         }
@@ -300,6 +329,8 @@ export class VerifiedRefundInbox{
         eligibleTotal>cents(snapshot?.cash_merchandise_cents??0)||
         [...lineTotals].some(([lineId,value])=>value>(lineCaps.get(lineId)??-1)))
         return except("REFUND_CUMULATIVE_OVERDRAW");
+      if(channelRefundTotal>cashTotal||channelCashReturned>payerPaid||channelRefundTotal-channelCashReturned>discount)
+        return except("REFUND_CUMULATIVE_CHANNEL_OVERDRAW");
       const previousCredit=(await client.query<{amount_cents:string}>(`
         SELECT COALESCE(sum(a.amount_cents),0)::text AS amount_cents
         FROM commission_credit_refund_allocation a JOIN commission_refund_intent i ON i.id=a.refund_intent_id
@@ -308,16 +339,19 @@ export class VerifiedRefundInbox{
         return except("REFUND_CREDIT_CUMULATIVE_OVERDRAW");
       const accrual=(await client.query(`SELECT id,amount_cents FROM commission_ledger_entry
         WHERE order_id=$1 AND kind='accrual' FOR UPDATE`,[order.id])).rows[0];
+      const commissionBase=snapshot?cents(snapshot.cash_merchandise_cents)-discount:0;
+      const eligibleReturned=discount>0?(snapshot?channelCashReturned:0):eligibleTotal;
+      if(commissionBase<0||eligibleReturned>commissionBase)return except("REFUND_COMMISSION_SNAPSHOT_MISMATCH");
       const initialTarget=snapshot?cumulativeCommission([{lineId:order.id,
-        merchandiseCents:cents(snapshot.cash_merchandise_cents),allocatedDiscountCents:0,
+        merchandiseCents:commissionBase,allocatedDiscountCents:0,
         pointsTenderCents:0,cumulativeRefundCents:0}],snapshot.basis_points).commissionCents:0;
       if((!accrual&&initialTarget>0)||(accrual&&cents(accrual.amount_cents)!==initialTarget))
         return except("REFUND_ACCRUAL_MISMATCH");
       const priorReversal=(await client.query(`SELECT COALESCE(sum(amount_cents),0)::text AS amount_cents
         FROM commission_ledger_entry WHERE order_id=$1 AND kind='refund_reversal'`,[order.id])).rows[0];
       const currentCommission=(accrual?cents(accrual.amount_cents):0)+Number(priorReversal.amount_cents);
-      const target=snapshot?cumulativeCommission([{lineId:order.id,merchandiseCents:cents(snapshot.cash_merchandise_cents),
-        allocatedDiscountCents:0,pointsTenderCents:0,cumulativeRefundCents:eligibleTotal}],snapshot.basis_points).commissionCents:0;
+      const target=snapshot?cumulativeCommission([{lineId:order.id,merchandiseCents:commissionBase,
+        allocatedDiscountCents:0,pointsTenderCents:0,cumulativeRefundCents:eligibleReturned}],snapshot.basis_points).commissionCents:0;
       if(!Number.isSafeInteger(currentCommission)||currentCommission<0||target>currentCommission)
         return except("REFUND_LEDGER_MISMATCH");
       await client.query(`UPDATE commission_refund_inbox SET state='applied',applied_at=now(),
@@ -343,7 +377,7 @@ export class VerifiedRefundInbox{
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,
         after_state,trace_id) VALUES('worker:refund-inbox','commerce.refund_applied','commerce_order',
         $1,'WECHAT_REFUND_VERIFIED',$2,$3)`,[order.id,{outRefundNo:intent.out_refund_no,
-          payerRefundCents:cents(intent.payer_refund_cents),eligibleRefundCents:cents(intent.eligible_merchandise_refund_cents),
+          payerRefundCents:refundCash,eligibleRefundCents:discount>0?(snapshot?refundCash:0):cents(intent.eligible_merchandise_refund_cents),
           commissionTargetCents:target,creditReturnedCents:expectedCredit,creditExposure},`refund-inbox:${inboxId}`]);
       if (intent.request_id) await closeRefundedAftersaleSupport(client, order.member_id);
       return "applied";

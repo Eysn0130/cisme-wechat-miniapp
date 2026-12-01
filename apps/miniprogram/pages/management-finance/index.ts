@@ -31,8 +31,13 @@ const paths:Record<Section,string>={refund:"/v1/management/refund-requests/pendi
   issues:"/v1/management/money/issues",bills:"/v1/management/money/trade-bills"};
 const kindNames:Record<string,string>={payment_inbox:"支付记录",refund_inbox:"退款记录",
   refund_submission:"退款提交",transfer:"转账查单",transfer_callback:"转账回调",
-  trade_bill:"账单差异"};
+  trade_bill:"账单差异",payment_composition:"付款金额核对"};
 const refundIssueLabels:Record<string,string>={
+  PAYMENT_COMPOSITION_UNSUPPORTED:"微信已确认付款，金额待核对",
+  PAYMENT_COMPOSITION_CONFLICT:"微信实付金额的回执有差异",
+  PAYMENT_DISCOUNT_ALLOCATION_UNSUPPORTED:"微信优惠分摊待核对",
+  PAYMENT_DISCOUNT_MISMATCH:"账单优惠和支付回执有差异",
+  REFUND_CASH_UNVERIFIED:"实际退回现金待微信确认",
   REFUND_ORIGINAL_QUERY_REQUIRED:"待核对微信原退款单",
   WECHAT_REFUND_BALANCE_INSUFFICIENT:"微信支付商户基本账户余额不足",
   WECHAT_REFUND_ACCOUNT_ABNORMAL:"原付款账户异常",

@@ -19,19 +19,13 @@ export interface OrderShipment {
   logisticsState:"not_ready"|"awaiting_dispatch"|"shipped"|"delivered"|"exception";
   holdReason?:"aftersale"|"refund";
   shippedAt?:string; deliveredAt?:string|null; receiptConfirmedAt?:string|null; autoReceiptAt?:string|null; wechatSyncState?:string;
+  wechatSyncIssue?:'order_not_found';
   logisticsMessageState?:'queued'|'retry'|'dispatching'|'registered'|'unknown'|'review'|'cancelled'|null;
   logisticsMessageOriginal?:boolean;
   wechatReceipt?: (WechatReceiptState&{observedLabel?:string;displayLabel?:string})|null;
 }
 export interface WechatReceiptState {source:'wechat_get_order';status:'unverified'|'awaiting_shipping'|'shipped'|'confirmed'|'completed'|'refunded'|'settlement_pending'|'unknown';
   label:string;inComplaint:boolean|null;observedAt:string|null;canOpenComponent:boolean}
-export interface WechatReceiptQuery extends WechatReceiptState {orderId:string;shipmentId:string;component?:{transactionId:string}}
-export function queryMyWechatReceipt(id:string):Promise<WechatReceiptQuery>{
-  return request<WechatReceiptQuery>({path:`/v1/me/orders/${encodeURIComponent(id)}/wechat-receipt/query`,method:'POST',data:{},cacheTags:['orders']});
-}
-export function myShipment(id:string,page:object):Promise<OrderShipment>{
-  return pageRead<OrderShipment>(page,{path:`/v1/me/orders/${encodeURIComponent(id)}/shipment`,cacheTags:["orders"]});
-}
 export interface ShipmentCarrier {id:string;name:string}
 export function shipmentCarriers(page:object){return pageRead<{carriers:ShipmentCarrier[]}>(page,{path:"/v1/management/shipments/carriers"});}
 export function matchShipmentCarrier(trackingNumber:string){
@@ -43,17 +37,6 @@ export function scanShipmentNumber(limit=64){
     if(value.length>limit||!/^[A-Za-z0-9-]{6,80}$/.test(value))reject({title:'请扫描快递面单上的运单号'});
     else resolve(value);
   },fail:error=>error.errMsg.includes('cancel')?resolve(''):reject(error)}));
-}
-export interface OrderTracking {orderId:string;shipmentId:string;source:"wechat_logistics";observedAt:string;
-  events:Array<{time:string;code:number;state:string;message:string}>}
-export function myTracking(id:string,page:object):Promise<OrderTracking>{
-  return pageRead<OrderTracking>(page,{path:`/v1/me/orders/${encodeURIComponent(id)}/shipment/tracking`});
-}
-export function myLogisticsView(id:string):Promise<{orderId:string;shipmentId:string;source:'wechat_logistics_plugin';waybillToken:string}>{
-  return request({path:`/v1/me/orders/${encodeURIComponent(id)}/shipment/logistics-view`,method:'POST',data:{}});
-}
-export function confirmMyReceipt(id:string,expectedVersion:number,idempotencyKey:string){
-  return request({path:`/v1/me/orders/${encodeURIComponent(id)}/confirm-receipt`,method:"POST",data:{expectedVersion},idempotencyKey,cacheTags:["orders"]});
 }
 export interface CheckoutQuote {
   couponId?:string;couponDiscountCents?:number;
@@ -75,6 +58,7 @@ export interface MemberOrderAddress {
 }
 export interface ManagementOrderAddress { recipientNameMasked: string; phoneMasked: string; province: string; city: string; district: string }
 export interface CommerceOrder<TAddress = MemberOrderAddress | ManagementOrderAddress> {
+  paymentReview?:'confirming'|'attention';
   refundedCents?:number;
   aftersale?:OrderAftersale;
   aftersaleCaseId?:string;
@@ -87,12 +71,21 @@ export interface CommerceOrder<TAddress = MemberOrderAddress | ManagementOrderAd
   cancelledAt: string | null; expiredAt: string | null; terminalReason: string | null; createdAt: string; updatedAt: string;
   paymentAvailable: boolean; transactionSourceKind:"synthetic_nonproduction"|"verified_commerce"; lines: OrderLine[]; address: TAddress | null;
 }
+export function orderPaymentReviewLabel(order:Pick<CommerceOrder,'paymentReview'>):string|null{
+  if(order.paymentReview==='attention')return '已付款 · 待核对';
+  return order.paymentReview==='confirming'?'已付款 · 确认中':null;
+}
+export function orderSkuLabel(line:{productName:string;skuLabel:string}):string{
+  const product=line.productName?.trim()||"";
+  const variant=line.skuLabel?.trim()||"";
+  return product&&variant.startsWith(product)?variant.slice(product.length).replace(/^[\s·｜|:：-]+/u,""):variant;
+}
 export function orderLineSummary(line: {productName:string;skuLabel:string;quantity:number}): string {
-  const variant = line.skuLabel?.trim() || "";
-  const product = line.productName?.trim() || variant;
-  return `${product}${variant && variant !== product ? " · "+variant : ""} × ${line.quantity}`;
+  const variant=orderSkuLabel(line);
+  return [line.productName?.trim(),variant].filter(Boolean).join(" · ")+` × ${line.quantity}`;
 }
 export type CommerceOrderSummary = Omit<CommerceOrder, "address"> & { address: null;fulfillmentState?:string;
+  buyerName?:string|null;buyerNumber?:string|null;
   shipmentDeliveryMethod?:OrderShipment["deliveryMethod"]|null; wechatReceipt?:WechatReceiptState|null };
 export interface CommerceOrderPage {totalCount?:number|null;
   items: CommerceOrderSummary[]; nextCursor: string | null;
@@ -144,21 +137,11 @@ export function managementOrders(cursor?: string, page?: object,filters:{stage?:
   const options = { path: `/v1/management/commerce/orders?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}${Object.entries(filters).filter(([,value])=>value).map(([key,value])=>'&'+key+'='+encodeURIComponent(value!)).join('')}`, cacheTags: ["orders", "authority"] };
   return page ? pageRead<CommerceOrderPage>(page, options) : request<CommerceOrderPage>(options);
 }
-export function managementOrder(id: string): Promise<CommerceOrder<ManagementOrderAddress>> {
-  return request({ path: `/v1/management/commerce/orders/${encodeURIComponent(id)}`, cacheTags: ["orders", "authority"] });
+export function managementOrder(id: string, page?:object): Promise<CommerceOrder<ManagementOrderAddress>> {
+  const options={path:`/v1/management/commerce/orders/${encodeURIComponent(id)}`,cacheTags:["orders","authority"]};
+  return page?pageRead(page,options):request(options);
 }
-export function managementShipment(id:string):Promise<OrderShipment>{
-  return request({path:`/v1/management/commerce/orders/${encodeURIComponent(id)}/shipment`,cacheTags:["orders","authority"]});
-}
-export type ShipmentDispatchInput = {evidenceReference:string;expectedOrderVersion:number} & (
-  {deliveryMethod?:undefined;carrierCode:string;carrierName:string;trackingNumber:string;shippedAt?:string}
-  | {deliveryMethod:NoCourierDelivery}
-);
-export function dispatchShipment(id:string,input:ShipmentDispatchInput,idempotencyKey:string){
-  return request({path:`/v1/management/commerce/orders/${encodeURIComponent(id)}/shipment`,method:"POST",data:input,idempotencyKey,cacheTags:["orders","authority"]});
-}
-
-export type ShipmentCorrection={shipmentVersion:number;carrierCode:string;carrierName:string;trackingNumber:string};
-export function reconcileShipment(id:string,evidenceReference:string,idempotencyKey:string,correction?:ShipmentCorrection){
-  return request<{state:string;queryOutcome:string;queryOnly:true;correctionRecorded?:boolean}>({path:`/v1/management/commerce/orders/${encodeURIComponent(id)}/shipment/reconcile`,method:"POST",data:{evidenceReference,...(correction?{correction}:{})},idempotencyKey,cacheTags:["orders","authority"]});
+export function managementShipment(id:string,page?:object):Promise<OrderShipment & {deliveryAddress?:Omit<MemberOrderAddress,'postalCode'>|null}>{
+  const options={path:`/v1/management/commerce/orders/${encodeURIComponent(id)}/shipment?includeDeliveryAddress=1`,cacheTags:["orders","authority"]};
+  return page?pageRead(page,options):request(options);
 }

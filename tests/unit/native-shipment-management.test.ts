@@ -1,10 +1,11 @@
 import {beforeEach,it,expect,vi} from 'vitest';
 import {shanghaiShipmentInstant} from '../../apps/miniprogram/services/shipment-time';
 const calls=vi.hoisted(()=>({authority:vi.fn(),order:vi.fn(),shipment:vi.fn(),carriers:vi.fn(),dispatch:vi.fn(),reconcile:vi.fn(),match:vi.fn(),scan:vi.fn(),operationKey:vi.fn()}));
-vi.mock('../../apps/miniprogram/services/authority',()=>({requireCapability:calls.authority}));
-vi.mock('../../apps/miniprogram/services/orders',()=>({managementOrder:calls.order,managementShipment:calls.shipment,shipmentCarriers:calls.carriers,dispatchShipment:calls.dispatch,reconcileShipment:calls.reconcile,matchShipmentCarrier:calls.match,scanShipmentNumber:calls.scan,clientOperationKey:calls.operationKey}));
+vi.mock('../../apps/miniprogram/services/authority',()=>({requireCapability:calls.authority,authorityProjection:calls.authority}));
+vi.mock('../../apps/miniprogram/services/orders',async original=>({...await original<typeof import('../../apps/miniprogram/services/orders')>(),managementOrder:calls.order,managementShipment:calls.shipment,shipmentCarriers:calls.carriers,matchShipmentCarrier:calls.match,scanShipmentNumber:calls.scan,clientOperationKey:calls.operationKey}));
+vi.mock('../../apps/miniprogram/pages/management-order-detail/shipment',()=>({dispatchShipment:calls.dispatch,reconcileShipment:calls.reconcile}));
 vi.mock('../../apps/miniprogram/services/commerce',()=>({centsToYuan:(n:number)=>String(n/100)}));
-vi.mock('../../apps/miniprogram/services/layout',()=>({currentChromeStyle:()=>''}));
+vi.mock('../../apps/miniprogram/services/layout',()=>({currentChromeStyle:()=>'',shouldReduceMotion:()=>false}));
 let definition:any,session='operator-a';
 const fixture={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',orderNumber:'SYNTHETIC',status:'paid',transactionSourceKind:'verified_commerce',version:4,createdAt:'2026-09-22T00:00:00Z',totalCents:100,creditTenderCents:0,cashPayableCents:100,lines:[],address:null};
 const form={carrierCode:'SF',carrierName:'合成承运商',trackingNumber:'SYNTHETIC123',evidenceReference:'synthetic-proof'};
@@ -16,12 +17,105 @@ beforeEach(async()=>{
  calls.operationKey.mockReturnValue('synthetic-shipment-key');
  (globalThis as any).Page=(p:unknown)=>{definition=p;};(globalThis as any).getApp=()=>({globalData:{sessionToken:session}});
  (globalThis as any).wx={showModal:vi.fn((options:any)=>options.success({confirm:true})),
-  showActionSheet:vi.fn((options:any)=>options.success({tapIndex:1})),navigateBack:vi.fn()};
+  showActionSheet:vi.fn((options:any)=>options.success({tapIndex:1})),navigateBack:vi.fn(),setClipboardData:vi.fn().mockResolvedValue({}),showToast:vi.fn()};
  await import('../../apps/miniprogram/pages/management-order-detail/index');
 });
 it('keeps fulfillment unavailable for read-only operators and makes no shipment read',async()=>{
  calls.authority.mockResolvedValue({capabilities:['commerce.order.read']});const page=mount();await page.onShow();await page.submitShipment();
  expect(page.data.canDispatch).toBe(false);expect(calls.shipment).not.toHaveBeenCalled();expect(calls.dispatch).not.toHaveBeenCalled();
+});
+it('copies all three fields of the current fulfillment address and clears it on leaving',async()=>{
+ calls.shipment.mockResolvedValue({orderId:fixture.id,logisticsState:'awaiting_dispatch',deliveryAddress:{
+  recipientName:'示例收件人',phone:'13800000000',province:'上海市',city:'上海市',district:'浦东新区',detail:'示例路88号'}});
+ const page=mount();await page.onShow();await page.copyDeliveryAddress();
+ expect(wx.setClipboardData).toHaveBeenCalledExactlyOnceWith({data:'示例收件人 13800000000\n上海市浦东新区示例路88号'});
+ session='operator-b';await page.copyDeliveryAddress();
+ expect(wx.setClipboardData).toHaveBeenCalledTimes(1);
+ page.onHide();expect(page.data.deliveryAddress).toBeNull();
+});
+it('tracks both directions through the refresh threshold and only reads after release',async()=>{
+ const page=mount();await page.onShow();
+ page.onOrderPull({detail:{dy:28},timeStamp:100});
+ expect(page.data).toMatchObject({pullPhase:'dragging',refreshAngle:90,pullArmed:false});
+ page.onOrderPull({detail:{dy:56},timeStamp:150});
+ expect(page.data).toMatchObject({refreshAngle:180,pullArmed:true});
+ page.onOrderPull({detail:{dy:80},timeStamp:190});
+ expect(page.data).toMatchObject({refreshAngle:257,pullArmed:true});
+ page.onOrderPull({detail:{dy:42},timeStamp:210});
+ expect(page.data).toMatchObject({refreshAngle:135,pullArmed:false});
+ expect(calls.order).toHaveBeenCalledOnce();
+ page.resetOrderPull();
+ expect(page.data).toMatchObject({pullPhase:'idle',refreshAngle:0,pullArmed:false});
+ expect(calls.shipment).toHaveBeenCalledOnce();
+ page.onOrderPull({detail:{dy:80},timeStamp:300});
+ await page.refreshOrder({timeStamp:320});
+ expect(calls.order).toHaveBeenCalledTimes(2);expect(calls.shipment).toHaveBeenCalledTimes(2);
+ expect(page.data).toMatchObject({refreshing:false,pullPhase:'released',refreshAngle:257});
+ page.resetOrderPull();
+ expect(page.data).toMatchObject({pullPhase:'idle',refreshAngle:0,releaseTurn:0});
+ page.onHide();
+});
+it('carries measured release speed into the spin and drops momentum after a hold',async()=>{
+ const page=mount();await page.onShow();
+ async function release(start:number,elapsed:number,hold:number){
+  page.onOrderPull({detail:{dy:50},timeStamp:start});
+  page.onOrderPull({detail:{dy:64},timeStamp:start+elapsed});
+  await page.refreshOrder({timeStamp:start+elapsed+hold});
+  const turn=page.data.releaseTurn;
+  page.resetOrderPull();
+  return turn;
+ }
+ const slow=await release(100,120,10);
+ const fast=await release(400,35,10);
+ const paused=await release(600,35,190);
+ page.beginOrderPull({timeStamp:900});
+ page.onOrderPull({detail:{dy:64},timeStamp:952});
+ await page.refreshOrder({timeStamp:962});
+ const singleMove=page.data.releaseTurn;
+ page.resetOrderPull();
+ expect(fast).toBeGreaterThan(slow);
+ expect(slow).toBeGreaterThan(paused);
+ expect(paused).toBeCloseTo(42.86,2);
+ expect(singleMove).toBeGreaterThan(slow);
+ expect(calls.order).toHaveBeenCalledTimes(5);expect(calls.dispatch).not.toHaveBeenCalled();
+ page.onHide();
+});
+it('keeps the refresh threshold usable with the reduced-motion indicator',async()=>{
+ const page=mount();await page.onShow();page.data.reducedMotion=true;
+ page.onOrderPull({detail:{dy:68},timeStamp:100});
+ expect(page.data).toMatchObject({pullPhase:'dragging',refreshAngle:0,pullArmed:true});
+ await page.refreshOrder({timeStamp:110});
+ page.onHide();
+ expect(page.data).toMatchObject({pullPhase:'idle',refreshing:false});
+ expect(calls.order).toHaveBeenCalledTimes(2);
+});
+it('keeps the dispatch draft visible during one pull refresh and waits for the latest shipment',async()=>{
+ const page=mount();await page.onShow();page.data.form={...form};
+ let resolve!:(shipment:any)=>void;
+ calls.shipment.mockImplementationOnce(()=>new Promise(done=>{resolve=done;}));
+ const refresh=page.refreshOrder();
+ await vi.waitFor(()=>expect(calls.shipment).toHaveBeenCalledTimes(2));
+ expect(page.data).toMatchObject({refreshing:true,order:{id:fixture.id},form,shipmentLoading:false});
+ await page.refreshOrder();await page.submitShipment();
+ expect(calls.order).toHaveBeenCalledTimes(2);expect(calls.dispatch).not.toHaveBeenCalled();
+ resolve({orderId:fixture.id,logisticsState:'shipped',id:'shipment',wechatSyncState:'synced'});
+ await refresh;
+ expect(page.data).toMatchObject({refreshing:false,shipment:{id:'shipment'},syncLabel:'微信已确认'});
+ page.onHide();
+});
+it('rests after a failed refresh and clears private delivery details when authorization is denied',async()=>{
+ const page=mount();calls.shipment.mockResolvedValueOnce({orderId:fixture.id,logisticsState:'awaiting_dispatch',
+  deliveryAddress:{recipientName:'示例收件人',phone:'13800000000',province:'上海市',city:'上海市',district:'浦东新区',detail:'示例路'}});
+ await page.onShow();page.data.form={...form};
+ calls.shipment.mockRejectedValueOnce({status:503});
+ await page.refreshOrder();
+ expect(wx.showToast).toHaveBeenCalledWith({title:'刷新失败，请重试',icon:'none'});
+ expect(page.data).toMatchObject({refreshing:false,order:{id:fixture.id},form,deliveryAddress:{detail:'示例路'}});
+ calls.shipment.mockRejectedValueOnce({status:403});
+ await page.refreshOrder();
+ expect(page.data).toMatchObject({refreshing:false,order:null,canDispatch:false,deliveryAddress:null});
+ expect(calls.dispatch).not.toHaveBeenCalled();
+ page.onHide();
 });
 it('uses the existing atomic dispatch endpoint once under repeated clicks',async()=>{
  const page=mount();await page.onShow();page.data.form={...form};let finish!:(x:unknown)=>void;calls.dispatch.mockImplementation(()=>new Promise(r=>{finish=r;}));

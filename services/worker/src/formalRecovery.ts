@@ -38,6 +38,8 @@ export function startFormalRecoveryWorker(config:AppConfig,pool:pg.Pool,
       {authorize:()=>protocol.authorizeRecovery('refund.callback'),run:()=>protocol.refundInbox.processPending(20)},
       {authorize:()=>protocol.authorizeRecovery('refund.query'),run:()=>refunds.reconcileAccepted(20)},
       {authorize:()=>protocol.authorizeRecovery('payment.query'),
+        run:()=>protocol.inbox.reconcileIncompleteAmounts(protocol.channel)},
+      {authorize:()=>protocol.authorizeRecovery('payment.query'),
         run:()=>reconcileExpiredPaymentAttempts(pool,protocol.channel,protocol.inbox,profile)},
       {authorize:()=>{},run:()=>expirePendingOrders(pool,new Date(),20,true)},
       formalRefundSubmissionLane(protocol,refunds)

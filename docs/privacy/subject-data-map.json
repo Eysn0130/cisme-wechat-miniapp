@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "b4e6511e98f9a0e05ba3904fa30976a92e315d25d5a2ddfeafeec580b04a02a9",
+  "migrationSetSha256": "f9511d0f59ce9eeff4b50fbbc986d061ea5d1d5846a500ed75ee98097f7a82a3",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -2865,6 +2865,359 @@
         "sharing_relation_event_id",
         "sharing_v2_application_version",
         "sharing_v2_intent_id"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
+      "fullSubjectResolverStatus": "TYPED_RESOLVER_REQUIRED"
+    },
+    {
+      "table": "commission_payment_amount_evidence",
+      "subjectPaths": [
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.address_id -> member_delivery_address.id",
+          "member_delivery_address.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.points_policy_version -> member_points_policy.version",
+          "member_points_policy.approved_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.points_policy_version -> member_points_policy.version",
+          "member_points_policy.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.points_share_referrer -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.points_share_visit_id -> share_visit.id",
+          "share_visit.share_link_id -> share_link.id",
+          "share_link.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.points_share_visit_id -> share_visit.id",
+          "share_visit.visitor_member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.address_id -> member_delivery_address.id",
+          "member_delivery_address.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.address_id -> member_delivery_address.id",
+          "member_delivery_address.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.points_policy_version -> member_points_policy.version",
+          "member_points_policy.approved_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commission_payment_amount_evidence.payment_inbox_id -> commission_payment_inbox.id",
+          "commission_payment_inbox.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.points_policy_version -> member_points_policy.version",
+          "member_points_policy.created_by -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "Resolve the buyer through the original signed payment inbox and order. Only the verified cash and coupon totals may enter the existing order and financial projections. Do not export the internal payment ID or evidence hash. Transaction retention and legal holds apply.",
+      "exportFields": [],
+      "excludedFields": [
+        "payment_inbox_id",
+        "payer_total_cents",
+        "discount_cents",
+        "raw_sha256",
+        "recorded_at"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -6476,6 +6829,10 @@
           "member.id"
         ]
       ],
+      "actorColumns": [
+        "created_by"
+      ],
+      "specialHandling": "Follow each distinct subject role; shared rows require field-specific projection.",
       "exportFields": [],
       "excludedFields": [
         "id",
@@ -6485,14 +6842,11 @@
         "created_by",
         "created_at"
       ],
-      "notes": "Creator is a separately authorized operator, not a gift recipient. Campaign token and internal IDs are excluded from portable personal profiles; existing award/voucher projections identify the receiving member. Preserve scoped audit and legal holds.",
-      "actorColumns": [
-        "created_by"
-      ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
       "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
-      "fullSubjectResolverStatus": "RELATIONSHIPS_MAPPED_NOT_EXPORT_AUTHORIZATION"
+      "fullSubjectResolverStatus": "RELATIONSHIPS_MAPPED_NOT_EXPORT_AUTHORIZATION",
+      "notes": "Creator is a separately authorized operator, not a gift recipient. Campaign token and internal IDs are excluded from portable personal profiles; existing award/voucher projections identify the receiving member. Preserve scoped audit and legal holds."
     },
     {
       "table": "reward_award",
@@ -6810,11 +7164,11 @@
       "specialHandling": "Wechat-generated public product QR/temporary URL cache, linked to promoter. API credentials stay server-side, not in this table. No buyer identity/bank/commission sent to WeChat; owner can regenerate assets, so raw binary/temporary URLs are not in personal archive.",
       "exportFields": [],
       "excludedFields": [
-        "qr_png",
         "share_id",
-        "updated_at",
+        "qr_png",
+        "url_link",
         "url_expires_at",
-        "url_link"
+        "updated_at"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -6834,11 +7188,11 @@
       "exportFields": [],
       "excludedFields": [
         "actor_id",
-        "created_at",
-        "request_hash",
         "request_key",
         "required_capability",
-        "response"
+        "request_hash",
+        "response",
+        "created_at"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -6887,8 +7241,8 @@
       "excludedFields": [
         "buyer_id",
         "officer_id",
-        "policy_id",
         "visit_id",
+        "policy_id",
         "control_version"
       ],
       "syntheticErasureFields": [],
@@ -6974,11 +7328,11 @@
         "occurred_at"
       ],
       "excludedFields": [
-        "actor_id",
         "id",
         "member_id",
-        "root_exception",
-        "system_assessment"
+        "actor_id",
+        "system_assessment",
+        "root_exception"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -7001,8 +7355,8 @@
         "updated_at"
       ],
       "excludedFields": [
-        "encrypted_payload",
-        "member_id"
+        "member_id",
+        "encrypted_payload"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "SELF_OPTIONAL_PROFILE_V1",
@@ -7030,18 +7384,18 @@
       "specialHandling": "Company-wide immutable commission and customer-ownership configuration; created_by is an operator, not a beneficiary. Snapshot policy/rate applies only to subsequently created orders. No general member export of company configuration or unrelated operator identity.",
       "exportFields": [],
       "excludedFields": [
+        "id",
+        "version",
+        "enabled",
         "attribution_days",
+        "priority",
+        "self_purchase",
         "basis_points",
-        "created_at",
+        "release_days",
+        "reason",
         "created_by",
         "created_principal",
-        "enabled",
-        "id",
-        "priority",
-        "reason",
-        "release_days",
-        "self_purchase",
-        "version"
+        "created_at"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -7505,9 +7859,9 @@
         "occurred_at"
       ],
       "excludedFields": [
+        "id",
         "buyer_id",
         "from_officer_id",
-        "id",
         "to_officer_id",
         "visit_id"
       ],
@@ -7964,11 +8318,11 @@
       "specialHandling": "Company monthly cutoff generated by a finance operator. Member ownership comes from scoped lines/allocations, not created_by. Batch export requires finance capability and contains no referred customer identity or bank account.",
       "exportFields": [],
       "excludedFields": [
-        "created_at",
-        "created_by",
-        "cutoff_at",
         "id",
-        "period"
+        "period",
+        "cutoff_at",
+        "created_by",
+        "created_at"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -8016,11 +8370,11 @@
       "excludedFields": [
         "batch_id",
         "member_id",
-        "paid_by",
-        "payee_snapshot",
         "payee_version",
-        "payment_note",
+        "payee_snapshot",
         "reviewed_by",
+        "paid_by",
+        "payment_note",
         "version"
       ],
       "syntheticErasureFields": [],
@@ -8169,9 +8523,9 @@
         "bound_at"
       ],
       "excludedFields": [
-        "token_ciphertext",
-        "token_hash",
         "visit_key",
+        "token_hash",
+        "token_ciphertext",
         "visitor_id",
         "capture_stream",
         "capture_order"

@@ -98,8 +98,8 @@ export class AftersaleService{
   }
   private async wholeRefundAmount(client:DbClient,orderId:string){
     const row=(await client.query<{remainder:string}>(`SELECT o.total_cents-COALESCE((
-      SELECT sum(i.payer_refund_cents+COALESCE((SELECT sum(a.amount_cents) FROM commission_credit_refund_allocation a
-        WHERE a.refund_intent_id=i.id),0)) FROM commission_refund_intent i
+      SELECT sum(a.gross_cents) FROM commission_refund_intent i
+      JOIN commerce_refund_amount a ON a.refund_intent_id=i.id
       WHERE i.order_id=o.id AND i.state='succeeded'),0) AS remainder FROM commerce_order o WHERE o.id=$1`,[orderId])).rows[0];
     return Number(row?.remainder);
   }
@@ -138,7 +138,7 @@ export class AftersaleService{
   }
   private async view(client:DbClient,row:CaseRow,operator?:string){
     const refund=row.refund_request_id?(await client.query(`SELECT r.state,r.version AS review_version,r.decided_at,i.state AS refund_state,
-      i.submission_state,i.execution_kind,i.finalized_at,
+      i.submission_state,i.execution_kind,i.finalized_at,i.submission_last_error_code,
       (i.submission_quarantined_at IS NOT NULL OR EXISTS(SELECT 1 FROM commission_refund_inbox f
         WHERE f.refund_intent_id=i.id AND f.state='exception' AND f.quarantined_at IS NOT NULL)) AS requires_attention
       FROM commerce_refund_request r
@@ -175,6 +175,8 @@ export class AftersaleService{
         approvedAt:row.exception_approved_at}:null,
       refundRequestId:row.refund_request_id,refund:refund?{reviewState:refund.state,channelState:refund.refund_state??null,
         submissionState:refund.submission_state??null,executionKind:refund.execution_kind??null,requiresAttention:refund.requires_attention,
+        ...(operator&&refund.requires_attention&&refund.submission_last_error_code==='WECHAT_REFUND_BALANCE_INSUFFICIENT'
+          ?{submissionIssue:'balance_insufficient' as const}:{}),
         approvedAt:refund.state==='approved'?refund.decided_at??null:null,
         completedAt:refund.refund_state==='succeeded'?refund.finalized_at??null:null,
         ...(operator?{reviewVersion:refund.review_version}:{})}:null,

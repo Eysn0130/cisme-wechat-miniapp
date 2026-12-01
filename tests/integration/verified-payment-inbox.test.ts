@@ -14,6 +14,7 @@ import {MoneyOperationsService} from '../../services/api/src/moneyOperations';
 import {RefundCommandService} from '../../services/api/src/refundCommand';
 import {listMemberRefundRequests} from '../../services/api/src/commerceHistory';
 import {CommerceOrderService} from '../../services/api/src/commerceOrders';
+import {PaymentAttemptService} from '../../services/api/src/paymentAttempt';
 import {parseFulfillmentWorkbook} from '../../services/api/src/fulfillmentImport';
 import {fulfillmentWorkbook} from '../../services/api/src/fulfillmentWorkbook';
 
@@ -57,11 +58,12 @@ async function seedOrder(suffix:string,commissionBasis:number|null=10000,created
   return {id:orderId,number,createdAt:now,expiresAt:expires};
 }
 function notification(orderNumber:string,transactionId:string,eventId:string,successTime:string,
-  payerTotal=10000){
+  payerTotal=10000,promotionDetail?:unknown){
   const transaction={appid:appId,mchid:merchantId,out_trade_no:orderNumber,
     transaction_id:transactionId,trade_type:"JSAPI",trade_state:"SUCCESS",success_time:successTime,
     amount:{total:10000,payer_total:payerTotal,currency:"CNY",payer_currency:"CNY"},
-    payer:{openid:"verified-buyer-openid"}};
+    payer:{openid:"verified-buyer-openid"},
+    ...(promotionDetail===undefined?{}:{promotion_detail:promotionDetail})};
   const nonce="0123456789ab",associated="transaction";
   const cipher=createCipheriv("aes-256-gcm",Buffer.from(apiV3Key),Buffer.from(nonce));
   cipher.setAAD(Buffer.from(associated));
@@ -75,11 +77,11 @@ function notification(orderNumber:string,transactionId:string,eventId:string,suc
     "Wechatpay-Nonce":requestNonce,"Wechatpay-Signature":signature}};
 }
 function refundNotification(input:{orderNumber:string;transactionId:string;refundNumber:string;providerRefundId:string;
-  eventId:string;refundCents:number;status:"SUCCESS"|"ABNORMAL"|"CLOSED";successTime?:string}){
+  eventId:string;refundCents:number;status:"SUCCESS"|"ABNORMAL"|"CLOSED";successTime?:string;payerTotal?:number;payerRefund?:number}){
   const payload={mchid:merchantId,out_trade_no:input.orderNumber,transaction_id:input.transactionId,
     out_refund_no:input.refundNumber,refund_id:input.providerRefundId,refund_status:input.status,
     ...(input.status==="SUCCESS"?{success_time:input.successTime}:{}),
-    amount:{total:10000,refund:input.refundCents,payer_total:10000,payer_refund:input.refundCents}};
+    amount:{total:10000,refund:input.refundCents,payer_total:input.payerTotal??10000,payer_refund:input.payerRefund??input.refundCents}};
   const nonce="0123456789ab",associated="refund";
   const cipher=createCipheriv("aes-256-gcm",Buffer.from(apiV3Key),Buffer.from(nonce));
   cipher.setAAD(Buffer.from(associated));
@@ -798,6 +800,8 @@ it('commits local shipment and WeChat intent together without network I/O; recei
       return {observedAt:new Date().toISOString(),accounts:[{carrierCode:'SF',bindingStatusCode:0,quotaAvailable:true}],carriers:[{carrierCode:'SF',name:'顺丰速运',cashOrdersSupported:false}]};
     }});
   await expect(tracked.trackingMine(referrer,order.id)).rejects.toMatchObject({code:'ORDER_NOT_FOUND'});expect(trackingCalls).toBe(0);
+  await expect(tracked.trackingMine(buyer,order.id,false,one.version+1)).rejects.toMatchObject({code:'LOGISTICS_BINDING_CHANGED'});
+  expect(trackingCalls).toBe(0);
   expect(await tracked.trackingMine(buyer,order.id)).toMatchObject({orderId:order.id,shipmentId:one.id,source:'wechat_logistics',events:[{state:'delivered'}]});
   expect(await service.detailMine(buyer,order.id)).toMatchObject({logisticsState:'shipped',deliveredAt:null,receiptConfirmedAt:null});
   const trackingAudit=(await pool.query("SELECT after_state FROM audit_log WHERE action='commerce.shipment.tracking_read' AND object_id=$1",[one.id])).rows;
@@ -1373,4 +1377,95 @@ it('reads back a corrected WeChat parcel without rewriting dispatch, settlement 
   await new AftersaleService(pool,authority).request(buyer,order.id,'parcel-return-open-01',{kind:'return_refund',reason:'合成已发货退货申请'});
   await expect(service.reconcileShipping(actor,order.id,'parcel-blocked-0001',{...newFact,correction:{...newFact.correction,shipmentVersion:2}}))
     .rejects.toMatchObject({code:'SHIPMENT_CORRECTION_STATE_CHANGED'});
+});
+
+it("reconciles a historical WeChat discount with the original signed query and never reopens the cashier",async()=>{
+  await pool.query("UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+2 WHERE sku_id=$1",[sku]);
+  const createdAt=new Date(Date.now()-3*86_400_000);
+  const order=await seedOrder("991501",10000,createdAt),transactionId="4200000000000000991501";
+  const paidAt=new Date(order.createdAt.getTime()+1000).toISOString();
+  const original=notification(order.number,transactionId,"EV-P0-HISTORICAL-COUPON",paidAt,9990);
+  const first=await processor.receive(original.rawBody,original.headers);
+  expect(await processor.processOne(first.inboxId)).toBe("exception");
+  const authority=new AuthorityService(pool,"test");
+  await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+    VALUES($1,'commerce.order.read','fixture','Payment review list fixture','test','integration_fixture')`,[referrer]);
+  const orders=new CommerceOrderService(pool,authority,{} as never,{} as never,
+    {enabled:true,quoteTtlMinutes:5,pendingOrderTtlMinutes:30});
+  const day=new Date(createdAt.getTime()+8*3600_000).toISOString().slice(0,10);
+  const dateFilter={from:day,through:day};
+  const review=await orders.managementList(referrer,{...dateFilter,stage:"payment_review"});
+  expect(review.items).toContainEqual(expect.objectContaining({id:order.id,paymentReview:"attention"}));
+  expect((await orders.managementList(referrer,{...dateFilter,stage:"pending_payment"})).items.some(item=>item.id===order.id)).toBe(false);
+
+  const payment={appid:appId,mchid:merchantId,out_trade_no:order.number,transaction_id:transactionId,
+    trade_type:"JSAPI",trade_state:"SUCCESS",success_time:paidAt,payer:{openid:"verified-buyer-openid"},
+    amount:{total:10000,payer_total:9990,currency:"CNY",payer_currency:"CNY"},
+    promotion_detail:[{coupon_id:"fixture-global-10-fen",scope:"GLOBAL",amount:10,wechatpay_contribute:10}]};
+  const fetcher=vi.fn(async (url:string|URL|Request,init?:RequestInit)=>{
+    expect(init?.method).toBe("GET");
+    expect(new URL(String(url)).pathname).toBe(`/v3/pay/transactions/out-trade-no/${order.number}`);
+    const body=JSON.stringify(payment),timestamp=Math.floor(Date.now()/1000).toString(),nonce="isolated-coupon-query";
+    const signature=sign("RSA-SHA256",Buffer.from(`${timestamp}\n${nonce}\n${body}\n`),platform.privateKey).toString("base64");
+    return new Response(body,{headers:{"Wechatpay-Serial":"PUB_KEY_ID_3000000001","Wechatpay-Timestamp":timestamp,
+      "Wechatpay-Nonce":nonce,"Wechatpay-Signature":signature}});
+  });
+  const channel=new WechatPayV3Client(merchantId,"FIXTURE_SERIAL",
+    platform.privateKey.export({type:"pkcs8",format:"pem"}).toString(),new Map([["PUB_KEY_ID_3000000001",publicPem]]),fetcher);
+  const checkout=new PaymentAttemptService(pool,orders,processor,channel,{appId,merchantId,
+    notifyUrl:"https://fixture.invalid/payments"});
+  expect(await checkout.prepare(buyer,`member:${buyer}`,order.id,"isolated")).toMatchObject({state:"verified_pending"});
+  await expect(checkout.cancel(buyer,`member:${buyer}`,order.id,"isolated-cancel",{},"isolated"))
+    .rejects.toMatchObject({code:"PAYMENT_ALREADY_SUCCEEDED"});
+  expect(fetcher).not.toHaveBeenCalled();
+
+  expect(await processor.reconcileIncompleteAmounts(channel,1)).toEqual({checked:1,failed:0});
+  const second=await processor.receiveQueried(channel,order.number);
+  expect(second).toMatchObject({inboxId:first.inboxId,state:"pending"});
+  expect(await processor.processPending()).toContainEqual({id:first.inboxId,state:"applied"});
+  expect(await processor.receiveQueried(channel,order.number)).toMatchObject({inboxId:first.inboxId,state:"applied"});
+  expect((await pool.query(`SELECT p.state,p.raw_sha256,a.payer_total_cents,a.discount_cents
+    FROM commission_payment_inbox p JOIN commerce_verified_payment_amount a ON a.payment_inbox_id=p.id
+    WHERE order_id=$1`,[order.id])).rows).toEqual([{state:"applied",raw_sha256:createHash("sha256").update(original.rawBody).digest("hex"),
+    payer_total_cents:"9990",discount_cents:"10"}]);
+  expect((await pool.query("SELECT status FROM commerce_inventory_reservation WHERE order_id=$1",[order.id])).rows)
+    .toEqual([{status:"consumed"}]);
+  expect((await pool.query("SELECT kind,amount_cents FROM commission_ledger_entry WHERE order_id=$1",[order.id])).rows)
+    .toEqual([{kind:"accrual",amount_cents:"1998"}]);
+
+  for(const [index,cash] of [4994,4996].entries()){
+    const refundNumber=`RF-P0-COUPON-REFUND-${index}`,providerRefundId=`P0-REFUND-PROVIDER-${index}`;
+    const intent=await refundIntent({orderId:order.id,paymentId:first.inboxId,refundNumber,refundCents:5000});
+    expect((await orders.managementList(referrer,{...dateFilter,stage:"unshipped"})).items.some(item=>item.id===order.id)).toBe(false);
+    const payload={orderNumber:order.number,transactionId,refundNumber,providerRefundId,refundCents:5000,status:"SUCCESS" as const,
+      successTime:new Date(order.createdAt.getTime()+3000+index).toISOString(),payerTotal:9990,payerRefund:cash};
+    const a=refundNotification({...payload,eventId:`EV-P0-REFUND-A-${index}`});
+    const b=refundNotification({...payload,eventId:`EV-P0-REFUND-B-${index}`});
+    const [receipt,duplicate]=await Promise.all([refunds.receive(a.rawBody,a.headers),refunds.receive(b.rawBody,b.headers)]);
+    expect(duplicate.inboxId).toBe(receipt.inboxId);
+    expect(await refunds.processOne(receipt.inboxId)).toBe("applied");
+    expect((await pool.query("SELECT gross_cents,payer_refund_cents FROM commerce_refund_amount WHERE refund_intent_id=$1",[intent])).rows)
+      .toEqual([{gross_cents:"5000",payer_refund_cents:String(cash)}]);
+  }
+  expect((await pool.query("SELECT sum(amount_cents)::text AS net FROM commission_ledger_entry WHERE order_id=$1",[order.id])).rows)
+    .toEqual([{net:"0"}]);
+});
+
+it("applies a complete coupon payment and accepts a signed full coupon refund with zero cash",async()=>{
+  await pool.query("UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+2 WHERE sku_id=$1",[sku]);
+  const order=await seedOrder("991502"),transactionId="4200000000000000991502";
+  const event=notification(order.number,transactionId,"EV-P0-ZERO-CASH-COUPON",new Date(order.createdAt.getTime()+1000).toISOString(),0,
+    [{coupon_id:"fixture-full-coupon",scope:"GLOBAL",amount:10000}]);
+  const payment=await processor.receive(event.rawBody,event.headers);
+  expect(await processor.processOne(payment.inboxId)).toBe("applied");
+  const refundNumber="RF-P0-COUPON-ZERO-CASH";
+  const intent=await refundIntent({orderId:order.id,paymentId:payment.inboxId,refundNumber,refundCents:10000});
+  const refunded=refundNotification({orderNumber:order.number,transactionId,refundNumber,providerRefundId:"WX-P0-FULL-ZERO-CASH",
+    eventId:"EV-P0-ZERO-CASH-REFUND",refundCents:10000,status:"SUCCESS",successTime:new Date(order.createdAt.getTime()+2000).toISOString(),
+    payerTotal:0,payerRefund:0});
+  const receipt=await refunds.receive(refunded.rawBody,refunded.headers);
+  expect(await refunds.processOne(receipt.inboxId)).toBe("applied");
+  expect((await pool.query("SELECT gross_cents,payer_refund_cents FROM commerce_refund_amount WHERE refund_intent_id=$1",[intent])).rows)
+    .toEqual([{gross_cents:"10000",payer_refund_cents:"0"}]);
+  expect((await pool.query("SELECT id FROM commission_ledger_entry WHERE order_id=$1",[order.id])).rows).toEqual([]);
 });

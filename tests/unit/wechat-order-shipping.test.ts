@@ -109,6 +109,13 @@ describe('WeChat shipping protocol: PRD §8.2 / WX-PAY-MAKE-01', () => {
     ]);
   });
 
+  it('distinguishes a missing platform order from a verified order that can be uploaded',async()=>{
+    const transport=vi.fn(async()=>new Response(JSON.stringify({errcode:10060001,errmsg:"支付单不存在"})));
+    const client=new WechatOrderShippingClient(async()=>"synthetic-token",()=>{},transport);
+    await expect(client.query(binding,parcel)).rejects.toMatchObject({code:"WECHAT_SHIPPING_ORDER_NOT_FOUND"});
+    expect(transport).toHaveBeenCalledOnce();
+  });
+
   it('never retries uploads or leaks token URLs on timeout, rejection or oversized response', async () => {
     const cases = [async () => { throw Error('https://api.weixin.qq.com/?access_token=SECRET'); },
       async () => new Response(JSON.stringify({ errcode: 10060023, errmsg: 'SECRET unchanged' })),

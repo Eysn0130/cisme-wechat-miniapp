@@ -103,14 +103,17 @@ export async function submitCheckoutOrder(quoteId:string,current:()=>boolean){
     }
   }finally{active.delete(slot);}
 }
-export async function readCommerceRecovery(page: object, scope: RecoveryScope, current: () => boolean): Promise<RecoveryView[]> {
+export async function readCommerceRecovery(page: object, scope: RecoveryScope, current: () => boolean, clearRecorded=false): Promise<RecoveryView[]> {
+  const candidates=readCommerceCommands().filter(row=>inScope(row,scope));
+  if(!candidates.length&&clearRecorded)return [];
   const context = await owner(page, current);
-  const pending = readCommerceCommands().filter(row => row.ownerId === context.ownerId && row.environment === context.environment && inScope(row, scope));
+  const pending = candidates.filter(row => row.ownerId === context.ownerId && row.environment === context.environment);
   const output: RecoveryView[] = [];
   for (const row of pending) {
     context.check();
     const value = active.has(commandSlot(row)) ? null : await receipt(row, page); context.check();
     const recorded = value?.status === "recorded";
+    if(recorded&&clearRecorded&&!active.has(commandSlot(row)))forgetCommerceCommand(row);
     output.push({ key: row.key, kind: row.kind, recorded,
       label: recorded ? `原${labels[row.kind]}已收到，请到对应记录查看进度。` : `${labels[row.kind]}结果待核对`,
       retryable: !recorded && row.payload !== null });

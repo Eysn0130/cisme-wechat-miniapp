@@ -2,11 +2,12 @@ import {createHash,randomUUID} from 'node:crypto';
 import type pg from 'pg';
 import {DomainError} from '@cisme/domain';
 import {transaction,type DbClient} from './db.js';
-import {AuthorityService} from './authority.js';
+import {AuthorityService,requireActiveMemberWithClient} from './authority.js';
 import {DeliveryAddressService} from './deliveryAddress.js';
 import {enqueue} from './outbox.js';
 import {launchFulfillmentPolicy} from './fulfillmentPolicy.js';
 import {deliveryParcel} from './deliveryCarrier.js';
+import {noParcelTracking,type ParcelLookup,type ParcelTracking} from './parcelTracking.js';
 import {activePointPolicy,pointPolicyByVersion,lockPointWallet,sweepMemberPoints,pointTransaction,pointEntry,offsetPointDebt,returnSpentMemberLot} from './pointsLedger.js';
 const hash=(v:unknown)=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
 function fail(code:string,title:string,status=422):never{throw new DomainError(code,title,status);}
@@ -17,7 +18,8 @@ function body(v:unknown,allowed:string[]){if(!v||typeof v!=='object'||Array.isAr
 function owner(v:string|undefined){return v||fail('MEMBER_REQUIRED','请先登录',401);}
 type Lot={id:string;grant_id:string;available_amount:number;expires_at:Date|null;used_amount:number};
 export class PointsGiftService{
- constructor(private pool:pg.Pool,private authority:AuthorityService,private addresses:DeliveryAddressService,private environment:string){}
+ constructor(private pool:pg.Pool,private authority:AuthorityService,private addresses:DeliveryAddressService,private environment:string,
+  private queryTracking?:ParcelLookup){}
  private view(r:any){return {id:r.id,skuId:r.sku_id,quantity:r.quantity,pointsCost:r.points_cost,item:r.item_snapshot,state:r.state,version:r.version,
    carrierName:r.carrier_name,...(r.carrier_code?{carrierCode:r.carrier_code}:{}),trackingNumber:r.tracking_number,createdAt:r.created_at,updatedAt:r.updated_at};}
  async offers(memberId:string|undefined,now=new Date(),management=false){
@@ -128,6 +130,24 @@ export class PointsGiftService{
   const page=rows.slice(0,25),last=rows.length>25?page[page.length-1]:null;
   return {items:page.map(r=>({...this.view(r),...(management?{address:this.addresses.openOrderSnapshot(r.member_id,r.id,r.encrypted_address,r.address_hmac,r.key_version)}:{})})),
     nextCursor:last?Buffer.from(JSON.stringify({at:last.cursor_at,id:last.id,...(target?{target}:{}),...(redemption?{redemption}:{})})).toString('base64url'):null};
+ }
+ async tracking(actor:string|undefined,redemptionId:string,expectedVersion:unknown):Promise<ParcelTracking>{
+  const redemption=id(redemptionId),version=int(typeof expectedVersion==='string'&&/^\d{1,8}$/.test(expectedVersion)?Number(expectedVersion):NaN);
+  const read=()=>transaction(this.pool,async c=>{
+   const member=await requireActiveMemberWithClient(c,actor);
+   const row=(await c.query<{version:number;carrier_name:string|null;carrier_code:string|null;tracking_number:string|null}>(
+    'SELECT version,carrier_name,carrier_code,tracking_number FROM member_points_redemption WHERE id=$1 AND member_id=$2',[redemption,member])).rows[0];
+   if(!row)fail('POINTS_GIFT_NOT_FOUND','兑换记录不存在',404);
+   if(row.version!==version)fail('POINTS_GIFT_CHANGED','兑换记录已更新，请刷新后重试',409);
+   return row;
+  });
+  const row=await read();
+  if(!row.tracking_number||!this.queryTracking)return noParcelTracking;
+  const result=await this.queryTracking({carrierCode:row.carrier_code,carrierName:row.carrier_name,trackingNumber:row.tracking_number});
+  const current=await read();
+  if(current.tracking_number!==row.tracking_number||current.carrier_code!==row.carrier_code||current.carrier_name!==row.carrier_name)
+   fail('POINTS_GIFT_CHANGED','物流资料已更新，请刷新后重试',409);
+  return result;
  }
  async operate(memberId:string|undefined,redemptionId:string,keyInput:string,action:string,input:unknown,now=new Date()){
   const actor=owner(memberId),operation=key(keyInput),b=body(input,['expectedVersion','carrierCode','carrierName','trackingNumber','reason']),version=int(b.expectedVersion);

@@ -72,7 +72,7 @@ it('keeps user-facing progress and order copy free of obsolete development claim
   const orders = readFileSync('apps/miniprogram/pages/management-orders/index.wxml', 'utf8');
   const api = readFileSync('apps/miniprogram/services/api.ts', 'utf8');
   expect(orders).not.toContain('未来履约');
-  expect(orders).toContain('!coreReady||navigating');
+  expect(orders).toMatch(/<fulfillment-order-card\b[^>]*disabled="\{\{!coreReady\s*\|\|\s*navigating\}\}"/);
   expect(api).not.toContain('不要更换幂等键重复提交');
 });
 

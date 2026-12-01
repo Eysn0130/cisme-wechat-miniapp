@@ -18,10 +18,16 @@ function presentRewardClaim(claim: RewardClaim) {
 }
 type PresentedClaim = ReturnType<typeof presentRewardClaim>;
 type PresentedWallet = Omit<RewardWallet, 'claims'> & {claims: PresentedClaim[]};
+type TrackingEvent = {time: string; label: string; message: string};
+type TrackingReply = {status: 'available' | 'empty' | 'unavailable'; events: TrackingEvent[]};
+const trackingReset = {
+ trackingState: 'idle' as TrackingReply['status'] | 'idle' | 'loading' | 'error',
+ trackingEvents: [] as Array<TrackingEvent & {key: string; date: string}>
+};
 const empty={wallet:null as PresentedWallet|null,selection:null as RewardSelection|null,claim:null as PresentedClaim|null,memberId:'',selectedBundle:'' as RewardBundleCode|'',
  addresses:[] as CheckoutAddress[],selectedAddressId:'',selectedAddress:null as CheckoutAddress|null,surveyOpen:false,rulesOpen:false,returnOpen:false,returnReason:'',
  pending:null as RewardPending|null,unknown:false,newCoupon:false,error:'',productsOpen:false,couponProducts:[] as CouponProduct[],usingCouponId:'',
- selectionOpen:false,redemptionId:'',redemptionImage:'',redemptionName:'',redemptionBundle:''};
+ selectionOpen:false,redemptionId:'',redemptionImage:'',redemptionName:'',redemptionBundle:'',...trackingReset};
 Page({
   dismissNativeKeyboardOnTap,
  ...foilEvents,
@@ -31,12 +37,15 @@ Page({
  onShow(){this.visible=true;this.epoch++;const d=getApp<IAppOption>().globalData,next=d.sessionToken,revision=commerceContextRevision();
   if(this.token!==next||this.context!==revision){this.setData({...empty,selectionOpen:this.data.mode==='select'});}this.token=next;this.context=revision;
   this.setData({chromeStyle:currentChromeStyle(),reducedMotion:shouldReduceMotion(),busy:false,navigating:false});if(this.data.invalidInvitation){this.setData({loading:false,error:'领取链接已失效，请向分享人获取新链接'});return;}if(this.data.inviteToken){void navigateAfterAuthentication('/pages/home/index');return;}if(this.forwardVoucher){void navigateAfterAuthentication(`/pages/checkout/index?rewardVoucher=${this.forwardVoucher}${this.fromCare?'&from=care':''}`);return;}if(!requireMemberAccess(this.data.inviteToken?`/pages/rewards/index?invite=${this.data.inviteToken}`:undefined))return;void this.load();},
- onHide(){clearFoil(this);this.visible=false;this.epoch++;cancelPageReads(this);},
+ onHide(){clearFoil(this);this.visible=false;this.epoch++;cancelPageReads(this);this.setData(trackingReset);},
  onUnload(){clearFoil(this);this.alive=false;this.visible=false;this.epoch++;cancelPageReads(this);this.setData({...empty});},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
- onPullDownRefresh(){void this.load().finally(()=>wx.stopPullDownRefresh());},
+ async onPullDownRefresh(){
+  const refreshTracking=this.data.trackingState!=='idle';
+  try{await this.load();if(refreshTracking&&!this.data.error)await this.loadClaimTracking();}finally{wx.stopPullDownRefresh();}
+ },
  current(epoch?:number){return this.alive&&this.visible&&(epoch===undefined||epoch===this.epoch)&&this.token===getApp<IAppOption>().globalData.sessionToken&&this.context===commerceContextRevision();},
- async load(){if(!this.current()||this.data.busy||this.data.invalidInvitation)return;if(this.data.inviteToken){await navigateAfterAuthentication('/pages/home/index');return;}const epoch=++this.epoch;this.setData({loading:true,error:''});
+ async load(){if(!this.current()||this.data.busy||this.data.invalidInvitation)return;if(this.data.inviteToken){await navigateAfterAuthentication('/pages/home/index');return;}const epoch=++this.epoch;this.setData({loading:true,error:'',...trackingReset});
   try{
    if(this.data.mode==='wallet'){
     const wallet=await rewardWallet(this);if(!this.current(epoch))return;
@@ -84,6 +93,23 @@ Page({
  editReturn(event:WechatMiniprogram.Input){if(!this.data.busy)this.setData({returnReason:event.detail.value});},
  submitReturn(){if(this.data.returnReason.trim().length<3){this.setData({error:'请简单说明遇到的问题'});return;}void this.claimAction('request_return');},
  copyTracking(){if(this.data.claim?.trackingNumber)wx.setClipboardData({data:this.data.claim.trackingNumber});},
+ async loadClaimTracking(){
+  const claim=this.data.claim;
+  if(!this.current()||!claim?.trackingNumber||this.data.busy||this.data.loading||this.data.trackingState==='loading')return;
+  const epoch=this.epoch;
+  this.setData({trackingState:'loading',trackingEvents:[]});
+  try{
+   const result=await pageRead<TrackingReply>(this,{path:`/v1/me/rewards/claims/${encodeURIComponent(claim.id)}/tracking?version=${claim.version}`,cacheTags:['rewards']});
+   if(!this.current(epoch))return;
+   this.setData({trackingState:result.status,trackingEvents:result.events.map((event,index)=>({
+    ...event,key:`${event.time}-${index}`,date:rewardExpiry(event.time)
+   }))});
+  }catch(error){
+   if(!this.current(epoch))return;
+   if((error as {code?:string})?.code==='REWARD_CHANGED'){await this.load();return;}
+   this.setData({trackingState:'error'});
+  }
+ },
  openCoupons(){this.navigate('/pages/rewards/index?tab=coupons',true);},
  useCoupon(event:WechatMiniprogram.TouchEvent){if(consumeFoilDrag(this))return;if(this.data.busy)return;const coupon=this.data.wallet?.coupons.find(c=>c.id===String(event.currentTarget.dataset.id));if(coupon?.state==='available')this.setData({productsOpen:true,couponProducts:(coupon.products??[]).map(product=>({...product,image:nativeCatalogImage(product.image)})),usingCouponId:coupon.id});},
  closeProducts(){this.setData({productsOpen:false,couponProducts:[],usingCouponId:''});},

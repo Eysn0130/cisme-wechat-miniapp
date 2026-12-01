@@ -6,7 +6,7 @@ import { transaction } from "./db.js";
 import { AuthorityService, requireActiveMemberWithClient } from "./authority.js";
 import { VerifiedRefundInbox } from "./verifiedRefundInbox.js";
 import { freezeCreditExposureForRefund } from "./shoppingCredit.js";
-import { type RefundBinding, WechatPayV3Client } from "./wechatPayV3.js";
+import { expectedPayerRefund, type RefundBinding, WechatPayV3Client } from "./wechatPayV3.js";
 import { finishPage, pageLimit, pageScope, readPageCursor } from "./keysetPage.js";
 import { closeRefundedAftersaleSupport } from "./supportAftersaleClosure.js";
 
@@ -23,7 +23,7 @@ type IntentRow={id:string;order_id:string;out_refund_no:string;refund_cents:stri
   submission_attempt_count:number;submission_lease_until:Date|null;submission_lease_token:string|null;
   first_dispatch_started_at:Date|null;state:string;
   order_number:string;total_cents:string;provider_transaction_id:string;paid_cents:string;merchant_id:string;
-  app_id:string;request_reason:string;channel_observed:boolean};
+  app_id:string;request_reason:string;channel_observed:boolean;verified_payer_cents:string};
 type Line={id:string;line_total_cents:string;credit_tender_cents:string};
 
 function cents(value:unknown,code="REFUND_AMOUNT_INVALID"){
@@ -105,7 +105,7 @@ export class RefundCommandService{
           LEFT JOIN commission_refund_intent i ON i.request_id=r.id
           WHERE r.order_id=$1 AND (r.state='requested' OR
             (r.state='approved' AND (i.id IS NULL OR i.state<>'closed')))
-          UNION ALL SELECT payer_refund_cents FROM commission_refund_intent
+          UNION ALL SELECT refund_cents FROM commission_refund_intent
           WHERE order_id=$1 AND request_id IS NULL AND state<>'closed') reserved_refunds`,[orderId])).rows[0];
       if(Number(existing?.reserved??0)+amount>Number(order.total_cents))
         throw new DomainError("REFUND_AMOUNT_EXCEEDS_REMAINING","累计申请金额超过可退订单金额",409);
@@ -337,15 +337,14 @@ export class RefundCommandService{
   }
 
   private async decisionView(client:pg.PoolClient,row:RequestRow){
-    const intent=(await client.query<{id:string;out_refund_no:string;state:string;execution_kind:string;payer_refund_cents:string;
-      credit_refund_cents:string}>(`SELECT i.id,i.out_refund_no,i.state,i.payer_refund_cents,
-      i.execution_kind,
-      COALESCE((SELECT sum(a.amount_cents) FROM commission_credit_refund_allocation a
-        WHERE a.refund_intent_id=i.id),0)::text AS credit_refund_cents
-      FROM commission_refund_intent i WHERE i.request_id=$1`,[row.id])).rows[0];
+    const intent=(await client.query<{id:string;out_refund_no:string;state:string;execution_kind:string;payer_refund_cents:string|null;
+      credit_refund_cents:string}>(`SELECT i.id,i.out_refund_no,i.state,i.execution_kind,
+      a.payer_refund_cents,a.credit_cents AS credit_refund_cents
+      FROM commission_refund_intent i JOIN commerce_refund_amount a ON a.refund_intent_id=i.id
+      WHERE i.request_id=$1`,[row.id])).rows[0];
     return {id:row.id,orderId:row.order_id,state:row.state,version:row.version,
       amountCents:Number(row.amount_cents),intent:intent?{id:intent.id,outRefundNo:intent.out_refund_no,
-        state:intent.state,executionKind:intent.execution_kind,cashRefundCents:Number(intent.payer_refund_cents),
+        state:intent.state,executionKind:intent.execution_kind,cashRefundCents:intent.payer_refund_cents===null?null:Number(intent.payer_refund_cents),
         creditReturnCents:Number(intent.credit_refund_cents)}:null};
   }
 
@@ -398,10 +397,11 @@ export class RefundCommandService{
   private binding(row:IntentRow):RefundBinding{
     if(row.merchant_id!==this.options.merchantId)
       throw new DomainError("REFUND_MERCHANT_MISMATCH","退款商户号与原支付不符",409);
+    const total=cents(row.paid_cents),payerTotal=Number(row.verified_payer_cents),refund=cents(row.refund_cents);
     return {merchantId:row.merchant_id,outTradeNo:row.order_number,
       providerTransactionId:row.provider_transaction_id,outRefundNo:row.out_refund_no,
-      totalCents:cents(row.paid_cents),refundCents:cents(row.refund_cents),
-      payerTotalCents:cents(row.paid_cents),payerRefundCents:cents(row.payer_refund_cents)};
+      totalCents:total,refundCents:refund,payerTotalCents:payerTotal,
+      payerRefundCents:expectedPayerRefund(total,payerTotal,refund,cents(row.payer_refund_cents))};
   }
 
   private async recordChannelAcceptance(intentId:string,sourceKind:"signed_create"|"signed_query",
@@ -446,9 +446,11 @@ export class RefundCommandService{
   async processOne(intentId:string,leaseToken:string){
     const row=(await this.pool.query<IntentRow>(`SELECT i.*,o.order_number,o.total_cents,
       p.provider_transaction_id,p.amount_cents AS paid_cents,p.merchant_id,p.app_id,
+      COALESCE(v.payer_total_cents,p.amount_cents) AS verified_payer_cents,
       EXISTS(SELECT 1 FROM commission_refund_channel_observation e WHERE e.refund_intent_id=i.id) AS channel_observed,
       r.reason AS request_reason FROM commission_refund_intent i
       JOIN commerce_order o ON o.id=i.order_id JOIN commission_payment_inbox p ON p.id=i.payment_inbox_id
+      LEFT JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=p.id
       JOIN commerce_refund_request r ON r.id=i.request_id WHERE i.id=$1 AND o.status='paid'
       AND p.state='applied' AND r.state='approved' AND i.execution_kind='wechat'`,[id(intentId)])).rows[0];
     if(!row||row.state!=="prepared"||row.submission_state!=="unknown")
@@ -512,8 +514,10 @@ export class RefundCommandService{
       try{
         const row=(await this.pool.query<IntentRow>(`SELECT i.*,o.order_number,o.total_cents,
           p.provider_transaction_id,p.amount_cents AS paid_cents,p.merchant_id,
+          COALESCE(v.payer_total_cents,p.amount_cents) AS verified_payer_cents,
           r.reason AS request_reason FROM commission_refund_intent i
           JOIN commerce_order o ON o.id=i.order_id JOIN commission_payment_inbox p ON p.id=i.payment_inbox_id
+          LEFT JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=p.id
           LEFT JOIN commerce_refund_request r ON r.id=i.request_id WHERE i.id=$1`,[targetId])).rows[0];
         if(!row||row.state!=="prepared"){
           results.push({id:targetId,state:"already_terminal"});continue;

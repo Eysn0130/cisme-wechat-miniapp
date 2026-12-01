@@ -16,15 +16,16 @@ export async function listMemberRefundRequests(pool:pg.Pool,memberId:string|unde
     return transaction(pool,async client=>{
     await requireHistoricalMemberWithClient(client,memberId,closedRights);
     const history=`SELECT r.id,r.order_id,r.amount_cents,r.state,r.reason,r.created_at,
-      i.state AS refund_state,i.payer_refund_cents,
-      (SELECT COALESCE(sum(a.amount_cents),0)::text FROM commission_credit_refund_allocation a
-        WHERE a.refund_intent_id=i.id) AS credit_refund_cents FROM commerce_refund_request r
+      i.state AS refund_state,a.payer_refund_cents,a.credit_cents AS credit_refund_cents
+      FROM commerce_refund_request r
       JOIN commerce_order o ON o.id=r.order_id
       LEFT JOIN commission_refund_intent i ON i.request_id=r.id
+      LEFT JOIN commerce_refund_amount a ON a.refund_intent_id=i.id
       WHERE o.member_id=$1 AND ($2::uuid IS NULL OR r.order_id=$2)
-      UNION ALL SELECT i.id,i.order_id,i.payer_refund_cents,i.state,'微信平台退款',i.created_at,
-        i.state,i.payer_refund_cents,'0'::text FROM commission_refund_intent i
+      UNION ALL SELECT i.id,i.order_id,a.gross_cents,i.state,'微信平台退款',i.created_at,
+        i.state,a.payer_refund_cents,a.credit_cents FROM commission_refund_intent i
       JOIN commerce_order o ON o.id=i.order_id
+      JOIN commerce_refund_amount a ON a.refund_intent_id=i.id
       WHERE o.member_id=$1 AND ($2::uuid IS NULL OR i.order_id=$2) AND i.request_id IS NULL
         AND i.allocation_policy_version='wechat-external-full-cash-v1' AND i.execution_kind='wechat'`;
     const count=(await client.query<{n:number}>(`SELECT count(*)::int AS n FROM (${history}) h`,[memberId,orderId])).rows[0]?.n??0;
@@ -35,7 +36,7 @@ export async function listMemberRefundRequests(pool:pg.Pool,memberId:string|unde
       orderId:row.order_id,amountCents:Number(row.amount_cents),state:row.state,
       refundState:row.refund_state??null,reason:row.reason,createdAt:row.created_at,
       cashRefundCents:row.payer_refund_cents===null?null:Number(row.payer_refund_cents),
-      creditReturnCents:row.payer_refund_cents===null?null:Number(row.credit_refund_cents)})),limit,scope);
+      creditReturnCents:row.credit_refund_cents===null?null:Number(row.credit_refund_cents)})),limit,scope);
     return {...page,totalCount:count};
     },"REPEATABLE READ");
 }

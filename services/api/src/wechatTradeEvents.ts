@@ -89,12 +89,13 @@ export class WechatTradeEvents {
    if(!row)break;
    let orderId:string|null=null;
    try{
-    const p=row.payload;const paid=(await this.pool.query(`SELECT o.id,p.payer_openid,i.payer_total_cents FROM commerce_order o
+    const p=row.payload;const paid=(await this.pool.query(`SELECT o.id,p.payer_openid,v.payer_total_cents FROM commerce_order o
       JOIN commerce_payment_attempt p ON p.order_id=o.id AND p.member_id=o.member_id
       JOIN commission_payment_inbox i ON i.order_id=o.id AND i.app_id=p.app_id AND i.merchant_id=p.merchant_id
+      JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=i.id
       WHERE o.order_number=$1 AND p.out_trade_no=$1 AND p.app_id=$2 AND p.merchant_id=$3 AND i.provider_transaction_id=$4
-       AND o.status='paid' AND p.state='paid' AND i.state='applied' AND i.composition_status='full_cash' AND o.transaction_source_kind='verified_commerce'
-       AND p.amount_cents=i.payer_total_cents AND p.currency=i.currency`,[p.merchant_trade_no,this.appId,this.merchantId,p.transaction_id])).rows[0];
+       AND o.status='paid' AND p.state='paid' AND i.state='applied' AND o.transaction_source_kind='verified_commerce'
+       AND p.amount_cents=i.amount_cents AND p.currency=i.currency`,[p.merchant_trade_no,this.appId,this.merchantId,p.transaction_id])).rows[0];
     if(!paid||p.merchant_id!==this.merchantId)throw Error('PAYMENT_NOT_MATCHED');
     orderId=paid.id;
     const binding:ShippingBinding={merchantId:this.merchantId,merchantOrderNumber:p.merchant_trade_no,transactionId:p.transaction_id,payerOpenid:paid.payer_openid,payerTotalCents:Number(paid.payer_total_cents)};

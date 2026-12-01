@@ -5,6 +5,11 @@ import {protectedText} from './formalPaymentAuthorization.js';
 
 export type DeliveryCarrier = {id: string; name: string};
 
+// Older gift orders only retained this exact carrier name.
+export function storedCarrierCode(code:string|null|undefined,name:string|null|undefined):string|null{
+  return code || (name?.normalize('NFKC').trim()==='京东快递'?'JD':null);
+}
+
 export function deliveryParcel(raw: {carrierCode?: unknown; carrierName?: unknown; trackingNumber?: unknown},
   options: {requireCode: boolean; trackingLimit: 64 | 80; problem: string}) {
   const carrierCode = typeof raw.carrierCode === 'string' ? raw.carrierCode.normalize('NFKC').trim().toUpperCase() : '';
@@ -15,7 +20,7 @@ export function deliveryParcel(raw: {carrierCode?: unknown; carrierName?: unknow
     || !/^[A-Za-z0-9-]{6,80}$/.test(trackingNumber) || trackingNumber.length > options.trackingLimit
     || ((options.requireCode || raw.carrierCode !== undefined) && !/^[A-Z0-9_]{2,32}$/.test(carrierCode)))
     throw new DomainError(options.problem,'请核对承运商和实际快递运单号',422);
-  return {carrierCode,carrierName,trackingNumber};
+  return {carrierCode:storedCarrierCode(carrierCode,carrierName)??'',carrierName,trackingNumber};
 }
 
 /** Autocomplete is an explicit proposal. Only names in the WeChat directory

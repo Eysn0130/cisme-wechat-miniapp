@@ -412,21 +412,21 @@
     },
     {
       "surface": "commission_payment_facts",
-      "informationType": "隔离协议测试中的商户订单号、付款人 OpenID 快照、AppID/商户号、订单与报价版本、签名通知编号、渠道交易号、商品总额、购物权益组成与渠道现金额、用户渠道实付额（未知时为空）、组成状态、时间和最小校验哈希",
+      "informationType": "商户订单号、付款人 OpenID 快照、AppID/商户号、订单与报价版本、签名通知编号、渠道交易号、订单总额、购物权益、微信实付和优惠金额、金额校验状态、时间和最小校验哈希",
       "purpose": "把支付意图、微信渠道事实、订单状态和一级佣金计提按原单可重放地绑定",
-      "activation": "APP_ENV=test 且显式启用本机回环模拟渠道；生产支付命令、回调和资金均关闭",
-      "serverStorage": "CISME PostgreSQL commerce_payment_attempt（含不可重置的可能发送时间与租约令牌）、commission_payment_inbox（领取令牌围栏）、commission_payment_composition_observation、订单状态和追加式佣金分录；回调在确认前持久化，相互冲突的组成保留原事实与补充摘要",
-      "currentGate": "签名与解密、原支付意图身份/金额/版本绑定、双重幂等及 worker；未知或折扣支付组成先保留资金事实并隔离订单/佣金，补充矛盾事实冻结释放与结算；合成订单不可计提",
-      "retention": "POLICY PENDING；真实资金启用前需正式批准"
+      "activation": "已授权的微信小程序支付回调和原商户订单查询。隔离环境只使用合成交易。",
+      "serverStorage": "CISME PostgreSQL commerce_payment_attempt、commission_payment_inbox 和追加式 commission_payment_amount_evidence。仅保存签名金额摘要和原始证据哈希，原通知与历史账本保持独立。",
+      "currentGate": "签名、身份和原单金额验证通过后记录资金事实。优惠金额须与订单总额和用户实付一致，原单补查可补齐证据。金额冲突进入资金核对，合成订单不计提佣金。",
+      "retention": "适用原有交易留存和法律保全规则。"
     },
     {
       "surface": "commission_refund_facts",
-      "informationType": "商户退款单号、原订单与支付事实、商品级现金退款及原来源购物权益分摊、微信退款通知编号/退款单号/状态/金额/时间及最小校验哈希",
+      "informationType": "商户退款单号、原订单与支付事实、核准退款总额、实际退回现金、优惠退款及原来源购物权益分摊、微信退款通知编号、金额、时间和最小校验哈希",
       "purpose": "对签名且与预存退款单一致的成功退款形成可重放的累计计佣冲销；异常和关闭状态不冲销",
-      "activation": "仅隔离本机模拟渠道的本人申请、异人审批、原单查单、签名回调与 worker；生产退款关闭",
+      "activation": "原订单售后、已授权的审批和原退款单查询、签名回调。隔离环境只使用合成交易。",
       "serverStorage": "CISME PostgreSQL commerce_refund_request、commission_refund_intent（含不可重置的可能发送时间与租约令牌）、commission_credit_refund_allocation、commission_refund_inbox（领取令牌围栏）与追加式佣金/权益分录；提交失败有退避、隔离和受审计重驱",
-      "currentGate": "退款单预存并绑定已核实支付；商品总额按原现金与权益组成累计分摊到商品行和来源批次，重复通知和越权订单核对；仅渠道签名 SUCCESS 追加权益退回，渠道受理不等于退款成功",
-      "retention": "POLICY PENDING；正式退款与财务事实保存期需另经批准"
+      "currentGate": "退款单预存并绑定已核实支付。累计核对批准金额、实际退回现金和优惠上限。渠道签名 SUCCESS 后才按原来源追加权益和佣金冲销。",
+      "retention": "适用原有交易留存和法律保全规则。"
     },
     {
       "surface": "commission_fulfillment_settlement",
@@ -896,8 +896,8 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "f3e896f0bae1198b19dc151fe9fbd93533ea2d4e86dfd77648029b18f564a2a3",
-  "egressSignatureSha256": "62cb0133c1ff3d9c4ace6d9608fb3630944fd884e7ceca8a523eb0343dfeb309",
+  "migrationSetSha256": "c3422eac3673ef503cdc2e987c53ed3f3a6d71070291f3c8c037ab391ae517ba",
+  "egressSignatureSha256": "33db71a72ab44e35bc11ec13634cea0334ae723a5ab47cf2c3a574eef6328e01",
   "performanceRepairReview": {
     "date": "2026-09-20",
     "scope": "Reviewed changed direct/cloud request and server identity/phone/storage cancellation callsites. Destinations remain existing configured API, WeChat identity/phone endpoints and configured private storage; no new telemetry destination. No real personal data or credential used.",
@@ -942,6 +942,7 @@
   },
   "localFulfillmentReview20260922": {
     "purpose": "履约、物流展示及授权仓储导出",
+    "orderDetailRead": "具备 commerce.fulfillment.manage 的操作者在单笔订单详情按需读取本单加密快照的姓名、电话及完整地址。响应 private, no-store，独立审计操作者与订单，不记录明文。小程序只在当前详情显示，明文复制由操作者主动触发。订单列表只取买家昵称和会员编号。",
     "tables": [
       "commerce_shipment",
       "commerce_shipment_line",
@@ -973,6 +974,16 @@
     "productionErasureEnabled": false,
     "requiresFormalPrivacyApproval": true,
     "operatorContext": "管理端查询和导出绑定请求开始时 API/操作员会话；输入更改立即清空旧投影，迟到结果不得显示或下载；清空输入不复用旧凭据。未改变目的服务器，无新增外发接收方。"
+  },
+  "jdParcelTracking": {
+    "source": "services/api/src/parcelTracking.ts",
+    "recipient": "京东物流 api.jdl.com 标准轨迹服务",
+    "purpose": "本人在商城订单、活动礼品领取详情和积分兑换记录查看当前京东运单的真实运输节点",
+    "sent": "当前京东运单号、客户编码或事业部编码、对接要求的应用凭据及可选平台身份编码",
+    "returned": "仅向订单本人显示本运单的时间、状态和承运商描述。描述可能含配送联系人信息。",
+    "storage": "响应 private, no-store。服务端不持久化轨迹、凭据或原始回执，小程序离开详情时清空轨迹。",
+    "network": "正式服务按需请求固定 HTTPS 路径，超时或撤销授权停止，拒绝重定向并限制响应体。隔离环境使用合成回执。",
+    "requiresFormalPrivacyApproval": true
   },
   "shippingManualQueryReview": {
     "date": "2026-09-22",

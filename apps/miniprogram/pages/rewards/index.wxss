@@ -1,4 +1,5 @@
 @import "../../styles/section-tabs-layout.wxss";
+@import "../../styles/shipment-tracking.wxss";
 @import '../../styles/action-hierarchy.wxss';
 @import '../../styles/read-loading.wxss';
 .rewards-page{padding-bottom:calc(env(safe-area-inset-bottom) + 142px);background:linear-gradient(160deg,#f1eaf5 0%,#faf7fb 54%,#f7f2f9 100%)}
@@ -25,6 +26,7 @@
 .reward-order-info .reward-strong{font-weight:500;line-height:1.5}
 .reward-order-info text{font-size:13px;line-height:1.6;color:var(--cisme-muted)}
 .reward-order-info--row{flex-direction:row;flex-wrap:wrap;justify-content:space-between;gap:12rpx}
+.reward-order-info .reward-tracking-button{align-self:flex-start;min-height:44px;margin:0;padding:0}
 .reward-mask{position:fixed;z-index:100;inset:0;display:flex;align-items:flex-end;background:#2c1a3e66}.reward-sheet{display:flex;flex-direction:column;gap:20rpx;width:100%;max-height:82vh;overflow:auto;padding:30rpx 34rpx calc(env(safe-area-inset-bottom) + 30rpx);border-radius:32rpx 32rpx 0 0;background:#fdfaff;animation:reward-sheet-in 220ms cubic-bezier(.2,.7,.2,1)}.reward-sheet text{font-size:14px;line-height:1.7;color:var(--cisme-muted)}.reward-sheet textarea{width:100%;min-height:160rpx;padding:24rpx;border-radius:18rpx;background:#f2edf6;font-size:16px;line-height:1.6}.reward-sheet .primary{margin-top:10rpx}
 .purchase-ticket--arrive{animation:reward-coupon-arrive 280ms cubic-bezier(.2,.7,.2,1)}
 @keyframes reward-sheet-in{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}@keyframes reward-coupon-arrive{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}

@@ -227,7 +227,7 @@ describe('order support sheet owns reads and reflects current cases',()=>{
   p.data.order={...p.data.order,version:1,status:'paid',transactionSourceKind:'verified_commerce'};
   p.data.shipment={id:shipmentId,wechatReceipt:{status:'shipped',label:'微信显示已发货'}};
   p.loadRuntime=vi.fn();p.loadShipment=vi.fn();p.loadRefunds=vi.fn();p.loadRecovery=vi.fn();
-  p.refreshRecordedCommands=vi.fn();p.applyRuntime=vi.fn();p.normalize=(row:any)=>row;
+  p.applyRuntime=vi.fn();p.normalize=(row:any)=>row;
   m.read.mockResolvedValue(p.data.order);
   m.write.mockImplementationOnce(()=>old.promise).mockResolvedValueOnce({orderId,shipmentId,
     status:'confirmed',label:'微信已记录确认收货',canOpenComponent:false});
@@ -241,7 +241,23 @@ describe('order support sheet owns reads and reflects current cases',()=>{
   expect(p.data.shipment.wechatReceipt.status).toBe('shipped');
   await p.queryWechatReceipt(false);
   expect(m.write).toHaveBeenCalledTimes(2);
-  expect(p.data.actionStatus).toBe('微信已记录确认收货');
+  expect(p.data.actionStatus).toBe('已确认收货');
+ });
+ it('hands a verified shipment to WeChat with its server-checked transaction ID',async()=>{
+  const p=await page(),shipmentId='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  p.data.order={...p.data.order,status:'paid',transactionSourceKind:'verified_commerce'};
+  p.data.shipment={id:shipmentId,wechatReceipt:{canOpenComponent:true}};
+  p.data.runtimeMode='formal';p.loadShipment=vi.fn();
+  m.write.mockResolvedValue({orderId,shipmentId,status:'shipped',label:'微信显示已发货',
+    canOpenComponent:true,component:{transactionId:'verified-fixture-transaction'}});
+  const openBusinessView=vi.fn();
+  Object.assign((globalThis as any).wx,{canIUse:vi.fn(()=>true),openBusinessView});
+  await p.confirmWechatReceipt();
+  expect(m.write).toHaveBeenCalledWith(expect.objectContaining({path:'/v1/me/orders/'+orderId+'/wechat-receipt/query'}));
+  expect(openBusinessView).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    businessType:'weappOrderConfirm',extraData:{transaction_id:'verified-fixture-transaction'}
+  }));
+  expect(p.data.shipment.receiptConfirmedAt).toBeUndefined();
  });
  it('never opens the real WeChat component for a synthetic order',async()=>{
   const p=await page(),shipmentId='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -264,10 +280,11 @@ describe('order support sheet owns reads and reflects current cases',()=>{
     .mockResolvedValueOnce({orderId,shipmentId,status:'confirmed',label:'微信已记录确认收货',canOpenComponent:false});
   (globalThis as any).wx.openBusinessView=vi.fn();
   await p.queryWechatReceipt(false,'success');
-  expect(p.data.actionStatus).toContain('正在更新收货状态');
+  expect(p.data.actionStatus).toBe('');
   await vi.advanceTimersByTimeAsync(2000);
   expect(m.write).toHaveBeenCalledTimes(2);
-  expect(p.data.actionStatus).toBe('微信已记录确认收货');
+  expect(p.data.actionStatus).toBe('');
+  expect(p.loadShipment).toHaveBeenCalledTimes(2);
   expect((globalThis as any).wx.openBusinessView).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(10000);expect(m.write).toHaveBeenCalledTimes(2);
  });

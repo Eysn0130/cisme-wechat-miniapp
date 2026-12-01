@@ -22,9 +22,11 @@ beforeAll(async()=>{
 });
 afterAll(async()=>{await app?.close();});
 it("retains the explicit authentication denominator",()=>{
-  expect(routes).toHaveLength(344);
+  expect(routes).toHaveLength(346);
   // Editorial comments and blocks are member-private. Article text stays public.
   for(const operation of [
+    {method:"GET",path:"/v1/me/rewards/claims/{claimId}/tracking"},
+    {method:"GET",path:"/v1/me/points/redemptions/{id}/tracking"},
     {method:"POST",path:"/v1/management/money/orders/{orderId}/external-refund"},
     {method:"POST",path:"/v1/management/shipments/import-xlsx/preview"},
     {method:"POST",path:"/v1/management/shipments/carrier-match"},

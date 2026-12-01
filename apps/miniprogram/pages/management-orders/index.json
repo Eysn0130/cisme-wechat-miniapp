@@ -1,6 +1,7 @@
 {
   "navigationStyle": "custom",
   "usingComponents": {
-    "section-tabs": "../../components/section-tabs/index"
+    "section-tabs": "../../components/section-tabs/index",
+    "fulfillment-order-card": "/components/fulfillment-order-card/index"
   }
 }

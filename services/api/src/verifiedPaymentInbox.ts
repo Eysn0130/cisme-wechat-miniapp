@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import type pg from "pg";
 import { DomainError } from "@cisme/domain";
-import { transaction } from "./db.js";
+import { transaction, type DbClient } from "./db.js";
 import { enqueue } from "./outbox.js";
-import { assertPaymentBinding, decodePaymentNotification, type PaymentTransaction, WechatPayV3Client } from "./wechatPayV3.js";
+import { assertPaymentBinding, assertPaymentQueryBinding, decodePaymentNotification, type PaymentBinding, type PaymentTransaction, WechatPayV3Client } from "./wechatPayV3.js";
 import { claimDueMoneyInbox, recordMoneyInboxFailure } from "./moneyInboxRetry.js";
 import { consumeReservedCreditForCheckout } from "./shoppingCredit.js";
 import {settleOrderPoints} from './pointsLedger.js';
@@ -37,78 +37,113 @@ export class VerifiedPaymentInbox {
       throw new DomainError("PAYMENT_QUERY_ORDER_MISMATCH","查单结果与原商户订单号不一致",409);
     if(typeof transaction.transaction_id!=="string"||!transaction.transaction_id)
       throw new DomainError("PAYMENT_QUERY_UNPAID","原商户订单尚未确认支付",409);
-    return this.persistTransaction(transaction,`query:${transaction.transaction_id}`,rawSha256);
+    return this.persistTransaction(transaction,`query:${rawSha256}`,rawSha256);
   }
 
-  private async persistTransaction(transaction:PaymentTransaction,eventId:string,rawHash:string){
-    const orderNumber=transaction.out_trade_no;
+  async queryOriginal(channel:WechatPayV3Client,binding:PaymentBinding){
+    const {transaction,rawSha256}=await channel.queryByMerchantOrderNumberWithEvidence(binding.outTradeNo);
+    const observed=assertPaymentQueryBinding(transaction,binding);
+    const receipt=observed.trade_state==="SUCCESS"
+      ?await this.persistTransaction(observed,`query:${rawSha256}`,rawSha256):null;
+    return {tradeState:String(observed.trade_state),receipt};
+  }
+
+  private async persistTransaction(payment:PaymentTransaction,eventId:string,rawHash:string){
+    const orderNumber=payment.out_trade_no;
     if(typeof orderNumber!=="string"||!orderPattern.test(orderNumber))
       throw new DomainError("PAYMENT_ORDER_UNMATCHED","微信支付订单号未匹配",422);
-    const row=(await this.pool.query(`SELECT o.id,o.order_number,o.total_cents,o.credit_tender_cents,o.member_id,
+    return transaction(this.pool,client=>this.persistWithClient(client,payment,orderNumber,eventId,rawHash));
+  }
+
+  private async persistWithClient(client:DbClient,payment:PaymentTransaction,orderNumber:string,eventId:string,rawHash:string){
+    const row=(await client.query(`SELECT o.id,o.order_number,o.total_cents,o.credit_tender_cents,o.member_id,
       o.source_quote_id,o.pricing_rule_version AS order_pricing_rule_version,
-      a.payer_openid,a.app_id,a.merchant_id,a.amount_cents,a.currency,a.expires_at,
-      a.quote_id,a.pricing_rule_version,a.quote_price_version,q.price_version AS current_quote_price_version
+      a.payer_openid,a.app_id,a.merchant_id,a.amount_cents,a.currency,a.out_trade_no,a.member_id AS payer_member_id,
+      a.quote_id,a.pricing_rule_version,a.quote_price_version,q.price_version AS current_quote_price_version,q.member_id AS quote_member_id
       FROM commerce_order o JOIN commerce_payment_attempt a ON a.order_id=o.id
       JOIN commerce_checkout_quote q ON q.id=a.quote_id
-      WHERE o.order_number=$1 AND o.transaction_source_kind='verified_commerce'`,[orderNumber])).rows[0];
+      WHERE o.order_number=$1 AND o.transaction_source_kind='verified_commerce' FOR NO KEY UPDATE OF o`,[orderNumber])).rows[0];
     if(!row||row.app_id!==this.binding.appId||row.merchant_id!==this.binding.merchantId||
       row.amount_cents===null||row.quote_id===null||row.payer_openid===null)
       throw new DomainError("PAYMENT_ORDER_UNMATCHED","微信支付订单或支付意图未匹配",422);
-    if(row.quote_id!==row.source_quote_id||row.pricing_rule_version!==row.order_pricing_rule_version||
+    if(row.out_trade_no!==row.order_number||row.payer_member_id!==row.member_id||row.quote_member_id!==row.member_id||
+      row.quote_id!==row.source_quote_id||row.pricing_rule_version!==row.order_pricing_rule_version||
       row.quote_price_version!==row.current_quote_price_version||row.currency!=="CNY"||
       safeMoney(row.amount_cents)!==safeMoney(row.total_cents)-safeMoney(row.credit_tender_cents))
       throw new DomainError("PAYMENT_INTENT_DRIFT","支付意图与订单快照不一致",409);
-    const verified=assertPaymentBinding(transaction,{appId:this.binding.appId,
+    const verified=assertPaymentBinding(payment,{appId:this.binding.appId,
       merchantId:this.binding.merchantId,outTradeNo:row.order_number,totalCents:safeMoney(row.amount_cents),
       currency:"CNY",payerOpenid:row.payer_openid});
-    const inserted=await this.pool.query<{id:string}>(`INSERT INTO commission_payment_inbox(
+    const inserted=await client.query(`INSERT INTO commission_payment_inbox(
       notification_id,provider_transaction_id,order_id,app_id,merchant_id,amount_cents,currency,verified_paid_at,raw_sha256,
       payer_total_cents,composition_status)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING RETURNING id`,
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING RETURNING *`,
       [eventId,verified.providerTransactionId,row.id,verified.appId,verified.merchantId,
         verified.totalCents,verified.currency,verified.paidAt,rawHash,
         verified.payerTotalCents,verified.compositionStatus]);
-    let id=inserted.rows[0]?.id;
-    if(!id){
-      const existing=(await this.pool.query(`SELECT id,notification_id,provider_transaction_id,order_id,app_id,
-        merchant_id,amount_cents,currency,verified_paid_at,raw_sha256,payer_total_cents,composition_status
-        FROM commission_payment_inbox
-        WHERE notification_id=$1 OR provider_transaction_id=$2`,[eventId,verified.providerTransactionId])).rows[0];
-      if(!existing||existing.provider_transaction_id!==verified.providerTransactionId||existing.order_id!==row.id||
-        existing.app_id!==verified.appId||existing.merchant_id!==verified.merchantId||
-        safeMoney(existing.amount_cents)!==verified.totalCents||existing.currency!==verified.currency||
-        new Date(existing.verified_paid_at).toISOString()!==verified.paidAt||
-        (existing.notification_id===eventId&&existing.raw_sha256!==rawHash))
+    let fact=inserted.rows[0];
+    if(!fact){
+      const existing=(await client.query(`SELECT * FROM commission_payment_inbox
+        WHERE notification_id=$1 OR provider_transaction_id=$2 FOR UPDATE`,[eventId,verified.providerTransactionId])).rows;
+      fact=existing[0];
+      if(existing.length!==1||!fact||fact.provider_transaction_id!==verified.providerTransactionId||fact.order_id!==row.id||
+        fact.app_id!==verified.appId||fact.merchant_id!==verified.merchantId||
+        safeMoney(fact.amount_cents)!==verified.totalCents||fact.currency!==verified.currency||
+        new Date(fact.verified_paid_at).toISOString()!==verified.paidAt||
+        (fact.notification_id===eventId&&fact.raw_sha256!==rawHash))
         throw new DomainError("PAYMENT_EVENT_CONFLICT","微信支付通知与已收事实冲突",409);
-      const differentComposition=(existing.payer_total_cents===null?null:safeMoney(existing.payer_total_cents))
-        !==verified.payerTotalCents||existing.composition_status!==verified.compositionStatus;
-      if(differentComposition){
-        // A signed original-order query may omit payer_total while a later
-        // signed callback provides it. Never overwrite the first fact or
-        // silently apply stock/commission: retain the second raw observation
-        // for manual resolution under the same provider transaction ID.
-        const observed=await this.pool.query<{id:string}>(`INSERT INTO commission_payment_composition_observation
+    }
+    const supplement=(await client.query<{payer_total_cents:string}>(`SELECT payer_total_cents
+      FROM commission_payment_amount_evidence WHERE payment_inbox_id=$1`,[fact.id])).rows[0];
+    const recordedPayer=supplement?.payer_total_cents??fact.payer_total_cents;
+    const conflictingPayer=recordedPayer!==null&&verified.payerTotalCents!==null
+      &&safeMoney(recordedPayer)!==verified.payerTotalCents;
+    if(conflictingPayer){
+      const observed=await client.query<{id:string}>(`INSERT INTO commission_payment_composition_observation
           (notification_id,provider_transaction_id,order_id,raw_sha256,payer_total_cents,composition_status)
           VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(notification_id) DO NOTHING RETURNING id`,
           [eventId,verified.providerTransactionId,row.id,rawHash,verified.payerTotalCents,verified.compositionStatus]);
-        if(!observed.rows[0]){
-          const prior=(await this.pool.query<{raw_sha256:string;provider_transaction_id:string;order_id:string}>(
-            `SELECT raw_sha256,provider_transaction_id,order_id FROM commission_payment_composition_observation
-             WHERE notification_id=$1`,[eventId])).rows[0];
-          if(!prior||prior.raw_sha256!==rawHash||prior.provider_transaction_id!==verified.providerTransactionId||
-            prior.order_id!==row.id)throw new DomainError("PAYMENT_EVENT_CONFLICT","支付补充事实与已有通知冲突",409);
-        }else await this.pool.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,trace_id)
-          VALUES('inbox:payment','commerce.payment_composition_conflict','commerce_order',$1,
-            'SIGNED_FACT_REQUIRES_RECONCILIATION',$2)`,[row.id,`payment-composition:${eventId}`]);
+      if(!observed.rowCount){
+        const prior=(await client.query(`SELECT raw_sha256,provider_transaction_id,order_id
+          FROM commission_payment_composition_observation WHERE notification_id=$1`,[eventId])).rows[0];
+        if(!prior||prior.raw_sha256!==rawHash||prior.provider_transaction_id!==verified.providerTransactionId||
+          prior.order_id!==row.id)throw new DomainError("PAYMENT_EVENT_CONFLICT","支付补充事实与已有通知冲突",409);
+      }else await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,trace_id)
+        VALUES('inbox:payment','commerce.payment_composition_conflict','commerce_order',$1,
+          'SIGNED_FACT_REQUIRES_RECONCILIATION',$2)`,[row.id,`payment-composition:${eventId}`]);
+    }else if(fact.composition_status==="unknown_or_discounted"&&fact.state!=="applied"){
+      const discount=verified.compositionStatus==="full_cash"?0:verified.verifiedDiscountCents;
+      if(!supplement&&discount!==null){
+        await client.query(`INSERT INTO commission_payment_amount_evidence(payment_inbox_id,payer_total_cents,discount_cents,raw_sha256)
+          VALUES($1,$2,$3,$4)`,[fact.id,verified.payerTotalCents,discount,rawHash]);
+        if(fact.exception_code==="PAYMENT_COMPOSITION_UNSUPPORTED"){
+          await client.query(`UPDATE commission_payment_inbox SET state='pending',exception_code=NULL,
+            attempt_count=0,next_attempt_at=clock_timestamp(),last_error_code=NULL,
+            quarantined_at=NULL,lease_until=NULL,lease_token=NULL WHERE id=$1`,[fact.id]);
+          await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,trace_id)
+            VALUES('inbox:payment','commerce.payment_composition_recovered','commerce_order',$1,
+              'SIGNED_AMOUNTS_CONFIRMED',$2)`,[row.id,`payment-composition-recovery:${fact.id}`]);
+          fact.state="pending";
+        }
       }
-      id=existing.id;
     }
-    // Return as soon as the verified fact is durable. The caller can then
-    // acknowledge within WeChat's callback deadline; workers apply effects.
-    const durableId=id!;
-    const status=(await this.pool.query<{state:"pending"|"applied"|"exception"}>(
-      "SELECT state FROM commission_payment_inbox WHERE id=$1",[durableId])).rows[0]!.state;
-    return {persisted:true,inboxId:durableId,state:status};
+    return {persisted:true,inboxId:String(fact.id),state:fact.state as "pending"|"applied"|"exception"};
+  }
+
+  async reconcileIncompleteAmounts(channel:WechatPayV3Client,limit=4){
+    const due=await this.pool.query<{order_number:string}>(`WITH candidates AS (
+      SELECT p.id,o.order_number FROM commission_payment_inbox p JOIN commerce_order o ON o.id=p.order_id
+      WHERE p.state='exception' AND p.exception_code='PAYMENT_COMPOSITION_UNSUPPORTED'
+        AND p.next_attempt_at<=clock_timestamp() AND p.app_id=$1 AND p.merchant_id=$2
+        AND o.status='pending_payment' AND o.transaction_source_kind='verified_commerce'
+        AND NOT EXISTS(SELECT 1 FROM commission_payment_composition_observation c
+          WHERE c.order_id=p.order_id AND c.provider_transaction_id=p.provider_transaction_id)
+      ORDER BY p.next_attempt_at,p.id LIMIT $3 FOR UPDATE OF p SKIP LOCKED
+    ) UPDATE commission_payment_inbox p SET next_attempt_at=clock_timestamp()+interval '30 minutes'
+      FROM candidates c WHERE c.id=p.id RETURNING c.order_number`,
+      [this.binding.appId,this.binding.merchantId,limit]);
+    const results=await Promise.allSettled(due.rows.map(row=>this.receiveQueried(channel,row.order_number)));
+    return {checked:results.length,failed:results.filter(result=>result.status==="rejected").length};
   }
 
   async processPending(limit=20){
@@ -123,12 +158,13 @@ export class VerifiedPaymentInbox {
 
   async processOne(inboxId:string,leaseToken?:string):Promise<"pending"|"applied"|"exception">{
     return transaction(this.pool,async client=>{
+      const order=(await client.query(`SELECT * FROM commerce_order WHERE id=(
+        SELECT order_id FROM commission_payment_inbox WHERE id=$1) FOR UPDATE`,[inboxId])).rows[0];
       const fact=(await client.query(`SELECT * FROM commission_payment_inbox WHERE id=$1 FOR UPDATE`,[inboxId])).rows[0];
       if(!fact)throw new DomainError("PAYMENT_FACT_NOT_FOUND","支付事实不存在",404);
       if(fact.state!=="pending")return fact.state;
       if(fact.lease_token!==(leaseToken??null))
         throw new DomainError("PAYMENT_INBOX_LEASE_LOST","支付事实已由其他工作进程领取",409);
-      const order=(await client.query(`SELECT * FROM commerce_order WHERE id=$1 FOR UPDATE`,[fact.order_id])).rows[0];
       const exception=async(code:string)=>{
         await client.query(`UPDATE commission_payment_inbox SET state='exception',exception_code=$2,
           lease_until=NULL,lease_token=NULL WHERE id=$1`,[inboxId,code]);
@@ -138,8 +174,13 @@ export class VerifiedPaymentInbox {
         return "exception" as const;
       };
       if(!order||order.transaction_source_kind!=="verified_commerce")return exception("ORDER_SOURCE_NOT_PAYABLE");
-      if(fact.composition_status!=="full_cash"||safeMoney(fact.payer_total_cents)!==safeMoney(fact.amount_cents))
-        return exception("PAYMENT_COMPOSITION_UNSUPPORTED");
+      const amounts=(await client.query(`SELECT payer_total_cents,discount_cents FROM commerce_verified_payment_amount
+        WHERE payment_inbox_id=$1`,[inboxId])).rows[0];
+      if(!amounts)return exception("PAYMENT_COMPOSITION_UNSUPPORTED");
+      if((await client.query(`SELECT 1 FROM commission_payment_composition_observation
+        WHERE order_id=$1 AND provider_transaction_id=$2 AND payer_total_cents<>$3 LIMIT 1`,
+        [order.id,fact.provider_transaction_id,amounts.payer_total_cents])).rowCount)
+        return exception("PAYMENT_COMPOSITION_CONFLICT");
       const attempt=(await client.query(`SELECT * FROM commerce_payment_attempt WHERE order_id=$1 FOR UPDATE`,[order.id])).rows[0];
       if(!attempt||attempt.out_trade_no!==order.order_number||attempt.member_id!==order.member_id||
         attempt.app_id!==fact.app_id||attempt.merchant_id!==fact.merchant_id||
@@ -167,6 +208,10 @@ export class VerifiedPaymentInbox {
       if(snapshot&&(snapshot.buyer_member_id!==order.member_id||
         safeMoney(snapshot.cash_merchandise_cents)>merchandise))
         return exception("COMMISSION_SNAPSHOT_MISMATCH");
+      const discount=safeMoney(amounts.discount_cents);
+      if(discount>0&&(safeMoney(order.shipping_cents)!==0||
+        snapshot&&safeMoney(snapshot.cash_merchandise_cents)!==merchandise))
+        return exception("PAYMENT_DISCOUNT_ALLOCATION_UNSUPPORTED");
       await consumeReservedCreditForCheckout(client,order.id,safeMoney(order.credit_tender_cents));
       await settleOrderPoints(client,order.id,'spend',paidAt);
       await settlePurchaseCoupon(client,order.id,'consume',paidAt);
@@ -191,7 +236,7 @@ export class VerifiedPaymentInbox {
       await client.query(`UPDATE commerce_payment_attempt SET state='paid',request_lease_until=NULL,
         updated_at=now() WHERE id=$1`,[attempt.id]);
       if(snapshot){
-        const base=BigInt(snapshot.cash_merchandise_cents),rate=BigInt(snapshot.basis_points);
+        const base=BigInt(snapshot.cash_merchandise_cents)-BigInt(discount),rate=BigInt(snapshot.basis_points);
         const commission=(base*rate+5000n)/10000n;
         if(commission>0n)await client.query(`INSERT INTO commission_ledger_entry(order_id,referrer_member_id,
           event_key,kind,amount_cents,source_fact_id,actor_principal_id)

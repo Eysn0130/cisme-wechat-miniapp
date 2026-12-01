@@ -12,7 +12,7 @@ type BillRow={rowNumber:number;outTradeNo:string;outRefundNo:string|null;provide
 type Checked=BillRow&{status:"matched"|"exception";exceptionCode:string|null;relatedId:string|null};
 const columns={trade:"商户订单号",refund:"商户退款单号",merchant:"商户号",provider:"微信订单号",
   providerRefund:"微信退款单号",amount:"订单金额",refundAmount:"申请退款金额",
-  cashRefund:"退款金额",refundRequestedAt:"退款申请时间",currency:"货币种类",app:"公众账号ID",payer:"用户标识",coupon:"代金券金额"};
+  cashRefund:"退款金额",refundedRechargeCoupon:"充值券退款金额",refundRequestedAt:"退款申请时间",currency:"货币种类",app:"公众账号ID",payer:"用户标识",coupon:"代金券金额"};
 function invalid(message:string):never{throw new DomainError("TRADE_BILL_INVALID",message,422);}
 function cents(raw:string){
   if(!/^\d{1,8}\.\d{2}$/.test(raw))invalid("账单金额必须是两位小数的人民币元");
@@ -74,8 +74,13 @@ export function parseTradeBill(bytes:Uint8Array,type:BillType):BillRow[]{
       if(!Number.isFinite(utc)||new Date(utc+8*3_600_000).toISOString().slice(0,19)
         .replace("T"," ")!==requested)invalid("退款账单缺少有效的渠道受理时间");
     }
+    // The bill's refund amount is the settlement amount before subtracting
+    // prepaid coupon refunds. It is not the cash returned to the customer.
+    const cashRefund=type==="REFUND"?cents(value(row,columns.cashRefund))-
+      (header.includes(columns.refundedRechargeCoupon)?cents(value(row,columns.refundedRechargeCoupon)):0):null;
+    if(cashRefund!==null&&(cashRefund<0||cashRefund>amount))invalid("账单退款构成无效");
     items.push({rowNumber:items.length+1,outTradeNo:trade,outRefundNo:refund,providerNo:provider,
-      amountCents:amount,cashRefundCents:type==="REFUND"?cents(value(row,columns.cashRefund)):null,
+      amountCents:amount,cashRefundCents:cashRefund,
       merchantId:value(row,columns.merchant),appId:value(row,columns.app),payerOpenid:value(row,columns.payer),
       currency:value(row,columns.currency),refundRequestedAt:requested,
       couponCents:header.includes(columns.coupon)?cents(value(row,columns.coupon)):0});
@@ -114,7 +119,6 @@ export class TradeBillReconciliationService{
     if(type!=="SUCCESS"&&type!=="REFUND")invalid("交易账单类型无效");
     const source=await this.channel.downloadTradeBill(date,type);
     const rows=parseTradeBill(source.bytes,type);
-    const known=new Set<string>();
     return transaction(this.pool,async client=>{
       await this.authority.requireWithClient(client,actorId,"commerce.money.reconcile");
       // A row lock cannot serialize the first import when no batch exists.
@@ -134,16 +138,18 @@ export class TradeBillReconciliationService{
       const refundNos=[...new Set(rows.map(row=>row.outRefundNo).filter((no):no is string=>Boolean(no)))];
       const paymentRows=(await client.query(`SELECT DISTINCT ON (a.out_trade_no) a.order_id AS id,
         a.out_trade_no,a.merchant_id,a.app_id,a.payer_openid,a.amount_cents,o.status,
-        p.provider_transaction_id,p.state AS inbox_state,
+        p.provider_transaction_id,p.state AS inbox_state,v.discount_cents,
         EXISTS(SELECT 1 FROM commission_payment_composition_observation c
           WHERE c.order_id=a.order_id) AS composition_conflict
         FROM commerce_payment_attempt a JOIN commerce_order o ON o.id=a.order_id
         LEFT JOIN commission_payment_inbox p ON p.order_id=a.order_id
+        LEFT JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=p.id
         WHERE a.out_trade_no=ANY($1::text[]) ORDER BY a.out_trade_no,p.applied_at DESC NULLS LAST`,[tradeNos])).rows;
       const refundRows=refundNos.length?(await client.query(`SELECT i.id,i.out_refund_no,i.refund_cents,
-        i.payer_refund_cents,o.order_number,ob.provider_refund_id,ob.accepted_local,
+        a.payer_refund_cents,o.order_number,ob.provider_refund_id,ob.accepted_local,
         ob.conflicting AS acceptance_conflict
         FROM commission_refund_intent i JOIN commerce_order o ON o.id=i.order_id
+        JOIN commerce_refund_amount a ON a.refund_intent_id=i.id
         LEFT JOIN LATERAL (SELECT min(provider_refund_id) AS provider_refund_id,
           to_char(min(accepted_at) AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD HH24:MI:SS') AS accepted_local,
           count(DISTINCT (provider_refund_id,accepted_at))>1 AS conflicting
@@ -151,13 +157,13 @@ export class TradeBillReconciliationService{
         WHERE i.out_refund_no=ANY($1::text[])`,[refundNos])).rows:[];
       const payments=new Map(paymentRows.map(row=>[row.out_trade_no,row]));
       const refunds=new Map(refundRows.map(row=>[row.out_refund_no,row]));
+      const known=new Set<string>();
       const checked:Checked[]=rows.map(row=>{
         const key=type==="SUCCESS"?row.outTradeNo:`${row.outTradeNo}:${row.outRefundNo}`;
         let code:string|null=null,relatedId:string|null=null;
         if(known.has(key))code="DUPLICATE_BILL_ROW";else known.add(key);
         if(!code&&row.merchantId!==this.merchantId)code="MERCHANT_MISMATCH";
         if(!code&&row.currency!=="CNY")code="CURRENCY_MISMATCH";
-        if(!code&&row.couponCents!==0)code="UNSUPPORTED_COUPON";
         if(type==="SUCCESS"){
           const found=payments.get(row.outTradeNo);relatedId=found?.id??null;
           if(!code&&!found)code="PAYMENT_MISSING_INTERNAL";
@@ -165,12 +171,14 @@ export class TradeBillReconciliationService{
             found.payer_openid!==row.payerOpenid||Number(found.amount_cents)!==row.amountCents||
             found.provider_transaction_id!==row.providerNo))code="PAYMENT_FACT_MISMATCH";
           if(!code&&found.composition_conflict)code="PAYMENT_COMPOSITION_CONFLICT";
+          if(!code&&row.couponCents!==Number(found.discount_cents??0))code="PAYMENT_DISCOUNT_MISMATCH";
           if(!code&&(found.status!=="paid"||found.inbox_state!=="applied"))code="PAYMENT_NOT_APPLIED";
         }else{
           const found=refunds.get(row.outRefundNo!);relatedId=found?.id??null;
           if(!code&&!found)code="REFUND_MISSING_INTERNAL";
           if(!code&&found.acceptance_conflict)code="REFUND_ACCEPTANCE_CONFLICT";
           if(!code&&!found.accepted_local)code="REFUND_ACCEPTANCE_UNVERIFIED";
+          if(!code&&found.payer_refund_cents===null)code="REFUND_CASH_UNVERIFIED";
           if(!code&&(found.order_number!==row.outTradeNo||
             Number(found.refund_cents)!==row.amountCents||
             Number(found.payer_refund_cents)!==row.cashRefundCents||
@@ -206,14 +214,15 @@ export class TradeBillReconciliationService{
         // by final SUCCESS/arrival to the payer. Only signed channel responses
         // with an unambiguous create_time can support the reverse direction.
         const internal=(await client.query<{id:string;out_refund_no:string;order_number:string;
-          provider_refund_id:string;refund_cents:string;payer_refund_cents:string}>(`SELECT
+          provider_refund_id:string;refund_cents:string;payer_refund_cents:string|null}>(`SELECT
           i.id,i.out_refund_no,o.order_number,min(ob.provider_refund_id) AS provider_refund_id,
-          i.refund_cents,i.payer_refund_cents
+          i.refund_cents,a.payer_refund_cents
           FROM commission_refund_intent i JOIN commerce_order o ON o.id=i.order_id
           JOIN commission_payment_inbox p ON p.id=i.payment_inbox_id AND p.merchant_id=$1
+          JOIN commerce_refund_amount a ON a.refund_intent_id=i.id
           JOIN commission_refund_channel_observation ob ON ob.refund_intent_id=i.id
           WHERE (ob.accepted_at AT TIME ZONE 'Asia/Shanghai')::date=$2::date
-          GROUP BY i.id,o.order_number,i.out_refund_no,i.refund_cents,i.payer_refund_cents
+          GROUP BY i.id,o.order_number,i.out_refund_no,i.refund_cents,a.payer_refund_cents
           HAVING count(DISTINCT (ob.provider_refund_id,ob.accepted_at))=1`,
           [this.merchantId,date])).rows;
         const present=new Set(rows.map(row=>row.outRefundNo));
@@ -222,7 +231,7 @@ export class TradeBillReconciliationService{
           if(checked.length>=10000)invalid("待核对的渠道及内部退款事实超过单批上限");
           checked.push({rowNumber:checked.length+1,outTradeNo:fact.order_number,
             outRefundNo:fact.out_refund_no,providerNo:fact.provider_refund_id,
-            amountCents:Number(fact.refund_cents),cashRefundCents:Number(fact.payer_refund_cents),
+            amountCents:Number(fact.refund_cents),cashRefundCents:fact.payer_refund_cents===null?null:Number(fact.payer_refund_cents),
             merchantId:this.merchantId,appId:"",payerOpenid:"",currency:"CNY",couponCents:0,
             refundRequestedAt:null,status:"exception",exceptionCode:"REFUND_MISSING_PROVIDER_BILL",relatedId:fact.id});
         }
