@@ -25,8 +25,8 @@ export class ManagementAttentionService {
       const receiving=capabilities.has('commerce.return.receive');
       const inspection=capabilities.has('commerce.return.inspect');
       const support=capabilities.has('support.read');
-      const canClaimSupport=capabilities.has('support.assign');
       const canReplySupport=capabilities.has('support.reply');
+      const canClaimSupport=canReplySupport&&capabilities.has('support.assign');
       const privacy=capabilities.has('privacy.request.manage');
       const finance=capabilities.has('commerce.refund.approve');
       const counts:{support?:CountRow;newAftersales?:CountRow;returnInstructions?:CountRow;oldRouteShipments?:CountRow;

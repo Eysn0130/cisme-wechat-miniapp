@@ -200,6 +200,8 @@ describe('TRV native service and HTTP business authority',()=>{
   const raw=(await pool.query('SELECT encrypted_address,shipment_encrypted FROM activity_reward_claim WHERE id=$1',[r.id])).rows[0];expect(JSON.stringify(raw)).not.toContain('13800000001');expect(JSON.stringify(raw)).not.toContain('ISOLATED123456');
   const eligible=(await app.inject({method:'GET',url:`/v1/me/coupons/eligible?skuId=${product.variants[0].id}&quantity=1`,headers:auth(x.p)})).json();expect(eligible.items[0].id).toBe(coupons[0]!.id);
   const qr=await app.inject({method:'POST',url:'/v1/me/commerce/quotes',headers:{...auth(x.p),'idempotency-key':key()},payload:{skuId:product.variants[0].id,quantity:1,addressId:x.a.id,addressVersion:x.a.version,couponId:coupons[0]!.id}});expect(qr.statusCode,qr.body).toBe(200);expect(qr.json()).toMatchObject({subtotalCents:19800,couponDiscountCents:2000,totalCents:17800});
+  const audit=(await pool.query("SELECT after_state FROM audit_log WHERE action='commerce.quote.create' AND object_id=$1",[qr.json().id])).rows[0];
+  expect(audit?.after_state.totalCents).toBe(17800);
   const order=await app.inject({method:'POST',url:'/v1/me/orders',headers:{...auth(x.p),'idempotency-key':key()},payload:{quoteId:qr.json().id}});expect(order.statusCode,order.body).toBe(200);
   expect((await rewards.mine(x.p.memberId)).coupons[0]?.state).toBe('locked');
   await transaction(pool,c=>settlePurchaseCoupon(c,order.json().id,'consume',new Date()));expect((await rewards.mine(x.p.memberId)).coupons[0]?.state).toBe('used');

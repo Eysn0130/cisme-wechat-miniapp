@@ -78,8 +78,13 @@ Page({
     }
   },
   present(raw:any,materials:ReturnType<typeof approvedCommerceContent>,previousSku:string,previousQuantity:number){
-    const item=commercePresentation(raw,materials);
-    if(!item){this.setData({item:null,catalog:null,errorKind:"missing",errorTitle:"这件商品暂不可用",error:"请返回商城选择商品。"});return;}
+    const product=commercePresentation(raw,materials);
+    if(!product){this.setData({item:null,catalog:null,errorKind:"missing",errorTitle:"这件商品暂不可用",error:"请返回商城选择商品。"});return;}
+    const variants=product.variants.map(sku=>{
+      const displayPrice=formatCnyCents(sku.priceCents);
+      return {...sku,displayPrice,priceQualifier:displayPrice===product.displayPrice?product.qualifier:"当前售价"};
+    });
+    const item={...product,variants};
     const previous=item.variants.find(s=>s.id===previousSku&&s.active&&s.purchaseEnabled);
     const selectedSku=previous??item.variants.find(s=>s.active&&s.purchaseEnabled)??item.variants.find(s=>s.active)??null;
     const quantity=Math.max(1,Math.min(previousQuantity,99,Math.max(1,selectedSku?.availableQuantity??1)));

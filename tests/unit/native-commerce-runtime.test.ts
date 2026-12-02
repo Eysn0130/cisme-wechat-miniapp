@@ -73,6 +73,8 @@ it('shows a refund reminder only while the existing finance action is available'
   expect(page.data.canFinance).toBe(true);
   expect(page.data.attentionHasItems).toBe(true);
   expect(readFileSync('apps/miniprogram/pages/management/index.wxml','utf8')).toContain('wx:if="{{canFinance && attention.pendingRefunds');
+  page.openFinance({currentTarget:{dataset:{attention:"refund"}}});
+  expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:"/pages/management-finance/index?section=refund"}));
   page.setData({runtimeState:'error',runtimeStatus:null});page.applyRuntime();
   expect(page.data.attentionHasItems).toBe(false);
 });
@@ -83,6 +85,21 @@ it('keeps finance status out of the support-only management view',async()=>{
   expect(page.data.hasFinanceCapability).toBe(false);
   expect(page.data.canFinance).toBe(false);
   expect(readFileSync('apps/miniprogram/pages/management/index.wxml','utf8')).toContain('wx:if="{{hasFinanceCapability && !canFinance}}" class="management-inline-state"');
+});
+it('shows settlement and credit conversion history on the same Beijing date boundary',async()=>{
+  const createdAt='2026-11-29T16:10:00.000Z';
+  mocks.request.mockImplementation((options:any)=>{
+    if(options.path.startsWith('/v1/me/commission/settlement-requests'))return Promise.resolve({items:[{id:'settlement',amountCents:1200,state:'requested',createdAt}],totalCount:1,nextCursor:null});
+    if(options.path.startsWith('/v1/me/commission/credit-conversions'))return Promise.resolve({items:[{id:'credit',amountCents:1200,availableCents:100,createdAt}],totalCount:1,nextCursor:null,availableCents:100});
+    return Promise.resolve({status:'not_observed'});
+  });
+  await loadPage('commission');
+  page.lastSessionRevision=(await import('../../apps/miniprogram/services/commerce-command-store')).commerceContextRevision();
+  page.setData({coreReady:true});
+  await page.loadRequests(page.data.epoch,mocks.token);
+  await page.loadCredits(page.data.epoch,mocks.token);
+  expect(page.data.requests[0]?.createdLabel).toBe('2026-11-30 00:10');
+  expect(page.data.creditRows[0]?.createdLabel).toBe('2026-11-30 00:10');
 });
 describe.each<Name>(["management", "commission", "order-detail"])("PERF-11/12: %s", name => {
   it("renders core facts and their actual display fields while runtime never settles", async () => {
@@ -344,6 +361,16 @@ describe('native shipment and explicit receipt boundaries',()=>{
 });
 
 const formalRuntime={version:2,scope:'formal_commerce',currency:'CNY',orderFlowEnabled:true,paymentAvailable:true,paymentOnboarding:'READY',formalMoneyOperationsAvailable:true,formalRecoveryAvailable:true,isolatedMoneyOperationsAvailable:false,isolatedTransferAvailable:false,isolatedCreditCheckoutAvailable:false};
+
+it.each([
+ ['commerce.fulfillment.manage', formalRuntime],
+ ['commission.settlement.approve', {...runtime,isolatedTransferAvailable:false}],
+])('shows no finance link for %s when all of its sections are unavailable',async(capability,status)=>{
+ await loadPage('management');void page.load();
+ core.resolve({...authority,capabilities:[capability]});auxiliary.resolve(status);await flush();
+ expect(page.data).toMatchObject({coreReady:true,runtimeState:'ready',canFinance:false,hasFinanceCapability:false});
+ page.openFinance();expect(wx.navigateTo).not.toHaveBeenCalled();
+});
 describe('formal owner payment recovery with money commands suspended',()=>{
   async function ready(){
     await loadPage('order-detail');void page.load();core.resolve({...order,status:'pending_payment'});

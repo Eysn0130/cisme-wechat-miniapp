@@ -50,6 +50,20 @@ it('uses the existing checkout route for a reward without reading or creating a 
 });
 
 describe('checkout distinguishes incomplete navigation from member authentication',()=>{
+ it('recovers the back action when both navigation paths fail',async()=>{
+  const page=await checkout();page.back();page.back();expect(wxMock.navigateBack).toHaveBeenCalledOnce();
+  const first=wxMock.navigateBack.mock.calls[0][0];
+  first.fail();const fallback=wxMock.redirectTo.mock.calls[0][0];
+  expect(fallback.url).toBe('/pages/product/index?id=serum');
+  fallback.fail?.();
+  expect(page.data.navigating).toBe(false);
+  page.back();expect(wxMock.navigateBack).toHaveBeenCalledTimes(2);
+ });
+ it('discards back recovery once the checkout owner has left',async()=>{
+  const page=await checkout();page.back();page.onHide();
+  wxMock.navigateBack.mock.calls[0][0].fail();
+  expect(wxMock.redirectTo).not.toHaveBeenCalled();
+ });
  it.each(['','../bad','UPPERCASE'])('does not request private or malformed public data for invalid product %j',async(code)=>{
   const page=await checkout({product:code});app.globalData.sessionToken='';page.onShow();
   expect(page.data).toMatchObject({loading:false,missingProduct:true,authenticationRequired:false,addresses:[],quote:null});

@@ -253,7 +253,7 @@ export class CommerceOrderService {
           pointsQuote.discount+couponDiscount,total,requestedPoints,pointsQuote.policyVersion,pointsQuote.offerVersion,pointsQuote.maximum,item.shopping_points_multiplier,coupon?.id??null,couponDiscount,coupon?.version??null,sharingSource??null]);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
         VALUES($1,'commerce.quote.create','commerce_checkout_quote',$2,$3,gen_random_uuid()::text)`, [actor, inserted.rows[0]!.id,
-        { skuId: item.sku_id, quantity: normalized.quantity, totalCents: subtotal, expiresAt: expiresAt.toISOString() }]);
+        { skuId: item.sku_id, quantity: normalized.quantity, totalCents: total, expiresAt: expiresAt.toISOString() }]);
       return {...this.quoteView(inserted.rows[0]!, item),pointsMaximum:pointsQuote.maximum,pointsEnabled:pointsQuote.enabled};
     }, "SERIALIZABLE");
   }

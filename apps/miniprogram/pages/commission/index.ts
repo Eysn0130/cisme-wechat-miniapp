@@ -9,6 +9,7 @@ import { request, requireMemberAccess } from "../../services/api";
 import { centsToYuan } from "../../services/commerce";
 import { currentChromeStyle } from "../../services/layout";
 import { clientOperationKey, orderRuntimeStatus } from "../../services/orders";
+import { beijingDateTimeLabel } from "../../services/business-time";
 
 type Buckets={pendingCents:number;availableCents:number;paymentHeldCents:number;settledCents:number;
   recoveryCents:number;reservedRecoveryCents:number;netEarnedCents:number;currency:"CNY"};
@@ -143,7 +144,7 @@ Page({
       const rows=page.items.filter(row=>!seen.has(row.id)).map(row=>({...row,
         amountLabel:centsToYuan(row.amountCents),stateLabel:stateNames[row.state]??row.state,
         canConfirm:row.state==="processing"&&row.channelState==="WAIT_USER_CONFIRM",
-        createdLabel:new Date(row.createdAt).toLocaleString("zh-CN",{hour12:false})}));
+        createdLabel:beijingDateTimeLabel(row.createdAt)}));
       this.setData({requests:[...(cursor?this.data.requests:[]),...rows],totalCount:page.totalCount,
         nextCursor:page.nextCursor,requestsLoading:false,loadingMore:false});
     }catch(error){if(this.readCurrent(epoch,token,readEpoch))this.setData({requestsLoading:false,loadingMore:false,listError:problem(error,"申请记录暂时无法同步。")});}
@@ -160,7 +161,7 @@ Page({
       const seen=new Set(cursor?this.data.creditRows.map(row=>row.id):[]);
       const rows=page.items.filter(row=>!seen.has(row.id)).map(row=>({...row,
         amountLabel:centsToYuan(row.amountCents),availableLabel:centsToYuan(row.availableCents),
-        createdLabel:new Date(row.createdAt).toLocaleString("zh-CN",{hour12:false})}));
+        createdLabel:beijingDateTimeLabel(row.createdAt)}));
       this.setData({creditRows:[...(cursor?this.data.creditRows:[]),...rows],
         creditTotal:page.totalCount,creditCursor:page.nextCursor,creditAvailableCents:page.availableCents,
         creditAvailableLabel:centsToYuan(page.availableCents),creditLoading:false,creditMoreLoading:false});

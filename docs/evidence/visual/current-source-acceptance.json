@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "cfe86d28640b3cf3597cdf0b2b94d4a29832ed744aeeadeac0b064254deff4af",
+  "packageSourceSha256": "e532fde452d23c755084ee3256d751c8deb9e88a1a9c197f8434e1d3ddea1ce7",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-02 社区重进恢复。受控原生生命周期与真实客户端请求层回归覆盖迟到会话 401、公开页与会员状态切换、断网恢复时序及游客请求失败。当前包的微信开发者工具、全路由、大字号与真机矩阵待验。",
+  "note": "2026-12-02 社区及交易管理候选。受控客户端回归覆盖会话恢复、规格金额、订单详情履约状态、角色入口和导航恢复。全路由状态、大字号与实际设备矩阵待验。",
   "previousSourceRecord": {
-    "packageSourceSha256": "4aaa19cc115330bc45a698951acb2cb839d133f649a4a8935586c288d627e94f",
-    "scope": "2026-12-02 前轮微信开发者工具通过隔离 HTTP 响应验证回社区、会员请求 401、游客重读期间骨架，以及游客成功或再次收到 401 的终态。"
+    "packageSourceSha256": "cfe86d28640b3cf3597cdf0b2b94d4a29832ed744aeeadeac0b064254deff4af",
+    "scope": "2026-12-02 独立社区修正以受控请求层验证。本包另用于扩展审阅前微信开发者工具的交易、订单与分享官管理样本。"
   },
   "pendingSourceRebind": false
 }

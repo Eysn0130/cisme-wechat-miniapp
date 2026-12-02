@@ -1,7 +1,11 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
 import {beforeEach,describe,expect,it,vi}from'vitest';
+import { nativePageTemplate } from "../helpers/native-page-template";
 vi.mock('../../apps/miniprogram/services/layout',()=>({shouldReduceMotion:()=>false,currentChromeStyle:()=>''}));
 vi.mock('../../apps/miniprogram/services/member-avatar',()=>({defaultMemberAvatar:'local-avatar',clearMemberAvatarCache:vi.fn(),localMemberAvatar:async()=> 'local-avatar'}));
 let runtime:any,storage:Map<string,unknown>,wxMock:any,page:any,capabilities:string[],holdAuthority:any;
+const simulate=createRequire(import.meta.url)("miniprogram-simulate");
 beforeEach(()=>{vi.resetModules();vi.clearAllMocks();capabilities=[];holdAuthority=null;storage=new Map();runtime={globalData:{sessionToken:'synthetic-member',apiBaseUrl:'https://synthetic.invalid'}};(globalThis as any).getApp=()=>runtime;(globalThis as any).getCurrentPages=()=>[{route:'pages/profile/index'}];(globalThis as any).Page=(definition:any)=>{page={...definition,data:structuredClone(definition.data),setData(values:any,callback?:()=>void){Object.assign(this.data,values);callback?.();}};};
  wxMock={getStorageSync:(k:string)=>storage.get(k)||'',setStorageSync:(k:string,v:unknown)=>storage.set(k,v),removeStorageSync:(k:string)=>storage.delete(k),navigateTo:vi.fn(),navigateBack:vi.fn(),switchTab:vi.fn(),showToast:vi.fn(),request:vi.fn((o:any)=>{const path=new URL(o.url).pathname;const send=()=>o.success({statusCode:200,data:path==='/v1/me/authority'?{version:1,managementAvailable:capabilities.length>0,capabilities}:path==='/v1/me/commercial-membership'?{eligible:false,membershipState:'none',verifiedOrderCount:0,commission:{netEarnedCents:0}}:path==='/v1/management/attention'?{version:1,counts:{}}:{unreadCount:0}});if(path==='/v1/me/authority'&&holdAuthority===true)holdAuthority=send;else queueMicrotask(send);return{abort:vi.fn()};})};(globalThis as any).wx=wxMock;
 });
@@ -26,15 +30,57 @@ it.each(['member.manage','commission.read','commission.rate.manage'])('opens the
  expect(hasNativeManagementEntry({version:1,managementAvailable:false,capabilities:[capability] as any})).toBe(false);
 });
 
-it.each([
- ['member.manage','/pages/management-sharing/index'],
- ['commission.read','/pages/management-sharing/index']
-])('opens the unfiltered sharing queue for %s',async(capability,url)=>{
+it.each(['member.manage','commission.read','commission.rate.manage','commission.settlement.approve'])('renders a sharing entry without an empty workspace for %s',async(capability)=>{
  capabilities=[capability];
  await import('../../apps/miniprogram/pages/management/index');
  await page.load();
- page.openSharing();
+ const rendered=simulate.render(simulate.load({template:nativePageTemplate("apps/miniprogram/pages/management/index.wxml"),data:page.data}));
+ rendered.attach(document.body);
+ try{
+  expect(rendered.dom.textContent).toContain("会员与积分");
+  expect(rendered.dom.textContent).toContain("分享官管理");
+  expect(rendered.dom.textContent).not.toContain("暂无可用的管理入口");
+  page.openSharing();
+  expect(wxMock.navigateTo).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({url:"/pages/management-sharing/index"}));
+ }finally{rendered.detach();}
+});
+it('keeps the new navigation busy when an old workspace fails after returning', async()=>{
+ capabilities=['support.read','commission.read'];
+ await import('../../apps/miniprogram/pages/management/index');await page.load();
+ page.openSupport();const old=wxMock.navigateTo.mock.calls[0][0];
+ page.onHide();page.onShow();await vi.waitFor(()=>expect(page.data.coreReady).toBe(true));
+ page.openSharing();const current=wxMock.navigateTo.mock.calls[1][0];
+ old.fail();expect(page.data.navigating).toBe(true);
+ current.fail();expect(page.data.navigating).toBe(false);
+});
+it.each([
+ ['support.read','openSupport','/pages/management-support/index'],
+ ['commerce.inventory.manage','openCatalog','/pages/management-catalog/index'],
+ ['commerce.order.read','openOrders','/pages/management-orders/index'],
+ ['commerce.fulfillment.manage','openFulfillment','/pages/management-fulfillment/index'],
+ ['commerce.return.receive','openAftersale','/pages/aftersale/index?mode=management'],
+ ['member.profile.read','openMembers','/pages/management-members/index'],
+ ['commerce.product.manage','openRewards','/pages/management-rewards/index'],
+ ['commerce.money.reconcile','openPoints','/pages/management-points/index'],
+ ['community.moderate','openCommunityPosts','/pages/management-community/index'],
+ ['editorial.manage','openEditorialComments','/pages/community-review/index?source=editorial'],
+ ['privacy.request.manage','openPrivacy','/pages/management-privacy/index'],
+])('opens the %s workspace once, releases its failed navigation and never grants another role',async(grant,handler,url)=>{
+ capabilities=[grant];await import('../../apps/miniprogram/pages/management/index');await page.load();
+ page[handler]();page[handler]();
  expect(wxMock.navigateTo).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({url}));
+ wxMock.navigateTo.mock.calls[0][0].fail();
+ expect(page.data.navigating).toBe(false);
+ expect(page.data.authority.capabilities).toEqual([grant]);
+});
+it('releases the back control if both native ways out fail',async()=>{
+ capabilities=['support.read'];await import('../../apps/miniprogram/pages/management/index');await page.load();
+ page.back();page.back();expect(wxMock.navigateBack).toHaveBeenCalledOnce();
+ wxMock.navigateBack.mock.calls[0][0].fail();
+ const fallback=wxMock.switchTab.mock.calls[0][0];
+ expect(fallback.url).toBe('/pages/profile/index');
+ fallback.fail();
+ expect(page.data.navigating).toBe(false);
 });
 
 it.each([{grants:['commerce.order.read'],url:'/pages/management-orders/index'},{grants:['commerce.fulfillment.manage'],url:'/pages/management-fulfillment/index'}])('keeps the unified order entrance within its actual $grants permission',async({grants,url})=>{capabilities=grants;await import('../../apps/miniprogram/pages/management/index');await page.load();page.openOrders();expect(wxMock.navigateTo).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({url}));expect(page.data.authority.capabilities).toEqual(grants);});
