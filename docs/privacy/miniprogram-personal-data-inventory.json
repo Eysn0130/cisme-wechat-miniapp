@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "inventoryDate": "2026-11-27",
+  "inventoryDate": "2026-12-02",
   "wechatApis": [
     "wx.base64ToArrayBuffer",
     "wx.canIUse",
@@ -25,6 +25,7 @@
     "wx.getFileSystemManager",
     "wx.getImageInfo",
     "wx.getMenuButtonBoundingClientRect",
+    "wx.getNetworkType",
     "wx.getPerformance",
     "wx.getRandomValues",
     "wx.getStorageSync",
@@ -85,10 +86,18 @@
     {
       "surface": "wx.onNetworkStatusChange",
       "informationType": "设备是否联网",
-      "purpose": "恢复连接后自动重新读取积分攻略与余额",
-      "activation": "仅积分页面显示期间监听，隐藏时移除同一监听",
+      "purpose": "恢复连接后自动重读公开精选或当前有权查看的积分",
+      "activation": "积分页面显示期间和社区精选读取期间监听，切换、隐藏或结束时移除对应监听",
       "serverStorage": "联网结果仅用于页面内的请求调度，不记录或上传",
-      "currentGate": "使用现有身份和环境校验；游客只读取公开积分攻略"
+      "currentGate": "使用现有身份和环境校验；游客只读取公开内容"
+    },
+    {
+      "surface": "wx.getNetworkType",
+      "informationType": "当前是否离线，仅判断 networkType 是否为 none 或 unknown",
+      "purpose": "建立社区精选请求开始时的联网状态，用于识别恢复顺序",
+      "activation": "可见社区的精选请求开始时读取一次",
+      "serverStorage": "联网结果仅用于本次读取的重试判定，不记录或上传",
+      "currentGate": "较新的联网通知优先，请求与当前页面、身份和环境绑定"
     },
     {
       "surface": "wx.openBusinessView",

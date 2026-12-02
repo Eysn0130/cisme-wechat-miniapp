@@ -4,6 +4,7 @@ import { retainReadPresentation } from "../../services/read-presentation";
 import { cancelPageReads } from "../../services/page-requests";
 import { commerceContextRevision } from "../../services/commerce-command-store";
 import { request, wasSessionRejected, resumeAuthentication, beginLegalRenewal, requireMemberAccess } from "../../services/api";
+import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
 import { currentChromeStyle, shouldReduceMotion } from "../../services/layout";
 import { claimIdentityBadgeIntro } from "../../services/display-identity";
 import { editorialIdentifier, followEditorialArticle } from "../../services/editorial";
@@ -30,10 +31,11 @@ Page({
     const token=getApp<IAppOption>().globalData.sessionToken;
     if(token!==this.lastSessionToken||this.readRevision!==commerceContextRevision())this.clearProfile();
     if(this.data.mine&&!requireMemberAccess("/pages/community-author/index?mine=1")){this.setData({loading:false});return;}
+    watchSessionRejection(this,session=>this.recoverExpiredRead(this.data.epoch,session));
     this.setData({loadingMore:false,busy:false,navigating:false});
     void this.load();
   },
-  onHide(){this.readVisible=false;this.data.epoch+=1;this.bioAttempt+=1;cancelPageReads(this);this.setData({bioBusy:false,badgeIntro:false});},
+  onHide(){this.readVisible=false;stopWatchingSessionRejection(this);this.data.epoch+=1;this.bioAttempt+=1;cancelPageReads(this);this.setData({bioBusy:false,badgeIntro:false});},
   onUnload(){this.onHide();stories.delete(this);},
   onResize(){this.setData({chromeStyle:currentChromeStyle()});},
   onAuthorAvatarLoad(event: WechatMiniprogram.BaseEvent) {
@@ -49,6 +51,8 @@ Page({
   recoverExpiredRead(epoch:number,token:string){
     if(!this.readVisible||epoch!==this.data.epoch)return false;
     if(getApp<IAppOption>().globalData.sessionToken || !token || !wasSessionRejected(token))return false;
+    stopWatchingSessionRejection(this);
+    cancelPageReads(this);
     this.clearProfile();this.lastSessionToken="";this.readRevision=commerceContextRevision();
     this.setData({loading:!this.data.mine,navigating:false,moreError:"",error:this.data.mine?"请登录后查看我的社区。":""});
     if(!this.data.mine)void this.load();

@@ -9,6 +9,7 @@ import { defaultMemberAvatar, localMemberAvatar, prepareFeedAuthors } from "../.
 import { editorialPublisherAvatar } from "../../services/editorial-publisher";
 import { clearAuthenticationRedirectSuppression, request, wasSessionRejected, resumeAuthentication, beginLegalRenewal } from "../../services/api";
 import { cancelPageReads } from "../../services/page-requests";
+import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
 import { editorialPreviewAllowed, editorialStory, isBundledEditorialId, editorialIdentifier, editorialDisplayMedia, editorialAiLabel, type EditorialVideo, type PublishedEditorialMedia, publishedEditorialArticle, reactToEditorialArticle, followEditorialArticle } from "../../services/editorial";
 import { readEditorialComments, createEditorialComment, setEditorialCommentLike, deleteEditorialComment, reportEditorialComment, setEditorialBlock, setEditorialCommentsPolicy, readEditorialBlocks, type EditorialReportCategory } from "../../services/editorial-comments";
 import { currentChromeStyle, motionDuration } from "../../services/layout";
@@ -107,9 +108,14 @@ Page({
     if(query.share_id&&(editorialIdentifier(id)||!isBundledEditorialId(id)||editorialPreviewAllowed()))void registerIncomingShare(query.share_id,"post",id);if(query.officer_share)void incomingOfficerShare(query.officer_share).catch(()=>{});
     if (!timelineReading) wx.hideShareMenu();
   },
-  onShow() { this.readVisible=true;this.setData({ pageAlive: true, leaving: false,rewardOwner:currentCreditOwner() }); void this.load(true); },
-  onHide() { this.dismissCommentToast();this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;this.cancelGallerySizing?.();this.invalidatePreview();this.pauseVideo();if(this.pendingReadingRestore)this.readingRead=null;this.pendingReadingRestore=null;this.readVisible=false;cancelPageReads(this);if(this.data.loading)this.clearArticlePresentation();if(this.data.editorialSource)this.clearPrivateComments();this.data.loadAttempt += 1; this.setData({ shareOverlay:'',rewardOwner:'',composerFocused:false,composerEventId:++this.composerSequence,keyboardHeight:0,commentsBusy:false,commentsLoading:false,blocksOpen:false,blocks:[],blocksLoading:false,blocksBusy:false }); },
-  onUnload() { this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;this.cancelGallerySizing?.();this.invalidatePreview();this.gallerySizingCache=null;this.pauseVideo(true);this.galleryRead=null;this.readingRead=null;this.pendingReadingRestore=null;this.readVisible=false;cancelPageReads(this);this.data.pageAlive = false;this.dismissCommentToast();this.data.loadAttempt += 1; },
+  onShow() {
+    this.readVisible=true;
+    watchSessionRejection(this,token=>this.recoverExpiredEditorialRead(this.data.loadAttempt,token));
+    this.setData({ pageAlive: true, leaving: false,rewardOwner:currentCreditOwner() });
+    void this.load(true);
+  },
+  onHide() { stopWatchingSessionRejection(this);this.dismissCommentToast();this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;this.cancelGallerySizing?.();this.invalidatePreview();this.pauseVideo();if(this.pendingReadingRestore)this.readingRead=null;this.pendingReadingRestore=null;this.readVisible=false;cancelPageReads(this);if(this.data.loading)this.clearArticlePresentation();if(this.data.editorialSource)this.clearPrivateComments();this.data.loadAttempt += 1; this.setData({ shareOverlay:'',rewardOwner:'',composerFocused:false,composerEventId:++this.composerSequence,keyboardHeight:0,commentsBusy:false,commentsLoading:false,blocksOpen:false,blocks:[],blocksLoading:false,blocksBusy:false }); },
+  onUnload() { stopWatchingSessionRejection(this);this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;this.cancelGallerySizing?.();this.invalidatePreview();this.gallerySizingCache=null;this.pauseVideo(true);this.galleryRead=null;this.readingRead=null;this.pendingReadingRestore=null;this.readVisible=false;cancelPageReads(this);this.data.pageAlive = false;this.dismissCommentToast();this.data.loadAttempt += 1; },
   onPageScroll(event:WechatMiniprogram.Page.IPageScrollOption) {
     const top=event.scrollTop;
     if(!this.readVisible||!this.data.pageAlive||!Number.isFinite(top)||top<0)return;
@@ -158,6 +164,8 @@ Page({
   recoverExpiredEditorialRead(attempt:number,token:string){
     if(!this.readVisible||!this.data.pageAlive||this.data.leaving||attempt!==this.data.loadAttempt)return false;
     if(getApp<IAppOption>().globalData.sessionToken || !token || !wasSessionRejected(token))return false;
+    stopWatchingSessionRejection(this);
+    cancelPageReads(this);
     this.clearPrivateComments();
     this.videoPosition=0;
     this.setData({authorId:"",viewerHasSession:false,rewardOwner:"",socialError:""});

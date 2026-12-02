@@ -9,6 +9,7 @@ import { sendJsonRequest, type TransportHandle } from "./http";
 import { guestCommunityRouteAllowed } from "./route-access";
 import { clearSupportDraftHandoffs } from "./support-draft-handoff";
 import { releaseShareVisitSession } from "./share-visit-store";
+import { clearSessionRejection, recordSessionRejection, rejectedSessionFor, requestEnvironment } from "./session-rejection";
 const app = { get globalData() { return getApp<IAppOption>().globalData; } };
 const authReturnKey = "cisme.authReturnUrl";
 const tabRoutes = new Set(["/pages/home/index", "/pages/shop/index", "/pages/community/index", "/pages/profile/index"]);
@@ -19,7 +20,6 @@ let suppressedAuthRedirectPath = "";
 type AuthenticationIntent = "login" | "renew";
 let authenticationSequence = 0;
 let authenticationFlow: { id: string; returnUrl: string; intent: AuthenticationIntent; environment: string; token: string; claimed: boolean } | null = null;
-let rejectedSession: { token: string; environment: string; mayRedirect: boolean } | null = null;
 
 function safeAuthenticationReturn(url: string, fallback = "/pages/home/index"): string {
   return url.startsWith("/pages/") && !url.startsWith("/pages/account/") ? url : fallback;
@@ -43,7 +43,7 @@ export function setSessionToken(token: string, allowAnonymousShareRecovery = fal
   if (app.globalData.sessionToken && app.globalData.sessionToken !== token) {
     releaseShareVisitSession(allowAnonymousShareRecovery);
   }
-  rejectedSession = null;
+  clearSessionRejection();
   for (const release of privateDownloads) release();
   invalidateCommerceRecoveryContext();
   clearSupportDraftHandoffs();
@@ -118,11 +118,6 @@ export async function acceptCurrentLegalDocuments(consents:CurrentLegalDocument[
   const result=await request<{accepted:boolean;documents:CurrentLegalDocument[]}>({path:"/v1/me/legal-acceptances",method:"POST",authMode:"optional",cacheTags:["member"],data:{consents}});
   if(result?.accepted!==true||!Array.isArray(result.documents)||result.documents.length!==consents.length||
     !consents.every(item=>result.documents.some(value=>value.documentType===item.documentType&&value.version===item.version)))throw new Error("CURRENT_LEGAL_ACCEPTANCE_RESPONSE_INVALID");
-}
-
-function requestEnvironment(): string {
-  const data = app.globalData;
-  return JSON.stringify([data.apiBaseUrl, data.cloudFunction?.env ?? null, data.cloudFunction?.name ?? null]);
 }
 
 const snapshotOwners = new WeakMap<object, string>();
@@ -274,13 +269,12 @@ const deadlineProblem = (method: string) => ({ code: "NETWORK_TIMEOUT", title: m
 
 /** Identifies the exact rejected credential even when a sibling read only sees cancellation. */
 export function wasSessionRejected(token: string): boolean {
-  return Boolean(token && !app.globalData.sessionToken && rejectedSession?.token === token
-    && rejectedSession.environment === requestEnvironment());
+  return Boolean(token && rejectedSessionFor(token));
 }
 
 function redirectRejectedSession(session:string,environment:string,origin:string,authMode:string):void {
-  if(authMode==="required"&&session&&!app.globalData.sessionToken&&rejectedSession?.mayRedirect&&rejectedSession.token===session
-    &&rejectedSession.environment===environment&&requestEnvironment()===environment&&currentRouteUrl()===origin)beginAuthentication(origin);
+  if(authMode==="required"&&session&&rejectedSessionFor(session)?.mayRedirect
+    &&requestEnvironment()===environment&&currentRouteUrl()===origin)beginAuthentication(origin);
 }
 
 function performRequest<T>(options: RequestOptions): { promise: Promise<T>; abort(): void } {
@@ -342,7 +336,7 @@ function performRequest<T>(options: RequestOptions): { promise: Promise<T>; abor
           const ownMemberMissing=response.statusCode===404&&path==="/v1/me"&&problem?.code === "MEMBER_NOT_FOUND";
           if ((response.statusCode === 401 || ownMemberMissing) && token && app.globalData.sessionToken === token) {
             setSessionToken("", problem?.code === "AUTH_EXPIRED");
-            rejectedSession={token,environment,mayRedirect:!accountUnavailable};
+            recordSessionRejection({token,environment,revision,mayRedirect:!accountUnavailable});
             if (!accountUnavailable && authMode === "required" && currentRouteUrl() === origin) beginAuthentication(origin);
           }else if(response.statusCode===401&&token&&app.globalData.privacyRightsToken===token){
             setPrivacyRightsToken("");

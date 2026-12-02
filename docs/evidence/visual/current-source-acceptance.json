@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "4aaa19cc115330bc45a698951acb2cb839d133f649a4a8935586c288d627e94f",
+  "packageSourceSha256": "cfe86d28640b3cf3597cdf0b2b94d4a29832ed744aeeadeac0b064254deff4af",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-02 社区重进恢复。在微信开发者工具使用隔离的本机 HTTP 响应验证旧会员会话 401 后显示骨架并自动读取游客精选，覆盖游客成功与再次 401 的终态。全路由、大字号与真机矩阵待验。",
+  "note": "2026-12-02 社区重进恢复。受控原生生命周期与真实客户端请求层回归覆盖迟到会话 401、公开页与会员状态切换、断网恢复时序及游客请求失败。当前包的微信开发者工具、全路由、大字号与真机矩阵待验。",
   "previousSourceRecord": {
-    "packageSourceSha256": "b6c5f092b9c40b73490ea242c995f35a691f5a2d0821a65bb3e7395fadb5af58",
-    "scope": "2026-12-01 历史推广订单与独立财务审核候选源码。"
+    "packageSourceSha256": "4aaa19cc115330bc45a698951acb2cb839d133f649a4a8935586c288d627e94f",
+    "scope": "2026-12-02 前轮微信开发者工具通过隔离 HTTP 响应验证回社区、会员请求 401、游客重读期间骨架，以及游客成功或再次收到 401 的终态。"
   },
   "pendingSourceRebind": false
 }

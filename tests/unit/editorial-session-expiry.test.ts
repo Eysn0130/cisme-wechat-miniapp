@@ -2,10 +2,10 @@ import {beforeEach,describe,expect,it,vi} from "vitest";
 
 // Keep the real API/coordinator/HTTP/page-read layers: synthetic native HTTP
 // callbacks below must actually revoke the captured token on a 401.
-vi.mock("../../apps/miniprogram/services/layout",()=>({shouldReduceMotion:()=>false,currentChromeStyle:()=>"",motionDuration:()=>0}));
-vi.mock("../../apps/miniprogram/services/member-avatar",()=>({defaultMemberAvatar:"local-default",clearMemberAvatarCache:vi.fn(),localMemberAvatar:async()=>"local-default",prepareFeedAuthors:async(items:unknown)=>items,prepareFeedPage:async()=>[]}));
+vi.mock("../../apps/miniprogram/services/layout",()=>({readChromeMetrics:()=>({}),chromeStyle:()=>"",shouldReduceMotion:()=>false,currentChromeStyle:()=>"",motionDuration:()=>0}));
+vi.mock("../../apps/miniprogram/services/member-avatar",()=>({clearPreviousAvatarFiles:vi.fn(),defaultMemberAvatar:"local-default",clearMemberAvatarCache:vi.fn(),localMemberAvatar:async()=>"local-default",prepareFeedAuthors:async(items:unknown)=>items,prepareFeedPage:async()=>[]}));
 const share=vi.hoisted(()=>({prepare:vi.fn()}));
-vi.mock("../../apps/miniprogram/services/share",()=>({prepareShareDetails:share.prepare,prepareShareLink:vi.fn(),registerIncomingShare:vi.fn()}));
+vi.mock("../../apps/miniprogram/services/share",()=>({attributePendingShare:vi.fn(async()=>{}),prepareShareDetails:share.prepare,prepareShareLink:vi.fn(),registerIncomingShare:vi.fn()}));
 const articleId="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",authorId="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const card={id:articleId,title:"公开精选",excerpt:"公开摘要",authorId,author:"公开作者",avatar:"",coverUrl:null,publishedAt:"2026-10-26T00:00:00Z",likeCount:0,saveCount:0};
 const article={...card,version:1,body:"公开正文",media:[],liked:false,saved:false,following:false,isMine:false,interactionsEnabled:true,sourceUrl:null,provenanceLabel:"AI辅助配图"};
@@ -24,7 +24,7 @@ function payload(path:string):unknown {
  if(path==="/v1/me/tasks")return [];
  return {items:[],nextCursor:null};
 }
-function pathOf(options:any){return options.url.replace("https://synthetic.invalid","");}
+function pathOf(options:any){const url=new URL(options.url);return url.pathname+url.search;}
 function deliver(options:any){
  const path=pathOf(options);
  const expired=options.header.Authorization && expirePath && path.startsWith(expirePath);
@@ -75,6 +75,89 @@ describe("editorial reads after a real transport session revocation",()=>{
   const api=await import("../../apps/miniprogram/services/api");expirePath="/v1/shares";expireCode="AUTH_REVOKED";
   await api.request({path:"/v1/shares",method:"POST",data:{}}).catch(()=>{});await reading;
   await expectGuestFeatured();
+ });
+ it("reprojects cold-start Featured when the app rejects the retained session after first paint",async()=>{
+  const wx=(globalThis as any).wx;
+  wx.getDeviceInfo=()=>({platform:"devtools"});
+  wx.getAccountInfoSync=()=>({miniProgram:{envVersion:"develop"}});
+  const {miniProgramApiOrigins}=await import("../../apps/miniprogram/release-config");
+  const storageKey="cisme.sessionToken.origin."+miniProgramApiOrigins.devtools;
+  storage.set(storageKey,"synthetic-cold-member");
+  vi.stubGlobal("App",(definition:any)=>{runtime=definition;});
+  try{
+   await mount("community");
+   await import("../../apps/miniprogram/app");
+   runtime.onLaunch({query:{}});
+   expect(runtime.globalData.sessionToken).toBe("synthetic-cold-member");
+   holdPath="/v1/me";runtime.onShow({});
+   await vi.waitFor(()=>expect(held).toHaveLength(1));holdPath=null;
+   page.onShow();
+   await vi.waitFor(()=>expect(page.data).toMatchObject({mode:"featured",signedIn:true,feedReady:true,loading:false,displayFeedCount:1}));
+   expirePath="/v1/me";releaseHeld();
+   await expectGuestFeatured();
+   expect(storage.get(storageKey)).toBe("");
+   expect(requests.filter(r=>pathOf(r).startsWith("/v1/community/featured?")).map(r=>r.header.Authorization)).toEqual(["Bearer synthetic-cold-member",""]);
+   expect(wx.navigateTo).not.toHaveBeenCalled();
+  }finally{vi.unstubAllGlobals();}
+ });
+ it.each(["community","post","community-author"] as const)("recovers a settled %s view when independent member reads reject its session",async(route)=>{
+  await mount(route);
+  const api=await import("../../apps/miniprogram/services/api");
+  const privateReads=["/v1/me","/v1/member-check"].map(path=>{
+   holdPath=path;
+   return api.request({path,authMode:"optional"}).catch(()=>{});
+  });
+  expect(held).toHaveLength(2);holdPath=null;
+  if(route==="community")page.setData({mode:"following"});
+  page.onShow();
+  if(route==="community")await vi.waitFor(()=>expect(page.data).toMatchObject({signedIn:true,mode:"following",feedReady:true,loading:false,displayFeedCount:1}));
+  if(route==="post")await vi.waitFor(()=>{
+   expect(page.data).toMatchObject({item:{id:articleId},commentAuthenticated:true,commentsLoading:false});
+   expect(page.data.threads[0].body).toBe("只对登录会员展示的评论");
+  });
+  if(route==="community-author"){
+   await vi.waitFor(()=>expect(page.data).toMatchObject({author:{id:authorId},loading:false}));
+   page.setData({author:{...page.data.author,following:true},bioOpen:true,bioDraft:"旧身份的简介"});
+  }
+  for(const options of held.splice(0))options.success({statusCode:401,data:{code:"AUTH_EXPIRED"}});
+  await Promise.all(privateReads);
+  expect(runtime.globalData.sessionToken).toBe("");
+  if(route==="community"){
+   await expectGuestFeatured();
+   expect(patches).toContainEqual(expect.objectContaining({signedIn:false,loading:true,displayFeedCount:0,feedColumns:[[],[]]}));
+  }
+  if(route==="post")await vi.waitFor(()=>expect(page.data).toMatchObject({loading:false,item:{id:articleId,body:"公开正文"},commentAuthenticated:false,threads:[],canModerate:false}));
+  if(route==="community-author")await vi.waitFor(()=>expect(page.data).toMatchObject({loading:false,author:{id:authorId,following:false,isMine:false},bioOpen:false,bioDraft:""}));
+  const firstPage=route==="community"?"/v1/community/featured?":route==="post"?`/v1/editorial/articles/${articleId}`:`/v1/community/authors/${authorId}`;
+  expect(requests.filter(r=>pathOf(r).startsWith(firstPage)&&!r.header.Authorization)).toHaveLength(1);
+  expect(requests.filter(r=>!r.header.Authorization&&/\/comments\?|^\/v1\/me\//.test(pathOf(r)))).toHaveLength(0);
+  expect((globalThis as any).wx.navigateTo).not.toHaveBeenCalled();
+ });
+ it.each(["hidden","unloaded","replacement","same-token-new-context"])("ignores an independent old 401 while the community view is %s",async(state)=>{
+  await mount("community");
+  const api=await import("../../apps/miniprogram/services/api");
+  holdPath="/v1/me";const bootstrap=api.request({path:holdPath,authMode:"optional"}).catch(()=>{});holdPath=null;
+  page.setData({mode:"following"});page.onShow();
+  await vi.waitFor(()=>expect(page.data).toMatchObject({mode:"following",loading:false,displayFeedCount:1}));
+  if(state==="hidden")page.onHide();
+  else if(state==="unloaded")page.onUnload();
+  else {
+   const original=runtime.globalData.sessionToken;
+   api.setSessionToken("next-session");
+   if(state==="same-token-new-context")api.setSessionToken(original);
+   page.onShow();
+   await vi.waitFor(()=>expect(page.data).toMatchObject({mode:"following",loading:false,displayFeedCount:1}));
+  }
+  const token=runtime.globalData.sessionToken, before=patches.length;
+  expirePath="/v1/me";releaseHeld();await bootstrap;
+  expect(patches.slice(before)).toEqual([]);
+  expect(requests.filter(r=>pathOf(r).startsWith("/v1/community/featured?")&&!r.header.Authorization)).toHaveLength(0);
+  if(state==="hidden"){
+   expect(runtime.globalData.sessionToken).toBe("");
+   holdPath="/v1/capabilities";page.onShow();
+   await vi.waitFor(()=>expect(page.data).toMatchObject({mode:"featured",signedIn:false,loading:false,displayFeedCount:1}));
+   releaseHeld();
+  }else if(state!=="unloaded")expect(runtime.globalData.sessionToken).toBe(token);
  });
  it.each(["account","environment","hidden"])("does not let a late share result clear a different %s view",async change=>{
   await mount("community");page.setData({mode:"following"});await page.loadFollowing();let finish!:(value:null)=>void;
@@ -195,6 +278,41 @@ describe("editorial reads after a real transport session revocation",()=>{
   if(stage==="reconnect")await vi.waitFor(()=>expect(page.data).toMatchObject({loading:false,error:"",displayFeedCount:1}));
   expect(reads()).toBe(stage==="reconnect"?3:2);
   expect(wx.offNetworkStatusChange).toHaveBeenCalledWith(notify);
+ });
+ it("handles reconnection before the last transport failure and keeps a valid member session",async()=>{
+  await mount("community");
+  const wx=(globalThis as any).wx;
+  wx.onNetworkStatusChange=vi.fn();wx.offNetworkStatusChange=vi.fn();wx.getNetworkType=vi.fn();
+  holdPath="/v1/community/featured?";
+  const reading=page.load();
+  expect(held).toHaveLength(1);
+  const fail=()=>held.shift().fail({errMsg:"request:fail network unavailable"});
+  fail();await vi.waitFor(()=>expect(held).toHaveLength(1));
+  const notify=wx.onNetworkStatusChange.mock.calls[0]?.[0];
+  notify?.({isConnected:false});notify?.({isConnected:true});notify?.({isConnected:true});
+  wx.getNetworkType.mock.calls[0]?.[0].success({networkType:"none"});
+  expect(held).toHaveLength(1);
+  holdPath=null;fail();await reading;
+  await vi.waitFor(()=>expect(page.data).toMatchObject({loading:false,feedReady:true,displayFeedCount:1,error:""}));
+  const token=runtime.globalData.sessionToken;
+  expect(token).toBe("synthetic-expired-session");
+  expect(requests.filter(r=>pathOf(r).startsWith("/v1/community/featured?")).map(r=>r.header.Authorization)).toEqual(Array(3).fill(`Bearer ${token}`));
+  expect(patches.some(p=>p.error==="精选内容暂时无法加载，请重试。")).toBe(false);
+  expect(wx.offNetworkStatusChange).toHaveBeenCalledWith(notify);
+ });
+ it("leaves a retry button when the automatic reconnect read also fails",async()=>{
+  await mount("community");
+  const wx=(globalThis as any).wx;
+  wx.onNetworkStatusChange=vi.fn();wx.offNetworkStatusChange=vi.fn();
+  holdPath="/v1/community/featured?";void page.load();
+  const fail=()=>held.shift().fail({errMsg:"request:fail DNS resolve host"});
+  fail();await vi.waitFor(()=>expect(page.data).toMatchObject({loading:false,error:"精选内容暂时无法加载，请重试。"}));
+  const notify=wx.onNetworkStatusChange.mock.calls[0][0];
+  notify({isConnected:false});notify({isConnected:true});
+  expect(held).toHaveLength(1);fail();await vi.waitFor(()=>expect(page.data).toMatchObject({loading:false,error:"精选内容暂时无法加载，请重试。"}));
+  notify({isConnected:true});
+  expect(held).toHaveLength(0);
+  expect(wx.onNetworkStatusChange).toHaveBeenCalledOnce();
  });
  it("never retries a private own-profile request as a guest",async()=>{
   await mount("community-author");page.setData({mine:true});
