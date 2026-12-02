@@ -5,6 +5,8 @@ import { editorialPublisherAvatar } from "./editorial-publisher";
 
 export async function readFollowingFeed(page: object, cursor?: string | null) {
   const result = await pageRead<{ items: any[]; nextCursor: string | null }>(page, {
+    // The page guards explicit access. A foreground refresh can recover to Featured on expiry.
+    authMode: "optional",
     path: `/v1/me/community/following?limit=30${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`
   });
   if (!Array.isArray(result?.items) || !(result.nextCursor === null || typeof result.nextCursor === "string") ||

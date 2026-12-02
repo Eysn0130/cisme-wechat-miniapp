@@ -68,13 +68,6 @@ export function editorialAiLabel(article:Pick<PublishedEditorialArticle,"media"|
   if(usage!==undefined)return usage==="generated"?"AI生成":"";
   return ["AI辅助配图","AI辅助视频"].includes(article.provenanceLabel)?"AI生成":"";
 }
-/** A current read may recover to a guest retry only after its own expired
- * session was cleared. A different signed-in actor is never that transition. */
-export function expiredEditorialRead(error:unknown,token:string):boolean {
-  const problem=error as {status?:number;code?:string}|null;
-  return Boolean(token)&&getApp<IAppOption>().globalData.sessionToken===""&&
-    (problem?.status===401||problem?.code==="REQUEST_SESSION_CHANGED");
-}
 export const editorialIdentifier = (id:string):boolean => typeof id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
 function identifier(id:string):string { if(!editorialIdentifier(id))throw new Error("EDITORIAL_ID_INVALID");return encodeURIComponent(id); }
 /** Only the licensed public-media route may become a media URL. Object keys

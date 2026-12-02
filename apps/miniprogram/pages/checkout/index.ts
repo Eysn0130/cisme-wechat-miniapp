@@ -351,7 +351,9 @@ Page({
       this.stopCountdown();
       this.setData({ quote: null, quoteView:null, quoteClock: null, quoteExpired: false,recoveryQuoteId:"" });
       const qualification=bindQualificationOrder(this.qualificationKey,order.productCode??quote?.item?.productCode??'',order.id);
-      wx.redirectTo({ url: `/pages/order-detail/index?id=${encodeURIComponent(order.id)}${qualification}`, fail: () => { this.setData({ busy: false, error: "订单已创建，但详情页暂时无法打开；可从“我的订单”查看。" }); } });
+      wx.redirectTo({ url: `/pages/order-detail/index?id=${encodeURIComponent(order.id)}${qualification}`, fail: () => {
+        if(current())this.setData({ busy: false, error: "订单已创建，但详情页暂时无法打开；可从“我的订单”查看。" });
+      } });
     } catch (error) {
       if (this.authenticationFailure(error, epoch, ownerToken)) return;
       if (!requestStillOwned(this.ownership(), epoch, ownerToken)) return;
@@ -368,7 +370,19 @@ Page({
     if(this.data.rewardMode){if(this.data.rewardBusy)return;wx.navigateBack({fail:()=>this.data.rewardFromCare?wx.switchTab({url:'/pages/home/index'}):wx.redirectTo({url:'/pages/rewards/index'})});return;}
     if(this.data.couponSheetOpen){this.closeCoupons();return;}
     if (this.data.busy || this.data.navigating) return;
+    const epoch=this.requestEpoch,token=currentSessionToken();
+    const current=()=>requestStillOwned(this.ownership(),epoch,token);
     this.setData({ navigating: true });
-    wx.navigateBack({ fail: () => wx.redirectTo({ url: `/pages/product/index?id=${encodeURIComponent(this.data.productCode)}` }) });
+    const fail=()=>{
+      if(!current())return;
+      this.setData({navigating:false});
+      wx.showToast({title:"暂时无法返回，请重试",icon:"none"});
+    };
+    wx.navigateBack({fail:()=>{
+      if(!current())return;
+      const code=this.data.productCode;
+      if(validProductCode(code))wx.redirectTo({url:`/pages/product/index?id=${encodeURIComponent(code)}`,fail});
+      else wx.switchTab({url:"/pages/shop/index",fail});
+    }});
   }
 });

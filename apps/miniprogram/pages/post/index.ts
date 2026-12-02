@@ -7,9 +7,10 @@ import {publishedFormalStory,formalStoryMedia,readFormalComments,createFormalCom
 import { readPresentationKey } from "../../services/read-presentation";
 import { defaultMemberAvatar, localMemberAvatar, prepareFeedAuthors } from "../../services/member-avatar";
 import { editorialPublisherAvatar } from "../../services/editorial-publisher";
-import { clearAuthenticationRedirectSuppression, request, resumeAuthentication, beginLegalRenewal } from "../../services/api";
+import { clearAuthenticationRedirectSuppression, request, wasSessionRejected, resumeAuthentication, beginLegalRenewal } from "../../services/api";
 import { cancelPageReads } from "../../services/page-requests";
-import { editorialPreviewAllowed, editorialStory, isBundledEditorialId, editorialIdentifier, editorialDisplayMedia, editorialAiLabel, type EditorialVideo, type PublishedEditorialMedia, publishedEditorialArticle, reactToEditorialArticle, followEditorialArticle, expiredEditorialRead } from "../../services/editorial";
+import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
+import { editorialPreviewAllowed, editorialStory, isBundledEditorialId, editorialIdentifier, editorialDisplayMedia, editorialAiLabel, type EditorialVideo, type PublishedEditorialMedia, publishedEditorialArticle, reactToEditorialArticle, followEditorialArticle } from "../../services/editorial";
 import { readEditorialComments, createEditorialComment, setEditorialCommentLike, deleteEditorialComment, reportEditorialComment, setEditorialBlock, setEditorialCommentsPolicy, readEditorialBlocks, type EditorialReportCategory } from "../../services/editorial-comments";
 import { currentChromeStyle, motionDuration } from "../../services/layout";
 import { prepareShareDetails, registerIncomingShare } from "../../services/share";
@@ -107,9 +108,14 @@ Page({
     if(query.share_id&&(editorialIdentifier(id)||!isBundledEditorialId(id)||editorialPreviewAllowed()))void registerIncomingShare(query.share_id,"post",id);if(query.officer_share)void incomingOfficerShare(query.officer_share).catch(()=>{});
     if (!timelineReading) wx.hideShareMenu();
   },
-  onShow() { this.readVisible=true;this.setData({ pageAlive: true, leaving: false,rewardOwner:currentCreditOwner() }); void this.load(true); },
-  onHide() { this.dismissCommentToast();this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;this.cancelGallerySizing?.();this.invalidatePreview();this.pauseVideo();if(this.pendingReadingRestore)this.readingRead=null;this.pendingReadingRestore=null;this.readVisible=false;cancelPageReads(this);if(this.data.loading)this.clearArticlePresentation();if(this.data.editorialSource)this.clearPrivateComments();this.data.loadAttempt += 1; this.setData({ shareOverlay:'',rewardOwner:'',composerFocused:false,composerEventId:++this.composerSequence,keyboardHeight:0,commentsBusy:false,commentsLoading:false,blocksOpen:false,blocks:[],blocksLoading:false,blocksBusy:false }); },
-  onUnload() { this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;this.cancelGallerySizing?.();this.invalidatePreview();this.gallerySizingCache=null;this.pauseVideo(true);this.galleryRead=null;this.readingRead=null;this.pendingReadingRestore=null;this.readVisible=false;cancelPageReads(this);this.data.pageAlive = false;this.dismissCommentToast();this.data.loadAttempt += 1; },
+  onShow() {
+    this.readVisible=true;
+    watchSessionRejection(this,token=>this.recoverExpiredEditorialRead(this.data.loadAttempt,token));
+    this.setData({ pageAlive: true, leaving: false,rewardOwner:currentCreditOwner() });
+    void this.load(true);
+  },
+  onHide() { stopWatchingSessionRejection(this);this.dismissCommentToast();this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;this.cancelGallerySizing?.();this.invalidatePreview();this.pauseVideo();if(this.pendingReadingRestore)this.readingRead=null;this.pendingReadingRestore=null;this.readVisible=false;cancelPageReads(this);if(this.data.loading)this.clearArticlePresentation();if(this.data.editorialSource)this.clearPrivateComments();this.data.loadAttempt += 1; this.setData({ shareOverlay:'',rewardOwner:'',composerFocused:false,composerEventId:++this.composerSequence,keyboardHeight:0,commentsBusy:false,commentsLoading:false,blocksOpen:false,blocks:[],blocksLoading:false,blocksBusy:false }); },
+  onUnload() { stopWatchingSessionRejection(this);this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;this.cancelGallerySizing?.();this.invalidatePreview();this.gallerySizingCache=null;this.pauseVideo(true);this.galleryRead=null;this.readingRead=null;this.pendingReadingRestore=null;this.readVisible=false;cancelPageReads(this);this.data.pageAlive = false;this.dismissCommentToast();this.data.loadAttempt += 1; },
   onPageScroll(event:WechatMiniprogram.Page.IPageScrollOption) {
     const top=event.scrollTop;
     if(!this.readVisible||!this.data.pageAlive||!Number.isFinite(top)||top<0)return;
@@ -155,16 +161,15 @@ Page({
   dropChangedArticleOwner(attempt:number) {
     if(this.data.item&&this.data.loadAttempt===attempt&&this.presentationKey!==readPresentationKey(this.data.formalSource?`formal:${this.data.id}`:this.data.id))this.clearArticlePresentation();
   },
-  recoverExpiredEditorialRead(attempt:number,token:string,error:unknown){
-    if(!this.readVisible||!this.data.pageAlive||this.data.leaving||attempt!==this.data.loadAttempt||!expiredEditorialRead(error,token))return false;
-    this.data.loadAttempt+=1;
-    this.cancelGallerySizing?.();this.invalidatePreview();this.readingRead=null;this.pendingReadingRestore=null;
-    this.commentReadEpoch+=1;this.commentActionOwner+=1;this.blockReadEpoch+=1;
-    this.syncCommentDraftOwner();
-    this.setData({shareOverlay:'',shareReady:false,sharePreparing:false,blocksOpen:false,blocks:[],blocksLoading:false,blocksBusy:false,commentsLoading:false,commentsBusy:false,commentsError:"",commentsNotice:"",editorialCommentItems:[],commentCount:null,commentsEnabled:null,canModerate:false,commentAuthenticated:false,loading:false,item:null,authorId:"",media:[],video:null,videoHeightRpx:1000,videoInitialTime:0,videoEventId:"",imageEventId:"",mediaIndex:0,mediaError:"",shareId:"",socialEnabled:false,socialLoading:false,socialBusy:false,
-      social:emptyCommunity,threads:[],following:false,followBusy:false,followError:"",socialError:"",draft:"",replyToId:"",replyToName:"",
-      errorKind:"load",errorTitle:"登录状态已失效",error:"请重新加载内容。点赞、收藏和关注前，请重新登录。"});
-    if (!this.data.timelineReading) wx.hideShareMenu();
+  recoverExpiredEditorialRead(attempt:number,token:string){
+    if(!this.readVisible||!this.data.pageAlive||this.data.leaving||attempt!==this.data.loadAttempt)return false;
+    if(getApp<IAppOption>().globalData.sessionToken || !token || !wasSessionRejected(token))return false;
+    stopWatchingSessionRejection(this);
+    cancelPageReads(this);
+    this.clearPrivateComments();
+    this.videoPosition=0;
+    this.setData({authorId:"",viewerHasSession:false,rewardOwner:"",socialError:""});
+    void this.load();
     return true;
   },
   editorialReturnUrl(){return `/pages/post/index?id=${encodeURIComponent(this.data.id)}${this.data.editorialSource?`&source=${this.data.formalSource?"formal":"editorial"}`:""}`;},
@@ -249,7 +254,11 @@ Page({
         const token=getApp<IAppOption>().globalData.sessionToken;
         if(!editorialIdentifier(this.data.id)){this.setData({loading:false,errorKind:"missing",errorTitle:"这篇精选不可用",error:"内容链接无效。"});return;}
         try{const article=await (this.data.formalSource?publishedFormalStory:publishedEditorialArticle)(this.data.id,this);
-          if(!this.currentArticleLoad(attempt,token)){this.dropChangedArticleOwner(attempt);return;}
+          if(!this.currentArticleLoad(attempt,token)){
+            this.dropChangedArticleOwner(attempt);
+            this.recoverExpiredEditorialRead(attempt,token);
+            return;
+          }
           const display=this.data.formalSource?formalStoryMedia(article.media):editorialDisplayMedia(article.media);
           const videoMedia=article.media.find(media=>media.type==="video");
           const videoHeightRpx=videoMedia?.type==="video"?imageCanvasHeight(videoMedia.width,videoMedia.height,"up")??1000:1000;
@@ -259,7 +268,7 @@ Page({
           ]);
           if(!this.currentArticleLoad(attempt,token)){
             this.dropChangedArticleOwner(attempt);
-            this.recoverExpiredEditorialRead(attempt,token,{code:"REQUEST_SESSION_CHANGED"});
+            this.recoverExpiredEditorialRead(attempt,token);
             return;
           }
           const restored=gallery && !display.video && gallery.id===article.id && gallery.version===article.version
@@ -303,7 +312,7 @@ Page({
               });
             });
           void this.prepareShare(attempt);
-        }catch(error){if(this.recoverExpiredEditorialRead(attempt,token,error))return;this.dropChangedArticleOwner(attempt);if(this.currentArticleLoad(attempt,token)){const missing=(error as {status?:number}).status===404;
+        }catch(error){if(this.recoverExpiredEditorialRead(attempt,token))return;this.dropChangedArticleOwner(attempt);if(this.currentArticleLoad(attempt,token)){const missing=(error as {status?:number}).status===404;
           this.clearArticlePresentation();
           this.setData({loading:false,errorKind:missing?"missing":"load",errorTitle:missing?"这篇精选暂不可见":"暂时无法加载精选",error:missing?"内容已撤回或尚未发布。":"请检查网络后重试。"});}}
         return;
@@ -353,6 +362,7 @@ Page({
     const token=getApp<IAppOption>().globalData.sessionToken;
     if(token===intent.token&&(error as {status?:number})?.status!==401)return false;
     if(this.commentReadToken!==intent.token)return false;
+    if(this.recoverExpiredEditorialRead(intent.attempt,intent.token))return true;
     this.clearPrivateComments();
     this.setData({following:false,followBusy:false,socialBusy:false,social:{...this.data.social,liked:false,saved:false},
       item:{...this.data.item,isMine:false,liked:false,saved:false,following:false,canModerate:false}});
@@ -389,7 +399,7 @@ Page({
   editorialCommentFailed(intent:CommentIntent,error:unknown,fallback:string,requiresConsent=false) {
     if(this.recoverCommentAccess(intent,error))return;
     if(!this.currentCommentIntent(intent)){
-      this.recoverExpiredEditorialRead(intent.attempt,intent.token,error);
+      this.recoverExpiredEditorialRead(intent.attempt,intent.token);
       return;
     }
     this.setData({commentsError:commentFailure(error,fallback)});
@@ -419,7 +429,7 @@ Page({
       if(!page.commentsEnabled)wx.hideKeyboard();
     }catch(error){
       if(this.recoverCommentAccess(intent,error))return;
-      if(this.recoverExpiredEditorialRead(intent.attempt,intent.token,error))return;
+      if(this.recoverExpiredEditorialRead(intent.attempt,intent.token))return;
       if(current())this.setData({commentsLoading:false,commentRetryAppend:more,commentsError:commentFailure(error,"评论暂时无法加载，请重试。")});
     }finally{if(current())this.setData({commentsLoading:false});}
   },
@@ -649,7 +659,7 @@ Page({
       for(const item of page.items)byId.set(item.authorId,{authorId:item.authorId,name:item.name});
       this.setData({blocks:[...byId.values()],blocksCursor:page.nextCursor,blocksHasMore:page.hasMore,blocksLoading:false});
     }catch(error){
-      if(this.recoverExpiredEditorialRead(intent.attempt,intent.token,error))return;
+      if(this.recoverExpiredEditorialRead(intent.attempt,intent.token))return;
       if(current())this.setData({blocksError:commentFailure(error,"屏蔽列表暂时无法加载，请重试。"),blocksLoading:false});
     }finally{if(current())this.setData({blocksLoading:false});}
   },
@@ -667,7 +677,7 @@ Page({
       this.finishEditorialCommentAction(intent);await this.loadEditorialComments();
     }catch(error){
       if(this.currentCommentIntent(intent)&&this.data.blocksOpen&&epoch===this.blockReadEpoch)this.setData({blocksError:commentFailure(error,"解除结果尚未确认，请刷新列表核对。")});
-      this.recoverExpiredEditorialRead(intent.attempt,intent.token,error);
+      this.recoverExpiredEditorialRead(intent.attempt,intent.token);
     }finally{if(this.currentCommentIntent(intent)&&epoch===this.blockReadEpoch){this.setData({blocksBusy:false});this.finishEditorialCommentAction(intent);}}
   },
   async loadFollow() {
@@ -921,7 +931,7 @@ Page({
     this.setData({shareReady:false,sharePreparing:Boolean(token),shareId:'',officerShareId:''});
     const share = token ? await prepareShareDetails('post',this.data.id) : null;
     if (!current()) {
-      if (sameStory()) this.setData({sharePreparing:false});
+      if (sameStory() && !this.recoverExpiredEditorialRead(attempt,token)) this.setData({sharePreparing:false});
       return;
     }
     const ready = !token || Boolean(share?.shareId);

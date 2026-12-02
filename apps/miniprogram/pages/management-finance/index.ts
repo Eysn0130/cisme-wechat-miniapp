@@ -5,8 +5,9 @@ import { authorityProjection,hasCapability,type AuthorityProjection } from "../.
 import { currentChromeStyle } from "../../services/layout";
 import { clientOperationKey,orderRuntimeStatus } from "../../services/orders";
 import { commerceContextRevision } from "../../services/commerce-command-store";
+import { financeSections, type FinanceSection as Section } from "../../services/finance-sections";
+import { beijingDateTimeLabel } from "../../services/business-time";
 
-type Section="refund"|"fulfillment"|"settlement"|"cycles"|"issues"|"bills";
 type CycleMember={memberId:string;grossCents:number;orderCount:number;requestId:string|null;
   requestState:string|null;withholdingCents:number|null;netCents:number|null;grossLabel?:string};
 type Cycle={id:string;periodEnd:string;preparedByMemberId:string;state:string;payable:false;replay:boolean;
@@ -17,14 +18,6 @@ type Row={id:string;orderId?:string;memberId?:string;requestedByMemberId?:string
   billDate?:string;billType?:string;rowCount?:number;matchedCount?:number;exceptionCount?:number;
   attempts?:number;canRedrive?:boolean;createdAt?:string;amountLabel?:string;dateLabel?:string;kindLabel?:string;issueLabel?:string};
 type PageResult={items:Row[];totalCount:number;nextCursor:string|null};
-const sections:[Section,string,Parameters<typeof hasCapability>[1]][]=[
-  ["refund","退款申请","commerce.refund.approve"],
-  ["fulfillment","履约核验","commerce.fulfillment.manage"],
-  ["settlement","结算意向","commission.settlement.approve"],
-  ["cycles","结算候选","commission.settlement.approve"],
-  ["issues","异常任务","commerce.money.reconcile"],
-  ["bills","交易账单","commerce.money.reconcile"]
-];
 const paths:Record<Section,string>={refund:"/v1/management/refund-requests/pending",
   fulfillment:"/v1/management/fulfillment/pending",
   settlement:"/v1/management/commission/settlement-requests/pending",cycles:"",
@@ -49,11 +42,12 @@ const lastCycleMonth=()=>{const shanghai=new Date(Date.now()+8*60*60*1000).toISO
     .toISOString().slice(0,7);};
 const cyclePeriodEnd=(month:string)=>/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
   ?new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7)),0)).toISOString().slice(0,10):"";
-const timeLabel=(value?:string)=>value?new Date(value).toLocaleString("zh-CN",{
-  year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Shanghai"})+"（北京时间）":"";
-const format=(row:Row):Row=>({...row,amountLabel:typeof row.amountCents==="number"
-  ?(row.amountCents/100).toFixed(2):"",dateLabel:timeLabel(row.createdAt),
-  kindLabel:kindNames[row.kind??""]??"待核对",issueLabel:refundIssueLabels[row.code??""]??row.code??""});
+const format=(row:Row):Row=>{
+  const createdAt=row.createdAt?beijingDateTimeLabel(row.createdAt):"";
+  return {...row,amountLabel:typeof row.amountCents==="number"?(row.amountCents/100).toFixed(2):"",
+    dateLabel:createdAt?`${createdAt}（北京时间）`:"",
+    kindLabel:kindNames[row.kind??""]??"待核对",issueLabel:refundIssueLabels[row.code??""]??row.code??""};
+};
 
 Page({
   actorToken:"",actorContext:-1,
@@ -65,7 +59,7 @@ Page({
     cycleDecisionKeys:{} as Record<string,string>,
     billDate:yesterdayShanghai(),latestBillDate:yesterdayShanghai(),alive:true,epoch:0,navigating:false},
   onResize(){this.setData({chromeStyle:currentChromeStyle()});},
-  onLoad(query:Record<string,string|undefined>){if(query.section==='issues')this.setData({section:'issues'});},
+  onLoad(query:Record<string,string|undefined>){if(query.section==="refund"||query.section==="issues")this.setData({section:query.section});},
   onShow(){this.data.alive=true;this.setData({navigating:false,latestBillDate:yesterdayShanghai(),
     latestCycleMonth:lastCycleMonth()});void this.establish();},
   onHide(){this.data.alive=false;this.data.epoch+=1;this.actorToken="";this.setData({authority:null,sections:[],items:[],cycle:null,cycleDecisionKeys:{},moneyEnabled:false,canReadOrders:false,busy:false});},
@@ -85,8 +79,7 @@ Page({
       this.setData({formalMode,moneyEnabled:actions.money});
       if(!actions.money&&!actions.recovery){this.setData({loading:false,error:"资金核对暂未开放。"});return;}
       if(authority.version!==1||authority.managementAvailable!==true){this.setData({loading:false,error:"当前账号没有资金核对权限。"});return;}
-      const available=sections.filter(([id,,capability])=>hasCapability(authority,capability)&&(!formalMode||id!=="fulfillment")&&
-        (!["settlement","cycles"].includes(id)||status.isolatedTransferAvailable)).map(([id,label])=>({id,label}));
+      const available=financeSections(authority,status);
       if(!available.length){this.setData({loading:false,error:"当前账号没有资金核对权限。"});return;}
       const section=available.some(item=>item.id===this.data.section)?this.data.section:available[0]!.id;
       this.setData({authority,sections:available,section,canReadOrders:hasCapability(authority,"commerce.order.read")});void this.load();

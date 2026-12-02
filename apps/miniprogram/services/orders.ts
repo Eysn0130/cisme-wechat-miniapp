@@ -76,6 +76,10 @@ export function orderPaymentReviewLabel(order:Pick<CommerceOrder,'paymentReview'
   if(order.paymentReview==='attention')return '已付款 · 待核对';
   return order.paymentReview==='confirming'?'已付款 · 确认中':null;
 }
+export function orderFulfillmentLabel(state?:string):string|null{
+  if(state==="completed")return "已收货";
+  return state==="shipped"?"已发货":null;
+}
 export function orderSkuLabel(line:{productName:string;skuLabel:string}):string{
   return catalogSkuLabel(line.productName,line.skuLabel);
 }

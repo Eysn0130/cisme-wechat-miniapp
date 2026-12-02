@@ -2369,6 +2369,9 @@ it('shows only current capability-scoped management attention and clears it afte
   expect(withCase.json().counts.support.count).toBe(0);
   expect(withCase.json().counts).not.toHaveProperty('privacyRequests');
   await aftersaleGrant(actor,'support.assign');
+  const dispatcherOnly=await app.inject({url:path,headers:auth(actor.sessionToken)});
+  expect(dispatcherOnly.json().counts.support.count).toBe(0);
+  await aftersaleGrant(actor,'support.reply');
   const withSupport=await app.inject({url:path,headers:auth(actor.sessionToken)});
   expect(withSupport.json().counts.support.count).toBeGreaterThanOrEqual(1);
   await aftersaleGrant(actor,'commerce.refund.approve');

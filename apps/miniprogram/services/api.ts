@@ -9,6 +9,7 @@ import { sendJsonRequest, type TransportHandle } from "./http";
 import { guestCommunityRouteAllowed } from "./route-access";
 import { clearSupportDraftHandoffs } from "./support-draft-handoff";
 import { releaseShareVisitSession } from "./share-visit-store";
+import { clearSessionRejection, recordSessionRejection, rejectedSessionFor, requestEnvironment } from "./session-rejection";
 const app = { get globalData() { return getApp<IAppOption>().globalData; } };
 const authReturnKey = "cisme.authReturnUrl";
 const tabRoutes = new Set(["/pages/home/index", "/pages/shop/index", "/pages/community/index", "/pages/profile/index"]);
@@ -19,7 +20,6 @@ let suppressedAuthRedirectPath = "";
 type AuthenticationIntent = "login" | "renew";
 let authenticationSequence = 0;
 let authenticationFlow: { id: string; returnUrl: string; intent: AuthenticationIntent; environment: string; token: string; claimed: boolean } | null = null;
-let rejectedSession: { token: string; environment: string } | null = null;
 
 function safeAuthenticationReturn(url: string, fallback = "/pages/home/index"): string {
   return url.startsWith("/pages/") && !url.startsWith("/pages/account/") ? url : fallback;
@@ -43,7 +43,7 @@ export function setSessionToken(token: string, allowAnonymousShareRecovery = fal
   if (app.globalData.sessionToken && app.globalData.sessionToken !== token) {
     releaseShareVisitSession(allowAnonymousShareRecovery);
   }
-  rejectedSession = null;
+  clearSessionRejection();
   for (const release of privateDownloads) release();
   invalidateCommerceRecoveryContext();
   clearSupportDraftHandoffs();
@@ -118,11 +118,6 @@ export async function acceptCurrentLegalDocuments(consents:CurrentLegalDocument[
   const result=await request<{accepted:boolean;documents:CurrentLegalDocument[]}>({path:"/v1/me/legal-acceptances",method:"POST",authMode:"optional",cacheTags:["member"],data:{consents}});
   if(result?.accepted!==true||!Array.isArray(result.documents)||result.documents.length!==consents.length||
     !consents.every(item=>result.documents.some(value=>value.documentType===item.documentType&&value.version===item.version)))throw new Error("CURRENT_LEGAL_ACCEPTANCE_RESPONSE_INVALID");
-}
-
-function requestEnvironment(): string {
-  const data = app.globalData;
-  return JSON.stringify([data.apiBaseUrl, data.cloudFunction?.env ?? null, data.cloudFunction?.name ?? null]);
 }
 
 const snapshotOwners = new WeakMap<object, string>();
@@ -254,7 +249,7 @@ export function request<T>(options: RequestOptions): Promise<T> { return request
 function requestId(): string { return `wx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; }
 const approvedRetryReads = new Set([
   "/v1/bootstrap/home", "/v1/bootstrap/profile", "/v1/bootstrap/settings",
-  "/v1/me", "/v1/capabilities", "/v1/identity/capabilities", "/v1/legal", "/v1/catalog",
+  "/v1/me", "/v1/community/featured", "/v1/capabilities", "/v1/identity/capabilities", "/v1/legal", "/v1/catalog",
   "/v1/me/support/summary", "/v1/me/authority"
 ]);
 function retryDelayMs(error: unknown, options: RequestOptions): number | null {
@@ -272,9 +267,14 @@ function retryDelayMs(error: unknown, options: RequestOptions): number | null {
 const cancelledProblem = (method: string) => ({ code: "REQUEST_ABORTED", title: method === "GET" ? "已停止加载。" : "已停止等待。已提交的操作可能仍在处理，请先查看记录。" });
 const deadlineProblem = (method: string) => ({ code: "NETWORK_TIMEOUT", title: method === "GET" ? "加载超时，请检查网络后重新加载。" : "暂未确认操作结果，请先查看记录，勿重复提交。" });
 
+/** Identifies the exact rejected credential even when a sibling read only sees cancellation. */
+export function wasSessionRejected(token: string): boolean {
+  return Boolean(token && rejectedSessionFor(token));
+}
+
 function redirectRejectedSession(session:string,environment:string,origin:string,authMode:string):void {
-  if(authMode==="required"&&session&&!app.globalData.sessionToken&&rejectedSession?.token===session
-    &&rejectedSession.environment===environment&&requestEnvironment()===environment&&currentRouteUrl()===origin)beginAuthentication(origin);
+  if(authMode==="required"&&session&&rejectedSessionFor(session)?.mayRedirect
+    &&requestEnvironment()===environment&&currentRouteUrl()===origin)beginAuthentication(origin);
 }
 
 function performRequest<T>(options: RequestOptions): { promise: Promise<T>; abort(): void } {
@@ -336,7 +336,7 @@ function performRequest<T>(options: RequestOptions): { promise: Promise<T>; abor
           const ownMemberMissing=response.statusCode===404&&path==="/v1/me"&&problem?.code === "MEMBER_NOT_FOUND";
           if ((response.statusCode === 401 || ownMemberMissing) && token && app.globalData.sessionToken === token) {
             setSessionToken("", problem?.code === "AUTH_EXPIRED");
-            if(!accountUnavailable)rejectedSession={token,environment};
+            recordSessionRejection({token,environment,revision,mayRedirect:!accountUnavailable});
             if (!accountUnavailable && authMode === "required" && currentRouteUrl() === origin) beginAuthentication(origin);
           }else if(response.statusCode===401&&token&&app.globalData.privacyRightsToken===token){
             setPrivacyRightsToken("");

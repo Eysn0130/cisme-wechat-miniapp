@@ -8,7 +8,7 @@ import { historicalCommerceClosed, historicalCommerceToken, request, requireHist
 import { centsToYuan } from "../../services/commerce";
 import { aftersaleLabels } from '../../services/order-aftersale';
 import { nativeCatalogImage } from "../../services/catalog";
-import { clientOperationKey, myOrder, orderPaymentReviewLabel, orderSkuLabel, type OrderShipment, orderRuntimeStatus, type CommerceOrder, type MemberOrderAddress } from "../../services/orders";
+import { clientOperationKey, myOrder, orderFulfillmentLabel, orderPaymentReviewLabel, orderSkuLabel, type OrderShipment, orderRuntimeStatus, type CommerceOrder, type MemberOrderAddress } from "../../services/orders";
 import {beijingDateTimeLabel} from '../../services/business-time';
 import { myShipment, myTracking, myLogisticsView, confirmMyReceipt, queryMyWechatReceipt, trackingRows } from "./shipment";
 import { beginWechatReceiptReturn, clearWechatReceiptReturn, takeWechatReceiptReturn } from "../../services/wechat-receipt-return";
@@ -53,7 +53,7 @@ Page({
   launchAftersale:false,
   sheetTimer:null as ReturnType<typeof setTimeout>|null,sheetFailures:0,sheetReadEpoch:0,sheetPollInFlight:false,sheetValidationError:false,
   data:{rewardOwner:'',fulfillmentOpen:false,...initialRuntimeView(),closedRights:false,coreReady:false,visible:true,readEpoch:0,runtimeEpoch:0,refreshOnShow:false,chromeStyle:currentChromeStyle(),id:"",order:null as (CommerceOrder<MemberOrderAddress>&Record<string,unknown>)|null,
-    tracking:null as {events:ReturnType<typeof trackingRows>}|null,trackingLoading:false,trackingError:"",shipment:null as (OrderShipment&{stateLabel:string;shippedLabel:string;noCourier:boolean})|null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,isolatedPayment:false,paymentRecovery:false,refunds:[] as RefundRow[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null as string|null,refundLoading:false,refundMoreLoading:false,refundError:"",
+    tracking:null as {events:ReturnType<typeof trackingRows>}|null,trackingLoading:false,trackingError:"",shipment:null as (OrderShipment&{stateLabel:string;shippedLabel:string;fulfillmentLabel:string|null;noCourier:boolean})|null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,isolatedPayment:false,paymentRecovery:false,refunds:[] as RefundRow[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null as string|null,refundLoading:false,refundMoreLoading:false,refundError:"",
     refundFormVisible:false,refundAmount:"",refundReason:"",refundKey:"",actionStatus:"",actionError:"",
     loading:true,busy:false,navigating:false,error:"",invalidId:false,cancelKey:"",pageAlive:true,epoch:0,
     qualificationPurchase:false,qualificationMoment:false,qualificationReduced:false,
@@ -282,7 +282,8 @@ Page({
         :!row.id&&order?.status==='cancelled'?"订单已取消":!row.id&&order?.status==='expired'?"订单已关闭":labels[row.logisticsState]!;
       const shippedLabel=row.shippedAt&&Number.isFinite(Date.parse(row.shippedAt))
         ?new Date(row.shippedAt).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'}):'';
-      this.setData({shipment:{...row,stateLabel,shippedLabel,noCourier},shipmentLoading:false,
+      const fulfillmentLabel=row.id?orderFulfillmentLabel(row.receiptConfirmedAt?"completed":"shipped"):null;
+      this.setData({shipment:{...row,stateLabel,shippedLabel,fulfillmentLabel,noCourier},shipmentLoading:false,
         ...(row.receiptConfirmedAt?{receiptKey:"",receiptVersion:0}:{})});
       const receiptKey=`${epoch}:${row.id}:${row.version}`;
       if(!this.data.closedRights&&row.id&&!noCourier&&!row.receiptConfirmedAt&&row.wechatSyncState==='synced'

@@ -44,7 +44,7 @@ const task = { id: "synthetic-task", name: "合成邀请", claimable: true };
 const story = { id: "22222222-2222-4222-8222-222222222222", title: "合成护理故事", author: "合成作者", authorId: "author-a", coverUrl: null, avatar: "", likeCount: 0, saveCount: 0, publishedAt: "2026-11-03T10:00:00Z" };
 const authorId = "33333333-3333-4333-8333-333333333333";
 const product = { id: "synthetic-product", code: "synthetic-product", name: "合成商品", price: 2000, image: null, purchaseEnabled: true,
-  variants: ["sku-a", "sku-b"].map(id => ({ id, active: true, inStock: true, availableQuantity: 10, purchaseEnabled: true, label: id })) };
+  variants: ["sku-a", "sku-b"].map((id,index) => ({ id, active: true, inStock: true, availableQuantity: 10, purchaseEnabled: true, label: id, priceCents:2000+index*350 })) };
 let pages: any[], components: any[], replies: Map<string, any>, held: Map<string, ReturnType<typeof later>>, wxMock: any;
 
 async function mount(route: string, template?: string) {
@@ -405,6 +405,41 @@ describe("native tab return presentation while real read paths revalidate", () =
     pending.resolve({ ...product, variants: product.variants.map(sku => ({ ...sku, availableQuantity: 2 })) });
     await reading;
     expect(page.data).toMatchObject({ selectedSku: { id: "sku-b" }, quantity: 2, loading: false });
+  });
+
+  it("renders the selected SKU's server price before and after confirmation",async()=>{
+    const code="aigerong-moisture-shampoo-280";
+    const variants=product.variants.map((sku,index)=>({...sku,priceCents:index===0?19800:25850}));
+    replies.set(`/v1/catalog/${code}`,{...product,code,price:19800,sourceKind:"admin",variants});
+    const {page,rendered}=await mount("product");page.setData({id:code});await page.load();
+    expect(rendered.querySelector(".product-info .product-qualifier").dom.textContent).toBe("首批预售价");
+    page.openSku();page.selectSku({currentTarget:{dataset:{id:"sku-b"}}});
+    expect(rendered.querySelector(".product-sheet .product-amount").dom.textContent).toBe("258.50");
+    expect(rendered.querySelector(".product-sheet .product-qualifier").dom.textContent).toBe("当前售价");
+    page.confirmSku();
+    expect(rendered.querySelector(".product-info .product-amount").dom.textContent).toBe("258.50");
+    page.openCheckout();
+    expect(wxMock.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:expect.stringContaining("sku=sku-b")}));
+  });
+
+  it("shows the verified shipment headline while keeping a refund or payment review ahead of it",async()=>{
+    const id="11111111-1111-4111-8111-111111111111", path=`/v1/me/orders/${id}`;
+    const order={id,status:"paid",version:1,totalCents:29800,createdAt:"2026-11-03T10:00:00Z",orderNumber:"SYNTHETIC",lines:[]};
+    const shipment={id:"22222222-2222-4222-8222-222222222222",orderId:id,version:1,logisticsState:"delivered",receiptConfirmedAt:null,wechatReceipt:{status:"completed"}};
+    replies.set(path,order);replies.set(`${path}/shipment`,shipment);
+    replies.set("/v1/commerce/orders/status",{version:1,scope:"disabled",currency:"CNY",orderFlowEnabled:false,paymentAvailable:false,paymentOnboarding:"IN_PROGRESS",isolatedMoneyOperationsAvailable:false,isolatedTransferAvailable:false,isolatedCreditCheckoutAvailable:false});
+    const {page,rendered}=await mount("order-detail");
+    page.onLoad({id});page.onShow();await flush();
+    const heading=()=>rendered.querySelector(".order-hero__status").dom.textContent;
+    expect(heading()).toBe("已发货");
+    replies.set(`${path}/shipment`,{...shipment,receiptConfirmedAt:"2026-11-05T10:00:00Z"});
+    await page.loadShipment();expect(heading()).toBe("已收货");
+    replies.set(path,{...order,version:2,aftersale:{phase:"returning"}});await page.load();await flush();
+    expect(heading()).toBe("退货中");
+    replies.set(path,{...order,version:3,refundedCents:29800});await page.load();await flush();
+    expect(heading()).toBe("已退款");
+    replies.set(path,{...order,version:4,status:"pending_payment",paymentReview:"attention"});await page.load();await flush();
+    expect(heading()).toBe("已付款 · 待核对");
   });
 
   it("retains a public article on same-viewer return, uses a non-flow cold indicator and clears a withdrawn article", async () => {

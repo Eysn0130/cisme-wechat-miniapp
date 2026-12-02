@@ -3,7 +3,7 @@ import { clearAuthenticationRedirectSuppression, historicalCommerceClosed, histo
 import { commerceContextRevision } from "../../services/commerce-command-store";
 import { cancelPageReads } from "../../services/page-requests";
 import { centsToYuan } from "../../services/commerce";
-import { orderLineSummary, orderPaymentReviewLabel, myOrders, type CommerceOrderSummary } from "../../services/orders";
+import { orderFulfillmentLabel, orderLineSummary, orderPaymentReviewLabel, myOrders, type CommerceOrderSummary } from "../../services/orders";
 import {beijingDateTimeLabel} from '../../services/business-time';
 import { currentChromeStyle } from "../../services/layout";
 import { aftersaleLabels } from '../../services/order-aftersale';
@@ -12,10 +12,9 @@ function orderStatusLabel(item:CommerceOrderSummary){
   if(item.status==='paid'){
     if(item.aftersale)return aftersaleLabels[item.aftersale.phase];
     if(item.refundedCents)return item.refundedCents>=item.totalCents?'已退款':'部分退款';
-    if(item.fulfillmentState==='completed')return '已收货';
-    if(item.fulfillmentState==='shipped')return '已发货';
   }
-  return orderPaymentReviewLabel(item)??labels[item.status]??'状态更新中';
+  const fulfillment=item.status==='paid'?orderFulfillmentLabel(item.fulfillmentState):null;
+  return orderPaymentReviewLabel(item)??fulfillment??labels[item.status]??'状态更新中';
 }
 Page({
   lastToken:"",lastRevision:-1,
