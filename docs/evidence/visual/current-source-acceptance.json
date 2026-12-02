@@ -316,7 +316,7 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-02 社区及交易管理候选。受控客户端回归覆盖会话恢复、规格金额、订单详情履约状态、角色入口和导航恢复。全路由状态、大字号与实际设备矩阵待验。",
+  "note": "2026-12-02 社区及交易管理候选。受控客户端回归覆盖会话恢复和导航。当前包另在隔离的微信开发者工具项目抽查规格金额、只读分享角色、买家与管理订单及物流恢复。全路由状态、大字号与实际设备矩阵待验。",
   "previousSourceRecord": {
     "packageSourceSha256": "cfe86d28640b3cf3597cdf0b2b94d4a29832ed744aeeadeac0b064254deff4af",
     "scope": "2026-12-02 独立社区修正以受控请求层验证。本包另用于扩展审阅前微信开发者工具的交易、订单与分享官管理样本。"
