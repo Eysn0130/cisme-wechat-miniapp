@@ -11,9 +11,9 @@ export type SupportHelpArticle = {
 
 export const supportHelpArticles: readonly SupportHelpArticle[] = [
   {
-    id: 'cisme.help-login', title: '登录与游客浏览', version: '2026-11-24.1',
-    terms: ['微信登录', '登录不了', '无法登录', '登录失败', '游客浏览', '游客能看', '需要登录', '头像昵称确认'],
-    content: '未登录可浏览公开社区、帖子和作者；护理、商城和「我的」等需要微信登录并确认头像昵称。无法登录时，可在登录页点「无法登录？联系微信客服」，打开和送达情况以微信平台实际结果为准。',
+    id: 'cisme.help-login', title: '登录与游客浏览', version: '2026-12-02.1',
+    terms: ['微信登录', '登录不了', '无法登录', '登录失败', '游客浏览', '游客能看', '游客能逛', '不登录能', '不登录可以', '商城要登录', '商城必须登录', '需要登录', '头像昵称确认'],
+    content: '游客可以浏览公开社区、帖子和作者主页，也可以在「商城」查看商品详情和规格。主动结算、查看「我的」或使用会员功能时，请先完成微信登录。登录失败时，可点「无法登录？联系微信客服」。',
     source: ['apps/miniprogram/services/route-access.ts', 'apps/miniprogram/pages/account/index.wxml', 'docs/product/CISME-产品需求文档-PRD-V2.1-R4.md']
   },
   {
@@ -93,17 +93,17 @@ export const supportHelpArticles: readonly SupportHelpArticle[] = [
     action: 'shop'
   },
   {
-    id: 'cisme.help-shop', title: '商城选购与结算', version: '2026-11-24.1',
+    id: 'cisme.help-shop', title: '商城选购与结算', version: '2026-12-02.1',
     terms: ['下单流程','怎么买','购买流程','商品购买','选择规格','立即购买','怎么结算','商品下单'],
-    content: '在「商城」打开商品，选择规格和数量，再点「立即购买」。结算时核对收货地址、商品和实付金额，是否可购买、可付款以当前页面为准。',
+    content: '游客可在「商城」查看商品和规格。选好规格与数量后点「立即购买」，结算时按提示登录并核对收货地址、商品和实付金额。是否可购买、可付款以当前页面为准。',
     source: ['apps/miniprogram/pages/shop/index.wxml','apps/miniprogram/pages/product/index.wxml','apps/miniprogram/pages/checkout/index.wxml'],
     action: 'shop'
   },
   {
-    id: 'cisme.help-sharing-officer', title: '申请分享官', version: '2026-11-24.1',
+    id: 'cisme.help-sharing-officer', title: '申请分享官', version: '2026-12-02.1',
     terms: ['申请分享官', '成为分享官', '分享官资格', '分享官审核', '分享官申请', '申请推荐官', '成为推荐官', '分享官协议'],
-    content: '登录后进入「我的 → 分享官」，按页面核对购买资格与申请状态。满足页面条件后，阅读并同意已启用的合作协议再提交申请；审核通过并开通分享权限后，才可开展推广。',
-    source: ['apps/miniprogram/pages/profile/index.wxml', 'apps/miniprogram/pages/sharing-officer/index.wxml', 'packages/contracts/src/sharingOfficerAgreement.ts'],
+    content: '登录后打开「我的 → 分享官」，点「成为推荐官」，按页面提示完成指定套组的购买资格。资格确认且合作协议启用后，阅读满 10 秒并滑到文末，确认勾选协议，再提交申请。普通会员审核开通后即可推广。',
+    source: ['apps/miniprogram/pages/profile/index.wxml', 'apps/miniprogram/pages/sharing-officer/index.wxml', 'apps/miniprogram/pages/sharing-officer/index.ts', 'packages/contracts/src/sharingOfficerAgreement.ts'],
     action: 'sharing-officer'
   },
   {

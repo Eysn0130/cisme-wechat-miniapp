@@ -84,6 +84,26 @@ describe('persistent AI support and manual handoff',()=>{
   expect(await handoffEvents(response.conversation.id)).toBe(0);
   expect((await pool.query("SELECT 1 FROM commerce_refund_request r JOIN commerce_order o ON o.id=r.order_id WHERE o.member_id=$1",[user.memberId])).rowCount).toBe(0);
  });
+ it.each([
+  ['不登录能逛商城吗？','cisme.help-login',['游客可以浏览','查看商品详情和规格','主动结算']],
+  ['商城怎么结算？','cisme.help-shop',['游客可在「商城」','立即购买','按提示登录']],
+  ['我怎么成为推荐官？','cisme.help-sharing-officer',['成为推荐官','10 秒','审核开通']],
+ ] as const)('persists current approved guidance for %s',async(question,id,phrases)=>{
+  const approved=new SupportAiBoundary({id:'synthetic-source-routing',available:true,async suggest({knowledge}){
+   const article=knowledge.find(item=>item.id===id);
+   expect(article?.version).toBe('2026-12-02.1');
+   return {route:'general',text:'商城必须先登录，分享官已经开通。',confidence:0.95,handoffReason:null,
+    citations:[{sourceId:id,version:article!.version}]};
+  }},new ApprovedKnowledgeRegistry(supportKnowledge()),4_000,true,supportKnowledgeGrounding);
+  const service=new SupportService(pool,new AuthorityService(pool,'test'),new PlatformService(pool,config,storage),storage,undefined,approved);
+  const result=await service.sendMember(user.memberId,user.principalId,{body:question,clientMessageId:'synthetic-current-guide'},'synthetic');
+  const answer=result.aiMessages?.[0]?.body;
+  for(const phrase of phrases)expect(answer).toContain(phrase);
+  expect(answer).not.toContain('商城必须先登录');
+  const read=(await app.inject({method:'GET',url:'/v1/me/support/messages',headers:auth(user.sessionToken)})).json();
+  expect(read.messages.at(-1)).toMatchObject({body:answer,senderType:'ai'});
+  expect(await handoffEvents(result.conversation.id)).toBe(0);
+ });
  it('keeps explicit handoff in the same admin queue, discards late AI, and delivers the claimed administrator reply to the member',async()=>{
   const late=deferred<SupportAiSuggestion>();suggest.mockReturnValueOnce(late.promise);const pending=send();await vi.waitFor(()=>expect(suggest).toHaveBeenCalledOnce());
   const handoff=await support.requestHuman(user.memberId,user.principalId);expect(handoff.status).toBe('waiting_human');
