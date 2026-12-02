@@ -3,10 +3,10 @@ import { requireGuestCommunityAccess } from "../../services/api";
 import { retainReadPresentation } from "../../services/read-presentation";
 import { cancelPageReads } from "../../services/page-requests";
 import { commerceContextRevision } from "../../services/commerce-command-store";
-import { request, resumeAuthentication, beginLegalRenewal, requireMemberAccess } from "../../services/api";
+import { request, wasSessionRejected, resumeAuthentication, beginLegalRenewal, requireMemberAccess } from "../../services/api";
 import { currentChromeStyle, shouldReduceMotion } from "../../services/layout";
 import { claimIdentityBadgeIntro } from "../../services/display-identity";
-import { editorialIdentifier, followEditorialArticle, expiredEditorialRead } from "../../services/editorial";
+import { editorialIdentifier, followEditorialArticle } from "../../services/editorial";
 import { readCommunityProfile, readHiddenCover, canEditCommunityBio, type CommunityAuthor } from "../../services/community-profile";
 import { projectFeedCards, feedColumnPatch, type FeedCard } from "../../services/feed-projection";
 
@@ -46,10 +46,13 @@ Page({
   current(epoch:number,token:string){return this.readVisible&&epoch===this.data.epoch&&token===getApp<IAppOption>().globalData.sessionToken&&this.readRevision===commerceContextRevision();},
   clearProfile(){stories.delete(this);this.data.epoch+=1;this.setData({author:null,badgeIntro:false,feedColumns:projectFeedCards([]),nextCursor:null,bioOpen:false,bioDraft:"",bioError:"",bioVersion:0,bioConflict:false,loadingMore:false,busy:false,bioBusy:false});},
   returnUrl(){return this.data.mine?"/pages/community-author/index?mine=1":`/pages/community-author/index?id=${encodeURIComponent(this.data.authorId)}`;},
-  recoverExpiredRead(epoch:number,token:string,error:unknown){
-    if(!this.readVisible||epoch!==this.data.epoch||!expiredEditorialRead(error,token))return false;
+  recoverExpiredRead(epoch:number,token:string){
+    if(!this.readVisible||epoch!==this.data.epoch)return false;
+    if(getApp<IAppOption>().globalData.sessionToken || !token || !wasSessionRejected(token))return false;
     this.clearProfile();this.lastSessionToken="";this.readRevision=commerceContextRevision();
-    this.setData({loading:false,loadingMore:false,busy:false,navigating:false,error:"登录状态已失效，请重新加载作者资料。"});return true;
+    this.setData({loading:!this.data.mine,navigating:false,moreError:"",error:this.data.mine?"请登录后查看我的社区。":""});
+    if(!this.data.mine)void this.load();
+    return true;
   },
   async load(){
     if(!this.readVisible)return;
@@ -63,13 +66,13 @@ Page({
     this.setData({loading:true,invalidId:false,error:"",moreError:"",...(!preserve?{author:null,feedColumns:projectFeedCards([]),nextCursor:null}:{})});
     try{
       const result=await readCommunityProfile(this,id,this.data.mine);
-      if(!this.current(epoch,token))return;
+      if(this.recoverExpiredRead(epoch,token)||!this.current(epoch,token))return;
       stories.set(this,result.items);
       this.setData({...feedColumnPatch(this.data.feedColumns,projectFeedCards(result.items)),author:result.author,nextCursor:result.nextCursor,loading:false,
         ...(!canEditCommunityBio(result.author)&&this.data.bioOpen?{bioOpen:false,bioDraft:"",bioError:"",bioVersion:0,bioConflict:false}:{})});
       void this.loadHiddenCovers(result.items,epoch,token);
     }catch(error){
-      if(this.recoverExpiredRead(epoch,token,error)||!this.current(epoch,token))return;
+      if(this.recoverExpiredRead(epoch,token)||!this.current(epoch,token))return;
       // Revocation clears the projection. A temporary read failure can retain
       // the same actor's presentation; actions wait for a successful refresh.
       const status=(error as {status?:number})?.status;
@@ -84,7 +87,7 @@ Page({
       const image=await readHiddenCover(this,author.id,item.id,item.hiddenCoverId!).catch(()=>"");
       return [item.id,image] as const;
     }));
-    if(!this.current(epoch,token)||this.data.author?.id!==author.id)return;
+    if(this.recoverExpiredRead(epoch,token)||!this.current(epoch,token)||this.data.author?.id!==author.id)return;
     const images=new Map(covers.filter(([,image])=>image));
     if(!images.size)return;
     const next=(stories.get(this)??[]).map(item=>item.hidden&&images.has(item.id)?{...item,image:images.get(item.id)!}:item);
@@ -97,12 +100,12 @@ Page({
     this.setData({loadingMore:true,moreError:""});
     try{
       const result=await readCommunityProfile(this,this.data.authorId,this.data.mine,cursor);
-      if(!this.current(epoch,token)||cursor!==this.data.nextCursor)return;
+      if(this.recoverExpiredRead(epoch,token)||!this.current(epoch,token)||cursor!==this.data.nextCursor)return;
       const items=stories.get(this)||[],seen=new Set(items.map(item=>`${item.kind}:${item.id}`));
       const next=[...items,...result.items.filter(item=>{const key=`${item.kind}:${item.id}`;if(seen.has(key))return false;seen.add(key);return true;})];
       stories.set(this,next);this.setData({...feedColumnPatch(this.data.feedColumns,projectFeedCards(next)),nextCursor:result.nextCursor});
       void this.loadHiddenCovers(result.items,epoch,token);
-    }catch(error){if(this.recoverExpiredRead(epoch,token,error)||!this.current(epoch,token))return;
+    }catch(error){if(this.recoverExpiredRead(epoch,token)||!this.current(epoch,token))return;
       if([401,403,404].includes((error as {status:number}).status)){this.clearProfile();this.setData({loading:false,error:message(error,"作者暂不可见。")});}
       else this.setData({moreError:message(error,"更多故事暂时无法加载，请重试。")});
     }finally{if(this.current(epoch,token))this.setData({loadingMore:false});}
@@ -118,7 +121,7 @@ Page({
       if((author.accountType==="official"||author.followArticleId)&&(following as {authorId?:string}).authorId!==author.id)throw new Error("COMMUNITY_AUTHOR_MISMATCH");
       if(typeof following.following!=="boolean")throw new Error("COMMUNITY_FOLLOW_INVALID");
       if(this.current(epoch,token))this.setData({author:{...this.data.author!,following:following.following}});
-    }catch(error){if(this.current(epoch,token)){
+    }catch(error){if(this.recoverExpiredRead(epoch,token))return;if(this.current(epoch,token)){
       if((error as {code?:string}).code==="CURRENT_LEGAL_CONSENT_REQUIRED")beginLegalRenewal(this.returnUrl());
       else wx.showToast({title:message(error,"关注操作未完成，请重试。"),icon:"none"});
     }}finally{if(this.current(epoch,token))this.setData({busy:false});}
@@ -148,7 +151,7 @@ Page({
       if(!this.current(epoch,token)||attempt!==this.bioAttempt)return;
       if(result.bio!==bio||!Number.isSafeInteger(result.bioRevision)||result.bioRevision<=this.data.bioVersion)throw new Error("COMMUNITY_BIO_INVALID");
       this.setData({author:{...this.data.author!,bio:result.bio,bioRevision:result.bioRevision},bioOpen:false,bioDraft:"",bioBusy:false});
-    }catch(error){if(this.current(epoch,token)&&attempt===this.bioAttempt){
+    }catch(error){if(this.recoverExpiredRead(epoch,token))return;if(this.current(epoch,token)&&attempt===this.bioAttempt){
       if((error as {code?:string}).code==="CURRENT_LEGAL_CONSENT_REQUIRED")beginLegalRenewal(this.returnUrl());
       this.setData({bioError:message(error,"暂时无法确认保存结果，请重试。"),bioConflict:(error as {code?:string}).code==="COMMUNITY_BIO_CHANGED"});
     }}finally{if(this.current(epoch,token)&&attempt===this.bioAttempt)this.setData({bioBusy:false});}

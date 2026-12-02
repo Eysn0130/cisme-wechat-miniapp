@@ -19,7 +19,7 @@ let suppressedAuthRedirectPath = "";
 type AuthenticationIntent = "login" | "renew";
 let authenticationSequence = 0;
 let authenticationFlow: { id: string; returnUrl: string; intent: AuthenticationIntent; environment: string; token: string; claimed: boolean } | null = null;
-let rejectedSession: { token: string; environment: string } | null = null;
+let rejectedSession: { token: string; environment: string; mayRedirect: boolean } | null = null;
 
 function safeAuthenticationReturn(url: string, fallback = "/pages/home/index"): string {
   return url.startsWith("/pages/") && !url.startsWith("/pages/account/") ? url : fallback;
@@ -254,7 +254,7 @@ export function request<T>(options: RequestOptions): Promise<T> { return request
 function requestId(): string { return `wx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; }
 const approvedRetryReads = new Set([
   "/v1/bootstrap/home", "/v1/bootstrap/profile", "/v1/bootstrap/settings",
-  "/v1/me", "/v1/capabilities", "/v1/identity/capabilities", "/v1/legal", "/v1/catalog",
+  "/v1/me", "/v1/community/featured", "/v1/capabilities", "/v1/identity/capabilities", "/v1/legal", "/v1/catalog",
   "/v1/me/support/summary", "/v1/me/authority"
 ]);
 function retryDelayMs(error: unknown, options: RequestOptions): number | null {
@@ -272,8 +272,14 @@ function retryDelayMs(error: unknown, options: RequestOptions): number | null {
 const cancelledProblem = (method: string) => ({ code: "REQUEST_ABORTED", title: method === "GET" ? "已停止加载。" : "已停止等待。已提交的操作可能仍在处理，请先查看记录。" });
 const deadlineProblem = (method: string) => ({ code: "NETWORK_TIMEOUT", title: method === "GET" ? "加载超时，请检查网络后重新加载。" : "暂未确认操作结果，请先查看记录，勿重复提交。" });
 
+/** Identifies the exact rejected credential even when a sibling read only sees cancellation. */
+export function wasSessionRejected(token: string): boolean {
+  return Boolean(token && !app.globalData.sessionToken && rejectedSession?.token === token
+    && rejectedSession.environment === requestEnvironment());
+}
+
 function redirectRejectedSession(session:string,environment:string,origin:string,authMode:string):void {
-  if(authMode==="required"&&session&&!app.globalData.sessionToken&&rejectedSession?.token===session
+  if(authMode==="required"&&session&&!app.globalData.sessionToken&&rejectedSession?.mayRedirect&&rejectedSession.token===session
     &&rejectedSession.environment===environment&&requestEnvironment()===environment&&currentRouteUrl()===origin)beginAuthentication(origin);
 }
 
@@ -336,7 +342,7 @@ function performRequest<T>(options: RequestOptions): { promise: Promise<T>; abor
           const ownMemberMissing=response.statusCode===404&&path==="/v1/me"&&problem?.code === "MEMBER_NOT_FOUND";
           if ((response.statusCode === 401 || ownMemberMissing) && token && app.globalData.sessionToken === token) {
             setSessionToken("", problem?.code === "AUTH_EXPIRED");
-            if(!accountUnavailable)rejectedSession={token,environment};
+            rejectedSession={token,environment,mayRedirect:!accountUnavailable};
             if (!accountUnavailable && authMode === "required" && currentRouteUrl() === origin) beginAuthentication(origin);
           }else if(response.statusCode===401&&token&&app.globalData.privacyRightsToken===token){
             setPrivacyRightsToken("");

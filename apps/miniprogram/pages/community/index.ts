@@ -3,8 +3,8 @@ import { projectFeedCards, feedColumnPatch, type FeedCard } from "../../services
 import { measurementClock, recordClientMetric } from "../../services/performance-metrics";
 import { pageRead, cancelPageReads } from "../../services/page-requests";
 import { defaultMemberAvatar, localMemberAvatar, prepareFeedAuthors, prepareFeedPage } from "../../services/member-avatar";
-import { request, requireMemberAccess } from "../../services/api";
-import { editorialStoriesForRuntime, editorialMediaSrc, publishedCommunityFeatured, expiredEditorialRead, type PublishedEditorialCard } from "../../services/editorial";
+import { request, wasSessionRejected, requireMemberAccess } from "../../services/api";
+import { editorialStoriesForRuntime, editorialMediaSrc, publishedCommunityFeatured, type PublishedEditorialCard } from "../../services/editorial";
 import { editorialPublisherAvatar } from "../../services/editorial-publisher";
 import { currentChromeStyle, shouldReduceMotion } from "../../services/layout";
 import { memberIdentity } from "../../services/member-identity";
@@ -66,6 +66,7 @@ Page({
   readEnvironment:"",
   readVisible:true,
   pendingFeedRead:0,
+  reconnectListener:null as WechatMiniprogram.OnNetworkStatusChangeCallback|null,
   followingRequested:false,
   shareAttempt:0,
   shareCard:null as {token:string; context:number; link:NonNullable<Awaited<ReturnType<typeof prepareShareDetails>>>} | null,
@@ -111,6 +112,7 @@ Page({
   },
   onHide() {
     this.readVisible=false;
+    this.stopReconnectListener();
     this.setData({motionActive:false});
     const nativeReturn=Boolean(this.publisherNative&&this.publisherOwner&&this.publisherCurrent(this.publisherOwner,false));
     if(!nativeReturn)this.clearPublisherWork(this.publisherTransferActive);
@@ -134,7 +136,7 @@ Page({
     const link = token ? await prepareShareDetails("invite","home") : null;
     if(this.readVisible&&attempt===this.shareAttempt&&token&&!getApp<IAppOption>().globalData.sessionToken&&
       owner===this.readOwner&&environment===communityReadEnvironment()){
-      this.recoverExpiredEditorialRead(this.data.feedAttempt,token,{code:"REQUEST_SESSION_CHANGED"});return;
+      this.recoverExpiredEditorialRead(this.data.feedAttempt,token);return;
     }
     if (!this.readVisible || attempt !== this.shareAttempt || token !== getApp<IAppOption>().globalData.sessionToken ||
         context !== commerceContextRevision()) return;
@@ -155,6 +157,7 @@ Page({
   onShareTimeline() {return {title:"CISME 社区",query:this.communityShareQuery()};},
   onUnload() {
     this.readVisible=false;
+    this.stopReconnectListener();
     this.publisherAlive=false;this.clearPublisherWork(false);
     cancelPageReads(this); feedModels.delete(this);
     this.data.feedAttempt += 1;
@@ -355,7 +358,7 @@ Page({
       this.setData(mode === "following" ? {followingNextCursor:page.nextCursor} : {formalNextCursor:page.nextCursor});
       this.renderFeed();
     }catch(error){
-      if(this.recoverExpiredEditorialRead(attempt,token,error))return;
+      if(this.recoverExpiredEditorialRead(attempt,token))return;
       if(current()){
         if([401,403].includes((error as {status?:number})?.status??0)){
           const model=feedModel(this);model.feed=[];model.recommendReady=false;
@@ -376,7 +379,7 @@ Page({
       model.editorial=[...model.editorial,...page.items.filter(item=>{if(seen.has(item.id))return false;seen.add(item.id);return true;})];
       this.setData({editorialNextCursor:page.nextCursor});this.renderFeed();
     }catch(error){
-      if(this.recoverExpiredEditorialRead(attempt,token,error)||!current())return;
+      if(this.recoverExpiredEditorialRead(attempt,token)||!current())return;
       if([401,403].includes((error as {status?:number})?.status??0)){
         const model=feedModel(this);model.editorial=[];model.featuredReady=false;
         this.renderFeed({feedReady:false,editorialNextCursor:null,moreError:"",error:"精选内容暂时无法加载，请重试。"});
@@ -395,6 +398,7 @@ Page({
     }
     // Featured may paint before capability/recommendation reads finish.
     // Leaving that paint must not cancel the unfinished channel and call it empty.
+    this.stopReconnectListener();
     const previousMode=this.data.mode,wasLoading=this.data.loading||(this.pendingFeedRead>0&&this.pendingFeedRead===this.data.feedAttempt);
     const model=feedModel(this),ready=mode==="featured"?model.featuredReady:mode==="recommend"?model.recommendReady:model.followingReady;
     const reload=previousMode==="following"||wasLoading||!ready;
@@ -478,7 +482,7 @@ Page({
       model.following=page.items;model.followingReady=true;
       this.setData({feedReady:true,followingNextCursor:page.nextCursor});
       this.renderFeed();
-    } catch(error) { if(this.recoverExpiredEditorialRead(attempt,token,error)||!current())return;if(current()){
+    } catch(error) { if(this.recoverExpiredEditorialRead(attempt,token)||!current())return;if(current()){
       if([401,403].includes((error as {status?:number})?.status??0)){model.following=[];model.followingReady=false;this.setData({followingNextCursor:null});}
       this.setData({feedReady:model.followingReady,error:"关注内容暂时无法更新，请下拉刷新或重试。"});this.renderFeed();
     }} finally { if(current())this.setData({loading:false}); }
@@ -493,7 +497,7 @@ Page({
       model.following=[...model.following,...page.items.filter(item=>{const key=`${item.kind}:${item.id}`;if(seen.has(key))return false;seen.add(key);return true;})];
       this.setData({followingNextCursor:page.nextCursor});this.renderFeed();
     }catch(error){
-      if(this.recoverExpiredEditorialRead(attempt,token,error)||!current())return;
+      if(this.recoverExpiredEditorialRead(attempt,token)||!current())return;
       if([401,403].includes((error as {status?:number})?.status??0)){
         model.following=[];model.followingReady=false;
         this.renderFeed({feedReady:false,followingNextCursor:null,moreError:"",error:"关注内容暂时无法更新，请下拉刷新或重试。"});
@@ -627,21 +631,41 @@ Page({
     }catch(error){if(token===getApp<IAppOption>().globalData.sessionToken && attempt===this.data.feedAttempt)this.setData({teamError:(error as {title?:string}).title || "审核尚未确认，请刷新核对"});}
     finally {if(token===getApp<IAppOption>().globalData.sessionToken && attempt===this.data.feedAttempt)this.setData({reviewBusy:false});}
   },
-  recoverExpiredEditorialRead(attempt:number,token:string,error:unknown){
-    const lostDuringRead=(error as {code?:string})?.code==="REQUEST_CONTEXT_CHANGED"&&Boolean(token)&&
-      !getApp<IAppOption>().globalData.sessionToken&&this.readEnvironment===communityReadEnvironment();
-    if(!this.readVisible||attempt!==this.data.feedAttempt||this.readEnvironment!==communityReadEnvironment()||!expiredEditorialRead(error,token)&&!lostDuringRead)return false;
+  stopReconnectListener(){
+    if(this.reconnectListener)wx.offNetworkStatusChange(this.reconnectListener);
+    this.reconnectListener=null;
+  },
+  retryFeaturedOnReconnect(error:unknown,attempt:number){
+    const code=(error as {code?:string})?.code;
+    if(!["NETWORK_ERROR","NETWORK_TIMEOUT","NETWORK_DNS_ERROR","NETWORK_CONNECTION_REFUSED"].includes(code??"")
+      ||typeof wx.onNetworkStatusChange!=="function"||typeof wx.offNetworkStatusChange!=="function")return;
+    this.stopReconnectListener();
+    const listener:WechatMiniprogram.OnNetworkStatusChangeCallback=({isConnected})=>{
+      if(!isConnected||this.reconnectListener!==listener)return;
+      this.stopReconnectListener();
+      if(this.readVisible&&attempt===this.data.feedAttempt&&this.data.mode==="featured"&&this.data.error)void this.load();
+    };
+    this.reconnectListener=listener;
+    wx.onNetworkStatusChange(listener);
+  },
+  recoverExpiredEditorialRead(attempt:number,token:string){
+    if(!this.readVisible || attempt!==this.data.feedAttempt || this.readEnvironment!==communityReadEnvironment())return false;
+    if(getApp<IAppOption>().globalData.sessionToken || !token || !wasSessionRejected(token))return false;
     this.clearPublisherWork(false);
     this.data.feedAttempt+=1;
     const model=feedModel(this);model.feed=[];model.following=[];model.editorial=[];model.recommendReady=false;model.featuredReady=false;model.followingReady=false;model.followingOwner="";model.images.clear();
-    this.setData({signedIn:false,mode:"featured",loading:false,ugcFeedEnabled:false,ugcDraftsEnabled:false,socialPreviewEnabled:false,legacyFeedEnabled:false,canReview:false,follows:[],
+    this.setData({signedIn:false,mode:"featured",loading:true,ugcFeedEnabled:false,ugcDraftsEnabled:false,socialPreviewEnabled:false,legacyFeedEnabled:false,canReview:false,follows:[],
       profileReviewQueue:[],formalReportQueue:[],reportNextCursor:null,reportTotal:0,
       formalAppealQueue:[],appealNextCursor:null,appealTotal:0,reportLoadingMore:false,appealLoadingMore:false,reviewActorId:"",reviewNotice:"",reviewBusy:false,
       feedReady:false,editorialNextCursor:null,formalNextCursor:null,followingNextCursor:null,formalLoadingMore:false,
-      moreError:"",teamError:"",capabilityError:"",error:"登录状态已失效，请重新加载社区内容。"});
-    this.getTabBar?.()?.setCommunityPublisherAvailable?.(false);this.renderFeed();return true;
+      moreError:"",teamError:"",capabilityError:"",error:""});
+    this.renderFeed();
+    void this.prepareCommunityShare();
+    void this.load();
+    return true;
   },
   async load(preservePublisherMount?:unknown) {
+    this.stopReconnectListener();
     cancelPageReads(this);
     const preservePublisher=preservePublisherMount===true&&Boolean(this.publisherNative)&&this.data.publishEntryOpen&&this.publisherOwner!==null&&this.publisherCurrent(this.publisherOwner);
     if(!preservePublisher)this.getTabBar?.()?.setCommunityPublisherAvailable?.(false);
@@ -668,7 +692,7 @@ Page({
       formalLoadingMore:false, moreError:"", reviewBusy: false, teamError: "", error: "",capabilityError:"",
       ...(privateMode?{feedReady:false,displayFeedCount:0}:{}),
       ...(resetColumns?{feedColumns:[[],[]] as [any[],any[]]}:{}) });
-    const failedRead=(error:unknown)=>{this.recoverExpiredEditorialRead(attempt,session,error);return {error};};
+    const failedRead=(error:unknown)=>{this.recoverExpiredEditorialRead(attempt,session);return {error};};
     const failedRecommendationRead=(error:unknown)=>{
       const outcome=failedRead(error);
       if(current()&&[401,403].includes((error as {status?:number})?.status??0)){
@@ -695,6 +719,7 @@ Page({
       if(current()&&this.data.mode==="featured"){
         if(!retainOnFailure(error)){model.editorial=[];model.featuredReady=false;this.setData({editorialNextCursor:null});}
         this.renderFeed({loading:false,feedReady:retainOnFailure(error),error:"精选内容暂时无法加载，请重试。"});
+        this.retryFeaturedOnReconnect(error,attempt);
       }
       return outcome;
     });
