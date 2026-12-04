@@ -11,7 +11,7 @@ import {openCareAnswers,careQuestionnaireVersion} from './careOnboarding.js';
 import {launchFulfillmentPolicy} from './fulfillmentPolicy.js';
 import {fulfillmentWorkbook} from './fulfillmentWorkbook.js';
 import {rewardBundles,rewardBundle,rewardTerms,rewardId,rewardKey,rewardBody,rewardInt,rewardText,rewardRecommendation,visibleVoucherState,rewardFailure as fail,type RewardTerms} from './rewardPolicy.js';
-import {reserveRewardComponents,settleRewardClaim} from './rewardLedger.js';
+import {giftAutoReceiptAt,issueReceivedGiftCoupon,reserveRewardComponents,settleRewardClaim} from './rewardLedger.js';
 import {deliveryParcel,storedCarrierCode} from './deliveryCarrier.js';
 import {noParcelTracking,parcelTracking,type ParcelTracking} from './parcelTracking.js';
 
@@ -53,6 +53,7 @@ export class ActivityRewardService {
  private voucherView(r:any,now:Date){return {id:r.id,activityId:r.activity_id,activityTitle:r.title,name:'旅行洗护套兑换券',state:visibleVoucherState(r,now),version:r.version,claimId:r.claim_id,issuedAt:r.issued_at.toISOString(),expiresAt:r.expires_at.toISOString(),terms:r.terms_snapshot};}
  private claimView(r:any){return {id:r.id,claimNumber:r.claim_number,memberId:r.member_id,voucherId:r.voucher_id,state:r.state,version:r.version,item:r.item_snapshot,terms:r.terms_snapshot,
   shippingCents:r.shipping_cents,questionnaireVersion:r.questionnaire_version,surveyVersion:r.survey_version,recommendation:r.recommendation,
+  signedAt:r.jd_signed_at?.toISOString()??null,autoReceiptAt:r.state==='shipped'?giftAutoReceiptAt(r.jd_signed_at)?.toISOString()??null:null,
   carrierName:r.carrier_name,carrierCode:storedCarrierCode(r.carrier_code,r.carrier_name),shippedAt:r.shipped_at?.toISOString()??null,receivedAt:r.received_at?.toISOString()??null,createdAt:r.created_at.toISOString(),
   dispatchDueAt:r.state==='placed'?new Date(r.created_at.getTime()+(r.terms_snapshot?.dispatchHours??72)*3_600_000).toISOString():null,
   updatedAt:r.updated_at.toISOString(),aftersaleReason:r.aftersale_reason,memberName:r.display_name??null,userCode:r.user_code??null,cardNumber:r.card_number??null};}
@@ -295,8 +296,7 @@ export class ActivityRewardService {
    }else if(action==='receive'){
     if(r.state!=='shipped')fail('REWARD_STATE_INVALID','请在收到包裹后确认收货',409);
     next='received';patch.received=now;
-    await c.query(`INSERT INTO member_purchase_coupon(member_id,source_claim_id,eligible_product_ids,issued_at,expires_at)
-     VALUES($1,$2,$3,$4,$5) ON CONFLICT(member_id,template_code) DO NOTHING`,[r.member_id,r.id,(r.terms_snapshot as RewardTerms).eligibleProductIds,now,new Date(now.getTime()+30*86400000)]);
+    await issueReceivedGiftCoupon(c,r.member_id,r.id,(r.terms_snapshot as RewardTerms).eligibleProductIds,now);
    }else if(action==='request_return'){
     if(!['placed','shipped','received'].includes(r.state))fail('REWARD_STATE_INVALID','当前订单已有售后处理',409);
     patch.reason=rewardText(b.reason,3,500);patch.previous=r.state;next='aftersale_requested';
@@ -313,6 +313,8 @@ export class ActivityRewardService {
    }
    const updated=(await c.query(`UPDATE activity_reward_claim SET state=$2,version=version+1,updated_at=$3,carrier_name=COALESCE($4,carrier_name),
     carrier_code=CASE WHEN $4::text IS NULL THEN carrier_code ELSE $10 END,
+    jd_signed_at=CASE WHEN $5::text IS NULL THEN jd_signed_at ELSE NULL END,
+    jd_next_check_at=CASE WHEN $5::text IS NULL THEN jd_next_check_at ELSE NULL END,
     shipment_encrypted=COALESCE($5,shipment_encrypted),shipped_at=COALESCE($6,shipped_at),received_at=COALESCE($7,received_at),
     aftersale_reason=COALESCE($8,aftersale_reason),previous_state=COALESCE($9,previous_state)
     WHERE id=$1 RETURNING id,state,version`,[r.id,next,now,patch.carrier??null,patch.shipment??null,patch.shipped??null,patch.received??null,patch.reason??null,patch.previous??null,patch.carrierCode??null])).rows[0];return updated;

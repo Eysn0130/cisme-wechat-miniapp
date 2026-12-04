@@ -95,3 +95,14 @@ it('does no outbound work without current protected credentials and honors revoc
   expect(await queryJdTracking(file,waybill,provider,clock)).toEqual({status:'unavailable',events:[]});
   expect(provider).toHaveBeenCalledTimes(1);
 });
+
+it('accepts only a current unambiguous full delivery for a gift receipt', async () => {
+  const {signedDelivery} = await import('../../services/api/src/jdGiftReceipt.js');
+  const now = new Date(clock()), time = now.toISOString();
+  const signed = {time,label:'已签收',message:''};
+  for (const label of ['已退回','部分签收','已拒收','物流更新','运输异常']) {
+    expect(signedDelivery({status:'available',events:[signed,{...signed,label}]},now)).toBeNull();
+  }
+  expect(signedDelivery({status:'available',events:[signed]},new Date(+now-1))).toBeNull();
+  expect(signedDelivery({status:'available',events:[signed]},now)).toEqual(now);
+});

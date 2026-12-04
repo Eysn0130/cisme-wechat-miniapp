@@ -14,7 +14,7 @@ import {rewardWallet,rewardSelection,rewardClaim,rewardReceipt,abandonReward,rew
 import {pendingReward,prepareReward,forgetReward,type RewardPending} from '../../services/reward-command-store';
 const uuid=/^[0-9a-f-]{36}$/i;
 function presentRewardClaim(claim: RewardClaim) {
- return {...claim, displayImage: rewardOrderThumbnail(claim.item.code), date: rewardDate(claim.createdAt), label: rewardState[claim.state]};
+ return {...claim, displayImage: rewardOrderThumbnail(claim.item.code), date: rewardDate(claim.createdAt), label: claim.state==='shipped'&&claim.signedAt?'快递已签收':rewardState[claim.state], dueLabel: claim.autoReceiptAt?rewardExpiry(claim.autoReceiptAt):''};
 }
 type PresentedClaim = ReturnType<typeof presentRewardClaim>;
 type PresentedWallet = Omit<RewardWallet, 'claims'> & {claims: PresentedClaim[]};
@@ -41,11 +41,10 @@ Page({
  onUnload(){clearFoil(this);this.alive=false;this.visible=false;this.epoch++;cancelPageReads(this);this.setData({...empty});},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
  async onPullDownRefresh(){
-  const refreshTracking=this.data.trackingState!=='idle';
-  try{await this.load();if(refreshTracking&&!this.data.error)await this.loadClaimTracking();}finally{wx.stopPullDownRefresh();}
+  try{await this.load();}finally{wx.stopPullDownRefresh();}
  },
  current(epoch?:number){return this.alive&&this.visible&&(epoch===undefined||epoch===this.epoch)&&this.token===getApp<IAppOption>().globalData.sessionToken&&this.context===commerceContextRevision();},
- async load(){if(!this.current()||this.data.busy||this.data.invalidInvitation)return;if(this.data.inviteToken){await navigateAfterAuthentication('/pages/home/index');return;}const epoch=++this.epoch;this.setData({loading:true,error:'',...trackingReset});
+ async load(recoverTrackingBinding=true){if(!this.current()||this.data.busy||this.data.invalidInvitation)return;if(this.data.inviteToken){await navigateAfterAuthentication('/pages/home/index');return;}const epoch=++this.epoch;this.setData({loading:true,error:'',...trackingReset});
   try{
    if(this.data.mode==='wallet'){
     const wallet=await rewardWallet(this);if(!this.current(epoch))return;
@@ -53,7 +52,7 @@ Page({
    }else{
     if(!uuid.test(this.data.claimId))throw {title:'领取订单链接无效'};
     const claim=await rewardClaim(this,this.data.claimId);if(!this.current(epoch))return;
-    this.setData({claim:presentRewardClaim(claim),memberId:claim.memberId,stateLabel:rewardState[claim.state]??'状态待更新',claimDate:rewardDate(claim.createdAt),
+    this.setData({claim:presentRewardClaim(claim),memberId:claim.memberId,stateLabel:presentRewardClaim(claim).label??'状态待更新',claimDate:rewardDate(claim.createdAt),
       shippedDate:claim.shippedAt ? rewardExpiry(claim.shippedAt) : '', receivedDate:claim.receivedAt ? rewardExpiry(claim.receivedAt) : ''});
    }
    const pending=pendingReward(this.data.memberId);if(!this.current(epoch))return;this.setData({pending,unknown:Boolean(pending)});
@@ -65,6 +64,8 @@ Page({
    if((error as {code?:string})?.code==='REWARD_ONBOARDING_REQUIRED'&&this.data.inviteToken){const app=getApp<IAppOption>();app.globalData.onboardingReturnUrl=`/pages/rewards/index?invite=${this.data.inviteToken}`;app.globalData.onboardingReturnToken=this.token;await navigateAfterAuthentication('/pages/home/index');}
    else{if(['REWARD_LINK_UNAVAILABLE','REWARD_ALL_SOLD_OUT'].includes((error as {code?:string})?.code??''))clearRewardInvitation(this.data.inviteToken);this.setData({error:rewardCopy(error)});}
   }}finally{if(this.current(epoch))this.setData({loading:false});}
+  if(this.current(epoch)&&!this.data.error&&this.data.mode==='claim'&&this.data.claim?.trackingNumber)
+    await this.loadClaimTracking(recoverTrackingBinding);
  },
  async loadMoreClaims(){const wallet=this.data.wallet;if(!wallet?.claimsNextCursor||this.data.busy||this.data.loading)return;const epoch=this.epoch;this.setData({busy:true,error:''});try{const page=await rewardWallet(this,wallet.claimsNextCursor);if(!this.current(epoch))return;const ids=new Set(wallet.claims.map(c=>c.id));this.setData({wallet:{...wallet,claims:[...wallet.claims,...page.claims.filter(c=>!ids.has(c.id)).map(presentRewardClaim)],moreClaims:page.moreClaims,claimsNextCursor:page.claimsNextCursor??null}});}catch(error){if(this.current(epoch))this.setData({error:rewardCopy(error)});}finally{if(this.current(epoch))this.setData({busy:false});}},
  back(){if(this.data.busy)return;if(this.data.productsOpen){this.closeProducts();return;}if(this.data.rulesOpen){this.closeRules();return;}if(this.data.returnOpen){this.closeReturn();return;}wx.navigateBack({fail:()=>wx.switchTab({url:this.token?'/pages/profile/index':'/pages/community/index'})});},
@@ -93,7 +94,7 @@ Page({
  editReturn(event:WechatMiniprogram.Input){if(!this.data.busy)this.setData({returnReason:event.detail.value});},
  submitReturn(){if(this.data.returnReason.trim().length<3){this.setData({error:'请简单说明遇到的问题'});return;}void this.claimAction('request_return');},
  copyTracking(){if(this.data.claim?.trackingNumber)wx.setClipboardData({data:this.data.claim.trackingNumber});},
- async loadClaimTracking(){
+ async loadClaimTracking(recoverBinding:unknown=true){
   const claim=this.data.claim;
   if(!this.current()||!claim?.trackingNumber||this.data.busy||this.data.loading||this.data.trackingState==='loading')return;
   const epoch=this.epoch;
@@ -101,12 +102,16 @@ Page({
   try{
    const result=await pageRead<TrackingReply>(this,{path:`/v1/me/rewards/claims/${encodeURIComponent(claim.id)}/tracking?version=${claim.version}`,cacheTags:['rewards']});
    if(!this.current(epoch))return;
-   this.setData({trackingState:result.status,trackingEvents:result.events.map((event,index)=>({
+   const latest=result.events[0];
+   const delivered=result.status==='available'&&latest?.label==='已签收'&&Date.parse(latest.time)<=Date.now()
+    &&!result.events.some(e=>e.time===latest.time&&e.label!=='已签收');
+   this.setData({...(claim.state==='shipped'&&result.status==='available'?{stateLabel:delivered?'快递已签收':rewardState.shipped}:{}),
+    trackingState:result.status,trackingEvents:result.events.map((event,index)=>({
     ...event,key:`${event.time}-${index}`,date:rewardExpiry(event.time)
    }))});
   }catch(error){
    if(!this.current(epoch))return;
-   if((error as {code?:string})?.code==='REWARD_CHANGED'){await this.load();return;}
+   if(recoverBinding!==false&&(error as {code?:string})?.code==='REWARD_CHANGED'){await this.load(false);return;}
    this.setData({trackingState:'error'});
   }
  },

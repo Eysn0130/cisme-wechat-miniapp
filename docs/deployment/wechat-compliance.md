@@ -103,7 +103,7 @@ npx tsx scripts/wechat-trade-readiness.ts --configure-paths --published-version 
 
 - 商城微信支付订单优先使用已批准的微信物流查询组件，同城和自提显示本单履约状态。微信组件打不开时，商城复用活动礼品和积分兑换的轨迹视图。
 - 首次签约通过京东官网「物流合作」提交企业咨询，选择「仅运输配送服务（快递/快运）」，也可拨京东物流 950616 转当地企业快递销售。请销售确认寄件合同、账号和轨迹权限、服务报价、调用限制以及历史运单覆盖。 [京东物流企业合作表单](https://getwuce.jdl.com/#/diyForm?formCode=BD3187473889098990208&channelL1Code=l1-ch8&channelCode=wucech87211) [京东客服与合作咨询](https://help.jd.com/user/issue/270-314.html)
-- 京东快递直连按需查询原运单。已签约的 CISME 商家通过京东物流开放平台资质管理创建「自研商家」应用，申请「京东物流标准轨迹服务」。由京东物流开通的商家工作台账号授权该应用，核对授权客户编码能查本批运单。 [京东物流平台使用流程](https://open.jdl.com/#/devSupport/53220) [轨迹查询接口](https://open.jdl.com/#/open-business-document/api-doc/469/2184) [API 签名说明](https://open.jdl.com/#/devSupport/53211)
+- 京东快递直连查询订单的当前运单。商城快递订单的确认收货以微信回执为准，微信通常于发货后第 10 天自动确认。活动礼品和积分兑换保留会员主动确认；后台复查当前京东运单仍为完整签收且已满 168 小时时，自动完成仍待收货的礼品订单。新旧单采用同一签收起点，售后中、退回、部分签收及未取得签收证据的订单不会按时钟推进。已签约的 CISME 商家通过京东物流开放平台资质管理创建「自研商家」应用，申请「京东物流标准轨迹服务」。由京东物流开通的商家工作台账号授权该应用，核对授权客户编码能查本批运单。 [京东物流平台使用流程](https://open.jdl.com/#/devSupport/53220) [轨迹查询接口](https://open.jdl.com/#/open-business-document/api-doc/469/2184) [API 签名说明](https://open.jdl.com/#/devSupport/53211)
 - 正式启用时，将 `COMMERCE_JD_TRACKING_FILE` 指向 API 用户可读的绝对路径，文件为 `0600` 的 JSON，包含京东应用的 `appKey`、`appSecret`、`accessToken`、令牌有效期 `expiresAt`（带时区的 ISO 时间），以及京东授权的 `customerCode` 或 `businessUnitCode` 其中一项。京东要求时另填 `userIdentity`。源代码和小程序包不含这些凭据。
 - 在开放平台「控制台 → 个人中心 → 基本信息」维护运营邮箱。京东访问令牌有效期 365 天，进入到期前 10 天可在授权系统续期并收到官方邮件提醒。在续期窗口更新令牌和有效期并原子替换保护文件，服务端每次查询读取当前文件。刷新令牌到期后需要商家重新授权。 [京东物流授权说明](https://open.jdl.com/#/devSupport/53392)
 - 上线前核对隐私告知及授权范围，用体验版真实账号分别核验一票已交寄的商城运单和礼品运单。页面分别展示发货登记和承运商轨迹。查不到轨迹时保留复制单号。

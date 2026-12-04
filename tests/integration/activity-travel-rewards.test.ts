@@ -5,6 +5,7 @@ import {loadConfig} from '@cisme/config';
 import {testPool,resetDatabase,TEST_DATABASE_URL} from '@cisme/testkit';
 import {createApp} from '../../services/api/src/server';
 import {createApiGatewayStorage} from '../../services/api/src/storage';
+import {JdGiftReceiptWatch} from '../../services/api/src/jdGiftReceipt';
 import {ActivityRewardService} from '../../services/api/src/activityRewards';
 import {AuthorityService} from '../../services/api/src/authority';
 import {DeliveryAddressService} from '../../services/api/src/deliveryAddress';
@@ -205,6 +206,32 @@ describe('TRV native service and HTTP business authority',()=>{
   const order=await app.inject({method:'POST',url:'/v1/me/orders',headers:{...auth(x.p),'idempotency-key':key()},payload:{quoteId:qr.json().id}});expect(order.statusCode,order.body).toBe(200);
   expect((await rewards.mine(x.p.memberId)).coupons[0]?.state).toBe('locked');
   await transaction(pool,c=>settlePurchaseCoupon(c,order.json().id,'consume',new Date()));expect((await rewards.mine(x.p.memberId)).coupons[0]?.state).toBe('used');
+ });
+ it('rechecks JD delivery at exactly seven days and issues a single coupon under concurrent workers',async()=>{
+  const x=await ready(),r=await claim(x);
+  const signed=new Date(Date.now()+1000), due=new Date(+signed+7*86400000);
+  const waybill='JD-SIGNED-SEVEN';
+  await rewards.operate(operator.memberId,r.id,key(),'ship',{expectedVersion:1,carrierName:'京东快递',trackingNumber:waybill});
+  const watch=new JdGiftReceiptWatch(pool,config,async parcel=>parcel.trackingNumber===waybill
+    ?{status:'available',events:[{time:signed.toISOString(),label:'已签收',message:''}]}:{status:'unavailable',events:[]});
+  await watch.runCycle(new Date(+due-1));
+  expect(await rewards.detail(x.p.memberId,r.id)).toMatchObject({state:'shipped',signedAt:signed.toISOString(),autoReceiptAt:due.toISOString(),couponId:null});
+  await Promise.all([watch.runCycle(due),watch.runCycle(due)]);
+  expect(await rewards.detail(x.p.memberId,r.id)).toMatchObject({state:'received',autoReceiptAt:null,receivedAt:due.toISOString()});
+  expect((await pool.query('SELECT id FROM member_purchase_coupon WHERE source_claim_id=$1',[r.id])).rowCount).toBe(1);
+  expect((await pool.query("SELECT id FROM audit_log WHERE object_id=$1 AND principal_id='system:jd-gift-receipt'",[r.id])).rowCount).toBe(1);
+ });
+ it('discards late signed delivery when the gift starts aftersales during the carrier request',async()=>{
+  const x=await ready(),r=await claim(x), waybill='JD-RETURN-GIFT-TEST';
+  await rewards.operate(operator.memberId,r.id,key(),'ship',{expectedVersion:1,carrierName:'京东快递',trackingNumber:waybill});
+  const signed=new Date(Date.now()+2000),due=new Date(+signed+7*86400000);
+  const watch=new JdGiftReceiptWatch(pool,config,async parcel=>{
+   expect(parcel.trackingNumber).toBe(waybill);
+   await rewards.operate(x.p.memberId,r.id,key(),'request_return',{expectedVersion:2,reason:'隔离测试申请售后'});
+   return {status:'available',events:[{time:signed.toISOString(),label:'已签收',message:''}]};
+  });
+  await watch.runCycle(due);
+  expect(await rewards.detail(x.p.memberId,r.id)).toMatchObject({state:'aftersale_requested',signedAt:null,couponId:null});
  });
  it('returns only the current owner’s gift tracking without changing fulfillment or issuing a coupon',async()=>{
   const x=await ready(),r=await claim(x);

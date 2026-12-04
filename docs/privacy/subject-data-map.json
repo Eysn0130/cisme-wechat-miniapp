@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "b2eef636bebfc5882f942e74a5097be627786b9211ac1f743fd6446169604868",
+  "migrationSetSha256": "bf01a3fe6d007ffffa303a1b51d97460251005d1736e3e320e5cef55938fed2c",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -54,7 +54,9 @@
         "shipment_encrypted",
         "operation_id",
         "request_sha256",
-        "carrier_code"
+        "carrier_code",
+        "jd_signed_at",
+        "jd_next_check_at"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -5780,7 +5782,9 @@
         "key_version",
         "operation_id",
         "request_sha256",
-        "carrier_code"
+        "carrier_code",
+        "jd_signed_at",
+        "jd_next_check_at"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",

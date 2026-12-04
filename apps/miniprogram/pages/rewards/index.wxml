@@ -31,9 +31,10 @@
   <view class="reward-order-item"><image src="{{claim.displayImage}}" mode="aspectFit"/><view><text class="reward-strong">{{claim.item.name}}</text><text>{{claim.item.shampoo}} {{claim.item.shampooMl}}mL</text><text>{{claim.item.conditioner}} {{claim.item.conditionerMl}}mL</text></view></view>
   <view wx:if="{{claim.trackingNumber}}" class="reward-order-info"><view class="reward-section-head"><text class="reward-strong">{{claim.carrierName}}</text><button class="action-text" bindtap="copyTracking">复制单号</button></view><text>{{claim.trackingNumber}}</text>
   <text wx:if="{{shippedDate}}" class="reward-small">发货登记 {{shippedDate}}</text>
+  <text wx:if="{{claim.dueLabel}}" class="reward-small">预计 {{claim.dueLabel}} 自动收货</text>
   <text wx:if="{{receivedDate}}" class="reward-small">确认收货 {{receivedDate}}</text>
   <template wx:if="{{trackingState !== 'idle' && trackingState !== 'loading'}}" is="shipment-tracking" data="{{events: trackingEvents, message: trackingState === 'unavailable' ? '暂无法查到轨迹，可复制单号查询' : trackingState === 'error' ? '查询失败，请稍后重试' : ''}}"/>
-  <button wx:if="{{trackingState !== 'unavailable'}}" class="action-text reward-tracking-button {{busy || loading || trackingState === 'loading' ? 'text-button--disabled' : ''}}" disabled="{{busy || loading || trackingState === 'loading'}}" bindtap="loadClaimTracking">{{trackingState === 'idle' ? '查看物流详情' : trackingState === 'loading' ? '查询中…' : trackingState === 'error' ? '重试' : '更新物流'}}</button>
+  <button class="action-text reward-tracking-button {{busy || loading || trackingState === 'loading' ? 'text-button--disabled' : ''}}" disabled="{{busy || loading || trackingState === 'loading'}}" bindtap="loadClaimTracking">{{trackingState === 'idle' ? '查看物流详情' : trackingState === 'loading' ? '查询中…' : trackingState === 'error' ? '重试' : '更新物流'}}</button>
   </view>
   <view wx:if="{{claim.address}}" class="reward-order-info"><text class="reward-strong">{{claim.address.recipientName}} · {{claim.address.phone}}</text><text>{{claim.address.province}}{{claim.address.city}}{{claim.address.district}} {{claim.address.detail}}</text></view>
   <view class="reward-order-info reward-order-info--row"><text>领取日期 {{claimDate}}</text><text class="reward-strong">实付 ¥0.00</text></view>

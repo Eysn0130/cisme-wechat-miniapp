@@ -43,6 +43,7 @@
   <view wx:for="{{redemptions}}" wx:key="id" class="club-card">
    <view class="club-card-heading"><text class="club-task-title">{{item.item.name}} × {{item.quantity}}</text><text>{{item.stateLabel}}</text></view>
    <text class="club-copy">使用 {{item.pointsCost}} 积分</text>
+   <text wx:if="{{item.autoReceiptAt}}" class="club-copy">签收满 7 天自动收货</text>
    <block wx:if="{{item.trackingNumber}}">
     <text class="club-copy">{{item.carrierName}} · {{item.trackingNumber}}</text>
     <template wx:if="{{giftTracking.id === item.id && giftTracking.version === item.version && !giftTracking.loading}}" is="shipment-tracking" data="{{events: giftTracking.events, message: giftTracking.message}}"/>

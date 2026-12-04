@@ -62,3 +62,19 @@ it('uses the same versioned shipment for the plugin and the inline carrier fallb
   expect(page.data.tracking.events).toMatchObject([{date:'2026.12.01 09:15',label:'派送中',message:'隔离轨迹'}]);
   page.onHide();expect(page.data.tracking).toBeNull();
 });
+
+it('automatically reads the JD parcel on detail entry and keeps delivery separate from WeChat receipt',async()=>{
+  const parcel={orderId:id,id:shipmentId,version:2,carrierCode:'JD',carrierName:'京东快递',trackingNumber:'JD-FIXTURE-01',
+    deliveryMethod:'express',logisticsState:'shipped',receiptConfirmedAt:null};
+  const time='2026-01-01T00:00:00Z';
+  const track=(label:string)=>({orderId:id,shipmentId,source:'jd_logistics',observedAt:time,events:[{time,label,message:'合成轨迹'}]});
+  mocks.request.mockResolvedValueOnce(parcel).mockResolvedValueOnce(track('已签收'));
+  await page.loadShipment();
+  await vi.waitFor(()=>expect(page.data.shipment.stateLabel).toBe('快递已签收'));
+  expect(page.data.shipment.receiptConfirmedAt).toBeNull();
+  expect(open).not.toHaveBeenCalled();
+  mocks.request.mockResolvedValueOnce(track('已退回'));
+  await page.loadTracking();
+  expect(page.data.shipment.stateLabel).toBe('已退回');
+  expect(page.data.shipment.receiptConfirmedAt).toBeNull();
+});

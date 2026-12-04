@@ -10,7 +10,7 @@ export type PointsTask={id:string;title:string;amount:number;condition:string;li
 export interface PointsClub {tasks?:PointsTask[];upcomingPolicies?:Array<{version:string;rules:PointRules;starts_at:string;ends_at:string|null}>;memberId:string;enabled:boolean;policy:{version:string;rules:PointRules}|null;serverDay:string;checkedIn:boolean;streak:number;
  today:{id:string;products:string[];note:string;version:number}|null;badges:Array<{code:string;earned_at:string}>;pendingRewardSources:number;questionnaireCompleted:boolean;birthday:string|null;birthdayChangeAfter:string|null}
 export interface PointsGift {skuId:string;name:string;label:string;image:string|null;points:number;version:number;availableQuantity:number;policyVersion:string}
-export interface PointsRedemption {id:string;skuId:string;quantity:number;pointsCost:number;item:{name:string;label:string;image:string|null};state:string;version:number;carrierName:string|null;trackingNumber:string|null;createdAt:string;updatedAt:string;stateLabel?:string}
+export interface PointsRedemption {id:string;skuId:string;quantity:number;pointsCost:number;item:{name:string;label:string;image:string|null};state:string;version:number;carrierName:string|null;trackingNumber:string|null;signedAt?:string|null;autoReceiptAt?:string|null;createdAt:string;updatedAt:string;stateLabel?:string}
 export function pointInteger(v:unknown,nonnegative=true){if(typeof v!=='number'&&typeof v!=='string'||typeof v==='string'&&!/^-?\d+$/.test(v))throw new Error('POINTS_INTEGER_INVALID');const n=Number(v);if(!Number.isSafeInteger(n)||nonnegative&&n<0)throw new Error('POINTS_INTEGER_INVALID');return n;}
 export function parsePointBalances(v:any):PointBalances{
  if(!v||typeof v!=='object')throw new Error('POINTS_BALANCE_UNAVAILABLE');

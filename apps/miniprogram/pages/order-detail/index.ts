@@ -262,7 +262,7 @@ Page({
     },remaining===4?700:1500);
     this.paymentFollowupTimer=timer;
   },
-  async loadShipment(){
+  async loadShipment(recoverBinding:unknown=true){
     if(!this.canAct()||this.data.busy)return;
     const attempt=++this.shipmentAttempt;
     this.trackingAttempt+=1;this.setData({tracking:null,trackingLoading:false,trackingError:""});
@@ -285,6 +285,8 @@ Page({
       const fulfillmentLabel=row.id?orderFulfillmentLabel(row.receiptConfirmedAt?"completed":"shipped"):null;
       this.setData({shipment:{...row,stateLabel,shippedLabel,fulfillmentLabel,noCourier},shipmentLoading:false,
         ...(row.receiptConfirmedAt?{receiptKey:"",receiptVersion:0}:{})});
+      if(!this.data.closedRights&&row.id&&row.trackingNumber&&!noCourier
+        &&(row.carrierCode==='JD'||!row.carrierCode&&row.carrierName==='京东快递'))void this.loadTracking(recoverBinding!==false);
       const receiptKey=`${epoch}:${row.id}:${row.version}`;
       if(!this.data.closedRights&&row.id&&!noCourier&&!row.receiptConfirmedAt&&row.wechatSyncState==='synced'
         &&order?.status==='paid'&&order.transactionSourceKind==='verified_commerce'
@@ -321,13 +323,13 @@ Page({
       await plugin.openWaybillTracking({waybillToken:result.waybillToken});
     }catch(error){
       if(!current())return;
-      if((error as {code?:string})?.code==='LOGISTICS_BINDING_CHANGED'){await this.loadShipment();return;}
+      if((error as {code?:string})?.code==='LOGISTICS_BINDING_CHANGED'){await this.loadShipment(false);return;}
       fallback=true;
     }
     finally{if(current())this.setData({trackingLoading:false});}
     if(fallback&&current())await this.loadTracking();
   },
-  async loadTracking(){
+  async loadTracking(recoverBinding=true){
     if(this.data.closedRights||!this.canAct()||this.data.busy||this.data.shipmentLoading||this.data.trackingLoading||!this.data.shipment?.id||this.data.shipment.noCourier)return;
     const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=historicalCommerceToken(),
       shipmentId=this.data.shipment.id,version=this.data.shipment.version,attempt=++this.trackingAttempt;
@@ -337,10 +339,16 @@ Page({
       if(!current())return;
       if(row.orderId!==this.data.id||row.shipmentId!==shipmentId||!['wechat_logistics','jd_logistics'].includes(row.source)||!Number.isFinite(Date.parse(row.observedAt))
         ||!Array.isArray(row.events)||row.events.length>200||row.events.some(e=>!Number.isFinite(Date.parse(e.time))||typeof e.message!=="string"||e.message.length>2000))throw Error("Invalid tracking");
-      this.setData({tracking:{events:trackingRows(row.events)},trackingLoading:false});
+      const shipment=this.data.shipment;
+      const latest=row.events[0];
+      const currentLabel=latest?.label&&Date.parse(latest.time)<=Date.now()
+        &&!row.events.some(event=>event.time===latest.time&&event.label!==latest.label)?latest.label:null;
+      this.setData({tracking:{events:trackingRows(row.events)},trackingLoading:false,
+        ...(row.source==='jd_logistics'&&shipment&&!shipment.receiptConfirmedAt&&shipment.logisticsState==='shipped'
+          ?{shipment:{...shipment,stateLabel:currentLabel==='已签收'?'快递已签收':currentLabel??'已发货'}}:{})});
     }catch(error){
       if(!current())return;
-      if((error as {code?:string})?.code==='LOGISTICS_BINDING_CHANGED'){await this.loadShipment();return;}
+      if(recoverBinding&&(error as {code?:string})?.code==='LOGISTICS_BINDING_CHANGED'){await this.loadShipment(false);return;}
       this.setData({tracking:null,trackingLoading:false,trackingError:"暂无法查到轨迹，可稍后重试或复制运单号查询"});
     }
   },

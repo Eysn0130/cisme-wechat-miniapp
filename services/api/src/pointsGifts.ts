@@ -1,3 +1,4 @@
+import {giftAutoReceiptAt} from './rewardLedger.js';
 import {createHash,randomUUID} from 'node:crypto';
 import type pg from 'pg';
 import {DomainError} from '@cisme/domain';
@@ -21,6 +22,7 @@ export class PointsGiftService{
  constructor(private pool:pg.Pool,private authority:AuthorityService,private addresses:DeliveryAddressService,private environment:string,
   private queryTracking?:ParcelLookup){}
  private view(r:any){return {id:r.id,skuId:r.sku_id,quantity:r.quantity,pointsCost:r.points_cost,item:r.item_snapshot,state:r.state,version:r.version,
+   signedAt:r.jd_signed_at??null,autoReceiptAt:r.state==='shipped'?giftAutoReceiptAt(r.jd_signed_at):null,
    carrierName:r.carrier_name,...(r.carrier_code?{carrierCode:r.carrier_code}:{}),trackingNumber:r.tracking_number,createdAt:r.created_at,updatedAt:r.updated_at};}
  async offers(memberId:string|undefined,now=new Date(),management=false){
   const member=owner(memberId);if(management)await this.authority.require(member,'commerce.product.manage');return transaction(this.pool,async c=>{await lockPointWallet(c,member,true);const policy=await activePointPolicy(c,now);
