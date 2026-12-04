@@ -46,10 +46,10 @@
    <text wx:if="{{item.autoReceiptAt}}" class="club-copy">签收满 7 天自动收货</text>
    <block wx:if="{{item.trackingNumber}}">
     <text class="club-copy">{{item.carrierName}} · {{item.trackingNumber}}</text>
-    <template wx:if="{{giftTracking.id === item.id && giftTracking.version === item.version && !giftTracking.loading}}" is="shipment-tracking" data="{{events: giftTracking.events, message: giftTracking.message}}"/>
+    <template wx:if="{{giftTracking.id === item.id && giftTracking.version === item.version && (!giftTracking.loading || giftTracking.events.length)}}" is="shipment-tracking" data="{{events: giftTracking.events, message: giftTracking.message}}"/>
     <view class="club-actions">
      <button class="club-text" data-id="{{item.id}}" bindtap="copyGiftTracking">复制单号</button>
-     <button class="club-text {{busy || (giftTracking.id === item.id && giftTracking.version === item.version && giftTracking.loading) ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="loadGiftTracking" disabled="{{busy || (giftTracking.id === item.id && giftTracking.version === item.version && giftTracking.loading)}}">{{giftTracking.id === item.id && giftTracking.version === item.version ? (giftTracking.loading ? '查询中…' : '更新物流') : '查看物流详情'}}</button>
+     <button wx:if="{{giftTracking.id !== item.id || giftTracking.version !== item.version}}" class="club-text {{busy || (giftTracking.id === item.id && giftTracking.version === item.version && giftTracking.loading) ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="loadGiftTracking" disabled="{{busy || (giftTracking.id === item.id && giftTracking.version === item.version && giftTracking.loading)}}">查看物流详情</button>
     </view>
    </block>
    <view class="club-actions">

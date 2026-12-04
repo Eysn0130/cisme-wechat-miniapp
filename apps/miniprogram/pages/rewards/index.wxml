@@ -4,7 +4,7 @@
  <view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">{{mode==='wallet'?'我的奖励':'领取订单'}}</text></view>
  <view class="reward-body" aria-hidden="{{surveyOpen||rulesOpen||returnOpen||productsOpen}}">
  <view wx:if="{{loading}}" class="reward-loading" aria-live="polite"><view class="page-read-loading__indicator"></view></view>
- <view wx:if="{{error}}" class="reward-error" aria-live="assertive"><text>{{error}}</text><button wx:if="{{!invalidInvitation}}" class="action-text {{busy||loading?'control--disabled':''}}" bindtap="load" disabled="{{busy||loading}}">重试</button><button wx:if="{{!wallet&&(inviteToken||invalidInvitation)}}" class="action-text" bindtap="openWallet">我的奖励</button></view>
+ <view wx:if="{{error}}" class="reward-error" aria-live="assertive"><text>{{error}}</text><button wx:if="{{!invalidInvitation && mode!=='claim'}}" class="action-text {{busy||loading?'control--disabled':''}}" bindtap="load" disabled="{{busy||loading}}">重试</button><button wx:if="{{!wallet&&(inviteToken||invalidInvitation)}}" class="action-text" bindtap="openWallet">我的奖励</button></view>
  <view wx:if="{{unknown}}" class="reward-recovery"><text class="reward-strong">核对上次操作</text><button wx:if="{{pending.kind==='claim'}}" class="primary {{busy?'primary--disabled':''}}" bindtap="retryPending" loading="{{busy}}" disabled="{{busy}}">重试领取</button><button class="action-text {{busy?'control--disabled':''}}" bindtap="cancelPending" disabled="{{busy}}">核对或取消待确认操作</button></view>
  <block wx:if="{{mode==='wallet'&&wallet}}">
   <view class="page-section-tabs"><section-tabs id="page-tabs" items="{{[{id:'rewards',label:'活动奖励'},{id:'coupons',label:'正装优惠'}]}}" value="{{tab}}" label="我的奖励" bindchange="changeTab" disabled="{{busy}}"/></view>
@@ -33,8 +33,7 @@
   <text wx:if="{{shippedDate}}" class="reward-small">发货登记 {{shippedDate}}</text>
   <text wx:if="{{claim.dueLabel}}" class="reward-small">预计 {{claim.dueLabel}} 自动收货</text>
   <text wx:if="{{receivedDate}}" class="reward-small">确认收货 {{receivedDate}}</text>
-  <template wx:if="{{trackingState !== 'idle' && trackingState !== 'loading'}}" is="shipment-tracking" data="{{events: trackingEvents, message: trackingState === 'unavailable' ? '暂无法查到轨迹，可复制单号查询' : trackingState === 'error' ? '查询失败，请稍后重试' : ''}}"/>
-  <button class="action-text reward-tracking-button {{busy || loading || trackingState === 'loading' ? 'text-button--disabled' : ''}}" disabled="{{busy || loading || trackingState === 'loading'}}" bindtap="loadClaimTracking">{{trackingState === 'idle' ? '查看物流详情' : trackingState === 'loading' ? '查询中…' : trackingState === 'error' ? '重试' : '更新物流'}}</button>
+  <template wx:if="{{trackingEvents.length || trackingState !== 'idle' && trackingState !== 'loading'}}" is="shipment-tracking" data="{{events: trackingEvents, message: trackingState === 'unavailable' ? '暂无物流更新' : trackingState === 'error' ? '物流暂未更新' : ''}}"/>
   </view>
   <view wx:if="{{claim.address}}" class="reward-order-info"><text class="reward-strong">{{claim.address.recipientName}} · {{claim.address.phone}}</text><text>{{claim.address.province}}{{claim.address.city}}{{claim.address.district}} {{claim.address.detail}}</text></view>
   <view class="reward-order-info reward-order-info--row"><text>领取日期 {{claimDate}}</text><text class="reward-strong">实付 ¥0.00</text></view>

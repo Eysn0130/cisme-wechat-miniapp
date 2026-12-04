@@ -1,3 +1,4 @@
+import {watchVisibleParcel,retryVisibleRead,stopWatchingParcel} from '../../services/parcel-refresh';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {confirmCreditOwner} from '../../services/points-feedback';
 import{sectionTabValue}from'../../services/section-tabs';
@@ -70,6 +71,7 @@ Page({
   this.setData({navigating:false,busy:false,suggestionBusy:false,loadingMore:false,redemptionsLoading:false,giftTracking:null});void this.load();
  },
  onHide(){
+  stopWatchingParcel(this);
   this.visible=false;this.data.loadAttempt++;this.trackingAttempt++;this.syncing=false;
   this.stopSync();cancelPageReads(this);
   if(this.networkListener){wx.offNetworkStatusChange(this.networkListener);this.networkListener=null;}
@@ -210,17 +212,26 @@ Page({
   if(number)wx.setClipboardData({data:number});
  },
  async loadGiftTracking(e:WechatMiniprogram.TouchEvent){
-  const row=this.data.redemptions.find(item=>item.id===e.currentTarget.dataset.id);
+  const id=String(e.currentTarget.dataset.id);
+  watchVisibleParcel(this,async()=>{
+    const active=this.data.giftTracking;
+    if(active&&this.current()&&!this.data.busy&&!this.data.navigating)await this.refreshGiftTracking(active.id);
+  });
+  await this.refreshGiftTracking(id);
+ },
+ async refreshGiftTracking(giftId:string){
+  const row=this.data.redemptions.find(item=>item.id===giftId);
   const active=this.data.giftTracking;
   if(!this.current()||this.data.busy||!row?.trackingNumber||active?.loading&&active.id===row.id&&active.version===row.version)return;
   const {id,version}=row,attempt=++this.trackingAttempt;
   const current=()=>this.current()&&attempt===this.trackingAttempt&&this.data.redemptions.some(item=>item.id===id&&item.version===version);
-  const base={id,version,loading:false,message:'',events:[]};
+  const base={id,version,loading:false,message:'',events:active?.id===id&&active.version===version?active.events:[]};
   this.setData({giftTracking:{...base,loading:true}});
   try{
    const result=await pageRead<GiftTrackReply>(this,{path:`/v1/me/points/redemptions/${encodeURIComponent(id)}/tracking?version=${version}`,cacheTags:['points']});
    if(!current())return;
-   this.setData({giftTracking:{...base,message:result.status==='unavailable'?'暂无法查到轨迹，可复制单号查询':'',
+   if(result.status==='unavailable'){this.setData({giftTracking:{...base,message:'暂无物流更新'}});return;}
+   this.setData({giftTracking:{...base,message:'',
     events:result.events.map((event,index)=>{
      const {date,time}=beijingDateParts(event.time);
      return {...event,key:`${event.time}:${index}`,date:`${date.replace(/-/g,'.')} ${time}`};
@@ -228,7 +239,8 @@ Page({
   }catch(error){
    if(!current())return;
    if((error as {code?:string})?.code==='POINTS_GIFT_CHANGED'){this.setData({giftTracking:null});await this.load();return;}
-   this.setData({giftTracking:{...base,message:'查询失败，请稍后重试'}});
+   this.setData({giftTracking:{...base,message:'物流暂未更新',...([401,403,404].includes((error as {status?:number})?.status??0)?{events:[]}:{} )}});
+   retryVisibleRead(this,error);
   }
  },
  async giftAction(e:WechatMiniprogram.TouchEvent){if(!this.current()||this.data.busy)return;const id=String(e.currentTarget.dataset.id),action=String(e.currentTarget.dataset.action),r=this.data.redemptions.find(x=>x.id===id);if(!r||!['cancel','receive','request_return'].includes(action))return;const attempt=this.data.loadAttempt;

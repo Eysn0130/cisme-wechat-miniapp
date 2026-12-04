@@ -139,7 +139,9 @@ describe.each<Name>(["management", "commission", "order-detail"])("PERF-11/12: %
   });
   it("renders runtime status and retry in the actual WXML rather than data alone", () => {
     const wxml = readFileSync(`apps/miniprogram/pages/${name}/index.wxml`, "utf8");
-    expect(wxml).toContain("runtimeCopy"); expect(wxml).toContain('bindtap="retryRuntime"');
+    expect(wxml).toContain("runtimeCopy");
+    if(name==='order-detail')expect(wxml).not.toContain('bindtap="retryRuntime"');
+    else expect(wxml).toContain('bindtap="retryRuntime"');
   });
 });
 
@@ -331,7 +333,7 @@ describe('native shipment and explicit receipt boundaries',()=>{
     await ready();page.setData({shipment:{id,orderId:id,version:1,logisticsState:'shipped'},shipmentLoading:false});
     const base=mocks.request.getMockImplementation()!;let fail=true;
     mocks.request.mockImplementation((o:any)=>o.path.endsWith('/tracking?version=1')?fail?Promise.reject(Error('offline')):Promise.resolve({orderId:id,shipmentId:id,source:'wechat_logistics',observedAt:new Date().toISOString(),events:[]}):base(o));
-    await page.loadTracking();expect(page.data.trackingError).toContain('暂无法查到轨迹');expect(page.data.trackingLoading).toBe(false);
+    await page.loadTracking();expect(page.data.trackingError).toBe('物流暂未更新');expect(page.data.trackingLoading).toBe(false);
     fail=false;await page.loadTracking();expect(page.data.tracking.events).toEqual([]);expect(page.data.trackingError).toBe('');
     expect(page.data.shipment.logisticsState).toBe('shipped');expect(page.data.shipment.receiptConfirmedAt).toBeUndefined();
   });

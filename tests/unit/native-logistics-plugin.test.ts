@@ -46,7 +46,7 @@ it.each(['hidden','changed member','changed shipment'])('never opens a stale res
 });
 it('keeps waybill copying available when official query is unavailable',async()=>{
   mocks.request.mockRejectedValue({title:'物流详情暂未开通，可以复制运单号查询或联系客服'});await page.openLogistics();
-  expect(page.data.trackingError).toContain('复制运单号');expect(open).not.toHaveBeenCalled();
+  expect(page.data.trackingError).toBe('物流暂未更新');expect(open).not.toHaveBeenCalled();
   await page.copyWaybill();expect((globalThis as any).wx.setClipboardData).toHaveBeenCalledWith({data:'SF123456789001'});
   page.data.closedRights=true;await page.openLogistics();expect(mocks.request).toHaveBeenCalledTimes(2);
 });
