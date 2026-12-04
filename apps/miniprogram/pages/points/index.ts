@@ -1,3 +1,4 @@
+import {watchVisibleParcel,retryVisibleRead,stopWatchingParcel} from '../../services/parcel-refresh';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {confirmCreditOwner} from '../../services/points-feedback';
 import{sectionTabValue}from'../../services/section-tabs';
@@ -70,6 +71,7 @@ Page({
   this.setData({navigating:false,busy:false,suggestionBusy:false,loadingMore:false,redemptionsLoading:false,giftTracking:null});void this.load();
  },
  onHide(){
+  stopWatchingParcel(this);
   this.visible=false;this.data.loadAttempt++;this.trackingAttempt++;this.syncing=false;
   this.stopSync();cancelPageReads(this);
   if(this.networkListener){wx.offNetworkStatusChange(this.networkListener);this.networkListener=null;}
@@ -133,7 +135,7 @@ Page({
    reads.push(Promise.allSettled([readPointsGifts(this),readMyRedemptions(null,this)]).then(([gifts,redemptions])=>{
     if(!this.current(attempt))return;
     this.setData({gifts:gifts.status==='fulfilled'?gifts.value.items.map(g=>({...g,image:g.image?nativeCatalogImage(g.image):null,stockLabel:g.availableQuantity<1?'暂时兑完':'剩余 '+g.availableQuantity+' 份'})):[]});
-    if(redemptions.status==='fulfilled')this.setData({redemptionsCursor:redemptions.value.nextCursor,redemptionsError:'',redemptions:redemptions.value.items.map(r=>({...r,stateLabel:r.state==='shipped'&&r.signedAt?'快递已签收':redemptionLabels[r.state]??'状态待核对'}))});
+    if(redemptions.status==='fulfilled')this.setData({redemptionsCursor:redemptions.value.nextCursor,redemptionsError:'',redemptions:redemptions.value.items.map(r=>({...r,stateLabel:r.state==='shipped'&&r.signedAt?'已签收':redemptionLabels[r.state]??'状态待核对'}))});
     this.setData({giftError:gifts.status==='rejected'||redemptions.status==='rejected'?'兑换商品或记录暂时无法更新。':''});
    }));
   }
@@ -194,7 +196,7 @@ Page({
  projectRules(){const c=this.data.club;this.setData({rulesRows:c?.policy?pointRuleRows(c.policy.rules):[],upcomingRules:(c?.upcomingPolicies??[]).map(p=>({version:p.version,startsLabel:new Date(Date.parse(p.starts_at)+8*3600000).toISOString().slice(0,16).replace('T',' '),rows:pointRuleRows(p.rules)}))});},
  chooseGift(e:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.recoveryPending||!this.data.club?.enabled)return;const gift=this.data.gifts.find(g=>g.skuId===e.currentTarget.dataset.id);if(!gift||gift.availableQuantity<1)return;const preferred=this.data.addresses.find(a=>a.isDefault)??this.data.addresses[0];this.setData({giftSelected:gift,giftQuantity:1,giftTotal:gift.points,selectedAddressId:preferred?.id??'',actionError:''});},
  changeGiftQuantity(e:WechatMiniprogram.TouchEvent){const g=this.data.giftSelected;if(!g||this.data.busy)return;const quantity=this.data.giftQuantity+Number(e.currentTarget.dataset.delta);if(!Number.isSafeInteger(quantity)||quantity<1||quantity>Math.min(99,g.availableQuantity))return;this.setData({giftQuantity:quantity,giftTotal:quantity*g.points});},
- async moreRedemptions(){const cursor=this.data.redemptionsCursor;if(!cursor||this.data.redemptionsLoading||this.data.loading)return;const attempt=this.data.loadAttempt;this.setData({redemptionsLoading:true,redemptionsError:''});try{const next=await readMyRedemptions(cursor,this);if(!this.current(attempt))return;const ids=new Set(this.data.redemptions.map(r=>r.id));this.setData({redemptions:this.data.redemptions.concat(next.items.filter(r=>!ids.has(r.id)).map(r=>({...r,stateLabel:r.state==='shipped'&&r.signedAt?'快递已签收':redemptionLabels[r.state]??'状态待核对'}))),redemptionsCursor:next.nextCursor});}catch{if(this.current(attempt))this.setData({redemptionsError:'更多兑换记录暂时无法加载。'});}finally{if(this.current(attempt))this.setData({redemptionsLoading:false});}},
+ async moreRedemptions(){const cursor=this.data.redemptionsCursor;if(!cursor||this.data.redemptionsLoading||this.data.loading)return;const attempt=this.data.loadAttempt;this.setData({redemptionsLoading:true,redemptionsError:''});try{const next=await readMyRedemptions(cursor,this);if(!this.current(attempt))return;const ids=new Set(this.data.redemptions.map(r=>r.id));this.setData({redemptions:this.data.redemptions.concat(next.items.filter(r=>!ids.has(r.id)).map(r=>({...r,stateLabel:r.state==='shipped'&&r.signedAt?'已签收':redemptionLabels[r.state]??'状态待核对'}))),redemptionsCursor:next.nextCursor});}catch{if(this.current(attempt))this.setData({redemptionsError:'更多兑换记录暂时无法加载。'});}finally{if(this.current(attempt))this.setData({redemptionsLoading:false});}},
  closeGift(){if(!this.data.busy)this.setData({giftSelected:null});},chooseAddress(e:WechatMiniprogram.TouchEvent){if(!this.data.busy)this.setData({selectedAddressId:String(e.currentTarget.dataset.id)});},
  async redeemGift(){if(!this.current()||this.data.busy||this.data.recoveryPending||!this.data.giftSelected||!this.data.club)return;if(this.data.addressesState!=='ready')return;const gift=this.data.giftSelected,address=this.data.addresses.find(a=>a.id===this.data.selectedAddressId);if(!address){this.setData({actionError:'请先添加并选择收货地址。'});return;}const attempt=this.data.loadAttempt;this.setData({busy:true,actionError:''});
   try{const command=preparePointsGift(this.data.club.memberId,{skuId:gift.skuId,offerVersion:gift.version,policyVersion:gift.policyVersion,expectedPoints:gift.points,quantity:this.data.giftQuantity,addressId:address.id,addressVersion:address.version});await dispatchPointsGift(command);if(this.current(attempt)){this.setData({busy:false,giftSelected:null,actionStatus:'兑换已完成，可在兑换记录中查看发货进度。'});await this.load();}}
@@ -210,17 +212,26 @@ Page({
   if(number)wx.setClipboardData({data:number});
  },
  async loadGiftTracking(e:WechatMiniprogram.TouchEvent){
-  const row=this.data.redemptions.find(item=>item.id===e.currentTarget.dataset.id);
+  const id=String(e.currentTarget.dataset.id);
+  watchVisibleParcel(this,async()=>{
+    const active=this.data.giftTracking;
+    if(active&&this.current()&&!this.data.busy&&!this.data.navigating)await this.refreshGiftTracking(active.id);
+  });
+  await this.refreshGiftTracking(id);
+ },
+ async refreshGiftTracking(giftId:string){
+  const row=this.data.redemptions.find(item=>item.id===giftId);
   const active=this.data.giftTracking;
   if(!this.current()||this.data.busy||!row?.trackingNumber||active?.loading&&active.id===row.id&&active.version===row.version)return;
   const {id,version}=row,attempt=++this.trackingAttempt;
   const current=()=>this.current()&&attempt===this.trackingAttempt&&this.data.redemptions.some(item=>item.id===id&&item.version===version);
-  const base={id,version,loading:false,message:'',events:[]};
+  const base={id,version,loading:false,message:'',events:active?.id===id&&active.version===version?active.events:[]};
   this.setData({giftTracking:{...base,loading:true}});
   try{
    const result=await pageRead<GiftTrackReply>(this,{path:`/v1/me/points/redemptions/${encodeURIComponent(id)}/tracking?version=${version}`,cacheTags:['points']});
    if(!current())return;
-   this.setData({giftTracking:{...base,message:result.status==='unavailable'?'暂无法查到轨迹，可复制单号查询':'',
+   if(result.status==='unavailable'){this.setData({giftTracking:{...base,message:'暂无物流更新'}});return;}
+   this.setData({giftTracking:{...base,message:'',
     events:result.events.map((event,index)=>{
      const {date,time}=beijingDateParts(event.time);
      return {...event,key:`${event.time}:${index}`,date:`${date.replace(/-/g,'.')} ${time}`};
@@ -228,7 +239,8 @@ Page({
   }catch(error){
    if(!current())return;
    if((error as {code?:string})?.code==='POINTS_GIFT_CHANGED'){this.setData({giftTracking:null});await this.load();return;}
-   this.setData({giftTracking:{...base,message:'查询失败，请稍后重试'}});
+   this.setData({giftTracking:{...base,message:'物流暂未更新',...([401,403,404].includes((error as {status?:number})?.status??0)?{events:[]}:{} )}});
+   retryVisibleRead(this,error);
   }
  },
  async giftAction(e:WechatMiniprogram.TouchEvent){if(!this.current()||this.data.busy)return;const id=String(e.currentTarget.dataset.id),action=String(e.currentTarget.dataset.action),r=this.data.redemptions.find(x=>x.id===id);if(!r||!['cancel','receive','request_return'].includes(action))return;const attempt=this.data.loadAttempt;

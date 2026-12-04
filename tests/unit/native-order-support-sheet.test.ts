@@ -215,11 +215,11 @@ describe('order support sheet owns reads and reflects current cases',()=>{
   p.onHide();p.data.visible=true;
   await p.queryWechatReceipt(false);
   expect(p.data.receiptQueryLoading).toBe(false);
-  expect(p.data.receiptQueryError).toContain('重试');
+  expect(p.data.receiptQueryError).toBe('收货状态待同步');
   expect(p.data.shipment.wechatReceipt.observedAt).toBe('2026-09-27T01:00:00Z');
   old.resolve({orderId,shipmentId,status:'confirmed',label:'微信已记录确认收货'});
   await first;
-  expect(p.data.receiptQueryError).toContain('重试');
+  expect(p.data.receiptQueryError).toBe('收货状态待同步');
   expect(p.data.shipment.wechatReceipt.status).toBe('shipped');
  });
  it('releases a pending receipt query on order reload and ignores its late answer',async()=>{

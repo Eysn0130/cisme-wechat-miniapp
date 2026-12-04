@@ -1,4 +1,4 @@
-import {watchVisibleParcel,stopWatchingParcel} from '../../services/parcel-refresh';
+import {watchVisibleParcel,stopWatchingParcel,retryVisibleRead} from '../../services/parcel-refresh';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { nativeCatalogImage } from '../../services/catalog';
 import { rewardOrderThumbnail } from '../../services/reward-images';
@@ -15,7 +15,7 @@ import {rewardWallet,rewardSelection,rewardClaim,rewardReceipt,abandonReward,rew
 import {pendingReward,prepareReward,forgetReward,type RewardPending} from '../../services/reward-command-store';
 const uuid=/^[0-9a-f-]{36}$/i;
 function presentRewardClaim(claim: RewardClaim) {
- return {...claim, displayImage: rewardOrderThumbnail(claim.item.code), date: rewardDate(claim.createdAt), label: claim.state==='shipped'&&claim.signedAt?'快递已签收':rewardState[claim.state], dueLabel: claim.autoReceiptAt?rewardExpiry(claim.autoReceiptAt):''};
+ return {...claim, displayImage: rewardOrderThumbnail(claim.item.code), date: rewardDate(claim.createdAt), label: claim.state==='shipped'&&claim.signedAt?'已签收':rewardState[claim.state], dueLabel: claim.autoReceiptAt?rewardExpiry(claim.autoReceiptAt):''};
 }
 type PresentedClaim = ReturnType<typeof presentRewardClaim>;
 type PresentedWallet = Omit<RewardWallet, 'claims'> & {claims: PresentedClaim[]};
@@ -37,7 +37,13 @@ Page({
  onLoad(query:Record<string,string|undefined>){this.alive=true;this.fromCare=query.from==='care';this.forwardVoucher=uuid.test(query.voucher??'')?query.voucher!:'';const inviteToken=validRewardInvitation(query.invite)?query.invite:'';if(inviteToken)rememberRewardInvitation(inviteToken);this.setData({inviteToken,invalidInvitation:Boolean(query.invite&&!inviteToken),mode:query.claim?'claim':'wallet',selectionOpen:false,voucherId:query.voucher??'',claimId:query.claim??'',tab:query.tab==='coupons'?'coupons':'rewards'});},
  onShow(){this.visible=true;this.epoch++;const d=getApp<IAppOption>().globalData,next=d.sessionToken,revision=commerceContextRevision();
   if(this.token!==next||this.context!==revision){this.setData({...empty,selectionOpen:this.data.mode==='select'});}this.token=next;this.context=revision;
-  this.setData({chromeStyle:currentChromeStyle(),reducedMotion:shouldReduceMotion(),busy:false,navigating:false});if(this.data.invalidInvitation){this.setData({loading:false,error:'领取链接已失效，请向分享人获取新链接'});return;}if(this.data.inviteToken){void navigateAfterAuthentication('/pages/home/index');return;}if(this.forwardVoucher){void navigateAfterAuthentication(`/pages/checkout/index?rewardVoucher=${this.forwardVoucher}${this.fromCare?'&from=care':''}`);return;}if(!requireMemberAccess(this.data.inviteToken?`/pages/rewards/index?invite=${this.data.inviteToken}`:undefined))return;void this.load();},
+  this.setData({chromeStyle:currentChromeStyle(),reducedMotion:shouldReduceMotion(),busy:false,navigating:false});if(this.data.invalidInvitation){this.setData({loading:false,error:'领取链接已失效，请向分享人获取新链接'});return;}if(this.data.inviteToken){void navigateAfterAuthentication('/pages/home/index');return;}if(this.forwardVoucher){void navigateAfterAuthentication(`/pages/checkout/index?rewardVoucher=${this.forwardVoucher}${this.fromCare?'&from=care':''}`);return;}if(!requireMemberAccess(this.data.inviteToken?`/pages/rewards/index?invite=${this.data.inviteToken}`:undefined))return;
+  if(this.data.mode==='claim')watchVisibleParcel(this,async()=>{
+    if(!this.current()||this.data.busy||this.data.loading)return;
+    if(!this.data.claim||this.data.error){await this.load();return;}
+    if(this.data.claim.state==='shipped'||this.data.trackingState==='error'||this.data.trackingState==='unavailable')await this.loadClaimTracking();
+  });
+  void this.load();},
  onHide(){stopWatchingParcel(this);clearFoil(this);this.visible=false;this.epoch++;cancelPageReads(this);this.setData(trackingReset);},
  onUnload(){stopWatchingParcel(this);clearFoil(this);this.alive=false;this.visible=false;this.epoch++;cancelPageReads(this);this.setData({...empty});},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
@@ -62,12 +68,13 @@ Page({
     else if(receipt.status==='found'){forgetReward(pending);this.setData({pending:null,unknown:false});if(receipt.action==='reward.claim'&&receipt.record?.id)this.navigate(`/pages/rewards/index?claim=${receipt.record.id}`,true);}
    }
   }catch(error){if(this.current(epoch)){
+   if([401,403,404].includes((error as {status?:number})?.status??0)){
+     this.setData({claim:null,...trackingReset});stopWatchingParcel(this);
+   }else retryVisibleRead(this,error);
    if((error as {code?:string})?.code==='REWARD_ONBOARDING_REQUIRED'&&this.data.inviteToken){const app=getApp<IAppOption>();app.globalData.onboardingReturnUrl=`/pages/rewards/index?invite=${this.data.inviteToken}`;app.globalData.onboardingReturnToken=this.token;await navigateAfterAuthentication('/pages/home/index');}
    else{if(['REWARD_LINK_UNAVAILABLE','REWARD_ALL_SOLD_OUT'].includes((error as {code?:string})?.code??''))clearRewardInvitation(this.data.inviteToken);this.setData({error:rewardCopy(error)});}
   }}finally{if(this.current(epoch))this.setData({loading:false});}
   if(this.current(epoch)&&!this.data.error&&this.data.mode==='claim'&&this.data.claim?.trackingNumber){
-    if(this.data.claim.state==='shipped')watchVisibleParcel(this,()=>{if(this.current()&&!this.data.busy)void this.loadClaimTracking();});
-    else stopWatchingParcel(this);
     await this.loadClaimTracking(recoverTrackingBinding);
   }
  },
@@ -102,21 +109,23 @@ Page({
   const claim=this.data.claim;
   if(!this.current()||!claim?.trackingNumber||this.data.busy||this.data.loading||this.data.trackingState==='loading')return;
   const epoch=this.epoch;
-  this.setData({trackingState:'loading',trackingEvents:[]});
+  this.setData({trackingState:'loading'});
   try{
    const result=await pageRead<TrackingReply>(this,{path:`/v1/me/rewards/claims/${encodeURIComponent(claim.id)}/tracking?version=${claim.version}`,cacheTags:['rewards']});
    if(!this.current(epoch))return;
+   if(result.status==='unavailable'){this.setData({trackingState:'unavailable'});return;}
    const latest=result.events[0];
    const delivered=result.status==='available'&&latest?.label==='已签收'&&Date.parse(latest.time)<=Date.now()
     &&!result.events.some(e=>e.time===latest.time&&e.label!=='已签收');
-   this.setData({...(claim.state==='shipped'&&result.status==='available'?{stateLabel:delivered?'快递已签收':rewardState.shipped}:{}),
+   this.setData({...(claim.state==='shipped'&&result.status==='available'?{stateLabel:delivered?'已签收':rewardState.shipped}:{}),
     trackingState:result.status,trackingEvents:result.events.map((event,index)=>({
     ...event,key:`${event.time}-${index}`,date:rewardExpiry(event.time)
    }))});
   }catch(error){
    if(!this.current(epoch))return;
    if(recoverBinding!==false&&(error as {code?:string})?.code==='REWARD_CHANGED'){await this.load(false);return;}
-   this.setData({trackingState:'error'});
+   this.setData({trackingState:'error',...([401,403,404].includes((error as {status?:number})?.status??0)?{trackingEvents:[]}:{} )});
+   retryVisibleRead(this,error);
   }
  },
  openCoupons(){this.navigate('/pages/rewards/index?tab=coupons',true);},

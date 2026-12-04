@@ -46,7 +46,7 @@ it.each(['hidden','changed member','changed shipment'])('never opens a stale res
 });
 it('keeps waybill copying available when official query is unavailable',async()=>{
   mocks.request.mockRejectedValue({title:'物流详情暂未开通，可以复制运单号查询或联系客服'});await page.openLogistics();
-  expect(page.data.trackingError).toContain('复制运单号');expect(open).not.toHaveBeenCalled();
+  expect(page.data.trackingError).toBe('物流暂未更新');expect(open).not.toHaveBeenCalled();
   await page.copyWaybill();expect((globalThis as any).wx.setClipboardData).toHaveBeenCalledWith({data:'SF123456789001'});
   page.data.closedRights=true;await page.openLogistics();expect(mocks.request).toHaveBeenCalledTimes(2);
 });
@@ -70,11 +70,15 @@ it('automatically reads the JD parcel on detail entry and keeps delivery separat
   const track=(label:string)=>({orderId:id,shipmentId,source:'jd_logistics',observedAt:time,events:[{time,label,message:'合成轨迹'}]});
   mocks.request.mockResolvedValueOnce(parcel).mockResolvedValueOnce(track('已签收'));
   await page.loadShipment();
-  await vi.waitFor(()=>expect(page.data.shipment.stateLabel).toBe('快递已签收'));
+  await vi.waitFor(()=>expect(page.data.shipment).toMatchObject({stateLabel:'已签收',fulfillmentLabel:'已签收'}));
   expect(page.data.shipment.receiptConfirmedAt).toBeNull();
   expect(open).not.toHaveBeenCalled();
   mocks.request.mockResolvedValueOnce(track('已退回'));
   await page.loadTracking();
   expect(page.data.shipment.stateLabel).toBe('已退回');
   expect(page.data.shipment.receiptConfirmedAt).toBeNull();
+  mocks.request.mockResolvedValueOnce({...parcel,version:3,receiptConfirmedAt:time}).mockResolvedValueOnce(track('已签收'));
+  await page.loadShipment();
+  expect(page.data.shipment).toMatchObject({stateLabel:'已完成',fulfillmentLabel:'已完成',receiptConfirmedAt:time});
+  expect(page.data.tracking.events[0].label).toBe('已签收');
 });

@@ -431,9 +431,9 @@ describe("native tab return presentation while real read paths revalidate", () =
     const {page,rendered}=await mount("order-detail");
     page.onLoad({id});page.onShow();await flush();
     const heading=()=>rendered.querySelector(".order-hero__status").dom.textContent;
-    expect(heading()).toBe("已发货");
+    expect(heading()).toBe("已签收");
     replies.set(`${path}/shipment`,{...shipment,receiptConfirmedAt:"2026-11-05T10:00:00Z"});
-    await page.loadShipment();expect(heading()).toBe("已收货");
+    await page.loadShipment();expect(heading()).toBe("已完成");
     replies.set(path,{...order,version:2,aftersale:{phase:"returning"}});await page.load();await flush();
     expect(heading()).toBe("退货中");
     replies.set(path,{...order,version:3,refundedCents:29800});await page.load();await flush();

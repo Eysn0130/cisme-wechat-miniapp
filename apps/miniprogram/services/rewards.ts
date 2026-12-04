@@ -35,4 +35,4 @@ export function rewardCopy(error:unknown){const p=error as {code?:string;title?:
 export function rewardDate(value:string|null|undefined){return value?beijingDateParts(value).date.replace(/-/g,'.'):'';}
 export function rewardExpiry(value:string){const parts=beijingDateParts(value);return parts.date?`${parts.date.replace(/-/g,'.')} ${parts.time}`:'';}
 export const purchaseCouponState:Record<string,string>={available:'可使用',locked:'订单占用',used:'已使用',expired:'已过期',revoked:'已撤销'};
-export const rewardState:Record<string,string>={unused:'待领取',locked:'领取处理中',used:'已领取',expired:'已过期',revoked:'已撤销',placed:'待发货',shipped:'待收货',received:'已收货',cancelled:'已取消',aftersale_requested:'售后处理中',closed:'已完成',available:'可使用'};
+export const rewardState:Record<string,string>={unused:'待领取',locked:'领取处理中',used:'已领取',expired:'已过期',revoked:'已撤销',placed:'待发货',shipped:'待收货',received:'已完成',cancelled:'已取消',aftersale_requested:'售后处理中',closed:'已完成',available:'可使用'};

@@ -77,7 +77,8 @@ export function orderPaymentReviewLabel(order:Pick<CommerceOrder,'paymentReview'
   return order.paymentReview==='confirming'?'已付款 · 确认中':null;
 }
 export function orderFulfillmentLabel(state?:string):string|null{
-  if(state==="completed")return "已收货";
+  if(state==="completed")return "已完成";
+  if(state==="delivered")return "已签收";
   return state==="shipped"?"已发货":null;
 }
 export function orderSkuLabel(line:{productName:string;skuLabel:string}):string{
