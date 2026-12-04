@@ -10,19 +10,26 @@ export async function recordShipmentReceipt(client:DbClient,row:ConfirmedShipmen
     VALUES($1,'commerce.shipment.receipt','commerce_shipment',$2,$3,$4)`,[principal,row.id,{version:row.version},eventKey]);
 }
 
+// Hold local receipt during an unresolved money operation, a return, or a verified full refund.
+export const courierReceiptHold=`EXISTS(SELECT 1 FROM commission_refund_intent i WHERE i.order_id=o.id AND i.state IN ('prepared','abnormal'))
+  OR EXISTS(SELECT 1 FROM commerce_refund_request r LEFT JOIN commission_refund_intent i ON i.request_id=r.id
+    WHERE r.order_id=o.id AND (r.state='requested' OR r.state='approved' AND i.id IS NULL))
+  OR EXISTS(SELECT 1 FROM commerce_aftersale_case c LEFT JOIN commission_refund_intent i ON i.request_id=c.refund_request_id
+    WHERE c.order_id=o.id AND c.state NOT IN ('cancelled','rejected')
+      AND NOT(c.state='refund_pending' AND COALESCE(i.state='succeeded',false)))
+  OR (SELECT COALESCE(sum(a.gross_cents),0) FROM commission_refund_intent i JOIN commerce_refund_amount a
+    ON a.refund_intent_id=i.id WHERE i.order_id=o.id AND i.state='succeeded')>=o.total_cents`;
+
 /** Called with the order lock and the just-written, bound platform observation.
  * This timestamp is when CISME verified receipt. It does not attest delivery or settlement. */
 export async function applyVerifiedCourierReceipt(client:DbClient,orderId:string,queryId:string){
   const row=(await client.query<ConfirmedShipment>(`UPDATE commerce_shipment s SET receipt_confirmed_at=w.observed_at,version=s.version+1
-    FROM commerce_wechat_receipt_observation w,commerce_shipping_sync y
+    FROM commerce_wechat_receipt_observation w,commerce_shipping_sync y,commerce_order o
     WHERE s.order_id=$1 AND s.delivery_method='express' AND s.logistics_state<>'exception' AND s.receipt_confirmed_at IS NULL
       AND w.order_id=s.order_id AND w.shipment_id=s.id AND w.query_id=$2
       AND w.platform_order_state IN (3,4) AND w.in_complaint=false AND w.observed_at>=s.shipped_at
       AND y.id=s.shipping_sync_id AND y.order_id=s.order_id AND y.state='synced'
-      AND NOT EXISTS(SELECT 1 FROM commission_refund_intent i WHERE i.order_id=s.order_id AND i.state IN ('prepared','abnormal'))
-      AND NOT EXISTS(SELECT 1 FROM commerce_aftersale_case c LEFT JOIN commission_refund_intent i ON i.request_id=c.refund_request_id
-        WHERE c.order_id=s.order_id AND c.state NOT IN ('cancelled','rejected')
-          AND NOT(c.state='refund_pending' AND COALESCE(i.state='succeeded',false)))
+      AND o.id=s.order_id AND NOT (${courierReceiptHold})
     RETURNING s.id,s.version,s.receipt_confirmed_at`,[orderId,queryId])).rows[0];
   if(row)await recordShipmentReceipt(client,row,'system:wechat-receipt',`wechat-receipt:${queryId}`);
   else await client.query(`UPDATE commerce_wechat_receipt_observation w SET

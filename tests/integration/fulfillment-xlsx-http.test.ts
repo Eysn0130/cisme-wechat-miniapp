@@ -35,6 +35,10 @@ it('offers a safe fallback when recognition is unconfigured, and disambiguates o
   const offline=await match(admin.sessionToken,'EXAMPLE1234');
   expect(offline.json()).toEqual({available:false,ambiguous:false,candidates:[]});
   expect(offline.headers['cache-control']).toBe('private, no-store');
+  const jd={id:'JD',name:'京东快递'};
+  expect(await carrierSuggestions(undefined,'JDX123456789012',async()=>[{id:'JDKY',name:'京东快运'},jd]))
+    .toEqual({available:true,ambiguous:false,candidates:[jd]});
+  expect((await carrierSuggestions(undefined,'JDX123456789012',async()=>[])).candidates).toEqual([]);
   const scratch=mkdtempSync(join(tmpdir(),'cisme-carrier-fixture-')),file=join(scratch,'fixture');
   try{
     writeFileSync(file,'synthetic-directory-fixture',{mode:0o600});

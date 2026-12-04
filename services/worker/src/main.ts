@@ -38,7 +38,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const shipping=fulfillmentRuntime(config,pool);
   const shippingWorker=shipping?startWorkerLoop(async()=>{await shipping.runCycle();return false;},
     error=>console.error('CISME_SHIPPING_WORKER_FAILED',safeFailureFields(error)),5000):null;
-  const giftReceiptWorker=shipping?.giftWatch?startWorkerLoop(async()=>{await shipping.giftWatch!.runCycle();return false;},
+  const giftReceiptWorker=shipping?.giftWatch?startWorkerLoop(async()=>{await shipping.runCarrierCycle();return false;},
     error=>console.error('CISME_GIFT_RECEIPT_WATCH_FAILED',safeFailureFields(error)),60_000):null;
   const receiptWorker=shipping?startWorkerLoop(async()=>{await shipping.runReceiptCycle();return false;},
     error=>console.error('CISME_RECEIPT_WATCH_FAILED',safeFailureFields(error)),60_000):null;

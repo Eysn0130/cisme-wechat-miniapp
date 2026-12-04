@@ -3,26 +3,26 @@ import type pg from 'pg';
 import { DomainError } from '@cisme/domain';
 import { requireActiveMemberWithClient } from './authority.js';
 import { transaction, type DbClient } from './db.js';
-import { applyVerifiedCourierReceipt } from './shipmentReceipt.js';
+import { applyVerifiedCourierReceipt,courierReceiptHold } from './shipmentReceipt.js';
 import { validateShippingBinding, type ReceiptObservation, type ShippingBinding,
   type WechatOrderShippingClient } from './wechatOrderShipping.js';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const fail=(code:string,status=409):never=>{throw new DomainError(code,'微信收货状态暂无法核对，请稍后刷新原订单或联系客服',status);};
-type Source={owner:string;orderVersion:number;shipmentId:string;shipmentVersion:number;paymentInboxId:string;binding:ShippingBinding};
+type Source={receiptHeld:boolean;owner:string;orderVersion:number;shipmentId:string;shipmentVersion:number;paymentInboxId:string;binding:ShippingBinding};
 
 export function receiptState(state:number|null):'unverified'|'awaiting_shipping'|'shipped'|'confirmed'|'completed'|'refunded'|'settlement_pending'|'unknown'{
   switch(state){case null:return 'unverified';case 1:return 'awaiting_shipping';case 2:return 'shipped';
     case 3:return 'confirmed';case 4:return 'completed';case 5:return 'refunded';
     case 6:return 'settlement_pending';default:return 'unknown';}
 }
-export function receiptView(state:number|null,inComplaint:boolean|null,observedAt:Date|null){
+export function receiptView(state:number|null,inComplaint:boolean|null,observedAt:Date|null,receiptHeld=false){
   const status=receiptState(state);
   const labels:Record<typeof status,string>={unverified:'微信收货状态尚未核对',awaiting_shipping:'微信仍显示待发货',
     shipped:'微信显示已发货',confirmed:'微信已记录确认收货',completed:'微信显示交易完成',
     refunded:'微信显示已退款',settlement_pending:'微信显示资金待结算',unknown:'微信状态需人工核对'};
   return {source:'wechat_get_order' as const,status,label:labels[status],inComplaint,
-    observedAt:observedAt?.toISOString()??null,canOpenComponent:status==='shipped'&&inComplaint===false};
+    observedAt:observedAt?.toISOString()??null,canOpenComponent:status==='shipped'&&inComplaint===false&&!receiptHeld};
 }
 
 /** Queries get_order and projects eligible receipt facts without touching the provider's order. */
@@ -33,7 +33,7 @@ export class WechatReceiptService {
   private async source(client:DbClient,actor:string|undefined,orderId:string):Promise<Source>{
     const owner=await requireActiveMemberWithClient(client,actor);
     const order=(await client.query(`SELECT o.order_number,o.status,o.version AS order_version,o.transaction_source_kind,
-      s.id AS shipment_id,s.version AS shipment_version
+      s.id AS shipment_id,s.version AS shipment_version,(s.receipt_confirmed_at IS NOT NULL OR ${courierReceiptHold}) AS receipt_held
       FROM commerce_order o JOIN commerce_shipment s ON s.order_id=o.id
       WHERE o.id=$1 AND o.member_id=$2`,[orderId,owner])).rows[0];
     if(!order)fail('ORDER_NOT_FOUND',404);
@@ -53,7 +53,7 @@ export class WechatReceiptService {
       transactionId:paid.provider_transaction_id,payerOpenid:paid.payer_openid,
       payerTotalCents:Number(paid.payer_total_cents)};
     validateShippingBinding(binding);
-    return {owner,orderVersion:order.order_version,shipmentId:order.shipment_id,
+    return {owner,receiptHeld:order.receipt_held,orderVersion:order.order_version,shipmentId:order.shipment_id,
       shipmentVersion:order.shipment_version,paymentInboxId:paid.payment_inbox_id,binding};
   }
 
@@ -90,7 +90,7 @@ export class WechatReceiptService {
         [orderId,queryId,observed.platformOrderState,observed.inComplaint,source.shipmentId,source.paymentInboxId])).rows[0];
       if(!row)fail('WECHAT_RECEIPT_NEWER_QUERY_EXISTS',409);
       if([3,4].includes(observed.platformOrderState))await applyVerifiedCourierReceipt(client,orderId,queryId);
-      const result=receiptView(row.platform_order_state,row.in_complaint,row.observed_at);
+      const result=receiptView(row.platform_order_state,row.in_complaint,row.observed_at,current.receiptHeld);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
         VALUES($1,'commerce.wechat_receipt.queried','commerce_order',$2,$3,$4)`,
         [`member:${source.owner}`,orderId,{source:result.source,status:result.status,

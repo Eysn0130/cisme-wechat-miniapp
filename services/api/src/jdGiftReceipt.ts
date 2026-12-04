@@ -3,22 +3,11 @@ import type {AppConfig} from '@cisme/config';
 import {transaction} from './db.js';
 import {DeliveryAddressService} from './deliveryAddress.js';
 import {openRewardShipment} from './activityRewards.js';
-import {type ParcelLookup, type ParcelTracking} from './parcelTracking.js';
+import {signedDelivery, type ParcelLookup} from './parcelTracking.js';
 
 import {giftAutoReceiptAt, issueReceivedGiftCoupon} from './rewardLedger.js';
 const tables = ['activity_reward_claim', 'member_points_redemption'] as const;
 type GiftTable = typeof tables[number];
-
-export function signedDelivery(tracking: ParcelTracking, now: Date): Date | null {
-  if (tracking.status !== 'available' || !tracking.events.length) return null;
-  // The official adapter returns newest first. Conflicting events at the same
-  // instant, partial delivery, returns and future observations cannot close a gift.
-  const latest = tracking.events[0]!;
-  const time = Date.parse(latest.time);
-  if (!Number.isFinite(time) || time > now.getTime() || latest.label !== '已签收'
-    || tracking.events.some(event => event.time === latest.time && event.label !== '已签收')) return null;
-  return new Date(time);
-}
 
 export class JdGiftReceiptWatch {
   constructor(private pool: pg.Pool, private config: AppConfig, private lookup: ParcelLookup) {}

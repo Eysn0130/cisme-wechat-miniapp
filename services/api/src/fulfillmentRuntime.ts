@@ -18,6 +18,7 @@ import { catalogPublicImageUrl } from './catalogPublicMedia.js';
 import { WechatLogisticsQueryClient,WechatLogisticsMessageClient,type LogisticsMessageCapability,type LogisticsQueryCapability,type LogisticsQueryChannel } from './wechatLogisticsQuery.js';
 import { WechatLogisticsClient, type LogisticsCapability } from './wechatLogistics.js';
 import {PaidParcelSource} from './paidParcel.js';
+import {CommerceCourierWatch} from './commerceCourierTracking.js';
 import {JdGiftReceiptWatch} from './jdGiftReceipt.js';
 import {parcelTracking} from './parcelTracking.js';
 import {LogisticsMessageService} from './logisticsMessages.js';
@@ -76,7 +77,7 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
   };
   const authority=new AuthorityService(pool,config.env);
   const derive=(secret:string,label:string)=>createHmac('sha256',Buffer.from(secret,'hex')).update(label).digest('hex');
-  const liveChannel=new WechatOrderShippingClient(token,authorize);
+  const liveChannel=new WechatOrderShippingClient(token,authorize,fetch,()=>{cached=undefined;});
   const account=new WechatTradeAccountClient(profile.appId,token,()=>authorize('shipping.query'));
   const trade=new WechatTradeEvents(pool,profile.appId,profile.merchantId,liveChannel,account);
   let accountNextRead=0;
@@ -98,9 +99,10 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
       encryptionKey:derive(config.contacts.encryptionKey!,'cisme-logistics-message-encryption-v1'),
       hashKey:derive(config.contacts.hashKey!,'cisme-logistics-message-binding-v1'),keyVersion:config.contacts.keyVersion});
   const queryChannel=testQueryChannel??new WechatLogisticsQueryClient(token,authorize,fetch,'query',()=>{cached=undefined;});
+  const jdLookup=config.env==='production'&&config.commerce.jdTrackingFile?parcelTracking(config):undefined;
   const service=new OrderFulfillmentService(pool,authority,addresses,sync,true,new WechatLogisticsClient(token,authorize),messages,
     queryChannel.carriers?()=>queryChannel.carriers!({appId:profile.appId,merchantId:profile.merchantId}):undefined,
-    config.env==='production'&&config.commerce.jdTrackingFile?parcelTracking(config):undefined);
+    jdLookup);
   const logisticsView=new LogisticsViewService(pool,new DeliveryAddressService(pool,config),sync,
     queryChannel,{appId:profile.appId,merchantId:profile.merchantId,
       encryptionKey:derive(config.contacts.encryptionKey!,'cisme-logistics-query-encryption-v1'),
@@ -118,7 +120,12 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
     for(const row of rows)await sync.processOne(row.id);
     return {processed:rows.length,status:'processed'};
   };
-  const giftWatch=config.env==='production'&&config.commerce.jdTrackingFile?new JdGiftReceiptWatch(pool,config,parcelTracking(config)):undefined;
+  const giftWatch=jdLookup?new JdGiftReceiptWatch(pool,config,jdLookup):undefined;
+  const courierWatch=jdLookup?new CommerceCourierWatch(pool,sync,addresses,jdLookup):undefined;
+  const runCarrierCycle=async()=>{
+    const checks=await Promise.allSettled([giftWatch?.runCycle(),courierWatch?.runCycle()]);
+    for(const check of checks)if(check.status==='rejected')throw check.reason;
+  };
   const runReceiptCycle=async()=>{
     const autoConfirmed=await service.confirmDueNoCourierReceipts();
     if(!receiptWatch)return {autoConfirmed,processed:0,status:'not_configured'};
@@ -126,5 +133,5 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
     return {autoConfirmed,...await receiptWatch.runCycle()};
   };
   const runMessageCycle=async()=>messages?messages.runCycle():{processed:0,states:{}};
-  return {service,receipt,sync,logisticsView,messages,trade,giftWatch,runCycle,runReceiptCycle,runMessageCycle,runTradeCycle};
+  return {service,receipt,sync,logisticsView,messages,trade,giftWatch,runCarrierCycle,runCycle,runReceiptCycle,runMessageCycle,runTradeCycle};
 }

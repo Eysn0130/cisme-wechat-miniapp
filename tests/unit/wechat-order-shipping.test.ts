@@ -128,10 +128,18 @@ describe('WeChat shipping protocol: PRD §8.2 / WX-PAY-MAKE-01', () => {
     }
   });
 
+  it('refreshes a token rejected by WeChat and uploads only the same validated parcel',async()=>{
+    let current='old';
+    const transport=vi.fn(async(input:any)=>Response.json({errcode:String(input).endsWith('=old')?42001:0}));
+    const client=new WechatOrderShippingClient(async()=>current,()=>{},transport,()=>{current='new';});
+    expect(await client.uploadOnce(binding,parcel,uploadTime)).toEqual({acknowledged:true});
+    expect(transport).toHaveBeenCalledTimes(2);
+  });
   it('queries after crash or uncertain outcome and never consumes re-shipping on an automatic retry', () => {
     const absent = { decision: 'not_uploaded' as const, platformOrderState: 1, inComplaint: false };
     expect(shippingSyncAction('prepared', 0)).toEqual({ state: 'prepared', action: 'query' });
     expect(shippingSyncAction('prepared', 1, absent)).toEqual({ state: 'dispatching', action: 'upload_once' });
+    expect(shippingSyncAction('prepared',5,absent).action).toBe('upload_once');
     for (const state of ['dispatching', 'verifying'] as const) {
       for (let attempts = 0; attempts < 5; attempts++) expect(shippingSyncAction(state, attempts, absent).action).toBe('query');
       expect(shippingSyncAction(state, 5, absent)).toEqual({ state: 'manual_review', action: 'none' });

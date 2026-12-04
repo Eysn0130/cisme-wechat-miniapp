@@ -163,7 +163,7 @@ export async function queryShippingAccountReadiness(appId:string,accessToken:()=
 export class WechatOrderShippingClient {
   constructor(private readonly accessToken: () => Promise<string>,
     private readonly authorize: (capability: ShippingCapability, binding: ShippingBinding) => void = deny,
-    private readonly fetcher: typeof fetch = fetch) {}
+    private readonly fetcher: typeof fetch = fetch, private readonly invalidateToken?:()=>void) {}
 
   authorizeUpload(binding: ShippingBinding): void {
     validateShippingBinding(binding); this.authorize('shipping.upload', binding);
@@ -184,6 +184,10 @@ export class WechatOrderShippingClient {
           redirect: 'error', signal: dependencySignal(15000) });
       if (!response.ok) fail('WECHAT_SHIPPING_PROVIDER_HTTP_ERROR', 502);
       const body = await boundedWechatJson<JsonObject>(response);
+      if ([40001,40014,42001].includes(Number(body.errcode))&&this.invalidateToken){
+        this.invalidateToken();
+        fail('WECHAT_SHIPPING_TOKEN_REJECTED',503);
+      }
       if (path === 'get_order' && body.errcode === 10060001) fail('WECHAT_SHIPPING_ORDER_NOT_FOUND', 409);
       // Error 10060023 (unchanged) is not proof that OUR parcel was recorded.
       if (body.errcode !== 0) fail('WECHAT_SHIPPING_PROVIDER_REJECTED', 502);
@@ -191,14 +195,24 @@ export class WechatOrderShippingClient {
     } catch (error) {
       // Fetch errors can contain access-token URLs. Never expose them or an
       // upstream errmsg. A failed upload has an UNKNOWN external outcome.
-      if (error instanceof DomainError && error.code === 'WECHAT_SHIPPING_ORDER_NOT_FOUND') throw error;
+      if (error instanceof DomainError && ['WECHAT_SHIPPING_ORDER_NOT_FOUND','WECHAT_SHIPPING_TOKEN_REJECTED'].includes(error.code)) throw error;
       fail(path === 'get_order' ? 'WECHAT_SHIPPING_QUERY_UNAVAILABLE' : 'WECHAT_SHIPPING_UPLOAD_OUTCOME_UNKNOWN', 503);
+    }
+  }
+  private async sendWithTokenRecovery(path:'get_order'|'upload_shipping_info',payload:string,binding:ShippingBinding,token:string){
+    try{return await this.send(path,payload,binding,token);}
+    catch(error){
+      // Only WeChat's explicit credential rejection proves it did not accept this request.
+      if(!(error instanceof DomainError)||error.code!=='WECHAT_SHIPPING_TOKEN_REJECTED')throw error;
+      const renewed=await this.tokenFor(path==='get_order'?'shipping.query':'shipping.upload',binding);
+      return this.send(path,payload,binding,renewed);
     }
   }
   private async readOrder(binding:ShippingBinding){
     const token=await this.tokenFor('shipping.query',binding);
-    return this.send('get_order',JSON.stringify({transaction_id:binding.transactionId,merchant_id:binding.merchantId,
-      merchant_trade_no:binding.merchantOrderNumber}),binding,token);
+    const payload=JSON.stringify({transaction_id:binding.transactionId,merchant_id:binding.merchantId,
+      merchant_trade_no:binding.merchantOrderNumber});
+    return this.sendWithTokenRecovery('get_order',payload,binding,token);
   }
 
   async query(binding: ShippingBinding, parcel: UnifiedParcel): Promise<ShippingObservation> {
@@ -229,7 +243,7 @@ export class WechatOrderShippingClient {
     const body=JSON.stringify(unifiedShippingPayload(binding,parcel,time));
     const token=await this.tokenFor('shipping.upload',binding);
     return async()=>{
-      await this.send('upload_shipping_info',body,binding,token);
+      await this.sendWithTokenRecovery('upload_shipping_info',body,binding,token);
       return {acknowledged:true as const};
     };
   }
@@ -243,7 +257,7 @@ export function shippingSyncAction(state: ShippingSyncState, queryAttempts: numb
   if (!Number.isSafeInteger(queryAttempts) || queryAttempts < 0) fail('WECHAT_SHIPPING_ATTEMPT_INVALID');
   if (state === 'synced' || state === 'manual_review') return { state, action: 'none' };
   if (observation?.decision === 'matched') return { state: 'synced', action: 'none' };
-  if (observation?.decision === 'conflict' || queryAttempts >= 5) return { state: 'manual_review', action: 'none' };
+  if (observation?.decision === 'conflict' || state!=='prepared' && observation?.decision==='not_uploaded' && queryAttempts>=5) return { state: 'manual_review', action: 'none' };
   if (state === 'prepared' && observation?.decision === 'not_uploaded') return { state: 'dispatching', action: 'upload_once' };
   return { state: state === 'prepared' ? 'prepared' : 'verifying', action: 'query' };
 }

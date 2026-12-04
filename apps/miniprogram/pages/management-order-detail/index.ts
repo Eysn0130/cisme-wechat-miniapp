@@ -186,7 +186,7 @@ Page({
    if(latest.version!==order.version||latest.aftersale?.caseId!==order.aftersale?.caseId
      ||latest.aftersale?.phase!==order.aftersale?.phase||latest.aftersaleCaseId!==order.aftersaleCaseId
      ||latest.refundedCents!==order.refundedCents){await this.load();return;}
-   if(fromPull&&this.data.canReadShipment){
+   if(this.data.canReadShipment&&(fromPull||this.data.shipment?.id&&!this.data.shipment.receiptConfirmedAt)){
     const refreshed=await this.readShipment(epoch,token,true);
     if(!current())return;
     if(!refreshed)throw Error("Shipment refresh failed");
@@ -409,11 +409,11 @@ Page({
  },
  async readShipment(epoch:number,token:string,background=false){
   if(!background)this.setData({shipmentLoading:true,shipmentError:"",deliveryAddress:null});
-  try{const {deliveryAddress,...shipment}=await managementShipment(this.data.id,this);if(!this.current(epoch,token)||!this.data.canReadShipment)return false;
+  try{const {deliveryAddress,...shipment}=await managementShipment(this.data.id,this,!background);if(!this.current(epoch,token)||!this.data.canReadShipment)return false;
    if(shipment.orderId!==this.data.id||!deliveryLabels[shipment.logisticsState])throw Error('Invalid shipment');
    const shippedLabel=shipment.shippedAt&&Number.isFinite(Date.parse(shipment.shippedAt))
     ?new Date(shipment.shippedAt).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'}):'';
-   const shipmentLabel=shipment.receiptConfirmedAt?"已收货"
+   const shipmentLabel=shipment.receiptConfirmedAt?"已完成"
     :!shipment.id&&!this.data.order?.aftersale&&(this.data.order?.refundedCents??0)>0?"退款后暂停发货"
     :shipment.holdReason==='aftersale'?"售后处理中，暂停发货"
     :shipment.holdReason==='refund'?"退款处理中，暂停发货"
@@ -421,7 +421,7 @@ Page({
    const canDispatch=this.data.canReadShipment&&!this.data.order?.aftersale&&!shipment.holdReason;
    const address=deliveryAddress?{...deliveryAddress,
     region:deliveryAddress.province+(deliveryAddress.city===deliveryAddress.province?'':deliveryAddress.city)+deliveryAddress.district}:null;
-   this.setData({shipment,deliveryAddress:address,canDispatch,shippedLabel,shipmentLabel,shipmentError:"",syncLabel:shipment.wechatSyncIssue==="order_not_found"?"微信发货管理查不到原单":syncLabels[shipment.wechatSyncState??""]??"微信同步尚未开始",messageLabel:shipment.logisticsMessageOriginal?"物流消息对应原运单":({queued:"物流消息待登记",retry:"物流消息稍后重试",dispatching:"物流消息结果待核对",registered:"物流消息已登记",unknown:"物流消息结果待核对",review:"物流消息需人工核对",cancelled:"物流消息已停止"} as Record<string,string>)[shipment.logisticsMessageState??""]??""});
+   this.setData({shipment,...(!background?{deliveryAddress:address}:{}),canDispatch,shippedLabel,shipmentLabel,shipmentError:"",syncLabel:shipment.wechatSyncIssue==="order_not_found"?"微信发货管理查不到原单":syncLabels[shipment.wechatSyncState??""]??"微信同步尚未开始",messageLabel:shipment.logisticsMessageOriginal?"物流消息对应原运单":({queued:"物流消息待登记",retry:"物流消息稍后重试",dispatching:"物流消息结果待核对",registered:"物流消息已登记",unknown:"物流消息结果待核对",review:"物流消息需人工核对",cancelled:"物流消息已停止"} as Record<string,string>)[shipment.logisticsMessageState??""]??""});
    if((!background||!this.data.carriers.length)&&canDispatch&&shipment.logisticsState==="awaiting_dispatch"&&!this.data.order?.refundedCents&&this.data.order?.status==="paid"&&this.data.order.transactionSourceKind==="verified_commerce")void this.loadCarriers();
    if(shipment.id&&this.pendingDispatch){this.pendingDispatch=null;this.setData({form:emptyForm(),dispatchRecovery:false,dispatchMessage:"已核对到发货记录。"});}
    return true;

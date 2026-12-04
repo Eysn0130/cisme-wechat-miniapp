@@ -296,16 +296,17 @@ Page({
         ?new Date(row.shippedAt).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'}):'';
       const previous=this.data.shipment;
       const sameParcel=!!row.id&&previous?.id===row.id&&previous.version===row.version&&previous.trackingNumber===row.trackingNumber;
-      const label=sameParcel&&row.logisticsState==='shipped'&&!row.receiptConfirmedAt&&this.data.tracking?.events.length?previous.stateLabel:stateLabel;
+      const label=sameParcel&&previous.logisticsState===row.logisticsState&&row.logisticsState==='shipped'&&!row.receiptConfirmedAt&&this.data.tracking?.events.length?previous.stateLabel:stateLabel;
       const fulfillmentLabel=row.id?orderFulfillmentLabel(row.receiptConfirmedAt?'completed':label==='已签收'?'delivered':'shipped'):null;
       this.setData({...(sameParcel?{}:{tracking:null,trackingError:''}),shipment:{...row,stateLabel:label,shippedLabel,fulfillmentLabel,noCourier},shipmentLoading:false,
         ...(row.receiptConfirmedAt?{receiptKey:"",receiptVersion:0}:{})});
       if(!this.data.closedRights&&row.id&&row.trackingNumber&&!noCourier)await this.loadTracking(recoverBinding!==false);
       if(!this.readCurrent(epoch,token,readEpoch)||attempt!==this.shipmentAttempt)return;
-      const receiptKey=`${epoch}:${row.id}:${row.version}`;
+      const receiptInterval=120_000;
+      const receiptKey=`${epoch}:${row.id}:${row.version}:${Math.floor(Date.now()/receiptInterval)}`;
       if(!this.data.closedRights&&row.id&&!noCourier&&!row.receiptConfirmedAt&&row.wechatSyncState==='synced'
         &&order?.status==='paid'&&order.transactionSourceKind==='verified_commerce'
-        &&(!row.wechatReceipt||!row.wechatReceipt.observedAt&&!row.wechatReceipt.canOpenComponent)
+        &&(!row.wechatReceipt?.observedAt||Date.now()-Date.parse(row.wechatReceipt.observedAt)>=receiptInterval)
         &&!this.data.receiptQueryLoading&&this.receiptAutoKey!==receiptKey){
         this.receiptAutoKey=receiptKey;
         void this.queryWechatReceipt(false,undefined,0,true);
@@ -365,6 +366,7 @@ Page({
       const display=trackingRows(row.events);
       const latestLabel=display[0]?.label;
       const label=latest&&Date.parse(latest.time)<=Date.now()
+        &&(latestLabel!=='已签收'||!shipment?.shippedAt||Date.parse(latest.time)>=Date.parse(shipment.shippedAt))
         &&!row.events.some((event,i)=>event.time===latest.time&&display[i]?.label!==latestLabel)?latestLabel:null;
       this.setData({tracking:{events:display},trackingLoading:false,
         ...(shipment&&!shipment.receiptConfirmedAt&&shipment.logisticsState==='shipped'

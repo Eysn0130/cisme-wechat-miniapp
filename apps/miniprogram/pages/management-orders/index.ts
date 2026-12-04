@@ -30,7 +30,7 @@ Page({
         otherLines.length?`另 ${otherLines.reduce((count,line)=>count+line.quantity,0)} 件`:''].filter(Boolean).join(' · '):'';
       const statusLabel=item.aftersale?aftersaleLabels[item.aftersale.phase]
         :item.status==="paid"&&(item.refundedCents??0)>0?(item.refundedCents!>=item.totalCents?"已退款":"部分退款")
-        :item.status==='paid'?({unshipped:'待发货',shipped:'已发货',completed:'已完成'}[item.fulfillmentState??'unshipped']??'已付款')
+        :item.status==='paid'?({unshipped:'待发货',shipped:'已发货',delivered:'已签收',completed:'已完成'}[item.fulfillmentState??'unshipped']??'已付款')
         :(orderPaymentReviewLabel(item)??labels[item.status]??"状态待核对");
       return {...item,statusLabel,totalYuan:centsToYuan(item.totalCents),
         cardTitle:first?.productName??'商品订单',cardImage:nativeCatalogImage(first?.image),cardSpec:spec,
