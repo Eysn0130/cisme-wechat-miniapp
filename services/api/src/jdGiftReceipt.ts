@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type {AppConfig} from '@cisme/config';
 import {transaction} from './db.js';
+import {DeliveryAddressService} from './deliveryAddress.js';
 import {openRewardShipment} from './activityRewards.js';
 import {type ParcelLookup, type ParcelTracking} from './parcelTracking.js';
 
@@ -40,7 +41,14 @@ export class JdGiftReceiptWatch {
     const activity = table === 'activity_reward_claim';
     const waybill = activity ? openRewardShipment(this.config,claim) : claim.tracking_number;
     if (!waybill) return;
-    const tracking = await this.lookup({carrierCode:'JD',carrierName:claim.carrier_name,trackingNumber:waybill});
+    const tracking = await this.lookup({carrierCode:'JD',carrierName:claim.carrier_name,trackingNumber:waybill},async()=>{
+      const current=(await this.pool.query(`SELECT g.encrypted_address,g.address_hmac,g.key_version
+        FROM ${table} g JOIN member m ON m.id=g.member_id AND m.status='active'
+        WHERE g.id=$1 AND g.member_id=$2 AND g.version=$3 AND g.state='shipped' AND g.jd_next_check_at=$4`,
+        [claim.id,claim.member_id,claim.version,retry])).rows[0];
+      return current?new DeliveryAddressService(this.pool,this.config).orderPhoneSuffix(claim.member_id,claim.id,
+        current.encrypted_address,current.address_hmac,current.key_version):null;
+    });
     if (tracking.status === 'unavailable') return;
     const observed = signedDelivery(tracking,now);
     const signed = observed && observed >= claim.created_at ? observed : null;

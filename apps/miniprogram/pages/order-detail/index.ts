@@ -1,3 +1,4 @@
+import {watchVisibleParcel,stopWatchingParcel} from '../../services/parcel-refresh';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {currentCreditOwner} from '../../services/points-feedback';
 import { commerceContextRevision } from "../../services/commerce-command-store";
@@ -130,7 +131,7 @@ Page({
   },
   current(epoch:number,token:string){return this.data.pageAlive&&this.data.epoch===epoch&&token===historicalCommerceToken()&&this.lastSessionRevision===commerceContextRevision();},
   readCurrent(epoch:number,token:string,readEpoch:number){return this.data.visible&&this.data.readEpoch===readEpoch&&this.current(epoch,token);},
-  onHide(){this.data.visible=false;this.data.readEpoch+=1;this.data.runtimeEpoch+=1;this.receiptQueryAttempt+=1;this.trackingAttempt+=1;
+  onHide(){stopWatchingParcel(this);this.data.visible=false;this.data.readEpoch+=1;this.data.runtimeEpoch+=1;this.receiptQueryAttempt+=1;this.trackingAttempt+=1;
     this.stopQualificationMoment();
     this.stopPaymentFollowup();
     this.stopSheetPoll();this.sheetReadEpoch+=1;this.data.refreshOnShow=true;this.setData({isolatedPayment:false,paymentRecovery:false,receiptQueryLoading:false,tracking:null,trackingLoading:false,trackingError:'',sheetKeyboardHeight:0});cancelPageReads(this);cancelRuntimeRead(this);},
@@ -285,8 +286,11 @@ Page({
       const fulfillmentLabel=row.id?orderFulfillmentLabel(row.receiptConfirmedAt?"completed":"shipped"):null;
       this.setData({shipment:{...row,stateLabel,shippedLabel,fulfillmentLabel,noCourier},shipmentLoading:false,
         ...(row.receiptConfirmedAt?{receiptKey:"",receiptVersion:0}:{})});
-      if(!this.data.closedRights&&row.id&&row.trackingNumber&&!noCourier
-        &&(row.carrierCode==='JD'||!row.carrierCode&&row.carrierName==='京东快递'))void this.loadTracking(recoverBinding!==false);
+      if(!this.data.closedRights&&row.id&&row.trackingNumber&&!noCourier){
+        if(!row.receiptConfirmedAt)watchVisibleParcel(this,()=>{if(this.canAct()&&!this.data.busy&&!this.data.shipmentLoading&&!this.data.trackingLoading)void this.loadShipment();});
+        else stopWatchingParcel(this);
+        void this.loadTracking(recoverBinding!==false);
+      }else stopWatchingParcel(this);
       const receiptKey=`${epoch}:${row.id}:${row.version}`;
       if(!this.data.closedRights&&row.id&&!noCourier&&!row.receiptConfirmedAt&&row.wechatSyncState==='synced'
         &&order?.status==='paid'&&order.transactionSourceKind==='verified_commerce'
@@ -306,7 +310,9 @@ Page({
   async openLogistics(){
     if(this.data.closedRights||!this.canAct()||this.data.busy||this.data.shipmentLoading||this.data.trackingLoading||!this.data.shipment?.id||this.data.shipment.noCourier
       ||!this.data.shipment.trackingNumber)return;
-    if(this.data.order?.transactionSourceKind!=='verified_commerce'){await this.loadTracking();return;}
+    const parcel=this.data.shipment;
+    if(parcel.carrierCode==='JD'||(!parcel.carrierCode&&parcel.carrierName==='京东快递')||this.data.tracking?.events.length
+      ||this.data.order?.transactionSourceKind!=='verified_commerce'){await this.loadTracking();return;}
     const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=historicalCommerceToken(),shipmentId=this.data.shipment.id,
       version=this.data.shipment.version,attempt=++this.trackingAttempt;
     const current=()=>this.readCurrent(epoch,token,readEpoch)&&attempt===this.trackingAttempt&&this.data.shipment?.id===shipmentId&&this.data.shipment.version===version;

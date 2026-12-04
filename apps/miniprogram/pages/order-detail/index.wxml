@@ -118,7 +118,7 @@
         <button class="action-text shipment-card__copy {{!coreReady || shipmentLoading ? 'text-button--disabled' : ''}}" bindtap="copyWaybill" disabled="{{!coreReady || shipmentLoading}}" aria-label="复制运单号">复制</button>
       </view>
       <text wx:if="{{shipment.shippedLabel}}" class="detail-copy">北京时间 {{shipment.shippedLabel}} 交寄</text>
-      <button wx:if="{{!closedRights && shipment.id && shipment.trackingNumber}}" class="text-button shipment-card__details {{!coreReady||busy||shipmentLoading||trackingLoading?'text-button--disabled':''}}" bindtap="openLogistics" loading="{{trackingLoading}}" disabled="{{!coreReady||busy||shipmentLoading||trackingLoading}}">{{trackingLoading ? '正在打开物流…' : '查看物流详情'}}</button>
+      <button wx:if="{{!closedRights && shipment.id && shipment.trackingNumber}}" class="text-button shipment-card__details {{!coreReady||busy||shipmentLoading||trackingLoading?'text-button--disabled':''}}" bindtap="openLogistics" loading="{{trackingLoading}}" disabled="{{!coreReady||busy||shipmentLoading||trackingLoading}}">{{trackingLoading ? '正在查询…' : tracking.events.length || shipment.carrierCode==='JD' || shipment.carrierName==='京东快递' ? '更新物流' : '查看物流详情'}}</button>
       <template wx:if="{{tracking || trackingError}}" is="shipment-tracking" data="{{events: tracking.events, message: trackingError}}"/>
   <text wx:if="{{shipment.id && shipment.deliveryMethod==='express' && order.transactionSourceKind==='verified_commerce' && !shipment.receiptConfirmedAt && !shipment.wechatReceipt.inComplaint && shipment.wechatSyncState==='synced' && !order.aftersale && !order.refundedCents}}" class="detail-copy">微信通常在发货后第 10 天自动确认收货</text>
   <text wx:if="{{shipment.wechatReceipt.inComplaint}}" class="detail-copy">交易争议处理中，可联系售后。</text>

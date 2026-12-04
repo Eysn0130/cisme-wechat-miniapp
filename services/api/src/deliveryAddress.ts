@@ -144,6 +144,11 @@ export class DeliveryAddressService {
     };
   }
 
+  orderPhoneSuffix(memberId: string, orderId: string, encrypted: string, mac: string, version: string): string | null {
+    const {phone} = this.openOrderSnapshot(memberId,orderId,encrypted,mac,version);
+    return /^1[0-9]{10}$/.test(phone) ? phone.slice(-4) : null;
+  }
+
   openOrderSnapshot(memberId: string, orderId: string, encryptedPayload: string, payloadHmac: string, keyVersion: string): AddressPayload {
     this.requireEnabled();
     if (keyVersion !== this.config.contacts.keyVersion) throw new DomainError("DELIVERY_ADDRESS_KEY_UNAVAILABLE", "订单地址加密版本暂不可用，请联系客服", 503);

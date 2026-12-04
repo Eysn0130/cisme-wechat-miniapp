@@ -205,7 +205,11 @@ export class OrderFulfillmentService {
     // timeline can also use a merchant-authorized carrier query for this parcel.
     let directError:DomainError|undefined;
     if(this.queryParcel){
-      const direct=await this.queryParcel(source.parcel).catch((error:unknown)=>{
+      const direct=await this.queryParcel(source.parcel,()=>transaction(this.pool,async client=>{
+        await recheck(client);
+        const address=(await client.query('SELECT encrypted_payload,payload_hmac,key_version FROM commerce_order_address WHERE order_id=$1',[orderId])).rows[0];
+        return address?this.addresses.orderPhoneSuffix(source.owner,orderId,address.encrypted_payload,address.payload_hmac,address.key_version):null;
+      })).catch((error:unknown)=>{
         if(!(error instanceof DomainError)||error.code!=='PARCEL_TRACKING_UNAVAILABLE')throw error;
         directError=error;
       });

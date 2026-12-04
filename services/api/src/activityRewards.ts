@@ -247,7 +247,7 @@ export class ActivityRewardService {
   const id=rewardId(claimId),version=rewardInt(typeof expectedVersion==='string'&&/^\d{1,10}$/.test(expectedVersion)?Number(expectedVersion):NaN);
   const read=()=>transaction(this.pool,async c=>{
    const owner=await requireActiveMemberWithClient(c,actor);
-   const r=(await c.query(`SELECT id,member_id,version,carrier_name,carrier_code,shipped_at,shipment_encrypted,key_version
+   const r=(await c.query(`SELECT id,member_id,version,carrier_name,carrier_code,shipped_at,shipment_encrypted,key_version,encrypted_address,address_hmac
      FROM activity_reward_claim WHERE id=$1 AND member_id=$2`,[id,owner])).rows[0];
    if(!r)fail('REWARD_NOT_FOUND','领取订单不存在',404);
    if(r.version!==version)fail('REWARD_CHANGED','领取状态已更新，请刷新后重试',409);
@@ -258,7 +258,11 @@ export class ActivityRewardService {
   const waybill=this.openShipment(claim);
   if(!waybill)return noParcelTracking;
   const result=await this.queryTracking({carrierCode:storedCarrierCode(claim.carrier_code,claim.carrier_name),
-    carrierName:claim.carrier_name,trackingNumber:waybill});
+    carrierName:claim.carrier_name,trackingNumber:waybill},async()=>{
+    const current=await read();
+    if(current.shipment_encrypted!==claim.shipment_encrypted)return null;
+    return this.addresses.orderPhoneSuffix(current.member_id,id,current.encrypted_address,current.address_hmac,current.key_version);
+  });
   // The external request runs outside the transaction. Recheck the owner and
   // shipment before returning an answer to avoid displaying a superseded parcel.
   const current=await read();
