@@ -92,10 +92,12 @@ Page({
     wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/profile/index", fail: () => { if (this.data.pageAlive) this.setData({ leaving: false }); wx.showToast({ title: "暂时无法返回，请重试", icon: "none" }); } }) });
   },
   async showPointsRules(){
+    const attempt=this.data.attempt;
+    const current=()=>this.data.pageAlive&&attempt===this.data.attempt;
     try{
       const guide=await request<{policy:{rules:PointRules}|null}>({path:'/v1/points/guide',authMode:'public'});
-      if(this.data.pageAlive)wx.showModal({title:'邀请积分规则',content:guide.policy?referralPurchaseRule(guide.policy.rules):'当前没有生效的邀请积分活动。',showCancel:false});
-    }catch{if(this.data.pageAlive)wx.showToast({title:'积分规则暂未加载',icon:'none'});}
+      if(current())wx.showModal({title:'邀请积分规则',content:guide.policy?referralPurchaseRule(guide.policy.rules):'当前没有生效的邀请积分活动。',showCancel:false});
+    }catch{if(current())wx.showToast({title:'积分规则暂未加载',icon:'none'});}
   },
   onShareAppMessage(){const own=this.shareOwner===getApp<IAppOption>().globalData.sessionToken&&this.shareContext===commerceContextRevision(),ready=own&&this.data.shareReady&&this.data.shareId&&new Date(this.data.expiresAt).getTime()>Date.now(),params=[ready?`share_id=${this.data.shareId}`:'',ready&&this.data.officerShareId?`officer_share=${this.data.officerShareId}`:''].filter(Boolean).join('&');return {title:'邀请你一起记录头皮护理',path:`/pages/home/index${params?'?'+params:''}`};}
 });
