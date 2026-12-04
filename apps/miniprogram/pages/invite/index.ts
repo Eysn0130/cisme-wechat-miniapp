@@ -1,4 +1,4 @@
-import {referralPurchaseRule,type PointRules} from '../../services/points';
+import type {PointRules} from '../../services/points';
 import { retainReadPresentation } from "../../services/read-presentation";
 import { requireMemberAccess, retainMemberSnapshot } from "../../services/api";
 import { clearAuthenticationRedirectSuppression, request } from "../../services/api";
@@ -15,7 +15,7 @@ const dateLabel = (value: string) => {
 
 Page({
   shareOwner:'',shareContext:-1,
-  data: { invitationReady:false,shareReady:false,chromeStyle: currentChromeStyle(), loading: true, preparing: false, leaving: false, pageAlive: true, attempt: 0, displayName: "CISME 会员",memberAvatar:defaultMemberAvatar,memberBadge:'',shareId: "", officerShareId:"",shareCode: "待生成", expiresAt: "", commercialEligible:false, referralAvailable:false, referralCode:"", referralError:"", history: [] as Array<ShareLink & { code: string; date: string; label: string }>, error: "" },
+  data: { rulesOpen:false, rulesExpanded:false, purchaseRules:null as PointRules|null, invitationReady:false,shareReady:false,chromeStyle: currentChromeStyle(), loading: true, preparing: false, leaving: false, pageAlive: true, attempt: 0, displayName: "CISME 会员",memberAvatar:defaultMemberAvatar,memberBadge:'',shareId: "", officerShareId:"",shareCode: "待生成", expiresAt: "", commercialEligible:false, referralAvailable:false, referralCode:"", referralError:"", history: [] as Array<ShareLink & { code: string; date: string; label: string }>, error: "" },
   onLoad() { wx.hideShareMenu(); },
   onResize() { this.setData({ chromeStyle: currentChromeStyle() }); },
   onShow() {
@@ -29,7 +29,7 @@ Page({
     this.setData({ pageAlive: true, leaving: false });
     void this.load();
   },
-  onHide() { this.data.attempt += 1; },
+  onHide() { this.data.attempt += 1; this.closePointsRules(); },
   onUnload() { this.data.pageAlive = false; this.data.attempt += 1; },
   async load(event?: WechatMiniprogram.TouchEvent) {
     if (event?.type) clearAuthenticationRedirectSuppression();
@@ -96,8 +96,11 @@ Page({
     const current=()=>this.data.pageAlive&&attempt===this.data.attempt;
     try{
       const guide=await request<{policy:{rules:PointRules}|null}>({path:'/v1/points/guide',authMode:'public'});
-      if(current())wx.showModal({title:'邀请积分规则',content:guide.policy?referralPurchaseRule(guide.policy.rules):'当前没有生效的邀请积分活动。',showCancel:false});
+      if(current())this.setData({purchaseRules:guide.policy?.rules??null,rulesExpanded:false,rulesOpen:true});
     }catch{if(current())wx.showToast({title:'积分规则暂未加载',icon:'none'});}
   },
+  closePointsRules(){if(this.data.rulesOpen)this.setData({rulesOpen:false,rulesExpanded:false});},
+  keepPointsRulesOpen(){},
+  toggleRuleDetails(){this.setData({rulesExpanded:!this.data.rulesExpanded});},
   onShareAppMessage(){const own=this.shareOwner===getApp<IAppOption>().globalData.sessionToken&&this.shareContext===commerceContextRevision(),ready=own&&this.data.shareReady&&this.data.shareId&&new Date(this.data.expiresAt).getTime()>Date.now(),params=[ready?`share_id=${this.data.shareId}`:'',ready&&this.data.officerShareId?`officer_share=${this.data.officerShareId}`:''].filter(Boolean).join('&');return {title:'邀请你一起记录头皮护理',path:`/pages/home/index${params?'?'+params:''}`};}
 });

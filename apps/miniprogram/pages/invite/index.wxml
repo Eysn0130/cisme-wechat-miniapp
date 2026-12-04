@@ -1,6 +1,6 @@
 <view class="chrome-root" style="{{chromeStyle}}">
-  <view class="topbar"><button class="topbar__back {{leaving ? 'control--disabled' : ''}}" disabled="{{leaving}}" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button><view class="invite-topbar-copy"><text class="topbar__title">邀请与分享</text><text class="invite-topbar-subtitle">邀请朋友，一起记录护理</text></view></view>
-  <view class="page page--stack invite-page">
+  <view class="topbar" aria-hidden="{{rulesOpen}}"><button class="topbar__back {{leaving ? 'control--disabled' : ''}}" disabled="{{leaving}}" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button><view class="invite-topbar-copy"><text class="topbar__title">邀请与分享</text><text class="invite-topbar-subtitle">邀请朋友，一起记录护理</text></view></view>
+  <view class="page page--stack invite-page" aria-hidden="{{rulesOpen}}">
     <view wx:if="{{loading && !invitationReady}}" class="page-read-loading" aria-role="status" aria-label="正在加载邀请资料…"><view class="page-read-loading__indicator"/></view>
     <block wx:if="{{invitationReady && !error}}">
       <view class="invite-card">
@@ -20,4 +20,36 @@
     </block>
     <view wx:if="{{error}}" class="state state--error" aria-live="assertive"><text class="state-error__copy">{{error}}</text><button class="text-button state-error__action" bindtap="load">重试</button></view>
   </view>
+  <page-container show="{{rulesOpen}}" position="center" duration="180" z-index="90"
+    bindclickoverlay="closePointsRules" bindbeforeleave="closePointsRules"
+    overlay-style="background:rgba(45,32,49,.44)" custom-style="width:100%;height:100%;background:transparent">
+    <view class="invite-rules-stage" bindtap="closePointsRules">
+    <scroll-view scroll-y class="invite-rules-scroll" catchtap="keepPointsRulesOpen">
+      <view class="invite-rules" aria-role="dialog" aria-modal="{{true}}" aria-label="邀请积分规则">
+        <view class="invite-rules-heading"><text>邀请积分</text><text class="invite-rules-leaf" aria-hidden="{{true}}">🌿</text></view>
+        <block wx:if="{{purchaseRules}}">
+          <text class="invite-rules-intro">{{purchaseRules.taskVersion === 2 ? '好友通过你的分享注册，首笔商品实付后到账。' : '好友通过你的分享注册，首购确认收货后到账。'}}</text>
+          <view class="invite-rules-awards">
+            <view class="invite-rules-award"><text class="invite-rules-person">受邀好友</text><view><text class="invite-rules-value">{{purchaseRules.inviteFriend}}</text><text class="invite-rules-unit">分</text></view></view>
+            <view class="invite-rules-award invite-rules-award--second"><text class="invite-rules-person">你（邀请人）</text><view><text class="invite-rules-value">{{purchaseRules.inviteSponsor}}</text><text class="invite-rules-unit">分</text></view></view>
+          </view>
+          <view class="invite-rules-notes">
+            <text wx:if="{{purchaseRules.taskVersion === 2}}">其他有效分享单，每单 {{purchaseRules.shareOrder}} 分。</text>
+            <text>商品实付全退，固定奖励退回。</text>
+            <block wx:if="{{rulesExpanded}}">
+              <text wx:if="{{purchaseRules.taskVersion === 2}}">下单前 {{purchaseRules.shareOrderWindowDays}} 天内，首位有效分享人获奖。同单不叠加邀请奖。</text>
+              <text>邀请绑定后，首购不限 30 天。部分退款后仍有商品实付，固定奖励保留。</text>
+              <text>单独使用分享官推广码不计邀请积分。</text>
+            </block>
+          </view>
+        </block>
+        <text wx:else class="invite-rules-intro">当前没有邀请积分活动。</text>
+        <view class="invite-rules-actions">
+          <button wx:if="{{purchaseRules}}" class="invite-rules-more" bindtap="toggleRuleDetails" aria-expanded="{{rulesExpanded}}">{{rulesExpanded ? '收起细则' : '查看细则'}}</button>
+          <button class="invite-rules-close" bindtap="closePointsRules">知道了</button>
+        </view>
+      </view>
+    </scroll-view>
+    </view>
+  </page-container>
 </view>
