@@ -80,6 +80,11 @@ export function contentVisits(): ContentVisit[] {
       && visit.visitKey.length >= 16 && visit.visitKey.length <= 100);
 }
 
+export function checkoutContentShareReceipts() {
+  return contentVisits().filter(visit=>canRecoverShareVisit(visit)&&(visit.capture||visit.recorded)).slice(0,24)
+    .map(({shareId,visitKey,capture,target})=>({kind:'content',shareId,visitKey,capture,target}));
+}
+
 export function shareRecoveryEntries(forLogin = false) {
   return [officerVisitStorage,contentVisitStorage].flatMap(key =>
     visitList(key).filter(entry=>entry && canRecoverShareVisit(entry) &&

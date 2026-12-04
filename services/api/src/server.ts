@@ -1293,7 +1293,10 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     const view=await authority.projection(request.memberId);
     const has=(capability:string)=>view.capabilities.includes(capability as never);
     await authority.requireAny(request.memberId,['commerce.money.reconcile','commerce.product.manage','commerce.fulfillment.manage','community.moderate']);
-    return {reconciliation:has('commerce.money.reconcile')?(await pool.query("SELECT member_id,projection_version,status,checked_at FROM member_points_wallet_check WHERE status='mismatch' ORDER BY checked_at LIMIT 100")).rows:[],defaultRules:clubRulesV2,policies:has('commerce.money.reconcile')?await memberPointsClub.policies(request.memberId):[],
+    return {firstPurchaseReview:has('commerce.money.reconcile')?(await pool.query(`SELECT chosen.order_number AS "awardedOrder",
+      earlier.order_number AS "earlierOrder",d.reason FROM member_points_first_purchase_discrepancy d
+      JOIN commerce_order chosen ON chosen.id=d.awarded_order_id LEFT JOIN commerce_order earlier ON earlier.id=d.earlier_order_id
+      ORDER BY chosen.created_at DESC,chosen.id,earlier.id LIMIT 100`)).rows:[],reconciliation:has('commerce.money.reconcile')?(await pool.query("SELECT member_id,projection_version,status,checked_at FROM member_points_wallet_check WHERE status='mismatch' ORDER BY checked_at LIMIT 100")).rows:[],defaultRules:clubRulesV2,policies:has('commerce.money.reconcile')?await memberPointsClub.policies(request.memberId):[],
       offers:has('commerce.product.manage')?(await pointsGifts.managementOffers(request.memberId)).items:[],
       redemptions:has('commerce.fulfillment.manage')?(await pointsGifts.list(request.memberId,true)).items:[]};
   });

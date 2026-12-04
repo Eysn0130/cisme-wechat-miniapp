@@ -54,6 +54,17 @@ export async function recoverShareVisits(client: DbClient, officers: SharingOffi
   return settled;
 }
 
+/** Recover content-share receipts before the order snapshot, under the same member lock as login. */
+export async function recoverCheckoutContentVisits(client: DbClient, owner: string, input: unknown, now: Date) {
+  if(!Array.isArray(input)||!input.length)return;
+  await client.query('SELECT id FROM member WHERE id=$1 FOR UPDATE',[owner]);
+  for(const item of input.slice(0,24)){
+    const visit=visitInput(item);
+    if(visit?.kind==='content')await recoverContentVisit(client,owner,visit,now);
+  }
+  await finishPendingContentShareVisits(client,owner,now);
+}
+
 async function recoverOfficerVisit(client: DbClient, officers: SharingOfficerService, owner: string,
   visit: Extract<Visit,{kind:'officer'}>) {
   const link = (await client.query<{product_code: string; visited: boolean}>(`SELECT l.product_code,

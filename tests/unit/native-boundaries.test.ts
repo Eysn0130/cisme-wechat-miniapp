@@ -240,7 +240,7 @@ describe("native mini program boundary", () => {
       "community-review": ["back", "back", "load", "back", "openEditorialArticle", "reviewEditorial", "reviewEditorial", "reviewEditorial", "deleteEditorial", "loadMoreEditorialQueue", "back", "loadGovernance", "loadGovernance", "openGovernanceTarget", "decideGovernance", "decideGovernance", "decideGovernance", "decideGovernance", "moreGovernance"],
       "community": ["openPointsGuide","selectMode","load","openPost","onReachBottom","openMyPosts","choosePublisherSource","choosePublisherSource","choosePublisherSource","openPublisherMediaSettings","retryPublisherMedia","closePublisherEntry"],
       home: ["openSupport", "primaryAction", "openRecords", "retryLoad", "retryCareMutation", "closeCareSession", "retryLoad", "retryCareMutation", "toggleCareProduct", "continueCareUsage", "advanceCareStep", "selectAssessment", "submitCareSession"],
-      invite: ["back", "prepare", "@share", "copyReferralCode", "@share", "openReferralConfirm", "load"],
+      invite: ["back", "prepare", "@share", "showPointsRules", "copyReferralCode", "@share", "openReferralConfirm", "load"],
       legal: ["back", "load", "privacyRights"],
       "management-member": ["back", "back", "load", "changeMembership", "changeMembership", "openRateForm", "selectOrderMode", "selectOrderMode", "openRow", "loadMoreSection", "retrySection", "closeRateForm", "selectRateMode", "selectRateMode", "closeRateForm", "submitRateForm"],
       "management-members": ["back", "administratorSelect", "commercial", "openFilter", "toggleSelect", "openFields", "exportUsers", "retry", "tapPerson", "inspect", "exportUsers", "more", "more", "close", "resetFilter", "applyFilter", "toggleField", "applyFields"],

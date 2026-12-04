@@ -24,7 +24,7 @@ let payerOpenid='verified-buyer-openid';
 let databaseClockOffset=0;
 let buyer:string,referrer:string,sku:string,product:string,codeId:string,ruleId:string,addressId:string;
 
-async function seedOrder(suffix:string,commissionBasis:number|null=10000,createdAt=new Date(),v2=false){
+async function seedOrder(suffix:string,commissionBasis:number|null=10000,createdAt=new Date(),v2:boolean|string=false){
   const quoteId=randomUUID(),orderId=randomUUID(),number=`CM20260912${suffix.padStart(12,"0")}`;
   const now=createdAt,expires=new Date(now.getTime()+60*60_000);
   await pool.query(`INSERT INTO commerce_checkout_quote(id,member_id,product_id,sku_id,address_id,address_version,
@@ -35,8 +35,8 @@ async function seedOrder(suffix:string,commissionBasis:number|null=10000,created
     [quoteId,buyer,product,sku,addressId,`payment-quote-${suffix}`,"a".repeat(64),expires,now,now]);
   await pool.query(`INSERT INTO commerce_order(id,order_number,member_id,source_quote_id,status,currency,
     subtotal_cents,member_discount_cents,shipping_cents,total_cents,points_spent,points_policy_version,points_birthday_month,shopping_points_multiplier,pricing_rule_version,expires_at,
-    created_at,updated_at,transaction_source_kind) VALUES($1,$2,$3,$4,'pending_payment','CNY',10000,500,0,9500,500,CASE WHEN $7::boolean THEN 'club-owner-20261117-v2' ELSE 'club-owner-20261110-v1' END,CASE WHEN $7::boolean THEN NULL ELSE extract(month from clock_timestamp() AT TIME ZONE 'Asia/Shanghai') END,3,
-    'fixture-r1',$5,$6,$6,'verified_commerce')`,[orderId,number,buyer,quoteId,expires,now,v2]);
+    created_at,updated_at,transaction_source_kind) VALUES($1,$2,$3,$4,'pending_payment','CNY',10000,500,0,9500,500,$7,CASE WHEN $7<>'club-owner-20261110-v1' THEN NULL ELSE extract(month from clock_timestamp() AT TIME ZONE 'Asia/Shanghai') END,3,
+    'fixture-r1',$5,$6,$6,'verified_commerce')`,[orderId,number,buyer,quoteId,expires,now,typeof v2==='string'?v2:v2?'club-owner-20261117-v2':'club-owner-20261110-v1']);
   await pool.query(`INSERT INTO commerce_payment_attempt(order_id,out_trade_no,member_id,payer_openid,
     app_id,merchant_id,amount_cents,currency,quote_id,pricing_rule_version,quote_price_version,expires_at)
     VALUES($1,$2,$3,$8,$4,$5,9500,'CNY',$6,'fixture-r1',1,$7)`,
@@ -54,11 +54,11 @@ async function seedOrder(suffix:string,commissionBasis:number|null=10000,created
   return {id:orderId,number,createdAt:now,expiresAt:expires};
 }
 function notification(orderNumber:string,transactionId:string,eventId:string,successTime:string,
-  payerTotal=10000,total=10000){
+  payerTotal=10000,total=10000,discount=0){
   const transaction={appid:appId,mchid:merchantId,out_trade_no:orderNumber,
     transaction_id:transactionId,trade_type:"JSAPI",trade_state:"SUCCESS",success_time:successTime,
     amount:{total,payer_total:payerTotal,currency:"CNY",payer_currency:"CNY"},
-    payer:{openid:payerOpenid}};
+    payer:{openid:payerOpenid},...(discount?{promotion_detail:[{coupon_id:"fixture-referral",scope:"GLOBAL",amount:discount}]}:{})};
   const nonce="0123456789ab",associated="transaction";
   const cipher=createCipheriv("aes-256-gcm",Buffer.from(apiV3Key),Buffer.from(nonce));
   cipher.setAAD(Buffer.from(associated));
@@ -72,11 +72,11 @@ function notification(orderNumber:string,transactionId:string,eventId:string,suc
     "Wechatpay-Nonce":requestNonce,"Wechatpay-Signature":signature}};
 }
 function refundNotification(input:{orderNumber:string;transactionId:string;refundNumber:string;providerRefundId:string;
-  eventId:string;refundCents:number;total?:number;status:"SUCCESS"|"ABNORMAL"|"CLOSED";successTime?:string}){
+  eventId:string;refundCents:number;total?:number;payerTotal?:number;payerRefund?:number;status:"SUCCESS"|"ABNORMAL"|"CLOSED";successTime?:string}){
   const payload={mchid:merchantId,out_trade_no:input.orderNumber,transaction_id:input.transactionId,
     out_refund_no:input.refundNumber,refund_id:input.providerRefundId,refund_status:input.status,
     ...(input.status==="SUCCESS"?{success_time:input.successTime}:{}),
-    amount:{total:input.total??10000,refund:input.refundCents,payer_total:input.total??10000,payer_refund:input.refundCents}};
+    amount:{total:input.total??10000,refund:input.refundCents,payer_total:input.payerTotal??input.total??10000,payer_refund:input.payerRefund??input.refundCents}};
   const nonce="0123456789ab",associated="refund";
   const cipher=createCipheriv("aes-256-gcm",Buffer.from(apiV3Key),Buffer.from(nonce));
   cipher.setAAD(Buffer.from(associated));
@@ -216,9 +216,12 @@ it('v2 awards after signed payment with exclusive invited-first-purchase and ful
  const {processMemberPointSources}=await import('../../services/api/src/memberPointsClub');
  const conf=loadConfig({APP_ENV:'test',DATABASE_URL:TEST_DATABASE_URL,APP_SESSION_SECRET:'v2-payment-fixture',UPLOAD_TOKEN_SECRET:'v2-payment-upload'});
  const service=new PlatformService(pool,conf,createApiGatewayStorage(conf));
- const policy=(await pool.query("SELECT * FROM member_points_policy WHERE version='club-owner-20261117-v2'")).rows[0];
- for(const invited of [false,true]){
-  const suffix=invited?'V2INVITED':'V2ORDINARY',at=new Date(Date.now()+databaseClockOffset+5);
+ for(const [suffix,invited,version] of [
+  ['V2ORDINARY',false,'club-owner-20261117-v2'],['V2INVITED',true,'club-owner-20261117-v2'],
+  ['NEWINVITED',true,'club-owner-20261204-referral'],['NEWORDINARY',false,'club-owner-20261204-referral']
+ ] as const){
+  const policy=(await pool.query('SELECT * FROM member_points_policy WHERE version=$1',[version])).rows[0];
+  const at=new Date(Date.now()+databaseClockOffset+5);
   let share:any;
   if(invited){share=await service.createShare(referrer,`points-${suffix}-share`,{targetType:'invite',targetRef:'home'},at);await service.recordShareVisit(share.shareId,`points-${suffix}-visitor`,at);}
   const registered=await service.identity({provider:'dev_test',appId:'dev',openid:'v2-'+suffix,displayName:'合成支付会员',adapter:'dev',consents:[{documentType:'privacy',version:'fixture'},{documentType:'terms',version:'fixture'}]},new Date(+at+1));
@@ -227,19 +230,62 @@ it('v2 awards after signed payment with exclusive invited-first-purchase and ful
   await pool.query("INSERT INTO wechat_identity(member_id,provider,app_id,openid,adapter) VALUES($1,'wechat_miniprogram',$2,$3,'wechat')",[buyer,appId,payerOpenid]);
   addressId=(await pool.query("INSERT INTO member_delivery_address(id,member_id,encrypted_payload,payload_hmac,key_version,label,client_request_key) VALUES($4,$1,'synthetic',$2,'synthetic','home',$3) RETURNING id",[buyer,'b'.repeat(64),'v2-address-'+suffix,randomUUID()])).rows[0].id;
   await transaction(pool,c=>grantMemberPoints(c,{owner:buyer,sourceType:'fixture',sourceId:randomUUID(),component:'base',amount:1000,policy,now:at}));
-  const order=await seedOrder(suffix,null,new Date(+at+3),true);await transaction(pool,c=>reserveMemberPoints(c,buyer,order.id,500,at));
-  const transactionId='42000000'+suffix,signed=notification(order.number,transactionId,'EV-'+suffix,new Date(+at+4).toISOString(),9500,9500);
+  if(suffix==='NEWORDINARY'){
+   const couponOrder=await seedOrder('FULLCOUPON',null,new Date(+at+1),version);
+   await transaction(pool,c=>reserveMemberPoints(c,buyer,couponOrder.id,500,at));
+   const signedCoupon=notification(couponOrder.number,'42000000FULLCOUPON','EV-FULLCOUPON',new Date(+at+2).toISOString(),0,9500,9500);
+   const coupon=await processor.receive(signedCoupon.rawBody,signedCoupon.headers);
+   expect(await processor.processOne(coupon.inboxId)).toBe('applied');
+   await processMemberPointSources(pool,new Date(+at+2000));
+   expect((await pool.query("SELECT 1 FROM points_grant WHERE source_id=$1",[couponOrder.id])).rowCount).toBe(0);
+  }
+  let lateShare:string|undefined;
+  if(suffix==='NEWORDINARY'){
+   lateShare=(await service.createShare(referrer,'points-ordinary-late-share',{targetType:'invite',targetRef:'home'},at)).shareId;
+   await service.recordShareVisit(lateShare,'points-ordinary-late-visitor',new Date(+at+2));
+  }
+  const discount=suffix==='NEWINVITED'?150:0;
+  const order=await seedOrder(suffix,null,new Date(+at+3),version);await transaction(pool,c=>reserveMemberPoints(c,buyer,order.id,500,at));
+  const transactionId='42000000'+suffix,signed=notification(order.number,transactionId,'EV-'+suffix,new Date(+at+4).toISOString(),9500-discount,9500,discount);
   const paid=await processor.receive(signed.rawBody,signed.headers);expect(await processor.processOne(paid.inboxId)).toBe('applied');
   await processMemberPointSources(pool,new Date(+at+2000));await processMemberPointSources(pool,new Date(+at+2000));
   const rows=(await pool.query("SELECT member_id,component,amount FROM points_grant WHERE source_type='order' AND source_id=$1 ORDER BY component",[order.id])).rows;
-  expect(rows.filter(g=>g.member_id===buyer).map(g=>[g.component,g.amount])).toEqual(invited?[['invite_friend',200],['shopping',285]]:[['first_order',300],['shopping',285]]);
-  expect(rows.filter(g=>g.component==='invite_sponsor').map(g=>g.amount)).toEqual(invited?[300]:[]);
+  expect(rows.filter(g=>g.member_id===buyer).map(g=>[g.component,g.amount])).toEqual(invited?[['invite_friend',version==='club-owner-20261204-referral'?300:200],['shopping',discount?279:285]]:[['first_order',300],['shopping',285]]);
+  expect(rows.filter(g=>g.component==='invite_sponsor').map(g=>g.amount)).toEqual(invited?[version==='club-owner-20261204-referral'?200:300]:[]);
   expect(rows.some(g=>g.component==='share_order')).toBe(false);
   expect((await pool.query('SELECT 1 FROM commerce_shipment WHERE order_id=$1',[order.id])).rowCount).toBe(0);
-  const number='RF'+suffix;await refundIntent({orderId:order.id,paymentId:paid.inboxId,refundNumber:number,refundCents:9500,eligibleCents:0});
-  const r=refundNotification({orderNumber:order.number,transactionId,refundNumber:number,providerRefundId:'5000000'+suffix,eventId:'EV-REFUND-'+suffix,refundCents:9500,total:9500,status:'SUCCESS',successTime:new Date(+at+10).toISOString()});
+  if(lateShare){
+   await service.attributeShareIdentity(buyer,lateShare,'points-ordinary-late-visitor',new Date(+at+6));
+   await processMemberPointSources(pool,new Date(+at+2000));
+   expect((await pool.query("SELECT member_id,amount FROM points_grant WHERE source_id=$1 AND component='share_order'",[order.id])).rows)
+    .toEqual([{member_id:referrer,amount:30}]);
+  }
+  if(discount){
+   const partial='PARTIAL'+suffix;
+   await refundIntent({orderId:order.id,paymentId:paid.inboxId,refundNumber:partial,refundCents:4500,eligibleCents:0});
+   const reply=refundNotification({orderNumber:order.number,transactionId,refundNumber:partial,providerRefundId:'PARTIAL-ID-'+suffix,eventId:'EV-PARTIAL-'+suffix,refundCents:4500,total:9500,payerTotal:9350,payerRefund:4400,status:'SUCCESS',successTime:new Date(+at+8).toISOString()});
+   const partialResult=await refunds.receive(reply.rawBody,reply.headers);
+   expect(await refunds.processOne(partialResult.inboxId)).toBe('applied');
+   await processMemberPointSources(pool,new Date(+at+2000));
+   expect((await pool.query("SELECT component,amount-reversed_total AS net FROM points_grant WHERE source_id=$1 ORDER BY component",[order.id])).rows)
+     .toEqual([{component:'invite_friend',net:300},{component:'invite_sponsor',net:200},{component:'shopping',net:147}]);
+  }
+  const remainingGross=discount?5000:9500;
+  const number='RF'+suffix;await refundIntent({orderId:order.id,paymentId:paid.inboxId,refundNumber:number,refundCents:remainingGross,eligibleCents:0});
+  const r=refundNotification({orderNumber:order.number,transactionId,refundNumber:number,providerRefundId:'5000000'+suffix,eventId:'EV-REFUND-'+suffix,refundCents:remainingGross,total:9500,payerTotal:9500-discount,payerRefund:discount?4950:9500,status:'SUCCESS',successTime:new Date(+at+10).toISOString()});
   const received=await refunds.receive(r.rawBody,r.headers);expect(await refunds.processOne(received.inboxId)).toBe('applied');await processMemberPointSources(pool,new Date(+at+2000));
   expect((await pool.query("SELECT sum(amount-reversed_total)::int AS remaining FROM points_grant WHERE source_type='order' AND source_id=$1",[order.id])).rows[0].remaining).toBe(0);
-  expect((await pool.query('SELECT available,reserved,debt FROM points_projection WHERE member_id=$1',[buyer])).rows[0]).toEqual({available:1000,reserved:0,debt:0});
+  expect((await pool.query('SELECT available,reserved,debt FROM points_projection WHERE member_id=$1',[buyer])).rows[0]).toEqual({available:suffix==='NEWORDINARY'?500:1000,reserved:0,debt:0});
+  if(suffix==='NEWORDINARY'){
+   const late=await seedOrder('EARLIER',null,new Date(+at+1),version);
+   await transaction(pool,c=>reserveMemberPoints(c,buyer,late.id,500,at));
+   const event=notification(late.number,'42000000EARLIER','EV-EARLIER',new Date(+at+3).toISOString(),9500,9500);
+   const earlier=await processor.receive(event.rawBody,event.headers);
+   expect(await processor.processOne(earlier.inboxId)).toBe('applied');
+   await Promise.all([processMemberPointSources(pool,new Date(+at+2000)),processMemberPointSources(pool,new Date(+at+2000))]);
+   expect((await pool.query('SELECT order_id FROM member_points_first_purchase WHERE member_id=$1',[buyer])).rows).toEqual([{order_id:order.id}]);
+   expect((await pool.query('SELECT earlier_order_id FROM member_points_first_purchase_discrepancy WHERE member_id=$1',[buyer])).rows).toEqual([{earlier_order_id:late.id}]);
+   expect((await pool.query("SELECT component FROM points_grant WHERE source_id=$1 AND source_type='order'",[late.id])).rows).toEqual([{component:'shopping'}]);
+  }
  }
 });

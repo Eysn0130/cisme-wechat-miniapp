@@ -8,7 +8,7 @@ export const clubTaskRulesV2={taskVersion:2,firstPost:20,originalPost:30,origina
   share:5,shareDailyLimit:3,suggestion:20,suggestionMonthlyLimit:2,profile:50,commentMinHan:15,postMinHan:15,experienceMinHan:30,
   memberDay:18,dailyShoppingMultiplier:2,shoppingPointsPerYuan:1,awardOnPayment:1,inviteExclusive:1,
   shareOrder:30,shareOrderWindowDays:30};
-export const clubRulesV2={...clubRulesV1,...clubTaskRulesV2,streak7:20,streak30:50,post:0,postWeeklyLimit:0,comment:2,commentDailyLimit:3};
+export const clubRulesV2={...clubRulesV1,...clubTaskRulesV2,inviteFriend:300,inviteSponsor:200,streak7:20,streak30:50,post:0,postWeeklyLimit:0,comment:2,commentDailyLimit:3};
 export type ClubRules=typeof clubRulesV1 & Partial<typeof clubTaskRulesV2>;
 export const pointRulesV2=(r:ClubRules)=>r.taskVersion===2;
 export const hanCount=(s:string)=>Array.from(s.match(/\p{Script=Han}/gu)??[]).length;

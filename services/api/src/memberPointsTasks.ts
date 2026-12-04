@@ -75,7 +75,7 @@ export function pointsTaskDefinitions(p:PointsPolicy,now:Date){const r=p.rules;i
   {id:'comment',title:'认真参与讨论',amount:r.comment,limit:r.commentDailyLimit,type:'comment',component:'base',bucket:day,condition:`不少于${r.commentMinHan}个汉字，每日${r.commentDailyLimit}条`,destination:'community'},
   {id:'share',title:'分享一篇好内容',amount:r.share,limit:r.shareDailyLimit,type:'share',component:'base',bucket:day,condition:`他人有效访问，每日${r.shareDailyLimit}篇`,destination:'community'},
   {id:'suggestion',title:'提出改进建议',amount:r.suggestion,limit:r.suggestionMonthlyLimit,type:'suggestion',component:'base',bucket:month,condition:`有效、不重复，审核后到账；每月${r.suggestionMonthlyLimit}次`,destination:'suggestion'},
-  {id:'firstOrder',title:'首次购买',amount:r.firstOrder,limit:1,type:'order',component:'first_order',bucket:'',condition:`首笔有效支付；受邀新会员改得${r.inviteFriend}分`,destination:'shop'},
+  {id:'firstOrder',title:'首次购买',amount:r.firstOrder,limit:1,type:'order',component:'first_order',bucket:'',condition:`首笔商品现金实付经核验后到账，受邀新会员得${r.inviteFriend}分`,destination:'shop'},
   {id:'invite',title:'邀请朋友首购',amount:r.inviteSponsor,limit:0,type:'order',component:'invite_sponsor',bucket:'',condition:`朋友通过分享注册并首购，朋友得${r.inviteFriend}分`,destination:'invite'}
  ];
 }

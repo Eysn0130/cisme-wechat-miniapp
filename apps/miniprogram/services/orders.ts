@@ -1,3 +1,4 @@
+import {checkoutContentShareReceipts} from './share-visit-store';
 import { request } from "./api";
 import { pageRead } from "./page-requests";
 import type { OrderAftersale } from './order-aftersale';
@@ -124,7 +125,8 @@ export function createCheckoutQuote(input: { skuId: string; quantity: number; ad
   return request({ path: "/v1/me/commerce/quotes", method: "POST", data: input, idempotencyKey, cacheTags: ["catalog", "orders"] });
 }
 export function createPendingOrder(quoteId: string, idempotencyKey: string): Promise<CommerceOrder<MemberOrderAddress>> {
-  return request({ path: "/v1/me/orders", method: "POST", data: { quoteId }, idempotencyKey, cacheTags: ["orders", "catalog","points"] });
+  const shareVisits=checkoutContentShareReceipts();
+  return request({ path: "/v1/me/orders", method: "POST", data: { quoteId, ...(shareVisits.length?{shareVisits}:{}) }, idempotencyKey, cacheTags: ["orders", "catalog","points"] });
 }
 export function myOrders(cursor?: string, page?: object): Promise<CommerceOrderPage> {
   const options = { path: `/v1/me/orders?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, cacheTags: ["orders"] };

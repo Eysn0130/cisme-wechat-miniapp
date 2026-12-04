@@ -147,7 +147,13 @@ describe("R4-B isolated pending-payment order flow", () => {
   it("creates one immutable order, redacts management address, and releases once on cancel", async () => {
     const target = (await app.inject({ method: "GET", url: "/v1/me/addresses", headers: auth(buyerA.sessionToken) })).json().addresses[0];
     const quoted = (await quote(buyerA, target, "quote-create-buyer-a-01", 1)).json();
-    const created = await createOrder(buyerA, quoted.id, "order-create-buyer-a-01");
+    const share=(await app.inject({method:"POST",url:"/v1/shares",headers:{...auth(buyerB.sessionToken),"idempotency-key":"content-order-share-01"},
+      payload:{targetType:"invite",targetRef:"home"}})).json();
+    const created=await app.inject({method:"POST",url:"/v1/me/orders",headers:{...auth(buyerA.sessionToken),"idempotency-key":"order-create-buyer-a-01"},
+      payload:{quoteId:quoted.id,shareVisits:[{kind:"content",shareId:share.shareId,visitKey:"content-checkout-visit-01",target:{type:"invite",ref:"home"},capture:{stream:"checkout-stream-01",order:1}}]}});
+    expect((await pool.query("SELECT points_share_referrer FROM commerce_order WHERE id=$1",[created.json().id])).rows)
+      .toEqual([{points_share_referrer:buyerB.memberId}]);
+    expect((await createOrder(buyerA,quoted.id,"order-create-buyer-a-01")).json().id).toBe(created.json().id);
     expect(created.statusCode).toBe(200);
     expect(created.json()).toMatchObject({ status: "pending_payment", currency: "CNY", totalCents: 12345, paymentAvailable: false, address: { recipientName: "合成收货人1001", phone: "13800001001" } });
     expect((await pool.query("SELECT principal_id FROM audit_log WHERE action='commerce.order.create' AND object_id=$1",
