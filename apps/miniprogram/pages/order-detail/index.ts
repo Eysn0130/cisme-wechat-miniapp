@@ -282,11 +282,11 @@ Page({
     this.setData({shipmentLoading:true,shipmentError:""});
     try{const row=await myShipment(this.data.id,this);
       if(!this.readCurrent(epoch,token,readEpoch)||attempt!==this.shipmentAttempt)return;
-      const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_dispatch:"待发货",shipped:"已发货",delivered:"快递已签收",exception:"物流异常，请联系客服"};
+      const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_dispatch:"待发货",shipped:"已发货",delivered:"已签收",exception:"物流异常，请联系客服"};
       if(row.orderId!==this.data.id||!labels[row.logisticsState]||row.id&&(!Number.isSafeInteger(row.version)||row.version!<1))throw new Error("Invalid shipment");
       const order=this.data.order;
       const noCourier=row.deliveryMethod==='local_delivery'||row.deliveryMethod==='pickup';
-      const stateLabel=row.receiptConfirmedAt?"已收货"
+      const stateLabel=row.receiptConfirmedAt?"已完成"
         :!row.id&&!order?.aftersale&&(order?.refundedCents??0)>0?"退款后暂停发货"
         :row.holdReason==='aftersale'?"售后处理中，暂停发货"
         :row.holdReason==='refund'?"退款处理中，暂停发货"
@@ -294,10 +294,10 @@ Page({
         :!row.id&&order?.status==='cancelled'?"订单已取消":!row.id&&order?.status==='expired'?"订单已关闭":labels[row.logisticsState]!;
       const shippedLabel=row.shippedAt&&Number.isFinite(Date.parse(row.shippedAt))
         ?new Date(row.shippedAt).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'}):'';
-      const fulfillmentLabel=row.id?orderFulfillmentLabel(row.receiptConfirmedAt?"completed":"shipped"):null;
       const previous=this.data.shipment;
       const sameParcel=!!row.id&&previous?.id===row.id&&previous.version===row.version&&previous.trackingNumber===row.trackingNumber;
       const label=sameParcel&&row.logisticsState==='shipped'&&!row.receiptConfirmedAt&&this.data.tracking?.events.length?previous.stateLabel:stateLabel;
+      const fulfillmentLabel=row.id?orderFulfillmentLabel(row.receiptConfirmedAt?'completed':label==='已签收'?'delivered':'shipped'):null;
       this.setData({...(sameParcel?{}:{tracking:null,trackingError:''}),shipment:{...row,stateLabel:label,shippedLabel,fulfillmentLabel,noCourier},shipmentLoading:false,
         ...(row.receiptConfirmedAt?{receiptKey:"",receiptVersion:0}:{})});
       if(!this.data.closedRights&&row.id&&row.trackingNumber&&!noCourier)await this.loadTracking(recoverBinding!==false);
@@ -362,11 +362,13 @@ Page({
         ||!Array.isArray(row.events)||row.events.length>200||row.events.some(e=>!Number.isFinite(Date.parse(e.time))||typeof e.message!=="string"||e.message.length>2000))throw Error("Invalid tracking");
       const shipment=this.data.shipment;
       const latest=row.events[0];
-      const currentLabel=latest?.label&&Date.parse(latest.time)<=Date.now()
-        &&!row.events.some(event=>event.time===latest.time&&event.label!==latest.label)?latest.label:null;
-      this.setData({tracking:{events:trackingRows(row.events)},trackingLoading:false,
-        ...(row.source==='jd_logistics'&&shipment&&!shipment.receiptConfirmedAt&&shipment.logisticsState==='shipped'
-          ?{shipment:{...shipment,stateLabel:currentLabel==='已签收'?'快递已签收':currentLabel??'已发货'}}:{})});
+      const display=trackingRows(row.events);
+      const latestLabel=display[0]?.label;
+      const label=latest&&Date.parse(latest.time)<=Date.now()
+        &&!row.events.some((event,i)=>event.time===latest.time&&display[i]?.label!==latestLabel)?latestLabel:null;
+      this.setData({tracking:{events:display},trackingLoading:false,
+        ...(shipment&&!shipment.receiptConfirmedAt&&shipment.logisticsState==='shipped'
+          ?{shipment:{...shipment,stateLabel:label??'已发货',fulfillmentLabel:orderFulfillmentLabel(label==='已签收'?'delivered':'shipped')}}:{})});
     }catch(error){
       if(!current())return;
       if(recoverBinding&&(error as {code?:string})?.code==='LOGISTICS_BINDING_CHANGED'){await this.loadShipment(false);return;}

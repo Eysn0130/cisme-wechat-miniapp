@@ -51,4 +51,4 @@ export function readMyRedemptions(cursor:string|null=null,page?:object):Promise<
  const options={path:'/v1/me/points/redemptions'+(cursor?'?cursor='+encodeURIComponent(cursor):''),cacheTags:['points','orders']};
  return page?pageRead(page,options):request(options);
 }
-export const redemptionLabels:Record<string,string>={placed:'待发货',shipped:'已发货',received:'已收货',cancelled:'已取消',return_requested:'退货处理中',returned:'已退回积分'};
+export const redemptionLabels:Record<string,string>={placed:'待发货',shipped:'已发货',received:'已完成',cancelled:'已取消',return_requested:'退货处理中',returned:'已退回积分'};

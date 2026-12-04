@@ -15,7 +15,7 @@ import {rewardWallet,rewardSelection,rewardClaim,rewardReceipt,abandonReward,rew
 import {pendingReward,prepareReward,forgetReward,type RewardPending} from '../../services/reward-command-store';
 const uuid=/^[0-9a-f-]{36}$/i;
 function presentRewardClaim(claim: RewardClaim) {
- return {...claim, displayImage: rewardOrderThumbnail(claim.item.code), date: rewardDate(claim.createdAt), label: claim.state==='shipped'&&claim.signedAt?'快递已签收':rewardState[claim.state], dueLabel: claim.autoReceiptAt?rewardExpiry(claim.autoReceiptAt):''};
+ return {...claim, displayImage: rewardOrderThumbnail(claim.item.code), date: rewardDate(claim.createdAt), label: claim.state==='shipped'&&claim.signedAt?'已签收':rewardState[claim.state], dueLabel: claim.autoReceiptAt?rewardExpiry(claim.autoReceiptAt):''};
 }
 type PresentedClaim = ReturnType<typeof presentRewardClaim>;
 type PresentedWallet = Omit<RewardWallet, 'claims'> & {claims: PresentedClaim[]};
@@ -117,7 +117,7 @@ Page({
    const latest=result.events[0];
    const delivered=result.status==='available'&&latest?.label==='已签收'&&Date.parse(latest.time)<=Date.now()
     &&!result.events.some(e=>e.time===latest.time&&e.label!=='已签收');
-   this.setData({...(claim.state==='shipped'&&result.status==='available'?{stateLabel:delivered?'快递已签收':rewardState.shipped}:{}),
+   this.setData({...(claim.state==='shipped'&&result.status==='available'?{stateLabel:delivered?'已签收':rewardState.shipped}:{}),
     trackingState:result.status,trackingEvents:result.events.map((event,index)=>({
     ...event,key:`${event.time}-${index}`,date:rewardExpiry(event.time)
    }))});

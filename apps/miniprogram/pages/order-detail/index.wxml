@@ -79,7 +79,7 @@
 
 <block wx:if="{{order}}">
 <view class="order-hero">
-  <text wx:if="{{coreReady && !shipmentLoading && order.status==='paid' && !order.aftersale && !order.refundedCents && !order.paymentReview && shipment.fulfillmentLabel}}" class="order-hero__status" aria-role="heading">{{shipment.fulfillmentLabel}}</text>
+  <text wx:if="{{coreReady && order.status==='paid' && !order.aftersale && !order.refundedCents && !order.paymentReview && shipment.fulfillmentLabel}}" class="order-hero__status" aria-role="heading">{{shipment.fulfillmentLabel}}</text>
   <text wx:else class="order-hero__status" aria-role="heading" aria-label="{{!coreReady?'正在核对最新订单状态，暂不可操作':order.statusLabel}}">{{!coreReady?'正在核对 · '+order.statusLabel:order.statusLabel}}</text>
   <block wx:if="{{order.status==='pending_payment'&&!order.paymentReview}}">
     <text class="order-hero__copy" wx:if="{{closedRights}}">账号已注销，不能发起新付款；如已付款，请从本单售后联系客服核对。</text>
