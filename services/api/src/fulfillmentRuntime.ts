@@ -18,6 +18,7 @@ import { catalogPublicImageUrl } from './catalogPublicMedia.js';
 import { WechatLogisticsQueryClient,WechatLogisticsMessageClient,type LogisticsMessageCapability,type LogisticsQueryCapability,type LogisticsQueryChannel } from './wechatLogisticsQuery.js';
 import { WechatLogisticsClient, type LogisticsCapability } from './wechatLogistics.js';
 import {PaidParcelSource} from './paidParcel.js';
+import {JdGiftReceiptWatch} from './jdGiftReceipt.js';
 import {parcelTracking} from './parcelTracking.js';
 import {LogisticsMessageService} from './logisticsMessages.js';
 import {WechatTradeAccountClient} from './wechatTradeAccount.js';
@@ -117,6 +118,7 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
     for(const row of rows)await sync.processOne(row.id);
     return {processed:rows.length,status:'processed'};
   };
+  const giftWatch=config.env==='production'&&config.commerce.jdTrackingFile?new JdGiftReceiptWatch(pool,config,parcelTracking(config)):undefined;
   const runReceiptCycle=async()=>{
     const autoConfirmed=await service.confirmDueNoCourierReceipts();
     if(!receiptWatch)return {autoConfirmed,processed:0,status:'not_configured'};
@@ -124,5 +126,5 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
     return {autoConfirmed,...await receiptWatch.runCycle()};
   };
   const runMessageCycle=async()=>messages?messages.runCycle():{processed:0,states:{}};
-  return {service,receipt,sync,logisticsView,messages,trade,runCycle,runReceiptCycle,runMessageCycle,runTradeCycle};
+  return {service,receipt,sync,logisticsView,messages,trade,giftWatch,runCycle,runReceiptCycle,runMessageCycle,runTradeCycle};
 }

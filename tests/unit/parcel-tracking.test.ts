@@ -95,3 +95,29 @@ it('does no outbound work without current protected credentials and honors revoc
   expect(await queryJdTracking(file,waybill,provider,clock)).toEqual({status:'unavailable',events:[]});
   expect(provider).toHaveBeenCalledTimes(1);
 });
+
+it('accepts only a current unambiguous full delivery for a gift receipt', async () => {
+  const {signedDelivery} = await import('../../services/api/src/jdGiftReceipt.js');
+  const now = new Date(clock()), time = now.toISOString();
+  const signed = {time,label:'已签收',message:''};
+  for (const label of ['已退回','部分签收','已拒收','物流更新','运输异常']) {
+    expect(signedDelivery({status:'available',events:[signed,{...signed,label}]},now)).toBeNull();
+  }
+  expect(signedDelivery({status:'available',events:[signed]},new Date(+now-1))).toBeNull();
+  expect(signedDelivery({status:'available',events:[signed]},now)).toEqual(now);
+});
+
+it('uses only the bound four-digit suffix once when JD rejects the merchant scope for this waybill',async()=>{
+  const provider=vi.fn(async (_:Parameters<typeof fetch>[0],init?:RequestInit)=>{
+    const [request]=JSON.parse(String(init?.body));
+    if(request.customerCode)return Response.json({code:2102});
+    expect(request).toEqual({referenceNumber:waybill,referenceType:'20000',phone:'0123',scope:0,userIdentity:'TEST'});
+    return reply([node('2006','10034','2026-12-01 09:30:00')]);
+  });
+  const suffix=vi.fn(async()=>'0123');
+  expect(await queryJdTracking(file,waybill,provider,clock,suffix)).toMatchObject({status:'available',events:[{label:'已签收'}]});
+  expect(provider).toHaveBeenCalledTimes(2);expect(suffix).toHaveBeenCalledTimes(1);
+  const forbidden=vi.fn(async()=>Response.json({code:2100}));
+  suffix.mockClear();expect(await queryJdTracking(file,waybill,forbidden,clock,suffix)).toMatchObject({status:'unavailable'});
+  expect(suffix).not.toHaveBeenCalled();
+});

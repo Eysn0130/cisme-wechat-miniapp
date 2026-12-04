@@ -1,5 +1,6 @@
 import {beforeAll,afterAll,describe,it,expect} from 'vitest';
 import {randomUUID} from 'node:crypto';
+import {JdGiftReceiptWatch} from '../../services/api/src/jdGiftReceipt';
 import {loadConfig} from '@cisme/config';
 import {testPool,resetDatabase,TEST_DATABASE_URL} from '@cisme/testkit';
 import {createApp} from '../../services/api/src/server';
@@ -129,6 +130,25 @@ describe('member club points closed loop',()=>{
   const abandon=await app.inject({method:'POST',url:'/v1/me/points/commands/'+key+'/abandon',headers:headers(a),payload:{}});expect(abandon.json().status).toBe('abandoned');
   const r=await app.inject({method:'POST',url:'/v1/me/points/redemptions',headers:headers(a,key),payload:{skuId:sku.id,offerVersion:1,policyVersion:policy.version,expectedPoints:10000,quantity:1,addressId:addr.id,addressVersion:addr.version}});
   expect(r.statusCode,r.body).toBe(409);expect(r.json().code).toBe('POINTS_COMMAND_ABANDONED');expect((await invariant(a)).available).toBe(20000);
+ });
+ it('holds a points gift during a carrier outage and closes it from a fresh complete signature without changing points',async()=>{
+  const a=await actor();await fund(a,20000);
+  const addr=await address(a), waybill='JD-POINTS-SIGNED-TEST';
+  const r=await app.inject({method:'POST',url:'/v1/me/points/redemptions',headers:headers(a),payload:{skuId:sku.id,offerVersion:1,policyVersion:policy.version,expectedPoints:10000,quantity:1,addressId:addr.id,addressVersion:addr.version}});
+  expect(r.statusCode,r.body).toBe(200);
+  const id=r.json().id;
+  const shipment=await app.inject({method:'POST',url:`/v1/management/points/redemptions/${id}/ship`,headers:headers(checker),payload:{expectedVersion:1,reason:'核实合成寄件记录',carrierName:'京东快递',trackingNumber:waybill}});
+  expect(shipment.statusCode,shipment.body).toBe(200);
+  const signed=day(1),due=day(8), wallet=await invariant(a);
+  let available=false;
+  const watch=new JdGiftReceiptWatch(pool,config,async p=>p.trackingNumber===waybill&&available
+   ?{status:'available',events:[{time:signed.toISOString(),label:'已签收',message:''}]}:{status:'unavailable',events:[]});
+  await watch.runCycle(due);
+  expect((await pool.query('SELECT state FROM member_points_redemption WHERE id=$1',[id])).rows[0].state).toBe('shipped');
+  available=true;
+  await watch.runCycle(new Date(+due+15*60_000));
+  expect((await pool.query('SELECT state FROM member_points_redemption WHERE id=$1',[id])).rows[0].state).toBe('received');
+  expect(await invariant(a)).toEqual(wallet);
  });
  it('fulfills a points-only order and returns original points after physical return without inventing restock or cash',async()=>{
   const a=await actor();await fund(a,40000);const addr=await address(a),before=(await pool.query('SELECT stock_on_hand FROM catalog_inventory_level WHERE sku_id=$1',[sku.id])).rows[0].stock_on_hand;

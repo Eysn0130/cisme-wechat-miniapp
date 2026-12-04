@@ -15,7 +15,7 @@ export interface FulfillmentPolicy {
 }
 export type NoCourierDelivery = "local_delivery" | "pickup";
 export interface OrderShipment {
-  orderId:string; id?:string; version?:number; carrierName?:string; trackingNumber?:string|null;
+  orderId:string; id?:string; version?:number; carrierCode?:string|null; carrierName?:string; trackingNumber?:string|null;
   deliveryMethod?:"express"|NoCourierDelivery;
   logisticsState:"not_ready"|"awaiting_dispatch"|"shipped"|"delivered"|"exception";
   holdReason?:"aftersale"|"refund";

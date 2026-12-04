@@ -8,7 +8,8 @@ import {dependencySignal} from './operationBudget.js';
 type TrackingEvent = {time: string; label: string; message: string};
 export type ParcelTracking = {status: 'available' | 'empty' | 'unavailable'; events: TrackingEvent[]};
 type Parcel = {carrierCode?: string | null; carrierName?: string | null; trackingNumber: string | null};
-export type ParcelLookup = (parcel: Parcel) => Promise<ParcelTracking>;
+type RecipientSuffix = () => Promise<string | null>;
+export type ParcelLookup = (parcel: Parcel, recipientSuffix?: RecipientSuffix) => Promise<ParcelTracking>;
 type MerchantScope = {customerCode:string} | {businessUnitCode:string};
 type Credentials = {
   appKey: string; appSecret: string; accessToken: string; merchantScope: MerchantScope;
@@ -74,9 +75,7 @@ function eventTime(value: unknown): string {
   return new Date(ms).toISOString();
 }
 
-function tracks(raw: unknown, waybill: string): ParcelTracking {
-  const envelope = record(raw);
-  const result = 'content' in envelope ? record(envelope.content) : envelope;
+function tracks(result: Record<string, unknown>, waybill: string): ParcelTracking {
   if (result.code === 2010) return empty;
   if (result.code === 2001 || result.code === 2100 || result.code === 2102) return noParcelTracking;
   if (result.code !== 1000 || !Array.isArray(result.data)) failed();
@@ -100,17 +99,10 @@ function tracks(raw: unknown, waybill: string): ParcelTracking {
   return events.size ? {status: 'available', events: [...events.values()].sort((a, b) => b.time.localeCompare(a.time))} : empty;
 }
 
-/** One read of the merchant-authorized original waybill. LOP v2 uses Beijing
- * time and signs the exact UTF-8 body, including the top-level array. */
-export async function queryJdTracking(file: string | undefined, waybill: string,
-  fetcher: typeof fetch = fetch, clock = Date.now): Promise<ParcelTracking> {
-  if (!file || !/^[A-Za-z0-9-]{6,80}$/.test(waybill)) return noParcelTracking;
-  const referenceNumber = waybill.toUpperCase();
-  const now = clock();
-  const config = credentials(file, now);
-  if (!config) return noParcelTracking;
-  const {appKey, appSecret, accessToken, merchantScope, userIdentity} = config;
-  const body = JSON.stringify([{referenceNumber, referenceType: '20000', ...merchantScope, scope: 0,
+async function requestTracks(config: Credentials, referenceNumber: string, scope: MerchantScope | {phone:string},
+  fetcher: typeof fetch, now: number): Promise<Record<string,unknown>> {
+  const {appKey, appSecret, accessToken, userIdentity} = config;
+  const body = JSON.stringify([{referenceNumber, referenceType: '20000', ...scope, scope: 0,
     ...(userIdentity ? {userIdentity} : {})}]);
   const timestamp = new Date(now + beijingOffsetMs).toISOString().slice(0, 19).replace('T', ' ');
   const sign = createHmac('sha256', appSecret).update(
@@ -124,18 +116,33 @@ export async function queryJdTracking(file: string | undefined, waybill: string,
       method: 'POST', headers: {'Content-Type': 'application/json;charset=UTF-8'}, body,
       redirect: 'error', signal: dependencySignal(5_000),
     });
-    const raw = await boundedWechatJson<unknown>(response);
-    if (JSON.stringify(credentials(file, clock())) !== JSON.stringify(config)) return noParcelTracking;
-    return tracks(raw, referenceNumber);
-  } catch {
-    failed(); // Never expose provider response bodies or signed request URLs.
+    const envelope = record(await boundedWechatJson<unknown>(response));
+    return 'content' in envelope ? record(envelope.content) : envelope;
+  } catch { failed(); }
+}
+
+export async function queryJdTracking(file: string | undefined, waybill: string,
+  fetcher: typeof fetch = fetch, clock = Date.now, recipientSuffix?: RecipientSuffix): Promise<ParcelTracking> {
+  if (!file || !/^[A-Za-z0-9-]{6,80}$/.test(waybill)) return noParcelTracking;
+  const referenceNumber = waybill.toUpperCase();
+  const now = clock(), config = credentials(file,now);
+  if (!config) return noParcelTracking;
+  const stillAuthorized = () => JSON.stringify(credentials(file,clock())) === JSON.stringify(config);
+  let result = await requestTracks(config,referenceNumber,config.merchantScope,fetcher,now);
+  if (!stillAuthorized()) return noParcelTracking;
+  if (result.code === 2102 && recipientSuffix) {
+    const phone = await recipientSuffix();
+    if (!phone || !/^\d{4}$/.test(phone) || !stillAuthorized()) return noParcelTracking;
+    result = await requestTracks(config,referenceNumber,{phone},fetcher,clock());
+    if (!stillAuthorized()) return noParcelTracking;
   }
+  return tracks(result,referenceNumber);
 }
 
 export function parcelTracking(config: AppConfig): ParcelLookup {
   const file = config.env === 'production' ? config.commerce.jdTrackingFile : undefined;
-  return async ({carrierCode, carrierName, trackingNumber}) => {
+  return async ({carrierCode, carrierName, trackingNumber}, recipientSuffix) => {
     const jd = carrierCode === 'JD' || (!carrierCode && carrierName === '京东快递');
-    return jd && trackingNumber ? queryJdTracking(file, trackingNumber) : noParcelTracking;
+    return jd && trackingNumber ? queryJdTracking(file, trackingNumber, fetch, Date.now, recipientSuffix) : noParcelTracking;
   };
 }

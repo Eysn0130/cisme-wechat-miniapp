@@ -1,3 +1,4 @@
+import {giftAutoReceiptAt} from './rewardLedger.js';
 import {createHash,randomUUID} from 'node:crypto';
 import type pg from 'pg';
 import {DomainError} from '@cisme/domain';
@@ -21,6 +22,7 @@ export class PointsGiftService{
  constructor(private pool:pg.Pool,private authority:AuthorityService,private addresses:DeliveryAddressService,private environment:string,
   private queryTracking?:ParcelLookup){}
  private view(r:any){return {id:r.id,skuId:r.sku_id,quantity:r.quantity,pointsCost:r.points_cost,item:r.item_snapshot,state:r.state,version:r.version,
+   signedAt:r.jd_signed_at??null,autoReceiptAt:r.state==='shipped'?giftAutoReceiptAt(r.jd_signed_at):null,
    carrierName:r.carrier_name,...(r.carrier_code?{carrierCode:r.carrier_code}:{}),trackingNumber:r.tracking_number,createdAt:r.created_at,updatedAt:r.updated_at};}
  async offers(memberId:string|undefined,now=new Date(),management=false){
   const member=owner(memberId);if(management)await this.authority.require(member,'commerce.product.manage');return transaction(this.pool,async c=>{await lockPointWallet(c,member,true);const policy=await activePointPolicy(c,now);
@@ -135,15 +137,19 @@ export class PointsGiftService{
   const redemption=id(redemptionId),version=int(typeof expectedVersion==='string'&&/^\d{1,8}$/.test(expectedVersion)?Number(expectedVersion):NaN);
   const read=()=>transaction(this.pool,async c=>{
    const member=await requireActiveMemberWithClient(c,actor);
-   const row=(await c.query<{version:number;carrier_name:string|null;carrier_code:string|null;tracking_number:string|null}>(
-    'SELECT version,carrier_name,carrier_code,tracking_number FROM member_points_redemption WHERE id=$1 AND member_id=$2',[redemption,member])).rows[0];
+   const row=(await c.query<{version:number;carrier_name:string|null;carrier_code:string|null;tracking_number:string|null;member_id:string;encrypted_address:string;address_hmac:string;key_version:string}>(
+    'SELECT version,carrier_name,carrier_code,tracking_number,member_id,encrypted_address,address_hmac,key_version FROM member_points_redemption WHERE id=$1 AND member_id=$2',[redemption,member])).rows[0];
    if(!row)fail('POINTS_GIFT_NOT_FOUND','兑换记录不存在',404);
    if(row.version!==version)fail('POINTS_GIFT_CHANGED','兑换记录已更新，请刷新后重试',409);
    return row;
   });
   const row=await read();
   if(!row.tracking_number||!this.queryTracking)return noParcelTracking;
-  const result=await this.queryTracking({carrierCode:row.carrier_code,carrierName:row.carrier_name,trackingNumber:row.tracking_number});
+  const result=await this.queryTracking({carrierCode:row.carrier_code,carrierName:row.carrier_name,trackingNumber:row.tracking_number},async()=>{
+    const current=await read();
+    if(current.tracking_number!==row.tracking_number)return null;
+    return this.addresses.orderPhoneSuffix(current.member_id,redemption,current.encrypted_address,current.address_hmac,current.key_version);
+  });
   const current=await read();
   if(current.tracking_number!==row.tracking_number||current.carrier_code!==row.carrier_code||current.carrier_name!==row.carrier_name)
    fail('POINTS_GIFT_CHANGED','物流资料已更新，请刷新后重试',409);

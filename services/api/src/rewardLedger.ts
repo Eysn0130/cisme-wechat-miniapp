@@ -62,3 +62,13 @@ export async function restoreRefundedCoupon(c:DbClient,orderId:string,now:Date){
  const source=(await c.query('SELECT state FROM activity_reward_claim WHERE id=$1',[coupon.source_claim_id])).rows[0];
  await c.query('UPDATE member_purchase_coupon SET state=$2,order_id=NULL,version=version+1 WHERE id=$1',[coupon.id,source?.state==='closed'?'revoked':coupon.expires_at<=now?'expired':'available']);
 }
+
+export function giftAutoReceiptAt(signed: Date | null | undefined): Date | null {
+  return signed ? new Date(signed.getTime() + 7 * 86_400_000) : null;
+}
+
+export async function issueReceivedGiftCoupon(client: DbClient, member: string, claim: string, products: string[], now: Date) {
+  await client.query(`INSERT INTO member_purchase_coupon(member_id,source_claim_id,eligible_product_ids,issued_at,expires_at)
+    VALUES($1,$2,$3,$4,$5) ON CONFLICT(member_id,template_code) DO NOTHING`,
+    [member,claim,products,now,new Date(now.getTime()+30*86_400_000)]);
+}
