@@ -1,3 +1,4 @@
+import {recoverCheckoutContentVisits} from './shareVisitRecovery.js';
 import {managementDates} from './managementDates.js';
 import {pageScope,cursorTimestamp} from './keysetPage.js';
 import { createHash, randomUUID } from "node:crypto";
@@ -399,7 +400,7 @@ export class CommerceOrderService {
 
   async create(memberId: string | undefined, principalId: string | undefined, keyInput: string, input: Record<string, unknown>, traceId: string, now = new Date()) {
     this.requireEnabled(); const owner = member(memberId); const actor = principal(principalId); const idempotencyKey = key(keyInput);
-    supportedCheckoutFields(input,["quoteId"]);
+    supportedCheckoutFields(input,["quoteId","shareVisits"]);
     const normalized = { quoteId: uuid(input.quoteId, "QUOTE_ID_INVALID") }; const requestHash = hash(normalized);
     return transaction(this.pool, async client => {
       await requireActiveMemberWithClient(client,owner);
@@ -448,6 +449,7 @@ export class CommerceOrderService {
       const creditCents=money(quote.credit_tender_cents),cashPayable=money(quote.total_cents)-creditCents;
       if(creditCents&&(!this.options.isolatedCreditCheckout||!paymentBinding||cashPayable<1))
         throw new DomainError("SHOPPING_CREDIT_LIVE_DISABLED","购物权益支付组成仅供隔离合成测试",503);
+      await recoverCheckoutContentVisits(client,owner,input.shareVisits,now);
       const order = (await client.query<OrderRow>(`INSERT INTO commerce_order(id,order_number,member_id,source_quote_id,status,currency,subtotal_cents,
         member_discount_cents,shipping_cents,total_cents,credit_tender_cents,pricing_rule_version,
         expires_at,created_at,updated_at,transaction_source_kind,fulfillment_policy,points_spent,points_policy_version,points_birthday_month,shopping_points_multiplier,coupon_id,coupon_discount_cents)

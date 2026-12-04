@@ -52,3 +52,8 @@ export function readMyRedemptions(cursor:string|null=null,page?:object):Promise<
  return page?pageRead(page,options):request(options);
 }
 export const redemptionLabels:Record<string,string>={placed:'待发货',shipped:'已发货',received:'已完成',cancelled:'已取消',return_requested:'退货处理中',returned:'已退回积分'};
+
+export function referralPurchaseRule(r:PointRules):string {
+  if(r.taskVersion!==2)return `朋友通过邀请注册并首购，确认收货后好友得${r.inviteFriend}分，邀请人得${r.inviteSponsor}分。`;
+  return `朋友通过有效分享注册，首笔商品现金实付经核验后，好友得${r.inviteFriend}分，邀请人得${r.inviteSponsor}分。绑定邀请后，首购不限于注册后30天。其他订单按下单前${r.shareOrderWindowDays}天内的首个有效分享奖励分享人${r.shareOrder}分，同单只发一种分享奖励。商品现金全退会撤回固定奖励，部分退款仍有商品实付则保留。仅分享官推广码不产生积分邀请。`;
+}

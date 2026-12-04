@@ -212,14 +212,20 @@ async function contentReward(client:DbClient,event:any,policy:PointsPolicy){
   await grantMemberPoints(client,{owner:memberId,sourceType:kind,sourceId,component:'base',amount:policy.rules[kind as 'post'|'featured'|'comment'],policy,now:at,bucket});
 }
 async function orderRewards(client:DbClient,orderId:string,now:Date,refundKey?:string){
-  const row=(await client.query(`SELECT o.*,s.receipt_confirmed_at,p.verified_paid_at,p.amount_cents AS paid_cents,
+  const row=(await client.query(`SELECT o.*,s.receipt_confirmed_at,p.verified_paid_at,a.payer_total_cents AS paid_cents,
+    COALESCE((SELECT sum(f.payer_refund_cents-i.shipping_cash_refund_cents) FROM commission_refund_intent i JOIN commission_refund_inbox f ON f.refund_intent_id=i.id
+      WHERE i.order_id=o.id AND f.state='applied' AND f.refund_status='SUCCESS'),0)::text AS refunded_cash,
     COALESCE((SELECT sum(i.eligible_merchandise_refund_cents+i.other_merchandise_refund_cents) FROM commission_refund_intent i JOIN commission_refund_inbox f ON f.refund_intent_id=i.id
       WHERE i.order_id=o.id AND f.state='applied' AND f.refund_status='SUCCESS'),0)::text AS refunded_cents
     FROM commerce_order o JOIN commission_payment_inbox p ON p.order_id=o.id AND p.state='applied'
+    LEFT JOIN commerce_verified_payment_amount a ON a.payment_inbox_id=p.id
     LEFT JOIN commerce_shipment s ON s.order_id=o.id WHERE o.id=$1 AND o.status='paid' AND o.transaction_source_kind='verified_commerce' FOR UPDATE OF o`,[orderId])).rows[0];
   if(!row)return;
   const policy=await pointPolicyByVersion(client,row.points_policy_version);if(!policy)return;
-  const refunded=Number(row.refunded_cents),net=Math.max(0,Number(row.paid_cents)-refunded-Number(row.shipping_cents));
+  if(row.paid_cents===null)throw new Error('POINTS_VERIFIED_CASH_MISSING');
+  const refunded=Number(row.refunded_cents),cash=Number(row.paid_cents)-Number(row.shipping_cents);
+  const net=cash-Number(row.refunded_cash);
+  if(net<0||net>cash)throw new Error('POINTS_VERIFIED_REFUND_MISMATCH');
   if(refundKey)await returnOrderPoints(client,orderId,Math.min(refunded,Number(row.total_cents)-Number(row.shipping_cents)),now);
   const existing=(await client.query<{id:string;member_id:string;amount:number;component:string}>(`SELECT * FROM points_grant WHERE source_type='order' AND source_id=$1 ORDER BY member_id,id`,[orderId])).rows;
   if(refundKey){
@@ -230,29 +236,54 @@ async function orderRewards(client:DbClient,orderId:string,now:Date,refundKey?:s
     }
     return;
   }
-  if((!pointRulesV2(policy.rules)&&!row.receipt_confirmed_at)||net<1)return;
+  if((!pointRulesV2(policy.rules)&&!row.receipt_confirmed_at)||cash<1)return;
   const memberId=row.member_id,rules=policy.rules;
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`points-first-purchase:${memberId}`]);
+  let claim=(await client.query('SELECT order_id,referrer_member_id FROM member_points_first_purchase WHERE member_id=$1',[memberId])).rows[0];
+  if(!claim){
+    const first=(await client.query(`SELECT o.id FROM commerce_order o JOIN commission_payment_inbox p ON p.order_id=o.id AND p.state='applied'
+      JOIN commerce_verified_payment_amount a ON a.payment_inbox_id=p.id
+      WHERE o.member_id=$1 AND o.status='paid' AND o.transaction_source_kind='verified_commerce' AND a.payer_total_cents>o.shipping_cents
+      ORDER BY p.verified_paid_at,o.id LIMIT 1`,[memberId])).rows[0];
+    if(first?.id===orderId){
+      claim=(await client.query(`INSERT INTO member_points_first_purchase(member_id,order_id,policy_version,referrer_member_id)
+        VALUES($1,$2,$3,(SELECT r.referrer_member_id FROM member_points_referral r JOIN member m ON m.id=r.referrer_member_id
+        JOIN share_attribution sa ON sa.id=r.share_attribution_id JOIN share_visit sv ON sv.id=sa.share_visit_id
+        JOIN member buyer ON buyer.id=r.member_id
+        WHERE r.member_id=$1 AND m.status='active' AND (r.created_at<=$4 OR
+          sv.first_seen_at<=buyer.registration_completed_at AND buyer.registration_completed_at<=$4))) RETURNING order_id,referrer_member_id`,
+        [memberId,orderId,policy.version,row.verified_paid_at])).rows[0];
+    }
+  }
+  if(net<1)return;
+  const invited=claim?.order_id===orderId&&claim.referrer_member_id;
   const grant=async(beneficiary:string,component:string,amount:number)=>grantMemberPoints(client,{owner:beneficiary,sourceType:'order',sourceId:orderId,component,amount,policy,now});
   await grant(memberId,'shopping',Math.floor(net/100)*row.shopping_points_multiplier);
-  // First *verified paid* order, deterministic even if receipt events arrive out of order.
-  const first=(await client.query<{id:string}>(`SELECT o.id FROM commerce_order o JOIN commission_payment_inbox p ON p.order_id=o.id AND p.state='applied'
-    WHERE o.member_id=$1 AND o.status='paid' AND o.transaction_source_kind='verified_commerce' ORDER BY p.verified_paid_at,o.id LIMIT 1`,[memberId])).rows[0];
-  const referral=(await client.query(`SELECT * FROM member_points_referral WHERE member_id=$1 AND created_at<=$2`,[memberId,row.verified_paid_at])).rows[0];
-  const validReferrer=referral&&(await client.query("SELECT 1 FROM member WHERE id=$1 AND status='active'",[referral.referrer_member_id])).rowCount;
-  if(first?.id===orderId&&(!pointRulesV2(rules)||!validReferrer))await grant(memberId,'first_order',rules.firstOrder);
+  if(claim?.order_id===orderId&&(!pointRulesV2(rules)||!invited))await grant(memberId,'first_order',rules.firstOrder);
   if(row.points_birthday_month===Number(pointDay(row.verified_paid_at).slice(5,7))){
     const month=pointDay(row.verified_paid_at).slice(0,7);
     const firstMonth=(await client.query<{id:string}>(`SELECT o.id FROM commerce_order o JOIN commission_payment_inbox p ON p.order_id=o.id AND p.state='applied'
-      WHERE o.member_id=$1 AND o.status='paid' AND to_char(p.verified_paid_at AT TIME ZONE 'Asia/Shanghai','YYYY-MM')=$2 ORDER BY p.verified_paid_at,o.id LIMIT 1`,[memberId,month])).rows[0];
-    if(firstMonth?.id===orderId)await grant(memberId,'birthday',Math.floor(net/100)*row.shopping_points_multiplier*(rules.birthdayMultiplier-1));
+      JOIN commerce_verified_payment_amount a ON a.payment_inbox_id=p.id
+      WHERE o.member_id=$1 AND o.status='paid' AND o.transaction_source_kind='verified_commerce' AND a.payer_total_cents>o.shipping_cents AND to_char(p.verified_paid_at AT TIME ZONE 'Asia/Shanghai','YYYY-MM')=$2 ORDER BY p.verified_paid_at,o.id LIMIT 1`,[memberId,month])).rows[0];
+    const previousBirthday=(await client.query(`SELECT 1 FROM points_grant g JOIN commerce_order o ON o.id::text=g.source_id
+      JOIN commission_payment_inbox p ON p.order_id=o.id AND p.state='applied'
+      WHERE g.source_type='order' AND g.component='birthday' AND g.member_id=$1
+      AND to_char(p.verified_paid_at AT TIME ZONE 'Asia/Shanghai','YYYY-MM')=$2 LIMIT 1`,[memberId,month])).rowCount;
+    if(firstMonth?.id===orderId&&!previousBirthday)await grant(memberId,'birthday',Math.floor(net/100)*row.shopping_points_multiplier*(rules.birthdayMultiplier-1));
   }
-  if(first?.id===orderId){
-    const ref=referral;
-    if(ref){const active=(await client.query("SELECT 1 FROM member WHERE id=$1 AND status='active'",[ref.referrer_member_id])).rowCount;
-      if(active){await grant(ref.referrer_member_id,'invite_sponsor',rules.inviteSponsor);await grant(memberId,'invite_friend',rules.inviteFriend);}}
+  if(invited){
+    await grant(invited,'invite_sponsor',rules.inviteSponsor);
+    await grant(memberId,'invite_friend',rules.inviteFriend);
   }
-  if(pointRulesV2(rules)&&row.points_share_referrer&&!(first?.id===orderId&&validReferrer)){
-    if((await client.query("SELECT 1 FROM member WHERE id=$1 AND status='active'",[row.points_share_referrer])).rowCount)await grant(row.points_share_referrer,'share_order',rules.shareOrder??0);
+  if(pointRulesV2(rules)&&!invited&&!existing.some(g=>g.component==='share_order')){
+    let sharer=row.points_share_referrer;
+    if(!sharer&&rules.shareOrder){
+      sharer=(await client.query(`SELECT sharer FROM eligible_points_share($1,$2,$3)
+        WHERE (SELECT starts_at FROM member_points_policy WHERE version=$4) >= (SELECT starts_at FROM member_points_policy WHERE version='club-owner-20261204-referral')`,
+        [memberId,row.created_at,rules.shareOrderWindowDays,policy.version])).rows[0]?.sharer;
+    }
+    if(sharer&&(await client.query("SELECT 1 FROM member WHERE id=$1 AND status='active'",[sharer])).rowCount)
+      await grant(sharer,'share_order',rules.shareOrder??0);
   }
 }
 async function applySource(client:DbClient,event:any){
@@ -264,6 +295,7 @@ async function applySource(client:DbClient,event:any){
     for(const g of grants)await reverseMemberGrant(client,g.id,g.amount,`${kind}:${source}`,now,'计分内容已删除或下架');return;
   }
   const member=(await client.query("SELECT status FROM member WHERE id=$1",[id])).rows[0];if(member?.status!=='active')return;
+  if(kind==='order_share_recovery'){await orderRewards(client,event.payload.orderId,now);return;}
   if(kind==='receipt'||kind==='payment'){await orderRewards(client,source,now);return;}
   if(kind==='care_usage'){
     const b=event.payload;

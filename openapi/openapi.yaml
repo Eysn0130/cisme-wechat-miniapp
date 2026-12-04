@@ -4389,7 +4389,8 @@ components:
       maxItems: 24
       items:
         type: object
-        required: [kind, shareId, visitKey, capture]
+        description: Legacy receipts without a capture sequence may bind a matching server-observed visit only.
+        required: [kind, shareId, visitKey]
         properties:
           kind: {type: string, enum: [officer, content]}
           shareId: {type: string, minLength: 32, maxLength: 32}
@@ -5366,7 +5367,17 @@ components:
           properties:
             shareId: {type: string, pattern: '^[a-f0-9]{32}$'}
             visitKey: {type: string, pattern: '^[A-Za-z0-9_-]{16,160}$'}
-    CommerceOrderCreateInput: {type: object, additionalProperties: false, required: [quoteId], properties: {quoteId: {$ref: '#/components/schemas/Uuid'}}}
+    CommerceOrderCreateInput:
+      type: object
+      additionalProperties: false
+      required: [quoteId]
+      properties:
+        quoteId: {$ref: '#/components/schemas/Uuid'}
+        shareVisits:
+          description: Ordinary content-share receipts captured by this visitor. Only content receipts participate in points attribution. A replay returns the original order.
+          allOf:
+            - {$ref: '#/components/schemas/ShareVisitRecoveryBatch'}
+            - {type: array, items: {type: object, properties: {kind: {enum: [content]}}}}
     CommerceOrderCancelInput: {type: object, additionalProperties: false, required: [expectedVersion, reason], properties: {expectedVersion: {type: integer, minimum: 1}, reason: {type: string, minLength: 3, maxLength: 500}}}
     CatalogSkuInput: {type: object, additionalProperties: false, required: [code, label, priceCents], properties: {code: {type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{2,63}$'}, label: {type: string, minLength: 1, maxLength: 120}, priceCents: {type: integer, minimum: 1, maximum: 100000000}, active: {type: boolean}}}
     CatalogProductCreate: {type: object, additionalProperties: false, required: [code, name, sku], properties: {code: {type: string, pattern: '^[a-z0-9][a-z0-9-]{2,63}$'}, name: {type: string, minLength: 1, maxLength: 120}, subtitle: {type: string, maxLength: 240}, description: {type: string, maxLength: 4000}, imagePath: {type: [string, 'null'], description: Allowlisted packaged JPG only; media upload is outside R4-A}, sourceKind: {enum: [admin, synthetic_test]}, sku: {$ref: '#/components/schemas/CatalogSkuInput'}}}

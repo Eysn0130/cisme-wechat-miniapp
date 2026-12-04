@@ -7,7 +7,7 @@ import {currentChromeStyle} from '../../services/layout';
 import {commerceContextRevision} from '../../services/commerce-command-store';
 import {cancelPageReads,pageRead} from '../../services/page-requests';
 import {clientOperationKey,memberAddresses,type CheckoutAddress} from '../../services/orders';
-import {readMyPoints,readPointsClub,readPointsGifts,readMyRedemptions,redemptionLabels,type PointsTask,type PointRules,type PointsSnapshot,type PointsClub,type PointsGift,type PointsRedemption} from '../../services/points';
+import {referralPurchaseRule,readMyPoints,readPointsClub,readPointsGifts,readMyRedemptions,redemptionLabels,type PointsTask,type PointRules,type PointsSnapshot,type PointsClub,type PointsGift,type PointsRedemption} from '../../services/points';
 import {pendingPointsGift,preparePointsGift,dispatchPointsGift,inspectPointsGift} from '../../services/points-gift-recovery';
 import {nativeCatalogImage} from '../../services/catalog';
 import {beijingDateParts} from '../../services/business-time';
@@ -32,7 +32,7 @@ function guideTaskRow(task:PointsTask):GuideTaskRow{
 function pointRuleRows(r:PointRules){if(r.taskVersion===2)return [
  {title:'每天记录，认真分享',copy:`每日护理${r.daily}分，满10个有效字的感受再得${r.note}分。连续7天${r.streak7}分、30天${r.streak30}分，可循环，中断重计。评论需至少${r.commentMinHan}个汉字，每日最多${r.commentDailyLimit}条。点赞和浏览不计分。`},
  {title:'真实体验同样值得',copy:`首次发帖${r.firstPost}分；原创护理心得每月${r.originalMonthlyLimit}篇，每篇${r.originalPost}分；产品体验需关联商品、使用天数和真实过程/感受，每月${r.experienceMonthlyLimit}篇，每篇${r.experiencePost}分。同篇心得与体验不叠加，首次奖励可叠加。正面、负面反馈一视同仁，重复内容不计分；下架或删除撤回对应奖励。`},
- {title:'购物与分享',copy:`实付商品每满1元计1基础分，不含运费；日常2倍，已配置预售期3倍，两者不叠加。有效支付后到账，退款按原快照冲回。普通首购${r.firstOrder}分，受邀首购改为${r.inviteFriend}分，邀请人${r.inviteSponsor}分；受邀与普通首购不叠加。其他有效分享下单奖励${r.shareOrder}分，同单不与邀请首购奖励叠加。积分与分享官佣金分账。`},
+ {title:'购物与分享',copy:`实付商品每满1元计1基础分，不含运费；日常2倍，已配置预售期3倍，两者不叠加。有效支付后到账，退款按原快照冲回。普通首购${r.firstOrder}分。${referralPurchaseRule(r)}积分与分享官佣金分账。`},
  {title:'兑换与抵扣',copy:`100积分抵1元。每月${r.memberDay}日可多次抵扣，每笔最多抵可参与商品现金金额的20%，运费不抵。商品范围以结算与后台配置为准。积分兑换单独计价和校验库存，失败不扣分。`},
  {title:'有效期与退款',copy:`获得后${r.expiryMonths}个自然月有效，提前${r.reminderDays}天提醒。取消释放原批次预占；退款按实际商品现金退款比例返还抵扣积分，已到期的退回积分延长${r.refundGraceDays}天。奖励撤回不足时形成欠分，后续所得先冲抵。已发放和已下单事实保留原规则。不可提现、转让。`}
  ];return [{title:'护理与连续记录',copy:`每日首次有效护理记录 ${r.daily} 分；满10个有效字的感受额外 ${r.note} 分。同日多个产品只计一次。每连续满7天加 ${r.streak7} 分，每满30天加 ${r.streak30} 分，可叠加并循环；中断重新计数。不要求每天使用洗发水。`},
