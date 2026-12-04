@@ -229,14 +229,9 @@ export class ShippingSyncService {
         AND state IN ('prepared','dispatching','verifying') AND next_attempt_at<=clock_timestamp()
         AND (lease_until IS NULL OR lease_until<clock_timestamp()) FOR UPDATE SKIP LOCKED`, [id])).rows[0];
       if (!row) return null;
-      if (row.query_attempts >= 5) {
-        await client.query(`UPDATE commerce_shipping_sync SET state='manual_review',claim_token=NULL,
-          lease_until=NULL,last_code='QUERY_RETRY_EXHAUSTED',updated_at=clock_timestamp() WHERE id=$1`, [id]);
-        return null;
-      }
       const token = randomUUID();
       const updated = (await client.query<Row>(`UPDATE commerce_shipping_sync SET claim_token=$2,
-        lease_until=clock_timestamp()+interval '1 minute',query_attempts=query_attempts+1,
+        lease_until=clock_timestamp()+interval '1 minute',query_attempts=LEAST(5,query_attempts+1),
         updated_at=clock_timestamp() WHERE id=$1 RETURNING *`, [id, token])).rows[0]!;
       return updated;
     });
@@ -256,7 +251,10 @@ export class ShippingSyncService {
         return this.binding(client, claim.order_id);
       });
       parcel = this.open(claim);
-    } catch { return finish('manual_review', 'LOCAL_BINDING_OR_PARCEL_REVIEW'); }
+    } catch (error) {
+      if(error instanceof DomainError)return finish('manual_review','LOCAL_BINDING_OR_PARCEL_REVIEW');
+      return finish(claim.state==='prepared'?'prepared':'verifying','LOCAL_BINDING_UNAVAILABLE');
+    }
     try {
       const observation = await this.channel.query(binding, parcel);
       const next = shippingSyncAction(claim.state, claim.query_attempts, observation);
@@ -281,9 +279,9 @@ export class ShippingSyncService {
         return finish('verifying', 'UPLOAD_ACKNOWLEDGED_QUERY_REQUIRED');
       } catch { return finish('verifying', 'UPLOAD_OUTCOME_UNKNOWN_QUERY_REQUIRED'); }
     } catch (error) {
-      const state = claim.query_attempts >= 5 ? 'manual_review' : claim.state === 'prepared' ? 'prepared' : 'verifying';
       const missing=error instanceof DomainError&&error.code==='WECHAT_SHIPPING_ORDER_NOT_FOUND';
-      return finish(state, missing?'WECHAT_SHIPPING_ORDER_NOT_FOUND':claim.query_attempts >= 5 ? 'QUERY_RETRY_EXHAUSTED' : 'QUERY_UNAVAILABLE');
+      const state = missing && claim.query_attempts>=5 ? 'manual_review' : claim.state==='prepared' ? 'prepared' : 'verifying';
+      return finish(state,missing?'WECHAT_SHIPPING_ORDER_NOT_FOUND':'QUERY_UNAVAILABLE');
     }
   }
 }

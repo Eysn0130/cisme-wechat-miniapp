@@ -147,7 +147,7 @@ export function managementOrder(id: string, page?:object): Promise<CommerceOrder
   const options={path:`/v1/management/commerce/orders/${encodeURIComponent(id)}`,cacheTags:["orders","authority"]};
   return page?pageRead(page,options):request(options);
 }
-export function managementShipment(id:string,page?:object):Promise<OrderShipment & {deliveryAddress?:Omit<MemberOrderAddress,'postalCode'>|null}>{
-  const options={path:`/v1/management/commerce/orders/${encodeURIComponent(id)}/shipment?includeDeliveryAddress=1`,cacheTags:["orders","authority"]};
+export function managementShipment(id:string,page?:object,includeAddress=true):Promise<OrderShipment & {deliveryAddress?:Omit<MemberOrderAddress,'postalCode'>|null}>{
+  const options={path:`/v1/management/commerce/orders/${encodeURIComponent(id)}/shipment${includeAddress?'?includeDeliveryAddress=1':''}`,cacheTags:["orders","authority"]};
   return page?pageRead(page,options):request(options);
 }

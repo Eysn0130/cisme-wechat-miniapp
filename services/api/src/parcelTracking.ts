@@ -146,3 +146,14 @@ export function parcelTracking(config: AppConfig): ParcelLookup {
     return jd && trackingNumber ? queryJdTracking(file, trackingNumber, fetch, Date.now, recipientSuffix) : noParcelTracking;
   };
 }
+
+export function signedDelivery(tracking: ParcelTracking, now: Date): Date | null {
+  if (tracking.status !== 'available' || !tracking.events.length) return null;
+  // The official adapter returns newest first. Conflicting events at the same
+  // instant, partial delivery, returns and future observations cannot close a gift.
+  const latest = tracking.events[0]!;
+  const time = Date.parse(latest.time);
+  if (!Number.isFinite(time) || time > now.getTime() || latest.label !== '已签收'
+    || tracking.events.some(event => event.time === latest.time && event.label !== '已签收')) return null;
+  return new Date(time);
+}

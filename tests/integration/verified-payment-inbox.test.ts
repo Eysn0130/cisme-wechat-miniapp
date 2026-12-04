@@ -803,7 +803,7 @@ it('commits local shipment and WeChat intent together without network I/O; recei
   await expect(tracked.trackingMine(buyer,order.id,false,one.version+1)).rejects.toMatchObject({code:'LOGISTICS_BINDING_CHANGED'});
   expect(trackingCalls).toBe(0);
   expect(await tracked.trackingMine(buyer,order.id)).toMatchObject({orderId:order.id,shipmentId:one.id,source:'wechat_logistics',events:[{state:'delivered'}]});
-  expect(await service.detailMine(buyer,order.id)).toMatchObject({logisticsState:'shipped',deliveredAt:null,receiptConfirmedAt:null});
+  expect(await service.detailMine(buyer,order.id)).toMatchObject({logisticsState:'delivered',deliveredAt:expect.any(String),receiptConfirmedAt:null});
   const trackingAudit=(await pool.query("SELECT after_state FROM audit_log WHERE action='commerce.shipment.tracking_read' AND object_id=$1",[one.id])).rows;
   expect(trackingAudit).toHaveLength(1);expect(trackingAudit[0].after_state).toEqual({source:'wechat_logistics',eventCount:1});
   blockDuringTracking=true;
@@ -836,15 +836,15 @@ it('commits local shipment and WeChat intent together without network I/O; recei
   const journal=(await pool.query("SELECT response_body,request_hash FROM idempotency_operation WHERE operation='commerce.logistics.query' AND idempotency_key=$1",[one.id])).rows[0];
   expect(journal.response_body.state).toBe('ready');expect(JSON.stringify(journal)).not.toContain('synthetic-private-waybill-token');
   expect(JSON.stringify(journal)).not.toContain('13800000000');expect(JSON.stringify(journal)).not.toContain('verified-buyer-openid');
-  expect(await service.detailMine(buyer,order.id)).toMatchObject({logisticsState:'shipped',deliveredAt:null,receiptConfirmedAt:null});
+  expect(await service.detailMine(buyer,order.id)).toMatchObject({logisticsState:'delivered',deliveredAt:expect.any(String),receiptConfirmedAt:null});
   const job=(await pool.query('SELECT shipping_sync_id FROM commerce_shipment WHERE id=$1',[one.id])).rows[0].shipping_sync_id;
   expect(await sync.processOne(job)).toBe('prepared');
-  expect(await service.detailMine(buyer,order.id)).toMatchObject({logisticsState:'shipped',wechatSyncState:'prepared'});
+  expect(await service.detailMine(buyer,order.id)).toMatchObject({logisticsState:'delivered',wechatSyncState:'prepared'});
   await expect(service.dispatchBatch(actor,'batch-invalid-01',[{orderId:order.id,...input},{orderId:order.id,...input}])).rejects.toMatchObject({code:'SHIPMENT_BATCH_DUPLICATE_ORDER'});
   await expect(service.importRows(actor,'import-invalid-01',`${order.number}\tSF\t顺丰速运\tSF123456789001\t${input.shippedAt}\nWRONGORDER001\tSF\t顺丰速运\tSF123456789002\t${input.shippedAt}`)).rejects.toMatchObject({code:'SHIPMENT_IMPORT_ORDER_NOT_FOUND'});
   const batch=await service.dispatchBatch(actor,'batch-mixed-001',[{orderId:order.id,...input},{orderId:randomUUID(),...input}]);
   expect(batch.results.map(r=>r.status)).toEqual(['rejected','rejected']);
-  expect(await service.managementList(actor,{state:'shipped',orderNumber:order.number})).toMatchObject({items:[{id:order.id,logisticsState:'shipped'}]});
+  expect(await service.managementList(actor,{state:'shipped',orderNumber:order.number})).toMatchObject({items:[{id:order.id,logisticsState:'delivered'}]});
   await expect(service.managementList(buyer,{state:'all'},true)).rejects.toMatchObject({code:'CAPABILITY_REQUIRED'});
   const exported=await service.managementList(actor,{state:'shipped',orderNumber:order.number},true);
   expect(exported.workbook?.subarray(0,2).toString()).toBe('PK');
@@ -900,7 +900,7 @@ it('commits local shipment and WeChat intent together without network I/O; recei
   await expect(service.confirmReceipt(referrer,order.id,'local-receipt-0001',1)).rejects.toMatchObject({code:'ORDER_NOT_FOUND'});
   const receipt=await service.confirmReceipt(buyer,order.id,'local-receipt-0001',1);
   expect(await service.confirmReceipt(buyer,order.id,'local-receipt-0001',1)).toEqual(receipt);
-  expect(await service.detailMine(buyer,order.id)).toMatchObject({version:2,logisticsState:'shipped',deliveredAt:null,receiptConfirmedAt:receipt.receiptConfirmedAt});
+  expect(await service.detailMine(buyer,order.id)).toMatchObject({version:2,logisticsState:'delivered',deliveredAt:expect.any(String),receiptConfirmedAt:receipt.receiptConfirmedAt});
   const shippingCallsBefore=networkCalls;
   const {WechatReceiptService}=await import('../../services/api/src/wechatReceipt.js');
   let platformState=1,receiptQueries=0;
@@ -911,7 +911,7 @@ it('commits local shipment and WeChat intent together without network I/O; recei
   }});
   await expect(receiptReader.queryMine(referrer,order.id)).rejects.toMatchObject({code:'ORDER_NOT_FOUND'});
   expect(receiptQueries).toBe(0);
-  for(const [state,label,canOpen] of [[1,'awaiting_shipping',false],[2,'shipped',true],
+  for(const [state,label,canOpen] of [[1,'awaiting_shipping',false],[2,'shipped',false],
     [3,'confirmed',false],[4,'completed',false],[5,'refunded',false],[6,'settlement_pending',false],
     [77,'unknown',false]] as const){
     platformState=state;
@@ -1322,6 +1322,54 @@ it('records server-timed dispatch and confirms only eligible non-courier handoff
   expect(await service.detailMine(buyer,express.id)).toMatchObject({receiptConfirmedAt:expect.any(String),deliveredAt:null,wechatReceipt:{status:'completed'}});
   expect((await pool.query("SELECT actor_principal_id FROM commerce_shipment_event WHERE shipment_id=$1 AND event_type='receipt_confirmed'",[shipment.id])).rows)
     .toEqual([{actor_principal_id:'system:wechat-receipt'}]);
+  // New JD parcel: observe a signed scan in a worker without any member opening the page.
+  const jdOrder=await paidOrder('JDFULFILL');
+  const jdAddress=new DeliveryAddressService(pool,config).sealOrderSnapshot(buyer,jdOrder.id,{recipientName:'合成收件人',
+    phone:'13800000000',province:'上海市',city:'上海市',district:'浦东新区',detail:'合成地址',postalCode:'200000',
+    nationalCode:'310115',provinceCode:'310000',cityCode:'310100',districtCode:'310115'});
+  await pool.query(`INSERT INTO commerce_order_address(order_id,encrypted_payload,payload_hmac,key_version,source_address_id,source_address_version)
+    VALUES($1,$2,$3,$4,$5,1)`,[jdOrder.id,jdAddress.encryptedPayload,jdAddress.payloadHmac,jdAddress.keyVersion,addressId]);
+  const submitted=vi.fn(async(binding:any,parcel:any,time:string)=>{
+    expect(unifiedShippingPayload(binding,parcel,time)).toMatchObject({logistics_type:1,shipping_list:[{express_company:'JD',tracking_no:'JDX123456789012'}]});
+    return {acknowledged:true as const};
+  });
+  let wxQueryOk=false;
+  const jdRuntime=fulfillmentRuntime(config,pool,{query:async()=>{
+    if(!wxQueryOk)throw new Error('temporarily offline');
+    return submitted.mock.calls.length?{decision:'matched',platformOrderState:2,inComplaint:false}:{decision:'not_uploaded',platformOrderState:1,inComplaint:false};
+  },uploadOnce:submitted})!;
+  const jdDispatch={carrierCode:'JD',carrierName:'京东快递',trackingNumber:'JDX123456789012',expectedOrderVersion:jdOrder.version,evidenceReference:'fixture-jd-shipping'};
+  const jdShipment=await jdRuntime.service.dispatch(actor,jdOrder.id,'jd-physical-handoff',jdDispatch);
+  expect((await jdRuntime.service.dispatch(actor,jdOrder.id,'jd-physical-handoff',jdDispatch)).id).toBe(jdShipment.id);
+  const jdJob=(await pool.query('SELECT shipping_sync_id FROM commerce_shipment WHERE id=$1',[jdShipment.id])).rows[0].shipping_sync_id;
+  const allow=()=>pool.query('UPDATE commerce_shipping_sync SET next_attempt_at=now() WHERE id=$1',[jdJob]);
+  for(let n=0;n<6;n++){await allow();expect(await jdRuntime.sync.processOne(jdJob)).toBe('prepared');}
+  wxQueryOk=true;await allow();expect(await jdRuntime.sync.processOne(jdJob)).toBe('verifying');await allow();expect(await jdRuntime.sync.processOne(jdJob)).toBe('synced');
+  expect(submitted).toHaveBeenCalledTimes(1);
+  const {CommerceCourierWatch,rememberCourierTracking}=await import('../../services/api/src/commerceCourierTracking.js');
+  const {transaction}=await import('../../services/api/src/db.js');
+  const signedAt=new Date().toISOString();
+  const signed={status:'available' as const,events:[{time:signedAt,label:'已签收',message:'合成签收'}]};
+  const watch=new CommerceCourierWatch(pool,jdRuntime.sync,new DeliveryAddressService(pool,config),async parcel=>{
+    expect(parcel.trackingNumber).toBe('JDX123456789012');return signed;
+  });
+  await pool.query("UPDATE commerce_courier_tracking SET next_check_at=now()+interval '1 day' WHERE shipment_id<>$1",[jdShipment.id]);
+  await Promise.all([watch.runCycle(),watch.runCycle()]);
+  const jdView=()=>jdRuntime.service.detailMine(buyer,jdOrder.id);
+  expect(await jdView()).toMatchObject({logisticsState:'delivered',deliveredAt:signedAt,receiptConfirmedAt:null,wechatSyncState:'synced'});
+  const partial={status:'available' as const,events:[...signed.events,{...signed.events[0]!,label:'部分签收'}]};
+  await transaction(pool,c=>rememberCourierTracking(c,{shipmentId:jdShipment.id,version:1},partial));
+  expect(await jdView()).toMatchObject({logisticsState:'shipped',receiptConfirmedAt:null});
+  await transaction(pool,c=>rememberCourierTracking(c,{shipmentId:jdShipment.id,version:1},signed));
+  expect(await jdView()).toMatchObject({logisticsState:'shipped'});
+  let platformState=2;
+  const platform=new WechatReceiptService(pool,appId,merchantId,{queryOrder:async()=>({platformOrderState:platformState,inComplaint:false})});
+  expect(await platform.queryMine(buyer,jdOrder.id)).toMatchObject({canOpenComponent:true});
+  platformState=3;await platform.queryMine(buyer,jdOrder.id);
+  platformState=4;await platform.queryMine(buyer,jdOrder.id);
+  expect(await jdView()).toMatchObject({receiptConfirmedAt:expect.any(String),wechatReceipt:{status:'completed'}});
+  expect((await pool.query("SELECT 1 FROM commerce_shipment_event WHERE shipment_id=$1 AND event_type='receipt_confirmed'",[jdShipment.id])).rowCount).toBe(1);
+
 });
 
 it('reads back a corrected WeChat parcel without rewriting dispatch, settlement or ledger facts',async()=>{

@@ -1,0 +1,12 @@
+[Unit]
+Description=Renew approved CISME commerce grants within their original scope
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/cisme/production-grant-renewal.py
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/cisme-wechat-pay /var/lib/cisme-grant-renewal /opt/cisme/.production-upgrade.lock

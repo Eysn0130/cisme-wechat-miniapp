@@ -1039,7 +1039,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     return shipmentRequired().logisticsCapabilities(request.memberId);
   });
   app.post<{Params:{orderId:string};Body:{expectedVersion:number}}>("/v1/me/orders/:orderId/confirm-receipt",async request=>{
-    if(formalRecoveryProfile)
+    if(config.env==='production'||formalRecoveryProfile)
       throw new DomainError('WECHAT_RECEIPT_REQUIRED','快递订单请在订单详情使用微信确认收货；无需物流订单由系统确认',409);
     return shipmentRequired().confirmReceipt(request.memberId,request.params.orderId,idempotencyKey(request),request.body?.expectedVersion);
   });
@@ -1368,7 +1368,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const shipping=process.env.RUN_BACKGROUND_WORKER==="true"?fulfillmentRuntime(config,pool):undefined;
   const shippingWorker=shipping?startWorkerLoop(async()=>{await shipping.runCycle();return false;},
     error=>app.log.error({event:"shipping_worker_tick_failed",...safeFailureFields(error)}),5000):null;
-  const giftReceiptWorker=shipping?.giftWatch?startWorkerLoop(async()=>{await shipping.giftWatch!.runCycle();return false;},
+  const giftReceiptWorker=shipping?.giftWatch?startWorkerLoop(async()=>{await shipping.runCarrierCycle();return false;},
     error=>app.log.error({event:"gift_receipt_watch_tick_failed",...safeFailureFields(error)}),60_000):null;
   const receiptWorker=shipping?startWorkerLoop(async()=>{await shipping.runReceiptCycle();return false;},
     error=>app.log.error({event:"receipt_watch_tick_failed",...safeFailureFields(error)}),60_000):null;

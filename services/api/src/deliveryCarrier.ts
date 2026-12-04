@@ -31,8 +31,13 @@ export async function carrierSuggestions(credentialsFile: string | undefined, va
   if (!/^[A-Za-z0-9-]{6,64}$/.test(trackingNumber))
     throw new DomainError('SHIPMENT_TRACKING_INVALID','请填写实际快递运单号',422);
   const unavailable = {available:false,ambiguous:false,candidates:[] as DeliveryCarrier[]};
-  if (!credentialsFile) return unavailable;
   try {
+    // This domestic JD format is an editable suggestion. Use the official directory ID.
+    if(/^JDX[0-9]{12}$/i.test(trackingNumber)){
+      const jd=(await directory()).find(carrier=>carrier.id==='JD');
+      if(jd)return {available:true,ambiguous:false,candidates:[jd]};
+    }
+    if(!credentialsFile)return unavailable;
     const credential = protectedText(credentialsFile);
     if (!/^[A-Za-z0-9_-]{4,128}$/.test(credential)) return unavailable;
     const carriers = await directory();

@@ -1,0 +1,7 @@
+[Unit]
+Description=Maintain approved CISME commerce grant validity
+[Timer]
+OnCalendar=*-*-* 03:15:00 UTC
+Persistent=true
+[Install]
+WantedBy=timers.target
