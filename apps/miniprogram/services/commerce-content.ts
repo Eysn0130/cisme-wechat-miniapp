@@ -5,19 +5,24 @@ import {nativeCatalogImage} from "./catalog";
 export interface ProductMedia {src:string; label:string; width:number; height:number}
 export interface CommerceContent {
   code:string; name:string; subline:string; headline:string[]; qualifier:string; sourcePrice:string;
-  gift:string; variant:string; value:string; card:string; hero:string; gallery:ProductMedia[]; details:ProductMedia[];
+  gift:string; variant:string; value:string; card:string; hero:string; gallery:ProductMedia[];
 }
-const sizes:Record<string,[number,number]>={5359:[1122,1402],5360:[1072,1467],5361:[1122,1402],5362:[1536,1024],5363:[1122,1402],5364:[1254,836],5366:[934,1684],5367:[1254,1254],5368:[1254,1254],5369:[1122,1402],5370:[1254,1881],5371:[1254,1254]};
-const labels:Record<string,string>={5359:"净润小紫瓶配方说明",5360:"柔光强韧护发乳成分说明",5361:"香调说明",5362:"试用与退货说明",5363:"洗护使用方法",5364:"试用与退货说明另一尺寸原图",5366:"头皮精华产品介绍",5367:"梳齿导头使用方法",5368:"精华液、梳齿与质地说明",5369:"精华液配方亮点",5370:"精华液配方与包装展示",5371:"使用答疑"};
-const media=(n:number,file:string):ProductMedia=>({src:`/pages/product/assets/${n}-${file}.jpg`,label:labels[file]!,width:sizes[file]![0],height:sizes[file]![1]});
-const content=(n:number,fields:Omit<CommerceContent,"card"|"hero"|"gallery"|"details">,gallery:string[],details:string[]):CommerceContent=>({...fields,
+const galleryPhoto=(n:number,file:string,label:string,size:number):ProductMedia=>({
+  src:`/pages/product/assets/product${n}-${file}.jpg`,label,width:size,height:size
+});
+const content=(n:number,fields:Omit<CommerceContent,"card"|"hero"|"gallery">,photos:[string,string][]):CommerceContent=>({...fields,
   card:`/assets/commerce/product${n}-hero-v2.jpg`,hero:`/assets/commerce/product${n}-hero-v2.jpg`,
-  gallery:[{src:`/pages/product/assets/product${n}-campaign-v1.jpg`,label:`${fields.name}、赠品及预售权益`,width:1120,height:1120},...gallery.map(f=>media(n,f))],details:details.map(f=>media(n,f))});
+  gallery:[galleryPhoto(n,"campaign-v1",`${fields.name}、赠品及预售权益`,1120),
+    ...photos.map(([file,label])=>galleryPhoto(n,file,label,1000))]});
 
 /** Owner-approved product materials, not inventory, prices, qualification or a publication record. */
 export const commerceContent:readonly CommerceContent[]=[
-  content(1,{code:"aigerong-moisture-shampoo-280",name:"净润小紫瓶 280mL",subline:"买 280 mL，享 620 mL",headline:["发根要蓬，","头皮要润"],qualifier:"首批预售价",sourcePrice:"198",gift:"赠 正装护发素",variant:"净润小紫瓶 280mL",value:""},["5359","5360","5361","5363","5362","5364"],["5359","5360","5361","5363","5362"]),
-  content(2,{code:"aigerong-scalp-repair-essence-100",name:"头皮紧致修护精华液",subline:"买正装头皮精华，赠洗护双正装",headline:["头皮紧实，","发根立得住"],qualifier:"售价",sourcePrice:"298",gift:"赠 洗护双正装",variant:"头皮紧致修护精华液 100ml",value:"套组价值 ¥763"},["5366","5368","5369","5370","5367","5371"],["5366","5368","5369","5370","5367","5371"])
+  content(1,{code:"aigerong-moisture-shampoo-280",name:"净润小紫瓶 280mL",subline:"买 280 mL，享 620 mL",headline:["发根要蓬，","头皮要润"],qualifier:"首批预售价",sourcePrice:"198",gift:"赠 正装护发素",variant:"净润小紫瓶 280mL",value:""},[
+    ["bottle-v1","净润小紫瓶正装与杯形瓶盖"],["lather-v1","净润小紫瓶泡沫质地示意"]
+  ]),
+  content(2,{code:"aigerong-scalp-repair-essence-100",name:"头皮紧致修护精华液",subline:"买正装头皮精华，赠洗护双正装",headline:["头皮紧实，","发根立得住"],qualifier:"售价",sourcePrice:"298",gift:"赠 洗护双正装",variant:"头皮紧致修护精华液 100ml",value:"套组价值 ¥763"},[
+    ["tube-v1","头皮紧致修护精华液正装与管身"],["comb-v1","头皮精华梳齿导头细节"]
+  ])
 ];
 export function approvedCommerceContent(code:string){return commerceContent.find(item=>item.code===code);}
 

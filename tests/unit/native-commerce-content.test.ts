@@ -1,8 +1,10 @@
-import {describe,it,expect} from 'vitest';
-import {readFileSync} from 'node:fs';
+import {describe,it,expect,vi} from 'vitest';
+import {existsSync,readFileSync} from 'node:fs';
 import sharp from 'sharp';
 import {commerceContent,commerceShopItems,commercePresentation} from '../../apps/miniprogram/services/commerce-content';
 import {catalogShareCover} from '../../apps/miniprogram/services/catalog';
+import {productDetailImages} from '../../apps/miniprogram/pages/product/product-details';
+import {productGalleryPreviewUrls} from '../../apps/miniprogram/pages/product/gallery-preview';
 import type {CatalogProduct} from '../../apps/miniprogram/services/commerce';
 
 const live=(patch:Partial<CatalogProduct>={}):CatalogProduct=>({
@@ -12,13 +14,17 @@ const live=(patch:Partial<CatalogProduct>={}):CatalogProduct=>({
 });
 describe('approved commerce content and server authority',()=>{
   it.each([
-    ['aigerong-moisture-shampoo-280',1],
-    ['aigerong-scalp-repair-essence-100',2]
-  ] as const)('packages the square detail cover and matching 5:4 share cards for %s',async(code,index)=>{
+    ['aigerong-moisture-shampoo-280',1,['bottle','lather']],
+    ['aigerong-scalp-repair-essence-100',2,['tube','comb']]
+  ] as const)('packages distinct square product galleries and matching 5:4 share cards for %s',async(code,index,secondary)=>{
     const materials=commerceContent.find(product=>product.code===code)!;
     const cover=materials.gallery[0]!;
     expect(cover).toMatchObject({src:`/pages/product/assets/product${index}-campaign-v1.jpg`,width:1120,height:1120});
-    expect(await sharp('apps/miniprogram'+cover.src).metadata()).toMatchObject({width:cover.width,height:cover.height,format:'jpeg'});
+    expect(materials.gallery.slice(1).map(photo=>photo.src)).toEqual(secondary.map(name=>`/pages/product/assets/product${index}-${name}-v1.jpg`));
+    for(const photo of materials.gallery){
+      expect(photo.width).toBe(photo.height);
+      expect(await sharp('apps/miniprogram'+photo.src).metadata()).toMatchObject({width:photo.width,height:photo.height,format:'jpeg'});
+    }
     const productCard=catalogShareCover(materials.hero,'/pages/product/assets');
     const officerCard=catalogShareCover(materials.hero,'/pages/sharing-officer/assets');
     const card=readFileSync('apps/miniprogram'+productCard);
@@ -46,11 +52,54 @@ describe('approved commerce content and server authority',()=>{
   it('rejects invalid server prices rather than substituting a source-poster price',()=>{
     expect(()=>commercePresentation(live({price:null}),commerceContent[0])).toThrow('CATALOG_PRICE_INVALID');
   });
-  it('leaves the two dated price and points posters out of the live product galleries',()=>{
-    const originals=commerceContent.flatMap(p=>p.gallery.slice(1));expect(originals).toHaveLength(12);
-    expect(new Set(originals.map(p=>p.src)).size).toBe(12);
-    expect(originals.some(p=>p.src.endsWith('1-5358.jpg')||p.src.endsWith('2-5365.jpg'))).toBe(false);
-    for(const p of originals){expect(p.width).toBeGreaterThan(0);expect(p.height).toBeGreaterThan(0);}
-    expect(originals.find(p=>p.src.endsWith('1-5364.jpg'))?.label).toContain('另一尺寸');
+  it('keeps each approved detail sheet in its own detail area at the original aspect ratio',async()=>{
+    const detailSheets=commerceContent.map(product=>productDetailImages(product.code));
+    expect(detailSheets.map(sheets=>sheets.map(sheet=>sheet.src.split('/').pop()))).toEqual([
+      ['1-5359.jpg','1-5360.jpg','1-5361.jpg','1-5363.jpg','1-5362.jpg','1-5364.jpg'],
+      ['2-5366.jpg','2-5368.jpg','2-5369.jpg','2-5370.jpg','2-5367.jpg','2-5371.jpg'],
+    ]);
+    const photos=detailSheets.flat();
+    const alternate=photos.filter(photo=>photo.previewOnly);
+    expect(alternate.map(photo=>photo.src.split('/').pop())).toEqual(['1-5364.jpg']);
+    expect(productDetailImages('other-product')).toEqual([]);
+
+    const template=readFileSync('apps/miniprogram/pages/product/index.wxml','utf8');
+    const details=template.split('id="details"')[1]!.split('id="reviews"')[0]!;
+    expect(details).toContain('mode="widthFix"');
+    expect(details).toContain('bindtap="previewDetail"');
+    const archived=JSON.parse(readFileSync('docs/design/commerce-20261110/source-manifest.json','utf8'));
+    expect(archived.files).toHaveLength(14);
+    expect(archived.files.every((file:{copy:string})=>existsSync(`docs/design/commerce-20261110/${file.copy}`))).toBe(true);
+    const galleryPaths=commerceContent.flatMap(product=>product.gallery.map(photo=>photo.src));
+    for(const sheet of photos){
+      expect(galleryPaths).not.toContain(sheet.src);
+      const packaged=await sharp('apps/miniprogram'+sheet.src).metadata();
+      const name=sheet.src.split('/').pop()!.replace('.jpg','.PNG');
+      const original=await sharp(`docs/design/commerce-20261110/assets/products/${name}`).metadata();
+      expect(packaged).toMatchObject({width:sheet.width,height:sheet.height,format:'jpeg'});
+      expect(Math.abs(packaged.height*original.width/original.height-packaged.width)).toBeLessThan(1);
+    }
+  });
+
+  it('makes packaged gallery photos readable by native preview without downloading public URLs',async()=>{
+    const files=new Set<string>();
+    const copyFile=vi.fn((args:{srcPath:string;destPath:string;success:()=>void})=>{
+      expect(args.srcPath).toMatch(/^pages\/product\/assets\/product2-/);
+      files.add(args.destPath);
+      args.success();
+    });
+    const access=(args:{path:string;success:()=>void;fail:()=>void})=>files.has(args.path)?args.success():args.fail();
+    vi.stubGlobal('wx',{env:{USER_DATA_PATH:'wxfile://usr'},getFileSystemManager:()=>({access,copyFile})});
+    try{
+      const local=commerceContent[1]!.gallery.map(photo=>photo.src);
+      const remote='https://example.test/other-product.jpg';
+      const sources=[...local,remote];
+      const expected=local.map(path=>'wxfile://usr/cisme-product-preview-'+path.split('/').pop());
+      expect(await productGalleryPreviewUrls(sources)).toEqual([...expected,remote]);
+      expect(await productGalleryPreviewUrls(sources)).toEqual([...expected,remote]);
+      expect(copyFile).toHaveBeenCalledTimes(local.length);
+    }finally{
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -274,6 +274,22 @@ describe('catalog list permission and product creation remain separate',()=>{
  });
 });
 
+it('positions product details under the current header after the gallery has scrolled',async()=>{
+ await import('../../apps/miniprogram/pages/product/index');
+ const page=mount();page.visible=true;
+ const query={
+  select:vi.fn(()=>({boundingClientRect:vi.fn()})),
+  selectViewport:vi.fn(()=>({scrollOffset:vi.fn()})),
+  exec:(finished:(boxes:unknown[])=>void)=>finished([{bottom:120},{top:398.5},{scrollTop:510}]),
+ };
+ wxMock.createSelectorQuery=()=>query;
+ wxMock.pageScrollTo=vi.fn();
+ page.jumpAnchor({detail:{value:'details'}});
+ expect(query.selectViewport).toHaveBeenCalledOnce();
+ expect(wxMock.pageScrollTo).toHaveBeenCalledExactlyOnceWith({scrollTop:788.5,duration:0});
+ expect(page.data.anchor).toBe('details');
+});
+
 it('uses the authorized product link and the same cover for chat and Timeline',async()=>{
  const code='aigerong-scalp-repair-essence-100',imageUrl='/pages/product/assets/product2-share.jpg';
  const reshare='b'.repeat(32),ordinary='c'.repeat(32);

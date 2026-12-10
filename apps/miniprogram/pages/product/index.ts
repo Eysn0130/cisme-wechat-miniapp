@@ -13,12 +13,14 @@ import {formatCnyCents} from "../../services/presentation";
 import {prepareShareDetails,registerIncomingShare} from "../../services/share";
 import {commerceContextRevision} from "../../services/commerce-command-store";
 import {qualificationPurchaseQuery} from "../../services/sharing-qualification-purchase";
+import {productDetailImages,type ProductDetailImage} from "./product-details";
+import {productGalleryPreviewUrls} from "./gallery-preview";
 
 function validProductCode(value:string){return /^[a-z0-9][a-z0-9-]{2,63}$/.test(value);}
 const anchors=["goods","details","reviews"];
 Page({
-  data:{qrScene:"",incomingResolving:false,requestedCouponId:'',chromeStyle:currentChromeStyle(),id:"",item:null as any,catalog:null as any,gallery:[] as ProductMedia[],galleryIndex:0,details:[] as ProductMedia[],anchor:"goods",selectedSku:null as any,quantity:1,selected:false,sheetOpen:false,draftSku:null as any,draftQuantity:1,shareId:"",officerShareId:"",loading:true,navigating:false,loadAttempt: 0,pageAlive:true,leaving:false,errorKind:"none" as "none"|"selection"|"missing"|"load",errorTitle:"",error:""},
-  scrollTop:0,anchorTimer:null as ReturnType<typeof setTimeout>|null,visible:false,shareOwner:'',shareContext:-1,shareImage:'',timelineHint:false,qualificationKey:'', incomingVisit:null as OfficerVisit|null,
+  data:{qrScene:"",incomingResolving:false,requestedCouponId:'',chromeStyle:currentChromeStyle(),id:"",item:null as any,catalog:null as any,gallery:[] as ProductMedia[],galleryIndex:0,details:[] as ProductDetailImage[],anchor:"goods",selectedSku:null as any,quantity:1,selected:false,sheetOpen:false,draftSku:null as any,draftQuantity:1,shareId:"",officerShareId:"",loading:true,navigating:false,loadAttempt: 0,pageAlive:true,leaving:false,errorKind:"none" as "none"|"selection"|"missing"|"load",errorTitle:"",error:""},
+  anchorTimer:null as ReturnType<typeof setTimeout>|null,visible:false,shareOwner:'',shareContext:-1,shareImage:'',timelineHint:false,qualificationKey:'', incomingVisit:null as OfficerVisit|null,previewOpening:false,
   onLoad(query:Record<string,string|undefined>){const id=query.id??"",requestedCouponId=/^[0-9a-f-]{36}$/i.test(query.coupon??'')?query.coupon!: '';this.qualificationKey=query.sharingQualification??'';this.timelineHint=query.shareTimeline==='1';this.setData({id,pageAlive:true,requestedCouponId});if(validProductCode(id)){void registerIncomingShare(query.share_id,"product",id);if(query.officer_share)void incomingOfficerShare(query.officer_share,id,{onVisit:visit=>{
     this.incomingVisit=visit;
   }}).catch(()=>{});}
@@ -29,9 +31,21 @@ Page({
   onUnload(){this.visible=false;this.data.pageAlive = false;this.data.loadAttempt += 1;cancelPageReads(this);this.clearAnchorTimer();},
   onResize(){this.setData({chromeStyle:currentChromeStyle()});this.syncAnchor();},
   clearAnchorTimer(){if(this.anchorTimer)clearTimeout(this.anchorTimer);this.anchorTimer=null;},
-  onPageScroll(event:WechatMiniprogram.Page.IPageScrollOption){this.scrollTop=event.scrollTop;if(this.anchorTimer)return;this.anchorTimer=setTimeout(()=>{this.anchorTimer=null;this.syncAnchor();},100);},
+  onPageScroll(){if(this.anchorTimer)return;this.anchorTimer=setTimeout(()=>{this.anchorTimer=null;this.syncAnchor();},100);},
   syncAnchor(){if(!this.visible||!this.data.item)return;const q=wx.createSelectorQuery();q.select(".product-nav").boundingClientRect();for(const id of anchors)q.select(`#${id}`).boundingClientRect();q.exec(rects=>{if(!this.visible||!rects[0])return;let active="goods";for(let i=1;i<rects.length;i++)if(rects[i]&&rects[i].top<=rects[0].bottom+5)active=anchors[i-1]!;if(active!==this.data.anchor)this.setData({anchor:active});});},
-  jumpAnchor(event:WechatMiniprogram.TouchEvent){const id=sectionTabValue(event,'anchor');if(!anchors.includes(id))return;const q=wx.createSelectorQuery();q.select(".product-nav").boundingClientRect();q.select(`#${id}`).boundingClientRect();q.exec(rects=>{if(!this.visible||!rects[0]||!rects[1])return;wx.pageScrollTo({scrollTop:Math.max(0,this.scrollTop+rects[1].top-rects[0].bottom),duration:0});this.setData({anchor:id});});},
+  jumpAnchor(event:WechatMiniprogram.TouchEvent){
+    const id=sectionTabValue(event,"anchor");
+    if(!anchors.includes(id))return;
+    const query=wx.createSelectorQuery();
+    query.select(".product-nav").boundingClientRect();
+    query.select(`#${id}`).boundingClientRect();
+    query.selectViewport().scrollOffset();
+    query.exec(([header,target,viewport])=>{
+      if(!this.visible||!header||!target||!viewport)return;
+      wx.pageScrollTo({scrollTop:Math.max(0,viewport.scrollTop+target.top-header.bottom),duration:0});
+      this.setData({anchor:id});
+    });
+  },
   async load(){if(!this.data.id&&this.data.qrScene){await this.resolveQr();return;}
     cancelPageReads(this);
     const attempt=this.data.loadAttempt+1,token=getApp<IAppOption>().globalData.sessionToken,context=commerceContextRevision();this.shareOwner='';this.shareContext=-1;this.shareImage='';wx.hideShareMenu();const preserve=retainReadPresentation(this,this.data.id);
@@ -89,13 +103,31 @@ Page({
     const selectedSku=previous??item.variants.find(s=>s.active&&s.purchaseEnabled)??item.variants.find(s=>s.active)??null;
     const quantity=Math.max(1,Math.min(previousQuantity,99,Math.max(1,selectedSku?.availableQuantity??1)));
     const gallery=materials?.gallery??[{src:nativeCatalogImage(raw?.image),label:item.name,width:1254,height:1254}];
+    const galleryIndex=this.data.item?.code===item.code&&gallery[this.data.galleryIndex]?this.data.galleryIndex:0;
     const selected=this.data.selected&&Boolean(previous)&&quantity===previousQuantity;
-    this.setData({item,catalog:{items:[item]},gallery,details:materials?.details??[],selectedSku,quantity,selected,errorKind:"none"});
+    this.setData({item,catalog:{items:[item]},gallery,galleryIndex,details:materials?productDetailImages(materials.code):[],selectedSku,quantity,selected,errorKind:"none"});
   },
-  galleryChange(event:WechatMiniprogram.CustomEvent<{current:number}>){this.setData({galleryIndex:event.detail.current});},
-  selectGallery(event:WechatMiniprogram.TouchEvent){this.setData({galleryIndex:Number(event.currentTarget.dataset.index)||0});},
-  previewGallery(){const urls=this.data.gallery.map(a=>a.src);if(!urls.length)return;wx.previewImage({current:urls[this.data.galleryIndex]??urls[0]!,urls});},
-  previewDetail(event:WechatMiniprogram.TouchEvent){const urls=this.data.details.map(a=>a.src);const current=String(event.currentTarget.dataset.src);wx.previewImage({current,urls});},
+  setGalleryIndex(index:number){if(this.data.gallery[index]&&index!==this.data.galleryIndex)this.setData({galleryIndex:index});},
+  galleryChange(event:WechatMiniprogram.CustomEvent<{current:number}>){this.setGalleryIndex(event.detail.current);},
+  selectGallery(event:WechatMiniprogram.TouchEvent){this.setGalleryIndex(Number(event.currentTarget.dataset.index));},
+  previewGallery(){return this.previewProductPhotos(this.data.gallery,this.data.galleryIndex);},
+  previewDetail(event:WechatMiniprogram.TouchEvent){
+    const {details}=this.data;
+    const index=details.findIndex(photo=>photo.src===event.currentTarget.dataset.src);
+    if(index>=0)return this.previewProductPhotos(details,index);
+  },
+  async previewProductPhotos(photos:ProductMedia[],index:number){
+    const {id,loadAttempt}=this.data;
+    if(this.previewOpening||!photos.length)return;
+    this.previewOpening=true;
+    const current=()=>this.visible&&this.data.id===id&&this.data.loadAttempt===loadAttempt;
+    const unavailable=()=>{if(current())wx.showToast({title:"图片暂时无法打开，请重试",icon:"none"});};
+    try{
+      const urls=await productGalleryPreviewUrls(photos.map(photo=>photo.src));
+      if(current())wx.previewImage({current:urls[index]??urls[0]!,urls,fail:unavailable});
+    }catch{unavailable();}
+    finally{this.previewOpening=false;}
+  },
   imageLoaded(){this.syncAnchor();},
   openSku(){if(!this.data.item||this.data.navigating||this.data.loading)return;this.setData({sheetOpen:true,draftSku:this.data.selectedSku,draftQuantity:this.data.quantity});},
   closeSku(){this.setData({sheetOpen:false});},
