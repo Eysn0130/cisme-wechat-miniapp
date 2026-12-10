@@ -2,8 +2,8 @@ import {beforeEach,it,expect,vi} from 'vitest';
 import {shanghaiShipmentInstant} from '../../apps/miniprogram/services/shipment-time';
 const calls=vi.hoisted(()=>({authority:vi.fn(),order:vi.fn(),shipment:vi.fn(),carriers:vi.fn(),dispatch:vi.fn(),reconcile:vi.fn(),match:vi.fn(),scan:vi.fn(),operationKey:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/authority',()=>({requireCapability:calls.authority,authorityProjection:calls.authority}));
-vi.mock('../../apps/miniprogram/services/orders',async original=>({...await original<typeof import('../../apps/miniprogram/services/orders')>(),managementOrder:calls.order,managementShipment:calls.shipment,shipmentCarriers:calls.carriers,matchShipmentCarrier:calls.match,scanShipmentNumber:calls.scan,clientOperationKey:calls.operationKey}));
-vi.mock('../../apps/miniprogram/pages/management-order-detail/shipment',()=>({dispatchShipment:calls.dispatch,reconcileShipment:calls.reconcile}));
+vi.mock('../../apps/miniprogram/services/orders',async original=>({...await original<typeof import('../../apps/miniprogram/services/orders')>(),shipmentCarriers:calls.carriers,matchShipmentCarrier:calls.match,scanShipmentNumber:calls.scan,clientOperationKey:calls.operationKey}));
+vi.mock('../../apps/miniprogram/pages/management-order-detail/shipment',()=>({managementOrder:calls.order,managementShipment:calls.shipment,dispatchShipment:calls.dispatch,reconcileShipment:calls.reconcile}));
 vi.mock('../../apps/miniprogram/services/commerce',()=>({centsToYuan:(n:number)=>String(n/100)}));
 vi.mock('../../apps/miniprogram/services/layout',()=>({currentChromeStyle:()=>'',shouldReduceMotion:()=>false}));
 let definition:any,session='operator-a';
@@ -215,4 +215,31 @@ it('retries the same correction after a lost reply and on return to the same ord
  await page.reconcile();expect(calls.reconcile.mock.calls[1]).toEqual(calls.reconcile.mock.calls[0]);
  expect(page.data.shippingQueryPending).toBe(false);expect(page.data.shipment.version).toBe(2);expect(calls.dispatch).not.toHaveBeenCalled();
  page.onUnload();
+});
+
+it('revalidates the order after a camera round trip and applies the scan without dispatching',async()=>{
+ const page=mount();await page.onShow();
+ let deliver!:(value:string)=>void;calls.scan.mockImplementationOnce(()=>new Promise(resolve=>{deliver=resolve;}));
+ const scan=page.scanTracking();page.onHide();
+ deliver('SF0000012345678');await scan;
+ expect(page.data.form.trackingNumber).toBe('');
+ await page.onShow();
+ expect(page.data.form.trackingNumber).toBe('SF0000012345678');
+ expect(calls.dispatch).not.toHaveBeenCalled();
+ page.onUnload();
+});
+
+it('discards a scan if a different operator returns from the camera or the order is already shipped',async()=>{
+ for(const next of ['operator','shipment']){
+  const page=mount();session='operator-a';
+  calls.shipment.mockResolvedValue({orderId:fixture.id,logisticsState:'awaiting_dispatch'});
+  await page.onShow();
+  let deliver!:(value:string)=>void;calls.scan.mockImplementationOnce(()=>new Promise(resolve=>{deliver=resolve;}));
+  const scan=page.scanTracking();page.onHide();
+  if(next==='operator')session='operator-b';
+  else calls.shipment.mockResolvedValue({orderId:fixture.id,logisticsState:'shipped',version:1});
+  await page.onShow();deliver('SF0000012345678');await scan;
+  expect(page.data.form.trackingNumber).toBe('');
+  page.onUnload();
+ }
 });

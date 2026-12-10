@@ -1,0 +1,37 @@
+.shipping-form { display: flex; flex-direction: column; gap: 14rpx; color: var(--cisme-ink); }
+.shipping-form--sheet { padding: 24rpx; border-radius: var(--cisme-radius-card); background: #fff; }
+.shipping-form__heading { font-size: var(--cisme-text-action); font-weight: 500; }
+.shipping-form__label { display: flex; flex-direction: column; gap: 12rpx; font-size: 24rpx; }
+.shipping-form__input, .shipping-form__scan-field, .shipping-form__picker {
+  box-sizing: border-box;
+  min-height: var(--cisme-hit-target);
+  padding: 0 20rpx;
+  border: 1rpx solid var(--cisme-line);
+  border-radius: 18rpx;
+  background: var(--cisme-page);
+  color: var(--cisme-ink);
+  font-size: 28rpx;
+}
+.shipping-form__scan-field { display: flex; align-items: center; padding: 0; }
+.shipping-form__scan-input { flex: 1; min-width: 0; border: 0; background: transparent; }
+.shipping-form__scan {
+  display: flex; align-items: center; justify-content: center; flex: none;
+  width: var(--cisme-hit-target); height: var(--cisme-hit-target); margin: 0; padding: 0; background: transparent;
+}
+.shipping-form__scan-icon { width: 42rpx; height: 42rpx; }
+.shipping-form__picker { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; width: 100%; font-size: 26rpx; }
+.shipping-form__picker-action { display: flex; align-items: center; gap: 6rpx; flex: none; color: var(--cisme-plum); }
+.shipping-form__caret { width: 30rpx; height: 30rpx; }
+.shipping-form__retry { margin: 0; font-weight: 400; }
+.shipping-form__message { color: var(--cisme-muted); font-size: var(--cisme-text-small); }
+.shipping-form__suggestions { display: flex; flex-wrap: wrap; gap: 6rpx 18rpx; }
+.shipping-form__text-button {
+  display: flex; align-items: center; justify-content: center; min-height: var(--cisme-hit-target);
+  margin: 0; padding: 0 10rpx; background: transparent; color: var(--cisme-plum); font-size: 28rpx;
+}
+.shipment-submit {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px;
+  margin: 20rpx 0 0; border-radius: var(--cisme-radius-control);
+  background: var(--cisme-plum); color: #fff; font-size: 28rpx; font-weight: 500;
+}
+.shipping-form .control--disabled { opacity: .45; }
