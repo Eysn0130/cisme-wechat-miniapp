@@ -905,7 +905,7 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "e992f5fef6c986a12c0d78e080154e6f31d3d93c23736042b65444431d129484",
+  "migrationSetSha256": "2d431b05bb9d85d8a3e1698c9d583779287b053d3653ce5e038031af063dddcb",
   "egressSignatureSha256": "33db71a72ab44e35bc11ec13634cea0334ae723a5ab47cf2c3a574eef6328e01",
   "performanceRepairReview": {
     "date": "2026-09-20",
@@ -993,6 +993,13 @@
     "storage": "详情响应 private, no-store，小程序离开详情时清空轨迹。服务端保存京东礼品的完整签收时间、下次复查时间及自动收货审计；原始节点描述和回执不入库。",
     "network": "订单详情和待收货礼品后台复查使用固定 HTTPS 路径，超时或撤销授权停止，拒绝重定向并限制响应体。隔离环境使用合成回执。",
     "requiresFormalPrivacyApproval": true
+  },
+  "commerceTrackingSnapshot20261210": {
+    "purpose": "商城本人回看同一运单概要与完整状态时间线；确认收货后复用归档，减少重复承运商查询。",
+    "storage": "commerce_shipment_tracking_snapshot 只保存当前发货标识、运单修订、来源、查询或观察时间、最多 200 条规范化状态及发生时间；不归档原始物流备注、手机号、收货地址、完整运单号或平台凭据。",
+    "authorization": "现有活跃会员订单归属、运单版本及已授权承运商通道；响应 private, no-store。账号切换、退出详情及运单修订不复用小程序内旧轨迹。",
+    "retention": "与原商城履约事实和法律保全一并处理，不作为独立公开或可携带数据导出范围。",
+    "egress": "沿用京东或微信物流已授权查询；没有新增外发接收方。"
   },
   "shippingManualQueryReview": {
     "date": "2026-09-22",

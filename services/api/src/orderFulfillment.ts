@@ -10,6 +10,7 @@ import type { WechatLogisticsClient, LogisticsBinding } from './wechatLogistics.
 import type { ParcelLookup, ParcelTracking } from './parcelTracking.js';
 import { validateShippingBinding, type NoCourierDelivery, type UnifiedParcel } from './wechatOrderShipping.js';
 import {rememberCourierTracking} from './commerceCourierTracking.js';
+import {readTrackingSnapshot,saveTrackingSnapshot,type TrackingObservation,type TrackingProvider,type ShipmentTracking} from './shipmentTrackingSnapshot.js';
 import { receiptView } from './wechatReceipt.js';
 import { recordShipmentReceipt,courierReceiptHold } from './shipmentReceipt.js';
 import {deliveryParcel} from './deliveryCarrier.js';
@@ -56,6 +57,7 @@ function dispatchInput(raw: Record<string,unknown>, mode: 'single'|'batch' = 'si
 /** Local physical facts first; WeChat synchronization is an independent durable
  * job. No network call occurs in these transactions. R0 ships all lines together. */
 export class OrderFulfillmentService {
+  private readonly trackingReads=new Map<string,Promise<ShipmentTracking>>();
   constructor(private pool:pg.Pool,private authority:AuthorityService,private addresses:DeliveryAddressService,
     private sync:ShippingSyncService,private enabled:boolean,
     private logistics?:Pick<WechatLogisticsClient,'query'|'capabilities'>,
@@ -166,7 +168,7 @@ export class OrderFulfillmentService {
       return row?this.projection(client,row):unshippedProjection(orderId,order);
     },'REPEATABLE READ');
   }
-  async trackingMine(actor:string|undefined,orderId:string,closedRights=false,expectedVersion?:number){
+  async trackingMine(actor:string|undefined,orderId:string,closedRights=false,expectedVersion?:number,preferCached=false):Promise<ShipmentTracking>{
     this.gate();if(!uuid.test(orderId))fail('ORDER_NOT_FOUND',404);
     if(closedRights)fail('LOGISTICS_ACTIVE_SESSION_REQUIRED',403);
     const source=await transaction(this.pool,async client=>{
@@ -187,43 +189,67 @@ export class OrderFulfillmentService {
         transactionId:paid.provider_transaction_id,payerOpenid:paid.payer_openid,payerTotalCents:Number(paid.payer_total_cents)}:undefined;
       const parcel=await this.sync.parcelWithClient(client,row.shipping_sync_id);
       if(parcel.deliveryMethod)fail('LOGISTICS_NO_COURIER',404);
-      return {owner,shipmentId:row.id,version:row.version,binding,parcel:{...parcel,carrierName:parcel.correctedCarrierName??row.carrier_name}};
+      const identity={shipmentId:row.id,version:row.version,parcelRevision:parcel.correctionId??row.shipping_sync_id};
+      const snapshot=await readTrackingSnapshot(client,identity,Boolean(row.receipt_confirmed_at));
+      return {...identity,owner,binding,snapshot,parcel:{...parcel,carrierName:parcel.correctedCarrierName??row.carrier_name}};
     });
+    const {snapshot}=source;
+    const cached=snapshot?{orderId,shipmentId:source.shipmentId,...snapshot}:null;
+    if(cached&&(!cached.refreshDue||preferCached))return cached;
     const recheck=async(client:DbClient)=>{
       await requireActiveMemberWithClient(client,actor);
       if(!(await client.query('SELECT 1 FROM commerce_order WHERE id=$1 AND member_id=$2',[orderId,source.owner])).rowCount)fail('ORDER_NOT_FOUND',404);
-      if(!(await client.query('SELECT 1 FROM commerce_shipment WHERE id=$1 AND version=$2',[source.shipmentId,source.version])).rowCount)
+      if(!(await client.query('SELECT 1 FROM commerce_shipment WHERE id=$1 AND version=$2 FOR SHARE',[source.shipmentId,source.version])).rowCount)
         fail('LOGISTICS_BINDING_CHANGED');
     };
-    const finish=<T extends {events:unknown[]}>(provider:'wechat_logistics'|'jd_logistics',result:T,carrierObservation?:ParcelTracking)=>transaction(this.pool,async client=>{
+    const finish=(provider:TrackingProvider,result:TrackingObservation,carrierObservation?:ParcelTracking)=>transaction(this.pool,async client=>{
       await recheck(client);
       if(carrierObservation)await rememberCourierTracking(client,source,carrierObservation);
+      await saveTrackingSnapshot(client,source,provider,result);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
         VALUES($1,'commerce.shipment.tracking_read','commerce_shipment',$2,$3,$4)`,
         [`member:${source.owner}`,source.shipmentId,{source:provider,eventCount:result.events.length},`tracking:${source.shipmentId}`]);
-      return {orderId,shipmentId:source.shipmentId,source:provider,...result};
+      if(!result.events.length&&cached?.events.length)return {...cached,refreshDue:false};
+      return {orderId,shipmentId:source.shipmentId,source:provider,refreshDue:false,...result};
     });
-    // The native WeChat query component is opened separately. The inline
-    // timeline can also use a merchant-authorized carrier query for this parcel.
-    let directError:DomainError|undefined;
-    if(this.queryParcel){
-      const direct=await this.queryParcel(source.parcel,()=>transaction(this.pool,async client=>{
-        await recheck(client);
-        const address=(await client.query('SELECT encrypted_payload,payload_hmac,key_version FROM commerce_order_address WHERE order_id=$1',[orderId])).rows[0];
-        return address?this.addresses.orderPhoneSuffix(source.owner,orderId,address.encrypted_payload,address.payload_hmac,address.key_version):null;
-      })).catch((error:unknown)=>{
-        if(!(error instanceof DomainError)||error.code!=='PARCEL_TRACKING_UNAVAILABLE')throw error;
-        directError=error;
-      });
-      if(direct&&direct.status!=='unavailable')return finish('jd_logistics',{observedAt:new Date().toISOString(),events:direct.events},direct);
-      await transaction(this.pool,recheck);
+    const fetchCurrent=async()=>{
+      // The native WeChat query component is opened separately. The inline
+      // timeline can also use a merchant-authorized carrier query for this parcel.
+      let directError:DomainError|undefined;
+      if(this.queryParcel){
+        const direct=await this.queryParcel(source.parcel,()=>transaction(this.pool,async client=>{
+          await recheck(client);
+          const address=(await client.query('SELECT encrypted_payload,payload_hmac,key_version FROM commerce_order_address WHERE order_id=$1',[orderId])).rows[0];
+          return address?this.addresses.orderPhoneSuffix(source.owner,orderId,address.encrypted_payload,address.payload_hmac,address.key_version):null;
+        })).catch((error:unknown)=>{
+          if(!(error instanceof DomainError)||error.code!=='PARCEL_TRACKING_UNAVAILABLE')throw error;
+          directError=error;
+        });
+        if(direct&&direct.status!=='unavailable')return finish('jd_logistics',{observedAt:new Date().toISOString(),events:direct.events},direct);
+        await transaction(this.pool,recheck);
+      }
+      if(!source.binding){if(directError)throw directError;fail('LOGISTICS_PAYMENT_BINDING_REQUIRED');}
+      if(!this.logistics){if(directError)throw directError;fail('LOGISTICS_NOT_ENABLED',503);}
+      validateShippingBinding(source.binding);
+      const result=await this.logistics.query(source.binding,source.parcel.carrierCode,source.parcel.trackingNumber);
+      return finish('wechat_logistics',result,{status:result.events.length?'available':'empty',
+        events:result.events.map(event=>({time:event.time,label:event.state==='delivered'?'已签收':event.state,message:event.message}))});
+    };
+    const flightKey=`${source.owner}:${source.shipmentId}:${source.version}`;
+    let flight=this.trackingReads.get(flightKey);
+    if(!flight){
+      flight=fetchCurrent().finally(()=>{this.trackingReads.delete(flightKey);});
+      this.trackingReads.set(flightKey,flight);
     }
-    if(!source.binding){if(directError)throw directError;fail('LOGISTICS_PAYMENT_BINDING_REQUIRED');}
-    if(!this.logistics){if(directError)throw directError;fail('LOGISTICS_NOT_ENABLED',503);}
-    validateShippingBinding(source.binding);
-    const result=await this.logistics.query(source.binding,source.parcel.carrierCode,source.parcel.trackingNumber);
-    return finish('wechat_logistics',result,{status:result.events.length?'available':'empty',
-      events:result.events.map(event=>({time:event.time,label:event.state==='delivered'?'已签收':event.state,message:event.message}))});
+    try{
+      const live=await flight;
+      await transaction(this.pool,recheck);
+      return live;
+    }catch(error){
+      if(!cached||!(error instanceof DomainError)||error.status<500)throw error;
+      await transaction(this.pool,recheck);
+      return {...cached,refreshDue:false};
+    }
   }
   async logisticsCapabilities(actor:string|undefined){
     this.gate();await this.authority.require(actor,'commerce.fulfillment.manage');

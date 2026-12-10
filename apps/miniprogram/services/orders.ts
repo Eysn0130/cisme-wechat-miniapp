@@ -61,6 +61,8 @@ export interface MemberOrderAddress {
 export interface ManagementOrderAddress { recipientNameMasked: string; phoneMasked: string; province: string; city: string; district: string }
 export interface CommerceOrder<TAddress = MemberOrderAddress | ManagementOrderAddress> {
   paymentReview?:'confirming'|'attention';
+  paidAt?:string|null; paymentMethod?:'wechat_pay'|'wechat_pay_and_credit'|'shopping_credit'|null;
+  actualPaidCents?:number|null; paymentDiscountCents?:number;
   refundedCents?:number;
   aftersale?:OrderAftersale;
   aftersaleCaseId?:string;

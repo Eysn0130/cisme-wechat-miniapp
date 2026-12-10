@@ -422,6 +422,19 @@ describe("native tab return presentation while real read paths revalidate", () =
     expect(wxMock.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:expect.stringContaining("sku=sku-b")}));
   });
 
+  it("shows actual cash separately from points and payment discounts",async()=>{
+    const id="11111111-1111-4111-8111-111111111111",path=`/v1/me/orders/${id}`;
+    replies.set(path,{id,status:"paid",version:1,orderNumber:"SYNTHETIC",lines:[],
+      createdAt:"2026-11-03T10:00:00Z",paidAt:"2026-11-03T10:01:00Z",transactionSourceKind:"verified_commerce",
+      totalCents:28800,subtotalCents:29800,memberDiscountCents:1000,pointsSpent:1000,cashPayableCents:28800,
+      creditTenderCents:0,shippingCents:0,actualPaidCents:27800,paymentDiscountCents:1000,paymentMethod:"wechat_pay"});
+    const {page,rendered}=await mount("order-detail");
+    page.onLoad({id});page.onShow();await flush();
+    const receipt=rendered.querySelector(".order-receipt").dom.textContent;
+    for(const label of ["积分抵扣 · 1000 积分","−¥10.00","微信支付优惠","实际付款","¥278.00"])expect(receipt).toContain(label);
+    expect(receipt).not.toContain("运费");
+  });
+
   it("shows the verified shipment headline while keeping a refund or payment review ahead of it",async()=>{
     const id="11111111-1111-4111-8111-111111111111", path=`/v1/me/orders/${id}`;
     const order={id,status:"paid",version:1,totalCents:29800,createdAt:"2026-11-03T10:00:00Z",orderNumber:"SYNTHETIC",lines:[]};
@@ -430,10 +443,10 @@ describe("native tab return presentation while real read paths revalidate", () =
     replies.set("/v1/commerce/orders/status",{version:1,scope:"disabled",currency:"CNY",orderFlowEnabled:false,paymentAvailable:false,paymentOnboarding:"IN_PROGRESS",isolatedMoneyOperationsAvailable:false,isolatedTransferAvailable:false,isolatedCreditCheckoutAvailable:false});
     const {page,rendered}=await mount("order-detail");
     page.onLoad({id});page.onShow();await flush();
-    const heading=()=>rendered.querySelector(".order-hero__status").dom.textContent;
+    const heading=()=>(rendered.querySelector(".order-progress__current")??rendered.querySelector(".order-hero__status")).dom.textContent;
     expect(heading()).toBe("已签收");
     replies.set(`${path}/shipment`,{...shipment,receiptConfirmedAt:"2026-11-05T10:00:00Z"});
-    await page.loadShipment();expect(heading()).toBe("已完成");
+    await page.loadShipment();expect(heading()).toBe("已收货");
     replies.set(path,{...order,version:2,aftersale:{phase:"returning"}});await page.load();await flush();
     expect(heading()).toBe("退货中");
     replies.set(path,{...order,version:3,refundedCents:29800});await page.load();await flush();
