@@ -4223,7 +4223,56 @@ paths:
   /v1/me/sharing-officer/commands/{key}/abandon:
     post: {"tags":["Attribution"],"operationId":"sharingOfficer3","summary":"abandon","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"key","in":"path","required":true,"schema":{"type":"string","minLength":8,"maxLength":160}}]}
   /v1/me/sharing-officer/orders:
-    get: {"tags":["Attribution"],"operationId":"sharingOfficer4","summary":"orders","security":[{"session":[]}],"responses":{"200":{"description":"Verified paid orders attributed to the authenticated officer, with order product and fulfillment status. No buyer contact or profile fields."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}}]}
+    get:
+      tags: [Attribution]
+      operationId: sharingOfficer4
+      summary: List the authenticated officer's verified paid orders
+      security: [{session: []}]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50}}
+        - {name: cursor, in: query, schema: {type: string, maxLength: 600}}
+        - {name: view, in: query, schema: {type: string, enum: [timeline]}}
+        - {name: month, in: query, description: Order creation month in Asia/Shanghai for the timeline view, schema: {type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'}}
+        - {name: fulfillment, in: query, description: Fulfillment filter for the timeline view, schema: {type: string, enum: [unshipped, shipped, received]}}
+      responses:
+        '200': {description: Verified paid orders. The timeline view uses order creation time and includes an approved public nickname and avatar only for already attributed orders of the active officer. No buyer contact details or member identifiers.}
+        '401': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /v1/me/sharing-officer/customers:
+    get:
+      tags: [Attribution]
+      operationId: sharingOfficerCurrentCustomers
+      summary: List current retained customers of the authenticated active officer
+      security: [{session: []}]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50}}
+        - {name: cursor, in: query, schema: {type: string, maxLength: 600}}
+      responses:
+        '200': {description: Current active customer relationships with opaque row keys, effective time, and approved public profile or null}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /v1/me/sharing-officer/payee/view:
+    post:
+      tags: [Attribution]
+      operationId: sharingOfficerOwnPayee
+      summary: Read the authenticated officer's own saved payee details
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reveal]
+              properties:
+                reveal: {type: boolean}
+      responses:
+        '200': {description: Payee or null. The masked account is the default. An explicit reveal is owner-only and audited. The response is not cacheable.}
+        '401': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
   /v1/me/sharing-officer/orders/{id}:
     get: {"tags":["Attribution"],"operationId":"sharingOfficer5","summary":"{id}","security":[{"session":[]}],"responses":{"200":{"description":"Verified paid orders attributed to the authenticated officer, with order product and fulfillment status. No buyer contact or profile fields."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}}]}
   /v1/me/sharing-officer/settlements:

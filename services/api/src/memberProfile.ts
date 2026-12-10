@@ -111,7 +111,7 @@ type PublicAuthor = { name: string; avatar: string; avatarRevision: string | nul
 
 // Only this allowlist may be projected into public community data. Contact
 // handles, phone fields, OpenID and internal review reasons never leave here.
-export async function communityAuthors(pool: pg.Pool | pg.PoolClient, memberIds: string[], environment?: AppEnvironment): Promise<Record<string, PublicAuthor>> {
+export async function communityAuthors(pool: pg.Pool | pg.PoolClient, memberIds: string[], environment?: AppEnvironment, approvedOnly = false): Promise<Record<string, PublicAuthor>> {
   const ids = [...new Set(memberIds)].filter(Boolean).slice(0,500);
   if (!ids.length) return {};
   const result = await pool.query(`SELECT m.id,
@@ -119,7 +119,8 @@ export async function communityAuthors(pool: pg.Pool | pg.PoolClient, memberIds:
     CASE WHEN p.community_visible AND p.public_status='approved' THEN p.avatar_data_url END AS avatar,
     CASE WHEN p.community_visible AND p.public_status='approved' THEN p.avatar_revision END AS revision,
     p.community_visible AND p.public_status='approved' AS identity_visible
-    FROM member m LEFT JOIN member_profile p ON p.member_id=m.id WHERE m.id=ANY($1::uuid[]) AND m.status='active'`,[ids]);
+    FROM member m LEFT JOIN member_profile p ON p.member_id=m.id WHERE m.id=ANY($1::uuid[]) AND m.status='active'
+      AND (NOT $2::boolean OR p.community_visible AND p.public_status='approved')`,[ids,approvedOnly]);
   const identities = environment ? await memberDisplayIdentities(pool, environment, result.rows.filter(row => row.identity_visible).map(row => row.id)) : undefined;
   return Object.fromEntries(result.rows.map((row,index)=>[row.id,{name:row.name,avatar:index < 50 ? row.avatar || '' : '',
     avatarRevision:index < 50 ? row.revision || null : null,identityBadge:identities?.get(row.id)?.publicBadge} ]));

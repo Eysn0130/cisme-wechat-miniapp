@@ -217,9 +217,16 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
  const officers=new SharingOfficerService(pool,authority,config),officerFinance=new SharingOfficerFinance(officers),officerAssets=new SharingOfficerAssets(officers,
   {appId:config.wechat.appId,appSecret:config.wechat.appSecret,environment:config.wechat.sharingEnvironment},config.env==="test"?dependencies.sharingFetcher:undefined);
  app.get('/v1/me/sharing-officer',r=>officers.mine(r.memberId));
+ app.post<{Body:{reveal?:boolean}}>('/v1/me/sharing-officer/payee/view',{bodyLimit:256,config:{rateLimit:{max:20,timeWindow:'1 minute'}}},(r,reply)=>{
+  reply.header('Cache-Control','private, no-store');
+  if(!r.body||typeof r.body.reveal!=='boolean'||Object.keys(r.body).some(key=>key!=='reveal'))
+   sharingFail('SHARING_INPUT_INVALID','请求内容无效',422);
+  return officers.readOwnPayee(r.memberId,r.body.reveal);
+ });
  app.get<{Params:{key:string}}>('/v1/me/sharing-officer/commands/:key',r=>officers.commandStatus(r.memberId,r.params.key));
  app.post<{Params:{key:string}}>('/v1/me/sharing-officer/commands/:key/abandon',{bodyLimit:1000},r=>officers.commandStatus(r.memberId,r.params.key,true));
- app.get<{Querystring:{limit?:string;cursor?:string;id?:string;lineId?:string}}>('/v1/me/sharing-officer/orders',r=>officers.orders(r.memberId,r.query));
+ app.get<{Querystring:{limit?:string;cursor?:string;id?:string;lineId?:string;view?:string;month?:string;fulfillment?:string}}>('/v1/me/sharing-officer/orders',r=>officers.orders(r.memberId,r.query));
+ app.get<{Querystring:{limit?:string;cursor?:string}}>('/v1/me/sharing-officer/customers',r=>officers.customers(r.memberId,r.query));
  app.get<{Params:{id:string};Querystring:{cursor?:string;limit?:string}}>('/v1/me/sharing-officer/orders/:id',r=>officerFinance.orderDetail(r.memberId,r.params.id,false,r.query));
  app.get<{Querystring:{limit?:string;cursor?:string;id?:string}}>('/v1/me/sharing-officer/settlements',r=>officerFinance.settlements(r.memberId,r.query));
  app.get<{Querystring:{code?:string}}>('/v1/me/sharing-officer/referrer-preview',r=>officers.previewReferrer(r.memberId,r.query.code));

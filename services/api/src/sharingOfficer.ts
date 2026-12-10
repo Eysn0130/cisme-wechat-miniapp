@@ -10,6 +10,7 @@ import {sharingFail as fail,sharingText as text,sharingId as id,sharingInt as in
 import {pageLimit,pageScope,readPageCursor,finishPage} from './keysetPage.js';
 import {bindReleasedSharingCustomer,clearSharingV2Referrals,setSharingV2Intent,sharingV2BasisPoints} from './sharingOfficerV2.js';
 import {changeSharingCustomer} from './sharingOfficerCustomerAdmin.js';
+import {dashboardCustomerCount,dashboardCustomers,dashboardOrderFilters,dashboardProfiles} from './sharingOfficerDashboard.js';
 
 type Row=Record<string,any>;
 export type CheckoutSharingSource={shareId:string;visitKey:string};
@@ -101,7 +102,7 @@ export function sharingOrderView(r:Row){
   availableCents:disputed?0:buckets.availableCents,recoveredCents:Number(r.recovered),outstandingRecoveryCents:Math.max(0,buckets.recoveryCents-Number(r.recovered)),
   disputed,receiptAt:r.receipt_confirmed_at,eligibleAt:r.receipt_confirmed_at?new Date(new Date(r.receipt_confirmed_at).getTime()+r.release_days*86400_000).toISOString():null};
 }
-export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_at,o.paid_at,o.status AS order_status,s.attribution_review_pending,s.attribution_review_cash_cents,
+export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_at,s.created_at::text AS created_cursor_at,o.created_at AS ordered_at,o.created_at::text AS ordered_cursor_at,s.buyer_member_id,o.paid_at,o.status AS order_status,s.attribution_review_pending,s.attribution_review_cash_cents,
  so.referral_code AS officer_code,s.basis_points,s.cash_merchandise_cents-COALESCE(amounts.discount_cents,0) AS cash_merchandise_cents,
  s.sharing_v2_application_version,agreement.agreement_version,p.version AS policy_version,p.release_days,
  (SELECT string_agg(l.product_name,'、' ORDER BY l.line_number) FROM commerce_order_line l WHERE l.order_id=s.order_id) AS product_name,
@@ -141,7 +142,9 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
 
 export const verifiedSharingOrderSql="s.program='sharing_officer' AND o.paid_at IS NOT NULL AND payment.id IS NOT NULL";
 export async function sharingWalletTotals(client:DbClient,memberId:string){
- const rows=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1`,[memberId])).rows.map(sharingOrderView);
+ const source=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1`,[memberId])).rows;
+ const rows=source.map(sharingOrderView);
+ const orderMonths=[...new Set<string>(source.map(row=>new Date(+row.ordered_at+8*3600_000).toISOString().slice(0,7)))].sort().reverse();
  const metrics={attributionReviewCents:0,pendingCents:0,availableCents:0,paymentHeldCents:0,settledCents:0,outstandingRecoveryCents:0,
   paidMerchandiseCents:0,refundedMerchandiseCents:0,orderCount:rows.length};
  const breakdown={creditConvertedCents:0,recoveryCents:0,reservedRecoveryCents:0,netEarnedCents:0};
@@ -159,7 +162,7 @@ export async function sharingWalletTotals(client:DbClient,memberId:string){
  }
  const paid=(await client.query(`SELECT COALESCE(sum(tax_cents),0)::text AS tax,COALESCE(sum(net_cents),0)::text AS net
   FROM sharing_settlement_line WHERE member_id=$1 AND state='paid'`,[memberId])).rows[0];
- return {metrics:{...metrics,settledTaxCents:Number(paid.tax),settledNetCents:Number(paid.net)},breakdown};
+ return {metrics:{...metrics,settledTaxCents:Number(paid.tax),settledNetCents:Number(paid.net)},breakdown,orderMonths};
 }
 
 export class SharingOfficerService {
@@ -201,7 +204,8 @@ export class SharingOfficerService {
     LEFT JOIN sharing_v2_application a ON a.member_id=o.member_id AND a.application_version=o.v2_application_version
     WHERE o.member_id=$1`,[actor])).rows[0];
    const payee=(await client.query('SELECT version,updated_at FROM sharing_payee WHERE member_id=$1',[actor])).rows[0];
-   const {metrics}=await sharingWalletTotals(client,actor);
+   const {metrics,orderMonths}=await sharingWalletTotals(client,actor);
+   const customerCount=officer?.state==='active'?await dashboardCustomerCount(client,actor):null;
    const relation=await this.relationWithClient(client,actor);
    const pendingReferrer=await pendingSharingReferrer(client,actor,p?.enabled===true);
    const linkReferrer=!relation&&!pendingReferrer&&p?.enabled ? await this.linkReferrer(client,actor,p) : null;
@@ -215,7 +219,7 @@ export class SharingOfficerService {
     qualification,canApply,...(rootException?{rootException:true}:{}),
     ...(offersApplication?{applicationAgreement:applicationAgreement(this.effectiveAgreementDate())}:{}),
     canShare:Boolean(p?.enabled&&(officer?.state==='active'||promotionOnly&&rootException)),payee:payee?{version:payee.version,updatedAt:payee.updated_at}:null,
-    metrics};
+    metrics,orderMonths,customerCount};
   },'REPEATABLE READ');
  }
  async commandStatus(actorId:string|undefined,keyInput:string,abandon=false){
@@ -273,6 +277,7 @@ export class SharingOfficerService {
    if(action==='payee'){
     if(officer.state==='promotion_only')fail('SHARING_AGREEMENT_REQUIRED','请本人确认分享官合作协议',409);
     const payload={legalName:text(input.legalName,'收款人姓名',2,80),channel:text(input.channel,'收款方式',1,60),account:text(input.account,'收款账号',3,160)};
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-payee:${actor}`]);
     const expected=int(input.expectedVersion,'资料版本',0,2_000_000_000),current=(await client.query('SELECT version FROM sharing_payee WHERE member_id=$1 FOR UPDATE',[actor])).rows[0];
     if((current?.version??0)!==expected)fail('VERSION_CONFLICT','结算资料已更新，请重新打开');
     const updated=(await client.query(`INSERT INTO sharing_payee(member_id,encrypted_payload) VALUES($1,$2)
@@ -422,6 +427,23 @@ export class SharingOfficerService {
   await this.setChosenRelation(client,actor,officer.member_id,at,p,prior);
   return this.relationWithClient(client,actor);
  }
+ async readOwnPayee(actorId:string|undefined,reveal:boolean){
+  return transaction(this.pool,async client=>{
+   const actor=await requireActiveMemberWithClient(client,actorId);
+   const payee=(await client.query(`SELECT p.version,p.updated_at,p.encrypted_payload FROM sharing_payee p
+    JOIN sharing_officer o ON o.member_id=p.member_id AND o.state<>'promotion_only'
+    WHERE p.member_id=$1`,[actor])).rows[0];
+   if(!payee)return {payee:null};
+   const {legalName,channel,account}=this.unseal(payee.encrypted_payload,`sharing-payee:${actor}`);
+   if(typeof legalName!=='string'||typeof channel!=='string'||typeof account!=='string'||account.length<3)
+    fail('SHARING_PAYEE_INVALID','收款资料暂无法读取，重新填写后可保存',409);
+   const characters=[...account];
+   const accountMasked='•••• '+characters.slice(-Math.min(characters.length-1,4)).join('');
+   if(reveal)await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,trace_id)
+    VALUES($1,'sharing.payee_self_reveal','sharing_payee',$2,$3)`,[`member:${actor}`,actor,randomUUID()]);
+   return {payee:{legalName,channel,accountMasked,version:payee.version,updatedAt:payee.updated_at,...(reveal?{account}:{})}};
+  });
+ }
  async readPayee(actorId:string|undefined,targetInput:string,settlement?:{lineId?:unknown;expectedVersion?:unknown}){
   return transaction(this.pool,async client=>{
    const actor=await this.authority.requireWithClient(client,actorId,'commission.settlement.approve'),target=id(targetInput);
@@ -442,15 +464,46 @@ export class SharingOfficerService {
    return {...this.unseal(payload,`sharing-payee:${target}`),version};
   });
  }
- async orders(actorId:string|undefined,query:{limit?:unknown;cursor?:unknown;id?:string;lineId?:string}={}){
+ async customers(actorId:string|undefined,query:{limit?:unknown;cursor?:unknown}={}){
   return transaction(this.pool,async client=>{
-   const actor=await requireActiveMemberWithClient(client,actorId),scope=pageScope(['officer-orders',actor,query.id??'',query.lineId??'']),limit=pageLimit(query.limit),cursor=readPageCursor(query.cursor,scope);
-   const rows=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1
-    AND ($2::uuid IS NULL OR s.order_id=$2) AND ($3::timestamptz IS NULL OR (s.created_at,s.order_id)<($3,$4::uuid))
+   const actor=await requireActiveMemberWithClient(client,actorId);
+   const officer=(await client.query("SELECT 1 FROM sharing_officer WHERE member_id=$1 AND state='active'",[actor])).rows[0];
+   if(!officer)fail('SHARING_CUSTOMERS_UNAVAILABLE','当前资格暂不可查看客户资料',403);
+   return dashboardCustomers(client,this.config.env,actor,query);
+  },'REPEATABLE READ');
+ }
+ async orders(actorId:string|undefined,query:{limit?:unknown;cursor?:unknown;id?:string;lineId?:string;view?:string;month?:unknown;fulfillment?:unknown}={}){
+  return transaction(this.pool,async client=>{
+   const actor=await requireActiveMemberWithClient(client,actorId);
+   const timeline=query.view==='timeline';
+   if(!timeline&&(query.view!==undefined||query.month!==undefined||query.fulfillment!==undefined))
+    fail('SHARING_ORDER_VIEW_INVALID','列表类型无效',422);
+   const {month,fulfillment}=dashboardOrderFilters(query.month,query.fulfillment);
+   const scope=pageScope(timeline?['officer-timeline',actor,query.id??'',query.lineId??'',month??'',fulfillment??'']
+    :['officer-orders',actor,query.id??'',query.lineId??'']);
+   const limit=pageLimit(query.limit),cursor=readPageCursor(query.cursor,scope);
+   const orderAt=timeline?'o.created_at':'s.created_at';
+   const filter=timeline?`
+    AND ($7::date IS NULL OR (o.created_at >= ($7::date::timestamp AT TIME ZONE 'Asia/Shanghai')
+      AND o.created_at < (($7::date + INTERVAL '1 month') AT TIME ZONE 'Asia/Shanghai')))
+    AND ($8::text IS NULL OR CASE $8
+      WHEN 'unshipped' THEN o.status='paid' AND ship.shipped_at IS NULL AND ship.receipt_confirmed_at IS NULL
+      WHEN 'shipped' THEN o.status='paid' AND ship.shipped_at IS NOT NULL AND ship.receipt_confirmed_at IS NULL
+      WHEN 'received' THEN ship.receipt_confirmed_at IS NOT NULL ELSE false END)`:'';
+   const params:unknown[]=[actor,query.id?id(query.id):null,cursor?.at??null,cursor?.id??null,limit+1,query.lineId?id(query.lineId):null];
+   if(timeline)params.push(month?month+'-01':null,fulfillment??null);
+   const rows=(await client.query(`${sharingOrderProjection}
+    WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1
+    AND ($2::uuid IS NULL OR s.order_id=$2) AND ($3::timestamptz IS NULL OR (${orderAt},s.order_id)<($3,$4::uuid))
     AND ($6::uuid IS NULL OR EXISTS(SELECT 1 FROM sharing_settlement_allocation a JOIN sharing_settlement_line l ON l.id=a.line_id WHERE a.order_id=s.order_id AND a.line_id=$6 AND l.member_id=$1))
-    ORDER BY s.created_at DESC,s.order_id DESC LIMIT $5`,[actor,query.id?id(query.id):null,cursor?.at??null,cursor?.id??null,limit+1,query.lineId?id(query.lineId):null])).rows;
-   const page=finishPage(rows.map(r=>({...sharingOrderView(r),cursorAt:r.created_at.toISOString()})),limit,scope);
-   return {...page,items:page.items.map(({cursorAt:_,...row})=>row)};
+    ${filter} ORDER BY ${orderAt} DESC,s.order_id DESC LIMIT $5`,params)).rows;
+   const page=finishPage(rows.map(row=>({id:row.order_id,cursorAt:timeline?row.ordered_cursor_at:row.created_cursor_at,row})),limit,scope);
+   const buyerIds=timeline?page.items.filter(({row})=>!row.attribution_review_pending).map(({row})=>row.buyer_member_id):[];
+   const active=buyerIds.length>0&&(await client.query("SELECT 1 FROM sharing_officer WHERE member_id=$1 AND state='active'",[actor])).rowCount;
+   const profiles=await dashboardProfiles(client,this.config.env,active?buyerIds:[]);
+   return {...page,items:page.items.map(({row})=>({...sharingOrderView(row),...(timeline?{
+    orderedAt:row.ordered_at,buyer:row.attribution_review_pending?null:profiles.get(row.buyer_member_id)??null
+   }:{})}))};
   },'REPEATABLE READ');
  }
  async adminCommand(actorId:string|undefined,key:string,action:string,input:Row){
