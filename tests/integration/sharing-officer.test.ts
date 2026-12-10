@@ -837,7 +837,7 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  expect((await app.inject({url:customers,headers:auth(shopper)})).statusCode).toBe(403);
 });
 
-it('reads only the saved account of the authenticated owner and does not expose it in the masked response or audit',async()=>{
+it('reads only the saved account of the authenticated owner and does not expose it in the status response or audit',async()=>{
  const member=await expectOk(app.inject({method:'POST',url:'/v1/identity/dev',payload:{externalUserId:'payee-view-member',
   displayName:'合成资料成员',consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
  await pool.query(`INSERT INTO sharing_officer(member_id,referral_code,state)
@@ -848,11 +848,10 @@ it('reads only the saved account of the authenticated owner and does not expose 
  expect((await read(member,false)).json()).toEqual({payee:null});
  const registered={legalName:'合成收款人',channel:'银行转账',account:'synthetic-bank-account-2864',expectedVersion:0};
  await expectOk(command(member,'payee',registered));
- const masked=await read(member,false);
- expect(masked.headers['cache-control']).toContain('no-store');
- expect(masked.json().payee).toMatchObject({legalName:registered.legalName,channel:registered.channel,accountMasked:'•••• 2864',version:1});
- expect(masked.body).not.toContain(registered.account);
- expect((await read(member,true)).json().payee.account).toBe(registered.account);
+ const status=await read(member,false);
+ expect(status.headers['cache-control']).toContain('no-store');
+ expect(status.json().payee).toEqual({version:1,updatedAt:expect.any(String)});
+ expect((await read(member,true)).json().payee).toMatchObject({legalName:registered.legalName,channel:registered.channel,account:registered.account,version:1});
  expect((await app.inject({method:'POST',url:path,headers:auth(manager),payload:{reveal:true,memberId:member.memberId}})).statusCode).toBe(422);
  expect((await read(manager,true)).body).not.toContain(registered.account);
  const audit=await pool.query(`SELECT after_state FROM audit_log WHERE object_id=$1 AND action='sharing.payee_self_reveal'`,[member.memberId]);

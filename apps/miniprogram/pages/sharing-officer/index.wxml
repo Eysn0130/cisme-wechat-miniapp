@@ -209,13 +209,18 @@
   </block>
   <block wx:elif="{{sheet==='payee-saved'}}">
    <view wx:if="{{payeeLoading}}" class="officer-empty" aria-role="status">正在读取</view>
-   <view wx:elif="{{payeeSummary}}" class="officer-payee-card {{payeeHeld?'officer-payee-card--held':''}}">
-    <view class="officer-payee-state" aria-role="status"><image src="/assets/icons/check-circle-plum.svg" aria-hidden="true"/><text>已保存</text><text wx:if="{{payeeDate}}" class="officer-payee-date">{{payeeDate}}</text></view>
-    <view class="officer-payee-row"><text class="officer-payee-label">收款人姓名</text><text class="officer-payee-value">{{payeeSummary.legalName}}</text></view>
-    <view class="officer-payee-row"><text class="officer-payee-label">收款方式</text><text class="officer-payee-value">{{payeeSummary.channel}}</text></view>
-    <view class="officer-payee-row officer-payee-row--account"><text class="officer-payee-label">收款账号</text><text class="officer-payee-value">{{payeeFullAccount||payeeSummary.accountMasked}}</text></view>
-    <button class="officer-payee-hold action-text" bindtouchstart="startPayeeTouch" bindlongpress="revealPayee" bindtouchend="stopPayeeHold" bindtouchcancel="stopPayeeHold" aria-label="长按核对完整收款账号">长按核对</button>
-   </view>
+   <button wx:elif="{{payeeSummary}}" class="action-text officer-payee-card {{payeeHeld?'officer-payee-card--held':''}}"
+    bindtouchstart="startPayeeTouch" bindtouchend="stopPayeeHold" bindtouchcancel="stopPayeeHold"
+    aria-label="{{payeeHeld?'收款资料':'已保存，按住卡片查看收款资料'}}">
+    <view class="officer-payee-state"><image src="/assets/icons/check-circle-plum.svg" aria-hidden="true"/><text>已保存</text><text wx:if="{{payeeDate}}" class="officer-payee-date">更新于 {{payeeDate}}</text></view>
+    <view class="officer-payee-details {{payeeHeld&&payeeDetails?'officer-payee-details--visible':''}}" aria-hidden="{{!payeeHeld||!payeeDetails}}">
+     <view class="officer-payee-details-inner">
+      <view class="officer-payee-row"><text class="officer-payee-label">收款人姓名</text><text class="officer-payee-value">{{payeeHeld?payeeDetails.legalName:''}}</text></view>
+      <view class="officer-payee-row"><text class="officer-payee-label">收款方式</text><text class="officer-payee-value">{{payeeHeld?payeeDetails.channel:''}}</text></view>
+      <view class="officer-payee-row officer-payee-row--account"><text class="officer-payee-label">收款账号</text><text class="officer-payee-value">{{payeeHeld?payeeDetails.account:''}}</text></view>
+     </view>
+    </view>
+   </button>
    <view wx:if="{{payeeError}}" class="officer-error"><text>{{payeeError}}</text><button wx:if="{{!payeeSummary}}" class="action-text" bindtap="loadPayee">重试</button></view>
    <button wx:if="{{payeeSummary||(payeeError&&wallet.payee)}}" class="primary officer-payee-action {{busy||pending ? 'primary--disabled' : ''}}" bindtap="editSavedPayee" disabled="{{busy||pending}}">更新收款资料</button>
   </block>

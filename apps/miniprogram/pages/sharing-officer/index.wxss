@@ -505,22 +505,49 @@
 .officer-sheet-close { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; }
 .officer-sheet-close image { width: 19px; height: 19px; }
 .officer-payee-action { width: 100%; margin-top: 16px; }
-.officer-payee-card {
-  padding: 12px 14px 4px;
-  border: 1rpx solid rgba(105, 62, 130, .1);
-  border-radius: 14px;
-  background: rgba(181, 141, 212, .16);
+.officer-root .officer-payee-card {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: 15px 14px;
+  border: 1rpx solid rgba(105, 62, 130, .08);
+  border-radius: 12px;
+  background: rgba(181, 141, 212, .14);
   transition: background-color 180ms ease, border-color 180ms ease;
 }
-.officer-payee-card--held { background: rgba(181, 141, 212, .05); border-color: rgba(105, 62, 130, .06); }
-.officer-payee-state { display: flex; align-items: center; gap: 6px; color: var(--cisme-plum); font-size: 14px; font-weight: 600; line-height: 1.5; padding-bottom: 8px; }
-.officer-payee-state image { flex: none; width: 17px; height: 17px; }
-.officer-payee-date { flex: 1; text-align: right; font-size: 11px; color: var(--cisme-muted); font-weight: 400; }
+.officer-root .officer-payee-card--held {
+  background: rgba(181, 141, 212, .04);
+  border-color: rgba(105, 62, 130, .04);
+}
+.officer-payee-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: var(--cisme-plum);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.officer-payee-state image { flex: none; width: 29px; height: 29px; }
+.officer-payee-date { font-size: 12px; color: var(--cisme-muted); font-weight: 400; }
+.officer-payee-details {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows 180ms ease, opacity 120ms ease;
+}
+.officer-payee-details--visible {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+.officer-payee-details-inner { min-height: 0; overflow: hidden; text-align: left; }
 .officer-payee-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 22px; padding: 7px 0; border-top: 1rpx solid var(--cisme-line); font-size: 13px; line-height: 1.4; }
 .officer-payee-label { flex: none; color: var(--cisme-muted); }
 .officer-payee-value { min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .officer-payee-row--account { font-variant-numeric: tabular-nums; }
-.officer-payee-hold { margin: 0 0 0 auto; padding: 0 0 0 12px; color: var(--cisme-plum); font-size: 12px; }
 @media (prefers-reduced-motion: reduce) {
-  .officer-mask--saved, .officer-payee-card { transition: none; }
+  .officer-mask--saved, .officer-root .officer-payee-card, .officer-payee-details { transition: none; }
 }

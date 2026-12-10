@@ -4269,7 +4269,7 @@ paths:
               properties:
                 reveal: {type: boolean}
       responses:
-        '200': {description: Payee or null. The masked account is the default. An explicit reveal is owner-only and audited. The response is not cacheable.}
+        '200': {description: Saved status metadata or null. An explicit owner-only reveal returns the full details and is audited. The response is not cacheable.}
         '401': {$ref: '#/components/responses/Problem'}
         '409': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}

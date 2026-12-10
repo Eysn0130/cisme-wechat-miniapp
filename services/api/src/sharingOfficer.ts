@@ -434,14 +434,14 @@ export class SharingOfficerService {
     JOIN sharing_officer o ON o.member_id=p.member_id AND o.state<>'promotion_only'
     WHERE p.member_id=$1`,[actor])).rows[0];
    if(!payee)return {payee:null};
+   const summary={version:payee.version,updatedAt:payee.updated_at};
+   if(!reveal)return {payee:summary};
    const {legalName,channel,account}=this.unseal(payee.encrypted_payload,`sharing-payee:${actor}`);
    if(typeof legalName!=='string'||typeof channel!=='string'||typeof account!=='string'||account.length<3)
     fail('SHARING_PAYEE_INVALID','收款资料暂无法读取，重新填写后可保存',409);
-   const characters=[...account];
-   const accountMasked='•••• '+characters.slice(-Math.min(characters.length-1,4)).join('');
-   if(reveal)await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,trace_id)
+   await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,trace_id)
     VALUES($1,'sharing.payee_self_reveal','sharing_payee',$2,$3)`,[`member:${actor}`,actor,randomUUID()]);
-   return {payee:{legalName,channel,accountMasked,version:payee.version,updatedAt:payee.updated_at,...(reveal?{account}:{})}};
+   return {payee:{...summary,legalName,channel,account}};
   });
  }
  async readPayee(actorId:string|undefined,targetInput:string,settlement?:{lineId?:unknown;expectedVersion?:unknown}){

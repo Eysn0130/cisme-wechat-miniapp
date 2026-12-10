@@ -27,8 +27,9 @@ function orderDay(date:string,withYear:boolean){
  const [year,month,day]=date.split('-');
  return (withYear?year+'年':'')+Number(month)+'月'+Number(day)+'日';
 }
-type PayeeSummary={legalName:string;channel:string;accountMasked:string;version:number;updatedAt:string};
-const payeeCleared={payeeSummary:null as PayeeSummary|null,payeeDate:'',payeeFullAccount:'',payeeLoading:false,payeeHeld:false,payeeError:''};
+type PayeeSummary={version:number;updatedAt:string};
+type PayeeDetails=PayeeSummary&{legalName:string;channel:string;account:string};
+const payeeCleared={payeeSummary:null as PayeeSummary|null,payeeDate:'',payeeDetails:null as PayeeDetails|null,payeeLoading:false,payeeHeld:false,payeeError:''};
 
 type SharedProfile={
  nickname?:string|null;
@@ -395,23 +396,23 @@ Page({
   this.payeeRead++;
   this.setData({...payeeCleared,sheet:'payee',legalName:'',channel:'',account:'',error:''});
  },
- startPayeeTouch(){this.payeeTouching=true;},
- async revealPayee(){
-  if(!this.payeeTouching||!this.current()||this.data.sheet!=='payee-saved'||!this.data.payeeSummary||this.data.payeeHeld)return;
+ async startPayeeTouch(){
+  if(this.payeeTouching||!this.current()||this.data.sheet!=='payee-saved'||!this.data.payeeSummary)return;
+  this.payeeTouching=true;
   const epoch=this.epoch,hold=++this.payeeHold;
   this.setData({payeeHeld:true,payeeError:''});
   const current=()=>this.current(epoch)&&hold===this.payeeHold&&this.payeeTouching&&this.data.sheet==='payee-saved';
   try{
-   const result=await request<{payee:(PayeeSummary&{account:string})|null}>({path:'/v1/me/sharing-officer/payee/view',method:'POST',data:{reveal:true}});
+   const result=await request<{payee:PayeeDetails|null}>({path:'/v1/me/sharing-officer/payee/view',method:'POST',data:{reveal:true}});
    if(!current())return;
    if(!result.payee||result.payee.version!==this.data.payeeSummary?.version){this.stopPayeeHold();await this.loadPayee();return;}
-   this.setData({payeeFullAccount:result.payee.account});
+   this.setData({payeeDetails:result.payee});
   }catch(error){if(current()){this.stopPayeeHold();this.setData({payeeError:officerError(error)});}}
  },
  stopPayeeHold(){
   this.payeeTouching=false;
   this.payeeHold++;
-  if(this.data.payeeHeld||this.data.payeeFullAccount)this.setData({payeeHeld:false,payeeFullAccount:''});
+  if(this.data.payeeHeld||this.data.payeeDetails)this.setData({payeeHeld:false,payeeDetails:null});
  },
  async openLinkedReferrer(){
   const code=this.data.wallet?.linkReferrer?.code;

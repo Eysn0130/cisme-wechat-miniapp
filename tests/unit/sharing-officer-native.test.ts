@@ -373,7 +373,8 @@ it('shares the displayed promotion image and opens the public product for Timeli
 });
 
 it('reveals the saved account only while the touch is held, including a response arriving after release',async()=>{
- const summary={legalName:'合成收款人',channel:'银行转账',accountMasked:'•••• 2864',version:1,updatedAt:'2026-12-08T01:00:00Z'};
+ const summary={version:1,updatedAt:'2026-12-08T01:00:00Z'};
+ const details={...summary,legalName:'合成收款人',channel:'银行转账',account:'synthetic-2864'};
  const reply=deferred();
  m.read.mockImplementation(async(arg:any)=>{
   if(arg?.path==='/v1/me/sharing-officer/payee/view')return arg.data.reveal?reply.promise:{payee:summary};
@@ -382,12 +383,12 @@ it('reveals the saved account only while the touch is held, including a response
  const p=await mount('consumer');
  p.onShow();await flush();
  p.open({currentTarget:{dataset:{sheet:'payee'}}});await flush();
- expect(p.data).toMatchObject({sheet:'payee-saved',payeeSummary:summary,payeeFullAccount:'',payeeHeld:false});
- p.startPayeeTouch();const waiting=p.revealPayee();expect(p.data.payeeHeld).toBe(true);
- p.stopPayeeHold();reply.resolve({payee:{...summary,account:'synthetic-2864'}});await waiting;
- expect(p.data).toMatchObject({payeeFullAccount:'',payeeHeld:false});
- p.startPayeeTouch();await p.revealPayee();
- expect(p.data).toMatchObject({payeeFullAccount:'synthetic-2864',payeeHeld:true});
+ expect(p.data).toMatchObject({sheet:'payee-saved',payeeSummary:summary,payeeDetails:null,payeeHeld:false});
+ const waiting=p.startPayeeTouch();expect(p.data).toMatchObject({payeeHeld:true,payeeDetails:null});
+ p.stopPayeeHold();reply.resolve({payee:details});await waiting;
+ expect(p.data).toMatchObject({payeeDetails:null,payeeHeld:false});
+ await p.startPayeeTouch();
+ expect(p.data).toMatchObject({payeeDetails:details,payeeHeld:true});
  p.onHide();
- expect(p.data).toMatchObject({payeeFullAccount:'',payeeHeld:false,payeeSummary:null});
+ expect(p.data).toMatchObject({payeeDetails:null,payeeHeld:false,payeeSummary:null});
 });
