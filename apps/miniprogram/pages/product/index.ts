@@ -59,7 +59,7 @@ Page({
           }
           if(!share?.shareId)return;
           this.shareOwner=token;this.shareContext=context;
-          this.shareImage=catalogShareCover(nativeCatalogImage(raw.image),'/pages/product/assets');
+          this.shareImage=catalogShareCover(materials?.hero??nativeCatalogImage(raw.image),'/pages/product/assets');
           this.setData({shareId:share.shareId,officerShareId:share.officerShareId??""});
           wx.showShareMenu({menus:["shareAppMessage","shareTimeline"],success:()=>{
             if(!this.timelineHint||!current())return;

@@ -1,5 +1,8 @@
 import {describe,it,expect} from 'vitest';
+import {readFileSync} from 'node:fs';
+import sharp from 'sharp';
 import {commerceContent,commerceShopItems,commercePresentation} from '../../apps/miniprogram/services/commerce-content';
+import {catalogShareCover} from '../../apps/miniprogram/services/catalog';
 import type {CatalogProduct} from '../../apps/miniprogram/services/commerce';
 
 const live=(patch:Partial<CatalogProduct>={}):CatalogProduct=>({
@@ -8,6 +11,20 @@ const live=(patch:Partial<CatalogProduct>={}):CatalogProduct=>({
   variants:[{id:'sku-1',code:'AIGERONG_MOISTURE_280',label:'280mL',currency:'CNY',priceCents:19800,priceVersion:1,stockOnHand:100,availableQuantity:100,inventoryVersion:2,inStock:true,purchaseEnabled:true,active:true,version:1}],...patch
 });
 describe('approved commerce content and server authority',()=>{
+  it.each([
+    ['aigerong-moisture-shampoo-280',1],
+    ['aigerong-scalp-repair-essence-100',2]
+  ] as const)('packages the square detail cover and matching 5:4 share cards for %s',async(code,index)=>{
+    const materials=commerceContent.find(product=>product.code===code)!;
+    const cover=materials.gallery[0]!;
+    expect(cover).toMatchObject({src:`/pages/product/assets/product${index}-campaign-v1.jpg`,width:1120,height:1120});
+    expect(await sharp('apps/miniprogram'+cover.src).metadata()).toMatchObject({width:cover.width,height:cover.height,format:'jpeg'});
+    const productCard=catalogShareCover(materials.hero,'/pages/product/assets');
+    const officerCard=catalogShareCover(materials.hero,'/pages/sharing-officer/assets');
+    const card=readFileSync('apps/miniprogram'+productCard);
+    expect(card).toEqual(readFileSync('apps/miniprogram'+officerCard));
+    expect(await sharp(card).metadata()).toMatchObject({width:520,height:416,format:'jpeg'});
+  });
   it('shows both supplied materials without inventing inventory or purchase availability',()=>{
     const items=commerceShopItems([]);expect(items).toHaveLength(2);
     expect(items.map(p=>p.displayPrice)).toEqual(['198','298']);

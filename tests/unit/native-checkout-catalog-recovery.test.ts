@@ -278,7 +278,7 @@ it('uses the authorized product link and the same cover for chat and Timeline',a
  const code='aigerong-scalp-repair-essence-100',imageUrl='/pages/product/assets/product2-share.jpg';
  const reshare='b'.repeat(32),ordinary='c'.repeat(32);
  m.catalog.mockResolvedValue({id:'serum-id',code,name:'合成头皮精华',sourceKind:'admin',price:29800,
-  image:'/assets/commerce/product2-glass-v4b.jpg',purchaseEnabled:true,variants:[]});
+  image:null,purchaseEnabled:true,variants:[]});
  m.prepareShare.mockResolvedValue({shareId:ordinary,officerShareId:reshare});
  wxMock.showShareMenu.mockImplementation((options:any)=>options.success?.({}));
  await import('../../apps/miniprogram/pages/product/index');

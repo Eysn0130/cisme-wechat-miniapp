@@ -8,6 +8,7 @@ import {cancelPageReads} from '../../services/page-requests';
 import {commerceContextRevision} from '../../services/commerce-command-store';
 import {catalogList} from '../../services/commerce';
 import {catalogShareCover,catalogSkuLabel,nativeCatalogImage} from '../../services/catalog';
+import {approvedCommerceContent} from '../../services/commerce-content';
 import {campaignEssenceCode} from '../../services/home-campaign';
 import {sectionTabValue} from '../../services/section-tabs';
 import {beginQualificationPurchase,consumeQualificationReturn,discardQualificationPurchase,qualificationPurchaseQuery} from '../../services/sharing-qualification-purchase';
@@ -186,7 +187,8 @@ Page({
  async giftDetails(e:WechatMiniprogram.TouchEvent){const code=String(e.currentTarget.dataset.code);if(!['moisture','dandruff'].includes(code)||!this.current()||this.data.detailBusy)return;const epoch=this.epoch;this.setData({detailBusy:true});try{const images=await prepareRewardDetailImages('sharing-officer');if(this.current(epoch))wx.previewImage({current:images[code as 'moisture'|'dandruff'],urls:[images.moisture,images.dandruff]});}catch{if(this.current(epoch))wx.showToast({title:'图片暂不可用，请重试',icon:'none'});}finally{if(this.current(epoch))this.setData({detailBusy:false});}},
  async loadProducts(more=false,epoch?:number){const page=await catalogList(more&&this.data.productCursor?this.data.productCursor:undefined,this);if(!this.current(epoch))return;
   const products=page.items.map((product:any)=>{
-   const displayImage=catalogShareCover(nativeCatalogImage(product.imagePath||product.image),'/pages/sharing-officer/assets');
+   const image=approvedCommerceContent(product.code)?.hero??nativeCatalogImage(product.imagePath||product.image);
+   const displayImage=catalogShareCover(image,'/pages/sharing-officer/assets');
    return {...product,displayImage,price:product.price!==null?officerMoney(product.price):''};
   });
   this.setData({products:[...(more?this.data.products:[]),...products],productCursor:page.nextCursor,moreProducts:Boolean(page.nextCursor)});},

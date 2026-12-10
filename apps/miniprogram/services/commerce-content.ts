@@ -7,12 +7,12 @@ export interface CommerceContent {
   code:string; name:string; subline:string; headline:string[]; qualifier:string; sourcePrice:string;
   gift:string; variant:string; value:string; card:string; hero:string; gallery:ProductMedia[]; details:ProductMedia[];
 }
-const sizes:Record<string,[number,number]>={5358:[1254,1254],5359:[1122,1402],5360:[1072,1467],5361:[1122,1402],5362:[1536,1024],5363:[1122,1402],5364:[1254,836],5365:[1254,1254],5366:[934,1684],5367:[1254,1254],5368:[1254,1254],5369:[1122,1402],5370:[1254,1881],5371:[1254,1254]};
-const labels:Record<string,string>={5358:"净润小紫瓶与赠品、首批预售价及活动说明",5359:"净润小紫瓶配方说明",5360:"柔光强韧护发乳成分说明",5361:"香调说明",5362:"试用与退货说明",5363:"洗护使用方法",5364:"试用与退货说明另一尺寸原图",5365:"头皮精华与赠品、预售首推低至价格及活动说明",5366:"头皮精华产品介绍",5367:"梳齿导头使用方法",5368:"精华液、梳齿与质地说明",5369:"精华液配方亮点",5370:"精华液配方与包装展示",5371:"使用答疑"};
+const sizes:Record<string,[number,number]>={5359:[1122,1402],5360:[1072,1467],5361:[1122,1402],5362:[1536,1024],5363:[1122,1402],5364:[1254,836],5366:[934,1684],5367:[1254,1254],5368:[1254,1254],5369:[1122,1402],5370:[1254,1881],5371:[1254,1254]};
+const labels:Record<string,string>={5359:"净润小紫瓶配方说明",5360:"柔光强韧护发乳成分说明",5361:"香调说明",5362:"试用与退货说明",5363:"洗护使用方法",5364:"试用与退货说明另一尺寸原图",5366:"头皮精华产品介绍",5367:"梳齿导头使用方法",5368:"精华液、梳齿与质地说明",5369:"精华液配方亮点",5370:"精华液配方与包装展示",5371:"使用答疑"};
 const media=(n:number,file:string):ProductMedia=>({src:`/pages/product/assets/${n}-${file}.jpg`,label:labels[file]!,width:sizes[file]![0],height:sizes[file]![1]});
 const content=(n:number,fields:Omit<CommerceContent,"card"|"hero"|"gallery"|"details">,gallery:string[],details:string[]):CommerceContent=>({...fields,
   card:`/assets/commerce/product${n}-hero-v2.jpg`,hero:`/assets/commerce/product${n}-hero-v2.jpg`,
-  gallery:[{src:`/pages/product/assets/product${n}-clean-v2.jpg`,label:`${fields.name}与随赠物精修展示图`,width:1448,height:1086},...gallery.map(f=>media(n,f))],details:details.map(f=>media(n,f))});
+  gallery:[{src:`/pages/product/assets/product${n}-campaign-v1.jpg`,label:`${fields.name}、赠品及预售权益`,width:1120,height:1120},...gallery.map(f=>media(n,f))],details:details.map(f=>media(n,f))});
 
 /** Owner-approved product materials, not inventory, prices, qualification or a publication record. */
 export const commerceContent:readonly CommerceContent[]=[

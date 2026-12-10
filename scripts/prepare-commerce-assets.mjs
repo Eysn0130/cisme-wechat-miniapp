@@ -9,8 +9,12 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const originals=JSON.parse(await readFile(resolve(design,'source-manifest.json'),'utf8')).files;
 const generated=JSON.parse(await readFile(resolve(design,'generation-v4.json'),'utf8')).selectedAssets;
 const clean=JSON.parse(await readFile(resolve(design,'source-manifest.json'),'utf8')).derivedAssets;
+const retiredPosters=new Set(['5358','5365']);
 const jobs=[
-  ...originals.map(a=>({source:resolve(design,a.copy),expected:a.sha256,file:`pages/product/assets/${a.product}-${a.copy.match(/-(\d+)\.PNG$/)[1]}.jpg`,quality:82})),
+  ...originals.flatMap(a=>{
+    const id=a.copy.match(/-(\d+)\.PNG$/)[1];
+    return retiredPosters.has(id)?[]:[{source:resolve(design,a.copy),expected:a.sha256,file:`pages/product/assets/${a.product}-${id}.jpg`,quality:82}];
+  }),
   ...generated.map(a=>({source:resolve(design,a.file),expected:a.sha256,file:`assets/commerce/product${a.product}-glass-v4b.jpg`,quality:88})),
   ...clean.map(a=>({source:resolve(design,a.file),expected:a.sha256,file:a.key.endsWith('hero')?`assets/commerce/product${a.key[1]}-hero-v2.jpg`:`pages/product/assets/product${a.key[1]}-clean-v2.jpg`,quality:84}))
 ];
