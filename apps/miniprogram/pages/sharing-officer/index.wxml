@@ -118,9 +118,29 @@
       <view wx:if="{{!products.length&&!loading}}" class="officer-empty">暂无可推广商品</view><button wx:if="{{moreProducts}}" class="action-text officer-more {{loading||busy ? 'control--disabled' : ''}}" bindtap="moreProducts" disabled="{{loading||busy}}">加载更多</button>
       <text wx:if="{{wallet.officer.state!=='promotion_only'}}" class="officer-note">收货满 {{releaseDays}} 天、无进行中售后后可结算；按月由财务处理。</text>
      </block>
+     <block wx:elif="{{tab==='customers'}}">
+      <view wx:if="{{items.length}}" class="officer-customer-list" aria-label="当前归属客户">
+       <view wx:for="{{items}}" wx:key="id" class="officer-customer-card">
+        <member-avatar src="{{item.profile.avatar}}" kind="{{item.profile.badge}}" size="{{40}}" badge-size="{{31}}" label="{{item.profile.badgeLabel}}" decorative="{{!item.profile.badge}}"/>
+        <text class="officer-customer-name">{{item.profile.name}}</text>
+        <view wx:if="{{item.effectiveDate}}" class="officer-customer-date">
+         <text>{{item.effectiveDate}}</text><text class="officer-customer-caption">归属生效</text>
+        </view>
+       </view>
+      </view>
+      <view wx:elif="{{!loading&&!error}}" class="officer-empty">暂无当前归属客户</view>
+      <button wx:if="{{hasMore}}" class="action-text officer-more {{loading||busy ? 'control--disabled' : ''}}" bindtap="more" disabled="{{loading||busy}}">加载更多</button>
+     </block>
      <block wx:else><view wx:if="{{orderLineId}}" class="officer-between officer-section"><text>{{sourcePeriod}} 月结来源</text><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="clearSource" disabled="{{busy}}">查看全部</button></view><view wx:if="{{!items.length&&!loading}}" class="officer-empty">{{tab==='orders'?'还没有推广订单':'暂无结算记录'}}</view>
       <button wx:for="{{items}}" wx:key="id" class="officer-record {{busy ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="detail" disabled="{{busy}}">
        <block wx:if="{{tab==='orders'}}">
+        <view class="officer-buyer">
+         <member-avatar src="{{item.buyer.avatar}}" kind="{{item.buyer.badge}}" size="{{32}}" badge-size="{{25}}" label="{{item.buyer.badgeLabel}}" decorative="{{!item.buyer.badge}}"/>
+         <view class="officer-buyer-meta">
+          <text class="officer-buyer-name">{{item.buyer.name}}</text>
+          <text wx:if="{{item.orderedAt}}" class="officer-customer-caption">{{item.orderedAt}} 下单</text>
+         </view>
+        </view>
         <view class="order-product">
          <view class="officer-order-thumb">
           <image class="order-product__image" src="{{item.image}}" mode="aspectFill" aria-hidden="true"/>
@@ -164,7 +184,10 @@
   <block wx:elif="{{sheet==='payee'}}"><label class="officer-field"><text>收款人姓名</text><input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{legalName}}" data-field="legalName" bindinput="edit" maxlength="80" disabled="{{busy||pending}}"/></label><label class="officer-field"><text>收款方式</text><input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{channel}}" placeholder="如：银行转账" data-field="channel" bindinput="edit" maxlength="60" disabled="{{busy||pending}}"/></label><label class="officer-field"><text>收款账号</text><input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{account}}" data-field="account" bindinput="edit" maxlength="160" disabled="{{busy||pending}}"/></label><text class="officer-note">仅用于公司财务结算；修改时请完整填写。</text><button class="primary {{busy||pending||!legalName||!channel||!account ? 'primary--disabled' : ''}}" data-action="payee" bindtap="operate" loading="{{busy}}" disabled="{{busy||pending||!legalName||!channel||!account}}">保存</button></block>
   <block wx:elif="{{sheet==='referrer'}}"><label class="officer-field"><text>用户编号</text><input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{code}}" placeholder="输入12位用户编号" data-field="code" bindinput="edit" maxlength="12" disabled="{{busy||pending}}"/></label><button class="action-text {{busy||pending||code.length!==12 ? 'control--disabled' : ''}}" bindtap="previewReferrer" disabled="{{busy||pending||code.length!==12}}">查找用户</button><view wx:if="{{preview}}" class="officer-referrer"><text class="officer-strong">{{preview.label}}</text><text>{{preview.code}}</text><text class="officer-note">{{preview.eligible?(preview.unchanged?'保留当前推荐人。':preview.onFirstValidOrder?'新订单将使用该推荐人，首笔有效成交后更新归属。':'此次选择适用于之后创建的订单。'):'该分享官当前不可选择。'}}</text><button class="primary {{busy||pending||!preview.eligible ? 'primary--disabled' : ''}}" data-action="change_referrer" bindtap="operate" loading="{{busy}}" disabled="{{busy||pending||!preview.eligible}}">确认选择</button></view></block>
   <block wx:elif="{{sheet==='share'}}"><text class="officer-strong">{{selected.name}}</text><image wx:if="{{assets}}" class="officer-qr" src="{{assets.qrPath}}" mode="aspectFit" aria-label="专属商品小程序码"/><view wx:elif="{{busy}}" class="officer-empty">正在生成小程序码</view><button wx:if="{{share}}" class="primary {{busy ? 'primary--disabled' : ''}}" open-type="share" disabled="{{busy}}">分享给朋友</button><button wx:if="{{share}}" class="action-text officer-more {{busy ? 'control--disabled' : ''}}" bindtap="openTimeline" disabled="{{busy}}">分享朋友圈</button></block>
-  <block wx:elif="{{sheet==='detail'&&selected}}"><block wx:if="{{tab==='orders'}}"><text class="officer-strong">{{selected.productName}}</text><text class="officer-note">{{selected.orderNumber}}</text><view class="officer-detail-row"><text>商品实付</text><text>¥{{selected.cash}}</text></view><view class="officer-detail-row"><text>退款</text><text>¥{{selected.refund}}</text></view><view class="officer-detail-row"><text>下单时佣金比例</text><text>{{selected.rate}}%</text></view><view class="officer-detail-row">
+  <block wx:elif="{{sheet==='detail'&&selected}}"><block wx:if="{{tab==='orders'}}"><text class="officer-strong">{{selected.productName}}</text><text class="officer-note">{{selected.orderNumber}}</text><view class="officer-buyer">
+   <member-avatar src="{{selected.buyer.avatar}}" kind="{{selected.buyer.badge}}" size="{{32}}" badge-size="{{25}}" label="{{selected.buyer.badgeLabel}}" decorative="{{!selected.buyer.badge}}"/>
+   <view class="officer-buyer-meta"><text class="officer-buyer-name">{{selected.buyer.name}}</text><text wx:if="{{selected.orderedAt}}" class="officer-customer-caption">{{selected.orderedAt}} 下单</text></view>
+  </view><view class="officer-detail-row"><text>商品实付</text><text>¥{{selected.cash}}</text></view><view class="officer-detail-row"><text>退款</text><text>¥{{selected.refund}}</text></view><view class="officer-detail-row"><text>下单时佣金比例</text><text>{{selected.rate}}%</text></view><view class="officer-detail-row">
    <view><text>待结算 · 税前</text><text wx:if="{{selected.attributionReviewPending}}" class="officer-muted">归属待财务审核</text></view>
    <text>¥{{selected.pending}}</text>
   </view><view class="officer-detail-row"><text>可结算 · 税前</text><text>¥{{selected.available}}</text></view><view class="officer-detail-row"><text>已结算 · 税前</text><text>¥{{selected.settled}}</text></view><view wx:if="{{selected.outstandingRecoveryCents}}" class="officer-detail-row"><text>待核对冲回</text><text>¥{{selected.recovery}}</text></view><view class="officer-section">佣金记录</view><view wx:if="{{historyLoading}}" class="officer-note" aria-role="status">正在加载</view>

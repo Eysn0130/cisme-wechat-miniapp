@@ -12,7 +12,26 @@ import {campaignEssenceCode} from '../../services/home-campaign';
 import {sectionTabValue} from '../../services/section-tabs';
 import {beginQualificationPurchase,consumeQualificationReturn,discardQualificationPurchase,qualificationPurchaseQuery} from '../../services/sharing-qualification-purchase';
 import {officerRead,officerCommand,officerPending,resolveOfficerPending,officerMoney,officerDate,officerError,officerLabels,officerHistoryRow,officerOrderStatus,type OfficerPending} from '../../services/sharing-officer';
-const tabs=[{id:'overview',label:'推广'},{id:'orders',label:'推广订单'},{id:'settlements',label:'结算'}];
+import {identityLabel,memberIdentityBadge} from '../../services/display-identity';
+import {localMemberAvatar} from '../../services/member-avatar';
+
+const tabs=[{id:'overview',label:'推广'},{id:'orders',label:'推广订单'},{id:'customers',label:'我的客户'},{id:'settlements',label:'结算'}];
+type SharedProfile={
+ nickname?:string|null;
+ avatar?:string|null;
+ avatarRevision?:string|null;
+ displayIdentity?:string|null;
+};
+async function profileRow(profile?:SharedProfile|null){
+ const name=profile?.nickname?.trim();
+ if(!name)return {name:'资料未公开',avatar:'',badge:'',badgeLabel:''};
+ const badge=memberIdentityBadge(profile?.displayIdentity);
+ return {name,badge,badgeLabel:identityLabel(badge),avatar:await localMemberAvatar(profile?.avatar,profile?.avatarRevision)};
+}
+type CustomerRecord={id:string;effectiveAt?:string|null;profile?:SharedProfile|null};
+async function customerRow({id,effectiveAt,profile}:CustomerRecord){
+ return {id,effectiveDate:officerDate(effectiveAt).slice(0,10),profile:await profileRow(profile)};
+}
 type AgreementIdentity={version:string;digest:string;effectiveOn:string};
 type AgreementDocument=Omit<AgreementIdentity,'effectiveOn'>&{
  effectiveOn:string|null;title:string;brand:string;subtitle:string;tagline:string[];draftNotice:string;parties:string[];
@@ -25,10 +44,10 @@ const agreementReset={agreementOpen:false,agreementClosing:false,agreementSecond
 function sameAgreement(agreement:AgreementDocument|null,confirmation:AgreementIdentity|null) {
  return !!agreement?.effectiveOn&&!!confirmation&&agreement.version===confirmation.version&&agreement.digest===confirmation.digest&&agreement.effectiveOn===confirmation.effectiveOn;
 }
-function orderRow(r:any,holdAll:boolean){
+async function orderRow(r:any,holdAll:boolean){
  const available=r.availableCents??0,heldForRecovery=holdAll?available:0;
  const pending=(r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0)+heldForRecovery;
- return {...r,date:officerDate(r.paidAt??r.createdAt),cash:officerMoney(r.cashMerchandiseCents),
+ return {...r,buyer:await profileRow(r.buyer),orderedAt:officerDate(r.orderedAt),cash:officerMoney(r.cashMerchandiseCents),
   refund:officerMoney(r.refundedMerchandiseCents),attributionEstimate:officerMoney(r.attributionReviewCents),
   pending:officerMoney(pending+(r.attributionReviewCents??0)),
   available:officerMoney(available-heldForRecovery),
@@ -151,8 +170,11 @@ Page({
     const page=await officerRead(this,`/v1/me/sharing-officer/${this.data.tab}?limit=20${this.data.tab==='orders'&&this.data.orderLineId?'&lineId='+this.data.orderLineId:''}${more&&this.data.nextCursor?'&cursor='+encodeURIComponent(this.data.nextCursor):''}`);
     if(!this.current(epoch))return;
     const holdsForRecovery=wallet.metrics.outstandingRecoveryCents>0;
-    const rows=this.data.tab==='orders'?page.items.map((row:any)=>orderRow(row,holdsForRecovery)):page.items.map(settlementRow);
-    this.setData({items:more?[...this.data.items,...rows]:rows,nextCursor:page.nextCursor,hasMore:page.hasMore});
+    const rows=this.data.tab==='orders'?await Promise.all(page.items.map((row:any)=>orderRow(row,holdsForRecovery)))
+     :this.data.tab==='customers'?await Promise.all(page.items.map(customerRow)):page.items.map(settlementRow);
+    if(!this.current(epoch))return;
+    const items=more?[...new Map([...this.data.items,...rows].map(row=>[row.id,row])).values()]:rows;
+    this.setData({items,nextCursor:page.nextCursor,hasMore:page.hasMore});
    }
   }catch(error){
    if(this.current(epoch)){

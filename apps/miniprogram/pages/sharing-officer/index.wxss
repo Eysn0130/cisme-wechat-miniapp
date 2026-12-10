@@ -386,3 +386,53 @@
   flex-wrap: wrap;
   gap: 4px 12px;
 }
+
+.officer-buyer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0 13px;
+  color: var(--cisme-ink);
+  line-height: 1.35;
+}
+.officer-buyer-meta,
+.officer-customer-date {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.officer-buyer-meta {
+  flex: 1;
+  min-width: 0;
+}
+.officer-buyer-name,
+.officer-customer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.officer-buyer-name { font-size: 14px; }
+.officer-customer-list { padding-top: 14px; }
+.officer-customer-card {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 12px;
+  margin-bottom: 9px;
+  border: 1rpx solid var(--cisme-line);
+  border-radius: var(--cisme-radius-card);
+  background: var(--cisme-card);
+  line-height: 1.35;
+}
+.officer-customer-name { flex: 1; min-width: 0; font-size: 16px; }
+.officer-customer-date {
+  flex: none;
+  align-items: flex-end;
+  font-size: 12px;
+  color: var(--cisme-muted);
+  font-variant-numeric: tabular-nums;
+}
+.officer-customer-caption { color: var(--cisme-muted); font-size: 11px; }
