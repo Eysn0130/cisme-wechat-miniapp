@@ -329,17 +329,27 @@ it('projects paid promotion cards through real fulfillment states without a buye
   skuLabel:'头皮紧致修护精华液 100mL',productImage:'/assets/commerce/product2-glass-v4b.jpg',
   quantity:1,cashMerchandiseCents:29800,basisPoints:1000,pendingCents:2980,availableCents:0};
  const rows=[
+  {...order,id:'await-review',fulfillmentState:'unshipped',attributionReviewPending:true,attributionReviewCents:8940,pendingCents:0},
   {...order,id:'await-shipment',fulfillmentState:'unshipped'},
   {...order,id:'await-receipt',fulfillmentState:'shipped'},
   {...order,id:'await-release',fulfillmentState:'received'},
   {...order,id:'released',fulfillmentState:'received',pendingCents:0,availableCents:2980}
  ];
- m.read.mockImplementation(async(_page:any,path:string)=>path.includes('/orders?')?{items:rows,nextCursor:null}:approvedReview);
+ const reviewWallet={...approvedReview,metrics:{...approvedReview.metrics,attributionReviewCents:8940}};
+ m.read.mockImplementation(async(_page:any,path:string)=>path.includes('/orders?')?{items:rows,nextCursor:null}:reviewWallet);
  const p=await mount('consumer');
  p.onShow();await flush();
  p.changeTab({detail:{value:'orders'}});await flush();
- expect(p.data.items.map((item:any)=>item.label)).toEqual(['待发货','待收货','待计酬','可结算']);
- expect(p.data.items[0]).toMatchObject({variant:'100mL',image:'/pages/sharing-officer/assets/product2-share.jpg',quantity:1,cash:'298.00'});
+ expect(p.data.metrics).toMatchObject({attributionReviewCents:'89.40',pendingDisplay:'89.40',pendingCents:'0.00'});
+ expect(p.data.items.map((item:any)=>item.label)).toEqual(['待发货','待发货','待收货','待计酬','可结算']);
+ expect(p.data.items[0]).toMatchObject({attributionReviewPending:true,attributionEstimate:'89.40',pending:'89.40'});
+ expect(p.data.items[1]).toMatchObject({variant:'100mL',image:'/pages/sharing-officer/assets/product2-share.jpg',quantity:1,cash:'298.00'});
+ m.read.mockResolvedValue({...reviewWallet,metrics:{...reviewWallet.metrics,pendingCents:2980}});
+ p.changeTab({detail:{value:'overview'}});await flush();
+ expect(p.data.metrics).toMatchObject({pendingDisplay:'119.20',pendingCents:'29.80'});
+ m.read.mockResolvedValue({...approvedReview,metrics:{...approvedReview.metrics,pendingCents:11920,attributionReviewCents:0}});
+ await p.load();
+ expect(p.data.metrics).toMatchObject({pendingDisplay:'119.20',attributionReviewCents:'0.00'});
  expect(m.command).not.toHaveBeenCalled();
 });
 

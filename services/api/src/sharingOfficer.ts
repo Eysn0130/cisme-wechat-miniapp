@@ -5,7 +5,7 @@ import type {AppConfig} from '@cisme/config';
 import {sharingOfficerAgreement,type Capability} from '@cisme/contracts';
 import {AuthorityService,memberAdministrationCapabilities,matchesMemberAdministrationRoot,requireActiveMemberWithClient} from './authority.js';
 import {transaction,type DbClient} from './db.js';
-import {commissionBuckets} from './commissionPolicy.js';
+import {commissionBuckets,roundedCommissionCents} from './commissionPolicy.js';
 import {sharingFail as fail,sharingText as text,sharingId as id,sharingInt as int,sharingPolicyInput} from './sharingOfficerPolicy.js';
 import {pageLimit,pageScope,readPageCursor,finishPage} from './keysetPage.js';
 import {bindReleasedSharingCustomer,clearSharingV2Referrals,setSharingV2Intent,sharingV2BasisPoints} from './sharingOfficerV2.js';
@@ -88,18 +88,20 @@ export function officerView(r:Row|undefined){return r?{state:r.state,version:r.v
 export function sharingOrderView(r:Row){
  const buckets=commissionBuckets({accruedCents:Number(r.accrued),reversedCents:Number(r.reversed),releasedCents:Number(r.released),paidCents:Number(r.paid),heldCents:Number(r.held)});
  const disputed=r.disputed===true;
+ const attributionReviewCents=r.attribution_review_pending&&!disputed&&r.attribution_review_cash_cents!=null
+  ?Number(roundedCommissionCents(BigInt(r.attribution_review_cash_cents),BigInt(r.basis_points))):0;
  return {id:r.order_id,orderNumber:r.order_number,createdAt:r.created_at,paidAt:r.paid_at,orderStatus:r.order_status,
   officerCode:r.officer_code,productName:r.product_name,skuLabel:r.sku_label,productImage:r.product_image,quantity:r.quantity,
   fulfillmentState:r.receipt_confirmed_at?'received':r.shipped_at?'shipped':'unshipped',
   basisPoints:r.basis_points,policyVersion:r.policy_version,
-  ...(r.attribution_review_pending?{attributionReviewPending:true}:{}),
+  ...(r.attribution_review_pending?{attributionReviewPending:true,attributionReviewCents}:{}),
   ...(r.agreement_version?{agreementVersion:r.agreement_version}:{}),
   cashMerchandiseCents:Number(r.cash_merchandise_cents),refundedMerchandiseCents:Number(r.refunded),
   ...buckets,pendingCents:buckets.pendingCents+(disputed?buckets.availableCents:0),
   availableCents:disputed?0:buckets.availableCents,recoveredCents:Number(r.recovered),outstandingRecoveryCents:Math.max(0,buckets.recoveryCents-Number(r.recovered)),
   disputed,receiptAt:r.receipt_confirmed_at,eligibleAt:r.receipt_confirmed_at?new Date(new Date(r.receipt_confirmed_at).getTime()+r.release_days*86400_000).toISOString():null};
 }
-export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_at,o.paid_at,o.status AS order_status,s.attribution_review_pending,
+export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_at,o.paid_at,o.status AS order_status,s.attribution_review_pending,s.attribution_review_cash_cents,
  so.referral_code AS officer_code,s.basis_points,s.cash_merchandise_cents-COALESCE(amounts.discount_cents,0) AS cash_merchandise_cents,
  s.sharing_v2_application_version,agreement.agreement_version,p.version AS policy_version,p.release_days,
  (SELECT string_agg(l.product_name,'、' ORDER BY l.line_number) FROM commerce_order_line l WHERE l.order_id=s.order_id) AS product_name,
@@ -119,10 +121,17 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  ${sharingDisputeSql('s')} AS disputed
  FROM (
   SELECT order_id,buyer_member_id,referrer_member_id,created_at,basis_points,cash_merchandise_cents,sharing_v2_application_version,sharing_policy_id,program,source_kind,
-    false AS attribution_review_pending FROM commission_order_snapshot WHERE program='sharing_officer'
+    false AS attribution_review_pending,NULL::bigint AS attribution_review_cash_cents FROM commission_order_snapshot WHERE program='sharing_officer'
   UNION ALL
   SELECT c.order_id,e.buyer_id,e.to_officer_id,c.created_at,c.basis_points,c.cash_merchandise_cents,c.application_version,c.policy_id,
-    'sharing_officer','verified_commerce',true FROM sharing_confirmed_order c JOIN sharing_relation_event e ON e.id=c.relation_event_id
+    'sharing_officer','verified_commerce',true,
+    (SELECT CASE WHEN count(*)=1 THEN min(proof.cash_merchandise_cents-proof.discount_cents) END
+     FROM sharing_confirmed_order_proof(c.order_id,c.relation_event_id) proof
+     WHERE proof.buyer_id=e.buyer_id AND proof.officer_id=e.to_officer_id
+       AND proof.policy_id=c.policy_id AND proof.basis_points=c.basis_points
+       AND proof.cash_merchandise_cents=c.cash_merchandise_cents
+       AND proof.application_version IS NOT DISTINCT FROM c.application_version) AS attribution_review_cash_cents
+    FROM sharing_confirmed_order c JOIN sharing_relation_event e ON e.id=c.relation_event_id
     WHERE c.approved_at IS NULL
  ) s JOIN commerce_order o ON o.id=s.order_id JOIN sharing_policy p ON p.id=s.sharing_policy_id JOIN sharing_officer so ON so.member_id=s.referrer_member_id
  LEFT JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
@@ -133,12 +142,13 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
 export const verifiedSharingOrderSql="s.program='sharing_officer' AND o.paid_at IS NOT NULL AND payment.id IS NOT NULL";
 export async function sharingWalletTotals(client:DbClient,memberId:string){
  const rows=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1`,[memberId])).rows.map(sharingOrderView);
- const metrics={pendingCents:0,availableCents:0,paymentHeldCents:0,settledCents:0,outstandingRecoveryCents:0,
+ const metrics={attributionReviewCents:0,pendingCents:0,availableCents:0,paymentHeldCents:0,settledCents:0,outstandingRecoveryCents:0,
   paidMerchandiseCents:0,refundedMerchandiseCents:0,orderCount:rows.length};
  const breakdown={creditConvertedCents:0,recoveryCents:0,reservedRecoveryCents:0,netEarnedCents:0};
  for(const row of rows){
   for(const key of ['availableCents','paymentHeldCents','settledCents','outstandingRecoveryCents'] as const)metrics[key]+=row[key];
   for(const key of ['creditConvertedCents','recoveryCents','reservedRecoveryCents','netEarnedCents'] as const)breakdown[key]+=row[key];
+  metrics.attributionReviewCents+=row.attributionReviewCents??0;
   metrics.pendingCents+=row.pendingCents+row.paymentHeldCents-row.reservedRecoveryCents;
   metrics.paidMerchandiseCents+=row.cashMerchandiseCents;
   metrics.refundedMerchandiseCents+=row.refundedMerchandiseCents;

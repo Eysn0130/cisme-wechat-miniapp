@@ -374,3 +374,15 @@
   .officer-agreement-overlay--closing .officer-agreement-panel,
   .officer-agreement-overlay--closing .officer-agreement-scrim { animation:none; }
 }
+
+.officer-metrics__review {
+  color: var(--cisme-plum);
+  line-height: 1.35;
+}
+.officer-detail-row .officer-muted {
+  display: block;
+}
+.officer-attribution-status {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}

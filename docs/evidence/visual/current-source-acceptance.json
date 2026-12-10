@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "fa75785f0774e8f1007e7715af9f7a9d4511919fffe1721fd6b0bd8ad94dd329",
+  "packageSourceSha256": "bd9fdbd685aaf5e09d0293652e8f5fda4d9301b835bc69c09aa4cfe131289834",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-02 社区及交易管理候选。受控客户端回归覆盖会话恢复和导航。当前包另在隔离的微信开发者工具项目抽查规格金额、只读分享角色、买家与管理订单及物流恢复。全路由状态、大字号与实际设备矩阵待验。",
+  "note": "2026-12-10 分享官结算候选。使用隔离微信开发者工具项目及合成订单，核对概览原有待结算栏、推广订单和详情。正式数据库只读对账与服务端隔离测试独立执行。全路由状态、大字号与实际设备矩阵待验。",
   "previousSourceRecord": {
-    "packageSourceSha256": "cfe86d28640b3cf3597cdf0b2b94d4a29832ed744aeeadeac0b064254deff4af",
-    "scope": "2026-12-02 独立社区修正以受控请求层验证。本包另用于扩展审阅前微信开发者工具的交易、订单与分享官管理样本。"
+    "packageSourceSha256": "fa75785f0774e8f1007e7715af9f7a9d4511919fffe1721fd6b0bd8ad94dd329",
+    "scope": "上一个候选的证据按归档记录及其原始覆盖范围核对。"
   },
   "pendingSourceRebind": false
 }
