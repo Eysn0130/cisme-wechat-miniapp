@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "0341e3b227f7c385d02d79af6ead707a9308f8eb1bfb5804d00f78d9a0b19fec",
+  "migrationSetSha256": "1f14cee27460aa812f80352baa3e30db63ba4f220837407db440b78c1819adf3",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -7695,6 +7695,96 @@
       "productionErasure": "DISABLED",
       "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
       "fullSubjectResolverStatus": "RELATIONSHIPS_MAPPED_NOT_EXPORT_AUTHORIZATION"
+    },
+    {
+      "table": "product_review",
+      "subjectPaths": [
+        [
+          "product_review.author_member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "product_review.order_line_id -> commerce_order_line.id",
+          "commerce_order_line.order_id -> commerce_order.id",
+          "commerce_order.member_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "The order buyer and review author are verified as the same member when a confirmed-receipt review is created. Only the author's own data enters their portable copy. The order line, operation key, review fingerprint and WeChat evidence are never public. Active legal holds preserve private text. Author removal or account closure clears unheld text and suppresses public display immediately.",
+      "exportFields": [
+        "id",
+        "product_id",
+        "order_line_id",
+        "body",
+        "state",
+        "created_at"
+      ],
+      "excludedFields": [
+        "author_member_id",
+        "operation_key",
+        "body_sha256",
+        "safety_result"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "PURPOSE_BOUND_PRODUCT_REVIEW; EXISTING_ACCOUNT_CLOSURE_AND_ACTIVE_HOLDS; NO_AUTOMATIC_PURGE_PROMISE",
+      "fullSubjectResolverStatus": "FIXED_OWNER_PROJECTION_IMPLEMENTED"
+    },
+    {
+      "table": "product_review_report",
+      "subjectPaths": [
+        [
+          "product_review_report.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "product_review_report.review_id -> product_review.id",
+          "product_review.author_member_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "Export only a subject's own reports. The author and public readers cannot see reporter identity. The queue is restricted to authorized moderators. Account closure clears unheld reporter records.",
+      "exportFields": [
+        "review_id",
+        "created_at"
+      ],
+      "excludedFields": [
+        "member_id"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "PURPOSE_BOUND_PRODUCT_REVIEW; EXISTING_ACCOUNT_CLOSURE_AND_ACTIVE_HOLDS; NO_AUTOMATIC_PURGE_PROMISE",
+      "fullSubjectResolverStatus": "FIXED_OWNER_PROJECTION_IMPLEMENTED"
+    },
+    {
+      "table": "product_review_vote",
+      "subjectPaths": [
+        [
+          "product_review_vote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "product_review_vote.review_id -> product_review.id",
+          "product_review.author_member_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "The voter and author are distinct. Export the voter's own current choice only. Public aggregates reveal no voter identities. Votes can be withdrawn and account closure removes the member's votes.",
+      "exportFields": [
+        "review_id",
+        "vote",
+        "updated_at"
+      ],
+      "excludedFields": [
+        "member_id"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "PURPOSE_BOUND_PRODUCT_REVIEW; EXISTING_ACCOUNT_CLOSURE_AND_ACTIVE_HOLDS; NO_AUTOMATIC_PURGE_PROMISE",
+      "fullSubjectResolverStatus": "FIXED_OWNER_PROJECTION_IMPLEMENTED"
     },
     {
       "table": "qualification_fact",
