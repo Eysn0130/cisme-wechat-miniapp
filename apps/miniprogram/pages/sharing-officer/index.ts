@@ -27,9 +27,10 @@ function sameAgreement(agreement:AgreementDocument|null,confirmation:AgreementId
 }
 function orderRow(r:any,holdAll:boolean){
  const available=r.availableCents??0,heldForRecovery=holdAll?available:0;
+ const pending=(r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0)+heldForRecovery;
  return {...r,date:officerDate(r.paidAt??r.createdAt),cash:officerMoney(r.cashMerchandiseCents),
-  refund:officerMoney(r.refundedMerchandiseCents),
-  pending:officerMoney((r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0)+heldForRecovery),
+  refund:officerMoney(r.refundedMerchandiseCents),attributionEstimate:officerMoney(r.attributionReviewCents),
+  pending:officerMoney(pending+(r.attributionReviewCents??0)),
   available:officerMoney(available-heldForRecovery),
   settled:officerMoney(r.settledCents),recovery:officerMoney(r.outstandingRecoveryCents),
   rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label:officerOrderStatus(r,heldForRecovery),
@@ -129,6 +130,7 @@ Page({
    }
    const metrics:Record<string,string>={};
    for(const key of Object.keys(wallet.metrics))metrics[key]=officerMoney(wallet.metrics[key]);
+   metrics.pendingDisplay=officerMoney(wallet.metrics.pendingCents+(wallet.metrics.attributionReviewCents??0));
    this.setData({
     wallet,agreement,agreementChecked:!!this.agreementConsent,qualificationMotion,qualificationPurchaseNeeded,reviewApproved,
     memberId:wallet.memberId,metrics,stateLabel:['active','promotion_only'].includes(wallet.officer?.state)&&!wallet.canShare?'推广已暂停':officerLabels[wallet.officer?.state]||'',

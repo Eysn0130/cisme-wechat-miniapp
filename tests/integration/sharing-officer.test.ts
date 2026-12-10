@@ -785,15 +785,24 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  expect((await service.mine(shopper.memberId)).relation).toMatchObject({source:'operations_confirmed'});
  const clientRead=async(person:any)=>expectOk(app.inject({url:'/v1/me/sharing-officer/orders',headers:auth(person)}));
  expect((await clientRead(officer)).items).toMatchObject([{id:original.id,attributionReviewPending:true,fulfillmentState:'unshipped',
-   cashMerchandiseCents:29800,pendingCents:0,availableCents:0}]);
+   cashMerchandiseCents:29800,attributionReviewCents:8940,pendingCents:0,availableCents:0}]);
+ expect(await walletMetrics(officer)).toMatchObject({attributionReviewCents:8940,pendingCents:0,availableCents:0});
  expect((await clientRead(shopper)).items).toHaveLength(0);
  const userDetails=await expectOk(app.inject({url:`/v1/management/users/${officer.memberId}/sections/sharing-orders`,headers:auth(manager)}));
  expect(userDetails.items).toMatchObject([{id:original.id,attributionReviewPending:true,promotionSource:{kind:'sharing_order',id:original.id}}]);
  const readDetail=(person:any,management:boolean)=>expectOk(app.inject({
    url:`/v1/${management?'management':'me'}/sharing-officer/orders/${original.id}`,headers:auth(person)}));
- expect((await readDetail(officer,false)).attributionReview).toBeUndefined();
+ const ownerDetail=await readDetail(officer,false);
+ expect(ownerDetail.attributionReview).toBeUndefined();
+ expect(ownerDetail.order).toMatchObject({attributionReviewPending:true,attributionReviewCents:8940,pendingCents:0});
+ expect((await app.inject({url:'/v1/me/sharing-officer/orders/'+original.id,headers:auth(shopper)})).statusCode).toBe(404);
  expect((await readDetail(officer,true)).attributionReview).toBeUndefined();
  expect((await readDetail(reviewer,true)).attributionReview).toEqual({reason:'合成运营核对原交易及归属'});
+ await pool.query("UPDATE member SET status='blocked' WHERE id=$1",[shopper.memberId]);
+ try{
+  expect(await walletMetrics(officer)).toMatchObject({attributionReviewCents:0,pendingCents:0});
+  expect((await readDetail(officer,false)).order).toMatchObject({attributionReviewPending:true,attributionReviewCents:0});
+ }finally{await pool.query("UPDATE member SET status='active' WHERE id=$1",[shopper.memberId]);}
  expect((await pool.query('SELECT 1 FROM commission_order_snapshot WHERE order_id=$1',[original.id])).rowCount).toBe(0);
  expect((await pool.query('SELECT 1 FROM commission_ledger_entry WHERE order_id=$1',[original.id])).rowCount).toBe(0);
  const next=await seedOrder(shopper,false,true);
@@ -809,5 +818,7 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  expect((await pool.query('SELECT kind,amount_cents,source_fact_id FROM commission_ledger_entry WHERE order_id=$1',[original.id])).rows)
    .toEqual([{kind:'accrual',amount_cents:'8940',source_fact_id:payment}]);
  expect((await clientRead(officer)).items).toMatchObject([{id:original.id,fulfillmentState:'unshipped',pendingCents:8940,availableCents:0}]);
+ expect(await walletMetrics(officer)).toMatchObject({attributionReviewCents:0,pendingCents:8940,availableCents:0});
  expect((await readDetail(reviewer,true)).attributionReview).toBeUndefined();
+ expect((await readDetail(officer,false)).order.attributionReviewCents).toBeUndefined();
 });

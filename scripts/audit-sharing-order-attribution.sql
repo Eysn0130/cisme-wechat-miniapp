@@ -1,0 +1,80 @@
+-- Run with psql -X -f. Output contains order suffixes, no member identifiers.
+\set ON_ERROR_STOP on
+BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL statement_timeout='10s';
+
+WITH evidence AS (
+ SELECT o.id,o.member_id,o.order_number,o.paid_at,o.status AS order_status,q.sharing_source,s.program,
+  s.referrer_member_id,payment.count AS payment_count,payment.discount_cents,
+  c.order_id IS NOT NULL AS staged,c.approved_at,registered.estimate_cents,quote_proof.count AS quote_count,
+  accrual.count AS accrual_count,accrual.cents AS accrued_cents,accrual.correct_owner,
+  (GREATEST(0,s.cash_merchandise_cents-payment.discount_cents)*s.basis_points+5000)/10000 AS frozen_cents,
+  EXISTS(SELECT 1 FROM commission_payment_composition_observation x WHERE x.order_id=o.id) AS composition_review,
+  EXISTS(SELECT 1 FROM audit_log a WHERE a.object_type='commerce_order' AND a.object_id=o.id
+    AND a.action='commerce.order.create' AND a.after_state->>'sharingAttribution'='tracked') AS tracked_checkout,
+  EXISTS(SELECT 1 FROM sharing_relation_event e WHERE e.buyer_id=o.member_id
+    AND e.to_officer_id IS NOT NULL AND e.occurred_at<=o.created_at) AS prior_relation,
+  visits.has_visit,visits.same_product
+ FROM commerce_order o
+ LEFT JOIN commerce_checkout_quote q ON q.id=o.source_quote_id
+ LEFT JOIN commission_order_snapshot s ON s.order_id=o.id
+ LEFT JOIN sharing_confirmed_order c ON c.order_id=o.id
+ LEFT JOIN sharing_relation_event related ON related.id=c.relation_event_id
+ CROSS JOIN LATERAL (
+  SELECT count(*) AS count,min(a.discount_cents) AS discount_cents FROM commission_payment_inbox p
+  LEFT JOIN commerce_verified_payment_amount a ON a.payment_inbox_id=p.id
+  WHERE p.order_id=o.id AND p.state='applied'
+ ) payment
+ CROSS JOIN LATERAL (
+  SELECT count(*) AS count,COALESCE(sum(e.amount_cents),0) AS cents,
+   COALESCE(bool_and(e.referrer_member_id=s.referrer_member_id),false) AS correct_owner
+  FROM commission_ledger_entry e WHERE e.order_id=o.id AND e.kind='accrual'
+ ) accrual
+ CROSS JOIN LATERAL (
+  SELECT CASE WHEN count(*)=1 THEN
+   min(((p.cash_merchandise_cents-p.discount_cents)*p.basis_points+5000)/10000) END AS estimate_cents
+  FROM sharing_confirmed_order_proof(o.id,c.relation_event_id) p
+  WHERE c.approved_at IS NULL AND p.buyer_id=o.member_id AND p.officer_id=related.to_officer_id
+    AND p.policy_id=c.policy_id AND p.application_version IS NOT DISTINCT FROM c.application_version
+    AND p.basis_points=c.basis_points AND p.cash_merchandise_cents=c.cash_merchandise_cents
+ ) registered
+ CROSS JOIN LATERAL (
+  SELECT count(*) AS count FROM sharing_paid_quote_attribution(o.id)
+  WHERE s.order_id IS NULL AND c.order_id IS NULL AND q.sharing_source IS NOT NULL
+ ) quote_proof
+ CROSS JOIN LATERAL (
+  SELECT count(*)>0 AS has_visit,COALESCE(bool_or(l.product_code<>'' AND EXISTS(
+   SELECT 1 FROM commerce_order_line k WHERE k.order_id=o.id AND k.product_code=l.product_code)),false) AS same_product
+  FROM sharing_visit v JOIN sharing_link l USING(share_id)
+  WHERE v.visitor_id=o.member_id AND l.officer_id<>o.member_id
+    AND v.visited_at<=q.created_at AND v.bound_at<=o.created_at
+ ) visits
+ WHERE o.transaction_source_kind='verified_commerce' AND (o.status='paid' OR payment.count>0)
+), checks AS (
+ SELECT *,CASE
+  WHEN order_status<>'paid' OR payment_count<>1 OR discount_cents IS NULL OR composition_review THEN 'payment_review'
+  WHEN program='sharing_officer' AND (
+   accrued_cents<>frozen_cents OR accrual_count<>CASE WHEN frozen_cents>0 THEN 1 ELSE 0 END
+   OR frozen_cents>0 AND NOT correct_owner) THEN 'snapshot_ledger_gap'
+  WHEN program='sharing_officer' THEN 'snapshot_matches'
+  WHEN program IS NOT NULL THEN 'separate_commission_program'
+  WHEN accrual_count>0 THEN 'accrual_without_snapshot'
+  WHEN approved_at IS NOT NULL THEN 'approved_missing_snapshot'
+  WHEN estimate_cents IS NOT NULL THEN 'registered_awaiting_approval'
+  WHEN staged THEN 'registered_proof_review'
+  WHEN quote_count=1 THEN 'original_quote_repair_available'
+  WHEN quote_count>1 THEN 'original_quote_proof_conflict'
+  WHEN tracked_checkout THEN 'tracked_checkout_missing_snapshot'
+  WHEN sharing_source IS NOT NULL THEN 'original_quote_needs_review'
+  WHEN prior_relation THEN 'prior_relationship_needs_review'
+  WHEN same_product THEN 'same_product_visit_only'
+  WHEN has_visit THEN 'general_visit_only'
+  ELSE 'no_sharing_evidence'
+ END AS state FROM evidence
+)
+SELECT state,count(*) AS orders,count(DISTINCT member_id) AS buyers,
+ sum(estimate_cents) AS estimate_cents,
+ array_agg(right(order_number,5) ORDER BY paid_at,id) FILTER(WHERE state NOT IN ('snapshot_matches','no_sharing_evidence')) AS order_suffixes
+FROM checks GROUP BY state ORDER BY state;
+
+ROLLBACK;
