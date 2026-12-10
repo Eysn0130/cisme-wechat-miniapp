@@ -26,7 +26,23 @@
           </button>
         </view>
       </scroll-view>
-      <view class="product-info"><view class="product-price"><text class="product-qualifier">{{selected ? selectedSku.priceQualifier : item.qualifier}}</text><text class="product-yen">¥</text><text class="product-amount">{{selected ? selectedSku.displayPrice : item.displayPrice}}</text></view><text class="product-name">{{item.name}}</text><text class="product-subline">{{item.subtitle}}</text><text wx:if="{{item.materials.value}}" class="product-value">{{item.materials.value}}</text><text wx:if="{{item.materials && item.shoppingPointsMultiplier > 1}}" class="product-policy">{{item.shoppingPointsMultiplier}} 倍购物积分</text></view>
+      <view class="product-info">
+        <view class="product-price-row">
+          <view class="product-price">
+            <text class="product-qualifier">{{selected ? selectedSku.priceQualifier : item.qualifier}}</text>
+            <text class="product-yen">¥</text>
+            <text class="product-amount">{{selected ? selectedSku.displayPrice : item.displayPrice}}</text>
+          </view>
+          <view wx:if="{{item.materials && item.shoppingPointsMultiplier > 1}}" class="product-points-badge"
+            aria-role="img" aria-label="{{item.shoppingPointsMultiplier}} 倍购物积分">
+            <image class="product-points-badge__pearl" src="/assets/cisme/onboarding-pearl-seal-v1.png" mode="aspectFit" aria-hidden="{{true}}"/>
+            <text class="product-points-badge__multiplier" aria-hidden="{{true}}">{{item.shoppingPointsMultiplier}}×</text>
+          </view>
+        </view>
+        <text class="product-name">{{item.name}}</text>
+        <text class="product-subline">{{item.subtitle}}</text>
+        <text wx:if="{{item.materials.value}}" class="product-value">{{item.materials.value}}</text>
+      </view>
       <view wx:if="{{error}}" class="product-sync" aria-live="polite"><text>{{error}}</text><button class="text-button" bindtap="load">重试</button></view>
       <button class="product-selector {{loading||navigating ? 'control--disabled' : ''}}" bindtap="openSku" disabled="{{loading||navigating}}"><view><text>{{selected?'已选':'选择规格与数量'}}</text><text wx:if="{{selected}}" class="product-selector__value">{{selectedSku.label}} · {{quantity}} 件</text><text wx:elif="{{!item.catalogBound}}" class="product-selector__value">{{item.materials.variant}}</text></view><image src="/assets/icons/caret-right-muted.svg" mode="aspectFit"/></button>
       <view id="details" class="product-details">

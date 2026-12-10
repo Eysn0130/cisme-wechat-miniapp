@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "ccfc3150b23ea49d3b97a0a8f4b1671f317a692961a0112224ce3ed2eda2cab3",
+  "packageSourceSha256": "d9696b9a3bc27157ddca4dedba807a141e2a6d56afb061c4975cc397d3aaabf1",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-10 两款商品和我的页候选。微信开发者工具 375 宽复核商品自动轮播、手动恢复、评价头像徽章及赞踩、我的页管理员头像角标。评价和我的页实图使用隔离样例。三套积分徽章仅用于选稿。实际微信转发、全路由状态、大字号和真机矩阵待验。",
+  "note": "2026-12-10 用户选定商品积分徽章 B 版。当前包在微信开发者工具 iPhone 375 宽与 Pixel 412 宽复核 ¥198 和 ¥298 的价格右侧珠光角标，以及原独立积分行移除。实际微信转发、全路由状态、大字号和真机矩阵待验。",
   "previousSourceRecord": {
-    "packageSourceSha256": "54f36d8513cb34a7a8250ab60f9a469e987dae3e250ce0ffeaa5ddfb8dfb5f47",
-    "scope": "2026-12-10 两款商品的满宽图集、核定详情图片、定位和图片预览。原截图保留当时验收范围。"
+    "packageSourceSha256": "ccfc3150b23ea49d3b97a0a8f4b1671f317a692961a0112224ce3ed2eda2cab3",
+    "scope": "2026-12-10 两款商品的轮播、购后评价及我的页头像角标候选。原截图保留当时验收范围。"
   },
   "pendingSourceRebind": false
 }
