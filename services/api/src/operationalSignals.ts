@@ -15,6 +15,10 @@ export async function operationalSignals(pool:pg.Pool){
   (SELECT count(*)::int FROM commission_settlement_request WHERE state IN ('unknown','processing')) transfer_unresolved,
   (SELECT count(*)::int FROM commerce_trade_bill_row WHERE status='exception') trade_bill_exception,
   (SELECT count(*)::int FROM commission_payment_composition_observation) payment_composition_conflicts,
+  (SELECT count(*)::int FROM member_points_source_event WHERE state='pending' AND last_error IS NOT NULL) points_source_exception,
+  (SELECT count(*)::int FROM member_points_source_event WHERE state='pending'
+    AND next_attempt_at<clock_timestamp()-interval '5 minutes') points_source_overdue,
+  (SELECT count(*)::int FROM member_points_wallet_check WHERE status='mismatch') points_wallet_conflicts,
   (SELECT count(*)::int FROM commerce_wechat_receipt_observation WHERE watch_state='manual_review') receipt_watch_manual_review,
   (SELECT count(*)::int FROM commerce_wechat_receipt_observation WHERE watch_state='active'
     AND watch_next_attempt_at<clock_timestamp()-interval '1 hour') receipt_watch_overdue,

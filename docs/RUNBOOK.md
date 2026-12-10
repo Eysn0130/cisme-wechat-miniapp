@@ -101,6 +101,29 @@ Outbox and media-cleanup delivery use per-item transaction savepoints, capped ex
 
 Eligibility campaign bootstrap remains a migration/seed concern, but live availability, window and capacity are operated through `GET /v1/admin/campaigns` and `PUT /v1/admin/campaigns/{campaignId}`. Updates require a `review_lead`, an Idempotency-Key, expected version, reason code and evidence; capacity cannot fall below active allocations. Reward amount, qualifying milestone and campaign code are immutable through this endpoint. Production IdP ownership and alert routing remain external release requirements.
 
+## 商城购物积分与分享官归属对账
+
+现行口径以产品需求 [PTS-CLUB-05、12、15 和 SO-ATTR-FORWARD-01](product/CISME-产品需求文档-PRD-V2.1-R4.md) 及订单锁定的规则版本为准。预售目录显示的倍数对应符合条件的商品。旧单以确认收货为触发，新单以核验支付为触发。首购、生日和邀请有各自的资格条件。分享官现金佣金沿用独立账本。
+
+使用获授权的只读数据库连接运行以下复核。两份 SQL 只输出汇总和必要的订单尾号。积分 CLI 默认使用只读事务。生产原单、会员标识和支付凭据保存在受控系统。
+
+```sh
+psql -X -f scripts/audit-member-points-ledger.sql
+npx tsx scripts/reconcile-order-shopping-points.ts --report
+psql -X -f scripts/audit-sharing-order-attribution.sql
+```
+
+| 复核项 | 核对与处置 |
+| --- | --- |
+| 会员积分余额 | 逐会员对比余额投影、增减流水、批次余额及订单抵扣分摊，同时检查待处理来源。存在差异时先追溯原始事件和关联分录。 |
+| 已有原事实、缺发放任务 | 后台周期复核按原支付或确认收货记录补建原事件。由正常队列按订单规则发放，按订单和奖励类型去重。 |
+| 发放任务已处理、缺购物积分分录 | 周期复核与单单恢复复用同一个校验。在订单锁及钱包锁下复核原规则、退款、有效会员和已有分录；符合条件时补购物积分并留审计。`--apply <order-uuid>` 是授权运维的单单补发入口。 |
+| 等收货、渠道待核、流水对不上 | 保留原状态。先补齐真实业务凭证；存在金额或已有流水差异时由相应权限人核对，保留原分录和处置审计。 |
+| 分享官客户及推广订单 | 核对当前客户归属与关系事件、该订单下单时的原关系／本人选择／同款商品访问及已核验支付。推广人员变化后，历史订单仍用当时快照。存在明确快照却缺佣金流水时查原支付和异常状态；历史补记由独立财务按原单审批。 |
+| 只有分享访问或没有来源 | 保留访问线索。按原报价、本人确认记录、当时有效关系及商品订单证据逐笔复核。 |
+
+后台按最多 30 笔一批核对漏掉的购物积分事件或分录，空闲时每五分钟扫描一次。经授权的 `GET /v1/admin/runtime-metrics` 可查看积分事件失败、延迟和钱包差异。分享官后台同时保留近七日结算归属告警，全时段归属用上面的只读 SQL 复核。
+
 ## Shutdown
 
 `docker compose -f infra/compose.yaml stop` preserves volumes. `down -v` destroys local database/object data and is allowed only for an explicitly disposable environment.

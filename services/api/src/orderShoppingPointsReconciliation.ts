@@ -3,7 +3,7 @@ import type pg from 'pg';
 import {transaction} from './db.js';
 import {grantMemberPoints,pointPolicyByVersion} from './pointsLedger.js';
 
-export const shoppingPointsAuditSql=`
+function shoppingPointsChecks(scope:string){return `
 WITH evidence AS (
  SELECT o.id,o.order_number,o.member_id,o.paid_at,o.points_policy_version,o.shopping_points_multiplier,
   m.status AS member_status,policy.version AS approved_policy,policy.rules->>'taskVersion' AS task_version,
@@ -11,7 +11,7 @@ WITH evidence AS (
   EXISTS(SELECT 1 FROM commerce_shipment_event e
     WHERE e.shipment_id=shipment.id AND e.event_type='receipt_confirmed'
       AND date_trunc('milliseconds',e.occurred_at)=date_trunc('milliseconds',shipment.receipt_confirmed_at)) AS receipt_proof,
-  payments.count AS payment_count,payments.cash-o.shipping_cents AS cash_cents,refunds.cash AS refunded_cents,
+  payments.count AS payment_count,payments.verified_paid_at,payments.cash-o.shipping_cents AS cash_cents,refunds.cash AS refunded_cents,
   refunds.known,g.amount-g.reversed_total AS granted_points,g.rule_version AS granted_policy,
   (EXISTS(SELECT 1 FROM commission_refund_intent i WHERE i.order_id=o.id AND i.state IN ('prepared','abnormal'))
     OR EXISTS(SELECT 1 FROM commerce_refund_request r LEFT JOIN commission_refund_intent i ON i.request_id=r.id
@@ -31,7 +31,7 @@ WITH evidence AS (
  LEFT JOIN points_grant g ON g.member_id=o.member_id AND g.source_type='order'
    AND g.source_id=o.id::text AND g.component='shopping'
  CROSS JOIN LATERAL (
-  SELECT count(*) AS count,min(a.payer_total_cents) AS cash
+  SELECT count(*) AS count,min(p.verified_paid_at) AS verified_paid_at,min(a.payer_total_cents) AS cash
   FROM commission_payment_inbox p LEFT JOIN commerce_verified_payment_amount a ON a.payment_inbox_id=p.id
   WHERE p.order_id=o.id AND p.state='applied'
  ) payments
@@ -42,7 +42,7 @@ WITH evidence AS (
    ON f.refund_intent_id=i.id AND f.state='applied' AND f.refund_status='SUCCESS'
   WHERE i.order_id=o.id AND i.state='succeeded'
  ) refunds
- WHERE o.status='paid' AND o.transaction_source_kind='verified_commerce' AND ($1::uuid IS NULL OR o.id=$1)
+ WHERE o.status='paid' AND o.transaction_source_kind='verified_commerce' AND ${scope}
 ), computed AS (
  SELECT *,CASE WHEN payment_count=1 AND known AND refunded_cents BETWEEN 0 AND cash_cents
    THEN floor((cash_cents-refunded_cents)/100::numeric)*shopping_points_multiplier END::int AS expected_points
@@ -62,7 +62,9 @@ SELECT *,CASE
  WHEN member_status<>'active' THEN 'member_review'
  ELSE 'missing_points'
  END AS state
-FROM computed`;
+FROM computed`;}
+
+export const shoppingPointsAuditSql=shoppingPointsChecks('($1::uuid IS NULL OR o.id=$1)');
 
 type ShoppingPointsCheck={id:string;member_id:string;approved_policy:string;expected_points:number;state:string};
 
@@ -86,4 +88,40 @@ export async function reconcileMissingShoppingPoints(pool:pg.Pool,orderId:string
    [row.id,{grantId,points:row.expected_points,policyVersion:policy.version},randomUUID()]);
   return {state:'issued',issued:row.expected_points};
  });
+}
+
+
+type MissedShoppingPoints={
+ id:string;member_id:string;source_kind:'payment'|'receipt';source_at:Date;has_source:boolean;
+};
+
+/** Restore a missing canonical event, or recover only the shopping grant when its event already completed. */
+export async function recoverMissedOrderShoppingPoints(pool:pg.Pool,limit=30){
+ const missingGrants=shoppingPointsChecks(`g.id IS NULL AND m.status='active' AND policy.version IS NOT NULL
+  AND (policy.rules->>'taskVersion'='2' OR shipment.receipt_confirmed_at IS NOT NULL)
+  AND NOT EXISTS(SELECT 1 FROM member_points_source_event e WHERE e.source_id=o.id::text
+    AND e.kind IN ('payment','receipt') AND e.state='pending')`);
+ const candidates=(await pool.query<MissedShoppingPoints>(`WITH audit AS (${missingGrants}), eligible AS (
+  SELECT id,member_id,CASE WHEN task_version='2' THEN 'payment' ELSE 'receipt' END AS source_kind,
+   CASE WHEN task_version='2' THEN verified_paid_at ELSE receipt_confirmed_at END AS source_at
+  FROM audit WHERE state='missing_points'
+ )
+ SELECT q.*,e.id IS NOT NULL AS has_source
+ FROM eligible q LEFT JOIN member_points_source_event e ON e.kind=q.source_kind AND e.source_id=q.id::text
+ WHERE q.source_at IS NOT NULL AND (e.id IS NULL OR e.member_id=q.member_id AND e.state<>'pending')
+ ORDER BY q.source_at,q.id LIMIT $1`,[limit])).rows;
+
+ let queued=0,issued=0;
+ for(const row of candidates){
+  if(row.has_source){
+   // Check the facts again under the order lock. Contending workers or a normal
+   // event can already have issued the shopping grant.
+   if((await reconcileMissingShoppingPoints(pool,row.id)).state==='issued')issued++;
+  }else{
+   const result=await pool.query(`INSERT INTO member_points_source_event(kind,source_id,member_id,occurred_at)
+    VALUES($1,$2,$3,$4) ON CONFLICT(kind,source_id) DO NOTHING`,[row.source_kind,row.id,row.member_id,row.source_at]);
+   queued+=result.rowCount??0;
+  }
+ }
+ return {checked:candidates.length,queued,issued};
 }

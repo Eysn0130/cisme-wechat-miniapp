@@ -211,7 +211,8 @@ async function contentReward(client:DbClient,event:any,policy:PointsPolicy){
   await client.query(`INSERT INTO member_points_reward_fingerprint(member_id,kind,fingerprint,source_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,[memberId,kind,fingerprint,sourceId]);
   await grantMemberPoints(client,{owner:memberId,sourceType:kind,sourceId,component:'base',amount:policy.rules[kind as 'post'|'featured'|'comment'],policy,now:at,bucket});
 }
-async function orderRewards(client:DbClient,orderId:string,now:Date,refundKey?:string){
+async function orderRewards(client:DbClient,orderId:string,now:Date,source?:{kind:'payment'}|{kind:'refund';key:string}){
+  const refundKey=source?.kind==='refund'?source.key:undefined;
   const row=(await client.query(`SELECT o.*,s.receipt_confirmed_at,p.verified_paid_at,a.payer_total_cents AS paid_cents,
     COALESCE((SELECT sum(f.payer_refund_cents-i.shipping_cash_refund_cents) FROM commission_refund_intent i JOIN commission_refund_inbox f ON f.refund_intent_id=i.id
       WHERE i.order_id=o.id AND f.state='applied' AND f.refund_status='SUCCESS'),0)::text AS refunded_cash,
@@ -236,7 +237,7 @@ async function orderRewards(client:DbClient,orderId:string,now:Date,refundKey?:s
     }
     return;
   }
-  if((!pointRulesV2(policy.rules)&&!row.receipt_confirmed_at)||cash<1)return;
+  if((!pointRulesV2(policy.rules)&&(source?.kind==='payment'||!row.receipt_confirmed_at))||cash<1)return;
   const memberId=row.member_id,rules=policy.rules;
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`points-first-purchase:${memberId}`]);
   let claim=(await client.query('SELECT order_id,referrer_member_id FROM member_points_first_purchase WHERE member_id=$1',[memberId])).rows[0];
@@ -288,7 +289,7 @@ async function orderRewards(client:DbClient,orderId:string,now:Date,refundKey?:s
 }
 async function applySource(client:DbClient,event:any){
   const {member_id:id,source_id:source,kind,occurred_at:now}=event;
-  if(kind==='refund'){await orderRewards(client,event.payload.orderId,now,source);return;}
+  if(kind==='refund'){await orderRewards(client,event.payload.orderId,now,{kind:'refund',key:source});return;}
   if(kind.endsWith('_removed')){
     const type=kind==='post_removed'?'post':'comment';
     const grants=(await client.query<{id:string;amount:number}>(`SELECT id,amount FROM points_grant WHERE member_id=$1 AND source_id=$2 AND source_type=ANY($3::text[])`,[id,source,type==='post'?['post','featured']:['comment']])).rows;
@@ -296,7 +297,8 @@ async function applySource(client:DbClient,event:any){
   }
   const member=(await client.query("SELECT status FROM member WHERE id=$1",[id])).rows[0];if(member?.status!=='active')return;
   if(kind==='order_share_recovery'){await orderRewards(client,event.payload.orderId,now);return;}
-  if(kind==='receipt'||kind==='payment'){await orderRewards(client,source,now);return;}
+  if(kind==='payment'){await orderRewards(client,source,now,{kind});return;}
+  if(kind==='receipt'){await orderRewards(client,source,now);return;}
   if(kind==='care_usage'){
     const b=event.payload;
     if(!validUsageDay(b?.careDay)||b.careDay!==pointDay(now)||typeof b.noteQualifies!=='boolean'||typeof b.policyVersion!=='string')throw new Error('CARE_USAGE_SOURCE_INVALID');
