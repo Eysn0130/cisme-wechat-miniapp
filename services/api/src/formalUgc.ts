@@ -61,7 +61,7 @@ export class FormalUgcService{
       AND EXISTS(SELECT 1 FROM ugc_go_live_approval a WHERE a.revoked_at IS NULL AND a.signed_at<=now() AND a.expires_at>now())`);
     return Boolean(result.rowCount);
   }
-  private async requirePublicGate(client:DbClient){
+  async requirePublicGate(client:DbClient){
     if(!this.config.ugcGoLiveGate)throw new DomainError("UGC_GO_LIVE_GATE_CLOSED","社区公开发布尚未开放，可先保存草稿",503);
     // Acquire content/authority locks first, then the switch and one approval.
     // Gate changes can complete while a writer is waiting for its post; once

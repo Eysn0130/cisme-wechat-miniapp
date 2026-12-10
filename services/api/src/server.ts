@@ -57,6 +57,7 @@ import { DailyCareService } from "./dailyCare.js";
 import { AuthorityService } from "./authority.js";
 import { SupportService } from "./supportService.js";
 import { CommerceCatalogService } from "./commerceCatalog.js";
+import { ProductReviewService } from "./productReviews.js";
 import { CommerceOrderService } from "./commerceOrders.js";
 import { ActivityRewardService } from './activityRewards.js';
 import { parcelTracking } from './parcelTracking.js';
@@ -198,6 +199,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   // Trade notices are durable provider observations, never money commands.
   const tradeEvents=new WechatTradeEvents(pool,config.wechat.appId??'',config.commerce.fulfillment?.merchantId??'');
   const ugcSafety = new UgcSafetyService(pool, config, storage,fetch,body=>tradeEvents.receive(body));
+  const productReviews = new ProductReviewService(pool, config, formalUgc, ugcSafety, authority);
   const communityProfile = new CommunityProfileService(pool,config,editorial,formalUgc,ugcSafety,authority);
   const supportAi = createSupportAiBoundary(config.supportAi);
   const support = new SupportService(pool, authority, service, storage, accountClosure, supportAi, async projection => {
@@ -386,8 +388,9 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     const publicEditorialRead = request.method === "GET" && !request.headers.authorization &&
       (path === "/v1/community/featured" || path === "/v1/editorial/articles" || /^\/v1\/editorial\/(articles|authors)\/[^/]+$/.test(path) ||
         /^\/v1\/editorial\/media\/[0-9a-f-]{36}\/[0-9a-f]{64}$/i.test(path));
+    const publicProductReviews = request.method === "GET" && !request.headers.authorization && /^\/v1\/catalog\/[a-z0-9][a-z0-9-]{2,63}\/reviews$/.test(path);
     const publicCatalogRead = request.method === "GET" && (path === "/v1/catalog" || /^\/v1\/catalog\/public-images\/[a-z0-9-]+\.jpg$/.test(path) || path === "/v1/commerce/orders/status" || /^\/v1\/catalog\/[a-z0-9][a-z0-9-]{2,63}$/.test(path));
-    if (!path.startsWith("/v1/") || path.startsWith("/v1/identity/") || path === "/v1/capabilities" || request.method==="GET"&&path==="/v1/points/guide" || path === "/v1/legal" || path === "/v1/ugc/safety-callback" || path === "/v1/payments/wechat/callback" || path === "/v1/payments/wechat/refund-callback" || path === "/v1/payments/wechat/transfer-callback" || path.startsWith("/v1/uploads/") || publicFeedRead || publicUgcRead || publicEditorialRead || publicCatalogRead || publicShareRead || publicShareVisit || publicRewardInvitation || (request.method==="POST"&&/^\/v1\/officer-shares\/[0-9a-f]{32}\/visits$/.test(path)) || publicCommunityRead) return;
+    if (!path.startsWith("/v1/") || path.startsWith("/v1/identity/") || path === "/v1/capabilities" || request.method==="GET"&&path==="/v1/points/guide" || path === "/v1/legal" || path === "/v1/ugc/safety-callback" || path === "/v1/payments/wechat/callback" || path === "/v1/payments/wechat/refund-callback" || path === "/v1/payments/wechat/transfer-callback" || path.startsWith("/v1/uploads/") || publicFeedRead || publicUgcRead || publicEditorialRead || publicCatalogRead || publicProductReviews || publicShareRead || publicShareVisit || publicRewardInvitation || (request.method==="POST"&&/^\/v1\/officer-shares\/[0-9a-f]{32}\/visits$/.test(path)) || publicCommunityRead) return;
     const token = bearer(request.headers.authorization);
     const principal = verifySessionToken(token, config.sessionSecret, { wechatAppId: config.wechat.appId, allowDevAdapters: config.allowDevAdapters });
     if(principal.scope==="privacy_rights"){
@@ -853,6 +856,18 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   app.get<{ Querystring: { targetType?: string } }>("/v1/me/shares", async (request) => service.getShareLinks(request.memberId, service.now(devClock(request)), request.query.targetType));
   app.get<{Querystring:{limit?:string;cursor?:string}}>("/v1/catalog", async request => catalog.publicList(request.query));
   app.get<{Params:{productCode:string}}>("/v1/catalog/:productCode", async request => catalog.publicDetail(request.params.productCode));
+  app.get<{Params:{productCode:string};Querystring:{limit?:string;cursor?:string}}>("/v1/catalog/:productCode/reviews",
+    r=>productReviews.read(r.params.productCode,r.memberId,r.query));
+  app.post<{Params:{productCode:string};Body:{body?:unknown}}>("/v1/catalog/:productCode/reviews",{bodyLimit:4000},
+    r=>productReviews.create(r.params.productCode,r.memberId,idempotencyKey(r),r.body?.body));
+  app.put<{Params:{productCode:string;reviewId:string};Body:{vote?:unknown}}>("/v1/catalog/:productCode/reviews/:reviewId/vote",{bodyLimit:1000},
+    r=>productReviews.vote(r.params.productCode,r.params.reviewId,r.memberId,r.body?.vote));
+  app.post<{Params:{productCode:string;reviewId:string}}>("/v1/catalog/:productCode/reviews/:reviewId/report",{bodyLimit:1000},
+    r=>productReviews.report(r.params.productCode,r.params.reviewId,r.memberId));
+  app.delete<{Params:{productCode:string;reviewId:string}}>("/v1/catalog/:productCode/reviews/:reviewId",
+    r=>productReviews.remove(r.params.productCode,r.params.reviewId,r.memberId));
+  app.get<{Querystring:{limit?:string;cursor?:string}}>("/v1/management/product-review-reports",r=>productReviews.queue(r.memberId,r.query));
+  app.post<{Params:{reviewId:string}}>("/v1/management/product-review-reports/:reviewId/hide",r=>productReviews.hide(r.params.reviewId,r.memberId));
   app.get("/v1/commerce/orders/status", async () => {
     const status=orders.status(),restriction=await tradeEvents.restriction(Boolean(formalRecoveryProfile));
     return restriction.restricted?{...status,orderFlowEnabled:false,formalMoneyOperationsAvailable:false,paymentAvailable:false,paymentOnboarding:'IN_PROGRESS',paymentRestriction:restriction.reason}:status;

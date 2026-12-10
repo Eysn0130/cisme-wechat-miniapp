@@ -7,10 +7,11 @@
     <view wx:if="{{loading && !item}}" class="page-read-loading" aria-role="status" aria-label="正在加载商品资料…"><view class="page-read-loading__indicator"/></view>
     <block wx:if="{{item}}">
       <view id="goods" class="product-gallery {{item.materials ? 'product-gallery--square' : ''}}">
-        <swiper class="product-cover" current="{{galleryIndex}}" circular="{{gallery.length>1}}" autoplay="{{false}}" duration="220" bindchange="galleryChange">
+        <swiper class="product-cover" current="{{galleryIndex}}" circular="{{gallery.length>1}}" autoplay="{{false}}" duration="{{galleryDuration}}" bindchange="galleryChange" bindanimationfinish="galleryFinish"
+          bindtouchstart="galleryTouchStart" bindtouchend="galleryTouchEnd" bindtouchcancel="galleryTouchEnd">
           <swiper-item wx:for="{{gallery}}" wx:for-item="photo" wx:key="src">
             <button class="product-gallery__open" bindtap="previewGallery" aria-label="放大查看：{{photo.label}}">
-              <image src="{{photo.src}}" mode="{{item.materials ? 'aspectFill' : 'aspectFit'}}" bindload="imageLoaded"/>
+              <image src="{{photo.src}}" mode="{{item.materials ? 'aspectFill' : 'aspectFit'}}" data-index="{{index}}" data-src="{{photo.src}}" bindload="galleryImageLoad" binderror="galleryImageError"/>
             </button>
           </swiper-item>
         </swiper>
@@ -25,7 +26,7 @@
           </button>
         </view>
       </scroll-view>
-      <view class="product-info"><view class="product-price"><text class="product-qualifier">{{selected ? selectedSku.priceQualifier : item.qualifier}}</text><text class="product-yen">¥</text><text class="product-amount">{{selected ? selectedSku.displayPrice : item.displayPrice}}</text></view><text class="product-name">{{item.name}}</text><text class="product-subline">{{item.subtitle}}</text><text wx:if="{{item.materials.value}}" class="product-value">{{item.materials.value}}</text><text wx:if="{{item.materials}}" class="product-policy">{{item.shoppingPointsMultiplier>1 ? item.shoppingPointsMultiplier + ' 倍购物积分 · ' : ''}}售后服务</text><text wx:if="{{item.materials}}" class="product-policy-note">活动与赠品以确认订单时的适用规则为准</text></view>
+      <view class="product-info"><view class="product-price"><text class="product-qualifier">{{selected ? selectedSku.priceQualifier : item.qualifier}}</text><text class="product-yen">¥</text><text class="product-amount">{{selected ? selectedSku.displayPrice : item.displayPrice}}</text></view><text class="product-name">{{item.name}}</text><text class="product-subline">{{item.subtitle}}</text><text wx:if="{{item.materials.value}}" class="product-value">{{item.materials.value}}</text><text wx:if="{{item.materials && item.shoppingPointsMultiplier > 1}}" class="product-policy">{{item.shoppingPointsMultiplier}} 倍购物积分</text></view>
       <view wx:if="{{error}}" class="product-sync" aria-live="polite"><text>{{error}}</text><button class="text-button" bindtap="load">重试</button></view>
       <button class="product-selector {{loading||navigating ? 'control--disabled' : ''}}" bindtap="openSku" disabled="{{loading||navigating}}"><view><text>{{selected?'已选':'选择规格与数量'}}</text><text wx:if="{{selected}}" class="product-selector__value">{{selectedSku.label}} · {{quantity}} 件</text><text wx:elif="{{!item.catalogBound}}" class="product-selector__value">{{item.materials.variant}}</text></view><image src="/assets/icons/caret-right-muted.svg" mode="aspectFit"/></button>
       <view id="details" class="product-details">
@@ -38,7 +39,7 @@
         </block>
         <text wx:if="{{!details.length}}" class="product-description">{{item.description || '成分与用法请参阅产品说明'}}</text>
       </view>
-      <view id="reviews" class="product-reviews"><text class="product-section-title">商品评价</text><view class="product-review-empty"><image src="/assets/icons/chat-circle-plum.svg" mode="aspectFit"/><text>暂无评价</text></view></view>
+      <view id="reviews" class="product-reviews"><text class="product-section-title">商品评价</text><product-reviews id="product-reviews" code="{{item.code}}" active="{{anchor === 'reviews'}}"/></view>
     </block>
     <view wx:if="{{!item && error}}" class="product-error" aria-live="assertive"><text class="product-error__title">{{errorTitle}}</text><text>{{error}}</text><button wx:if="{{errorKind==='load'}}" class="primary {{loading?'primary--disabled':''}}" disabled="{{loading}}" bindtap="load">重新加载商品资料</button><button class="secondary" bindtap="back">返回商城</button></view>
   </view>

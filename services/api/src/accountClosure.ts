@@ -527,6 +527,16 @@ export async function applyAccountClosure(client:DbClient,marker:ClosureMarker) 
   changed+=(await client.query('DELETE FROM editorial_comment_like WHERE member_id=$1 OR comment_id IN (SELECT id FROM editorial_comment WHERE author_member_id=$1)',[marker.memberId])).rowCount??0;
   if(!held)changed+=(await client.query('UPDATE editorial_comment_report SET description=NULL WHERE reporter_member_id=$1 AND description IS NOT NULL',[marker.memberId])).rowCount??0;
 
+  changed+=(await client.query(`WITH targets AS (
+    SELECT r.id,($2::boolean OR EXISTS(SELECT 1 FROM legal_hold_binding b JOIN legal_hold h ON h.id=b.hold_id
+      WHERE h.status='active' AND h.expires_at>now() AND b.object_type='product_review' AND b.object_id=r.id::text)) AS held
+    FROM product_review r WHERE r.author_member_id=$1
+  ) UPDATE product_review r SET state=CASE WHEN t.held THEN 'hidden' ELSE 'deleted' END,
+    body=CASE WHEN t.held THEN r.body ELSE NULL END FROM targets t WHERE r.id=t.id AND (r.state<>'deleted' OR r.body IS NOT NULL)`,
+    [marker.memberId,held])).rowCount??0;
+  changed+=(await client.query('DELETE FROM product_review_vote WHERE member_id=$1 OR review_id IN (SELECT id FROM product_review WHERE author_member_id=$1)',[marker.memberId])).rowCount??0;
+  if(!held)changed+=(await client.query('DELETE FROM product_review_report WHERE member_id=$1',[marker.memberId])).rowCount??0;
+
   const priorOfficer=(await client.query('SELECT state,v2_application_version FROM sharing_officer WHERE member_id=$1 FOR UPDATE',[marker.memberId])).rows[0];
   const endedOfficer=(await client.query("UPDATE sharing_officer SET state='terminated',version=version+1,review_reason='本人注销账号',updated_at=clock_timestamp() WHERE member_id=$1 AND state<>'terminated' RETURNING version",[marker.memberId])).rows[0];
   if(endedOfficer){changed++;await client.query(`INSERT INTO sharing_officer_event(member_id,version,from_state,to_state,actor_id,reason) VALUES($1,$2,$3,'terminated',$1,'本人注销账号')`,[marker.memberId,endedOfficer.version,priorOfficer.state]);}

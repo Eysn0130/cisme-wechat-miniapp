@@ -90,6 +90,12 @@ export class CampaignRotation {
     if (this.moving) this.watchAnimation();
     this.clearDwell(); this.arm();
   }
+  select(index: number) {
+    if (!this.alive || !this.visible || !this.valid(index)) return;
+    this.manual = true;
+    if (index !== this.index) this.moveTo(index);
+    else { this.clearDwell(); this.arm(); }
+  }
   changed(index: number) {
     if (!this.alive || !this.visible || !this.valid(index)) return;
     this.clearDwell();

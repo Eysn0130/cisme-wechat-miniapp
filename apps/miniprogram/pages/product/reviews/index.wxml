@@ -1,0 +1,32 @@
+<view class="reviews" capture-bind:tap="dismissNativeKeyboardOnTap">
+  <view wx:if="{{loading && !rows.length}}" aria-role="status" class="review-state">正在加载评价…</view>
+  <view wx:elif="{{error}}" class="review-state" aria-role="status">{{error}}<button class="text-button" bindtap="refresh">重试</button></view>
+  <view wx:elif="{{!rows.length}}" class="review-state">{{enabled ? '暂无评价' : '暂无可查看的评价'}}</view>
+  <view wx:for="{{rows}}" wx:key="id" class="review">
+    <member-avatar src="{{item.avatar}}" kind="{{item.badge}}" size="32" badge-size="23" label="{{item.name}}的头像"/>
+    <view class="review-copy">
+      <view class="review-name">{{item.name}}</view>
+      <text class="review-body" selectable="{{true}}">{{item.body}}</text>
+      <view class="review-meta">
+        <text>{{item.date}}</text>
+        <button class="review-control" bindtap="action" data-id="{{item.id}}" data-action="{{item.isMine ? 'delete' : 'report'}}">{{item.isMine ? '删除' : '举报'}}</button>
+        <view class="review-votes">
+          <block wx:for="{{['up','down']}}" wx:for-item="direction" wx:key="*this">
+            <button class="review-control {{item.vote === direction ? 'review-control--active' : ''}} {{busy || item.isMine ? 'control--disabled' : ''}}" bindtap="action"
+              disabled="{{busy || item.isMine}}" data-id="{{item.id}}" data-action="{{direction}}" aria-pressed="{{item.vote === direction}}"
+              aria-label="{{direction === 'up' ? '有帮助' : '没帮助'}}，{{item[direction]}} 票">
+              <image src="{{'/pages/product/reviews/' + direction + (item.vote === direction ? '-active' : '') + '.svg'}}" mode="aspectFit" aria-hidden="{{true}}"/>
+              <text aria-hidden="{{true}}">{{item[direction]}}</text>
+            </button>
+          </block>
+        </view>
+      </view>
+    </view>
+  </view>
+  <button wx:if="{{next}}" class="text-button {{loading ? 'control--disabled' : ''}}" bindtap="loadMore" disabled="{{loading}}">更多评价</button>
+  <view wx:if="{{canReview}}" class="review-composer">
+    <textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" auto-height="{{true}}" maxlength="300" value="{{draft}}" bindinput="input" disabled="{{busy}}"
+      placeholder="写下使用感受" aria-label="评价内容，公开显示昵称与头像"/>
+    <view class="review-footer"><text>评价将公开显示昵称与头像</text><button class="text-button {{busy || !draft ? 'control--disabled' : ''}}" bindtap="publish" disabled="{{busy || !draft}}">发表评价</button></view>
+  </view>
+</view>

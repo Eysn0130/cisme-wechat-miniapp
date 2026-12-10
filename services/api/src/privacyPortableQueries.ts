@@ -80,6 +80,12 @@ export const portableQuerySpecs = [
         l.unit_price_cents,l.line_discount_cents,l.line_total_cents,l.credit_tender_cents
         FROM commerce_order_line l JOIN commerce_order o ON o.id=l.order_id
         WHERE o.member_id=$1 ORDER BY l.order_id,l.line_number`},
+  {section:'commerce',collection:'productReviews',single:false,sql:`SELECT id,product_id,order_line_id,body,state,created_at
+        FROM product_review WHERE author_member_id=$1 ORDER BY created_at,id`},
+  {section:'commerce',collection:'productReviewVotes',single:false,sql:`SELECT review_id,vote,updated_at
+        FROM product_review_vote WHERE member_id=$1 ORDER BY updated_at,review_id`},
+  {section:'commerce',collection:'productReviewReports',single:false,sql:`SELECT review_id,created_at
+        FROM product_review_report WHERE member_id=$1 ORDER BY created_at,review_id`},
   {section:'commerce',collection:'aftersales',single:false,sql:`SELECT id,order_id,kind,state,claim_basis,reason,lines,amount_cents,
         return_carrier,return_tracking,quality_result,created_at,updated_at
         FROM commerce_aftersale_case WHERE member_id=$1 ORDER BY created_at,id`},

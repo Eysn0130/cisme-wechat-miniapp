@@ -20,7 +20,7 @@ const jobs=[
     quality:84,maxWidth:960
   })),
   ...generated.map(a=>({source:resolve(design,a.file),expected:a.sha256,file:`assets/commerce/product${a.product}-glass-v4b.jpg`,quality:88})),
-  ...clean.map(a=>({source:resolve(design,a.file),expected:a.sha256,file:a.key.endsWith('hero')?`assets/commerce/product${a.key[1]}-hero-v2.jpg`:`pages/product/assets/product${a.key[1]}-clean-v2.jpg`,quality:84}))
+  ...clean.map(a=>({source:resolve(design,a.file),expected:a.sha256,file:a.key.endsWith('hero')?`assets/commerce/product${a.key[1]}-hero-v2.jpg`:`legacy-catalog/product${a.key[1]}-clean-v2.jpg`,archive:!a.key.endsWith('hero'),quality:84}))
 ];
 const files=[];
 for(const job of jobs){
@@ -30,7 +30,7 @@ for(const job of jobs){
   if(job.maxWidth)encoder.resize({width:job.maxWidth,withoutEnlargement:true});
   const image=await encoder.jpeg({quality:job.quality,mozjpeg:true}).toBuffer();
   if(image.length>200000)throw Error(`COMMERCE_IMAGE_BUDGET:${job.file}:${image.length}`);
-  const path=resolve(root,'apps/miniprogram',job.file);await mkdir(resolve(path,'..'),{recursive:true});await writeFile(path,image);
+  const path=resolve(job.archive?design:resolve(root,'apps/miniprogram'),job.file);await mkdir(resolve(path,'..'),{recursive:true});await writeFile(path,image);
   const dimensions=await sharp(image).metadata();
   files.push({file:job.file,source:job.source,sourceSha256:job.expected,sha256:sha(image),bytes:image.length,width:dimensions.width,height:dimensions.height,quality:job.quality});
 }

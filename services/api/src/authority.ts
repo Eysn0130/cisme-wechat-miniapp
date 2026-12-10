@@ -12,9 +12,9 @@ function member(memberId: string | undefined): string {
 }
 
 /** Serialize an owning member action/read against account blocking. */
-export async function requireActiveMemberWithClient(client:DbClient,memberId:string|undefined):Promise<string> {
+export async function requireActiveMemberWithClient(client:DbClient,memberId:string|undefined,lock:"share"|"update"="share"):Promise<string> {
   const owner=member(memberId);
-  const active=await client.query("SELECT id FROM member WHERE id=$1 AND status='active' FOR SHARE",[owner]);
+  const active=await client.query(`SELECT id FROM member WHERE id=$1 AND status='active' FOR ${lock==="share"?"SHARE":"NO KEY UPDATE"}`,[owner]);
   if(!active.rowCount)throw new DomainError('MEMBER_NOT_ACTIVE','账号暂不可执行此操作',403);
   return owner;
 }

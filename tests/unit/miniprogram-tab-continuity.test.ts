@@ -75,7 +75,8 @@ async function mount(route: string, template?: string) {
   // This suite exercises tab snapshots with onboarding closed. The full native
   // onboarding component is exercised by care-onboarding-native.test.ts.
   const id = simulate.load({ template: template ?? nativePageTemplate(`apps/miniprogram/pages/${route}/index.wxml`), data: structuredClone(page.data),
-    usingComponents:{...nativePageComponents(simulate),'care-onboarding':simulate.load({template:'<view></view>'})} });
+    usingComponents:{...nativePageComponents(simulate),'care-onboarding':simulate.load({template:'<view></view>'}),
+      'product-reviews':simulate.load({template:'<view></view>'})} });
   rendered = simulate.render(id);
   rendered.attach(document.body);
   components.push(rendered);

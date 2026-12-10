@@ -48,7 +48,7 @@ const publicOperations = new Set([
 ]);
 const optionalSessionOperations = new Set(["GET /v1/community/featured", "GET /v1/community/{postId}",
   "GET /v1/community/authors/{id}",
-  "GET /v1/editorial/articles/{id}", "GET /v1/editorial/authors/{id}"]);
+  "GET /v1/editorial/articles/{id}", "GET /v1/editorial/authors/{id}", "GET /v1/catalog/{productCode}/reviews"]);
 
 it("declares a supported security policy for every registered versioned operation", () => {
   const source = readFileSync("services/api/src/server.ts", "utf8");

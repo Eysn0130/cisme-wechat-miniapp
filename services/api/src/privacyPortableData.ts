@@ -115,6 +115,12 @@ export async function collectMemberPortableData(client:DbClient,config:AppConfig
         l.unit_price_cents,l.line_discount_cents,l.line_total_cents,l.credit_tender_cents
         FROM commerce_order_line l JOIN commerce_order o ON o.id=l.order_id
         WHERE o.member_id=$1 ORDER BY l.order_id,l.line_number`,[memberId])).rows,
+      productReviews:(await client.query(`SELECT id,product_id,order_line_id,body,state,created_at
+        FROM product_review WHERE author_member_id=$1 ORDER BY created_at,id`,[memberId])).rows,
+      productReviewVotes:(await client.query(`SELECT review_id,vote,updated_at
+        FROM product_review_vote WHERE member_id=$1 ORDER BY updated_at,review_id`,[memberId])).rows,
+      productReviewReports:(await client.query(`SELECT review_id,created_at
+        FROM product_review_report WHERE member_id=$1 ORDER BY created_at,review_id`,[memberId])).rows,
       aftersales:(await client.query(`SELECT id,order_id,kind,state,claim_basis,reason,lines,amount_cents,
         return_carrier,return_tracking,quality_result,created_at,updated_at
         FROM commerce_aftersale_case WHERE member_id=$1 ORDER BY created_at,id`,[memberId])).rows,

@@ -22,7 +22,7 @@ beforeAll(async()=>{
 });
 afterAll(async()=>{await app?.close();});
 it("retains the explicit authentication denominator",()=>{
-  expect(routes).toHaveLength(346);
+  expect(routes).toHaveLength(352);
   // Editorial comments and blocks are member-private. Article text stays public.
   for(const operation of [
     {method:"GET",path:"/v1/me/rewards/claims/{claimId}/tracking"},
@@ -52,6 +52,9 @@ it("retains the explicit authentication denominator",()=>{
     {method:"PUT",path:"/v1/management/editorial/articles/{id}/comments-policy"},
     {method:"GET",path:"/v1/me/editorial/activity/{section}"},
     {method:"DELETE",path:"/v1/me/editorial/saves/{articleId}"},
+    {method:"POST",path:"/v1/catalog/{productCode}/reviews"},
+    {method:"PUT",path:"/v1/catalog/{productCode}/reviews/{reviewId}/vote"},
+    {method:"GET",path:"/v1/management/product-review-reports"},
     {method:"GET",path:"/v1/me/daily-care-records"},
     {method:"GET",path:"/v1/me/care-usage-calendar"},
     {method:"POST",path:"/v1/me/daily-care-records"},
