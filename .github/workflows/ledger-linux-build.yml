@@ -1,0 +1,29 @@
+name: CISME order ledger Linux package
+on:
+  push:
+    branches: [codex/order-ledger-linux-build]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 19fc0feec7c93036b47cc4db06b685383e03bcd3
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.18.0'
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/package-tencent-release.mjs
+      - run: sha256sum dist/tencent-release-19fc0feec7c9.tar.gz > dist/archive.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cisme-production-19fc0feec7c9
+          path: |
+            dist/tencent-release-19fc0feec7c9.tar.gz
+            dist/archive.sha256
+          if-no-files-found: error
+          retention-days: 3
