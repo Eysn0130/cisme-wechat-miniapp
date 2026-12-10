@@ -12,6 +12,7 @@ import type { AccountClosure } from "../../api/src/accountClosure.js";
 import { FormalPrivacyExecution } from '../../api/src/formalPrivacyExecution.js';
 import {reconcilePointWallets} from '../../api/src/pointsReconciliation.js';
 import {processMemberPointSources} from '../../api/src/memberPointsClub.js';
+import {recoverMissedOrderShoppingPoints} from '../../api/src/orderShoppingPointsReconciliation.js';
 import type { AppConfig } from '@cisme/config';
 
 interface EventRow {
@@ -160,15 +161,24 @@ export async function runWorkerCycle(pool: pg.Pool, storage: ObjectStorage, gate
 
 export function startBackgroundWorker(pool: pg.Pool, storage: ObjectStorage, gates: WorkerGates,
   onError: (error: unknown) => void, onCycleSuccess?: () => Promise<void>) {
-  let lastClosureReplay=0;
+  let lastClosureReplay=0,lastOrderPointsCheck=0;
   return startWorkerLoop(async () => {
     if(gates.accountClosure&&Date.now()-lastClosureReplay>=5*60_000){
       await gates.accountClosure.replayPendingErasure(pool);
       lastClosureReplay=Date.now();
     }
     const result = await runWorkerCycle(pool, storage, gates);
+    let recovered=0;
+    if(Date.now()-lastOrderPointsCheck>=5*60_000){
+      lastOrderPointsCheck=Date.now();
+      try{
+        const backstop=await recoverMissedOrderShoppingPoints(pool);
+        recovered=backstop.queued+backstop.issued;
+        if(recovered===30)lastOrderPointsCheck=0;
+      }catch(error){onError(error);}
+    }
     await onCycleSuccess?.();
-    return result.pointSources===30 || result.pointsReconciliation.checked===30 || result.published === 50 || result.cleaned === 50 || result.expiredOrders === 50 ||
+    return recovered>0 || result.pointSources===30 || result.pointsReconciliation.checked===30 || result.published === 50 || result.cleaned === 50 || result.expiredOrders === 50 ||
       result.privacyExports>0 || result.formalExports>0 || result.privacyErasures>0 ||
       result.purgedOrdinarySupport===20 || result.purgedMixedOrdinarySupport===20 || result.purgedLinkedSupport===20;
   }, onError);

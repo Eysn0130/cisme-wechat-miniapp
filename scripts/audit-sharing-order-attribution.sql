@@ -8,6 +8,22 @@ WITH evidence AS (
   s.referrer_member_id,payment.count AS payment_count,payment.discount_cents,
   c.order_id IS NOT NULL AS staged,c.approved_at,registered.estimate_cents,quote_proof.count AS quote_count,
   accrual.count AS accrual_count,accrual.cents AS accrued_cents,accrual.correct_owner,
+  (s.buyer_member_id=o.member_id AND s.referrer_member_id<>o.member_id
+   AND CASE WHEN s.sharing_v2_application_version IS NULL THEN policy.basis_points=s.basis_points
+    ELSE s.basis_points=3000 AND sharing_v2_approval_at(s.referrer_member_id,s.sharing_v2_application_version) IS NOT NULL END
+   AND (s.sharing_visit_id IS NULL OR bound_visit.visitor_id=o.member_id AND bound_link.officer_id=s.referrer_member_id
+        AND bound_visit.bound_at IS NOT NULL)
+   AND CASE WHEN s.sharing_relation_event_id IS NOT NULL THEN
+    relation.buyer_id=o.member_id AND relation.to_officer_id=s.referrer_member_id
+      AND relation.visit_id IS NOT DISTINCT FROM s.sharing_visit_id
+   WHEN s.sharing_v2_intent_id IS NOT NULL THEN
+    intent.buyer_id=o.member_id AND intent.officer_id=s.referrer_member_id
+      AND intent.visit_id IS NOT DISTINCT FROM s.sharing_visit_id
+   ELSE q.member_id=o.member_id AND bound_visit.share_id=q.sharing_source->>'shareId'
+     AND bound_visit.visit_key=q.sharing_source->>'visitKey' AND EXISTS(
+       SELECT 1 FROM commerce_order_line line WHERE line.order_id=o.id AND line.product_id=q.product_id
+        AND line.product_code=bound_link.product_code)
+   END) IS TRUE AS source_matches,
   (GREATEST(0,s.cash_merchandise_cents-payment.discount_cents)*s.basis_points+5000)/10000 AS frozen_cents,
   EXISTS(SELECT 1 FROM commission_payment_composition_observation x WHERE x.order_id=o.id) AS composition_review,
   EXISTS(SELECT 1 FROM audit_log a WHERE a.object_type='commerce_order' AND a.object_id=o.id
@@ -18,6 +34,11 @@ WITH evidence AS (
  FROM commerce_order o
  LEFT JOIN commerce_checkout_quote q ON q.id=o.source_quote_id
  LEFT JOIN commission_order_snapshot s ON s.order_id=o.id
+ LEFT JOIN sharing_policy policy ON policy.id=s.sharing_policy_id
+ LEFT JOIN sharing_relation_event relation ON relation.id=s.sharing_relation_event_id
+ LEFT JOIN sharing_v2_referral_intent intent ON intent.id=s.sharing_v2_intent_id
+ LEFT JOIN sharing_visit bound_visit ON bound_visit.id=s.sharing_visit_id
+ LEFT JOIN sharing_link bound_link ON bound_link.share_id=bound_visit.share_id
  LEFT JOIN sharing_confirmed_order c ON c.order_id=o.id
  LEFT JOIN sharing_relation_event related ON related.id=c.relation_event_id
  CROSS JOIN LATERAL (
@@ -53,6 +74,7 @@ WITH evidence AS (
 ), checks AS (
  SELECT *,CASE
   WHEN order_status<>'paid' OR payment_count<>1 OR discount_cents IS NULL OR composition_review THEN 'payment_review'
+  WHEN program='sharing_officer' AND NOT source_matches THEN 'snapshot_source_gap'
   WHEN program='sharing_officer' AND (
    accrued_cents<>frozen_cents OR accrual_count<>CASE WHEN frozen_cents>0 THEN 1 ELSE 0 END
    OR frozen_cents>0 AND NOT correct_owner) THEN 'snapshot_ledger_gap'
@@ -76,5 +98,30 @@ SELECT state,count(*) AS orders,count(DISTINCT member_id) AS buyers,
  sum(estimate_cents) AS estimate_cents,
  array_agg(right(order_number,5) ORDER BY paid_at,id) FILTER(WHERE state NOT IN ('snapshot_matches','no_sharing_evidence')) AS order_suffixes
 FROM checks GROUP BY state ORDER BY state;
+
+
+WITH customers AS (
+ SELECT r.officer_id,count(*) AS effective_direct_customers,
+  count(*) FILTER(WHERE e.id IS NULL OR e.to_officer_id IS DISTINCT FROM r.officer_id
+   OR e.visit_id IS DISTINCT FROM r.visit_id OR e.source IS DISTINCT FROM r.source
+   OR r.visit_id IS NOT NULL AND (v.visitor_id IS DISTINCT FROM r.buyer_id OR l.officer_id IS DISTINCT FROM r.officer_id)) AS relation_gaps
+ FROM sharing_customer_relation r
+ LEFT JOIN sharing_relation_event e ON e.buyer_id=r.buyer_id AND e.version=r.version
+ LEFT JOIN sharing_visit v ON v.id=r.visit_id LEFT JOIN sharing_link l ON l.share_id=v.share_id
+ WHERE r.removed_at IS NULL AND r.effective_at<=transaction_timestamp()
+  AND (r.expires_at IS NULL OR r.expires_at>transaction_timestamp())
+ GROUP BY r.officer_id
+), paid AS (
+ SELECT s.referrer_member_id,count(*) AS attributed_paid_orders
+ FROM commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
+ WHERE s.program='sharing_officer' AND o.status='paid' AND o.transaction_source_kind='verified_commerce'
+ GROUP BY s.referrer_member_id
+)
+SELECT so.state,count(*) AS officers,sum(COALESCE(c.effective_direct_customers,0)) AS effective_direct_customers,
+ sum(COALESCE(c.relation_gaps,0)) AS relation_gaps,sum(COALESCE(p.attributed_paid_orders,0)) AS attributed_paid_orders,
+ count(*) FILTER(WHERE COALESCE(p.attributed_paid_orders,0)>0) AS officers_with_paid_orders
+FROM sharing_officer so
+LEFT JOIN customers c ON c.officer_id=so.member_id LEFT JOIN paid p ON p.referrer_member_id=so.member_id
+GROUP BY so.state ORDER BY so.state;
 
 ROLLBACK;

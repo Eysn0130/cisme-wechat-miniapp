@@ -167,9 +167,13 @@ it('spends points only on verified payment, earns after owner receipt, and alloc
  await expect(pool.query('UPDATE commerce_order SET shopping_points_multiplier=1 WHERE id=$1',[order.id])).rejects.toThrow('COMMERCE_POINTS_SNAPSHOT_IMMUTABLE');
  const dispatchTime=(await pool.query<{now:Date}>('SELECT clock_timestamp() AS now')).rows[0]!.now;
  const shipped=await fulfillment.dispatch(referrer,order.id,'club-shipment-0001',{carrierCode:'SF',carrierName:'顺丰速运',trackingNumber:'SF123456789002',shippedAt:dispatchTime.toISOString(),evidenceReference:'synthetic-club-dispatch-01',expectedOrderVersion:2});
- await fulfillment.confirmReceipt(buyer,order.id,'club-receipt-0001',1);
- await processMemberPointSources(pool,new Date(Date.now()+1000));
+ const receipt=await fulfillment.confirmReceipt(buyer,order.id,'club-receipt-0001',1);
+ expect(await fulfillment.confirmReceipt(buyer,order.id,'club-receipt-0001',1)).toEqual(receipt);
+ const tick=new Date(Date.now()+1000);
+ await Promise.all([processMemberPointSources(pool,tick),processMemberPointSources(pool,tick)]);
  expect((await pool.query("SELECT state,last_error FROM member_points_source_event WHERE kind='receipt' AND source_id=$1",[order.id])).rows).toEqual([{state:'applied',last_error:null}]);
+ expect((await pool.query("SELECT created_at FROM points_grant WHERE source_type='order' AND source_id=$1 AND component='shopping'",[order.id])).rows)
+  .toEqual([{created_at:new Date(receipt.receiptConfirmedAt)}]);
  expect((await pool.query("SELECT component,amount FROM points_grant WHERE source_type='order' AND source_id=$1 ORDER BY component",[order.id])).rows).toEqual([{component:'birthday',amount:285},{component:'first_order',amount:300},{component:'invite_friend',amount:200},{component:'invite_sponsor',amount:300},{component:'shopping',amount:285}]);
  expect((await pool.query('SELECT available FROM points_projection WHERE member_id=$1',[buyer])).rows[0].available).toBe(1570);
  expect((await pool.query('SELECT available FROM points_projection WHERE member_id=$1',[referrer])).rows[0].available).toBe(300);
@@ -187,29 +191,40 @@ it('spends points only on verified payment, earns after owner receipt, and alloc
  expect((await pool.query('SELECT sum(available_delta)::int n FROM points_entry WHERE member_id=$1',[buyer])).rows[0].n).toBe(1000);
  expect(shipped.id).toBeTruthy();
 
- // Model a historical capture gap while preserving the genuine receipt event.
- const {reconcileMissingShoppingPoints}=await import('../../services/api/src/orderShoppingPointsReconciliation');
+ // Exercise event reconstruction and the case where an earlier pass applied the event without a grant.
+ const {reconcileMissingShoppingPoints,recoverMissedOrderShoppingPoints}=await import('../../services/api/src/orderShoppingPointsReconciliation');
  expect(await reconcileMissingShoppingPoints(pool,order.id)).toEqual({state:'no_points_due',issued:0});
- const missed=await seedOrder('CLUBMISSED',null,now());
- await transaction(pool,c=>reserveMemberPoints(c,buyer,missed.id,500,now()));
- const verifiedAt=(await pool.query<{now:Date}>('SELECT clock_timestamp() AS now')).rows[0]!.now;
- const captured=notification(missed.number,'4200000000CLUBMISSED','EV-CLUB-MISSED',verifiedAt.toISOString(),9500,9500);
- const missedPayment=await processor.receive(captured.rawBody,captured.headers);
- expect(await processor.processOne(missedPayment.inboxId)).toBe('applied');
- await processMemberPointSources(pool,new Date(Date.now()+1000));
- expect(await reconcileMissingShoppingPoints(pool,missed.id)).toEqual({state:'awaiting_receipt',issued:0});
- const missedAddress=addresses.sealOrderSnapshot(buyer,missed.id,{recipientName:'合成收件人',phone:'13800000000',province:'上海市',city:'上海市',district:'浦东新区',detail:'合成路1号',postalCode:'200000',nationalCode:'310115',provinceCode:'310000',cityCode:'310100',districtCode:'310115'});
- await pool.query('INSERT INTO commerce_order_address(order_id,encrypted_payload,payload_hmac,key_version,source_address_id,source_address_version) VALUES($1,$2,$3,$4,$5,1)',[missed.id,missedAddress.encryptedPayload,missedAddress.payloadHmac,missedAddress.keyVersion,addressId]);
- await fulfillment.dispatch(referrer,missed.id,'club-missed-shipment',{deliveryMethod:'pickup',evidenceReference:'synthetic-club-missed-dispatch',expectedOrderVersion:2});
- await pool.query('ALTER TABLE commerce_shipment DISABLE TRIGGER member_points_receipt');
- try{await fulfillment.confirmReceipt(buyer,missed.id,'club-missed-receipt',1);}
- finally{await pool.query('ALTER TABLE commerce_shipment ENABLE TRIGGER member_points_receipt');}
- expect((await pool.query("SELECT 1 FROM member_points_source_event WHERE kind='receipt' AND source_id=$1",[missed.id])).rowCount).toBe(0);
- const results=await Promise.all([reconcileMissingShoppingPoints(pool,missed.id),reconcileMissingShoppingPoints(pool,missed.id)]);
- expect(results).toEqual(expect.arrayContaining([{state:'issued',issued:285},{state:'matched',issued:0}]));
- expect((await pool.query("SELECT component,amount,rule_version FROM points_grant WHERE source_type='order' AND source_id=$1",[missed.id])).rows)
-  .toEqual([{component:'shopping',amount:285,rule_version:'club-owner-20261110-v1'}]);
- expect((await pool.query("SELECT 1 FROM audit_log WHERE object_id=$1 AND action='points.order.shopping_recovered'",[missed.id])).rowCount).toBe(1);
+ for(const [suffix,alreadyProcessed] of [['CLUBMISSED',false],['CLUBSKIPPED',true]] as const){
+  const createdAt=(await pool.query<{now:Date}>('SELECT clock_timestamp() AS now')).rows[0]!.now;
+  const missed=await seedOrder(suffix,null,createdAt);
+  await transaction(pool,c=>reserveMemberPoints(c,buyer,missed.id,500,now()));
+  const verifiedAt=(await pool.query<{now:Date}>('SELECT clock_timestamp() AS now')).rows[0]!.now;
+  const captured=notification(missed.number,'4200000000'+suffix,'EV-'+suffix,verifiedAt.toISOString(),9500,9500);
+  const missedPayment=await processor.receive(captured.rawBody,captured.headers);
+  expect(await processor.processOne(missedPayment.inboxId)).toBe('applied');
+  await processMemberPointSources(pool,new Date(Date.now()+1000));
+  expect(await reconcileMissingShoppingPoints(pool,missed.id)).toEqual({state:'awaiting_receipt',issued:0});
+  expect(await recoverMissedOrderShoppingPoints(pool)).toEqual({checked:0,queued:0,issued:0});
+  const missedAddress=addresses.sealOrderSnapshot(buyer,missed.id,{recipientName:'合成收件人',phone:'13800000000',province:'上海市',city:'上海市',district:'浦东新区',detail:'合成路1号',postalCode:'200000',nationalCode:'310115',provinceCode:'310000',cityCode:'310100',districtCode:'310115'});
+  await pool.query('INSERT INTO commerce_order_address(order_id,encrypted_payload,payload_hmac,key_version,source_address_id,source_address_version) VALUES($1,$2,$3,$4,$5,1)',[missed.id,missedAddress.encryptedPayload,missedAddress.payloadHmac,missedAddress.keyVersion,addressId]);
+  await fulfillment.dispatch(referrer,missed.id,'club-missed-shipment-'+suffix,{deliveryMethod:'pickup',evidenceReference:'synthetic-club-missed-dispatch',expectedOrderVersion:2});
+  await pool.query('ALTER TABLE commerce_shipment DISABLE TRIGGER member_points_receipt');
+  try{await fulfillment.confirmReceipt(buyer,missed.id,'club-missed-receipt-'+suffix,1);}
+  finally{await pool.query('ALTER TABLE commerce_shipment ENABLE TRIGGER member_points_receipt');}
+  expect((await pool.query("SELECT 1 FROM member_points_source_event WHERE kind='receipt' AND source_id=$1",[missed.id])).rowCount).toBe(0);
+  if(alreadyProcessed)await pool.query(`INSERT INTO member_points_source_event(kind,source_id,member_id,occurred_at,state)
+   SELECT 'receipt',order_id::text,$2,receipt_confirmed_at,'applied' FROM commerce_shipment WHERE order_id=$1`,[missed.id,buyer]);
+  const results=await Promise.all([recoverMissedOrderShoppingPoints(pool),recoverMissedOrderShoppingPoints(pool)]);
+  expect(results.reduce((sum,row)=>sum+row.queued,0)).toBe(alreadyProcessed?0:1);
+  expect(results.reduce((sum,row)=>sum+row.issued,0)).toBe(alreadyProcessed?1:0);
+  await processMemberPointSources(pool,new Date(Date.now()+1000));
+  expect(await recoverMissedOrderShoppingPoints(pool)).toEqual({checked:0,queued:0,issued:0});
+  expect((await pool.query("SELECT component,amount,rule_version FROM points_grant WHERE source_type='order' AND source_id=$1",[missed.id])).rows)
+   .toEqual([{component:'shopping',amount:285,rule_version:'club-owner-20261110-v1'}]);
+  expect((await pool.query("SELECT state FROM member_points_source_event WHERE kind='receipt' AND source_id=$1",[missed.id])).rows)
+   .toEqual([{state:'applied'}]);
+  expect((await pool.query("SELECT 1 FROM audit_log WHERE object_id=$1 AND action='points.order.shopping_recovered'",[missed.id])).rowCount).toBe(alreadyProcessed?1:0);
+ }
 });
 
 it('books invalid reserved points as debt only on signed payment and reverses the obligation on signed refund',async()=>{
