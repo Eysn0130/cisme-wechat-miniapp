@@ -98,7 +98,7 @@
     </view>
     <block wx:if="{{hasDashboard&&!reviewApproved}}">
      <view class="officer-navigation">
-      <section-tabs items="{{tabs}}" value="{{tab}}" bindchange="changeTab" disabled="{{busy||pending}}" label="分享官分类"/>
+      <section-tabs items="{{tabs}}" value="{{tab}}" bindchange="changeTab" disabled="{{busy||pending}}" label="分享官分类" fill="{{true}}"/>
       <view wx:if="{{tab==='orders'&&!orderLineId}}" class="officer-order-filters">
        <picker range="{{monthOptions}}" range-key="label" value="{{monthIndex}}" bindchange="selectOrderFilter" data-filter="month" disabled="{{loading||busy||pending}}" aria-label="按下单月份筛选">
         <view class="officer-filter"><image class="officer-calendar" src="/pages/sharing-officer/assets/order-calendar.svg" aria-hidden="true"/><text>{{monthOptions[monthIndex].label}}</text><view class="officer-filter-chevron" aria-hidden="true"/></view>
