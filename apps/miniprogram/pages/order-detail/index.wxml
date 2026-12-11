@@ -184,6 +184,7 @@
         <view class="shipment-card__waybill-data">
           <view wx:if="{{shipment.carrierName}}" class="shipment-card__carrier">
             <image wx:if="{{shipment.carrierCode==='JD'||(!shipment.carrierCode&&shipment.carrierName==='京东快递')}}" class="shipment-card__carrier-mark" src="./assets/jd-logistics-mark.png" mode="aspectFit" aria-hidden="true"/>
+            <image wx:elif="{{shipment.carrierCode==='SF'||(!shipment.carrierCode&&(shipment.carrierName==='顺丰速运'||shipment.carrierName==='顺丰'||shipment.carrierName==='顺丰快递'))}}" class="shipment-card__carrier-mark shipment-card__carrier-mark--square" src="./assets/sf-express-mark.png" mode="aspectFit" aria-hidden="true"/>
             <text class="shipment-card__carrier-name">{{shipment.carrierName}}</text>
           </view>
           <view class="shipment-card__number">

@@ -233,6 +233,7 @@
 .shipment-card__waybill-data { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5rpx; }
 .shipment-card__carrier { display: flex; align-items: center; gap: 12rpx; color: var(--cisme-ink); font-size: .875rem; font-weight: 600; line-height: 1.4; }
 .shipment-card__carrier-mark { flex: none; width: 64rpx; height: 30rpx; }
+.shipment-card__carrier-mark--square { height: 36rpx; }
 .shipment-card__carrier-name { min-width: 0; overflow-wrap: anywhere; }
 .shipment-card__number { display: flex; align-items: baseline; gap: 10rpx; font-size: .8125rem; line-height: 1.5; }
 .shipment-card__number-label { flex: none; color: var(--cisme-muted); }
