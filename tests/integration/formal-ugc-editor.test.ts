@@ -100,6 +100,8 @@ it("keeps image-only drafts private, reuses owned media across revisions, and pu
     payload:{decision:"approve",reason:"人工审核已取消",ruleVersion:"UGC-R1",expectedVersion:4}})).statusCode).toBe(410);
   expect((await openApp.inject({method:"POST",url:`/v1/management/ugc/posts/${draft.id}/publish`,headers:auth(publisher),payload:{expectedVersion:4}})).statusCode).toBe(410);
   expect((await openApp.inject({method:"GET",url:`/v1/ugc/posts/${draft.id}`})).statusCode).toBe(404);
+  const shareUrl=`/v1/ugc/media/${upload.mediaId}?variant=thumbnail&format=jpeg&tp=wxpic&length=2868&width=1320`;
+  expect((await openApp.inject({method:"GET",url:shareUrl})).statusCode).toBe(404);
   await completeSafeImages(pool,openConfig,createApiGatewayStorage(openConfig),draft.id);
   expect((await openApp.inject({method:"GET",url:reviewPreviewPath})).statusCode).toBe(404);
   const publicPost=await openApp.inject({method:"GET",url:`/v1/ugc/posts/${draft.id}`});
@@ -114,6 +116,15 @@ it("keeps image-only drafts private, reuses owned media across revisions, and pu
   expect(publicImage.rawPayload.subarray(0,4).toString()).toBe("RIFF");
   const thumb=await openApp.inject({method:"GET",url:`/v1/ugc/media/${upload.mediaId}?variant=thumbnail`});
   expect(thumb.statusCode).toBe(200);expect(thumb.headers["content-type"]).toContain("image/webp");
+  const share=await openApp.inject({method:"GET",url:shareUrl});
+  expect(share.statusCode).toBe(200);
+  expect(share.headers).toMatchObject({"content-type":"image/jpeg","x-content-type-options":"nosniff","cache-control":"private, no-store"});
+  const {width,height}=await sharp(thumb.rawPayload).metadata();
+  expect(await sharp(share.rawPayload).metadata()).toMatchObject({format:"jpeg",width,height});
+  const square=await openApp.inject({method:"GET",url:shareUrl+"&shape=square"});
+  expect(square.statusCode).toBe(200);
+  expect(square.headers).toMatchObject({"content-type":"image/jpeg","content-length":String(square.rawPayload.length)});
+  expect(await sharp(square.rawPayload).metadata()).toMatchObject({format:"jpeg",width:384,height:384});
   expect((await openApp.inject({method:"GET",url:"/v1/ugc/posts"})).json()).toMatchObject({publicEnabled:true,total:1});
   const client=await pool.connect();let secondId="";
   try{
@@ -276,6 +287,7 @@ it("keeps image-only drafts private, reuses owned media across revisions, and pu
     headers:auth(reviewer),payload:{decision:"hide_post",reason:"核实后下架合成测试帖子",expectedVersion:1,expectedTargetVersion:9}});
   expect(hidden.statusCode).toBe(200);
   expect((await openApp.inject({method:"GET",url:`/v1/ugc/media/${upload.mediaId}`})).statusCode).toBe(404);
+  expect((await openApp.inject({method:"GET",url:shareUrl+"&shape=square"})).statusCode).toBe(404);
   const hiddenOwn=(await openApp.inject({method:"GET",url:`/v1/me/ugc/posts/${draft.id}`,headers:auth(owner)})).json();
   expect(hiddenOwn).toMatchObject({state:"hidden",version:10,hiddenReason:"核实后下架合成测试帖子"});
   expect(hiddenOwn.hiddenPublished.body).toBe("");

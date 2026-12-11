@@ -43,6 +43,26 @@ describe('one shared detail for public normal posts',()=>{
   expect(m.request.mock.calls.every(([r])=>!r.path.includes('/editorial/'))).toBe(true);
   expect(page.onShareAppMessage().path).toBe(`/pages/post/index?id=${postId}&source=formal`);
  });
+ it('shares the first public image in both destinations even after swiping the gallery',async()=>{
+  answer({media:[{id:mediaId,position:0},{id:authorId,position:1}]});
+  page.onLoad({id:postId,source:'formal'});await page.load();
+  page.onMediaChange({currentTarget:{dataset:{imageIdentity:page.data.imageEventId}},detail:{current:1}});
+  expect(page.data.mediaIndex).toBe(1);
+  const query=`id=${postId}&source=formal`;
+  const card={title:article().title,imageUrl:`https://synthetic.invalid/v1/ugc/media/${mediaId}?variant=thumbnail&format=jpeg`};
+  expect(page.onShareAppMessage()).toEqual({...card,path:`/pages/post/index?${query}`});
+  expect(page.onShareTimeline()).toEqual({...card,imageUrl:card.imageUrl+'&shape=square',query});
+ });
+ it('omits the cover for text-only posts and never shares a previously loaded image after withdrawal',async()=>{
+  answer();page.onLoad({id:postId,source:'formal'});await page.load();
+  expect(page.onShareTimeline().imageUrl).toContain(mediaId);
+  answer({media:[]});await page.load();
+  expect(page.onShareAppMessage()).toEqual({title:article().title,path:`/pages/post/index?id=${postId}&source=formal`});
+  expect(page.onShareTimeline()).toEqual({title:article().title,query:`id=${postId}&source=formal`});
+  m.request.mockRejectedValue({status:404});await page.load();
+  expect(page.onShareAppMessage()).toEqual({title:'CISME 社区',path:'/pages/community/index'});
+  expect(page.onShareTimeline()).toEqual({title:'CISME 社区',query:''});
+ });
  it('keeps brand-like personal nicknames separate from the official publisher avatar',async()=>{
   answer({author:'CISME头皮实验室'});page.onLoad({id:postId,source:'formal'});await page.load();
   expect(page.data.item.avatar).toBe('/default.svg');expect(page.data.item.authorId).toBe(authorId);

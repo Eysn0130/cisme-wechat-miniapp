@@ -84,6 +84,7 @@ import { startFormalRecoveryWorker } from "../../worker/src/formalRecovery.js";
 import { formalPaymentProtocol } from "./formalPaymentProtocol.js";
 import { CommercialMembershipService } from "./commercialMembership.js";
 import { FormalUgcService } from "./formalUgc.js";
+import { encodeCommunityShareImage } from "./communityShareImage.js";
 import { UgcSafetyService, startUgcSafetyLoop } from "./ugcSafety.js";
 import { createSupportAiBoundary } from "./deepseekSupportAi.js";
 import { supportCatalogKnowledge } from './supportCatalogKnowledge.js';
@@ -454,9 +455,11 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   app.get<{Querystring:{limit?:string;cursor?:string}}>("/v1/community/featured",request=>editorial.communityFeatured(request.memberId,request.query));
   app.get<{Params:{id:string}}>("/v1/editorial/articles/:id",request=>editorial.detail(request.memberId,request.params.id));
   app.get<{Params:{id:string};Querystring:{limit?:string;cursor?:string}}>("/v1/editorial/authors/:id",request=>editorial.author(request.memberId,request.params.id,request.query));
-  app.get<{Params:{id:string;sha:string}}>("/v1/editorial/media/:id/:sha",async(request,reply)=>{
-    const object=await editorial.media(request.params.id,request.params.sha,request.headers.range);
+  app.get<{Params:{id:string;sha:string};Querystring:{format?:string;shape?:string}}>("/v1/editorial/media/:id/:sha",async(request,reply)=>{
+    const shareImage=request.query.format==="jpeg";
+    const object=await editorial.media(request.params.id,request.params.sha,request.headers.range,shareImage);
     reply.header('X-Content-Type-Options','nosniff').header('Cache-Control','private, no-store').code(object.statusCode);
+    if(shareImage)return reply.type('image/jpeg').send(await encodeCommunityShareImage(object.bytes,request.query.shape==="square"));
     if(object.acceptRanges)reply.header('Accept-Ranges','bytes');
     if(object.contentRange)reply.header('Content-Range',object.contentRange);
     return reply.type(object.mimeType).send(Buffer.from(object.bytes));
@@ -483,9 +486,12 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   app.get<{Params:{postId:string}}>("/v1/ugc/posts/:postId", async request => formalUgc.publicPost(request.memberId,request.params.postId));
   app.get<{Params:{postId:string};Querystring:{limit?:string;cursor?:string;reader?:string}}>("/v1/ugc/posts/:postId/comments",
     async request => formalUgc.publicComments(request.memberId,request.params.postId,request.query));
-  app.get<{Params:{mediaId:string};Querystring:{variant?:string}}>("/v1/ugc/media/:mediaId", async (request,reply) => {
-    const object=await formalUgc.publicMedia(request.params.mediaId,request.query.variant==="thumbnail"?"thumbnail":"detail");
-    return reply.header("Cache-Control","no-store").type(object.mimeType).send(Buffer.from(object.bytes));
+  app.get<{Params:{mediaId:string};Querystring:{variant?:string;format?:string;shape?:string}}>("/v1/ugc/media/:mediaId", async (request,reply) => {
+    const shareImage=request.query.format==="jpeg";
+    const object=await formalUgc.publicMedia(request.params.mediaId,shareImage||request.query.variant==="thumbnail"?"thumbnail":"detail");
+    reply.header("Cache-Control","no-store");
+    if(shareImage)return reply.header("X-Content-Type-Options","nosniff").type("image/jpeg").send(await encodeCommunityShareImage(object.bytes,request.query.shape==="square"));
+    return reply.type(object.mimeType).send(Buffer.from(object.bytes));
   });
   app.get<{Params:{mediaId:string};Querystring:{token?:string}}>("/v1/ugc/review-preview/:mediaId", async (request,reply) => {
     const object=await formalUgc.reviewMediaPreview(request.params.mediaId,request.query.token);

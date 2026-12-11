@@ -10,7 +10,7 @@ import { editorialPublisherAvatar } from "../../services/editorial-publisher";
 import { clearAuthenticationRedirectSuppression, request, wasSessionRejected, resumeAuthentication, beginLegalRenewal } from "../../services/api";
 import { cancelPageReads } from "../../services/page-requests";
 import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
-import { editorialPreviewAllowed, editorialStory, isBundledEditorialId, editorialIdentifier, editorialDisplayMedia, editorialAiLabel, type EditorialVideo, type PublishedEditorialMedia, publishedEditorialArticle, reactToEditorialArticle, followEditorialArticle } from "../../services/editorial";
+import { editorialPreviewAllowed, editorialStory, isBundledEditorialId, editorialIdentifier, editorialMediaSrc, editorialDisplayMedia, editorialAiLabel, type EditorialVideo, type PublishedEditorialMedia, publishedEditorialArticle, reactToEditorialArticle, followEditorialArticle } from "../../services/editorial";
 import { readEditorialComments, createEditorialComment, setEditorialCommentLike, deleteEditorialComment, reportEditorialComment, setEditorialBlock, setEditorialCommentsPolicy, readEditorialBlocks, type EditorialReportCategory } from "../../services/editorial-comments";
 import { currentChromeStyle, motionDuration } from "../../services/layout";
 import { prepareShareDetails, registerIncomingShare } from "../../services/share";
@@ -59,6 +59,13 @@ function readingMediaIdentity(media:PublishedEditorialMedia[]):string {
 
 function readingVideoIdentity(video:EditorialVideo|null):string {
   return JSON.stringify(video?[video.src,video.poster,video.height,video.durationSeconds]:null);
+}
+
+function storyShareImage(coverUrl:string|null,display:ReturnType<typeof editorialDisplayMedia>,formal:boolean):string {
+  if(formal)return display.images[0]?display.images[0]+"?variant=thumbnail&format=jpeg":"";
+  const cover=editorialMediaSrc(coverUrl);
+  const image=display.images.includes(cover)?cover:(display.video?.poster||display.images[0]);
+  return image?image+"?format=jpeg":"";
 }
 
 Page({
@@ -294,6 +301,7 @@ Page({
           if(clearSocialRefusal)this.editorialSocialRefusal=null;
           const identityBadge=communityIdentityBadge(article.identityBadge,article.authorId);
           this.setData({...clearSocialRefusal?{socialError:""}:{},aiLabel:editorialAiLabel(article,restored?.index??0),commentsEnabled:article.commentsEnabled??null,commentCount:article.commentCount??null,commentsPolicyVersion:article.commentsPolicyVersion??0,canModerate:article.canModerate===true,authorId:article.authorId,item:{...article,kind:this.data.formalSource?"formal":"editorial",avatar,identityBadge,identityLabel:identityLabel(identityBadge),
+            shareImageUrl:storyShareImage(article.coverUrl,display,this.data.formalSource),
             readingSegments:readingSegments(article.body),publishedLabel:new Date(article.publishedAt).toLocaleDateString("zh-CN"),engagementLabel:"精选内容"},
             media:display.images,mediaIndex:restored?.index??0,galleryHeight,video:display.video,videoHeightRpx,videoInitialTime:this.videoPosition,videoEventId:display.video?`${attempt}:${article.version}:${article.id}`:"",imageEventId:display.images.length?`${attempt}:${article.version}:${article.id}:${galleryHeight}`:"",following:article.following,
             commentAuthenticated:Boolean(token),commentsLoading:!this.data.timelineReading,socialEnabled:article.interactionsEnabled===true,social:{...emptyCommunity,preview:false,liked:article.liked,saved:article.saved,likeCount:article.likeCount,saveCount:article.saveCount},loading:false},()=>{
@@ -1030,14 +1038,19 @@ Page({
     }});
   },
   shareQuery(){const own=this.shareOwner===getApp<IAppOption>().globalData.sessionToken&&this.shareContext===commerceContextRevision();return `id=${encodeURIComponent(this.data.id)}${this.data.editorialSource?`&source=${this.data.formalSource?'formal':'editorial'}`:''}${own&&this.data.shareId?`&share_id=${this.data.shareId}`:''}${own&&this.data.officerShareId?`&officer_share=${this.data.officerShareId}`:''}`;},
+  storyShareContent(squareCover=false) {
+    const {title,shareImageUrl}=this.data.item;
+    const imageUrl=shareImageUrl&&squareCover?shareImageUrl+"&shape=square":shareImageUrl;
+    return {title,...(imageUrl?{imageUrl}:{})};
+  },
   onShareAppMessage() {
     this.closeShareOverlay();
     if (!this.canShareStory()) return {title:'CISME 社区',path:'/pages/community/index'};
-    return {title:this.data.item.title,path:`/pages/post/index?${this.shareQuery()}`};
+    return {...this.storyShareContent(),path:`/pages/post/index?${this.shareQuery()}`};
   },
   onShareTimeline() {
     this.closeShareOverlay();
     if (!this.canShareStory()) return {title:'CISME 社区',query:''};
-    return {title:this.data.item.title,query:this.shareQuery()};
+    return {...this.storyShareContent(true),query:this.shareQuery()};
   }
 });
