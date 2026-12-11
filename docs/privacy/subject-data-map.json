@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "04421f4b84a449574f44b8de2d28909a1014a1289fa1a82f37ecf03f323adf0b",
+  "migrationSetSha256": "dec6c04763738f24446c5c14b266a970c51713db2e82e6607450f27d3ed5f9bb",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -733,6 +733,42 @@
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
       "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
+      "fullSubjectResolverStatus": "TYPED_RESOLVER_REQUIRED"
+    },
+    {
+      "table": "commerce_aftersale_jd_pickup",
+      "subjectPaths": [
+        [
+          "commerce_aftersale_jd_pickup.case_id -> commerce_aftersale_case.id",
+          "commerce_aftersale_case.member_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "Associated with the requesting buyer through the approved case and frozen return-instruction version. Stores booking time, state, provider codes and command metadata. Sender contact stays in the existing encrypted order/address book. The verified owner projection includes slot, state and buyer-visible waybill. Keep provider order identifiers, account binding, offer digest, status internals and retry data outside exports. Transaction retention and legal holds apply.",
+      "exportFields": [
+        "case_id",
+        "instruction_version",
+        "state",
+        "waybill_code",
+        "slot_start",
+        "slot_end",
+        "created_at",
+        "updated_at"
+      ],
+      "excludedFields": [
+        "id",
+        "channel_binding",
+        "request_key",
+        "offer_digest",
+        "order_code",
+        "provider_status",
+        "checked_at",
+        "next_check_at"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "TRANSACTION_36_MONTH_BASELINE_LEGAL_HOLD_NO_AUTOMATIC_DELETION",
       "fullSubjectResolverStatus": "TYPED_RESOLVER_REQUIRED"
     },
     {

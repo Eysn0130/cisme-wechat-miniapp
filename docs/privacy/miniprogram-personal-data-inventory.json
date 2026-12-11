@@ -541,6 +541,21 @@
       "boundary": "操作人和买方是不同数据主体；不可对其他用户导出原始处理说明"
     },
     {
+      "surface": "commerce_aftersale_jd_pickup",
+      "purpose": "记录与已批准售后及原退货指引版本关联的京东上门时段、预约和取消状态、运单及防重复执行依据",
+      "serverStorage": "原地址簿或订单快照仅在使用时解密，预约表保留状态、时段和承运商标识，不复制寄件联系人、联系电话或地址",
+      "retention": "交易记录适用 36 个自然月业务基线和保全；本次不启用自动清除",
+      "boundary": "本人和按权限进入售后案件的人员可查看；本人可导出与自身售后相关的可见预约事实，排除渠道、内部请求编号和控制字段"
+    },
+    {
+      "surface": "jd-logistics.return-pickup",
+      "recipient": "京东物流 ECAP api.jdl.com",
+      "purpose": "用户选择京东上门取件后核对覆盖和可约时段，经确认预约后创建、查单和取消逆向运单",
+      "informationType": "预核仅提供寄收地址。创建时另传取件及收仓联系信息、申请退回的商品与数量、时段、商家结算方式。查询和取消只用商户或承运商预约标识",
+      "activation": "仅限本人、商家已批准退货至同一受保护配置仓库、商家承担费用且发货记录已存在；预约提交前显示向京东提供取件联系资料的确认框",
+      "boundary": "正式和沙箱凭据及数据隔离；按固定官方 HTTPS 域名请求；不持久化外部完整响应或输出联系人、地址和凭据；确认取消才可改自寄"
+    },
+    {
       "surface": "commerce_aftersale_return_instruction",
       "purpose": "逐单收件信息与运费承担的不可变版本快照；地址更改新增版本，原依据保留",
       "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
@@ -905,8 +920,8 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "2d431b05bb9d85d8a3e1698c9d583779287b053d3653ce5e038031af063dddcb",
-  "egressSignatureSha256": "33db71a72ab44e35bc11ec13634cea0334ae723a5ab47cf2c3a574eef6328e01",
+  "migrationSetSha256": "496fdfc273d6abe250e1b8b5efc31e58b09790b409d9a0f85babe0b20408f2db",
+  "egressSignatureSha256": "930b5b3d863264b1e67d18e6d5329f63a2dd03ccf91275db4689c27b7812f133",
   "performanceRepairReview": {
     "date": "2026-09-20",
     "scope": "Reviewed changed direct/cloud request and server identity/phone/storage cancellation callsites. Destinations remain existing configured API, WeChat identity/phone endpoints and configured private storage; no new telemetry destination. No real personal data or credential used.",

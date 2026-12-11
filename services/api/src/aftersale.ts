@@ -8,6 +8,7 @@ import { finishPage, pageLimit, pageScope, readPageCursor } from './keysetPage.j
 import type { RefundCommandService } from './refundCommand.js';
 import { allocateAftersaleClaim } from './aftersaleAllocation.js';
 import { enqueue } from './outbox.js';
+import { guardPickupAction, type AftersalePickup } from './aftersalePickup.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const KEY=/^[A-Za-z0-9._:-]{8,200}$/;
@@ -102,7 +103,8 @@ function refundEligible(row:CaseRow,order:{status:string;transaction_source_kind
 export class AftersaleService{
   constructor(private readonly pool:pg.Pool,private readonly authority:AuthorityService,
     private readonly wholeRefundBeforeDispatch=false,
-    private readonly returnWarehouse?: ReturnType<typeof returnInstruction>){}
+    private readonly returnWarehouse?: ReturnType<typeof returnInstruction>,
+    private readonly pickup?:AftersalePickup){}
   private async shipped(client:DbClient,orderId:string){
     return Boolean((await client.query(`SELECT 1 FROM commerce_shipment WHERE order_id=$1
       UNION ALL SELECT 1 FROM commerce_shipping_sync WHERE order_id=$1`,[orderId])).rowCount);
@@ -361,7 +363,8 @@ export class AftersaleService{
       const instructions=(await client.query<{version:number;recipient_name:string;phone:string;region:string;address:string;freight_payer:string;instructions:string;issued_at:Date}>(
         `SELECT version,recipient_name,phone,region,address,freight_payer,instructions,issued_at
          FROM commerce_aftersale_return_instruction WHERE case_id=$1 ORDER BY version DESC`,[caseId])).rows;
-      return {...await this.view(client,row,management?memberId:undefined,canIssueInstruction),events:events.slice(0,100).reverse(),historyTruncated:events.length>100,
+      return {...await this.view(client,row,management?memberId:undefined,canIssueInstruction),
+        ...(this.pickup?{jdPickup:await this.pickup.view(client,row)}:{}),events:events.slice(0,100).reverse(),historyTruncated:events.length>100,
         returnInstructionHistory:instructions.map(item=>({version:item.version,recipientName:item.recipient_name,
           phone:item.phone,region:item.region,address:item.address,freightPayer:item.freight_payer,
           instructions:item.instructions,issuedAt:item.issued_at}))};
@@ -462,6 +465,7 @@ export class AftersaleService{
       const replay=(await client.query('SELECT case_id,request_hash FROM commerce_aftersale_event WHERE actor_member_id=$1 AND idempotency_key=$2',[memberId,k])).rows[0];
       if(replay){if(replay.case_id!==caseId||replay.request_hash!==fingerprint)fail('IDEMPOTENCY_CONFLICT','请求键对应不同操作');return this.view(client,row,management?memberId:undefined);}
       if(row.version!==version)fail('VERSION_CONFLICT','售后案件已更新，请刷新后核对');
+      await guardPickupAction(client,caseId,action);
       let state:string|undefined,destination=row.return_destination,refundId=row.refund_request_id;
       if(action==='cancel'&&['requested','need_info','awaiting_instruction','awaiting_return'].includes(row.state)
         &&row.shipped_instruction_version===null)state='cancelled';

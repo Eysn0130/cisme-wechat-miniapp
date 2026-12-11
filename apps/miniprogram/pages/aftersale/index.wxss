@@ -59,7 +59,7 @@
 .buyer-case-choice { display: flex; align-items: center; justify-content: space-between; min-height: var(--cisme-hit-target); font-size: var(--cisme-text-body); color: var(--cisme-plum); }
 .buyer-case-choice image,
 .buyer-case-link image { width: 12px; height: 12px; flex: none; }
-.buyer-case-actions .buyer-case-cancel { align-self: flex-start; margin: 0; padding-left: 0; }
+.buyer-case-page .buyer-case-cancel { align-self: flex-start; margin: 0; padding-left: 0; }
 
 .buyer-case-timeline { display: flex; flex-direction: column; }
 .buyer-case-step {
@@ -171,6 +171,8 @@
 .case-key-value .case-muted { flex: none; }
 .case-key-value .case-body { min-width: 0; text-align: right; }
 .case-inline {
+  display: inline-flex;
+  align-items: center;
   box-sizing: border-box;
   min-height: var(--cisme-hit-target);
   margin: 0;
@@ -179,6 +181,7 @@
   background: transparent;
   color: var(--cisme-plum);
   font-size: var(--cisme-text-small);
+  line-height: 1.3;
   white-space: normal;
 }
 .case-method {
@@ -221,3 +224,32 @@
   gap: 8px;
 }
 .case-sheet__field textarea { min-height: 78px; }
+
+.case-pickup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 12px;
+}
+.case-pickup-change {
+  display: flex;
+  align-items: center;
+  min-height: var(--cisme-hit-target);
+  color: var(--cisme-plum);
+  font-size: var(--cisme-text-small);
+}
+.case-pickup-choice, .case-pickup-waybill, .case-pickup-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.case-pickup-choice {
+  min-height: var(--cisme-hit-target);
+  border-top: 1rpx solid var(--cisme-line);
+  border-bottom: 1rpx solid var(--cisme-line);
+}
+.case-pickup-choice .case-muted { flex: 1; min-width: 0; text-align: right; }
+.case-pickup-choice image { flex: none; width: 12px; height: 12px; }
+.case-pickup-waybill .case-key-value, .case-pickup-actions .case-warning { flex: 1; min-width: 0; }
+.case-pickup-waybill .case-inline, .case-pickup-actions .case-inline { flex: none; }
+.case-pickup-actions { justify-content: flex-end; }
