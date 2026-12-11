@@ -44,7 +44,7 @@ function supportSheetSizes(){
   try{
     const {windowHeight,statusBarHeight}=wx.getWindowInfo();
     const available=windowHeight-Math.max(52,(statusBarHeight??0)+40);
-    return {sheetHeight:windowHeight<=640?'86vh':'72vh',sheetWritingHeight:`${Math.round(Math.min(available,windowHeight*.9))}px`};
+    return {sheetHeight:windowHeight<=640?'86vh':`${Math.min(470, Math.round(windowHeight * .68))}px`,sheetWritingHeight:`${Math.round(Math.min(available,windowHeight*.9))}px`};
   }catch{return {sheetHeight:'72vh',sheetWritingHeight:'88vh'};}
 }
 Page({
@@ -145,7 +145,9 @@ Page({
       lines: order.lines.map(line => ({
         ...line,
         skuLabel:orderSkuLabel(line),
-        image: nativeCatalogImage(line.image),
+        image: line.productCode === 'aigerong-scalp-repair-essence-100' ? '/pages/order-detail/assets/order-product-2.jpg'
+          : line.productCode === 'aigerong-moisture-shampoo-280' ? '/pages/order-detail/assets/order-product-1.jpg'
+          : nativeCatalogImage(line.image),
         unitPriceYuan: centsToYuan(line.unitPriceCents),
         totalYuan: centsToYuan(line.totalCents)
       })),
@@ -613,15 +615,14 @@ const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_d
     const selected=owned.find(item=>!['cancelled','rejected'].includes(item.state)&&!item.resolved)??null;
     const previous=selected?null:owned[0]??null;
     const current=selected??previous;
-    const stateLabels:Record<string,string>={requested:'申请已提交',need_info:'请补充信息',awaiting_instruction:'客服正在准备退货信息',
-      awaiting_return:'请按指引寄回',return_in_transit:'退货运输中',return_received:'退货已收到',quality_checked:'质检已完成',
+    const stateLabels:Record<string,string>={requested:'等待商家处理',need_info:'请补充信息',awaiting_instruction:'客服正在准备退货信息',
+      awaiting_return:'请选择寄回方式',return_in_transit:'退货运输中',return_received:'退货已收到',quality_checked:'质检已完成',
       refund_exception_approved:'无需寄回，待处理退款',refund_pending:'退款处理中',rejected:'申请未通过',cancelled:'申请已撤回'};
     const label=!current?'':current.resolved?(current.refund?.executionKind==='local_credit'?'购物权益已退回':'已退款'):
       current.refund?.reviewState==='rejected'?'退款复核未通过':current.refund?.reviewState==='requested'?'待退款审核':
       ['closed','abnormal'].includes(current.refund?.channelState)?'退款需客服协助':stateLabels[current.state]??'进度暂未更新';
     const amount=current?.amountCents;
-    const progressHeight=current?.state==='awaiting_return'&&current.returnDestination?'56vh':
-      previous||(current?.lines?.length??0)>1||current?.state==='awaiting_instruction'?'46vh':'300px';
+    const progressHeight=previous||(current?.lines?.length??0)>1||current?.state==='awaiting_instruction'?'46vh':'300px';
     this.setData({sheetCase:selected,sheetPreviousCase:previous,sheetCasesReady:true,sheetCaseLabel:label,
       sheetCaseAmount:amount!==undefined&&Number.isSafeInteger(amount)?centsToYuan(amount):'',
       sheetProgressHeight:progressHeight,
@@ -709,7 +710,7 @@ const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_d
   },
   openFullAftersale(){if(!this.canAct()||this.data.navigating)return;this.stopSheetPoll();this.setData({navigating:true});
     const row=this.data.sheetCase??this.data.sheetPreviousCase;
-    const action=row?.state==='awaiting_return'&&row.returnDestination?'ship_return':row?.state==='need_info'?'provide_info':'';
+    const action=row?.state==='need_info'?'provide_info':'';
     const url=row?`/pages/aftersale/index?caseId=${row.id}${action?'&action='+action:''}`:`/pages/aftersale/index?orderId=${this.data.id}`;
     wx.navigateTo({url,fail:()=>{this.setData({navigating:false});this.scheduleSheetPoll();}});},
   chooseSheetKind(event:WechatMiniprogram.PickerChange){if(this.data.sheetSubmitting||this.data.sheetAttempt)return;

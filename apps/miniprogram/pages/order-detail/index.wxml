@@ -18,7 +18,7 @@
       <text wx:if="{{sheetLoading && !sheetCase && !sheetPreviousCase}}" class="support-sheet__notice" aria-live="polite">正在读取本单售后…</text>
       <view wx:if="{{sheetCase || sheetPreviousCase && !sheetReapplying}}" class="support-sheet__case">
         <button class="support-sheet__summary" bindtap="openFullAftersale">
-          <view class="support-sheet__case-top"><strong class="support-sheet__case-status">{{sheetCaseLabel}}</strong><view class="support-sheet__view-case"><text>{{sheetCase.returnDestination && sheetCase.state==='awaiting_return'?'填写退货运单':sheetCase.state==='need_info'?'补充说明':'详情'}}</text><image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></view></view>
+          <view class="support-sheet__case-top"><strong class="support-sheet__case-status">{{sheetCaseLabel}}</strong><view class="support-sheet__view-case"><text>{{sheetCase.returnDestination && sheetCase.state==='awaiting_return'?'寄回商品':sheetCase.state==='need_info'?'补充说明':'详情'}}</text><image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></view></view>
           <view class="support-sheet__case-lines">
             <view wx:for="{{sheetCase ? sheetCase.lines : sheetPreviousCase.lines}}" wx:key="lineId" class="support-sheet__claim-line"><text>{{item.productName}}</text><text class="support-sheet__claim-quantity">{{item.skuLabel}} × {{item.quantity}}</text></view>
           </view>
@@ -26,21 +26,14 @@
         </button>
         <text wx:if="{{sheetPreviousCase.rejectionReason}}" class="support-sheet__decision">{{sheetPreviousCase.rejectionReason}}</text>
         <text wx:if="{{sheetCase.state==='awaiting_instruction'}}">收到退货指引后再寄回商品。</text>
-        <view wx:if="{{sheetCase.returnDestination && sheetCase.state==='awaiting_return'}}" class="support-sheet__instruction">
-          <text class="support-sheet__section-title">退货收件信息</text>
-          <text user-select>{{sheetCase.returnDestination.recipientName}} · {{sheetCase.returnDestination.phone}}</text>
-          <text user-select>{{sheetCase.returnDestination.region}} {{sheetCase.returnDestination.address}}</text>
-          <text>{{sheetCase.returnDestination.freightPayer==='merchant'?'商家承担退货运费':sheetCase.returnDestination.freightPayer==='member'?'你承担退货运费':'请向客服确认退货运费'}}</text>
-          <text wx:if="{{sheetCase.returnDestination.instructions}}">{{sheetCase.returnDestination.instructions}}</text>
-          <button class="text-button {{!sheetCasesReady?'control--disabled':''}}" bindtap="copySheetReturnInstruction" disabled="{{!sheetCasesReady}}">复制收件信息</button>
-        </view>
+        <button wx:if="{{sheetCase.returnDestination && sheetCase.state==='awaiting_return'}}" class="text-button support-sheet__copy-address {{!sheetCasesReady?'control--disabled':''}}" bindtap="copySheetReturnInstruction" disabled="{{!sheetCasesReady}}">复制退货地址</button>
         <button wx:if="{{sheetPreviousCase && sheetHasRemaining && sheetCasesReady && sheetLinesReady}}" class="support-sheet__case-main" bindtap="startSheetReapply">重新申请</button>
       </view>
       <block wx:if="{{!sheetCase && sheetLinesReady && sheetHasRemaining && (!sheetPreviousCase || sheetReapplying || sheetAttempt)}}">
         <view class="support-sheet__selection">
           <text wx:if="{{!sheetWholeOrder}}" class="support-sheet__section-title">申请商品</text>
           <view wx:for="{{sheetAvailable}}" wx:key="lineId" wx:if="{{item.remainingQuantity > 0}}" class="support-sheet__selection-row">
-            <image class="support-sheet__product-image" src="{{item.image || '/assets/icons/package-plum.svg'}}" mode="aspectFill"/>
+            <image class="support-sheet__product-image" src="{{item.image || '/assets/icons/package-plum.svg'}}" mode="aspectFit"/>
             <view class="support-sheet__product">
               <text>{{item.productName}}</text>
               <text class="support-sheet__product-quantity">{{item.skuLabel}} · {{sheetWholeOrder ? item.remainingQuantity + ' 件' : '可申请 ' + item.remainingQuantity + ' 件'}}</text>
@@ -60,7 +53,7 @@
             <view class="support-sheet__field"><text class="support-sheet__field-label">处理方式</text><text>{{sheetKindOptions[sheetKindIndex]}}</text><image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></view>
           </picker>
           <text wx:elif="{{sheetBasisIndex || sheetFulfillment==='unshipped'}}" class="support-sheet__method">{{sheetFulfillment==='unshipped'?'无需寄回':sheetApplicationLabel}}</text>
-          <view id="sheet-reason" class="support-sheet__reason-group">
+          <view id="sheet-reason" wx:if="{{sheetBasisIndex}}" class="support-sheet__reason-group">
             <text class="support-sheet__field-label">{{sheetBasisIndex===1?'补充说明（选填）':'问题说明'}}</text>
             <textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" class="support-sheet__reason {{sheetKeyboardHeight?'support-sheet__reason--focused':''}}" aria-label="{{sheetBasisIndex===1?'补充说明，选填':'售后说明'}}" value="{{sheetReason}}" maxlength="500" adjust-position="{{false}}" bindinput="editSheetReason" bindkeyboardheightchange="onSheetKeyboardHeightChange" disabled="{{sheetSubmitting||sheetAttempt}}"/>
           </view>
@@ -71,8 +64,10 @@
       <view wx:if="{{sheetError}}" class="support-sheet__error" aria-live="assertive">
         <text class="support-sheet__error-copy">{{sheetError}}</text>
       </view>
-      <button wx:if="{{!sheetCase && sheetHasRemaining && (!sheetPreviousCase || sheetReapplying || sheetAttempt)}}" class="support-sheet__primary {{sheetSubmitting||sheetLoading||!sheetCasesReady||!sheetLinesReady?'control--disabled':''}}" bindtap="submitSheetAftersale" disabled="{{sheetSubmitting||sheetLoading||!sheetCasesReady||!sheetLinesReady}}" loading="{{sheetSubmitting}}">{{sheetAttempt?'重试原申请':'提交申请'}}</button>
+    <view class="support-sheet__actions">
+      <button wx:if="{{!sheetCase && sheetHasRemaining && (!sheetPreviousCase || sheetReapplying || sheetAttempt)}}" class="support-sheet__primary {{sheetSubmitting||sheetLoading||!sheetCasesReady||!sheetLinesReady||(!sheetBasisIndex&&!sheetAttempt)?'control--disabled':''}}" bindtap="submitSheetAftersale" disabled="{{sheetSubmitting||sheetLoading||!sheetCasesReady||!sheetLinesReady||(!sheetBasisIndex&&!sheetAttempt)}}" loading="{{sheetSubmitting}}">{{sheetAttempt?'重试原申请':sheetFulfillment==='shipped' && (!sheetBasisIndex || sheetApplicationLabel==='退货退款')?'申请退货':'提交申请'}}</button>
       <button wx:if="{{!sheetKeyboardHeight}}" class="support-sheet__contact {{sheetSubmitting||navigating?'control--disabled':''}}" bindtap="openOrderSupport" disabled="{{sheetSubmitting||navigating}}">联系客服</button>
+    </view>
     </view>
   </view>
   <view wx:else class="tracking-sheet" aria-role="dialog" aria-modal="{{true}}" aria-label="全部物流轨迹">
@@ -119,26 +114,23 @@
 </block>
 <view class="order-lines" aria-label="商品明细">
   <view wx:if="{{order.lines.length===1}}" class="order-product order-product--single">
-    <image class="order-product__image" src="{{order.lines[0].image}}" mode="aspectFill" aria-hidden="true"/>
+    <image class="order-product__image" src="{{order.lines[0].image}}" mode="{{order.lines[0].productCode==='aigerong-scalp-repair-essence-100'||order.lines[0].productCode==='aigerong-moisture-shampoo-280'?'aspectFit':'aspectFill'}}" aria-hidden="true"/>
     <view class="order-product__content">
       <text class="order-product__name">{{order.lines[0].productName}}</text>
       <text class="order-product__spec">{{order.lines[0].skuLabel}} × {{order.lines[0].quantity}}</text>
       <text wx:if="{{order.lines[0].quantity>1}}" class="order-product__spec">单价 ¥{{order.lines[0].unitPriceYuan}}</text>
-      <view wx:if="{{order.status==='paid' && !order.hasBreakdown}}" class="order-paid">
-        <text>{{order.paidAmountLabel}}</text><strong>¥{{order.paidAmountYuan}}</strong>
-      </view>
     </view>
   </view>
   <block wx:else><include src="../../templates/order-products.wxml"/></block>
   <text wx:if="{{!order.lines.length}}" class="detail-copy">暂无商品明细</text>
-  <view wx:if="{{order.status!=='paid' || order.lines.length!==1 || order.hasBreakdown}}" class="order-receipt">
+  <view class="order-receipt">
     <view wx:if="{{order.status!=='paid'||order.hasBreakdown}}" class="order-money-row"><text>商品小计</text><text>¥{{order.subtotalYuan}}</text></view>
     <view wx:if="{{order.couponDiscountCents>0}}" class="order-money-row"><text>优惠券</text><text>−¥{{order.couponDiscountYuan}}</text></view>
     <view wx:if="{{order.hasMemberOnlyDiscount}}" class="order-money-row"><text>{{order.pointsSpent>0?'积分抵扣 · '+order.pointsSpent+' 积分':'会员优惠'}}</text><text>−¥{{order.pointsDiscountYuan}}</text></view>
     <view wx:if="{{order.shippingCents>0}}" class="order-money-row"><text>运费</text><text>¥{{order.shippingYuan}}</text></view>
     <view wx:if="{{order.creditTenderCents>0}}" class="order-money-row"><text>购物权益抵扣</text><text>−¥{{order.creditYuan}}</text></view>
     <view wx:if="{{order.paymentDiscountCents>0}}" class="order-money-row"><text>微信支付优惠</text><text>−¥{{order.paymentDiscountYuan}}</text></view>
-    <view class="order-paid order-paid--total">
+    <view class="order-paid {{order.hasBreakdown || order.status!=='paid' ? 'order-paid--with-lines' : ''}}">
       <text>{{order.status==='paid'?order.paidAmountLabel:order.status==='pending_payment'?'应付':'订单金额'}}</text>
       <strong>¥{{order.status==='paid'?order.paidAmountYuan:order.cashYuan}}</strong>
     </view>

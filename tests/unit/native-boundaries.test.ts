@@ -150,7 +150,7 @@ describe("native mini program boundary", () => {
 
     expect(Object.fromEntries([...disabledPrimaryByFile].map(([path, tags]) => [path, tags.length]))).toEqual({
       "account/index.wxml": 1,
-      "aftersale/index.wxml": 2,
+      "aftersale/index.wxml": 1,
       "community-compose/index.wxml": 2,
       "commission/index.wxml": 2,
       "checkout/index.wxml": 4,
@@ -250,7 +250,7 @@ describe("native mini program boundary", () => {
       "management-product": ["back", "keepLocalDraft", "loadRemoteDraft", "save", "qualify", "qualify", "qualify", "publication", "publication", "inventory"],
       "management-orders": ["back","openAftersale","openRewards","openFulfillment","clearDates","load","loadMore"],
       "management-order-detail": ["back", "back", "load", "copyDeliveryAddress", "previewCaseImage", "retryCaseImages", "moreCaseImages", "decideAftersale", "openAftersale", "decideAftersale", "decideAftersale", "contactBuyer", "openAftersale", "load", "retryShipment", "reconcile", "openCorrection", "scanTracking", "loadCarriers", "selectSuggestion", "reconcile", "closeCorrection", "submitShipment", "submitWithoutLogistics", "reconcile"],
-      aftersale: ["back", "retry", "submit", "reconcile", "open", "next", "chooseOrderItems", "retry", "submit", "submit", "openOrder", "openChat", "list", "clearAttention", "retry", "retry", "submit", "reconcile", "selectStage", "open", "next", "copyOrder", "openOrder", "prepareAction", "openFinance", "openChat", "closeAction", "submitPrepared"],
+      aftersale: ["back", "retry", "submit", "reconcile", "open", "next", "chooseOrderItems", "copyReturnTracking", "toggleMail", "copyReturnAddress", "retry", "submit", "submit", "submit", "openOrder", "openChat", "clearAttention", "retry", "retry", "submit", "reconcile", "selectStage", "open", "next", "copyOrder", "openOrder", "prepareAction", "openFinance", "openChat", "closeAction", "submitPrepared"],
       "management-fulfillment": ["back", "retry", "retry", "openOrder", "next", "exportExcel", "chooseXlsx", "submit", "reconcileBatch", "newBatch", "openOrder"],
       "management-privacy": ["back", "retry", "retry", "select", "loadMore", "retry", "executeCorrection", "submit", "closeDetail"],
       "management-finance": ["back", "importBill", "importBill", "prepareCycle", "approveCycleMember", "retry", "openOrder", "decide", "decide", "decide", "operateIssue", "operateIssue", "loadMore"],

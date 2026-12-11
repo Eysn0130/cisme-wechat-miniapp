@@ -320,6 +320,6 @@ describe('order support sheet owns reads and reflects current cases',()=>{
   expect(wxml).toContain("bottom:{{detailPanelMode==='tracking' ? 0 : sheetKeyboardHeight}}px");expect(wxml).toContain('height:calc(100% - {{sheetKeyboardHeight}}px);transform:translateY({{sheetKeyboardHeight}}px)');
   expect(wxml).toContain("scroll-into-view=\"{{sheetKeyboardHeight ? 'sheet-reason' : ''}}\"");
   expect(wxml).toContain('bindtap="openOrderSupport"');expect(wxml).not.toContain('sheetMessages');
-  expect(wxml).toContain('sheetCase.returnDestination.address');expect(wxml).not.toContain('{{item.returnInstruction.address}}');
+  expect(wxml).toContain('bindtap="copySheetReturnInstruction"');expect(wxml).not.toContain('sheetCase.returnDestination.address');expect(wxml).not.toContain('{{item.returnInstruction.address}}');
  });
 });

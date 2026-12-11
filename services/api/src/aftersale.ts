@@ -70,6 +70,16 @@ export function returnInstruction(input:Record<string,unknown>){
   const instructions=input.instructions===undefined?'':field('instructions',0,500);
   return {recipientName,phone,region,address,freightPayer:String(freightPayer),instructions};
 }
+export function configuredReturnWarehouse(raw: string | undefined) {
+  if (!raw) return undefined;
+  try {
+    const fields: unknown = JSON.parse(raw);
+    if (!fields || typeof fields !== 'object' || Array.isArray(fields)) throw new Error();
+    return returnInstruction({ ...fields, freightPayer: 'merchant' });
+  } catch {
+    throw new Error('AFTERSALE_RETURN_WAREHOUSE_INVALID');
+  }
+}
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 type CaseRow={id:string;order_id:string;member_id:string;kind:string;state:string;reason:string;lines:unknown[];
   amount_cents:string;version:number;request_hash:string;claim_basis:string;support_conversation_id:string|null;return_destination:unknown;return_carrier:string|null;
@@ -91,7 +101,8 @@ function refundEligible(row:CaseRow,order:{status:string;transaction_source_kind
 /** Return receipt, inspection, stock movement and refund are separate facts. */
 export class AftersaleService{
   constructor(private readonly pool:pg.Pool,private readonly authority:AuthorityService,
-    private readonly wholeRefundBeforeDispatch=false){}
+    private readonly wholeRefundBeforeDispatch=false,
+    private readonly returnWarehouse?: ReturnType<typeof returnInstruction>){}
   private async shipped(client:DbClient,orderId:string){
     return Boolean((await client.query(`SELECT 1 FROM commerce_shipment WHERE order_id=$1
       UNION ALL SELECT 1 FROM commerce_shipping_sync WHERE order_id=$1`,[orderId])).rowCount);
@@ -136,14 +147,17 @@ export class AftersaleService{
       aggregateVersion:updated.version,businessKey:`support-message:${message.id}`,
       payload:{conversationId:conversation.id,messageId:message.id,senderType:'system',sequence:Number(conversation.next_sequence)},occurredAt:message.created_at});
   }
-  private async view(client:DbClient,row:CaseRow,operator?:string){
+  private async view(client:DbClient,row:CaseRow,operator?:string,canIssueInstruction=false){
     const refund=row.refund_request_id?(await client.query(`SELECT r.state,r.version AS review_version,r.decided_at,i.state AS refund_state,
       i.submission_state,i.execution_kind,i.finalized_at,i.submission_last_error_code,
       (i.submission_quarantined_at IS NOT NULL OR EXISTS(SELECT 1 FROM commission_refund_inbox f
         WHERE f.refund_intent_id=i.id AND f.state='exception' AND f.quarantined_at IS NOT NULL)) AS requires_attention
       FROM commerce_refund_request r
       LEFT JOIN commission_refund_intent i ON i.request_id=r.id WHERE r.id=$1`,[row.refund_request_id])).rows[0]:null;
-    const order=(await client.query<{order_number:string;status:string;transaction_source_kind:string;has_shipment:boolean;refund_beneficiary:boolean}>(`SELECT o.order_number,o.status,o.transaction_source_kind,
+    const order=(await client.query<{order_number:string;status:string;transaction_source_kind:string;has_shipment:boolean;refund_beneficiary:boolean;merchant_return_freight:boolean;product_images:Record<string,{productCode:string;image:string}>}>(`SELECT o.order_number,o.status,o.transaction_source_kind,
+      COALESCE(o.fulfillment_policy #>> '{returnFreight,noReason}'='merchant_reasonable_cost',false) AS merchant_return_freight,
+      (SELECT jsonb_object_agg(l.id, jsonb_build_object('productCode',l.product_code,'image',l.image_path))
+        FROM commerce_order_line l WHERE l.order_id=o.id) AS product_images,
       (EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id) OR
        EXISTS(SELECT 1 FROM commerce_shipping_sync s WHERE s.order_id=o.id)) AS has_shipment,
       EXISTS(SELECT 1 FROM commission_order_snapshot p WHERE p.order_id=o.id AND p.referrer_member_id=$2) AS refund_beneficiary
@@ -163,7 +177,11 @@ export class AftersaleService{
         refundApprovalAllowed:(!row.exception_kind||row.member_id!==operator)&&row.exception_approved_by!==operator&&!order?.refund_beneficiary}:{}),
       kind:row.kind,state:row.state,reason:row.reason,claimBasis:row.claim_basis,
       ...(rejectionReason?{rejectionReason}:{}),
-      supportConversationId:row.support_conversation_id,requestedAt:row.created_at,lines:row.lines,
+      ...(canIssueInstruction && row.kind==='return_refund' && ['requested','awaiting_instruction','awaiting_return'].includes(row.state)
+        ? { merchantReturnFreight:order?.merchant_return_freight??false,
+            defaultReturnWarehouse: this.returnWarehouse??null } : {}),
+      supportConversationId:row.support_conversation_id,requestedAt:row.created_at,
+      lines:(row.lines as Array<{lineId:string}>).map(line=>({...line,...order?.product_images?.[line.lineId]})),
       amountCents:Number(row.amount_cents),version:row.version,returnDestination:row.return_destination?((d:any)=>({version:d.version,recipientName:d.recipientName,phone:d.phone,region:d.region??'',address:d.address,freightPayer:d.freightPayer??'to_be_confirmed',instructions:d.instructions??''}))(row.return_destination):null,
       returnCarrier:row.return_carrier,returnTracking:row.return_tracking,
       shippedInstructionVersion:row.shipped_instruction_version,
@@ -329,12 +347,21 @@ export class AftersaleService{
       if(management)await this.management(client,memberId);else await requireHistoricalMemberWithClient(client,memberId,closedRights);
       const row=(await client.query<CaseRow>('SELECT * FROM commerce_aftersale_case WHERE id=$1 AND ($2::boolean OR member_id=$3)',[caseId,management,memberId])).rows[0];
       if(!row)fail('AFTERSALE_NOT_FOUND','售后案件不存在',404);
+      let canIssueInstruction=false;
+      if(management && ['requested','awaiting_instruction','awaiting_return'].includes(row.state) && row.kind==='return_refund'){
+        try {
+          await this.authority.requireWithClient(client,memberId,'commerce.aftersale.review');
+          canIssueInstruction=true;
+        } catch(error) {
+          if(!(error instanceof DomainError)||error.code!=='CAPABILITY_REQUIRED')throw error;
+        }
+      }
       const events=(await client.query(`SELECT action,note,from_state AS "fromState",to_state AS "toState",case_version AS "version",refund_request_id AS "refundRequestId",created_at AS "createdAt"
         FROM commerce_aftersale_event WHERE case_id=$1 ORDER BY case_version DESC LIMIT 101`,[caseId])).rows;
       const instructions=(await client.query<{version:number;recipient_name:string;phone:string;region:string;address:string;freight_payer:string;instructions:string;issued_at:Date}>(
         `SELECT version,recipient_name,phone,region,address,freight_payer,instructions,issued_at
          FROM commerce_aftersale_return_instruction WHERE case_id=$1 ORDER BY version DESC`,[caseId])).rows;
-      return {...await this.view(client,row,management?memberId:undefined),events:events.slice(0,100).reverse(),historyTruncated:events.length>100,
+      return {...await this.view(client,row,management?memberId:undefined,canIssueInstruction),events:events.slice(0,100).reverse(),historyTruncated:events.length>100,
         returnInstructionHistory:instructions.map(item=>({version:item.version,recipientName:item.recipient_name,
           phone:item.phone,region:item.region,address:item.address,freightPayer:item.freight_payer,
           instructions:item.instructions,issuedAt:item.issued_at}))};
@@ -401,7 +428,11 @@ export class AftersaleService{
       !['lost_in_transit','item_missing','carrier_intercepted','return_impracticable'].includes(String(exceptionKind))
       ||typeof evidenceReference!=='string'||!/^[A-Za-z0-9._:/-]{8,200}$/.test(evidenceReference)))
       fail('AFTERSALE_EXCEPTION_EVIDENCE_REQUIRED','请核对无需寄回的情形和依据编号',422);
-    const instruction=action==='send_return_instruction'?returnInstruction(input):null;
+    if(input.returnInstruction!==undefined && (action!=='approve_return'|| !input.returnInstruction ||
+      typeof input.returnInstruction!=='object'||Array.isArray(input.returnInstruction)))
+      fail('RETURN_INSTRUCTION_INVALID','请完整填写本案退货收件信息',422);
+    const instruction=action==='send_return_instruction'?returnInstruction(input):
+      input.returnInstruction===undefined?null:returnInstruction(input.returnInstruction as Record<string,unknown>);
     const instructionVersion=['ship_return','report_old_route'].includes(action)?input.instructionVersion:null;
     if(instructionVersion!==null&&instructionVersion!==undefined&&(!Number.isSafeInteger(instructionVersion)||Number(instructionVersion)<1))
       fail('RETURN_INSTRUCTION_VERSION_INVALID','请选择实际使用的退货指引版本',422);
@@ -413,8 +444,10 @@ export class AftersaleService{
       const pointer=(await client.query<CaseRow>('SELECT * FROM commerce_aftersale_case WHERE id=$1 AND ($2::boolean OR member_id=$3)',[caseId,management,memberId])).rows[0];
       if(!pointer)fail('AFTERSALE_NOT_FOUND','售后案件不存在',404);
       // Use the same order lock as dispatch/refund commands before the case lock.
-      const order=(await client.query<{status:string;transaction_source_kind:string}>(
-        'SELECT status,transaction_source_kind FROM commerce_order WHERE id=$1 FOR UPDATE',[pointer.order_id])).rows[0];
+      const order=(await client.query<{status:string;transaction_source_kind:string;merchant_return_freight:boolean}>(
+        `SELECT status,transaction_source_kind,
+          COALESCE(fulfillment_policy #>> '{returnFreight,noReason}'='merchant_reasonable_cost',false) AS merchant_return_freight
+          FROM commerce_order WHERE id=$1 FOR UPDATE`,[pointer.order_id])).rows[0];
       const row=(await client.query<CaseRow>('SELECT * FROM commerce_aftersale_case WHERE id=$1 FOR UPDATE',[caseId])).rows[0]!;
       if(context){
         // Refund completion and support commands use this lock before the chat row.
@@ -438,8 +471,12 @@ export class AftersaleService{
       if(action==='approve_return'&&row.state==='requested'&&row.kind==='return_refund'){
         state='awaiting_instruction';
       }
-      if(action==='send_return_instruction'&&instruction&&row.kind==='return_refund'
-        &&['awaiting_instruction','awaiting_return'].includes(row.state)&&!row.return_tracking&&row.shipped_instruction_version===null){
+      const issueInstruction=instruction&&row.kind==='return_refund'&&!row.return_tracking&&row.shipped_instruction_version===null
+        &&((action==='approve_return'&&row.state==='requested')||
+          (action==='send_return_instruction'&&['awaiting_instruction','awaiting_return'].includes(row.state)));
+      if(issueInstruction){
+        if(order?.merchant_return_freight&&instruction.freightPayer!=='merchant')
+          fail('RETURN_FREIGHT_POLICY_CONFLICT','本单退货运费由商家承担',422);
         const latest=(await client.query<{version:number}>(`SELECT version FROM commerce_aftersale_return_instruction
           WHERE case_id=$1 ORDER BY version DESC LIMIT 1`,[caseId])).rows[0];
         destination={version:(latest?.version??0)+1,...instruction};state='awaiting_return';
@@ -497,12 +534,12 @@ export class AftersaleService{
         }
       }
       if(!state)fail('AFTERSALE_STATE_CONFLICT','当前案件状态不允许此操作，请刷新核对');
-      const decisionMessage=action==='approve_return'?'已同意退货。请收到退货指引后再寄回商品。'
+      const decisionMessage=action==='approve_return'&&!issueInstruction?'已同意退货。请收到退货指引后再寄回商品。'
         :action==='reject'?`本次售后申请未通过。\n原因：${why}\n如需协助，请在此会话联系人工客服。`
         :action==='request_info'?`请补充本次售后的信息。\n${why}`
         :action==='request_refund'&&input.approveRefund===true?'已同意退款，请在订单详情查看退款进度。':null;
       let supportConversationId=row.support_conversation_id??context?.conversationId??null;
-      if(!supportConversationId&&(action==='send_return_instruction'||decisionMessage))
+      if(!supportConversationId&&(issueInstruction||decisionMessage))
         supportConversationId=(await this.caseConversation(client,row.member_id)).id;
       const changed=(await client.query<CaseRow>(`UPDATE commerce_aftersale_case SET state=$2,version=version+1,updated_at=clock_timestamp(),
         return_destination=$3,return_carrier=COALESCE($4,return_carrier),return_tracking=COALESCE($5,return_tracking),
@@ -522,7 +559,7 @@ export class AftersaleService{
       if(action==='inspect_return'&&quality==='sellable')
         await this.restockInspectedReturn(client,changed,memberId);
       if(decisionMessage&&supportConversationId)await this.notifyDecision(client,supportConversationId,changed,decisionMessage);
-      if(action==='send_return_instruction'&&instruction){
+      if(issueInstruction){
         if(!supportConversationId)fail('AFTERSALE_SUPPORT_LINK_REQUIRED','请先关联原客服会话后发送退货指引');
         const snapshot=destination as typeof instruction&{version:number};
         await client.query(`INSERT INTO commerce_aftersale_return_instruction

@@ -63,7 +63,7 @@ import { parcelTracking } from './parcelTracking.js';
 import { PaymentAttemptService } from "./paymentAttempt.js";
 import { VerifiedPaymentInbox } from "./verifiedPaymentInbox.js";
 import { VerifiedRefundInbox } from "./verifiedRefundInbox.js";
-import { AftersaleService } from "./aftersale.js";
+import { AftersaleService, configuredReturnWarehouse } from "./aftersale.js";
 import { ManagementAttentionService } from "./managementAttention.js";
 import { RefundCommandService } from "./refundCommand.js";
 import { FulfillmentReleaseService } from "./fulfillmentRelease.js";
@@ -103,6 +103,7 @@ declare module "fastify" {
 }
 
 interface AppDependencies {
+  returnWarehouse?: ReturnType<typeof configuredReturnWarehouse>;
   config: AppConfig;
   pool: pg.Pool;
   storage: ObjectStorage;
@@ -189,7 +190,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   const editorial = new EditorialService(pool,config,storage,authority);
   const editorialComments = new EditorialCommentsService(pool,config,editorial,authority);
   const editorialActivity = new EditorialActivityService(pool,config,editorial);
-  const aftersales = new AftersaleService(pool,authority,dependencies.paymentProtocol?.formalRecovery===true);
+  const aftersales = new AftersaleService(pool,authority,dependencies.paymentProtocol?.formalRecovery===true,dependencies.returnWarehouse);
   const managementAttention = new ManagementAttentionService(pool,config.env);
   const commercial = new CommercialMembershipService(pool, authority,config.env);
   const formalUgc = new FormalUgcService(pool, config, storage, authority);
@@ -1364,6 +1365,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const formalProtocol=isolatedProtocol?undefined:formalPaymentProtocol(config,pool);
   const paymentProtocol=isolatedProtocol??formalProtocol;
   const app = await createApp({ config, pool, storage,
+    returnWarehouse: configuredReturnWarehouse(process.env.AFTERSALE_RETURN_WAREHOUSE_JSON),
     ...(paymentProtocol?{paymentProtocol}:{}) });
   const shipping=process.env.RUN_BACKGROUND_WORKER==="true"?fulfillmentRuntime(config,pool):undefined;
   const shippingWorker=shipping?startWorkerLoop(async()=>{await shipping.runCycle();return false;},

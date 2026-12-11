@@ -2548,31 +2548,55 @@ it('returns exactly one inspected parcel to stock and reconciles the original re
   VALUES($1,$2,'合成物流',clock_timestamp(),$3) RETURNING id`,[order.id,shipping,operator.memberId])).rows[0].id;
  await pool.query(`INSERT INTO commerce_shipment_line(shipment_id,order_line_id,quantity)
   SELECT $1,id,quantity FROM commerce_order_line WHERE order_id=$2`,[shipment,order.id]);
- const service=new AftersaleService(pool,new AuthorityService(pool,'test'));
- const claim=await service.request(owner.memberId,order.id,'sellable-return-claim',{kind:'return_refund',claimBasis:'no_reason'});
+ const intake=await aftersalePost(owner,`/v1/me/orders/${order.id}/aftersales`,
+  {kind:'return_refund',claimBasis:'no_reason'},'sellable-return-claim');
+ expect(intake.statusCode,intake.body).toBe(200);
+ const claim=intake.json();
  const ownOrder=async()=>(await directTarget.inject({url:`/v1/me/orders/${order.id}`,headers:auth(owner.sessionToken)})).json();
  expect(await ownOrder()).toMatchObject({aftersale:{caseId:claim.id,phase:'returning'}});
  const level=async()=>Number((await pool.query('SELECT stock_on_hand FROM catalog_inventory_level WHERE sku_id=$1',[skuId])).rows[0].stock_on_hand);
  const before=await level();
- const action=(actor:TestActor,name:string,expectedVersion:number,extra={})=>service.act(actor.memberId,claim.id,`sellable-return-${name}`,
-  {action:name,expectedVersion,note:'合成实物退货验收',...extra},actor===operator,refundCommands);
- await action(operator,'approve_return',1);
- await action(operator,'send_return_instruction',2,{recipientName:'合成收件人',phone:'13800000000',region:'上海市',address:'合成退货地址，仅供测试',freightPayer:'merchant'});
- await action(owner,'ship_return',3,{carrier:'合成物流',tracking:'RETURN-SYNTHETIC-01'});
- await action(operator,'receive_return',4);
+ const action=async(actor:TestActor,name:string,expectedVersion:number,extra={})=>{
+  const response=await aftersalePost(actor,`/v1/${actor===operator?'management':'me'}/aftersales/${claim.id}/actions`,
+   {action:name,expectedVersion,note:'合成实物退货验收',...extra},`sellable-return-${name}`);
+  expect(response.statusCode,response.body).toBe(200);
+  return response.json();
+ };
+ const destination={recipientName:'合成收件人',phone:'13800000000',region:'上海市',address:'合成退货地址，仅供测试',freightPayer:'merchant'};
+ const approve={action:'approve_return',expectedVersion:1,note:'合成实物退货审批',returnInstruction:destination};
+ const managementPath=`/v1/management/aftersales/${claim.id}/actions`;
+ const requestApproval=(payload:object,key:string)=>directTarget.inject({method:'POST',url:managementPath,
+  headers:{...auth(operator.sessionToken),'idempotency-key':key},payload});
+ const rejected=await requestApproval({...approve,returnInstruction:{...destination,freightPayer:'member'}},'sellable-freight-policy');
+ expect(rejected.statusCode).toBe(422);
+ const accepted=await requestApproval(approve,'sellable-atomic-return');
+ expect(accepted.statusCode,accepted.body).toBe(200);
+ expect(accepted.json()).toMatchObject({state:'awaiting_return',version:2,returnDestination:{...destination,version:1}});
+ expect((await requestApproval(approve,'sellable-atomic-return')).json()).toMatchObject({version:2});
+ expect((await pool.query('SELECT count(*)::int AS n FROM commerce_aftersale_return_instruction WHERE case_id=$1',[claim.id])).rows[0].n).toBe(1);
+ const details=await directTarget.inject({url:`/v1/me/aftersales/${claim.id}`,headers:auth(owner.sessionToken)});
+ expect(details.json()).toMatchObject({returnInstructionHistory:[{...destination,version:1}]});
+ await action(owner,'ship_return',2,{carrier:'合成物流',tracking:'RETURN-SYNTHETIC-01',instructionVersion:1});
+ await action(operator,'receive_return',3);
  expect(await level()).toBe(before);
- expect(await action(operator,'inspect_return',5,{qualityResult:'sellable'})).toMatchObject({inventoryStatus:'restocked',restockedQuantity:1});
- await action(operator,'inspect_return',5,{qualityResult:'sellable'});
+ expect(await action(operator,'inspect_return',4,{qualityResult:'sellable'})).toMatchObject({inventoryStatus:'restocked',restockedQuantity:1});
+ await action(operator,'inspect_return',4,{qualityResult:'sellable'});
  expect(await level()).toBe(before+1);
  expect((await pool.query("SELECT count(*)::int AS n FROM catalog_inventory_adjustment WHERE idempotency_key LIKE $1",[`return:${claim.id}:%`])).rows[0].n).toBe(1);
  expect(await ownOrder()).toMatchObject({aftersale:{caseId:claim.id,phase:'refund_review'}});
- const approval=await action(operator,'request_refund',6,{approveRefund:true});
+ const approval=await action(operator,'request_refund',5,{approveRefund:true});
  expect(approval).toMatchObject({state:'refund_pending',refund:{reviewState:'approved'},resolved:false});
  expect(await ownOrder()).toMatchObject({aftersale:{caseId:claim.id,phase:'refunding'},refundedCents:0});
  const intent=(await pool.query('SELECT out_refund_no FROM commission_refund_intent WHERE request_id=$1',[approval.refundRequestId])).rows[0];
  await refundCommands.processDue();
  const callback=refundCallback(intent.out_refund_no);
  expect((await app.inject({method:'POST',url:'/v1/payments/wechat/refund-callback',headers:{...callback.headers,'Content-Type':'application/json'},payload:callback.raw})).statusCode).toBe(204);
+ await runMoneyWorkerCycle(paymentInbox,refundInbox,refundCommands);
+ const caseUrl=`/v1/me/aftersales/${claim.id}`;
+ expect((await directTarget.inject({url:caseUrl,headers:auth(owner.sessionToken)})).json()).toMatchObject({
+   resolved:true,refund:{executionKind:'wechat',channelState:'succeeded'}});
+ const replay=await app.inject({method:'POST',url:'/v1/payments/wechat/refund-callback',headers:{...signedHeaders(callback.raw),'Content-Type':'application/json'},payload:callback.raw});
+ expect(replay.statusCode,replay.body).toBe(204);
  await runMoneyWorkerCycle(paymentInbox,refundInbox,refundCommands);
  expect(await ownOrder()).toMatchObject({refundedCents:10000});
  expect(await ownOrder()).not.toHaveProperty('aftersale');
