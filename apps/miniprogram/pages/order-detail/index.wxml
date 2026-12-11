@@ -160,8 +160,8 @@
   <view wx:else class="order-address__empty"><text class="detail-copy">暂无收货信息</text><button class="detail-link {{!coreReady||busy||navigating?'text-button--disabled':''}}" bindtap="openOrderSupport" disabled="{{!coreReady||busy||navigating}}" aria-label="就本单收货信息联系客服">联系客服</button></view>
 </view>
 <view class="detail-panel shipment-card">
-  <button class="shipment-card__heading" hover-class="detail-pressed" bindtap="toggleLogistics" aria-expanded="{{logisticsOpen}}" aria-label="{{logisticsOpen?'收起物流详情':'展开物流详情'}}">
-    <text class="detail-heading">物流详情</text><image class="detail-caret {{logisticsOpen?'detail-caret--open':''}}" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+  <button class="detail-panel__head shipment-card__heading" hover-class="detail-pressed" bindtap="toggleLogistics" aria-expanded="{{logisticsOpen}}" aria-label="{{logisticsOpen?'收起物流详情':'展开物流详情'}}">
+    <text class="detail-heading" aria-role="heading">物流详情</text><image class="detail-caret {{logisticsOpen?'detail-caret--open':''}}" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
   </button>
   <view wx:if="{{(shipmentLoading && !shipment)||(trackingLoading&&!tracking&&shipment.id)}}" class="tracking-preview__skeleton" aria-role="status" aria-label="正在读取物流轨迹"><view class="tracking-skeleton-line"/><view wx:if="{{logisticsOpen}}" class="tracking-skeleton-line tracking-skeleton-line--short"/></view>
   <text wx:elif="{{shipmentError && !shipment}}" class="detail-copy" aria-live="polite">{{shipmentError}}</text>
@@ -193,23 +193,45 @@
     <button wx:if="{{!closedRights&&shipment.id&&order.transactionSourceKind!=='verified_commerce'&&!shipment.receiptConfirmedAt}}" class="secondary action-secondary {{busy||!coreReady||shipmentLoading?'secondary--disabled':''}}" hover-class="action-pressed" bindtap="confirmReceipt" disabled="{{busy||!coreReady||shipmentLoading}}" loading="{{busy}}">记录已收到全部商品</button>
   </block>
 </view>
-<view class="detail-panel">
-  <view class="detail-panel__head"><text class="detail-heading" aria-role="heading">订单信息</text>
+<view class="detail-panel order-meta">
+  <view class="detail-panel__head">
+    <text class="detail-heading" aria-role="heading">订单信息</text>
     <button wx:if="{{order.status==='paid'}}" class="detail-link {{busy||!coreReady||navigating?'text-button--disabled':''}}" hover-class="detail-pressed" bindtap="openAftersale" disabled="{{busy||!coreReady||navigating}}">{{order.aftersale?'查看售后进度':'售后服务'}}</button>
   </view>
-  <view class="order-meta-row"><text class="order-meta-label">订单号</text><text class="order-meta-value" user-select>{{order.orderNumber}}</text><button class="detail-link {{!coreReady?'text-button--disabled':''}}" bindtap="copyOrderNumber" disabled="{{!coreReady}}" aria-label="复制订单号">复制</button></view>
-  <view class="order-meta-row"><text class="order-meta-label">下单时间</text><text class="order-meta-value">{{order.createdLabel}}</text></view>
-  <view class="order-meta-row" wx:if="{{order.paidLabel}}"><text class="order-meta-label">支付时间</text><text class="order-meta-value">{{order.paidLabel}}</text></view>
-  <view class="order-meta-row" wx:if="{{shipment.carrierName}}"><text class="order-meta-label">配送方式</text><text class="order-meta-value">{{shipment.carrierName}}</text></view>
-  <view class="order-meta-row" wx:if="{{order.paymentLabel}}"><text class="order-meta-label">支付方式</text><text class="order-meta-value">{{order.paymentLabel}}</text></view>
+  <view class="order-meta-row order-meta-row--number">
+    <text class="order-meta-label">订单号</text>
+    <text class="order-meta-value" user-select>{{order.orderNumber}}</text>
+    <button class="detail-link {{!coreReady?'text-button--disabled':''}}" hover-class="detail-pressed" bindtap="copyOrderNumber" disabled="{{!coreReady}}" aria-label="复制订单号">复制</button>
+  </view>
+  <view class="order-meta-row">
+    <text class="order-meta-label">下单时间</text><text class="order-meta-value">{{order.createdLabel}}</text>
+  </view>
+  <block wx:if="{{order.paidLabel||shipment.carrierName||order.paymentLabel}}">
+    <block wx:if="{{orderInfoExpanded}}">
+      <view class="order-meta-row" wx:if="{{order.paidLabel}}"><text class="order-meta-label">支付时间</text><text class="order-meta-value">{{order.paidLabel}}</text></view>
+      <view class="order-meta-row" wx:if="{{shipment.carrierName}}"><text class="order-meta-label">配送方式</text><text class="order-meta-value">{{shipment.carrierName}}</text></view>
+      <view class="order-meta-row" wx:if="{{order.paymentLabel}}"><text class="order-meta-label">支付方式</text><text class="order-meta-value">{{order.paymentLabel}}</text></view>
+    </block>
+    <button class="detail-link order-meta__toggle" hover-class="detail-pressed" bindtap="toggleOrderInfo" aria-expanded="{{orderInfoExpanded}}" aria-label="{{orderInfoExpanded?'收起订单信息':'展开订单信息'}}">
+      <text>{{orderInfoExpanded?'收起':'展开'}}</text>
+      <image class="detail-caret {{orderInfoExpanded?'detail-caret--open':''}}" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+    </button>
+  </block>
 </view>
 <view wx:if="{{order.status==='paid'}}" class="detail-panel order-assurance">
   <view class="detail-panel__head">
-    <view class="order-assurance__heading"><image src="/assets/icons/shield-check-plum.svg" aria-hidden="true"/><text class="detail-heading" aria-role="heading">安心保障</text></view>
-    <button wx:if="{{order.fulfillmentPolicy}}" class="detail-link" bindtap="toggleFulfillment" aria-expanded="{{fulfillmentOpen}}">{{fulfillmentOpen?'收起规则':'查看规则'}}</button>
+    <view class="order-assurance__heading">
+      <text class="detail-heading" aria-role="heading">安心保障</text>
+      <image class="order-assurance__icon" src="./assets/assurance-shield-gold.png" mode="aspectFit" aria-hidden="true"/>
+    </view>
+    <button wx:if="{{order.fulfillmentPolicy}}" class="detail-link" hover-class="detail-pressed" bindtap="toggleFulfillment" aria-expanded="{{fulfillmentOpen}}">{{fulfillmentOpen?'收起规则':'退货规则'}}</button>
   </view>
-  <view class="order-assurance__row"><text>价格保障</text><text class="order-assurance__status">本单未记录价保约定</text></view>
-  <view class="order-assurance__row"><text>退货运费险</text><text class="order-assurance__status">未查到保单</text></view>
+  <view class="order-assurance__row">
+    <text class="order-assurance__label">价格保障</text><text class="order-assurance__status">本单暂无价保约定</text>
+  </view>
+  <view class="order-assurance__row order-assurance__row--divided">
+    <text class="order-assurance__label">退货运费险</text><text class="order-assurance__status">暂无保单</text>
+  </view>
   <template wx:if="{{fulfillmentOpen}}" is="fulfillment-policy" data="{{policy:order.fulfillmentPolicy,open:true,detailsOnly:true}}"/>
 </view>
 <view wx:if="{{refunds.length||refundError||refundLoading||order.status==='paid'&&runtimeMode==='test'}}" class="order-section refund-card">
