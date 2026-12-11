@@ -8,7 +8,7 @@ import { commerceContextRevision } from '../../services/commerce-command-store';
 import { centsToYuan } from '../../services/commerce';
 import { nativeCatalogImage } from '../../services/catalog';
 import { sectionTabValue } from '../../services/section-tabs';
-import { aftersaleContact, aftersaleSpecification, managementAftersaleActions, managementAftersaleLabels, pendingRefundDecision, refundApprovalAction, type RefundReviewCase } from '../../services/order-aftersale';
+import { aftersaleContact, aftersaleSpecification, managementAftersaleActions, managementAftersaleLabels, managementPrimaryActions, pendingRefundDecision, refundApprovalAction, type RefundReviewCase } from '../../services/order-aftersale';
 const caps:Capability[]=['commerce.aftersale.review','commerce.return.receive','commerce.return.inspect'];
 const labels:Record<string,string>={requested:'等待商家处理',need_info:'请补充信息',awaiting_instruction:'待客服发送退货指引',awaiting_return:'请选择寄回方式',return_in_transit:'退货运输中',return_received:'云仓已收件',quality_checked:'验收完成，待退款',refund_exception_approved:'无需寄回，待退款审批',refund_pending:'退款处理中',rejected:'申请未通过',cancelled:'已撤回'};
 const actions:Record<string,string>={cancel:'撤回申请',provide_info:'提交补充说明',report_old_route:'已按旧版指引寄出，联系客服协助',ship_return:'登记退货运单',request_info:'请用户补充说明',reject:'不予受理并说明',approve_return:'确认需寄回核对',approve_refund_without_return:'核对无需寄回例外',resolve_old_route:'记录旧地址处理结果',receive_return:'确认实际收到退货',inspect_return:'记录质检结果',request_refund:'提交退款审批',reopen_refund:'恢复原售后案件'};
@@ -111,7 +111,7 @@ Page({
   loading:true,busy:false,coreReady:false,error:'',notice:'',note:'',...emptyMail,mailOpen:false,shipmentIndex:0,shipmentOptions:[] as string[],shipmentInstruction:null as ReturnInstruction|null,qualityIndex:0,kindIndex:0,basisIndex:0,
   exceptionIndex:0,exceptionEvidence:'',exceptionOptions:['请选择无法寄回的情形','物流丢件','漏发商品','承运商拦截退回','确实无法合理寄回'],
   kindOptions:['仅退款','退货退款'],basisOptions:['请选择问题类型','七日无理由','商品问题','错发','漏发','物流问题','其他'],
-  qualityOptions:['请选择质检结果','可售','不可售'],routeOutcomeIndex:0,routeOutcomeOptions:['请选择实际处理结果','已联系承运商','已协调转寄','已妥善收到'],available:[] as {action:string;label:string}[],needsReconcile:false,reconciliationReady:false,locked:false},
+  qualityOptions:['请选择质检结果','可售','不可售'],routeOutcomeIndex:0,routeOutcomeOptions:['请选择实际处理结果','已联系承运商','已协调转寄','已妥善收到'],available:[] as {action:string;label:string;primary?:boolean}[],needsReconcile:false,reconciliationReady:false,locked:false},
  onLoad(options:Record<string,string>){this.copyTimers={};this.selection=/^[0-9a-f-]{36}$/i.test(options.caseId??'')?options.caseId!:'';
   const action=options.action??'';
   const known=options.mode==='management'?Object.prototype.hasOwnProperty.call(managementActions,action):['ship_return','provide_info'].includes(action);
@@ -155,8 +155,11 @@ Page({
   label:row.resolved?(row.refund?.executionKind==='local_credit'?'购物权益已退回':'已退款'):row.refund?.reviewState==='rejected'?'退款复核未通过':row.refund?.channelState==='closed'?'退款已关闭':row.refund?.channelState==='abnormal'||row.refund?.requiresAttention?'退款待处理':row.returnRouteReviewRequired?(row.returnTracking?'旧址退货待处理':'待补退货运单'):row.refund?.reviewState==='requested'?'待退款复核':(row.state==='awaiting_return'&&booking&&activePickup(booking)?pickupLabels[booking.state]:undefined)??labels[row.state]??'进度暂未更新',amountLabel:centsToYuan(row.amountCents)};},
  selectActions(row:Row){
   if(this.data.management){
-   const available=managementAftersaleActions(row,this.data.capabilities);
-   return activePickup(row.jdPickup?.booking)?available.filter(item=>!['send_return_instruction','approve_refund_without_return'].includes(item.action)):available;
+   const actions=managementAftersaleActions(row,this.data.capabilities);
+   const available=activePickup(row.jdPickup?.booking)
+    ?actions.filter(item=>!['send_return_instruction','approve_refund_without_return'].includes(item.action)):actions;
+   const primary=available.find(item=>managementPrimaryActions.includes(item.action));
+   return primary?[{...primary,primary:true},...available.filter(item=>item!==primary)]:available;
   }
   const out:string[]=[];
   if(row.resolved||activePickup(row.jdPickup?.booking))return [];

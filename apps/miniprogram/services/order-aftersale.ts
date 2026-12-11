@@ -88,6 +88,8 @@ export const managementAftersaleLabels: Record<ManagementAftersaleAction,string>
   approve_refund_without_return:'无需寄回处理',reopen_refund:'恢复处理',resolve_old_route:'处理旧址退货'
 };
 
+export const managementPrimaryActions = ['approve_pending_refund','request_refund','approve_return','send_return_instruction','receive_return','inspect_return','reopen_refund','resolve_old_route'];
+
 export function managementAftersaleActions(row:RefundReviewCase, capabilities:readonly string[]) {
   if (row.canReview === false) return [];
   const items: Array<{action:ManagementAftersaleAction;label:string}> = [];

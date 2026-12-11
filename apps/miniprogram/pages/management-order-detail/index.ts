@@ -8,13 +8,12 @@ import {beijingDateTimeLabel} from '../../services/business-time';
 import { currentChromeStyle, shouldReduceMotion } from "../../services/layout";
 import {cancelPageReads, pageRead} from "../../services/page-requests";
 import { downloadPrivateMedia, request } from "../../services/api";
-import { aftersaleContact, aftersaleLabels, managementAftersaleActions, orderSupportImageIds, pendingRefundDecision, refundApprovalAction, type ManagementAftersaleAction, type OrderSupportImagePage, type RefundReviewCase } from "../../services/order-aftersale";
+import { aftersaleContact, aftersaleLabels, managementAftersaleActions, managementPrimaryActions, orderSupportImageIds, pendingRefundDecision, refundApprovalAction, type ManagementAftersaleAction, type OrderSupportImagePage, type RefundReviewCase } from "../../services/order-aftersale";
 const labels:Record<string,string>={pending_payment:"待支付",cancelled:"已取消",expired:"已超时",paid:"支付已核验"};
 const syncLabels:Record<string,string>={prepared:"等待微信同步",dispatching:"正在提交微信",verifying:"微信结果核对中",synced:"微信已确认",manual_review:"微信同步待人工核对"};
 const deliveryLabels:Record<string,string>={awaiting_dispatch:"待发货",not_ready:"尚不满足发货条件",shipped:"已交寄",delivered:"已签收",exception:"物流异常"};
 const orderIdPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const inlineActions = ['request_refund','approve_pending_refund','approve_return','reject','reject_pending_refund'];
-const primaryActions = ['approve_pending_refund','request_refund','approve_return','send_return_instruction','receive_return','inspect_return','reopen_refund','resolve_old_route'];
 const caseHeadlines:Record<string,string> = {
  need_info:"待补充资料",awaiting_instruction:"待发送退货地址",awaiting_return:"待买家寄回",
  return_in_transit:"退货运输中",return_received:"退货待质检",quality_checked:"退款待处理",
@@ -207,7 +206,7 @@ Page({
    if(row.id!==caseId||row.orderId!==this.data.id)throw Error("Invalid aftersale details");
    const active=this.data.order?.aftersale?.caseId===row.id;
    const actions=active?managementAftersaleActions(row,this.capabilities):[];
-   const primary=actions.find(item=>primaryActions.includes(item.action));
+   const primary=actions.find(item=>managementPrimaryActions.includes(item.action));
    const rejection=actions.find(item=>item.action==='reject'||item.action==='reject_pending_refund');
    const canReview=row.canReview!==false&&this.capabilities.includes('commerce.aftersale.review');
    const orderLines=(this.data.order?.lines??[]) as CommerceOrder['lines'];
