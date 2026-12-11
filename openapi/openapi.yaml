@@ -2347,7 +2347,7 @@ paths:
       operationId: myCommerceOrderDetail
       security: [{session: []}]
       parameters: [{$ref: '#/components/parameters/OrderId'}]
-      responses: {'200': {description: Owner-only immutable order line and address snapshots}, '404': {$ref: '#/components/responses/Problem'}}
+      responses: {'200': {description: 'Owner-only order line and address snapshots, verified paidAt, paymentMethod (wechat_pay, wechat_pay_and_credit, shopping_credit, or null), actualPaidCents, and paymentDiscountCents.'}, '404': {$ref: '#/components/responses/Problem'}}
   /v1/me/orders/{orderId}/cancel:
     post:
       tags: [Commerce]
@@ -3124,8 +3124,8 @@ paths:
     get:
       operationId: myShipmentTracking
       security: [{session: []}]
-      parameters: [{$ref: '#/components/parameters/OrderId'}, {in: query, name: version, schema: {type: integer, minimum: 1, maximum: 2000000000}}]
-      description: Active owner only. Reads the current waybill using an authorized carrier or the bound WeChat logistics account. Rechecks membership and shipment after external I/O. The optional version rejects superseded parcels for current clients.
+      parameters: [{$ref: '#/components/parameters/OrderId'}, {in: query, name: version, schema: {type: integer, minimum: 1, maximum: 2000000000}}, {in: query, name: cache, schema: {type: string, enum: [prefer]}}]
+      description: Active owner only. Reads the current waybill using an authorized carrier or the bound WeChat logistics account. Rechecks membership and shipment after external I/O. The optional version rejects superseded parcels. cache=prefer returns stored events immediately and sets refreshDue when the active snapshot needs refresh. Confirmed shipments use their archived snapshot.
       responses:
         '200': {description: Newest-first observations from wechat_logistics or jd_logistics, with shipment and order identifiers, observedAt and events}
         '403': {$ref: '#/components/responses/Problem'}

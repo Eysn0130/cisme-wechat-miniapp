@@ -806,6 +806,13 @@ it('commits local shipment and WeChat intent together without network I/O; recei
   expect(await service.detailMine(buyer,order.id)).toMatchObject({logisticsState:'delivered',deliveredAt:expect.any(String),receiptConfirmedAt:null});
   const trackingAudit=(await pool.query("SELECT after_state FROM audit_log WHERE action='commerce.shipment.tracking_read' AND object_id=$1",[one.id])).rows;
   expect(trackingAudit).toHaveLength(1);expect(trackingAudit[0].after_state).toEqual({source:'wechat_logistics',eventCount:1});
+  const sameParcel=await tracked.trackingMine(buyer,order.id,false,one.version);
+  expect(sameParcel).toMatchObject({refreshDue:false,events:[{state:'delivered',message:''}]});
+  expect(trackingCalls).toBe(1);
+  await pool.query("UPDATE commerce_shipment_tracking_snapshot SET checked_at=checked_at-interval '6 minutes' WHERE shipment_id=$1",[one.id]);
+  const stale=await tracked.trackingMine(buyer,order.id,false,one.version,true);
+  expect(stale).toMatchObject({refreshDue:true,events:[{state:'delivered'}]});
+  expect(trackingCalls).toBe(1);
   blockDuringTracking=true;
   await expect(tracked.trackingMine(buyer,order.id)).rejects.toMatchObject({code:'MEMBER_NOT_ACTIVE'});
   await pool.query("UPDATE member SET status='active' WHERE id=$1",[buyer]);
@@ -901,6 +908,9 @@ it('commits local shipment and WeChat intent together without network I/O; recei
   const receipt=await service.confirmReceipt(buyer,order.id,'local-receipt-0001',1);
   expect(await service.confirmReceipt(buyer,order.id,'local-receipt-0001',1)).toEqual(receipt);
   expect(await service.detailMine(buyer,order.id)).toMatchObject({version:2,logisticsState:'delivered',deliveredAt:expect.any(String),receiptConfirmedAt:receipt.receiptConfirmedAt});
+  expect(await tracked.trackingMine(buyer,order.id,false,2)).toMatchObject({refreshDue:false,events:[{state:'delivered',message:''}]});
+  expect(trackingCalls).toBe(2);
+
   const shippingCallsBefore=networkCalls;
   const {WechatReceiptService}=await import('../../services/api/src/wechatReceipt.js');
   let platformState=1,receiptQueries=0;

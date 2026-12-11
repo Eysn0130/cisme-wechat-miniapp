@@ -56,7 +56,7 @@ type OrderRow = {
   subtotal_cents: string; member_discount_cents: string; shipping_cents: string; total_cents: string;
   credit_tender_cents:string;
   pricing_rule_version: string; version: number; expires_at: Date; cancelled_at: Date | null; expired_at: Date | null;
-  terminal_reason: string | null; created_at: Date; updated_at: Date;
+  terminal_reason: string | null; created_at: Date; updated_at: Date; paid_at?:Date|null;
   transaction_source_kind:"synthetic_nonproduction"|"verified_commerce";
 };
 type OrderLineRow = {
@@ -274,6 +274,17 @@ export class CommerceOrderService {
       phoneMasked: addressPayload.phone.length > 4 ? `****${addressPayload.phone.slice(-4)}` : "****",
       province: addressPayload.province, city: addressPayload.city, district: addressPayload.district
     };
+    const paymentFacts=audience==='member'&&row.status==='paid'&&row.transaction_source_kind==='verified_commerce'&&row.paid_at
+      ? (await client.query<{payer_total_cents:string;discount_cents:string}>(`
+        SELECT a.payer_total_cents,a.discount_cents FROM commerce_verified_payment_amount a
+        JOIN commission_payment_inbox i ON i.id=a.payment_inbox_id WHERE i.order_id=$1 AND i.state='applied' LIMIT 2`,[row.id])).rows
+      : [];
+    const verifiedPayment=paymentFacts.length===1?paymentFacts[0]:undefined;
+    const creditAmount=money(row.credit_tender_cents);
+    const paymentMethod=verifiedPayment?(creditAmount>0?'wechat_pay_and_credit':'wechat_pay')
+      : row.status==='paid'&&creditAmount>0&&creditAmount===money(row.total_cents)?'shopping_credit':null;
+    const actualPaidCents=verifiedPayment?money(verifiedPayment.payer_total_cents):paymentMethod==='shopping_credit'?0:null;
+    const paymentDiscountCents=verifiedPayment?money(verifiedPayment.discount_cents):0;
     return { id: row.id, orderNumber: row.order_number, status: row.status, refundedCents, currency: row.currency, subtotalCents: money(row.subtotal_cents),
       ...(paymentReview?{paymentReview}:{}),
       ...(aftersale?{aftersale}:{}),
@@ -286,6 +297,7 @@ export class CommerceOrderService {
       cancelledAt: row.cancelled_at?.toISOString() ?? null, expiredAt: row.expired_at?.toISOString() ?? null,
       terminalReason: row.terminal_reason, createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), paymentAvailable: this.status().paymentAvailable,
       transactionSourceKind:row.transaction_source_kind,
+      ...(audience==='member'?{paidAt:row.status==='paid'?row.paid_at?.toISOString()??null:null,paymentMethod,actualPaidCents,paymentDiscountCents}:{}),
       lines: lines.rows.map(line => ({ id: line.id, lineNumber: line.line_number, productCode: line.product_code, productName: line.product_name,
         skuCode: line.sku_code, skuLabel: line.sku_label, image: line.image_path, quantity: line.quantity,
         unitPriceCents: line.unit_price_cents, subtotalCents: money(line.line_subtotal_cents), discountCents: money(line.line_discount_cents),

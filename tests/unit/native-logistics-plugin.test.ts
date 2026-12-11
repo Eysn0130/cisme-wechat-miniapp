@@ -82,3 +82,30 @@ it('automatically reads the JD parcel on detail entry and keeps delivery separat
   expect(page.data.shipment).toMatchObject({stateLabel:'已完成',fulfillmentLabel:'已完成',receiptConfirmedAt:time});
   expect(page.data.tracking.events[0].label).toBe('已签收');
 });
+
+it('shows the latest and first scan instantly, and disclosure never fetches tracking again',async()=>{
+  const scans=['08:20','07:10','06:11'].map((time,index)=>({
+    time:`2026-12-01T${time}:00Z`,message:'',label:['已签收','派送中','已揽收'][index]
+  }));
+  mocks.request.mockResolvedValueOnce({orderId:id,shipmentId,source:'jd_logistics',observedAt:scans[0]!.time,events:scans});
+  await page.loadTracking();
+  expect(page.data.tracking.preview.map((event:any)=>event.label)).toEqual(['已签收','已揽收']);
+  page.toggleLogistics();expect(page.data.logisticsOpen).toBe(false);
+  page.toggleLogistics();page.showTrackingHistory();expect(page.data.trackingSheetOpen).toBe(true);
+  page.closeTrackingHistory();expect(page.data.trackingSheetOpen).toBe(false);
+  expect(mocks.request).toHaveBeenCalledTimes(1);
+});
+
+it('paints a cached timeline before an overdue background refresh returns',async()=>{
+  const network=deferred();
+  const track={orderId:id,shipmentId,source:'jd_logistics',observedAt:'2026-12-01T01:30:00Z',
+    events:[{time:'2026-12-01T01:15:00Z',label:'已揽收',message:''}]};
+  mocks.request.mockResolvedValueOnce({...track,refreshDue:true}).mockReturnValueOnce(network.promise);
+  await page.loadTracking(true,true);
+  expect(page.data.tracking.events[0].label).toBe('已揽收');expect(page.data.trackingLoading).toBe(true);
+  expect(mocks.request.mock.calls.map(([options])=>options.path)).toEqual([
+    `/v1/me/orders/${id}/shipment/tracking?cache=prefer`,`/v1/me/orders/${id}/shipment/tracking`
+  ]);
+  network.resolve({...track,events:[{...track.events[0],label:'派送中'}]});
+  await vi.waitFor(()=>expect(page.data.tracking.events[0].label).toBe('派送中'));
+});

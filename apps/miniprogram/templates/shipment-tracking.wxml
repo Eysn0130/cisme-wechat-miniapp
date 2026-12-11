@@ -1,6 +1,6 @@
 <template name="shipment-tracking">
   <view class="parcel-timeline" aria-live="polite">
-    <text class="parcel-heading">物流轨迹</text>
+    <text wx:if="{{!hideHeading}}" class="parcel-heading">物流轨迹</text>
     <text wx:if="{{!events.length}}">{{message || '承运商暂无轨迹更新'}}</text>
     <view wx:for="{{events}}" wx:key="key" class="parcel-node">
       <view class="parcel-dot {{index === 0 ? 'parcel-dot-active' : ''}}"/>

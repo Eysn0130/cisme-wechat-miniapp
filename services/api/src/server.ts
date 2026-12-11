@@ -1030,9 +1030,9 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   });
   app.get<{Params:{orderId:string}}>("/v1/me/orders/:orderId/shipment",async request=>
     shipmentRequired().detailMine(request.memberId,request.params.orderId,request.authScope==='privacy_rights'));
-  app.get<{Params:{orderId:string};Querystring:{version?:string}}>("/v1/me/orders/:orderId/shipment/tracking",async(request,reply)=>{
+  app.get<{Params:{orderId:string};Querystring:{version?:string;cache?:string}}>("/v1/me/orders/:orderId/shipment/tracking",async(request,reply)=>{
     reply.header('Cache-Control','no-store, private');
-    return shipmentRequired().trackingMine(request.memberId,request.params.orderId,request.authScope==='privacy_rights',trackingVersion(request.query.version));
+    return shipmentRequired().trackingMine(request.memberId,request.params.orderId,request.authScope==='privacy_rights',trackingVersion(request.query.version),request.query.cache==='prefer');
   });
   app.get("/v1/management/logistics/capabilities",async(request,reply)=>{
     reply.header('Cache-Control','no-store, private');

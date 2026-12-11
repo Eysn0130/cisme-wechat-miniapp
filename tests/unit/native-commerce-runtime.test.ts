@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 const mocks = vi.hoisted(() => ({ token: "member-a", request: vi.fn() }));
 vi.mock("../../apps/miniprogram/services/api", () => ({ request: mocks.request, requireMemberAccess: () => Boolean(mocks.token),
   historicalCommerceToken: () => mocks.token, historicalCommerceClosed: () => false, requireHistoricalCommerceAccess: () => Boolean(mocks.token) }));
-vi.mock("../../apps/miniprogram/services/layout", () => ({ currentChromeStyle: () => "" }));
+vi.mock("../../apps/miniprogram/services/layout", () => ({ currentChromeStyle: () => "", shouldReduceMotion: () => false }));
 const deferred = <T = any>() => {
   let resolve!: (value: T) => void, reject!: (error: unknown) => void;
   const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });

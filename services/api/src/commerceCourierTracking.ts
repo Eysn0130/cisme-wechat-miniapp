@@ -4,6 +4,7 @@ import {transaction} from './db.js';
 import type {DeliveryAddressService} from './deliveryAddress.js';
 import type {ShippingSyncService} from './shippingSync.js';
 import {signedDelivery,type ParcelLookup,type ParcelTracking} from './parcelTracking.js';
+import {saveTrackingSnapshot} from './shipmentTrackingSnapshot.js';
 
 type ParcelVersion={shipmentId:string;version:number};
 
@@ -44,7 +45,7 @@ export class CommerceCourierWatch {
       if(!row)return null;
       const parcel=await this.sync.parcelWithClient(c,row.shipping_sync_id);
       if(parcel.carrierCode!=='JD'||!parcel.trackingNumber)return null;
-      return {shipmentId,version:row.version,orderId:row.order_id,owner:row.member_id,
+      return {shipmentId,version:row.version,parcelRevision:parcel.correctionId??row.shipping_sync_id,orderId:row.order_id,owner:row.member_id,
         parcel:{carrierCode:parcel.carrierCode,trackingNumber:parcel.trackingNumber,carrierName:parcel.correctedCarrierName??row.carrier_name}};
     });
     if(!source){
@@ -60,6 +61,7 @@ export class CommerceCourierWatch {
     if(tracking.status==='unavailable')return;
     await transaction(this.pool,async c=>{
       await rememberCourierTracking(c,source,tracking);
+      await saveTrackingSnapshot(c,source,'jd_logistics',{observedAt:new Date().toISOString(),events:tracking.events});
       await c.query(`UPDATE commerce_courier_tracking SET next_check_at=clock_timestamp()+interval '30 minutes'
         WHERE shipment_id=$1 AND next_check_at=$2`,[shipmentId,lease]);
     });
