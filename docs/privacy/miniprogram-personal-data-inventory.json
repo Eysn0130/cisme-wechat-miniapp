@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "inventoryDate": "2026-12-02",
+  "inventoryDate": "2026-12-10",
   "wechatApis": [
     "wx.base64ToArrayBuffer",
     "wx.canIUse",
@@ -821,6 +821,18 @@
       "serverStorage": "识别请求不写数据库或应用日志，不发送收件人、联系电话、地址或会员/订单编号",
       "currentGate": "固定 HTTPS 目的地；服务端履约权限前后核对；无配置时保持手工录入",
       "recipient": "快递100 www.kuaidi100.com"
+    },
+    {
+      "surface": "product_review",
+      "data": "评价正文、本人订单商品明细标识、作者标识和微信审核结果",
+      "purpose": "核验收货资格、发布评价及内容治理",
+      "boundary": "仅审核通过且主动发表的评价公开正文、昵称、头像和允许公开的身份章。资格与订单明细仅服务端使用。本人导出以及账号关闭流程覆盖评价。"
+    },
+    {
+      "surface": "product_review_vote / product_review_report",
+      "data": "评价标识、会员标识、赞踩选择或举报事件及时间",
+      "purpose": "汇总评价有用性和发现不当评价",
+      "boundary": "公开读取仅含总数，个人赞踩仅向本人返回。举报队列限有社区治理权限的人员。本人导出以及账号关闭流程覆盖赞踩和举报。"
     }
   ],
   "runtimeDataEgress": [
@@ -905,7 +917,7 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "2d431b05bb9d85d8a3e1698c9d583779287b053d3653ce5e038031af063dddcb",
+  "migrationSetSha256": "59f38f6ffae340c28d8c1a0849c4d743cd6df15c2447150b5b4ff1351a9153ae",
   "egressSignatureSha256": "33db71a72ab44e35bc11ec13634cea0334ae723a5ab47cf2c3a574eef6328e01",
   "performanceRepairReview": {
     "date": "2026-09-20",

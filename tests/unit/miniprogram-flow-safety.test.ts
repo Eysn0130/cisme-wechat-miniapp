@@ -174,7 +174,8 @@ describe("mini program submission flow safety", () => {
       expect(route).toContain("wx.showShareMenu");
     }
     expect(productView).toContain("autoplay=\"{{false}}\"");
-    expect(product).not.toContain("createIntersectionObserver");
+    expect(product).toContain("rotation.configure({inViewport:intersectionRatio>=.5})");
+    expect(product).toContain("this.galleryObserver?.disconnect()");
   });
 
 

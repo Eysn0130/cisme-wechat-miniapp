@@ -355,7 +355,7 @@ it('projects paid promotion cards through real fulfillment states without a buye
 
 it('shares the displayed promotion image and opens the public product for Timeline sharing',async()=>{
  const code='aigerong-scalp-repair-essence-100';
- const image='/assets/commerce/product2-glass-v4b.jpg';
+ const image=null;
  const shareId='a'.repeat(32),path=`/pages/product/index?id=${code}&officer_share=${shareId}`;
  m.catalog.mockResolvedValue({items:[{code,image,name:'合成头皮精华',price:29800}],nextCursor:null});
  m.read.mockImplementation(async(request:any)=>request?.path==='/v1/me/sharing-officer/share-assets'

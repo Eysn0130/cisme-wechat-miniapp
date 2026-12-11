@@ -1,0 +1,16 @@
+.reviews{padding:0 38rpx;color:#352a3a}
+.review-state{display:flex;align-items:center;justify-content:center;gap:8px;min-height:96px;color:#796786;font-size:13px}
+.review{display:flex;align-items:flex-start;gap:11px;padding:10px 0 0;border-bottom:1px solid #eee7f0}
+.review-copy{flex:1;min-width:0}
+.review-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;line-height:1.5}
+.review-body{display:block;margin-top:3px;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.55}
+.review-meta,.review-votes,.review-footer{display:flex;align-items:center;color:#74677a;font-size:12px}
+.review-meta{flex-wrap:wrap;column-gap:4px}
+.review-votes{margin-left:auto}
+.review-control{display:flex;align-items:center;justify-content:center;gap:3px;min-width:44px;min-height:44px;padding:0 3px;border:0;background:none;color:inherit;font-size:12px;font-variant-numeric:tabular-nums}
+.review-control.control--disabled{color:#74677a;background:none}
+.review-control--active{color:#56306f;font-weight:600}
+.review-control image{width:17px;height:17px}
+.review-composer{margin-top:16px}
+.review-composer textarea{width:100%;min-height:50px;max-height:180px;padding:10px;border-radius:9px;background:#f6f0f7;font-size:14px}
+.review-footer{justify-content:space-between;gap:8px}

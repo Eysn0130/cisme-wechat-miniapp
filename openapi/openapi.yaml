@@ -2286,6 +2286,59 @@ paths:
       security: []
       parameters: [{name: productCode, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9][a-z0-9-]{2,63}$'}}]
       responses: {'200': {description: One eligible and published product with integer CNY cents and current stock}, '404': {$ref: '#/components/responses/Problem'}}
+  /v1/catalog/{productCode}/reviews:
+    parameters: [{name: productCode, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9][a-z0-9-]{2,63}$'}}]
+    get:
+      tags: [Commerce]
+      operationId: readProductReviews
+      security: [{}, {session: []}]
+      parameters: [{$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/PageLimit'}]
+      responses: {'200': {description: Visible reviews and public author projection with up/down counts and viewer-specific vote and eligibility}, '404': {$ref: '#/components/responses/Problem'}}
+    post:
+      tags: [Commerce, UGC]
+      operationId: createProductReview
+      security: [{session: []}]
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      description: Requires an owned confirmed-receipt line for the product and successful WeChat text safety screening. One review per order line.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [body], properties: {body: {type: string, minLength: 1, maxLength: 300}}}}}}
+      responses: {'200': {description: Created review or exact replay}, '409': {$ref: '#/components/responses/Problem'}, '422': {$ref: '#/components/responses/Problem'}, '503': {$ref: '#/components/responses/Problem'}}
+  /v1/catalog/{productCode}/reviews/{reviewId}/vote:
+    parameters: [{name: productCode, in: path, required: true, schema: {type: string}}, {name: reviewId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}]
+    put:
+      tags: [Commerce]
+      operationId: voteOnProductReview
+      security: [{session: []}]
+      description: Set one vote, switch to the opposite vote, or clear with null. Self-votes are rejected.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [vote], properties: {vote: {enum: [up, down, null]}}}}}}
+      responses: {'200': {description: Current counts and viewer vote}, '403': {$ref: '#/components/responses/Problem'}, '404': {$ref: '#/components/responses/Problem'}}
+  /v1/catalog/{productCode}/reviews/{reviewId}/report:
+    parameters: [{name: productCode, in: path, required: true, schema: {type: string}}, {name: reviewId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}]
+    post:
+      tags: [Commerce, UGC]
+      operationId: reportProductReview
+      security: [{session: []}]
+      responses: {'200': {description: Report submitted or previously recorded}, '404': {$ref: '#/components/responses/Problem'}}
+  /v1/catalog/{productCode}/reviews/{reviewId}:
+    parameters: [{name: productCode, in: path, required: true, schema: {type: string}}, {name: reviewId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}]
+    delete:
+      tags: [Commerce, UGC]
+      operationId: deleteOwnProductReview
+      security: [{session: []}]
+      responses: {'200': {description: Review removed from display}, '404': {$ref: '#/components/responses/Problem'}}
+  /v1/management/product-review-reports:
+    get:
+      tags: [Commerce, UGC]
+      operationId: readProductReviewReports
+      security: [{session: []}]
+      parameters: [{$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/PageLimit'}]
+      responses: {'200': {description: Reported visible reviews for authorized moderators}, '403': {$ref: '#/components/responses/Problem'}}
+  /v1/management/product-review-reports/{reviewId}/hide:
+    post:
+      tags: [Commerce, UGC]
+      operationId: hideReportedProductReview
+      security: [{session: []}]
+      parameters: [{name: reviewId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}]
+      responses: {'200': {description: Review hidden with an audit record}, '403': {$ref: '#/components/responses/Problem'}, '404': {$ref: '#/components/responses/Problem'}}
   /v1/commerce/orders/status:
     get:
       tags: [Commerce]
