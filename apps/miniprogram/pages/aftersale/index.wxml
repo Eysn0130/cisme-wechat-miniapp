@@ -32,16 +32,19 @@
     <view class="buyer-case-summary">
       <view class="buyer-case-heading">
         <text class="buyer-case-status" aria-role="heading">{{selected.label}}</text>
-        <text class="buyer-case-amount">¥{{selected.amountLabel}}</text>
+        <view class="buyer-case-money">
+          <text class="buyer-case-amount">¥{{selected.amountLabel}}</text>
+          <text class="case-muted">{{selected.resolved?'已退金额':'退款金额'}}</text>
+        </view>
       </view>
-      <text class="buyer-case-meta">{{selected.kind==='return_refund'?'退货退款':'仅退款'}}</text>
+      <view class="buyer-case-meta"><text>{{selected.kind==='return_refund'?'退货退款':'仅退款'}}</text><text>{{selected.dateLabel}}</text></view>
       <text wx:if="{{selected.state==='awaiting_instruction' && !selected.terminal}}" class="buyer-case-instruction">收到退货地址后再寄出。</text>
       <text wx:if="{{selected.exceptionResolution && !selected.terminal}}" class="buyer-case-instruction">无需寄回，等待退款处理。</text>
     </view>
 
     <view class="case-section buyer-case-products">
-      <text class="case-section__title">本次商品</text>
       <view wx:for="{{selected.lines}}" wx:key="lineId" class="case-product">
+        <image class="case-product__image" src="{{item.image || '/assets/icons/package-plum.svg'}}" mode="aspectFit" aria-hidden="true"/>
         <view class="case-product__text">
           <text class="case-product__name">{{item.productName}}</text>
           <text wx:if="{{item.specification}}" class="case-muted">{{item.specification}}</text>
@@ -51,35 +54,125 @@
       <view wx:if="{{selected.reasonLabel}}" class="buyer-case-reason"><text class="buyer-case-reason__label">申请原因</text><text class="buyer-case-reason__value">{{selected.reasonLabel}}</text></view>
     </view>
 
-    <view wx:if="{{selected.state==='awaiting_return' && !selected.terminal && selected.returnDestination || selected.returnTracking}}" class="case-section">
-      <text class="case-section__title">{{selected.state==='awaiting_return' && !selected.terminal ? '退货地址' : '退货物流'}}</text>
-      <block wx:if="{{selected.state==='awaiting_return' && !selected.terminal && selected.returnDestination}}">
-        <text class="case-body" user-select>{{selected.returnDestination.recipientName}} · {{selected.returnDestination.phone}}</text>
-        <text class="case-body" user-select>{{selected.returnDestination.region}} {{selected.returnDestination.address}}</text>
-        <text class="case-muted">{{selected.returnDestination.freightPayer==='merchant'?'商家承担运费':selected.returnDestination.freightPayer==='member'?'你承担运费':'运费待确认'}}</text>
-        <text wx:if="{{selected.returnDestination.instructions}}" class="case-body">{{selected.returnDestination.instructions}}</text>
-      </block>
-      <text wx:if="{{selected.returnTracking}}" class="case-body" user-select>{{selected.returnCarrier}} · {{selected.returnTracking}}</text>
+    <view wx:if="{{selected.jdPickup.booking && selected.jdPickup.booking.state!=='rejected'}}" class="case-section">
+      <view class="case-card-heading">
+        <text class="case-section__title">京东上门取件</text>
+        <button wx:if="{{selected.jdPickup.booking.canRefresh && !selected.terminal}}" class="case-inline {{busy || loading || pickupSaving?'control--disabled':''}}" bindtap="refreshPickup" disabled="{{busy || loading || pickupSaving}}">查单</button>
+      </view>
+      <view wx:if="{{!selected.pickupActive}}" class="case-key-value"><text class="case-muted">预约状态</text><text class="case-body">{{selected.jdPickup.booking.label}}</text></view>
+      <view wx:if="{{selected.jdPickup.booking.state!=='canceled'}}" class="case-key-value"><text class="case-muted">取件时段</text><text class="case-body case-numeric">{{selected.jdPickup.booking.windowLabel}}</text></view>
+      <view wx:if="{{selected.jdPickup.booking.waybill && !selected.returnTracking && selected.jdPickup.booking.state!=='canceled'}}" class="case-pickup-waybill">
+        <view class="case-key-value"><text class="case-muted">运单号</text><text class="case-body case-numeric" user-select>{{selected.jdPickup.booking.waybill}}</text></view>
+        <button class="case-copy {{copyLabels.pickup==='已复制' ? 'case-copy--done' : ''}} case-inline {{busy || loading || pickupSaving?'control--disabled':''}}" bindtap="copyPickupWaybill" disabled="{{busy || loading || pickupSaving}}" aria-label="{{copyLabels.pickup || '复制京东取件运单号'}}" aria-live="polite">{{copyLabels.pickup || '复制'}}</button>
+      </view>
+      <view wx:if="{{selected.jdPickup.booking.canCancel && !selected.terminal}}" class="case-pickup-actions">
+        <button class="case-inline {{busy || loading || pickupSaving?'control--disabled':''}}" bindtap="cancelPickup" disabled="{{busy || loading || pickupSaving}}">取消取件</button>
+      </view>
+      <button wx:if="{{selected.pickupNeedsSupport && !selected.terminal}}" class="case-inline buyer-case-cancel {{busy || loading || pickupSaving?'control--disabled':''}}" bindtap="openChat" disabled="{{busy || loading || pickupSaving}}">联系售后</button>
+      <text wx:if="{{pickupError && !pickupOpen && selected.pickupActive}}" class="case-warning" aria-live="polite">{{pickupError}}</text>
+    </view>
+
+    <view wx:if="{{selected.returnTracking}}" class="case-section">
+      <view class="case-card-heading">
+        <text class="case-section__title">退货物流</text>
+        <button class="case-copy {{copyLabels.return==='已复制' ? 'case-copy--done' : ''}} case-inline {{busy || loading || locked ? 'control--disabled' : ''}}" bindtap="copyReturnTracking" disabled="{{busy || loading || locked}}" aria-label="{{copyLabels.return || '复制退货运单号'}}" aria-live="polite">{{copyLabels.return || '复制'}}</button>
+      </view>
+      <view class="case-key-value"><text class="case-muted">快递公司</text><text class="case-body">{{selected.returnCarrier}}</text></view>
+      <view class="case-key-value"><text class="case-muted">运单号</text><text class="case-body case-numeric" user-select>{{selected.returnTracking}}</text></view>
       <text wx:if="{{selected.returnRouteReviewRequired}}" class="case-warning">已按旧地址寄件，客服正在核对。</text>
       <text wx:if="{{selected.routeReviewOutcome && !selected.terminal}}" class="case-muted">{{selected.routeReviewOutcome==='carrier_contacted'?'已联系承运商':selected.routeReviewOutcome==='rerouted'?'已协调转寄':'已妥善收到'}}</text>
     </view>
 
-    <view wx:if="{{available.length}}" id="buyer-aftersale-action" class="case-section buyer-case-actions">
-      <text wx:if="{{selected.state==='awaiting_return' || selected.state==='need_info'}}" class="case-section__title">{{selected.state==='awaiting_return'?'填写退货运单':'补充说明'}}</text>
-      <textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" wx:if="{{selected.state==='need_info'}}" aria-label="补充说明" placeholder="填写要补充的信息" maxlength="500" value="{{note}}" data-field="note" bindinput="edit" disabled="{{busy || locked || needsReconcile}}"/>
+    <view wx:if="{{available.length && (selected.state==='awaiting_return' || selected.state==='need_info')}}" id="buyer-aftersale-action" class="case-section buyer-case-actions">
       <block wx:if="{{selected.state==='awaiting_return'}}">
-        <picker wx:if="{{shipmentOptions.length>1}}" aria-label="实际使用的退货地址" range="{{shipmentOptions}}" value="{{shipmentIndex}}" bindchange="chooseShipmentInstruction" disabled="{{busy || locked || needsReconcile}}"><view class="buyer-case-choice">第 {{shipmentInstruction.version}} 版退货地址<image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></view></picker>
-        <view wx:if="{{!shipmentInstruction}}" class="buyer-case-feedback">
-          <text>退货地址暂不可用</text>
-          <button class="text-button {{busy || loading ? 'control--disabled' : ''}}" bindtap="retry" disabled="{{busy || loading}}">刷新</button>
+        <text class="case-section__title">寄回商品</text>
+        <button wx:if="{{selected.jdPickup.enabled}}" class="case-method {{pickupOpen?'case-method--open':''}} {{busy || locked || pickupSaving || pickupLoading || needsReconcile?'control--disabled':''}}" bindtap="togglePickup" aria-expanded="{{pickupOpen}}" disabled="{{busy || locked || pickupSaving || pickupLoading || needsReconcile}}">
+          <text>京东上门取件</text><image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+        </button>
+        <view wx:if="{{pickupOpen && selected.jdPickup.enabled}}" class="case-pickup-form">
+          <view class="case-card-heading">
+            <text class="case-section__title">取件地址</text>
+            <picker wx:if="{{pickupAddresses.length>1}}" range="{{pickupAddresses}}" range-key="label" value="{{pickupAddressIndex}}" bindchange="choosePickupAddress" disabled="{{pickupSaving || pickupLoading}}" aria-label="更换取件地址">
+              <view class="case-pickup-change">更换</view>
+            </picker>
+          </view>
+          <view wx:if="{{pickupAddress}}" class="case-mail__address">
+            <text class="case-body">{{pickupAddress.name}} · {{pickupAddress.phone}}</text>
+            <text class="case-muted">{{pickupAddress.fullAddress}}</text>
+          </view>
+          <text wx:if="{{pickupLoading}}" class="case-muted" aria-live="polite">正在查询可约时段</text>
+          <picker wx:if="{{pickupDays.length}}" mode="multiSelector" range="{{pickupRange}}" value="{{pickupWheel}}"
+            bindcolumnchange="movePickupWheel" bindchange="choosePickupOption" bindcancel="restorePickupWheel"
+            disabled="{{pickupSaving || pickupLoading}}" aria-label="{{pickupLabel ? '上门时间，'+pickupLabel : '选择上门日期和时段'}}">
+            <view class="case-pickup-choice">
+              <text class="case-body">上门时间</text>
+              <text class="case-muted">{{pickupLabel || '请选择'}}</text>
+              <image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+            </view>
+          </picker>
+          <view wx:if="{{pickupAddress}}" class="case-key-value"><text class="case-muted">退回运费</text><text class="case-body">商家承担</text></view>
+          <view wx:if="{{pickupError}}" class="case-pickup-actions">
+            <text class="case-warning" aria-live="polite">{{pickupError}}</text>
+            <button wx:if="{{!pickupDays.length}}" class="case-inline {{pickupLoading || pickupSaving?'control--disabled':''}}" bindtap="loadPickupOptions" disabled="{{pickupLoading || pickupSaving}}">重试</button>
+          </view>
+          <button wx:if="{{pickupDays.length}}" class="case-primary {{pickupSaving || pickupLoading || !pickupLabel?'control--disabled':''}}" bindtap="bookPickup" loading="{{pickupSaving}}" disabled="{{pickupSaving || pickupLoading || !pickupLabel}}">预约取件</button>
         </view>
-        <text wx:elif="{{selected.returnDestination && shipmentInstruction.version!==selected.returnDestination.version}}" class="case-body" user-select>{{shipmentInstruction.recipientName}} · {{shipmentInstruction.phone}} · {{shipmentInstruction.region}} {{shipmentInstruction.address}}</text>
-        <input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="退货快递公司" placeholder="快递公司" value="{{carrier}}" maxlength="80" data-field="carrier" bindinput="edit" disabled="{{busy || locked || needsReconcile}}"/>
-        <input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="退货运单号" placeholder="运单号" value="{{tracking}}" maxlength="64" data-field="tracking" bindinput="edit" disabled="{{busy || locked || needsReconcile}}"/>
+        <text wx:if="{{pickupError && !pickupOpen}}" class="case-warning" aria-live="polite">{{pickupError}}</text>
+        <button class="case-method {{mailOpen?'case-method--open':''}} {{busy || locked || pickupSaving || needsReconcile ? 'control--disabled' : ''}}" bindtap="toggleMail" aria-expanded="{{mailOpen}}" disabled="{{busy || locked || pickupSaving || needsReconcile}}">
+          <text>自行寄回</text><image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+        </button>
+        <view wx:if="{{mailOpen}}" class="case-mail">
+          <picker wx:if="{{shipmentOptions.length>1}}" aria-label="实际使用的退货地址" range="{{shipmentOptions}}" value="{{shipmentIndex}}" bindchange="chooseShipmentInstruction" disabled="{{busy || locked || needsReconcile}}">
+            <view class="buyer-case-choice"><text>第 {{shipmentInstruction.version}} 版退货地址</text><image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></view>
+          </picker>
+          <block wx:if="{{shipmentInstruction}}">
+            <view class="case-card-heading">
+              <text class="case-section__title">退货地址</text>
+              <button class="case-copy {{copyLabels.address==='已复制' ? 'case-copy--done' : ''}} case-inline {{busy || loading || locked ? 'control--disabled' : ''}}" bindtap="copyReturnAddress" disabled="{{busy || loading || locked}}" aria-label="{{copyLabels.address || '复制退货地址'}}" aria-live="polite">{{copyLabels.address || '复制'}}</button>
+            </view>
+            <view class="case-mail__address">
+              <text class="case-body" user-select>{{shipmentInstruction.recipientName}} · {{shipmentInstruction.phone}}</text>
+              <text class="case-body" user-select>{{shipmentInstruction.region}} {{shipmentInstruction.address}}</text>
+              <text wx:if="{{shipmentInstruction.instructions}}" class="case-muted">{{shipmentInstruction.instructions}}</text>
+            </view>
+            <view class="case-key-value case-mail__freight">
+              <text class="case-muted">退回运费</text>
+              <text class="case-body">{{shipmentInstruction.freightPayer==='merchant'?'商家承担':shipmentInstruction.freightPayer==='member'?'你承担':'联系售后确认'}}</text>
+            </view>
+            <text wx:if="{{shipmentInstruction.freightPayer==='merchant'}}" class="case-muted">先垫付邮费时，请保留运费凭证。</text>
+            <view class="case-mail__form">
+              <view class="case-mail__field">
+                <text class="case-body">快递公司</text>
+                <picker mode="selector" range="{{returnCarriers}}" value="{{carrierIndex}}" bindchange="pickReturnCarrier"
+                  aria-label="{{carrierIndex ? '快递公司，'+returnCarriers[carrierIndex] : '选择快递公司'}}" disabled="{{busy || locked || needsReconcile}}">
+                  <view class="case-mail__select {{carrierIndex ? 'case-mail__select--chosen' : ''}}">
+                    <text>{{returnCarriers[carrierIndex]}}</text>
+                    <image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+                  </view>
+                </picker>
+              </view>
+              <view wx:if="{{carrierIndex===manualCarrierIndex}}" class="case-mail__field">
+                <text class="case-body">公司名称</text>
+                <input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="其他快递公司名称" placeholder="填写快递公司" value="{{carrier}}" maxlength="80" data-field="carrier" bindinput="edit" disabled="{{busy || locked || needsReconcile}}"/>
+              </view>
+              <shipment-form tracking-only="{{true}}" tracking-number="{{tracking}}" tracking-limit="{{64}}" scan-pending="{{returnScanning}}" scan-error="{{mailScanError}}"
+                disabled="{{busy || locked || needsReconcile}}" bind:fieldinput="returnWaybillInput" bind:scan="scanReturnTracking"/>
+              <text wx:if="{{mailError}}" class="case-warning" aria-live="polite">{{mailError}}</text>
+            </view>
+          </block>
+          <view wx:else class="buyer-case-feedback">
+            <text>退货地址暂不可用</text>
+            <button class="text-button {{busy || loading ? 'control--disabled' : ''}}" bindtap="retry" disabled="{{busy || loading}}">刷新</button>
+          </view>
+        </view>
+      </block>
+      <block wx:if="{{selected.state==='need_info'}}">
+        <text class="case-section__title">补充说明</text>
+        <textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" aria-label="补充说明" placeholder="填写要补充的信息" maxlength="500" value="{{note}}" data-field="note" bindinput="edit" disabled="{{busy || locked || needsReconcile}}"/>
       </block>
       <block wx:for="{{available}}" wx:key="action">
-        <button wx:if="{{item.action==='ship_return' || item.action==='provide_info'}}" class="primary {{busy || locked || needsReconcile ? 'primary--disabled' : ''}}" data-action="{{item.action}}" bindtap="submit" disabled="{{busy || locked || needsReconcile}}" loading="{{busy}}"><text class="action-label">{{item.label}}</text></button>
-        <button wx:else class="text-button buyer-case-cancel {{busy || locked || needsReconcile ? 'control--disabled' : ''}}" data-action="{{item.action}}" bindtap="submit" disabled="{{busy || locked || needsReconcile}}">{{item.action==='report_old_route'?'已按旧地址寄出':item.label}}</button>
+        <button wx:if="{{(item.action==='ship_return' && mailOpen && shipmentInstruction) || item.action==='provide_info'}}" class="case-primary {{busy || locked || needsReconcile ? 'control--disabled' : ''}}" data-action="{{item.action}}" bindtap="submit" disabled="{{busy || locked || needsReconcile}}" loading="{{busy}}">{{item.action==='ship_return'?'提交运单':item.label}}</button>
+        <button wx:elif="{{item.action==='cancel' || (item.action==='report_old_route' && mailOpen)}}" class="case-inline buyer-case-cancel {{busy || locked || needsReconcile ? 'control--disabled' : ''}}" data-action="{{item.action}}" bindtap="submit" disabled="{{busy || locked || needsReconcile}}">{{item.action==='report_old_route'?'已按旧地址寄出':item.label}}</button>
       </block>
     </view>
 
@@ -98,11 +191,18 @@
       <text wx:if="{{selected.historyTruncated}}" class="case-muted">仅显示最近的处理记录</text>
     </view>
 
+    <view wx:if="{{selected.refund && selected.refund.executionKind==='wechat' && selected.refund.reviewState==='approved'}}" class="case-section case-refund-channel">
+      <view class="case-key-value"><text class="case-muted">退款方式</text><text class="case-body">原路退回微信支付</text></view>
+    </view>
+
     <view class="buyer-case-links">
-      <button class="buyer-case-link {{busy || loading || locked ? 'control--disabled' : ''}}" bindtap="openOrder" disabled="{{busy || loading || locked}}">
+      <button wx:for="{{available}}" wx:key="action" wx:if="{{item.action==='cancel' && selected.state!=='awaiting_return' && selected.state!=='need_info'}}" class="buyer-case-link {{busy || loading || locked || needsReconcile ? 'control--disabled' : ''}}" data-action="{{item.action}}" bindtap="submit" disabled="{{busy || loading || locked || needsReconcile}}">
+        <text>{{item.label}}</text><image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+      </button>
+      <button class="buyer-case-link buyer-case-link--divider {{busy || loading || locked ? 'control--disabled' : ''}}" bindtap="openOrder" disabled="{{busy || loading || locked}}">
         <text>查看订单</text><text wx:if="{{selected.orderNumber}}" class="buyer-case-link__hint">{{selected.orderNumber}}</text><image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
       </button>
-      <button wx:if="{{selected.supportConversationId}}" class="buyer-case-link buyer-case-link--divider {{busy || loading || locked ? 'control--disabled' : ''}}" bindtap="openChat" disabled="{{busy || loading || locked}}">
+      <button wx:if="{{selected.supportConversationId && (!selected.pickupNeedsSupport || selected.terminal)}}" class="buyer-case-link buyer-case-link--divider {{busy || loading || locked ? 'control--disabled' : ''}}" bindtap="openChat" disabled="{{busy || loading || locked}}">
         <text>{{selected.resolved?'查看售后对话':'联系售后'}}</text><image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
       </button>
     </view>
@@ -110,7 +210,7 @@
 </view>
 <view wx:if="{{management}}" class="aftersale-workbench">
  <view wx:if="{{!selected}}" class="case-tabs"><section-tabs items="{{stages}}" item-key="value" value="{{stage}}" label="售后状态" disabled="{{loading||busy||locked}}" bindchange="selectStage"/></view>
- <view class="case-toolbar"><button wx:if="{{selected}}" class="text-button {{busy||locked||loading?'control--disabled':''}}" bindtap="list" disabled="{{busy||locked||loading}}">返回列表</button><text wx:elif="{{attentionLabel}}">{{attentionLabel}}</text><text wx:elif="{{coreReady}}">共 {{totalCount}} 单</text><view wx:elif="{{loading}}" class="loading-bone case-skeleton case-skeleton--count"/><view class="case-toolbar__actions"><button wx:if="{{attentionLabel&&!selected}}" class="text-button {{loading||busy||locked?'control--disabled':''}}" bindtap="clearAttention" disabled="{{loading||busy||locked}}">全部</button><button class="text-button {{loading||busy?'control--disabled':''}}" bindtap="retry" disabled="{{loading||busy}}">刷新</button></view></view>
+ <view wx:if="{{!selected}}" class="case-toolbar"><text wx:if="{{attentionLabel}}">{{attentionLabel}}</text><text wx:elif="{{coreReady}}">共 {{totalCount}} 单</text><view wx:elif="{{loading}}" class="loading-bone case-skeleton case-skeleton--count"/><view class="case-toolbar__actions"><button wx:if="{{attentionLabel&&!selected}}" class="text-button {{loading||busy||locked?'control--disabled':''}}" bindtap="clearAttention" disabled="{{loading||busy||locked}}">全部</button><button class="text-button {{loading||busy?'control--disabled':''}}" bindtap="retry" disabled="{{loading||busy}}">刷新</button></view></view>
  <view wx:if="{{error}}" class="state state--error"><text>{{error}}</text><button class="text-button {{loading||busy?'control--disabled':''}}" bindtap="retry" disabled="{{loading||busy}}">重试</button></view>
  <view wx:if="{{notice&&!actionId}}" class="case-notice" aria-live="polite">{{notice}}</view>
  <view wx:if="{{needsReconcile||locked}}" class="case-recovery"><text>上次操作待核对</text><view class="case-recovery__actions"><button wx:if="{{locked}}" class="text-button {{!coreReady||busy||loading?'control--disabled':''}}" bindtap="submit" disabled="{{!coreReady||busy||loading}}">重试原操作</button><button class="text-button {{!coreReady||busy||loading?'control--disabled':''}}" bindtap="reconcile" disabled="{{!coreReady||busy||loading}}">核对记录</button></view></view>
@@ -120,30 +220,45 @@
   <button wx:for="{{items}}" wx:key="id" class="case-summary {{busy||locked||loading||needsReconcile?'control--disabled':''}}" data-id="{{item.id}}" bindtap="open" disabled="{{busy||locked||loading||needsReconcile}}" aria-label="{{item.productSummary}}，{{item.label}}，退款金额{{item.amountLabel}}元">
    <view class="case-summary__head"><text class="case-summary__status {{item.resolved?'case-summary__status--done':''}}">{{item.label}}</text><text class="case-summary__amount">¥{{item.amountLabel}}</text></view>
    <text class="case-summary__product">{{item.productSummary||'查看申请商品'}}</text>
-   <text class="case-summary__reason">{{item.reason||'七日无理由'}}</text>
+   <text wx:if="{{item.reasonLabel}}" class="case-summary__reason">{{item.reasonLabel}}</text>
    <view class="case-summary__foot"><text>{{item.kind==='return_refund'?'退货退款':'仅退款'}}<text wx:if="{{item.fulfillmentLabel}}"> · {{item.fulfillmentLabel}}</text></text><text class="case-summary__date">{{item.dateLabel}}<image src="/assets/icons/caret-right-muted.svg" class="case-summary__arrow"/></text></view>
   </button>
   <button wx:if="{{nextCursor}}" class="text-button case-more {{loading||busy||locked?'control--disabled':''}}" bindtap="next" disabled="{{loading||busy||locked}}">查看更多</button>
  </block>
  <block wx:if="{{coreReady&&selected}}">
   <view class="case-overview"><view class="case-overview__head"><text class="case-overview__status">{{selected.label}}</text><text class="case-overview__amount">¥{{selected.amountLabel}}</text></view><view class="case-overview__meta"><text>{{selected.kind==='return_refund'?'退货退款':'仅退款'}}<text wx:if="{{selected.fulfillmentLabel}}"> · {{selected.fulfillmentLabel}}</text></text><text>{{selected.dateLabel}}</text></view>
-   <view class="case-order"><text class="case-order__number" user-select>{{selected.orderNumber||selected.id}}</text><button wx:if="{{selected.orderNumber}}" class="text-button {{busy||loading?'control--disabled':''}}" bindtap="copyOrder" disabled="{{busy||loading}}">复制</button><button wx:if="{{canOrder}}" class="text-button {{busy||loading||locked?'control--disabled':''}}" bindtap="openOrder" disabled="{{busy||loading||locked}}">订单</button></view>
+   <view class="case-order"><text class="case-order__number" user-select>{{selected.orderNumber||selected.id}}</text><button wx:if="{{selected.orderNumber}}" class="case-copy {{copyLabels.order==='已复制' ? 'case-copy--done' : ''}} text-button {{busy||loading?'control--disabled':''}}" bindtap="copyOrder" disabled="{{busy||loading}}" aria-label="{{copyLabels.order || '复制订单号'}}" aria-live="polite">{{copyLabels.order || '复制'}}</button><button wx:if="{{canOrder}}" class="text-button {{busy||loading||locked?'control--disabled':''}}" bindtap="openOrder" disabled="{{busy||loading||locked}}">订单</button></view>
   </view>
-  <view class="case-section"><text class="case-section__title">申请内容</text><view wx:for="{{selected.lines}}" wx:key="lineId" class="case-product"><view class="case-product__text"><text class="case-product__name">{{item.productName}}</text><text class="case-muted">{{item.skuLabel}}</text></view><text class="case-product__quantity">×{{item.quantity}}</text></view><text class="case-reason">{{selected.reason||'七日无理由'}}</text></view>
+  <view class="case-section">
+   <text class="case-section__title">申请商品</text>
+   <view wx:for="{{selected.lines}}" wx:key="lineId" class="case-product">
+    <image class="case-product__image" src="{{item.image || '/assets/icons/package-plum.svg'}}" mode="aspectFit" aria-hidden="true"/>
+    <view class="case-product__text"><text class="case-product__name">{{item.productName}}</text><text wx:if="{{item.specification}}" class="case-muted">{{item.specification}}</text></view>
+    <text class="case-product__quantity">× {{item.quantity}}</text>
+   </view>
+   <view wx:if="{{selected.reasonLabel}}" class="case-key-value"><text class="case-muted">申请原因</text><text class="case-body">{{selected.reasonLabel}}</text></view>
+  </view>
+  <view wx:if="{{selected.jdPickup.booking && selected.jdPickup.booking.state!=='rejected'}}" class="case-section">
+    <text class="case-section__title">京东上门取件</text>
+    <view class="case-key-value"><text class="case-muted">预约状态</text><text class="case-body">{{selected.jdPickup.booking.label}}</text></view>
+    <view wx:if="{{selected.jdPickup.booking.state!=='canceled'}}" class="case-key-value"><text class="case-muted">取件时段</text><text class="case-body">{{selected.jdPickup.booking.windowLabel}}</text></view>
+    <view wx:if="{{selected.jdPickup.booking.waybill && !selected.returnTracking && selected.jdPickup.booking.state!=='canceled'}}" class="case-key-value">
+      <text class="case-muted">运单号</text><text class="case-body case-numeric" user-select>{{selected.jdPickup.booking.waybill}}</text>
+    </view>
+  </view>
   <view wx:if="{{selected.returnDestination||selected.returnTracking||selected.qualityResult||selected.exceptionResolution}}" class="case-section"><text class="case-section__title">退货信息</text><block wx:if="{{selected.returnDestination}}"><text class="case-body" user-select>{{selected.returnDestination.recipientName}} · {{selected.returnDestination.phone}}</text><text class="case-body" user-select>{{selected.returnDestination.region}} {{selected.returnDestination.address}}</text><text class="case-muted">{{selected.returnDestination.freightPayer==='merchant'?'商家承担运费':'会员承担运费'}} · 第 {{selected.returnDestination.version}} 版地址</text><text wx:if="{{selected.returnDestination.instructions}}" class="case-body">{{selected.returnDestination.instructions}}</text></block><text wx:if="{{selected.returnTracking}}" class="case-body" user-select>{{selected.returnCarrier}} · {{selected.returnTracking}}</text><text wx:if="{{selected.shippedInstructionVersion}}" class="case-muted">按第 {{selected.shippedInstructionVersion}} 版地址寄回</text><text wx:if="{{selected.returnRouteReviewRequired}}" class="case-warning">旧地址寄件，请协助核对</text><text wx:if="{{selected.routeReviewOutcome}}" class="case-muted">{{selected.routeReviewOutcome==='carrier_contacted'?'已联系承运商':selected.routeReviewOutcome==='rerouted'?'已协调转寄':'已妥善收到'}}</text><text wx:if="{{selected.qualityResult}}" class="case-body">质检{{selected.qualityResult==='sellable'?'可售':'不可售'}}</text><text wx:if="{{selected.exceptionResolution}}" class="case-muted" user-select>无需寄回 · {{selected.exceptionResolution.evidenceReference}}</text></view>
   <text wx:if="{{management && selected.restockedQuantity}}" class="case-muted">已回库 {{selected.restockedQuantity}} 件</text>
   <text wx:if="{{management && selected.partialBeforeDispatch}}" class="case-muted">未交寄订单需退款全部未退款商品。请联系买家更新申请。</text>
-  <view class="case-section case-decision"><text wx:if="{{selected.canReview===false}}" class="case-muted">本人的售后需由其他管理员处理</text><button wx:for="{{available}}" wx:key="action" class="{{index===0?'case-primary':'text-button'}} {{item.action==='reject'?'case-danger':''}} {{busy||loading||locked||needsReconcile?'control--disabled':''}}" data-action="{{item.action}}" bindtap="prepareAction" disabled="{{busy||loading||locked||needsReconcile}}">{{item.label}}</button><button wx:if="{{canFinance&&selected.refund&&(selected.refund.requiresAttention||selected.refund.channelState==='abnormal')}}" class="text-button {{busy||loading||locked?'control--disabled':''}}" bindtap="openFinance" disabled="{{busy||loading||locked}}">查看退款异常</button><button wx:if="{{canChat && !selected.resolved && selected.canReview!==false}}" class="text-button {{busy||loading||locked?'control--disabled':''}}" bindtap="openChat" disabled="{{busy||loading||locked}}">联系用户</button></view>
+  <view wx:if="{{available.length || selected.canReview===false || canChat && !selected.resolved || canFinance && selected.refund && (selected.refund.requiresAttention || selected.refund.channelState==='abnormal')}}" class="case-section case-decision"><text wx:if="{{selected.canReview===false}}" class="case-muted">本人的售后需由其他管理员处理</text><button wx:for="{{available}}" wx:key="action" class="{{item.primary?'case-primary':'text-button'}} {{item.action==='reject'?'case-danger':''}} {{busy||loading||locked||needsReconcile?'control--disabled':''}}" data-action="{{item.action}}" bindtap="prepareAction" disabled="{{busy||loading||locked||needsReconcile}}">{{item.label}}</button><button wx:if="{{canFinance&&selected.refund&&(selected.refund.requiresAttention||selected.refund.channelState==='abnormal')}}" class="text-button {{busy||loading||locked?'control--disabled':''}}" bindtap="openFinance" disabled="{{busy||loading||locked}}">查看退款异常</button><button wx:if="{{canChat && !selected.resolved && selected.canReview!==false}}" class="text-button {{busy||loading||locked?'control--disabled':''}}" bindtap="openChat" disabled="{{busy||loading||locked}}">联系用户</button></view>
   <view class="case-section"><text class="case-section__title">处理记录</text><view wx:for="{{selected.events}}" wx:key="version" class="case-history"><view class="case-history__head"><text>{{item.actionLabel}}</text><text class="case-muted case-history__date">{{item.dateLabel}}</text></view><text class="case-muted">{{item.note}}</text></view><text wx:if="{{selected.historyTruncated}}" class="case-muted">最近 100 条记录</text></view>
  </block>
 </view>
-<view wx:if="{{management&&actionId}}" class="case-sheet-mask" bindtap="closeAction" catchtouchmove="swallow"><view class="case-sheet" catchtap="swallow" aria-role="dialog" aria-modal="{{true}}" aria-label="{{actionTitle}}"><view class="case-sheet__head"><text>{{actionTitle}}</text><button class="text-button {{busy||locked?'control--disabled':''}}" bindtap="closeAction" disabled="{{busy||locked}}">关闭</button></view><scroll-view class="case-sheet__scroll" style="height:{{actionId==='send_return_instruction'?'50vh':actionNoteRequired?'36vh':'24vh'}}" scroll-y enhanced show-scrollbar="{{false}}"><view class="case-sheet__body"><view class="case-sheet__summary"><text class="case-sheet__product">{{selected.productSummary}}</text><text class="case-sheet__amount">¥{{selected.amountLabel}}</text></view>
- <text wx:if="{{actionId==='request_refund' || actionId==='approve_pending_refund'}}" class="case-muted">{{selected.fulfillment.canRefundWithoutReturn?'未发货，无需寄回。':'按本次售后金额退款。'}}{{actionDirectRefund?'确认后将提交原路退款。':'提交后等待退款复核。'}}</text>
- <block wx:if="{{actionId==='send_return_instruction'}}"><input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="退货收件人" placeholder="收件人" data-field="recipientName" value="{{recipientName}}" bindinput="edit" maxlength="80" disabled="{{busy||locked}}"/><input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="退货收件电话" type="number" placeholder="联系电话" data-field="returnPhone" value="{{returnPhone}}" bindinput="edit" maxlength="20" disabled="{{busy||locked}}"/><input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="退货收件地区" placeholder="省、市、区" data-field="returnRegion" value="{{returnRegion}}" bindinput="edit" maxlength="100" disabled="{{busy||locked}}"/><textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" aria-label="退货详细地址" placeholder="详细地址" data-field="returnAddress" value="{{returnAddress}}" bindinput="edit" maxlength="300" disabled="{{busy||locked}}"/><picker aria-label="退货运费承担方" range="{{freightOptions}}" value="{{freightIndex}}" bindchange="chooseFreight" disabled="{{busy||locked}}"><view class="choice">{{freightOptions[freightIndex]}}</view></picker><input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="退货备注" placeholder="寄回备注（选填）" data-field="returnInstructions" value="{{returnInstructions}}" bindinput="edit" maxlength="500" disabled="{{busy||locked}}"/></block>
+<view wx:if="{{management&&actionId}}" class="case-sheet-mask" bindtap="closeAction" catchtouchmove="swallow"><view class="case-sheet" catchtap="swallow" aria-role="dialog" aria-modal="{{true}}" aria-label="{{actionTitle}}"><view class="case-sheet__head"><text>{{actionTitle}}</text><button class="text-button {{busy||locked?'control--disabled':''}}" bindtap="closeAction" disabled="{{busy||locked}}">关闭</button></view><scroll-view class="case-sheet__scroll" style="height:{{actionId==='send_return_instruction'||actionId==='approve_return'?'50vh':actionNoteRequired?'36vh':actionId==='inspect_return'||actionId==='resolve_old_route'?'128px':'104px'}}" scroll-y enhanced show-scrollbar="{{false}}"><view class="case-sheet__body"><view class="case-sheet__summary"><text class="case-sheet__product">{{selected.productSummary}}</text><text class="case-sheet__amount">¥{{selected.amountLabel}}</text></view>
+ <text wx:if="{{actionId==='request_refund' || actionId==='approve_pending_refund'}}" class="case-muted">{{selected.fulfillment.canRefundWithoutReturn?'未发货，无需寄回 · ':''}}{{actionDirectRefund?'原路退款':'提交退款复核'}}</text>
+ <block wx:if="{{actionId==='send_return_instruction'||actionId==='approve_return'}}"><view class="case-sheet__field"><text class="case-muted">收件人</text><input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="退货收件人" placeholder="收件人" data-field="recipientName" value="{{recipientName}}" bindinput="edit" maxlength="80" disabled="{{busy||locked}}"/></view><view class="case-sheet__field"><text class="case-muted">联系电话</text><input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="退货收件电话" placeholder="联系电话" data-field="returnPhone" value="{{returnPhone}}" bindinput="edit" maxlength="20" disabled="{{busy||locked}}"/></view><view class="case-sheet__field"><text class="case-muted">收件地区</text><input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="退货收件地区" placeholder="省、市、区" data-field="returnRegion" value="{{returnRegion}}" bindinput="edit" maxlength="100" disabled="{{busy||locked}}"/></view><view class="case-sheet__field"><text class="case-muted">详细地址</text><textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" aria-label="退货详细地址" placeholder="详细地址" data-field="returnAddress" value="{{returnAddress}}" bindinput="edit" maxlength="300" disabled="{{busy||locked}}"/></view><view wx:if="{{selected.merchantReturnFreight}}" class="case-key-value"><text class="case-muted">退回运费</text><text class="case-body">商家承担</text></view><picker wx:else aria-label="退货运费承担方" range="{{freightOptions}}" value="{{freightIndex}}" bindchange="chooseFreight" disabled="{{busy||locked}}"><view class="choice">{{freightOptions[freightIndex]}}</view></picker><input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="退货备注" placeholder="寄回备注（选填）" data-field="returnInstructions" value="{{returnInstructions}}" bindinput="edit" maxlength="500" disabled="{{busy||locked}}"/></block>
  <picker wx:if="{{actionId==='inspect_return'}}" aria-label="质检结果" range="{{qualityOptions}}" value="{{qualityIndex}}" bindchange="chooseQuality" disabled="{{busy||locked}}"><view class="choice">{{qualityOptions[qualityIndex]}}</view></picker>
  <picker wx:if="{{actionId==='resolve_old_route'}}" aria-label="旧址退货处理结果" range="{{routeOutcomeOptions}}" value="{{routeOutcomeIndex}}" bindchange="chooseRouteOutcome" disabled="{{busy||locked}}"><view class="choice">{{routeOutcomeOptions[routeOutcomeIndex]}}</view></picker>
  <block wx:if="{{actionId==='approve_refund_without_return'}}"><picker aria-label="无需寄回情形" range="{{exceptionOptions}}" value="{{exceptionIndex}}" bindchange="chooseException" disabled="{{busy||locked}}"><view class="choice">{{exceptionOptions[exceptionIndex]}}</view></picker><input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="例外依据编号" placeholder="物流或客服记录编号" data-field="exceptionEvidence" value="{{exceptionEvidence}}" bindinput="edit" maxlength="200" disabled="{{busy||locked}}"/></block>
- <text wx:if="{{actionId==='reject'||actionId==='request_info'}}" class="case-muted">这段说明会发到用户的客服会话。</text>
  <textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" wx:if="{{actionNoteRequired}}" aria-label="{{actionId==='reject'?'拒绝原因':'处理说明'}}" placeholder="{{actionId==='reject'?'填写拒绝原因':'填写处理说明'}}" data-field="note" value="{{note}}" bindinput="edit" maxlength="500" disabled="{{busy||locked}}"/>
  <text wx:if="{{notice}}" class="case-warning" aria-live="polite">{{notice}}</text></view></scroll-view><view class="case-sheet__footer"><button class="case-primary {{busy||loading||locked||needsReconcile?'control--disabled':''}}" bindtap="submitPrepared" disabled="{{busy||loading||locked||needsReconcile}}" loading="{{busy}}">{{actionTitle}}</button></view></view></view>
 </view>

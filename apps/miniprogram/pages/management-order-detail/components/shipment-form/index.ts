@@ -3,6 +3,9 @@ import { dismissNativeKeyboardOnTap } from "../../../../services/native-keyboard
 Component({
   options: { styleIsolation: "apply-shared" },
   properties: {
+    trackingOnly: { type: Boolean, value: false },
+    scanPending: { type: Boolean, value: false },
+    scanError: { type: String, value: '' },
     heading: { type: Boolean, value: false },
     recovery: { type: Boolean, value: false },
     correcting: { type: Boolean, value: false },

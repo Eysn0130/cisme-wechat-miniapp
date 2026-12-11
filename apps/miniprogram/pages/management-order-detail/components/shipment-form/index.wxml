@@ -1,15 +1,17 @@
-<view class="shipping-form {{heading ? 'shipping-form--sheet' : ''}}" capture-bind:tap="dismissNativeKeyboardOnTap">
+<view class="shipping-form {{trackingOnly ? 'shipping-form--tracking' : ''}} {{heading ? 'shipping-form--sheet' : ''}}" capture-bind:tap="dismissNativeKeyboardOnTap">
   <text wx:if="{{heading}}" class="shipping-form__heading">发货与物流</text>
   <block wx:if="{{!recovery}}">
     <label class="shipping-form__label">
-      <text>{{correcting ? '新运单号' : '运单号'}}</text>
+      <text class="shipping-form__tracking-label">{{correcting ? '新运单号' : '运单号'}}</text>
       <view class="shipping-form__scan-field">
         <input class="shipping-form__input shipping-form__scan-input" data-keyboard-field="input" hold-keyboard="{{false}}" data-field="trackingNumber" bindinput="input" bindblur="blur" value="{{trackingNumber}}" maxlength="{{trackingLimit}}" type="text" disabled="{{disabled}}" aria-label="运单号" placeholder="输入运单号"/>
-        <button class="shipping-form__scan {{disabled ? 'control--disabled' : ''}}" bindtap="scan" disabled="{{disabled}}" aria-label="扫码录入运单号">
+        <button class="shipping-form__scan {{disabled || scanPending ? 'control--disabled' : ''}}" bindtap="scan" disabled="{{disabled || scanPending}}" aria-label="扫码录入运单号">
           <image class="shipping-form__scan-icon" src="./scan-barcode.svg" mode="aspectFit" aria-hidden="true"/>
         </button>
       </view>
     </label>
+    <text wx:if="{{scanError}}" class="shipping-form__error" aria-live="polite">{{scanError}}</text>
+    <block wx:if="{{!trackingOnly}}">
     <label class="shipping-form__label">
       <text>承运商</text>
       <picker wx:if="{{carrierLabels.length > 1 && !manualCarrier}}" range="{{carrierLabels}}" value="{{carrierIndex}}" bindchange="pick" disabled="{{disabled}}" aria-label="选择承运商">
@@ -35,7 +37,8 @@
       <button wx:for="{{carrierSuggestions}}" wx:key="id" class="shipping-form__text-button {{disabled ? 'control--disabled' : ''}}" bindtap="choose" data-id="{{item.id}}" disabled="{{disabled}}">{{item.name}}</button>
     </view>
     <button wx:if="{{allowManualCarrier && carrierLabels.length > 1}}" class="shipping-form__text-button {{disabled ? 'control--disabled' : ''}}" bindtap="toggleManual" disabled="{{disabled}}">{{manualCarrier ? '从列表选择' : '列表没有承运商'}}</button>
+    </block>
   </block>
   <slot/>
-  <button class="shipment-submit {{disabled ? 'control--disabled' : ''}}" bindtap="submit" disabled="{{disabled}}" loading="{{busy}}">{{submitLabel}}</button>
+  <button wx:if="{{!trackingOnly}}" class="shipment-submit {{disabled ? 'control--disabled' : ''}}" bindtap="submit" disabled="{{disabled}}" loading="{{busy}}">{{submitLabel}}</button>
 </view>

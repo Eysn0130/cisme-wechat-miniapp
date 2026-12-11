@@ -35,3 +35,8 @@
   background: var(--cisme-plum); color: #fff; font-size: 28rpx; font-weight: 500;
 }
 .shipping-form .control--disabled { opacity: .45; }
+
+.shipping-form__error { color: var(--cisme-danger); font-size: var(--cisme-text-small); line-height: 1.5; overflow-wrap: anywhere; }
+.shipping-form--tracking .shipping-form__label { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 10px; }
+.shipping-form--tracking .shipping-form__tracking-label { font-size: 14px; color: var(--cisme-ink); }
+.shipping-form--tracking .shipping-form__error { margin-left: 72px; }

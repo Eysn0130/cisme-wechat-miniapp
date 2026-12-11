@@ -44,7 +44,7 @@ function supportSheetSizes(){
   try{
     const {windowHeight,statusBarHeight}=wx.getWindowInfo();
     const available=windowHeight-Math.max(52,(statusBarHeight??0)+40);
-    return {sheetHeight:windowHeight<=640?'86vh':'72vh',sheetWritingHeight:`${Math.round(Math.min(available,windowHeight*.9))}px`};
+    return {sheetHeight:windowHeight<=640?'86vh':`${Math.min(470, Math.round(windowHeight * .68))}px`,sheetWritingHeight:`${Math.round(Math.min(available,windowHeight*.9))}px`};
   }catch{return {sheetHeight:'72vh',sheetWritingHeight:'88vh'};}
 }
 Page({
@@ -54,7 +54,7 @@ Page({
   wechatReturn:null as 'success'|'fail'|'cancel'|null,shipmentAttempt:0,receiptQueryAttempt:0,receiptAutoKey:"",
   launchAftersale:false,
   sheetTimer:null as ReturnType<typeof setTimeout>|null,sheetFailures:0,sheetReadEpoch:0,sheetPollInFlight:false,sheetValidationError:false,
-  data:{rewardOwner:'',fulfillmentOpen:false,...initialRuntimeView(),closedRights:false,coreReady:false,visible:true,readEpoch:0,runtimeEpoch:0,refreshOnShow:false,chromeStyle:currentChromeStyle(),id:"",order:null as (CommerceOrder<MemberOrderAddress>&Record<string,unknown>)|null,
+  data:{rewardOwner:'',fulfillmentOpen:false,orderInfoExpanded:false,addressExpanded:false,addressCanExpand:false,...initialRuntimeView(),closedRights:false,coreReady:false,visible:true,readEpoch:0,runtimeEpoch:0,refreshOnShow:false,chromeStyle:currentChromeStyle(),id:"",order:null as (CommerceOrder<MemberOrderAddress>&Record<string,unknown>)|null,
     tracking:null as {events:ReturnType<typeof trackingRows>;preview:ReturnType<typeof trackingRows>}|null,logisticsOpen:true,detailPanelMode:'support' as 'support'|'tracking',trackingSheetOpen:false,reducedTrackingMotion:false,trackingLoading:false,trackingError:"",shipment:null as (OrderShipment&{stateLabel:string;shippedLabel:string;fulfillmentLabel:string|null;noCourier:boolean})|null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,isolatedPayment:false,paymentRecovery:false,refunds:[] as RefundRow[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null as string|null,refundLoading:false,refundMoreLoading:false,refundError:"",
     refundFormVisible:false,refundAmount:"",refundReason:"",refundKey:"",actionStatus:"",actionError:"",
     loading:true,busy:false,navigating:false,error:"",invalidId:false,cancelKey:"",pageAlive:true,epoch:0,
@@ -73,7 +73,7 @@ Page({
   qualificationTimer:null as ReturnType<typeof setTimeout>|null,
   paymentFollowupTimer:null as ReturnType<typeof setTimeout>|null,
   paymentFollowupPending:false,
-  onResize(){this.setData({chromeStyle:currentChromeStyle(),...supportSheetSizes()});},onLoad(query:Record<string,string|undefined>){const id=query.id??"";
+  onResize(){this.setData({chromeStyle:currentChromeStyle(),...supportSheetSizes()},()=>this.measureAddress());},onLoad(query:Record<string,string|undefined>){const id=query.id??"";
     this.qualificationKey=query.sharingQualification??'';
     this.merchantOrderNumber=query.outTradeNo??query.merchant_trade_no??"";
     this.launchAftersale=query.aftersale==='1';
@@ -100,7 +100,7 @@ Page({
   syncSession(){const token=historicalCommerceToken(),changed=token!==this.lastSessionToken||this.lastSessionRevision!==commerceContextRevision();
     if(changed){this.stopQualificationMoment();this.stopPaymentFollowup();this.paymentFollowupPending=false;}
     if(changed&&this.merchantOrderNumber)this.setData({id:''});
-    if(changed){clearWechatReceiptReturn();this.wechatReturn=null;this.receiptQueryAttempt+=1;this.lastSessionToken=token;this.lastSessionRevision=commerceContextRevision();this.data.epoch+=1;this.setData({fulfillmentOpen:false,...initialRuntimeView(),busy:false,coreReady:false,isolatedPayment:false,paymentRecovery:false,order:null,logisticsOpen:true,trackingSheetOpen:false,tracking:null,trackingLoading:false,trackingError:"",shipment:null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,refunds:[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null,
+    if(changed){clearWechatReceiptReturn();this.wechatReturn=null;this.receiptQueryAttempt+=1;this.lastSessionToken=token;this.lastSessionRevision=commerceContextRevision();this.data.epoch+=1;this.setData({fulfillmentOpen:false,orderInfoExpanded:false,addressExpanded:false,addressCanExpand:false,...initialRuntimeView(),busy:false,coreReady:false,isolatedPayment:false,paymentRecovery:false,order:null,logisticsOpen:true,trackingSheetOpen:false,tracking:null,trackingLoading:false,trackingError:"",shipment:null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,refunds:[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null,
       refundFormVisible:false,refundAmount:"",refundReason:"",refundKey:"",cancelKey:"",actionError:"",actionStatus:""});}
     if(changed){this.stopSheetPoll();this.sheetReadEpoch+=1;this.sheetValidationError=false;this.setData({supportSheetOpen:false,sheetCasesReady:false,sheetLinesReady:false,sheetHasRemaining:false,sheetWholeOrder:false,sheetFulfillment:'',sheetApplicationLabel:'',sheetAvailable:[],sheetReapplying:false,sheetPreviousCase:null,sheetCaseLabel:"",sheetCaseAmount:"",sheetLoading:false,sheetSubmitting:false,sheetCase:null,sheetBasisIndex:0,sheetKindIndex:1,sheetReason:"",sheetAttempt:null,sheetKeyboardHeight:0,sheetError:""});}
     },
@@ -145,7 +145,9 @@ Page({
       lines: order.lines.map(line => ({
         ...line,
         skuLabel:orderSkuLabel(line),
-        image: nativeCatalogImage(line.image),
+        image: line.productCode === 'aigerong-scalp-repair-essence-100' ? '/pages/order-detail/assets/order-product-2.jpg'
+          : line.productCode === 'aigerong-moisture-shampoo-280' ? '/pages/order-detail/assets/order-product-1.jpg'
+          : nativeCatalogImage(line.image),
         unitPriceYuan: centsToYuan(line.unitPriceCents),
         totalYuan: centsToYuan(line.totalCents)
       })),
@@ -161,6 +163,30 @@ Page({
   finishAction(epoch:number,token:string,refreshCore=false){if(!this.current(epoch,token))return;
     this.setData({busy:false});if(this.data.visible&&(refreshCore||this.data.refreshOnShow)){this.data.refreshOnShow=false;void this.load();}else if(this.data.visible)void this.loadRecovery();},
 
+  measureAddress(){
+    const order=this.data.order;
+    if(!this.data.visible||!order?.address||this.data.addressExpanded)return;
+    const query=wx.createSelectorQuery().in(this);
+    query.select('.order-address__text').boundingClientRect();
+    query.select('.order-address__measure').boundingClientRect();
+    query.exec(([preview,full])=>{
+      if(this.data.visible&&this.data.order?.id===order.id&&this.data.order.addressSummary===order.addressSummary
+        &&!this.data.addressExpanded&&preview&&full){
+        this.setData({addressCanExpand:full.height>preview.height+1});
+      }
+    });
+  },
+  toggleAddress(){
+    if(!this.data.addressCanExpand)return;
+    this.setData({addressExpanded:!this.data.addressExpanded},()=>this.measureAddress());
+  },
+  async copyReceivingAddress(){
+    const order=this.data.order;
+    if(!this.canAct()||this.data.closedRights||!order?.address||!order.addressSummary)return;
+    const {recipientName,phone}=order.address;
+    try{await wx.setClipboardData({data:[recipientName,phone,order.addressSummary].filter(Boolean).join('\n')});}
+    catch{if(this.canAct())wx.showToast({title:'复制未完成，请长按收货信息',icon:'none'});}
+  },
   toggleLogistics(){this.setData({logisticsOpen:!this.data.logisticsOpen});},
   showTrackingHistory(){
     if(this.canAct()&&!this.data.supportSheetOpen&&this.data.tracking?.events.length)this.setData({detailPanelMode:'tracking',trackingSheetOpen:true});
@@ -180,6 +206,7 @@ Page({
     try{await wx.setClipboardData({data:this.data.order.orderNumber});}
     catch{wx.showToast({title:'复制失败，请重试',icon:'none'});}
   },
+  toggleOrderInfo(){this.setData({orderInfoExpanded:!this.data.orderInfoExpanded});},
   toggleFulfillment(){this.setData({fulfillmentOpen:!this.data.fulfillmentOpen});},
   recoveryScope(){return {group:"order" as const,objectId:this.data.id};},
   async loadRecovery(){
@@ -227,9 +254,12 @@ Page({
       const paymentSettled=this.paymentFollowupPending&&order.status!=='pending_payment';
       if(paymentSettled||order.paymentReview==='attention')this.paymentFollowupPending=false;
       else if(order.paymentReview==='confirming')this.paymentFollowupPending=true;
-      this.setData({order:this.normalize(order),coreReady:true,loading:false,
+      const normalized=this.normalize(order);
+      const addressChanged=this.data.order?.id!==order.id||this.data.order.addressSummary!==normalized.addressSummary;
+      this.setData({order:normalized,coreReady:true,loading:false,
+        ...(addressChanged?{addressExpanded:false,addressCanExpand:false}:{}),
         ...(qualificationPaid?{actionStatus:'',actionError:''}:
-          paymentSettled?{actionStatus:order.status==='paid'?'付款已确认。':'',actionError:''}:{})});
+          paymentSettled?{actionStatus:order.status==='paid'?'付款已确认。':'',actionError:''}:{})},()=>this.measureAddress());
       if(this.data.qualificationPurchase)void this.confirmSharingQualification(order);
       this.waitForPaymentConfirmation();
       if(!this.data.closedRights){this.applyRuntime();void this.loadRecovery();}
@@ -585,15 +615,14 @@ const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_d
     const selected=owned.find(item=>!['cancelled','rejected'].includes(item.state)&&!item.resolved)??null;
     const previous=selected?null:owned[0]??null;
     const current=selected??previous;
-    const stateLabels:Record<string,string>={requested:'申请已提交',need_info:'请补充信息',awaiting_instruction:'客服正在准备退货信息',
-      awaiting_return:'请按指引寄回',return_in_transit:'退货运输中',return_received:'退货已收到',quality_checked:'质检已完成',
+    const stateLabels:Record<string,string>={requested:'等待商家处理',need_info:'请补充信息',awaiting_instruction:'客服正在准备退货信息',
+      awaiting_return:'请选择寄回方式',return_in_transit:'退货运输中',return_received:'退货已收到',quality_checked:'质检已完成',
       refund_exception_approved:'无需寄回，待处理退款',refund_pending:'退款处理中',rejected:'申请未通过',cancelled:'申请已撤回'};
     const label=!current?'':current.resolved?(current.refund?.executionKind==='local_credit'?'购物权益已退回':'已退款'):
       current.refund?.reviewState==='rejected'?'退款复核未通过':current.refund?.reviewState==='requested'?'待退款审核':
       ['closed','abnormal'].includes(current.refund?.channelState)?'退款需客服协助':stateLabels[current.state]??'进度暂未更新';
     const amount=current?.amountCents;
-    const progressHeight=current?.state==='awaiting_return'&&current.returnDestination?'56vh':
-      previous||(current?.lines?.length??0)>1||current?.state==='awaiting_instruction'?'46vh':'300px';
+    const progressHeight=previous||(current?.lines?.length??0)>1||current?.state==='awaiting_instruction'?'46vh':'300px';
     this.setData({sheetCase:selected,sheetPreviousCase:previous,sheetCasesReady:true,sheetCaseLabel:label,
       sheetCaseAmount:amount!==undefined&&Number.isSafeInteger(amount)?centsToYuan(amount):'',
       sheetProgressHeight:progressHeight,
@@ -681,7 +710,7 @@ const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_d
   },
   openFullAftersale(){if(!this.canAct()||this.data.navigating)return;this.stopSheetPoll();this.setData({navigating:true});
     const row=this.data.sheetCase??this.data.sheetPreviousCase;
-    const action=row?.state==='awaiting_return'&&row.returnDestination?'ship_return':row?.state==='need_info'?'provide_info':'';
+    const action=row?.state==='need_info'?'provide_info':'';
     const url=row?`/pages/aftersale/index?caseId=${row.id}${action?'&action='+action:''}`:`/pages/aftersale/index?orderId=${this.data.id}`;
     wx.navigateTo({url,fail:()=>{this.setData({navigating:false});this.scheduleSheetPoll();}});},
   chooseSheetKind(event:WechatMiniprogram.PickerChange){if(this.data.sheetSubmitting||this.data.sheetAttempt)return;

@@ -3482,6 +3482,62 @@ paths:
         '409': {description: State, version or idempotency conflict}
         '422': {description: Invalid bounded input}
         '503': {description: Return destination or money authorization unavailable}
+  /v1/me/aftersales/{caseId}/return-pickup/options:
+    post:
+      operationId: myAftersalePickupOptions
+      summary: Obtain eligible JD C2B pickup windows for the approved return warehouse and an owner-scoped address
+      security: [{session: []}]
+      parameters:
+        - {in: path, name: caseId, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [expectedVersion], properties: {expectedVersion: {type: integer, minimum: 1}, addressId: {$ref: '#/components/schemas/Uuid'}, addressVersion: {type: integer, minimum: 1}}}}}}
+      responses:
+        '200': {description: Verified pickup windows and expiring booking offers bound to this buyer, address and case}
+        '401': {description: Active member session required}
+        '404': {description: Owned case or delivery address not found}
+        '409': {description: Address, eligibility or case version changed}
+        '422': {description: Pickup is not eligible for this case}
+        '503': {description: Carrier could not confirm pickup windows}
+  /v1/me/aftersales/{caseId}/return-pickup/book:
+    post:
+      operationId: bookMyAftersalePickup
+      summary: Use a verified option to request one JD return pickup
+      security: [{session: []}]
+      parameters:
+        - {in: path, name: caseId, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [offer], properties: {offer: {type: string, maxLength: 900}}}}}}
+      responses:
+        '200': {description: Durable booking status. A transport timeout never generates a second create.}
+        '401': {description: Active member session required}
+        '404': {description: Owned case or delivery address not found}
+        '409': {description: Offer expired, case changed or a pickup already exists}
+        '422': {description: Offer invalid or pickup unavailable}
+  /v1/me/aftersales/{caseId}/return-pickup/status:
+    post:
+      operationId: refreshMyAftersalePickup
+      summary: Refresh verified carrier status when the pickup refresh interval has elapsed
+      security: [{session: []}]
+      parameters:
+        - {in: path, name: caseId, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
+      responses:
+        '200': {description: Booking read model with the last provider-confirmed result}
+        '401': {description: Active member session required}
+        '404': {description: Owned booking not found}
+        '503': {description: Carrier authorization unavailable}
+  /v1/me/aftersales/{caseId}/return-pickup/cancel:
+    post:
+      operationId: cancelMyAftersalePickup
+      summary: Request cancellation of the exact current pickup and verify the carrier status
+      security: [{session: []}]
+      parameters:
+        - {in: path, name: caseId, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [bookingId], properties: {bookingId: {$ref: '#/components/schemas/Uuid'}}}}}}
+      responses:
+        '200': {description: Durable cancellation status. Self-mail becomes available only after confirmed cancellation.}
+        '401': {description: Active member session required}
+        '404': {description: Owned booking not found or replaced}
+        '409': {description: Pickup no longer eligible for cancellation}
+        '503': {description: Carrier authorization unavailable}
   /v1/me/aftersales/{caseId}/actions:
     post:
       operationId: actMyAftersale
@@ -3554,7 +3610,7 @@ paths:
       parameters:
         - {in: path, name: caseId, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [action, expectedVersion, note], properties: {action: {type: string, enum: [request_info, reject, approve_return, send_return_instruction, approve_refund_without_return, receive_return, inspect_return, request_refund, reopen_refund, resolve_old_route]}, approveRefund: {type: boolean, description: "For a verified request_refund after an eligible unshipped cancellation, inspected return or reviewed exception. Requires commerce.refund.approve and formal refund approval authorization. Atomically records the existing buyer request and administrator approval without dispatching in the transaction."}, routeOutcome: {type: string, enum: [carrier_contacted, rerouted, received]}, expectedVersion: {type: integer, minimum: 1}, note: {type: string, minLength: 3, maxLength: 500}, qualityResult: {type: string, enum: [sellable, unsellable]}, recipientName: {type: string, maxLength: 80}, phone: {type: string, maxLength: 20}, region: {type: string, maxLength: 100}, address: {type: string, maxLength: 300}, freightPayer: {type: string, enum: [merchant, member]}, instructions: {type: string, maxLength: 500}, exceptionKind: {type: string, enum: [lost_in_transit, item_missing, carrier_intercepted, return_impracticable]}, evidenceReference: {type: string, minLength: 8, maxLength: 200}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [action, expectedVersion, note], properties: {action: {type: string, enum: [request_info, reject, approve_return, send_return_instruction, approve_refund_without_return, receive_return, inspect_return, request_refund, reopen_refund, resolve_old_route]}, returnInstruction: {type: object, description: With approve_return only. Approves the return and issues the first return address in the same transaction., required: [recipientName, phone, region, address, freightPayer], properties: {recipientName: {type: string, maxLength: 80}, phone: {type: string, maxLength: 20}, region: {type: string, maxLength: 100}, address: {type: string, maxLength: 300}, freightPayer: {type: string, enum: [merchant, member]}, instructions: {type: string, maxLength: 500}}}, approveRefund: {type: boolean, description: "For a verified request_refund after an eligible unshipped cancellation, inspected return or reviewed exception. Requires commerce.refund.approve and formal refund approval authorization. Atomically records the existing buyer request and administrator approval without dispatching in the transaction."}, routeOutcome: {type: string, enum: [carrier_contacted, rerouted, received]}, expectedVersion: {type: integer, minimum: 1}, note: {type: string, minLength: 3, maxLength: 500}, qualityResult: {type: string, enum: [sellable, unsellable]}, recipientName: {type: string, maxLength: 80}, phone: {type: string, maxLength: 20}, region: {type: string, maxLength: 100}, address: {type: string, maxLength: 300}, freightPayer: {type: string, enum: [merchant, member]}, instructions: {type: string, maxLength: 500}, exceptionKind: {type: string, enum: [lost_in_transit, item_missing, carrier_intercepted, return_impracticable]}, evidenceReference: {type: string, minLength: 8, maxLength: 200}}}}}}
       responses:
         '200': {description: Local case facts; channel refund success is a separate verified fact}
         '401': {description: Session required}

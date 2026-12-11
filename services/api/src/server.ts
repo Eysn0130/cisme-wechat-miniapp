@@ -64,7 +64,9 @@ import { parcelTracking } from './parcelTracking.js';
 import { PaymentAttemptService } from "./paymentAttempt.js";
 import { VerifiedPaymentInbox } from "./verifiedPaymentInbox.js";
 import { VerifiedRefundInbox } from "./verifiedRefundInbox.js";
-import { AftersaleService } from "./aftersale.js";
+import { AftersaleService, configuredReturnWarehouse } from "./aftersale.js";
+import { AftersalePickup } from "./aftersalePickup.js";
+import { formalJdReturnPickup, type JdReturnPickup } from "./jdReturnPickup.js";
 import { ManagementAttentionService } from "./managementAttention.js";
 import { RefundCommandService } from "./refundCommand.js";
 import { FulfillmentReleaseService } from "./fulfillmentRelease.js";
@@ -105,6 +107,8 @@ declare module "fastify" {
 }
 
 interface AppDependencies {
+  returnWarehouse?: ReturnType<typeof configuredReturnWarehouse>;
+  jdPickupTestChannel?:JdReturnPickup;
   config: AppConfig;
   pool: pg.Pool;
   storage: ObjectStorage;
@@ -191,7 +195,6 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   const editorial = new EditorialService(pool,config,storage,authority);
   const editorialComments = new EditorialCommentsService(pool,config,editorial,authority);
   const editorialActivity = new EditorialActivityService(pool,config,editorial);
-  const aftersales = new AftersaleService(pool,authority,dependencies.paymentProtocol?.formalRecovery===true);
   const managementAttention = new ManagementAttentionService(pool,config.env);
   const commercial = new CommercialMembershipService(pool, authority,config.env);
   const formalUgc = new FormalUgcService(pool, config, storage, authority);
@@ -213,6 +216,10 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   const phone = new PhoneBinding(pool, config, config.env === "test" ? dependencies.phoneFetcher : undefined);
   const deliveryAddresses = new DeliveryAddressService(pool, config,
     config.privacy.suppressionDirectory?accountClosure:undefined);
+  const jdPickup=new AftersalePickup(pool,deliveryAddresses,
+    config.env==='test'?dependencies.jdPickupTestChannel:formalJdReturnPickup(config.env),
+    config.contacts.hashKey??undefined,dependencies.returnWarehouse);
+  const aftersales = new AftersaleService(pool,authority,dependencies.paymentProtocol?.formalRecovery===true,dependencies.returnWarehouse,jdPickup);
   const memberPointsClub=new MemberPointsClub(pool,config,authority);
   const memberPointsTasks=new MemberPointsTasks(pool,config,authority);
   const pointsGifts=new PointsGiftService(pool,authority,deliveryAddresses,config.env,parcelTracking(config));
@@ -1007,6 +1014,14 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     aftersales.detail(request.memberId,request.params.caseId,false,request.authScope==='privacy_rights'));
   app.post<{Params:{caseId:string}}>("/v1/me/aftersales/:caseId/actions",async request=>
     aftersales.act(request.memberId,request.params.caseId,idempotencyKey(request),(request.body??{}) as Record<string,unknown>,false,undefined,undefined,request.authScope==='privacy_rights'));
+  app.post<{Params:{caseId:string}}>("/v1/me/aftersales/:caseId/return-pickup/options",{bodyLimit:2048},request=>
+    jdPickup.options(request.memberId,request.params.caseId,(request.body??{}) as Record<string,unknown>));
+  app.post<{Params:{caseId:string}}>("/v1/me/aftersales/:caseId/return-pickup/book",{bodyLimit:2048},request=>
+    jdPickup.book(request.memberId,request.params.caseId,idempotencyKey(request),(request.body??{}) as Record<string,unknown>));
+  app.post<{Params:{caseId:string}}>("/v1/me/aftersales/:caseId/return-pickup/status",{bodyLimit:1024},request=>
+    jdPickup.status(request.memberId,request.params.caseId));
+  app.post<{Params:{caseId:string}}>("/v1/me/aftersales/:caseId/return-pickup/cancel",{bodyLimit:1024},request=>
+    jdPickup.cancel(request.memberId,request.params.caseId,(request.body as {bookingId?:unknown}|undefined)?.bookingId));
   app.get<{Querystring:{orderId?:string;limit?:string;cursor?:string;attention?:string;stage?:string}}>("/v1/management/aftersales",async request=>
     aftersales.list(request.memberId,request.query,true));
   app.get<{Params:{caseId:string}}>("/v1/management/aftersales/:caseId",async request=>
@@ -1392,10 +1407,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const formalProtocol=isolatedProtocol?undefined:formalPaymentProtocol(config,pool);
   const paymentProtocol=isolatedProtocol??formalProtocol;
   const app = await createApp({ config, pool, storage,
+    returnWarehouse: configuredReturnWarehouse(process.env.AFTERSALE_RETURN_WAREHOUSE_JSON),
     ...(paymentProtocol?{paymentProtocol}:{}) });
   const shipping=process.env.RUN_BACKGROUND_WORKER==="true"?fulfillmentRuntime(config,pool):undefined;
   const shippingWorker=shipping?startWorkerLoop(async()=>{await shipping.runCycle();return false;},
     error=>app.log.error({event:"shipping_worker_tick_failed",...safeFailureFields(error)}),5000):null;
+  const pickupChannel=process.env.RUN_BACKGROUND_WORKER==='true'?formalJdReturnPickup(config.env):undefined;
+  const pickupWatch=pickupChannel?new AftersalePickup(pool,new DeliveryAddressService(pool,config),pickupChannel):null;
+  const pickupWorker=pickupWatch?startWorkerLoop(async()=>{await pickupWatch.runCycle();return false;},
+    error=>app.log.error({event:'jd_pickup_watch_failed',...safeFailureFields(error)}),30_000):null;
   const giftReceiptWorker=shipping?.giftWatch?startWorkerLoop(async()=>{await shipping.runCarrierCycle();return false;},
     error=>app.log.error({event:"gift_receipt_watch_tick_failed",...safeFailureFields(error)}),60_000):null;
   const receiptWorker=shipping?startWorkerLoop(async()=>{await shipping.runReceiptCycle();return false;},
@@ -1432,7 +1452,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ?startFormalRecoveryWorker(config,pool,formalProtocol,error=>app.log.error({event:"formal_recovery_tick_failed",...safeFailureFields(error)})):null;
   app.addHook("onClose", async () => {
     // Close admission on every lane before awaiting any slow provider call.
-    await Promise.all([shippingWorker?.stop(),receiptWorker?.stop(),giftReceiptWorker?.stop(),logisticsMessageWorker?.stop(),tradeWorker?.stop(),recoveryWorker?.stop(),moneyWorker?.stop(),safetyWorker?.stop(),worker?.stop()]);
+    await Promise.all([pickupWorker?.stop(),shippingWorker?.stop(),receiptWorker?.stop(),giftReceiptWorker?.stop(),logisticsMessageWorker?.stop(),tradeWorker?.stop(),recoveryWorker?.stop(),moneyWorker?.stop(),safetyWorker?.stop(),worker?.stop()]);
     await pool.end();
   });
   const stop = () => void app.close().catch((error) => { app.log.error({ event: "shutdown_failed", ...safeFailureFields(error) }); process.exitCode = 1; });

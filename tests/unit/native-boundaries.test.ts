@@ -150,7 +150,7 @@ describe("native mini program boundary", () => {
 
     expect(Object.fromEntries([...disabledPrimaryByFile].map(([path, tags]) => [path, tags.length]))).toEqual({
       "account/index.wxml": 1,
-      "aftersale/index.wxml": 2,
+      "aftersale/index.wxml": 1,
       "community-compose/index.wxml": 2,
       "commission/index.wxml": 2,
       "checkout/index.wxml": 4,
@@ -256,7 +256,7 @@ describe("native mini program boundary", () => {
       "management-product": ["back", "keepLocalDraft", "loadRemoteDraft", "save", "qualify", "qualify", "qualify", "publication", "publication", "inventory"],
       "management-orders": ["back","openAftersale","openRewards","openFulfillment","clearDates","load","loadMore"],
       "management-order-detail": ["back", "back", "load", "copyDeliveryAddress", "previewCaseImage", "retryCaseImages", "moreCaseImages", "decideAftersale", "openAftersale", "decideAftersale", "decideAftersale", "contactBuyer", "openAftersale", "load", "retryShipment", "reconcile", "openCorrection", "closeCorrection", "submitWithoutLogistics", "reconcile"],
-      aftersale: ["back", "retry", "submit", "reconcile", "open", "next", "chooseOrderItems", "retry", "submit", "submit", "openOrder", "openChat", "list", "clearAttention", "retry", "retry", "submit", "reconcile", "selectStage", "open", "next", "copyOrder", "openOrder", "prepareAction", "openFinance", "openChat", "closeAction", "submitPrepared"],
+      aftersale: ["back", "retry", "submit", "reconcile", "open", "next", "chooseOrderItems", "refreshPickup", "copyPickupWaybill", "cancelPickup", "openChat", "copyReturnTracking", "togglePickup", "loadPickupOptions", "bookPickup", "toggleMail", "copyReturnAddress", "retry", "submit", "submit", "submit", "openOrder", "openChat", "clearAttention", "retry", "retry", "submit", "reconcile", "selectStage", "open", "next", "copyOrder", "openOrder", "prepareAction", "openFinance", "openChat", "closeAction", "submitPrepared"],
       "management-fulfillment": ["back", "retry", "retry", "openOrder", "next", "exportExcel", "chooseXlsx", "submit", "reconcileBatch", "newBatch", "openOrder"],
       "management-privacy": ["back", "retry", "retry", "select", "loadMore", "retry", "executeCorrection", "submit", "closeDetail"],
       "management-finance": ["back", "importBill", "importBill", "prepareCycle", "approveCycleMember", "retry", "openOrder", "decide", "decide", "decide", "operateIssue", "operateIssue", "loadMore"],
@@ -270,7 +270,7 @@ describe("native mini program boundary", () => {
       "product/reviews": ["refresh", "action", "action", "loadMore", "publish"],
       "checkout": ["back", "retryLoad", "selectSku", "decrease", "increase", "editAddresses", "selectAddress", "retryLoad", "openCoupons", "loadCoupons", "confirmOrder", "requestQuote", "refreshQuote", "confirmOrder", "closeCoupons", "chooseCoupon", "chooseCoupon", "loadCoupons", "back", "retryLoad"],
       orders: ["back", "load", "open", "openShop", "loadMore"],
-      "order-detail": ["back", "back", "closeSupportSheet", "openFullAftersale", "copySheetReturnInstruction", "startSheetReapply", "chooseSheetQuantity", "chooseSheetQuantity", "submitSheetAftersale", "openOrderSupport", "closeTrackingHistory", "openOrderSupport", "toggleLogistics", "copyWaybill", "showTrackingHistory", "openLogistics", "confirmWechatReceipt", "confirmReceipt", "openAftersale", "copyOrderNumber", "toggleFulfillment", "showRefundForm", "closeRefundForm", "submitRefund", "loadMoreRefunds", "recheckPayment", "cancel", "preparePayment"],
+      "order-detail": ["back", "back", "closeSupportSheet", "openFullAftersale", "copySheetReturnInstruction", "startSheetReapply", "chooseSheetQuantity", "chooseSheetQuantity", "submitSheetAftersale", "openOrderSupport", "closeTrackingHistory", "copyReceivingAddress", "toggleAddress", "openOrderSupport", "toggleLogistics", "copyWaybill", "showTrackingHistory", "openLogistics", "confirmWechatReceipt", "confirmReceipt", "openAftersale", "copyOrderNumber", "toggleOrderInfo", "toggleFulfillment", "showRefundForm", "closeRefundForm", "submitRefund", "loadMoreRefunds", "recheckPayment", "cancel", "preparePayment"],
       "profile": ["openAccount", "openAccount", "openSettings", "openPoints", "load", "openSupport", "openOrders", "openSharingOfficer", "openMyReferrer", "openInvite", "openCommission", "retryAuxiliary", "openManagement", "openRewards", "openCommunityActivity", "openSettings"],
       progress: ["returnToCommunity"],
       records: ["backRecords", "retryUsageRecords", "retryUsageRecords", "selectUsageDay", "retryUsageDate", "openUsageRecord", "goHome", "authenticate", "retryLoad", "closeUsageDetail", "adjustUsageToday", "openUsagePoints"],
@@ -325,6 +325,15 @@ describe("native mini program boundary", () => {
       const logic = await readFile(resolve(root, route, "index.ts"), "utf8");
       for (const match of form!.matchAll(/bind:[a-z]+="([^"]+)"/g)) expect(logic).toContain(match[1] + "(");
     }
+
+    const returnPath = resolve(root, "aftersale");
+    const returnConfig = JSON.parse(await readFile(resolve(returnPath, "index.json"), "utf8"));
+    expect(returnConfig.usingComponents["shipment-form"]).toBe("/pages/management-order-detail/components/shipment-form/index");
+    const returnMarkup = await readFile(resolve(returnPath, "index.wxml"), "utf8");
+    const returnForm = returnMarkup.match(/<shipment-form[^>]+>/)?.[0] ?? "";
+    expect(returnForm).toContain('tracking-only="{{true}}"');
+    expect(returnForm).toContain('bind:scan="scanReturnTracking"');
+    expect(await readFile(resolve(returnPath, "index.ts"), "utf8")).toContain("async scanReturnTracking(");
 
     for (const [route, actions] of Object.entries(expected)) {
       let logic = await readFile(resolve(root, route, "index.ts"), "utf8");

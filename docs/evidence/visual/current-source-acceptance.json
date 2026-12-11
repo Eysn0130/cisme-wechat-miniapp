@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "8e1fd636210ebefa7f9f7845212ccf9e67e0d5b709fda4678b5e8f8846aa2d41",
+  "packageSourceSha256": "e28c6c68c93dfe3243d094ca4584b9365c09edeba2dfaf4b5e52d2cf45dca8d8",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,7 +316,7 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-11 两款商品与分享官页面合入社区分享主线。分支原始证据按各自原生包保存，合并包需重新核对。",
+  "note": "2026-12-11 将四项待审工作与社区分享主线整合。各原始候选证据按照原生包归档。当前包重新验证，逐路由和真机矩阵仍待验。",
   "previousSourceRecord": {
     "packageSourceSha256": "a1e9c52d84107f695b4ae0403de5b069cf214629dc01ab8b51e82c5f63de8bbd",
     "scope": "社区分享三端有用户真机回执，原验收不覆盖其他原生页面。"

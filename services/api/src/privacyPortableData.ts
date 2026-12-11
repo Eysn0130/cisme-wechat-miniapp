@@ -9,7 +9,7 @@ import type { DbClient } from './db.js';
 import { DeliveryAddressService } from './deliveryAddress.js';
 import type { ObjectStorage } from './storage.js';
 import { assertOperationActive } from './operationBudget.js';
-import { wechatReceiptPortableQuery } from './privacyPortableQueries.js';
+import { returnPickupsPortableQuery, wechatReceiptPortableQuery } from './privacyPortableQueries.js';
 import {careProfilePortableQuery,careProfilePortableRow} from './careOnboarding.js';
 
 const maxCopyBytes=64*1024*1024;
@@ -146,6 +146,7 @@ export async function collectMemberPortableData(client:DbClient,config:AppConfig
         e.created_at FROM commerce_aftersale_event e
         JOIN commerce_aftersale_case c ON c.id=e.case_id WHERE c.member_id=$1
         ORDER BY e.created_at,e.id`,[memberId])).rows,
+      returnPickups:(await client.query(returnPickupsPortableQuery,[memberId])).rows,
       returnInstructions:(await client.query(`SELECT i.case_id,i.version,i.recipient_name,i.phone,
         i.region,i.address,i.freight_payer,i.instructions,i.issued_at
         FROM commerce_aftersale_return_instruction i

@@ -228,7 +228,7 @@ export class CommerceOrderService {
         return this.quoteView(replay.rows[0], item);
       }
       const delivery=await this.addresses.checkoutSnapshot(client, owner, normalized.addressId, normalized.addressVersion);
-      const fulfillmentPolicy=launchFulfillmentPolicy(delivery.payload);
+      const fulfillmentPolicy=launchFulfillmentPolicy(delivery.payload,true);
       const item = await this.catalogRow(client, normalized.skuId, false,true,now);
       const available = item.stock_on_hand - item.reserved_quantity;
       if (available < normalized.quantity) throw new DomainError("INVENTORY_NOT_AVAILABLE", "当前库存不足，请调整数量后重试", 409);

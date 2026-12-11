@@ -33,11 +33,11 @@ export function shipmentCarriers(page:object){return pageRead<{carriers:Shipment
 export function matchShipmentCarrier(trackingNumber:string){
   return request<{available:boolean;ambiguous:boolean;candidates:ShipmentCarrier[]}>({path:'/v1/management/shipments/carrier-match',method:'POST',data:{trackingNumber}});
 }
-const waybillKey=/^(?:(?:waybill|tracking|bill|mail|express|logistics)[ _-]?(?:no|number|code)|运单号|物流单号|快递单号)$/i;
+const waybillKey=/^(?:way[ _-]?bill[ _-]?(?:id|no|number|code)|(?:tracking|mail|express|logistics)[ _-]?(?:no|number|code)|运单号|物流单号|快递单号)$/i;
 export function shipmentNumberFromScan(raw:string,limit=64):string {
-  if(raw.length>4096)return '';
+  if(typeof raw!=='string'||raw.length>4096)return '';
   const value=raw.normalize('NFKC').trim();
-  const valid=(code:string)=>/^[A-Za-z0-9-]{6,80}$/.test(code)&&code.length<=limit;
+  const valid=(code:string)=>/^[A-Za-z0-9-]{6,80}$/.test(code)&&/\d/.test(code)&&code.length<=limit;
   if(valid(value))return value;
   const pairs:Array<[string,unknown]>=[];
   if(/^https?:\/\//i.test(value)){
@@ -46,6 +46,10 @@ export function shipmentNumberFromScan(raw:string,limit=64):string {
       const separator=part.indexOf('=');
       if(separator>0)try{pairs.push([decodeURIComponent(part.slice(0,separator)),decodeURIComponent(part.slice(separator+1))]);}catch{}
     }
+  }else if(/^MMM\s*=\s*\{/i.test(value)){
+    // In the SF paper waybill sort QR, k5 is the carrier waybill.
+    for(const [,code] of value.matchAll(/(?:\{|,)\s*['"]?k5['"]?\s*:\s*['"]?(SF\d{13})(?=['"]?\s*[,}])/gi))
+      pairs.push(['waybillNo',code]);
   }else if(value.startsWith('{')){
     try{
       const payload=JSON.parse(value);
@@ -57,17 +61,19 @@ export function shipmentNumberFromScan(raw:string,limit=64):string {
       if(field)pairs.push([field[1]!,field[2]!]);
     }
   }
-  const matches=pairs.filter(([key])=>waybillKey.test(key.trim()));
+  const matches=pairs.filter(([key,code])=>waybillKey.test(key.trim())||
+    /^bill[ _-]?no$/i.test(key.trim())&&typeof code==='string'&&/^(?:SF\d{13}|JD[A-Z]\d{12})$/i.test(code.trim()));
   const codes=new Set(matches.map(([,code])=>typeof code==='string'?code.trim():''));
   const code=codes.values().next().value??'';
-  return codes.size===1&&valid(code)&&/\d/.test(code)?code:'';
+  return codes.size===1&&valid(code)?code:'';
 }
 export function scanShipmentNumber(limit=64){
   return new Promise<string>((resolve,reject)=>wx.scanCode({onlyFromCamera:true,scanType:['barCode','qrCode'],success:result=>{
-    const value=shipmentNumberFromScan(result.result,limit);
+    const retailCode=/^(?:EAN_|UPC_|RSS_|WX_CODE$)/.test(result.scanType);
+    const value=retailCode||result.path?'':shipmentNumberFromScan(result.result,limit);
     if(!value)reject({title:'请扫描快递面单上的运单号'});
     else resolve(value);
-  },fail:error=>error.errMsg.includes('cancel')?resolve(''):reject(error)}));
+  },fail:error=>error.errMsg?.includes('cancel')?resolve(''):reject(error)}));
 }
 export interface CheckoutQuote {
   couponId?:string;couponDiscountCents?:number;

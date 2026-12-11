@@ -14,7 +14,7 @@ import {rewardManagement,rewardManagementCommand,exportRewards,prepareRewardShar
 import {pendingRewardShipment,prepareRewardShipment,forgetRewardShipment,type RewardShipmentPending} from './shipment-command';
 const exportsList=[{code:'awarded',name:'领券会员'},{code:'issued',name:'已发券'},{code:'claimed',name:'已领取'},{code:'pending_dispatch',name:'待发货'},{code:'unclaimed',name:'未领取'}];
 const exportState={exportKind:'',exportAfter:'',exportCount:0,exportDone:false};
-const carrierFields={carrierCode:"",carrierOptions:[] as ShipmentCarrier[],carrierNames:["请选择快递公司"],carrierIndex:0,carrierLoading:false,carrierMatch:[] as ShipmentCarrier[],carrierHint:"",correcting:false,manualCarrier:false,autoCarrier:false};
+const carrierFields={scanError:"",carrierCode:"",carrierOptions:[] as ShipmentCarrier[],carrierNames:["请选择快递公司"],carrierIndex:0,carrierLoading:false,carrierMatch:[] as ShipmentCarrier[],carrierHint:"",correcting:false,manualCarrier:false,autoCarrier:false};
 type GiftScan={
  id:string;version:number;token:string;context:number;attempt:number;correcting:boolean;hidden:boolean;
  draft:{trackingInput:string;carrierInput:string;carrierCode:string;reasonInput:string;manualCarrier:boolean;autoCarrier:boolean};
@@ -180,7 +180,7 @@ Page({
  },
  setTracking(trackingInput:string){
   const clear=this.data.autoCarrier&&this.data.trackingInput!==trackingInput;
-  this.setData({trackingInput,carrierHint:'',carrierMatch:[],...(clear?{carrierCode:'',carrierInput:'',carrierIndex:0,autoCarrier:false}:{})});
+  this.setData({trackingInput,scanError:'',carrierHint:'',carrierMatch:[],...(clear?{carrierCode:'',carrierInput:'',carrierIndex:0,autoCarrier:false}:{})});
  },
  toggleManualCarrier(){
   if(!this.current()||this.data.busy||this.data.pending)return;
@@ -212,6 +212,7 @@ Page({
   const scan:GiftScan={id:detail.id,version:detail.version,token:this.token,context:this.context,attempt:this.detailAttempt,correcting,hidden:false,
    draft:{trackingInput,carrierInput,carrierCode,reasonInput,manualCarrier,autoCarrier}};
   this.activeScan=scan;
+  this.setData({scanError:""});
   try{scan.result={number:await scanShipmentNumber(80)};}
   catch(error){scan.result={number:'',error:(error as {title?:string}).title??'扫码未完成，请输入运单号。'};}
   if(this.activeScan===scan)this.applyScan();
@@ -229,7 +230,7 @@ Page({
    this.setData({...scan.draft,correcting:scan.correcting,carrierIndex:this.data.carrierOptions.findIndex(c=>c.id===scan.draft.carrierCode)+1});
    if(scan.correcting)void this.readCarriers();
   }
-  if(scan.result.error)this.setData({error:scan.result.error});
+  if(scan.result.error)this.setData({scanError:scan.result.error});
   if(scan.result.number){this.setData({error:''});this.setTracking(scan.result.number);void this.detectCarrier();}
  },
  changeCorrection(){

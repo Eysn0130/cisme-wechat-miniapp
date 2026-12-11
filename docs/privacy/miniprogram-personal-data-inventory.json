@@ -32,6 +32,7 @@
     "wx.getWindowInfo",
     "wx.hideKeyboard",
     "wx.hideShareMenu",
+    "wx.hideToast",
     "wx.login",
     "wx.navigateBack",
     "wx.navigateTo",
@@ -541,6 +542,21 @@
       "boundary": "操作人和买方是不同数据主体；不可对其他用户导出原始处理说明"
     },
     {
+      "surface": "commerce_aftersale_jd_pickup",
+      "purpose": "记录与已批准售后及原退货指引版本关联的京东上门时段、预约和取消状态、运单及防重复执行依据",
+      "serverStorage": "原地址簿或订单快照仅在使用时解密，预约表保留状态、时段和承运商标识，不复制寄件联系人、联系电话或地址",
+      "retention": "交易记录适用 36 个自然月业务基线和保全；本次不启用自动清除",
+      "boundary": "本人和按权限进入售后案件的人员可查看；本人可导出与自身售后相关的可见预约事实，排除渠道、内部请求编号和控制字段"
+    },
+    {
+      "surface": "jd-logistics.return-pickup",
+      "recipient": "京东物流 ECAP api.jdl.com",
+      "purpose": "用户选择京东上门取件后核对覆盖和可约时段，经确认预约后创建、查单和取消逆向运单",
+      "informationType": "预核仅提供寄收地址。创建时另传取件及收仓联系信息、申请退回的商品与数量、时段、商家结算方式。查询和取消只用商户或承运商预约标识",
+      "activation": "仅限本人、商家已批准退货至同一受保护配置仓库、商家承担费用且发货记录已存在；预约提交前显示向京东提供取件联系资料的确认框",
+      "boundary": "正式和沙箱凭据及数据隔离；按固定官方 HTTPS 域名请求；不持久化外部完整响应或输出联系人、地址和凭据；确认取消才可改自寄"
+    },
+    {
       "surface": "commerce_aftersale_return_instruction",
       "purpose": "逐单收件信息与运费承担的不可变版本快照；地址更改新增版本，原依据保留",
       "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
@@ -808,10 +824,10 @@
     {
       "surface": "wx.scanCode",
       "informationType": "快递面单运单号",
-      "purpose": "授权履约人员主动扫码录入商品或礼品运单号",
-      "activation": "管理员点击扫码录入后仅打开相机",
-      "serverStorage": "客户端只接受符合运单格式的文本，面单图像、扫码路径及其他返回字段不上传。确认登记后，按订单对应物流字段保存。",
-      "currentGate": "当前履约权限和主动点击；相机不可用时可手填"
+      "purpose": "授权履约人员录入商品或礼品运单号，或买家在本人售后自寄时录入退货运单号",
+      "activation": "操作人主动点击扫码后仅打开相机",
+      "serverStorage": "客户端仅提取明确的运单字段，面单图像、扫码路径、原始链接及其他返回字段不上传。确认登记后，按订单对应物流字段保存。",
+      "currentGate": "当前履约权限，或本人售后可登记自寄；主动点击后使用，相机不可用时可手填"
     },
     {
       "surface": "kuaidi100.carrier-recognition",
@@ -917,8 +933,8 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "59f38f6ffae340c28d8c1a0849c4d743cd6df15c2447150b5b4ff1351a9153ae",
-  "egressSignatureSha256": "33db71a72ab44e35bc11ec13634cea0334ae723a5ab47cf2c3a574eef6328e01",
+  "migrationSetSha256": "ffb175c31842222936e8b0b3b564e81503726773e44901dbc1c0b4eeba55176c",
+  "egressSignatureSha256": "930b5b3d863264b1e67d18e6d5329f63a2dd03ccf91275db4689c27b7812f133",
   "performanceRepairReview": {
     "date": "2026-09-20",
     "scope": "Reviewed changed direct/cloud request and server identity/phone/storage cancellation callsites. Destinations remain existing configured API, WeChat identity/phone endpoints and configured private storage; no new telemetry destination. No real personal data or credential used.",

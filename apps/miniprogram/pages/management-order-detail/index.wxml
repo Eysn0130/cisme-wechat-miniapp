@@ -113,7 +113,7 @@
     <button wx:if="{{canDispatch && !shippingQueryPending && !order.refundedCents && !correcting && shipment.deliveryMethod==='express' && shipment.logisticsState==='shipped' && !shipment.receiptConfirmedAt && (shipment.wechatSyncState==='manual_review' || shipment.wechatSyncState==='synced')}}" class="shipment-card-action text-button {{dispatchBusy ? 'control--disabled' : ''}}" bindtap="openCorrection" disabled="{{dispatchBusy}}">更正运单</button>
     <block wx:if="{{canDispatch && !shippingQueryPending && (correcting || shipment.logisticsState==='awaiting_dispatch') && !order.refundedCents && order.status==='paid' && order.transactionSourceKind==='verified_commerce'}}">
       <text wx:if="{{correcting}}">微信后台更正后，在这里核对新运单。</text>
-      <shipment-form correcting="{{correcting}}" recovery="{{dispatchRecovery}}" busy="{{dispatchBusy}}" disabled="{{dispatchBusy || refreshing}}" require-carrier-code="{{true}}" manual-carrier="{{manualCarrier}}" allow-manual-carrier="{{true}}"
+      <shipment-form scan-error="{{scanError}}" correcting="{{correcting}}" recovery="{{dispatchRecovery}}" busy="{{dispatchBusy}}" disabled="{{dispatchBusy || refreshing}}" require-carrier-code="{{true}}" manual-carrier="{{manualCarrier}}" allow-manual-carrier="{{true}}"
         tracking-number="{{form.trackingNumber}}" carrier-name="{{form.carrierName}}" carrier-code="{{form.carrierCode}}"
         carrier-labels="{{carrierLabels}}" carrier-index="{{carrierIndex}}" carrier-loading="{{carriersLoading}}" carrier-message="{{carriersError}}" carrier-suggestions="{{carrierSuggestions}}"
         submit-label="{{correcting ? '核对并记录新运单' : dispatchRecovery ? '重试原发货登记' : '确认发货'}}"
