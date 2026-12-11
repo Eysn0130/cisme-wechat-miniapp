@@ -168,7 +168,7 @@ describe("native mini program boundary", () => {
       "referral/index.wxml": 2,
       "rewards/index.wxml": 3,
       "management-rewards/index.wxml": 9,
-      "sharing-officer/index.wxml": 11,
+      "sharing-officer/index.wxml": 12,
       "management-sharing/index.wxml": 8,
       "management-support-chat/index.wxml": 3,
     });
@@ -213,7 +213,13 @@ describe("native mini program boundary", () => {
     const visualModifiers = ["primary--disabled", "control--disabled", "secondary--disabled", "text-button--disabled"];
     for (const { path, tag } of buttons) {
       const disabledValue = attributeValue(tag, "disabled");
-      const hasAction = attributeValue(tag, "bindtap") !== undefined || attributeValue(tag, "catchtap") !== undefined || attributeValue(tag, "open-type") !== undefined || attributeValue(tag,"form-type") === "submit";
+      const press = attributeValue(tag, "bindtouchstart");
+      if (press) {
+        for (const event of ["bindtouchend", "bindtouchcancel"]) {
+          expect(attributeValue(tag, event), `${path}: ${tag}`).toBeTruthy();
+        }
+      }
+      const hasAction = press !== undefined || attributeValue(tag, "bindtap") !== undefined || attributeValue(tag, "catchtap") !== undefined || attributeValue(tag, "open-type") !== undefined || attributeValue(tag,"form-type") === "submit";
       expect(hasAction || disabledValue !== undefined, `${path}: ${tag}`).toBe(true);
       if (disabledValue === undefined) continue;
 
@@ -276,7 +282,7 @@ describe("native mini program boundary", () => {
       "checkout/components/reward-checkout": ["load", "retryPending", "cancelPending", "openBundleSheet", "editAddresses", "selectAddress", "editSurvey", "viewClaim", "support", "viewCompleted", "confirm", "closeBundleSheet", "load", "previewBundle", "previewBundle", "chooseBundle", "support", "confirmBundle"],
       "rewards": ["back", "load", "openWallet", "retryPending", "cancelPending", "openVoucher", "openClaim", "support", "support", "openClaim", "loadMoreClaims", "useCoupon", "copyTracking", "openCoupons", "cancelClaim", "openReturn", "support", "receive", "closeRules", "support", "closeReturn", "submitReturn", "closeProducts", "openCouponProduct", "support"],
       "management-rewards": ["back","retryLoad","reconcile","openIssue","openConfig","openConfig","openStock","openRevoke","loadMore","export","clearDates","openExportMenu","openBulk","exportNext","loadMore","closeSheet","reconcile","loadProducts","saveConfig","saveConfig","saveConfig","stockDirection","stockDirection","saveStock","@share","revoke","export","chooseBulkFile","@disabled","reconcile","toggleImportReady","toggleImportSkipped","closeSheet","confirmBulk","exportNext","copyDelivery","copyTracking","changeCorrection","scanTracking","chooseCarrierMatch","toggleManualCarrier","operate","changeCorrection","operate","operate"],
-      "sharing-officer": ["back","retry","recover","recover","giftDetails","openLinkedReferrer","open","open","open","open","openGiftSharing","promote","moreProducts","clearSource","detail","more","toggleAgreement","openAgreement","open","@share","retryGiftShare","close","operate","operate","previewReferrer","operate","@share","openTimeline","moreHistory","settlementOrders","recover","recover","closeAgreement","agree"],
+      "sharing-officer": ["back","retry","recover","recover","giftDetails","openLinkedReferrer","open","open","open","open","openGiftSharing","promote","moreProducts","more","clearSource","detail","more","toggleAgreement","openAgreement","open","@share","retryGiftShare","close","close","operate","operate","startPayeeTouch","loadPayee","editSavedPayee","previewReferrer","operate","@share","openTimeline","moreHistory","settlementOrders","recover","recover","closeAgreement","agree"],
       "management-sharing": ["back", "retry", "recover", "recover", "selectOfficer", "openPolicy", "order", "operate", "selectBatch", "closeBatch", "exportBatch", "operate", "selectLine", "more", "close", "operate", "refreshOfficerReview", "toggleOfficerRecord", "toggleOfficerRecord", "toggleOfficerRecord", "toggleOfficerRecord", "retryCustomers", "chooseCustomer", "moreCustomers", "confirmCustomer", "operate", "readPayee", "loadLineOrders", "order", "moreLineOrders", "operate", "operate", "operate", "operate", "moreHistory", "operate", "recover", "recover", "chooseDecision", "chooseDecision", "toggleQualificationActions", "openCustomers", "chooseDecision", "chooseDecision", "chooseDecision"],
       "management-members/commercial": ["back", "openGlobalRateForm", "togglePending", "reviewRate", "reviewRate", "loadMoreRates", "search", "load", "openMember", "loadMore", "closeGlobalRateForm", "closeGlobalRateForm", "submitGlobalRateForm"],
       "management-members/detail": ["back"],
@@ -289,7 +295,7 @@ describe("native mini program boundary", () => {
       const relative=path.slice(root.length+1);
       const route = relative.endsWith("/index.wxml")?relative.slice(0,-11):relative.split("/")[0]!;
       const actions = buttonStartTags(nativePageTemplate(path)).map((tag) => {
-        const handler = attributeValue(tag, "bindtap") ?? attributeValue(tag, "catchtap") ?? attributeValue(tag, "bindgetphonenumber") ?? attributeValue(tag,"bindchooseavatar") ?? (attributeValue(tag,"form-type") === "submit" ? source.match(/<form[^>]*bindsubmit="([^"]+)"/)?.[1] : undefined);
+        const handler = attributeValue(tag, "bindtap") ?? attributeValue(tag, "catchtap") ?? attributeValue(tag, "bindtouchstart") ?? attributeValue(tag, "bindgetphonenumber") ?? attributeValue(tag,"bindchooseavatar") ?? (attributeValue(tag,"form-type") === "submit" ? source.match(/<form[^>]*bindsubmit="([^"]+)"/)?.[1] : undefined);
         if (handler) return handler;
         if (attributeValue(tag, "open-type") === "share") return "@share";
         if (attributeValue(tag, "open-type") === "contact") return "@contact";

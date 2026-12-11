@@ -821,4 +821,39 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  expect(await walletMetrics(officer)).toMatchObject({attributionReviewCents:0,pendingCents:8940,availableCents:0});
  expect((await readDetail(reviewer,true)).attributionReview).toBeUndefined();
  expect((await readDetail(officer,false)).order.attributionReviewCents).toBeUndefined();
+ const month=new Date(+original.at+8*3600_000).toISOString().slice(0,7);
+ const timeline=`/v1/me/sharing-officer/orders?view=timeline&month=${month}&fulfillment=unshipped`;
+ expect((await expectOk(app.inject({url:timeline,headers:auth(officer)}))).items).toMatchObject([
+  {id:original.id,orderedAt:original.at.toISOString(),buyer:null}
+ ]);
+ expect((await expectOk(app.inject({url:timeline,headers:auth(shopper)}))).items).toEqual([]);
+ expect((await expectOk(app.inject({url:timeline.replace('unshipped','received'),headers:auth(officer)}))).items).toEqual([]);
+ await pool.query("UPDATE member SET registration_completed_at=COALESCE(registration_completed_at,clock_timestamp()) WHERE id=$1",[shopper.memberId]);
+ const customers='/v1/me/sharing-officer/customers';
+ const page=await expectOk(app.inject({url:customers,headers:auth(officer)}));
+ expect(page.items).toMatchObject([{profile:null}]);
+ expect(page.items[0].id).not.toBe(shopper.memberId);
+ expect((await expectOk(app.inject({url:'/v1/me/sharing-officer',headers:auth(officer)}))).customerCount).toBe(1);
+ expect((await app.inject({url:customers,headers:auth(shopper)})).statusCode).toBe(403);
+});
+
+it('reads only the saved account of the authenticated owner and does not expose it in the status response or audit',async()=>{
+ const member=await expectOk(app.inject({method:'POST',url:'/v1/identity/dev',payload:{externalUserId:'payee-view-member',
+  displayName:'合成资料成员',consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
+ await pool.query(`INSERT INTO sharing_officer(member_id,referral_code,state)
+   SELECT member_id,user_code,'active' FROM member_card_number WHERE member_id=$1`,[member.memberId]);
+ const path='/v1/me/sharing-officer/payee/view';
+ const read=(user:any,reveal:boolean)=>app.inject({method:'POST',url:path,headers:auth(user),payload:{reveal}});
+ expect((await app.inject({method:'POST',url:path,payload:{reveal:true}})).statusCode).toBe(401);
+ expect((await read(member,false)).json()).toEqual({payee:null});
+ const registered={legalName:'合成收款人',channel:'银行转账',account:'synthetic-bank-account-2864',expectedVersion:0};
+ await expectOk(command(member,'payee',registered));
+ const status=await read(member,false);
+ expect(status.headers['cache-control']).toContain('no-store');
+ expect(status.json().payee).toEqual({version:1,updatedAt:expect.any(String)});
+ expect((await read(member,true)).json().payee).toMatchObject({legalName:registered.legalName,channel:registered.channel,account:registered.account,version:1});
+ expect((await app.inject({method:'POST',url:path,headers:auth(manager),payload:{reveal:true,memberId:member.memberId}})).statusCode).toBe(422);
+ expect((await read(manager,true)).body).not.toContain(registered.account);
+ const audit=await pool.query(`SELECT after_state FROM audit_log WHERE object_id=$1 AND action='sharing.payee_self_reveal'`,[member.memberId]);
+ expect(audit.rows).toEqual([{after_state:null}]);
 });
