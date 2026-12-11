@@ -121,6 +121,10 @@ it("keeps image-only drafts private, reuses owned media across revisions, and pu
   expect(share.headers).toMatchObject({"content-type":"image/jpeg","x-content-type-options":"nosniff","cache-control":"private, no-store"});
   const {width,height}=await sharp(thumb.rawPayload).metadata();
   expect(await sharp(share.rawPayload).metadata()).toMatchObject({format:"jpeg",width,height});
+  const square=await openApp.inject({method:"GET",url:shareUrl+"&shape=square"});
+  expect(square.statusCode).toBe(200);
+  expect(square.headers).toMatchObject({"content-type":"image/jpeg","content-length":String(square.rawPayload.length)});
+  expect(await sharp(square.rawPayload).metadata()).toMatchObject({format:"jpeg",width:384,height:384});
   expect((await openApp.inject({method:"GET",url:"/v1/ugc/posts"})).json()).toMatchObject({publicEnabled:true,total:1});
   const client=await pool.connect();let secondId="";
   try{
@@ -283,7 +287,7 @@ it("keeps image-only drafts private, reuses owned media across revisions, and pu
     headers:auth(reviewer),payload:{decision:"hide_post",reason:"核实后下架合成测试帖子",expectedVersion:1,expectedTargetVersion:9}});
   expect(hidden.statusCode).toBe(200);
   expect((await openApp.inject({method:"GET",url:`/v1/ugc/media/${upload.mediaId}`})).statusCode).toBe(404);
-  expect((await openApp.inject({method:"GET",url:shareUrl})).statusCode).toBe(404);
+  expect((await openApp.inject({method:"GET",url:shareUrl+"&shape=square"})).statusCode).toBe(404);
   const hiddenOwn=(await openApp.inject({method:"GET",url:`/v1/me/ugc/posts/${draft.id}`,headers:auth(owner)})).json();
   expect(hiddenOwn).toMatchObject({state:"hidden",version:10,hiddenReason:"核实后下架合成测试帖子"});
   expect(hiddenOwn.hiddenPublished.body).toBe("");

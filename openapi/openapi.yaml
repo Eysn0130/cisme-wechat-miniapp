@@ -1777,8 +1777,8 @@ paths:
     get:
       operationId: ownedEditorialMedia
       security: []
-      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}, {name: sha, in: path, required: true, schema: {type: string, pattern: '^[0-9a-f]{64}$'}}, {name: format, in: query, schema: {type: string, enum: [jpeg]}}]
-      description: Verifies stored length, MIME type and SHA-256 after published article and author checks. Use format=jpeg for a bounded share image from a published image or video poster. Withdrawal blocks future reads.
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}, {name: sha, in: path, required: true, schema: {type: string, pattern: '^[0-9a-f]{64}$'}}, {name: format, in: query, schema: {type: string, enum: [jpeg]}}, {name: shape, in: query, schema: {type: string, enum: [square]}}]
+      description: Verifies stored length, MIME type and SHA-256 after published article and author checks. Use format=jpeg for a bounded share image from a published image or video poster. Adding shape=square returns a 384 by 384 JPEG. Withdrawal blocks future reads.
       responses: {'200': {description: Verified WebP or MP4 media, or a JPEG share image, with nosniff}, '404': {description: Not attached to a visible article or not an image for JPEG requests}, '503': {description: Media unavailable or corrupt}}
   /v1/editorial/articles/{id}/reaction:
     put:
@@ -2978,7 +2978,7 @@ paths:
   /v1/ugc/authors/{authorId}:
     get: {operationId: formalUgcAuthor, security: [], parameters: [{name: authorId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}], responses: {'200': {description: Approved public author projection only}, '404': {$ref: '#/components/responses/Problem'}}}
   /v1/ugc/media/{mediaId}:
-    get: {operationId: formalUgcPublicMedia, security: [], parameters: [{$ref: '#/components/parameters/MediaId'}, {name: variant, in: query, schema: {type: string, enum: [thumbnail, detail]}}, {name: format, in: query, schema: {type: string, enum: [jpeg]}}], responses: {'200': {description: Published derived image with no-store cache policy. With format=jpeg the published thumbnail is served as JPEG for sharing.}, '404': {$ref: '#/components/responses/Problem'}, '503': {$ref: '#/components/responses/Problem'}}}
+    get: {operationId: formalUgcPublicMedia, security: [], parameters: [{$ref: '#/components/parameters/MediaId'}, {name: variant, in: query, schema: {type: string, enum: [thumbnail, detail]}}, {name: format, in: query, schema: {type: string, enum: [jpeg]}}, {name: shape, in: query, schema: {type: string, enum: [square]}}], responses: {'200': {description: Published derived image with no-store cache policy. With format=jpeg the published thumbnail is served as JPEG for sharing. Adding shape=square returns a 384 by 384 JPEG.}, '404': {$ref: '#/components/responses/Problem'}, '503': {$ref: '#/components/responses/Problem'}}}
   /v1/ugc/review-preview/{mediaId}:
     get: {operationId: formalUgcReviewPreview, security: [], parameters: [{$ref: '#/components/parameters/MediaId'}, {$ref: '#/components/parameters/MediaPreviewToken'}], description: Five-minute signed token binds reviewer, eligible submitted revision and media; capability and revision are rechecked on read., responses: {'200': {description: Private submitted candidate image}, '403': {$ref: '#/components/responses/Problem'}, '404': {$ref: '#/components/responses/Problem'}}}
   /v1/ugc/own-preview/{ownerId}/{mediaId}:

@@ -1038,9 +1038,10 @@ Page({
     }});
   },
   shareQuery(){const own=this.shareOwner===getApp<IAppOption>().globalData.sessionToken&&this.shareContext===commerceContextRevision();return `id=${encodeURIComponent(this.data.id)}${this.data.editorialSource?`&source=${this.data.formalSource?'formal':'editorial'}`:''}${own&&this.data.shareId?`&share_id=${this.data.shareId}`:''}${own&&this.data.officerShareId?`&officer_share=${this.data.officerShareId}`:''}`;},
-  storyShareContent() {
+  storyShareContent(squareCover=false) {
     const {title,shareImageUrl}=this.data.item;
-    return {title,...(shareImageUrl?{imageUrl:shareImageUrl}:{})};
+    const imageUrl=shareImageUrl&&squareCover?shareImageUrl+"&shape=square":shareImageUrl;
+    return {title,...(imageUrl?{imageUrl}:{})};
   },
   onShareAppMessage() {
     this.closeShareOverlay();
@@ -1050,6 +1051,6 @@ Page({
   onShareTimeline() {
     this.closeShareOverlay();
     if (!this.canShareStory()) return {title:'CISME 社区',query:''};
-    return {...this.storyShareContent(),query:this.shareQuery()};
+    return {...this.storyShareContent(true),query:this.shareQuery()};
   }
 });

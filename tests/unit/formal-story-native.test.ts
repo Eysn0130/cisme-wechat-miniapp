@@ -51,7 +51,7 @@ describe('one shared detail for public normal posts',()=>{
   const query=`id=${postId}&source=formal`;
   const card={title:article().title,imageUrl:`https://synthetic.invalid/v1/ugc/media/${mediaId}?variant=thumbnail&format=jpeg`};
   expect(page.onShareAppMessage()).toEqual({...card,path:`/pages/post/index?${query}`});
-  expect(page.onShareTimeline()).toEqual({...card,query});
+  expect(page.onShareTimeline()).toEqual({...card,imageUrl:card.imageUrl+'&shape=square',query});
  });
  it('omits the cover for text-only posts and never shares a previously loaded image after withdrawal',async()=>{
   answer();page.onLoad({id:postId,source:'formal'});await page.load();

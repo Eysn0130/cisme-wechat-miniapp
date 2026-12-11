@@ -120,7 +120,7 @@ describe("published editorial native contracts",()=>{
   page.showTimelineGuide();
   wx.showShareMenu.mock.lastCall[0].success();
   expect(page.data.shareOverlay).toBe("timeline-guide");
-  expect(page.onShareTimeline()).toEqual({...card,query});
+  expect(page.onShareTimeline()).toEqual({...card,imageUrl:card.imageUrl+"&shape=square",query});
   expect(page.data.shareOverlay).toBe("");
  });
  it("uses the configured image cover, and the poster when sharing a video", async () => {
@@ -132,7 +132,7 @@ describe("published editorial native contracts",()=>{
     id:"d".repeat(64),url:mediaPath,type:"video",mimeType:"video/mp4",width:750,height:1000,durationMs:1000,posterUrl:cover
   }]});
   await page.load();
-  expect(page.onShareTimeline().imageUrl).toBe("https://synthetic.invalid"+cover+"?format=jpeg");
+  expect(page.onShareTimeline().imageUrl).toBe("https://synthetic.invalid"+cover+"?format=jpeg&shape=square");
  });
  it("reads the original article in the WeChat Moments single-page scene", async () => {
   const wx = (globalThis as any).wx;
