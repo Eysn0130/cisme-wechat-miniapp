@@ -33,10 +33,39 @@ export function shipmentCarriers(page:object){return pageRead<{carriers:Shipment
 export function matchShipmentCarrier(trackingNumber:string){
   return request<{available:boolean;ambiguous:boolean;candidates:ShipmentCarrier[]}>({path:'/v1/management/shipments/carrier-match',method:'POST',data:{trackingNumber}});
 }
+const waybillKey=/^(?:(?:waybill|tracking|bill|mail|express|logistics)[ _-]?(?:no|number|code)|运单号|物流单号|快递单号)$/i;
+export function shipmentNumberFromScan(raw:string,limit=64):string {
+  if(raw.length>4096)return '';
+  const value=raw.normalize('NFKC').trim();
+  const valid=(code:string)=>/^[A-Za-z0-9-]{6,80}$/.test(code)&&code.length<=limit;
+  if(valid(value))return value;
+  const pairs:Array<[string,unknown]>=[];
+  if(/^https?:\/\//i.test(value)){
+    const query=value.slice(value.search(/[?#]|$/));
+    for(const part of query.split(/[?&#]/)){
+      const separator=part.indexOf('=');
+      if(separator>0)try{pairs.push([decodeURIComponent(part.slice(0,separator)),decodeURIComponent(part.slice(separator+1))]);}catch{}
+    }
+  }else if(value.startsWith('{')){
+    try{
+      const payload=JSON.parse(value);
+      pairs.push(...Object.entries(payload),...Object.entries(payload.data??{}));
+    }catch{return '';}
+  }else{
+    for(const line of value.split(/\r?\n/)){
+      const field=line.match(/^\s*([^:=]+)[:=]\s*(.*?)\s*$/);
+      if(field)pairs.push([field[1]!,field[2]!]);
+    }
+  }
+  const matches=pairs.filter(([key])=>waybillKey.test(key.trim()));
+  const codes=new Set(matches.map(([,code])=>typeof code==='string'?code.trim():''));
+  const code=codes.values().next().value??'';
+  return codes.size===1&&valid(code)&&/\d/.test(code)?code:'';
+}
 export function scanShipmentNumber(limit=64){
   return new Promise<string>((resolve,reject)=>wx.scanCode({onlyFromCamera:true,scanType:['barCode','qrCode'],success:result=>{
-    const value=result.result.normalize('NFKC').trim();
-    if(value.length>limit||!/^[A-Za-z0-9-]{6,80}$/.test(value))reject({title:'请扫描快递面单上的运单号'});
+    const value=shipmentNumberFromScan(result.result,limit);
+    if(!value)reject({title:'请扫描快递面单上的运单号'});
     else resolve(value);
   },fail:error=>error.errMsg.includes('cancel')?resolve(''):reject(error)}));
 }
@@ -144,12 +173,4 @@ export function cancelMyOrder(id: string, expectedVersion: number, reason: strin
 export function managementOrders(cursor?: string, page?: object,filters:{stage?:string;from?:string;through?:string}={}): Promise<CommerceOrderPage> {
   const options = { path: `/v1/management/commerce/orders?limit=20${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}${Object.entries(filters).filter(([,value])=>value).map(([key,value])=>'&'+key+'='+encodeURIComponent(value!)).join('')}`, cacheTags: ["orders", "authority"] };
   return page ? pageRead<CommerceOrderPage>(page, options) : request<CommerceOrderPage>(options);
-}
-export function managementOrder(id: string, page?:object): Promise<CommerceOrder<ManagementOrderAddress>> {
-  const options={path:`/v1/management/commerce/orders/${encodeURIComponent(id)}`,cacheTags:["orders","authority"]};
-  return page?pageRead(page,options):request(options);
-}
-export function managementShipment(id:string,page?:object,includeAddress=true):Promise<OrderShipment & {deliveryAddress?:Omit<MemberOrderAddress,'postalCode'>|null}>{
-  const options={path:`/v1/management/commerce/orders/${encodeURIComponent(id)}/shipment${includeAddress?'?includeDeliveryAddress=1':''}`,cacheTags:["orders","authority"]};
-  return page?pageRead(page,options):request(options);
 }
