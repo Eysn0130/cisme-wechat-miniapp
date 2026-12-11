@@ -1,5 +1,5 @@
 import {expect,it,vi} from 'vitest';
-import {AftersaleService,returnInstruction} from '../../services/api/src/aftersale';
+import {AftersaleService,configuredReturnWarehouse,returnInstruction} from '../../services/api/src/aftersale';
 
 const valid={recipientName:'张女士',phone:'13800000000',region:'上海市浦东新区',address:'合成隔离收件地址，不用于真实寄件',freightPayer:'merchant',instructions:'保留寄出凭证'};
 
@@ -7,6 +7,12 @@ it('keeps only validated per-case return fields',()=>{
   expect(returnInstruction({...valid,privateExtra:'not in the business snapshot'})).toEqual(valid);
   expect(returnInstruction({...valid,phone:'+86-21-12345678'}).phone).toBe('+86-21-12345678');
 });
+it('loads an optional warehouse preset without allowing a placeholder phone or a buyer-paid default',()=>{
+  expect(configuredReturnWarehouse(undefined)).toBeUndefined();
+  expect(configuredReturnWarehouse(JSON.stringify({...valid,freightPayer:'member'}))).toEqual(valid);
+  expect(()=>configuredReturnWarehouse(JSON.stringify({...valid,phone:'xxx-xxxx-xxxx'}))).toThrow('AFTERSALE_RETURN_WAREHOUSE_INVALID');
+});
+
 it.each([
   {...valid,recipientName:''},{...valid,phone:'not-a-phone'},
   {...valid,phone:'-------'},{...valid,phone:'123----'},{...valid,phone:'1234567-'},

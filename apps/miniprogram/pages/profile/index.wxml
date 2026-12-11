@@ -4,9 +4,8 @@
   <block wx:if="{{member && points}}">
     <view class="profile-identity">
       <view class="profile-avatar-wrap">
-        <button class="profile-avatar-button {{navigating ? 'control--disabled' : ''}}" bindtap="openAccount" aria-label="前往设置修改头像与昵称{{commercialEligible ? '，CISME 商业会员' : ''}}" disabled="{{navigating}}">
-          <member-avatar fill="{{true}}" src="{{memberAvatar}}" kind="{{profileIdentityBadge}}" commercial="{{commercialEligible}}" image-class="profile-avatar" bind:avatarload="onProfileAvatarLoad" data-member-id="{{member.id}}" data-avatar-src="{{memberAvatar}}" badge-size="{{profileIdentityBadge ? 34 : 39}}" intro="{{profileBadgeIntro}}" decorative="{{true}}"/>
-        </button>
+        <member-avatar fill="{{true}}" src="{{memberAvatar}}" kind="{{profileIdentityBadge}}" commercial="{{commercialEligible}}" image-class="profile-avatar" bind:avatarload="onProfileAvatarLoad" data-member-id="{{member.id}}" data-avatar-src="{{memberAvatar}}" badge-size="{{profileIdentityBadge ? 34 : 39}}" intro="{{profileBadgeIntro}}" decorative="{{true}}"/>
+        <button class="profile-avatar-button {{navigating ? 'control--disabled' : ''}}" bindtap="openAccount" aria-label="前往设置修改头像与昵称{{commercialEligible ? '，CISME 商业会员' : ''}}" disabled="{{navigating}}" hover-class="none"></button>
       </view>
       <view class="profile-identity__copy">
         <button class="profile-identity__edit {{navigating ? 'control--disabled' : ''}}" bindtap="openAccount" disabled="{{navigating}}"

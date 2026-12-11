@@ -1,1 +1,1 @@
-{"navigationBarTitleText":"商品详情","usingComponents":{"section-tabs":"/components/section-tabs/index"}}
+{"navigationBarTitleText":"商品详情","usingComponents":{"section-tabs":"/components/section-tabs/index","product-reviews":"./reviews/index"}}

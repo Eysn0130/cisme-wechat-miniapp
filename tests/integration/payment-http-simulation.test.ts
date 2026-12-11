@@ -25,6 +25,34 @@ import { reconcileExpiredPaymentAttempts } from "../../services/api/src/paymentA
 import { formalPaymentProtocol } from "../../services/api/src/formalPaymentProtocol";
 import { ShoppingCreditService } from "../../services/api/src/shoppingCredit";
 
+import {jdReturnPickupChannel,type JdPickupReference,type JdReturnPickup} from "../../services/api/src/jdReturnPickup";
+import {AftersalePickup} from "../../services/api/src/aftersalePickup";
+import {DeliveryAddressService} from "../../services/api/src/deliveryAddress";
+
+const pickupWarehouse={recipientName:'合成收件处',phone:'19900000002',region:'北京市海淀区海淀街道',
+  address:'中关村大街27号',freightPayer:'merchant',instructions:''};
+const externalPickupProfile=process.env.CISME_JD_ECAP_SANDBOX_PROFILE;
+let pickupCreateCount=0,pickupStatusCode='390',losePickupReceipt=false;
+const pickupFixture: JdReturnPickup={
+  binding:'5'.repeat(64),available:()=>true,
+  async options(){
+    const start=Date.now()+3600_000;
+    return [{start,end:start+3600_000}];
+  },
+  async create(_parcel,merchantReference){
+    pickupStatusCode='390';pickupCreateCount++;
+    const reference={orderCode:'EO'+merchantReference,waybillCode:'JDX'+merchantReference};
+    return losePickupReceipt?{kind:'unknown'}:{kind:'booked',reference};
+  },
+  async status(){return pickupStatusCode;},
+  async cancel(reference){
+    pickupStatusCode='690';
+    const ref=typeof reference==='string'?{orderCode:'EO'+reference,waybillCode:'JDX'+reference}:reference;
+    return {kind:'accepted',reference:ref};
+  }
+};
+let jdPickupTestChannel:JdReturnPickup, testPickupAddresses:DeliveryAddressService;
+
 const pool=testPool();
 const merchant=generateKeyPairSync("rsa",{modulusLength:2048});
 const platform=generateKeyPairSync("rsa",{modulusLength:2048});
@@ -247,7 +275,12 @@ beforeAll(async()=>{
   refundInbox=new VerifiedRefundInbox(pool,{merchantId,apiV3Key,platformKeys:new Map([[serial,platformPublic]])});
   transferInbox=new TransferCallbackInbox(pool,{merchantId,apiV3Key,
     platformKeys:new Map([[serial,platformPublic]])});
-  app=await createApp({config,pool,storage:createApiGatewayStorage(config),paymentProtocol:{channel,inbox,refundInbox,
+  const sandbox=externalPickupProfile?jdReturnPickupChannel(externalPickupProfile,true):null;
+  if(externalPickupProfile&&!sandbox)throw new Error('Configured JD sandbox profile unavailable');
+  jdPickupTestChannel=sandbox??pickupFixture;
+  testPickupAddresses=new DeliveryAddressService(pool,config);
+  app=await createApp({config,pool,storage:createApiGatewayStorage(config),returnWarehouse:pickupWarehouse,
+    jdPickupTestChannel,paymentProtocol:{channel,inbox,refundInbox,
     paymentNotifyUrl:"https://payment-fixture.invalid/v1/payments/wechat/callback",
     refundNotifyUrl:"https://payment-fixture.invalid/v1/payments/wechat/refund-callback",
     transferNotifyUrl:"https://payment-fixture.invalid/v1/payments/wechat/transfer-callback",transferInbox},
@@ -2533,6 +2566,107 @@ it('rolls back the direct request if approval authority is absent and refuses al
  expect((await service.detail(owner.memberId,claim.id)).fulfillment).toEqual({state:'shipped',canRefundWithoutReturn:false});
 });
 
+async function pickupCase(suffix:string){
+ const owner=await directBuyer(suffix);
+ const order=await aftersalePaidOrder(suffix,owner,directTarget);
+ for(const capability of ['commerce.aftersale.review','commerce.return.receive','commerce.return.inspect'])
+   await aftersaleGrant(operator,capability);
+ await pool.query(`INSERT INTO commerce_shipping_sync
+  (order_id,created_by_member_id,request_key,request_hmac,encrypted_parcel,key_version,evidence_reference)
+  VALUES($1,$2,$3,$4,'isolated-parcel','synthetic','fixture-jd-pickup')`,
+  [order.id,operator.memberId,suffix,createHash('sha256').update(order.id).digest('hex')]);
+ const intake=await aftersalePost(owner,`/v1/me/orders/${order.id}/aftersales`,
+  {kind:'return_refund',claimBasis:'no_reason'},'jd-intake-'+suffix);
+ expect(intake.statusCode,intake.body).toBe(200);
+ const claim=intake.json();
+ const approved=await aftersalePost(operator,`/v1/management/aftersales/${claim.id}/actions`,{
+  action:'approve_return',expectedVersion:1,note:'合成京东退货审批',returnInstruction:pickupWarehouse
+ },'jd-approve-'+suffix);
+ expect(approved.statusCode,approved.body).toBe(200);
+ const savedAddress=await testPickupAddresses.create(owner.memberId,'jd-address-'+suffix,{
+   label:'other',recipientName:'合成寄件人',phone:'19900000001',province:'北京市',city:'北京市',district:'大兴区',
+   detail:'亦庄经济技术开发区科创十一街18号院'
+ });
+ const caseUrl=`/v1/me/aftersales/${claim.id}`;
+ const detail=await app.inject({url:caseUrl,headers:auth(owner.sessionToken)});
+ expect(detail.json().jdPickup).toEqual({enabled:true,booking:null});
+ const api=(action:string,payload:object,key='jd-pickup-'+suffix+'-'+action,member=owner)=>
+   aftersalePost(member,caseUrl+'/return-pickup/'+action,payload,key);
+ const input={expectedVersion:2,addressId:savedAddress.id,addressVersion:savedAddress.version};
+ expect((await api('options',input,undefined,reviewer)).statusCode).toBe(404);
+ const prepared=await api('options',input);
+ expect(prepared.statusCode,prepared.body).toBe(200);
+ const offer=prepared.json().slots[0]?.offer;
+ expect(offer).toBeTruthy();
+ return {owner,claim,caseUrl,api,offer};
+}
+it('books and cancels the same JD C2B pickup through the buyer HTTP routes',async()=>{
+ const {owner,caseUrl,api,offer,claim}=await pickupCase('book-cancel');
+ const before=pickupCreateCount;
+ const request={offer};
+ const booked=await api('book',request);
+ expect(booked.statusCode,booked.body).toBe(200);
+ const booking=booked.json();
+ expect(booking).toMatchObject({state:'booked',canRefresh:true,canCancel:true});
+ expect(booking.waybill).toBeTruthy();
+ expect((await api('book',request)).json()).toMatchObject({id:booking.id,waybill:booking.waybill});
+ if(!externalPickupProfile)expect(pickupCreateCount).toBe(before+1);
+ expect((await api('status',{},undefined,reviewer)).statusCode).toBe(404);
+ expect((await aftersalePost(owner,caseUrl+'/actions',{action:'ship_return',expectedVersion:2,note:'尝试登记自行寄回运单',
+  carrier:'合成快递',tracking:'SYNTHETIC-RETURN'},'mutually-exclusive-return')).json()).toMatchObject({code:'JD_RETURN_ACTIVE'});
+ if(externalPickupProfile)await pool.query('UPDATE commerce_aftersale_jd_pickup SET next_check_at=clock_timestamp() WHERE id=$1',[booking.id]);
+ const checked=await api('status',{});
+ expect(checked.json()).toMatchObject({waybill:booking.waybill,state:'booked'});
+ const observed=(await pool.query('SELECT provider_status FROM commerce_aftersale_jd_pickup WHERE id=$1',[booking.id])).rows[0]?.provider_status;
+ if(externalPickupProfile)expect(['100','390']).toContain(observed);
+ const canceled=await api('cancel',{bookingId:booking.id});
+ expect(canceled.statusCode,canceled.body).toBe(200);
+ let result=canceled.json();
+ for(let retry=0;retry<4&&result.state!=='canceled';retry++){
+   await new Promise(resolve=>setTimeout(resolve,1200));
+   await pool.query('UPDATE commerce_aftersale_jd_pickup SET next_check_at=clock_timestamp() WHERE id=$1',[booking.id]);
+   result=(await api('status',{})).json();
+ }
+ expect(result).toMatchObject({state:'canceled',waybill:booking.waybill,canCancel:false});
+ const confirmed=(await pool.query('SELECT count(*)::int AS n, min(provider_status) AS carrier FROM commerce_aftersale_jd_pickup WHERE id=$1',[booking.id])).rows[0];
+ expect(confirmed).toEqual({n:1,carrier:'690'});
+ expect((await api('book',request,'jd-replay-new-key')).json()).toMatchObject({id:booking.id,state:'canceled'});
+ const manual=await aftersalePost(owner,caseUrl+'/actions',{action:'ship_return',expectedVersion:2,note:'按确认地址自行寄回',
+    instructionVersion:1,carrier:'合成快递',tracking:'SYNTHETIC-RETURN'},'jd-fallback-mail');
+ expect(manual.statusCode,manual.body).toBe(200);
+ if(externalPickupProfile)console.log('[C2B sandbox receipt]',JSON.stringify({caseId:claim.id,waybill:booking.waybill,
+   booked:true,carrierStatusBefore:observed,cancelConfirmed:confirmed.carrier}));
+},36_000);
+
+it.skipIf(Boolean(externalPickupProfile))('reconciles ambiguous JD creation by merchant reference and preserves independent warehouse receipt',async()=>{
+ const first=await pickupCase('uncertain-cancel');
+ const initial=pickupCreateCount;
+ losePickupReceipt=true;
+ const unknown=await first.api('book',{offer:first.offer});
+ losePickupReceipt=false;
+ expect(unknown.json()).toMatchObject({state:'uncertain',waybill:null});
+ expect((await first.api('book',{offer:first.offer},'jd-unknown-second-key')).json()).toMatchObject({state:'uncertain'});
+ expect(pickupCreateCount).toBe(initial+1);
+ expect((await first.api('cancel',{bookingId:unknown.json().id})).json()).toMatchObject({state:'canceled'});
+ const second=await pickupCase('collected');
+ const booked=(await second.api('book',{offer:second.offer})).json();
+ await pool.query('UPDATE commerce_aftersale_jd_pickup SET next_check_at=clock_timestamp() WHERE id=$1',[booked.id]);
+ pickupStatusCode='420';
+ await new AftersalePickup(pool,testPickupAddresses,jdPickupTestChannel).runCycle();
+ const handedOff=await app.inject({url:second.caseUrl,headers:auth(second.owner.sessionToken)});
+ expect(handedOff.json()).toMatchObject({state:'return_in_transit',returnTracking:booked.waybill,
+  jdPickup:{enabled:false,booking:{state:'collected',canCancel:false}}});
+ await pool.query('UPDATE commerce_aftersale_jd_pickup SET next_check_at=clock_timestamp() WHERE id=$1',[booked.id]);
+ pickupStatusCode='530';
+ expect((await second.api('status',{})).json()).toMatchObject({state:'exception',canCancel:false,waybill:booked.waybill});
+ expect((await app.inject({url:second.caseUrl,headers:auth(second.owner.sessionToken)})).json()).toMatchObject(
+   {state:'return_in_transit',jdPickup:{booking:{state:'exception'}}});
+ const receive=await aftersalePost(operator,`/v1/management/aftersales/${second.claim.id}/actions`,
+  {action:'receive_return',expectedVersion:3,note:'云仓核实已收到退货'},'jd-warehouse-receive');
+ expect(receive.statusCode,receive.body).toBe(200);
+ expect(receive.json()).toMatchObject({state:'return_received'});
+});
+
 it('returns exactly one inspected parcel to stock and reconciles the original refund into order views',async()=>{
  const owner=await directBuyer('sellable-return');
  const order=await aftersalePaidOrder('sellable-return',owner,directTarget);
@@ -2548,31 +2682,55 @@ it('returns exactly one inspected parcel to stock and reconciles the original re
   VALUES($1,$2,'合成物流',clock_timestamp(),$3) RETURNING id`,[order.id,shipping,operator.memberId])).rows[0].id;
  await pool.query(`INSERT INTO commerce_shipment_line(shipment_id,order_line_id,quantity)
   SELECT $1,id,quantity FROM commerce_order_line WHERE order_id=$2`,[shipment,order.id]);
- const service=new AftersaleService(pool,new AuthorityService(pool,'test'));
- const claim=await service.request(owner.memberId,order.id,'sellable-return-claim',{kind:'return_refund',claimBasis:'no_reason'});
+ const intake=await aftersalePost(owner,`/v1/me/orders/${order.id}/aftersales`,
+  {kind:'return_refund',claimBasis:'no_reason'},'sellable-return-claim');
+ expect(intake.statusCode,intake.body).toBe(200);
+ const claim=intake.json();
  const ownOrder=async()=>(await directTarget.inject({url:`/v1/me/orders/${order.id}`,headers:auth(owner.sessionToken)})).json();
  expect(await ownOrder()).toMatchObject({aftersale:{caseId:claim.id,phase:'returning'}});
  const level=async()=>Number((await pool.query('SELECT stock_on_hand FROM catalog_inventory_level WHERE sku_id=$1',[skuId])).rows[0].stock_on_hand);
  const before=await level();
- const action=(actor:TestActor,name:string,expectedVersion:number,extra={})=>service.act(actor.memberId,claim.id,`sellable-return-${name}`,
-  {action:name,expectedVersion,note:'合成实物退货验收',...extra},actor===operator,refundCommands);
- await action(operator,'approve_return',1);
- await action(operator,'send_return_instruction',2,{recipientName:'合成收件人',phone:'13800000000',region:'上海市',address:'合成退货地址，仅供测试',freightPayer:'merchant'});
- await action(owner,'ship_return',3,{carrier:'合成物流',tracking:'RETURN-SYNTHETIC-01'});
- await action(operator,'receive_return',4);
+ const action=async(actor:TestActor,name:string,expectedVersion:number,extra={})=>{
+  const response=await aftersalePost(actor,`/v1/${actor===operator?'management':'me'}/aftersales/${claim.id}/actions`,
+   {action:name,expectedVersion,note:'合成实物退货验收',...extra},`sellable-return-${name}`);
+  expect(response.statusCode,response.body).toBe(200);
+  return response.json();
+ };
+ const destination={recipientName:'合成收件人',phone:'13800000000',region:'上海市',address:'合成退货地址，仅供测试',freightPayer:'merchant'};
+ const approve={action:'approve_return',expectedVersion:1,note:'合成实物退货审批',returnInstruction:destination};
+ const managementPath=`/v1/management/aftersales/${claim.id}/actions`;
+ const requestApproval=(payload:object,key:string)=>directTarget.inject({method:'POST',url:managementPath,
+  headers:{...auth(operator.sessionToken),'idempotency-key':key},payload});
+ const rejected=await requestApproval({...approve,returnInstruction:{...destination,freightPayer:'member'}},'sellable-freight-policy');
+ expect(rejected.statusCode).toBe(422);
+ const accepted=await requestApproval(approve,'sellable-atomic-return');
+ expect(accepted.statusCode,accepted.body).toBe(200);
+ expect(accepted.json()).toMatchObject({state:'awaiting_return',version:2,returnDestination:{...destination,version:1}});
+ expect((await requestApproval(approve,'sellable-atomic-return')).json()).toMatchObject({version:2});
+ expect((await pool.query('SELECT count(*)::int AS n FROM commerce_aftersale_return_instruction WHERE case_id=$1',[claim.id])).rows[0].n).toBe(1);
+ const details=await directTarget.inject({url:`/v1/me/aftersales/${claim.id}`,headers:auth(owner.sessionToken)});
+ expect(details.json()).toMatchObject({returnInstructionHistory:[{...destination,version:1}]});
+ await action(owner,'ship_return',2,{carrier:'合成物流',tracking:'RETURN-SYNTHETIC-01',instructionVersion:1});
+ await action(operator,'receive_return',3);
  expect(await level()).toBe(before);
- expect(await action(operator,'inspect_return',5,{qualityResult:'sellable'})).toMatchObject({inventoryStatus:'restocked',restockedQuantity:1});
- await action(operator,'inspect_return',5,{qualityResult:'sellable'});
+ expect(await action(operator,'inspect_return',4,{qualityResult:'sellable'})).toMatchObject({inventoryStatus:'restocked',restockedQuantity:1});
+ await action(operator,'inspect_return',4,{qualityResult:'sellable'});
  expect(await level()).toBe(before+1);
  expect((await pool.query("SELECT count(*)::int AS n FROM catalog_inventory_adjustment WHERE idempotency_key LIKE $1",[`return:${claim.id}:%`])).rows[0].n).toBe(1);
  expect(await ownOrder()).toMatchObject({aftersale:{caseId:claim.id,phase:'refund_review'}});
- const approval=await action(operator,'request_refund',6,{approveRefund:true});
+ const approval=await action(operator,'request_refund',5,{approveRefund:true});
  expect(approval).toMatchObject({state:'refund_pending',refund:{reviewState:'approved'},resolved:false});
  expect(await ownOrder()).toMatchObject({aftersale:{caseId:claim.id,phase:'refunding'},refundedCents:0});
  const intent=(await pool.query('SELECT out_refund_no FROM commission_refund_intent WHERE request_id=$1',[approval.refundRequestId])).rows[0];
  await refundCommands.processDue();
  const callback=refundCallback(intent.out_refund_no);
  expect((await app.inject({method:'POST',url:'/v1/payments/wechat/refund-callback',headers:{...callback.headers,'Content-Type':'application/json'},payload:callback.raw})).statusCode).toBe(204);
+ await runMoneyWorkerCycle(paymentInbox,refundInbox,refundCommands);
+ const caseUrl=`/v1/me/aftersales/${claim.id}`;
+ expect((await directTarget.inject({url:caseUrl,headers:auth(owner.sessionToken)})).json()).toMatchObject({
+   resolved:true,refund:{executionKind:'wechat',channelState:'succeeded'}});
+ const replay=await app.inject({method:'POST',url:'/v1/payments/wechat/refund-callback',headers:{...signedHeaders(callback.raw),'Content-Type':'application/json'},payload:callback.raw});
+ expect(replay.statusCode,replay.body).toBe(204);
  await runMoneyWorkerCycle(paymentInbox,refundInbox,refundCommands);
  expect(await ownOrder()).toMatchObject({refundedCents:10000});
  expect(await ownOrder()).not.toHaveProperty('aftersale');

@@ -65,7 +65,7 @@ it('rechecks grant revocation before dispatch and after response',async()=>{
 });
 it('serves only byte-identical approved photographs with immutable names and pinned origins',()=>{
   for(const [code,file] of [['aigerong-moisture-shampoo-280','product1-clean-v2.jpg'],['aigerong-scalp-repair-essence-100','product2-clean-v2.jpg']]){
-    const asset=catalogPublicImage(code!);expect(asset.bytes).toEqual(readFileSync(`apps/miniprogram/pages/product/assets/${file}`));
+    const asset=catalogPublicImage(code!);expect(asset.bytes).toEqual(readFileSync(`docs/design/commerce-20261110/legacy-catalog/${file}`));
     expect(createHash('sha256').update(asset.bytes).digest('hex')).toBe(asset.sha256);
     expect(catalogPublicImageByName(asset.name)).toEqual(asset);
   }

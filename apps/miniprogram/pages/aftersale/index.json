@@ -1,6 +1,10 @@
 {
   "navigationStyle": "custom",
   "usingComponents": {
-    "section-tabs": "/components/section-tabs/index"
+    "section-tabs": "/components/section-tabs/index",
+    "shipment-form": "/pages/management-order-detail/components/shipment-form/index"
+  },
+  "componentPlaceholder": {
+    "shipment-form": "view"
   }
 }

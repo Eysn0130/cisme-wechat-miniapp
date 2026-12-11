@@ -5,6 +5,11 @@ import {memberCardPortableQuery} from './memberCard.js';
 import {pointsPortableSpecs} from './pointsPrivacy.js';
 import {rewardPortableSpecs} from './rewardPrivacy.js';
 import {careProfilePortableQuery} from './careOnboarding.js';
+export const returnPickupsPortableQuery=`SELECT p.case_id,p.instruction_version,p.state,p.waybill_code,
+        p.slot_start,p.slot_end,p.created_at,p.updated_at FROM commerce_aftersale_jd_pickup p
+        JOIN commerce_aftersale_case c ON c.id=p.case_id WHERE c.member_id=$1
+        ORDER BY p.created_at,p.id`;
+
 export const wechatReceiptPortableQuery=`SELECT w.order_id,w.shipment_id,w.platform_order_state,
         w.in_complaint,w.observed_at FROM commerce_wechat_receipt_observation w
         JOIN commerce_order o ON o.id=w.order_id WHERE o.member_id=$1 AND w.observed_at IS NOT NULL
@@ -80,6 +85,12 @@ export const portableQuerySpecs = [
         l.unit_price_cents,l.line_discount_cents,l.line_total_cents,l.credit_tender_cents
         FROM commerce_order_line l JOIN commerce_order o ON o.id=l.order_id
         WHERE o.member_id=$1 ORDER BY l.order_id,l.line_number`},
+  {section:'commerce',collection:'productReviews',single:false,sql:`SELECT id,product_id,order_line_id,body,state,created_at
+        FROM product_review WHERE author_member_id=$1 ORDER BY created_at,id`},
+  {section:'commerce',collection:'productReviewVotes',single:false,sql:`SELECT review_id,vote,updated_at
+        FROM product_review_vote WHERE member_id=$1 ORDER BY updated_at,review_id`},
+  {section:'commerce',collection:'productReviewReports',single:false,sql:`SELECT review_id,created_at
+        FROM product_review_report WHERE member_id=$1 ORDER BY created_at,review_id`},
   {section:'commerce',collection:'aftersales',single:false,sql:`SELECT id,order_id,kind,state,claim_basis,reason,lines,amount_cents,
         return_carrier,return_tracking,quality_result,created_at,updated_at
         FROM commerce_aftersale_case WHERE member_id=$1 ORDER BY created_at,id`},
@@ -105,6 +116,7 @@ export const portableQuerySpecs = [
         e.created_at FROM commerce_aftersale_event e
         JOIN commerce_aftersale_case c ON c.id=e.case_id WHERE c.member_id=$1
         ORDER BY e.created_at,e.id`},
+  {section:'commerce',collection:'returnPickups',single:false,sql:returnPickupsPortableQuery},
   {section:'commerce',collection:'returnInstructions',single:false,sql:`SELECT i.case_id,i.version,i.recipient_name,i.phone,
         i.region,i.address,i.freight_payer,i.instructions,i.issued_at
         FROM commerce_aftersale_return_instruction i

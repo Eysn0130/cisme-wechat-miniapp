@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "a1e9c52d84107f695b4ae0403de5b069cf214629dc01ab8b51e82c5f63de8bbd",
+  "packageSourceSha256": "7c1fe8c589a6b6eaaeb47a3ce0e9a5193854e198a35f0421fd33bd9fc9418ab1",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-10 分享官结算候选。使用隔离微信开发者工具项目及合成订单，核对概览原有待结算栏、推广订单和详情。正式数据库只读对账与服务端隔离测试独立执行。全路由状态、大字号与实际设备矩阵待验。",
+  "note": "2026-12-11 将四项待审工作与社区分享主线整合。各原始候选证据按照原生包归档。当前包重新验证，逐路由和真机矩阵仍待验。",
   "previousSourceRecord": {
-    "packageSourceSha256": "fa75785f0774e8f1007e7715af9f7a9d4511919fffe1721fd6b0bd8ad94dd329",
-    "scope": "上一个候选的证据按归档记录及其原始覆盖范围核对。"
+    "packageSourceSha256": "a1e9c52d84107f695b4ae0403de5b069cf214629dc01ab8b51e82c5f63de8bbd",
+    "scope": "社区分享三端有用户真机回执，原验收不覆盖其他原生页面。"
   },
   "pendingSourceRebind": false
 }

@@ -2286,6 +2286,59 @@ paths:
       security: []
       parameters: [{name: productCode, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9][a-z0-9-]{2,63}$'}}]
       responses: {'200': {description: One eligible and published product with integer CNY cents and current stock}, '404': {$ref: '#/components/responses/Problem'}}
+  /v1/catalog/{productCode}/reviews:
+    parameters: [{name: productCode, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9][a-z0-9-]{2,63}$'}}]
+    get:
+      tags: [Commerce]
+      operationId: readProductReviews
+      security: [{}, {session: []}]
+      parameters: [{$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/PageLimit'}]
+      responses: {'200': {description: Visible reviews and public author projection with up/down counts and viewer-specific vote and eligibility}, '404': {$ref: '#/components/responses/Problem'}}
+    post:
+      tags: [Commerce, UGC]
+      operationId: createProductReview
+      security: [{session: []}]
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      description: Requires an owned confirmed-receipt line for the product and successful WeChat text safety screening. One review per order line.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [body], properties: {body: {type: string, minLength: 1, maxLength: 300}}}}}}
+      responses: {'200': {description: Created review or exact replay}, '409': {$ref: '#/components/responses/Problem'}, '422': {$ref: '#/components/responses/Problem'}, '503': {$ref: '#/components/responses/Problem'}}
+  /v1/catalog/{productCode}/reviews/{reviewId}/vote:
+    parameters: [{name: productCode, in: path, required: true, schema: {type: string}}, {name: reviewId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}]
+    put:
+      tags: [Commerce]
+      operationId: voteOnProductReview
+      security: [{session: []}]
+      description: Set one vote, switch to the opposite vote, or clear with null. Self-votes are rejected.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [vote], properties: {vote: {enum: [up, down, null]}}}}}}
+      responses: {'200': {description: Current counts and viewer vote}, '403': {$ref: '#/components/responses/Problem'}, '404': {$ref: '#/components/responses/Problem'}}
+  /v1/catalog/{productCode}/reviews/{reviewId}/report:
+    parameters: [{name: productCode, in: path, required: true, schema: {type: string}}, {name: reviewId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}]
+    post:
+      tags: [Commerce, UGC]
+      operationId: reportProductReview
+      security: [{session: []}]
+      responses: {'200': {description: Report submitted or previously recorded}, '404': {$ref: '#/components/responses/Problem'}}
+  /v1/catalog/{productCode}/reviews/{reviewId}:
+    parameters: [{name: productCode, in: path, required: true, schema: {type: string}}, {name: reviewId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}]
+    delete:
+      tags: [Commerce, UGC]
+      operationId: deleteOwnProductReview
+      security: [{session: []}]
+      responses: {'200': {description: Review removed from display}, '404': {$ref: '#/components/responses/Problem'}}
+  /v1/management/product-review-reports:
+    get:
+      tags: [Commerce, UGC]
+      operationId: readProductReviewReports
+      security: [{session: []}]
+      parameters: [{$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/PageLimit'}]
+      responses: {'200': {description: Reported visible reviews for authorized moderators}, '403': {$ref: '#/components/responses/Problem'}}
+  /v1/management/product-review-reports/{reviewId}/hide:
+    post:
+      tags: [Commerce, UGC]
+      operationId: hideReportedProductReview
+      security: [{session: []}]
+      parameters: [{name: reviewId, in: path, required: true, schema: {$ref: '#/components/schemas/Uuid'}}]
+      responses: {'200': {description: Review hidden with an audit record}, '403': {$ref: '#/components/responses/Problem'}, '404': {$ref: '#/components/responses/Problem'}}
   /v1/commerce/orders/status:
     get:
       tags: [Commerce]
@@ -3429,6 +3482,62 @@ paths:
         '409': {description: State, version or idempotency conflict}
         '422': {description: Invalid bounded input}
         '503': {description: Return destination or money authorization unavailable}
+  /v1/me/aftersales/{caseId}/return-pickup/options:
+    post:
+      operationId: myAftersalePickupOptions
+      summary: Obtain eligible JD C2B pickup windows for the approved return warehouse and an owner-scoped address
+      security: [{session: []}]
+      parameters:
+        - {in: path, name: caseId, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [expectedVersion], properties: {expectedVersion: {type: integer, minimum: 1}, addressId: {$ref: '#/components/schemas/Uuid'}, addressVersion: {type: integer, minimum: 1}}}}}}
+      responses:
+        '200': {description: Verified pickup windows and expiring booking offers bound to this buyer, address and case}
+        '401': {description: Active member session required}
+        '404': {description: Owned case or delivery address not found}
+        '409': {description: Address, eligibility or case version changed}
+        '422': {description: Pickup is not eligible for this case}
+        '503': {description: Carrier could not confirm pickup windows}
+  /v1/me/aftersales/{caseId}/return-pickup/book:
+    post:
+      operationId: bookMyAftersalePickup
+      summary: Use a verified option to request one JD return pickup
+      security: [{session: []}]
+      parameters:
+        - {in: path, name: caseId, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [offer], properties: {offer: {type: string, maxLength: 900}}}}}}
+      responses:
+        '200': {description: Durable booking status. A transport timeout never generates a second create.}
+        '401': {description: Active member session required}
+        '404': {description: Owned case or delivery address not found}
+        '409': {description: Offer expired, case changed or a pickup already exists}
+        '422': {description: Offer invalid or pickup unavailable}
+  /v1/me/aftersales/{caseId}/return-pickup/status:
+    post:
+      operationId: refreshMyAftersalePickup
+      summary: Refresh verified carrier status when the pickup refresh interval has elapsed
+      security: [{session: []}]
+      parameters:
+        - {in: path, name: caseId, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
+      responses:
+        '200': {description: Booking read model with the last provider-confirmed result}
+        '401': {description: Active member session required}
+        '404': {description: Owned booking not found}
+        '503': {description: Carrier authorization unavailable}
+  /v1/me/aftersales/{caseId}/return-pickup/cancel:
+    post:
+      operationId: cancelMyAftersalePickup
+      summary: Request cancellation of the exact current pickup and verify the carrier status
+      security: [{session: []}]
+      parameters:
+        - {in: path, name: caseId, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [bookingId], properties: {bookingId: {$ref: '#/components/schemas/Uuid'}}}}}}
+      responses:
+        '200': {description: Durable cancellation status. Self-mail becomes available only after confirmed cancellation.}
+        '401': {description: Active member session required}
+        '404': {description: Owned booking not found or replaced}
+        '409': {description: Pickup no longer eligible for cancellation}
+        '503': {description: Carrier authorization unavailable}
   /v1/me/aftersales/{caseId}/actions:
     post:
       operationId: actMyAftersale
@@ -3501,7 +3610,7 @@ paths:
       parameters:
         - {in: path, name: caseId, required: true, schema: {$ref: '#/components/schemas/Uuid'}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [action, expectedVersion, note], properties: {action: {type: string, enum: [request_info, reject, approve_return, send_return_instruction, approve_refund_without_return, receive_return, inspect_return, request_refund, reopen_refund, resolve_old_route]}, approveRefund: {type: boolean, description: "For a verified request_refund after an eligible unshipped cancellation, inspected return or reviewed exception. Requires commerce.refund.approve and formal refund approval authorization. Atomically records the existing buyer request and administrator approval without dispatching in the transaction."}, routeOutcome: {type: string, enum: [carrier_contacted, rerouted, received]}, expectedVersion: {type: integer, minimum: 1}, note: {type: string, minLength: 3, maxLength: 500}, qualityResult: {type: string, enum: [sellable, unsellable]}, recipientName: {type: string, maxLength: 80}, phone: {type: string, maxLength: 20}, region: {type: string, maxLength: 100}, address: {type: string, maxLength: 300}, freightPayer: {type: string, enum: [merchant, member]}, instructions: {type: string, maxLength: 500}, exceptionKind: {type: string, enum: [lost_in_transit, item_missing, carrier_intercepted, return_impracticable]}, evidenceReference: {type: string, minLength: 8, maxLength: 200}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [action, expectedVersion, note], properties: {action: {type: string, enum: [request_info, reject, approve_return, send_return_instruction, approve_refund_without_return, receive_return, inspect_return, request_refund, reopen_refund, resolve_old_route]}, returnInstruction: {type: object, description: With approve_return only. Approves the return and issues the first return address in the same transaction., required: [recipientName, phone, region, address, freightPayer], properties: {recipientName: {type: string, maxLength: 80}, phone: {type: string, maxLength: 20}, region: {type: string, maxLength: 100}, address: {type: string, maxLength: 300}, freightPayer: {type: string, enum: [merchant, member]}, instructions: {type: string, maxLength: 500}}}, approveRefund: {type: boolean, description: "For a verified request_refund after an eligible unshipped cancellation, inspected return or reviewed exception. Requires commerce.refund.approve and formal refund approval authorization. Atomically records the existing buyer request and administrator approval without dispatching in the transaction."}, routeOutcome: {type: string, enum: [carrier_contacted, rerouted, received]}, expectedVersion: {type: integer, minimum: 1}, note: {type: string, minLength: 3, maxLength: 500}, qualityResult: {type: string, enum: [sellable, unsellable]}, recipientName: {type: string, maxLength: 80}, phone: {type: string, maxLength: 20}, region: {type: string, maxLength: 100}, address: {type: string, maxLength: 300}, freightPayer: {type: string, enum: [merchant, member]}, instructions: {type: string, maxLength: 500}, exceptionKind: {type: string, enum: [lost_in_transit, item_missing, carrier_intercepted, return_impracticable]}, evidenceReference: {type: string, minLength: 8, maxLength: 200}}}}}}
       responses:
         '200': {description: Local case facts; channel refund success is a separate verified fact}
         '401': {description: Session required}
@@ -4223,7 +4332,56 @@ paths:
   /v1/me/sharing-officer/commands/{key}/abandon:
     post: {"tags":["Attribution"],"operationId":"sharingOfficer3","summary":"abandon","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"key","in":"path","required":true,"schema":{"type":"string","minLength":8,"maxLength":160}}]}
   /v1/me/sharing-officer/orders:
-    get: {"tags":["Attribution"],"operationId":"sharingOfficer4","summary":"orders","security":[{"session":[]}],"responses":{"200":{"description":"Verified paid orders attributed to the authenticated officer, with order product and fulfillment status. No buyer contact or profile fields."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}}]}
+    get:
+      tags: [Attribution]
+      operationId: sharingOfficer4
+      summary: List the authenticated officer's verified paid orders
+      security: [{session: []}]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50}}
+        - {name: cursor, in: query, schema: {type: string, maxLength: 600}}
+        - {name: view, in: query, schema: {type: string, enum: [timeline]}}
+        - {name: month, in: query, description: Order creation month in Asia/Shanghai for the timeline view, schema: {type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'}}
+        - {name: fulfillment, in: query, description: Fulfillment filter for the timeline view, schema: {type: string, enum: [unshipped, shipped, received]}}
+      responses:
+        '200': {description: Verified paid orders. The timeline view uses order creation time and includes an approved public nickname and avatar only for already attributed orders of the active officer. No buyer contact details or member identifiers.}
+        '401': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /v1/me/sharing-officer/customers:
+    get:
+      tags: [Attribution]
+      operationId: sharingOfficerCurrentCustomers
+      summary: List current retained customers of the authenticated active officer
+      security: [{session: []}]
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50}}
+        - {name: cursor, in: query, schema: {type: string, maxLength: 600}}
+      responses:
+        '200': {description: Current active customer relationships with opaque row keys, effective time, and approved public profile or null}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /v1/me/sharing-officer/payee/view:
+    post:
+      tags: [Attribution]
+      operationId: sharingOfficerOwnPayee
+      summary: Read the authenticated officer's own saved payee details
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reveal]
+              properties:
+                reveal: {type: boolean}
+      responses:
+        '200': {description: Saved status metadata or null. An explicit owner-only reveal returns the full details and is audited. The response is not cacheable.}
+        '401': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
   /v1/me/sharing-officer/orders/{id}:
     get: {"tags":["Attribution"],"operationId":"sharingOfficer5","summary":"{id}","security":[{"session":[]}],"responses":{"200":{"description":"Verified paid orders attributed to the authenticated officer, with order product and fulfillment status. No buyer contact or profile fields."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}}]}
   /v1/me/sharing-officer/settlements:

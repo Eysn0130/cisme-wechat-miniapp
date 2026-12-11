@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 
 const m=vi.hoisted(()=>({catalog:vi.fn(),addresses:vi.fn(),runtime:vi.fn(),quote:vi.fn(),order:vi.fn(),authority:vi.fn(),management:vi.fn(),prepareShare:vi.fn()}));
-vi.mock('../../apps/miniprogram/services/layout',()=>({currentChromeStyle:()=>''}));
+vi.mock('../../apps/miniprogram/services/layout',()=>({currentChromeStyle:()=>'',shouldReduceMotion:()=>false}));
 vi.mock('../../apps/miniprogram/services/share',()=>({prepareShareLink:async()=>'',prepareShareDetails:m.prepareShare,registerIncomingShare:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/commerce',()=>({catalogDetail:m.catalog,managementCatalog:m.management,centsToYuan:(n:number)=>(n/100).toFixed(2)}));
 vi.mock('../../apps/miniprogram/services/orders',()=>({memberAddresses:m.addresses,orderRuntimeStatus:m.runtime,
@@ -13,7 +13,7 @@ let definition:any,app:any,wxMock:any,storage:Map<string,unknown>,pages:any[];
 const ownerId='11111111-1111-4111-8111-111111111111';
 const orderId='22222222-2222-4222-8222-222222222222';
 const quoteId=(points=0)=>`33333333-3333-4333-8333-${String(points).padStart(12,'0')}`;
-function mount(){return {...definition,data:structuredClone(definition.data),setData(patch:any){Object.assign(this.data,patch);}};}
+function mount(){return {...definition,data:structuredClone(definition.data),setData(patch:any,done?:()=>void){Object.assign(this.data,patch);done?.();}};}
 async function checkout(query:Record<string,string>={product:'serum',sku:'sku',quantity:'2'}){
  await import('../../apps/miniprogram/pages/checkout/index');const page=mount();page.onLoad(query);page.visible=true;return page;
 }
@@ -274,11 +274,27 @@ describe('catalog list permission and product creation remain separate',()=>{
  });
 });
 
+it('positions product details under the current header after the gallery has scrolled',async()=>{
+ await import('../../apps/miniprogram/pages/product/index');
+ const page=mount();page.visible=true;
+ const query={
+  select:vi.fn(()=>({boundingClientRect:vi.fn()})),
+  selectViewport:vi.fn(()=>({scrollOffset:vi.fn()})),
+  exec:(finished:(boxes:unknown[])=>void)=>finished([{bottom:120},{top:398.5},{scrollTop:510}]),
+ };
+ wxMock.createSelectorQuery=()=>query;
+ wxMock.pageScrollTo=vi.fn();
+ page.jumpAnchor({detail:{value:'details'}});
+ expect(query.selectViewport).toHaveBeenCalledOnce();
+ expect(wxMock.pageScrollTo).toHaveBeenCalledExactlyOnceWith({scrollTop:788.5,duration:0});
+ expect(page.data.anchor).toBe('details');
+});
+
 it('uses the authorized product link and the same cover for chat and Timeline',async()=>{
  const code='aigerong-scalp-repair-essence-100',imageUrl='/pages/product/assets/product2-share.jpg';
  const reshare='b'.repeat(32),ordinary='c'.repeat(32);
  m.catalog.mockResolvedValue({id:'serum-id',code,name:'合成头皮精华',sourceKind:'admin',price:29800,
-  image:'/assets/commerce/product2-glass-v4b.jpg',purchaseEnabled:true,variants:[]});
+  image:null,purchaseEnabled:true,variants:[]});
  m.prepareShare.mockResolvedValue({shareId:ordinary,officerShareId:reshare});
  wxMock.showShareMenu.mockImplementation((options:any)=>options.success?.({}));
  await import('../../apps/miniprogram/pages/product/index');
@@ -293,3 +309,55 @@ it('uses the authorized product link and the same cover for chat and Timeline',a
  expect(page.onShareTimeline()).toEqual({title:'头皮紧致修护精华液',query:'id='+code});
  page.onUnload();
 });
+
+
+it.each(['aigerong-moisture-shampoo-280','aigerong-scalp-repair-essence-100'])(
+ 'rotates the three photos for %s after three seconds and resumes after direct interaction',async code=>{
+  await import('../../apps/miniprogram/pages/product/index');
+  const {approvedCommerceContent}=await import('../../apps/miniprogram/services/commerce-content');
+  vi.useFakeTimers();
+  try{
+   const page=mount();
+   page.visible=true;
+   page.syncAnchor=vi.fn();
+   page.present(null,approvedCommerceContent(code),'',1);
+   const load=(index:number)=>page.galleryImageLoad({currentTarget:{dataset:{index,src:page.data.gallery[index].src}}});
+   const finish=(current:number)=>page.galleryFinish({detail:{current}});
+   load(0);
+   vi.advanceTimersByTime(3000);
+   expect(page.data.galleryIndex).toBe(0);
+   load(1);load(2);
+   vi.advanceTimersByTime(2999);
+   expect(page.data.galleryIndex).toBe(0);
+   vi.advanceTimersByTime(1);
+   expect(page.data.galleryIndex).toBe(1);
+   finish(1);
+   page.galleryTouchStart();
+   vi.advanceTimersByTime(6000);
+   expect(page.data.galleryIndex).toBe(1);
+   page.galleryChange({detail:{current:2,source:'touch'}});
+   page.galleryTouchEnd();
+   finish(2);
+   vi.advanceTimersByTime(2999);
+   expect(page.data.galleryIndex).toBe(2);
+   vi.advanceTimersByTime(1);
+   expect(page.data.galleryIndex).toBe(0);
+   finish(0);
+   vi.advanceTimersByTime(2500);
+   page.selectGallery({currentTarget:{dataset:{index:0}}});
+   vi.advanceTimersByTime(2999);
+   expect(page.data.galleryIndex).toBe(0);
+   vi.advanceTimersByTime(1);
+   expect(page.data.galleryIndex).toBe(1);
+   finish(1);
+   page.galleryRotation.configure({inViewport:false});
+   vi.advanceTimersByTime(6000);
+   expect(page.data.galleryIndex).toBe(1);
+   page.galleryRotation.configure({inViewport:true});
+   page.onHide();
+   vi.advanceTimersByTime(6000);
+   expect(page.data.galleryIndex).toBe(1);
+   page.onUnload();
+   expect(vi.getTimerCount()).toBe(0);
+  }finally{vi.useRealTimers();}
+ });

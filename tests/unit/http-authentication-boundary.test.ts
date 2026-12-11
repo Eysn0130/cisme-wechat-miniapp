@@ -22,15 +22,21 @@ beforeAll(async()=>{
 });
 afterAll(async()=>{await app?.close();});
 it("retains the explicit authentication denominator",()=>{
-  expect(routes).toHaveLength(346);
+  expect(routes).toHaveLength(358);
   // Editorial comments and blocks are member-private. Article text stays public.
   for(const operation of [
     {method:"GET",path:"/v1/me/rewards/claims/{claimId}/tracking"},
+    {method:"POST",path:"/v1/me/aftersales/{caseId}/return-pickup/options"},
+    {method:"POST",path:"/v1/me/aftersales/{caseId}/return-pickup/book"},
+    {method:"POST",path:"/v1/me/aftersales/{caseId}/return-pickup/status"},
+    {method:"POST",path:"/v1/me/aftersales/{caseId}/return-pickup/cancel"},
     {method:"GET",path:"/v1/me/points/redemptions/{id}/tracking"},
     {method:"POST",path:"/v1/management/money/orders/{orderId}/external-refund"},
     {method:"POST",path:"/v1/management/shipments/import-xlsx/preview"},
     {method:"POST",path:"/v1/management/shipments/carrier-match"},
     {method:"POST",path:"/v1/me/share-visits/recover"},
+    {method:"GET",path:"/v1/me/sharing-officer/customers"},
+    {method:"POST",path:"/v1/me/sharing-officer/payee/view"},
     {method:"GET",path:"/v1/me/community/following"},
     {method:"GET",path:"/v1/me/community-profile"},
     {method:"PUT",path:"/v1/me/community-profile"},
@@ -52,6 +58,9 @@ it("retains the explicit authentication denominator",()=>{
     {method:"PUT",path:"/v1/management/editorial/articles/{id}/comments-policy"},
     {method:"GET",path:"/v1/me/editorial/activity/{section}"},
     {method:"DELETE",path:"/v1/me/editorial/saves/{articleId}"},
+    {method:"POST",path:"/v1/catalog/{productCode}/reviews"},
+    {method:"PUT",path:"/v1/catalog/{productCode}/reviews/{reviewId}/vote"},
+    {method:"GET",path:"/v1/management/product-review-reports"},
     {method:"GET",path:"/v1/me/daily-care-records"},
     {method:"GET",path:"/v1/me/care-usage-calendar"},
     {method:"POST",path:"/v1/me/daily-care-records"},

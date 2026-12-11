@@ -297,6 +297,21 @@ describe('order support sheet owns reads and reflects current cases',()=>{
   await vi.advanceTimersByTimeAsync(10000);
   expect(m.write).toHaveBeenCalledTimes(1);
  });
+ it('copies the full snapshot only in the authenticated buyer order context',async()=>{
+  const p=await page();
+  const clipboard=(globalThis as any).wx.setClipboardData;
+  p.data.order.address={recipientName:'示例收件人',phone:'13800000000'};
+  p.data.order.addressSummary='上海市浦东新区 示例路 01 号';
+  await p.copyReceivingAddress();
+  expect(clipboard).toHaveBeenCalledExactlyOnceWith({data:'示例收件人\n13800000000\n上海市浦东新区 示例路 01 号'});
+  p.data.closedRights=true;
+  await p.copyReceivingAddress();
+  p.data.closedRights=false;
+  m.token='member-b';
+  await p.copyReceivingAddress();
+  expect(clipboard).toHaveBeenCalledTimes(1);
+  expect(m.write).not.toHaveBeenCalled();
+ });
  it('uses native enter/leave, a keyboard-aware reason field, and the shared contact entry',()=>{
   const wxml=readFileSync('apps/miniprogram/pages/order-detail/index.wxml','utf8');
   expect(wxml.match(/<page-container\b/g)).toHaveLength(1);
@@ -305,6 +320,6 @@ describe('order support sheet owns reads and reflects current cases',()=>{
   expect(wxml).toContain("bottom:{{detailPanelMode==='tracking' ? 0 : sheetKeyboardHeight}}px");expect(wxml).toContain('height:calc(100% - {{sheetKeyboardHeight}}px);transform:translateY({{sheetKeyboardHeight}}px)');
   expect(wxml).toContain("scroll-into-view=\"{{sheetKeyboardHeight ? 'sheet-reason' : ''}}\"");
   expect(wxml).toContain('bindtap="openOrderSupport"');expect(wxml).not.toContain('sheetMessages');
-  expect(wxml).toContain('sheetCase.returnDestination.address');expect(wxml).not.toContain('{{item.returnInstruction.address}}');
+  expect(wxml).toContain('bindtap="copySheetReturnInstruction"');expect(wxml).not.toContain('sheetCase.returnDestination.address');expect(wxml).not.toContain('{{item.returnInstruction.address}}');
  });
 });

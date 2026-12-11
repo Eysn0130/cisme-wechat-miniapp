@@ -57,13 +57,16 @@ import { DailyCareService } from "./dailyCare.js";
 import { AuthorityService } from "./authority.js";
 import { SupportService } from "./supportService.js";
 import { CommerceCatalogService } from "./commerceCatalog.js";
+import { ProductReviewService } from "./productReviews.js";
 import { CommerceOrderService } from "./commerceOrders.js";
 import { ActivityRewardService } from './activityRewards.js';
 import { parcelTracking } from './parcelTracking.js';
 import { PaymentAttemptService } from "./paymentAttempt.js";
 import { VerifiedPaymentInbox } from "./verifiedPaymentInbox.js";
 import { VerifiedRefundInbox } from "./verifiedRefundInbox.js";
-import { AftersaleService } from "./aftersale.js";
+import { AftersaleService, configuredReturnWarehouse } from "./aftersale.js";
+import { AftersalePickup } from "./aftersalePickup.js";
+import { formalJdReturnPickup, type JdReturnPickup } from "./jdReturnPickup.js";
 import { ManagementAttentionService } from "./managementAttention.js";
 import { RefundCommandService } from "./refundCommand.js";
 import { FulfillmentReleaseService } from "./fulfillmentRelease.js";
@@ -104,6 +107,8 @@ declare module "fastify" {
 }
 
 interface AppDependencies {
+  returnWarehouse?: ReturnType<typeof configuredReturnWarehouse>;
+  jdPickupTestChannel?:JdReturnPickup;
   config: AppConfig;
   pool: pg.Pool;
   storage: ObjectStorage;
@@ -190,7 +195,6 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   const editorial = new EditorialService(pool,config,storage,authority);
   const editorialComments = new EditorialCommentsService(pool,config,editorial,authority);
   const editorialActivity = new EditorialActivityService(pool,config,editorial);
-  const aftersales = new AftersaleService(pool,authority,dependencies.paymentProtocol?.formalRecovery===true);
   const managementAttention = new ManagementAttentionService(pool,config.env);
   const commercial = new CommercialMembershipService(pool, authority,config.env);
   const formalUgc = new FormalUgcService(pool, config, storage, authority);
@@ -199,6 +203,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   // Trade notices are durable provider observations, never money commands.
   const tradeEvents=new WechatTradeEvents(pool,config.wechat.appId??'',config.commerce.fulfillment?.merchantId??'');
   const ugcSafety = new UgcSafetyService(pool, config, storage,fetch,body=>tradeEvents.receive(body));
+  const productReviews = new ProductReviewService(pool, config, formalUgc, ugcSafety, authority);
   const communityProfile = new CommunityProfileService(pool,config,editorial,formalUgc,ugcSafety,authority);
   const supportAi = createSupportAiBoundary(config.supportAi);
   const support = new SupportService(pool, authority, service, storage, accountClosure, supportAi, async projection => {
@@ -211,6 +216,10 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   const phone = new PhoneBinding(pool, config, config.env === "test" ? dependencies.phoneFetcher : undefined);
   const deliveryAddresses = new DeliveryAddressService(pool, config,
     config.privacy.suppressionDirectory?accountClosure:undefined);
+  const jdPickup=new AftersalePickup(pool,deliveryAddresses,
+    config.env==='test'?dependencies.jdPickupTestChannel:formalJdReturnPickup(config.env),
+    config.contacts.hashKey??undefined,dependencies.returnWarehouse);
+  const aftersales = new AftersaleService(pool,authority,dependencies.paymentProtocol?.formalRecovery===true,dependencies.returnWarehouse,jdPickup);
   const memberPointsClub=new MemberPointsClub(pool,config,authority);
   const memberPointsTasks=new MemberPointsTasks(pool,config,authority);
   const pointsGifts=new PointsGiftService(pool,authority,deliveryAddresses,config.env,parcelTracking(config));
@@ -218,9 +227,16 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
  const officers=new SharingOfficerService(pool,authority,config),officerFinance=new SharingOfficerFinance(officers),officerAssets=new SharingOfficerAssets(officers,
   {appId:config.wechat.appId,appSecret:config.wechat.appSecret,environment:config.wechat.sharingEnvironment},config.env==="test"?dependencies.sharingFetcher:undefined);
  app.get('/v1/me/sharing-officer',r=>officers.mine(r.memberId));
+ app.post<{Body:{reveal?:boolean}}>('/v1/me/sharing-officer/payee/view',{bodyLimit:256,config:{rateLimit:{max:20,timeWindow:'1 minute'}}},(r,reply)=>{
+  reply.header('Cache-Control','private, no-store');
+  if(!r.body||typeof r.body.reveal!=='boolean'||Object.keys(r.body).some(key=>key!=='reveal'))
+   sharingFail('SHARING_INPUT_INVALID','请求内容无效',422);
+  return officers.readOwnPayee(r.memberId,r.body.reveal);
+ });
  app.get<{Params:{key:string}}>('/v1/me/sharing-officer/commands/:key',r=>officers.commandStatus(r.memberId,r.params.key));
  app.post<{Params:{key:string}}>('/v1/me/sharing-officer/commands/:key/abandon',{bodyLimit:1000},r=>officers.commandStatus(r.memberId,r.params.key,true));
- app.get<{Querystring:{limit?:string;cursor?:string;id?:string;lineId?:string}}>('/v1/me/sharing-officer/orders',r=>officers.orders(r.memberId,r.query));
+ app.get<{Querystring:{limit?:string;cursor?:string;id?:string;lineId?:string;view?:string;month?:string;fulfillment?:string}}>('/v1/me/sharing-officer/orders',r=>officers.orders(r.memberId,r.query));
+ app.get<{Querystring:{limit?:string;cursor?:string}}>('/v1/me/sharing-officer/customers',r=>officers.customers(r.memberId,r.query));
  app.get<{Params:{id:string};Querystring:{cursor?:string;limit?:string}}>('/v1/me/sharing-officer/orders/:id',r=>officerFinance.orderDetail(r.memberId,r.params.id,false,r.query));
  app.get<{Querystring:{limit?:string;cursor?:string;id?:string}}>('/v1/me/sharing-officer/settlements',r=>officerFinance.settlements(r.memberId,r.query));
  app.get<{Querystring:{code?:string}}>('/v1/me/sharing-officer/referrer-preview',r=>officers.previewReferrer(r.memberId,r.query.code));
@@ -387,8 +403,9 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     const publicEditorialRead = request.method === "GET" && !request.headers.authorization &&
       (path === "/v1/community/featured" || path === "/v1/editorial/articles" || /^\/v1\/editorial\/(articles|authors)\/[^/]+$/.test(path) ||
         /^\/v1\/editorial\/media\/[0-9a-f-]{36}\/[0-9a-f]{64}$/i.test(path));
+    const publicProductReviews = request.method === "GET" && !request.headers.authorization && /^\/v1\/catalog\/[a-z0-9][a-z0-9-]{2,63}\/reviews$/.test(path);
     const publicCatalogRead = request.method === "GET" && (path === "/v1/catalog" || /^\/v1\/catalog\/public-images\/[a-z0-9-]+\.jpg$/.test(path) || path === "/v1/commerce/orders/status" || /^\/v1\/catalog\/[a-z0-9][a-z0-9-]{2,63}$/.test(path));
-    if (!path.startsWith("/v1/") || path.startsWith("/v1/identity/") || path === "/v1/capabilities" || request.method==="GET"&&path==="/v1/points/guide" || path === "/v1/legal" || path === "/v1/ugc/safety-callback" || path === "/v1/payments/wechat/callback" || path === "/v1/payments/wechat/refund-callback" || path === "/v1/payments/wechat/transfer-callback" || path.startsWith("/v1/uploads/") || publicFeedRead || publicUgcRead || publicEditorialRead || publicCatalogRead || publicShareRead || publicShareVisit || publicRewardInvitation || (request.method==="POST"&&/^\/v1\/officer-shares\/[0-9a-f]{32}\/visits$/.test(path)) || publicCommunityRead) return;
+    if (!path.startsWith("/v1/") || path.startsWith("/v1/identity/") || path === "/v1/capabilities" || request.method==="GET"&&path==="/v1/points/guide" || path === "/v1/legal" || path === "/v1/ugc/safety-callback" || path === "/v1/payments/wechat/callback" || path === "/v1/payments/wechat/refund-callback" || path === "/v1/payments/wechat/transfer-callback" || path.startsWith("/v1/uploads/") || publicFeedRead || publicUgcRead || publicEditorialRead || publicCatalogRead || publicProductReviews || publicShareRead || publicShareVisit || publicRewardInvitation || (request.method==="POST"&&/^\/v1\/officer-shares\/[0-9a-f]{32}\/visits$/.test(path)) || publicCommunityRead) return;
     const token = bearer(request.headers.authorization);
     const principal = verifySessionToken(token, config.sessionSecret, { wechatAppId: config.wechat.appId, allowDevAdapters: config.allowDevAdapters });
     if(principal.scope==="privacy_rights"){
@@ -859,6 +876,18 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   app.get<{ Querystring: { targetType?: string } }>("/v1/me/shares", async (request) => service.getShareLinks(request.memberId, service.now(devClock(request)), request.query.targetType));
   app.get<{Querystring:{limit?:string;cursor?:string}}>("/v1/catalog", async request => catalog.publicList(request.query));
   app.get<{Params:{productCode:string}}>("/v1/catalog/:productCode", async request => catalog.publicDetail(request.params.productCode));
+  app.get<{Params:{productCode:string};Querystring:{limit?:string;cursor?:string}}>("/v1/catalog/:productCode/reviews",
+    r=>productReviews.read(r.params.productCode,r.memberId,r.query));
+  app.post<{Params:{productCode:string};Body:{body?:unknown}}>("/v1/catalog/:productCode/reviews",{bodyLimit:4000},
+    r=>productReviews.create(r.params.productCode,r.memberId,idempotencyKey(r),r.body?.body));
+  app.put<{Params:{productCode:string;reviewId:string};Body:{vote?:unknown}}>("/v1/catalog/:productCode/reviews/:reviewId/vote",{bodyLimit:1000},
+    r=>productReviews.vote(r.params.productCode,r.params.reviewId,r.memberId,r.body?.vote));
+  app.post<{Params:{productCode:string;reviewId:string}}>("/v1/catalog/:productCode/reviews/:reviewId/report",{bodyLimit:1000},
+    r=>productReviews.report(r.params.productCode,r.params.reviewId,r.memberId));
+  app.delete<{Params:{productCode:string;reviewId:string}}>("/v1/catalog/:productCode/reviews/:reviewId",
+    r=>productReviews.remove(r.params.productCode,r.params.reviewId,r.memberId));
+  app.get<{Querystring:{limit?:string;cursor?:string}}>("/v1/management/product-review-reports",r=>productReviews.queue(r.memberId,r.query));
+  app.post<{Params:{reviewId:string}}>("/v1/management/product-review-reports/:reviewId/hide",r=>productReviews.hide(r.params.reviewId,r.memberId));
   app.get("/v1/commerce/orders/status", async () => {
     const status=orders.status(),restriction=await tradeEvents.restriction(Boolean(formalRecoveryProfile));
     return restriction.restricted?{...status,orderFlowEnabled:false,formalMoneyOperationsAvailable:false,paymentAvailable:false,paymentOnboarding:'IN_PROGRESS',paymentRestriction:restriction.reason}:status;
@@ -985,6 +1014,14 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     aftersales.detail(request.memberId,request.params.caseId,false,request.authScope==='privacy_rights'));
   app.post<{Params:{caseId:string}}>("/v1/me/aftersales/:caseId/actions",async request=>
     aftersales.act(request.memberId,request.params.caseId,idempotencyKey(request),(request.body??{}) as Record<string,unknown>,false,undefined,undefined,request.authScope==='privacy_rights'));
+  app.post<{Params:{caseId:string}}>("/v1/me/aftersales/:caseId/return-pickup/options",{bodyLimit:2048},request=>
+    jdPickup.options(request.memberId,request.params.caseId,(request.body??{}) as Record<string,unknown>));
+  app.post<{Params:{caseId:string}}>("/v1/me/aftersales/:caseId/return-pickup/book",{bodyLimit:2048},request=>
+    jdPickup.book(request.memberId,request.params.caseId,idempotencyKey(request),(request.body??{}) as Record<string,unknown>));
+  app.post<{Params:{caseId:string}}>("/v1/me/aftersales/:caseId/return-pickup/status",{bodyLimit:1024},request=>
+    jdPickup.status(request.memberId,request.params.caseId));
+  app.post<{Params:{caseId:string}}>("/v1/me/aftersales/:caseId/return-pickup/cancel",{bodyLimit:1024},request=>
+    jdPickup.cancel(request.memberId,request.params.caseId,(request.body as {bookingId?:unknown}|undefined)?.bookingId));
   app.get<{Querystring:{orderId?:string;limit?:string;cursor?:string;attention?:string;stage?:string}}>("/v1/management/aftersales",async request=>
     aftersales.list(request.memberId,request.query,true));
   app.get<{Params:{caseId:string}}>("/v1/management/aftersales/:caseId",async request=>
@@ -1370,10 +1407,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const formalProtocol=isolatedProtocol?undefined:formalPaymentProtocol(config,pool);
   const paymentProtocol=isolatedProtocol??formalProtocol;
   const app = await createApp({ config, pool, storage,
+    returnWarehouse: configuredReturnWarehouse(process.env.AFTERSALE_RETURN_WAREHOUSE_JSON),
     ...(paymentProtocol?{paymentProtocol}:{}) });
   const shipping=process.env.RUN_BACKGROUND_WORKER==="true"?fulfillmentRuntime(config,pool):undefined;
   const shippingWorker=shipping?startWorkerLoop(async()=>{await shipping.runCycle();return false;},
     error=>app.log.error({event:"shipping_worker_tick_failed",...safeFailureFields(error)}),5000):null;
+  const pickupChannel=process.env.RUN_BACKGROUND_WORKER==='true'?formalJdReturnPickup(config.env):undefined;
+  const pickupWatch=pickupChannel?new AftersalePickup(pool,new DeliveryAddressService(pool,config),pickupChannel):null;
+  const pickupWorker=pickupWatch?startWorkerLoop(async()=>{await pickupWatch.runCycle();return false;},
+    error=>app.log.error({event:'jd_pickup_watch_failed',...safeFailureFields(error)}),30_000):null;
   const giftReceiptWorker=shipping?.giftWatch?startWorkerLoop(async()=>{await shipping.runCarrierCycle();return false;},
     error=>app.log.error({event:"gift_receipt_watch_tick_failed",...safeFailureFields(error)}),60_000):null;
   const receiptWorker=shipping?startWorkerLoop(async()=>{await shipping.runReceiptCycle();return false;},
@@ -1410,7 +1452,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ?startFormalRecoveryWorker(config,pool,formalProtocol,error=>app.log.error({event:"formal_recovery_tick_failed",...safeFailureFields(error)})):null;
   app.addHook("onClose", async () => {
     // Close admission on every lane before awaiting any slow provider call.
-    await Promise.all([shippingWorker?.stop(),receiptWorker?.stop(),giftReceiptWorker?.stop(),logisticsMessageWorker?.stop(),tradeWorker?.stop(),recoveryWorker?.stop(),moneyWorker?.stop(),safetyWorker?.stop(),worker?.stop()]);
+    await Promise.all([pickupWorker?.stop(),shippingWorker?.stop(),receiptWorker?.stop(),giftReceiptWorker?.stop(),logisticsMessageWorker?.stop(),tradeWorker?.stop(),recoveryWorker?.stop(),moneyWorker?.stop(),safetyWorker?.stop(),worker?.stop()]);
     await pool.end();
   });
   const stop = () => void app.close().catch((error) => { app.log.error({ event: "shutdown_failed", ...safeFailureFields(error) }); process.exitCode = 1; });

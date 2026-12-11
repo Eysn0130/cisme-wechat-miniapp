@@ -75,7 +75,8 @@ async function mount(route: string, template?: string) {
   // This suite exercises tab snapshots with onboarding closed. The full native
   // onboarding component is exercised by care-onboarding-native.test.ts.
   const id = simulate.load({ template: template ?? nativePageTemplate(`apps/miniprogram/pages/${route}/index.wxml`), data: structuredClone(page.data),
-    usingComponents:{...nativePageComponents(simulate),'care-onboarding':simulate.load({template:'<view></view>'})} });
+    usingComponents:{...nativePageComponents(simulate),'care-onboarding':simulate.load({template:'<view></view>'}),
+      'product-reviews':simulate.load({template:'<view></view>'})} });
   rendered = simulate.render(id);
   rendered.attach(document.body);
   components.push(rendered);
@@ -385,12 +386,21 @@ describe("native tab return presentation while real read paths revalidate", () =
 
   it.each(["admin","legacy_preview"])("opens approved product materials by their direct detail, binding commerce only to the %s source", async (sourceKind) => {
     const code="aigerong-moisture-shampoo-280";
-    replies.set(`/v1/catalog/${code}`,{...product,id:code,code,sourceKind,price:19800});
+    const path=`/v1/catalog/${code}`;
+    const entry={...product,id:code,code,sourceKind,price:19800,shoppingPointsMultiplier:3};
+    replies.set(path,entry);
     // The product is deliberately absent from the first catalog page.
-    const {page}=await mount("product");page.setData({id:code});await page.load();
-    expect(m.request.mock.calls.map(([input])=>input.path)).toEqual([`/v1/catalog/${code}`]);
+    const {page,rendered}=await mount("product");page.setData({id:code});await page.load();
+    expect(m.request.mock.calls.map(([input])=>input.path)).toEqual([path]);
     expect(page.data.item.catalogBound).toBe(sourceKind==="admin");
     expect(page.data.item.variants.length>0).toBe(sourceKind==="admin");
+    const badge=()=>rendered.querySelector(".product-price-row .product-points-badge");
+    if(sourceKind==="admin"){
+      expect(badge().dom.textContent).toBe("3×");
+      replies.set(path,{...entry,shoppingPointsMultiplier:1});
+      await page.load();
+    }
+    expect(badge()).toBeUndefined();
   });
 
   it("preserves a valid product selection while refreshing and clamps quantity to freshly confirmed inventory", async () => {

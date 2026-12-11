@@ -355,7 +355,7 @@ it('projects paid promotion cards through real fulfillment states without a buye
 
 it('shares the displayed promotion image and opens the public product for Timeline sharing',async()=>{
  const code='aigerong-scalp-repair-essence-100';
- const image='/assets/commerce/product2-glass-v4b.jpg';
+ const image=null;
  const shareId='a'.repeat(32),path=`/pages/product/index?id=${code}&officer_share=${shareId}`;
  m.catalog.mockResolvedValue({items:[{code,image,name:'合成头皮精华',price:29800}],nextCursor:null});
  m.read.mockImplementation(async(request:any)=>request?.path==='/v1/me/sharing-officer/share-assets'
@@ -370,4 +370,25 @@ it('shares the displayed promotion image and opens the public product for Timeli
  expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:`/pages/product/index?id=${code}&shareTimeline=1`}));
  m.token='different-owner';
  expect(p.onShareAppMessage()).toEqual({title:'CISME',path:'/pages/shop/index',imageUrl:'/assets/cisme/onboarding-pearl-seal-v1.png'});
+});
+
+it('reveals the saved account only while the touch is held, including a response arriving after release',async()=>{
+ const summary={version:1,updatedAt:'2026-12-08T01:00:00Z'};
+ const details={...summary,legalName:'合成收款人',channel:'银行转账',account:'synthetic-2864'};
+ const reply=deferred();
+ m.read.mockImplementation(async(arg:any)=>{
+  if(arg?.path==='/v1/me/sharing-officer/payee/view')return arg.data.reveal?reply.promise:{payee:summary};
+  return {...approvedReview,payee:{version:1,updatedAt:summary.updatedAt}};
+ });
+ const p=await mount('consumer');
+ p.onShow();await flush();
+ p.open({currentTarget:{dataset:{sheet:'payee'}}});await flush();
+ expect(p.data).toMatchObject({sheet:'payee-saved',payeeSummary:summary,payeeDetails:null,payeeHeld:false});
+ const waiting=p.startPayeeTouch();expect(p.data).toMatchObject({payeeHeld:true,payeeDetails:null});
+ p.stopPayeeHold();reply.resolve({payee:details});await waiting;
+ expect(p.data).toMatchObject({payeeDetails:null,payeeHeld:false});
+ await p.startPayeeTouch();
+ expect(p.data).toMatchObject({payeeDetails:details,payeeHeld:true});
+ p.onHide();
+ expect(p.data).toMatchObject({payeeDetails:null,payeeHeld:false,payeeSummary:null});
 });

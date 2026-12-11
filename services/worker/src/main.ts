@@ -14,6 +14,9 @@ import { AuthorityService } from "../../api/src/authority.js";
 import { SettlementCommandService } from "../../api/src/settlementCommand.js";
 import { safeFailureFields } from "../../api/src/observability.js";
 import { fulfillmentRuntime } from "../../api/src/fulfillmentRuntime.js";
+import { AftersalePickup } from "../../api/src/aftersalePickup.js";
+import { DeliveryAddressService } from "../../api/src/deliveryAddress.js";
+import { formalJdReturnPickup } from "../../api/src/jdReturnPickup.js";
 import { startWorkerLoop } from "./loop.js";
 import { AccountClosure } from "../../api/src/accountClosure.js";
 import { createCosSuppressionRemote } from "../../api/src/accountClosureRemote.js";
@@ -38,6 +41,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const shipping=fulfillmentRuntime(config,pool);
   const shippingWorker=shipping?startWorkerLoop(async()=>{await shipping.runCycle();return false;},
     error=>console.error('CISME_SHIPPING_WORKER_FAILED',safeFailureFields(error)),5000):null;
+  const pickupChannel=formalJdReturnPickup(config.env);
+  const pickupWatch=pickupChannel?new AftersalePickup(pool,new DeliveryAddressService(pool,config),pickupChannel):null;
+  const pickupWorker=pickupWatch?startWorkerLoop(async()=>{await pickupWatch.runCycle();return false;},
+    error=>console.error('CISME_JD_PICKUP_WATCH_FAILED',safeFailureFields(error)),30_000):null;
   const giftReceiptWorker=shipping?.giftWatch?startWorkerLoop(async()=>{await shipping.runCarrierCycle();return false;},
     error=>console.error('CISME_GIFT_RECEIPT_WATCH_FAILED',safeFailureFields(error)),60_000):null;
   const receiptWorker=shipping?startWorkerLoop(async()=>{await shipping.runReceiptCycle();return false;},
@@ -90,7 +97,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const recoveryWorker=formalProtocol
     ?startFormalRecoveryWorker(config,pool,formalProtocol,error=>console.error("CISME_FORMAL_RECOVERY_FAILED",safeFailureFields(error))):null;
   const stop = async () => {
-    await Promise.all([shippingWorker?.stop(),receiptWorker?.stop(),giftReceiptWorker?.stop(),logisticsMessageWorker?.stop(),tradeWorker?.stop(),recoveryWorker?.stop(),moneyWorker?.stop(),safetyWorker?.stop(),sharingWorker.stop(),worker.stop()]);
+    await Promise.all([pickupWorker?.stop(),shippingWorker?.stop(),receiptWorker?.stop(),giftReceiptWorker?.stop(),logisticsMessageWorker?.stop(),tradeWorker?.stop(),recoveryWorker?.stop(),moneyWorker?.stop(),safetyWorker?.stop(),sharingWorker.stop(),worker.stop()]);
     await pool.end();
   };
   process.once("SIGTERM", () => void stop());
