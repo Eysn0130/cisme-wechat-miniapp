@@ -150,12 +150,14 @@
     <button wx:if="{{coreReady&&!closedRights&&order.address}}" class="detail-link" hover-class="detail-pressed" bindtap="copyReceivingAddress" aria-label="复制收货信息">复制</button>
   </view>
   <block wx:if="{{order.address}}">
-    <text class="order-address__recipient" user-select>{{order.address.recipientName}} · {{coreReady&&!closedRights?order.address.phone:order.receiverPhone}}</text>
+    <view class="order-address__contact">
+      <text class="order-address__recipient" user-select>{{order.address.recipientName}} · {{coreReady&&!closedRights?order.address.phone:order.receiverPhone}}</text>
+      <button wx:if="{{addressCanExpand}}" class="detail-link order-address__toggle" hover-class="detail-pressed" bindtap="toggleAddress" aria-expanded="{{addressExpanded}}" aria-label="{{addressExpanded?'收起收货地址':'查看详细收货地址'}}">{{addressExpanded?'收起':'详细'}}</button>
+    </view>
     <view class="order-address__body">
       <view class="order-address__text {{addressExpanded?'':'order-address__text--collapsed'}}"><text user-select>{{order.addressSummary}}</text></view>
       <view class="order-address__text order-address__measure" aria-hidden="true"><text>{{order.addressSummary}}</text></view>
     </view>
-    <button wx:if="{{addressCanExpand}}" class="detail-link order-address__toggle" hover-class="detail-pressed" bindtap="toggleAddress" aria-expanded="{{addressExpanded}}" aria-label="{{addressExpanded?'收起收货地址':'查看详细收货地址'}}">{{addressExpanded?'收起':'详细'}}</button>
   </block>
   <view wx:else class="order-address__empty"><text class="detail-copy">暂无收货信息</text><button class="detail-link {{!coreReady||busy||navigating?'text-button--disabled':''}}" bindtap="openOrderSupport" disabled="{{!coreReady||busy||navigating}}" aria-label="就本单收货信息联系客服">联系客服</button></view>
 </view>
@@ -179,8 +181,17 @@
     </view>
     <block wx:if="{{logisticsOpen}}">
       <view wx:if="{{shipment.id && shipment.trackingNumber}}" class="shipment-card__waybill">
-        <view class="shipment-card__waybill-copy"><text class="shipment-card__carrier">{{shipment.carrierName}}</text><text class="shipment-card__tracking" user-select>{{shipment.trackingNumber}}</text></view>
-        <button class="detail-link {{!coreReady || shipmentLoading ? 'text-button--disabled' : ''}}" bindtap="copyWaybill" disabled="{{!coreReady || shipmentLoading}}" aria-label="复制运单号">复制</button>
+        <view class="shipment-card__waybill-data">
+          <view wx:if="{{shipment.carrierName}}" class="shipment-card__carrier">
+            <image wx:if="{{shipment.carrierCode==='JD'||(!shipment.carrierCode&&shipment.carrierName==='京东快递')}}" class="shipment-card__carrier-mark" src="./assets/jd-logistics-mark.png" mode="aspectFit" aria-hidden="true"/>
+            <text class="shipment-card__carrier-name">{{shipment.carrierName}}</text>
+          </view>
+          <view class="shipment-card__number">
+            <text class="shipment-card__number-label">运单号</text>
+            <text class="shipment-card__tracking" user-select>{{shipment.trackingNumber}}</text>
+          </view>
+        </view>
+        <button class="detail-link {{!coreReady || shipmentLoading ? 'text-button--disabled' : ''}}" hover-class="detail-pressed" bindtap="copyWaybill" disabled="{{!coreReady || shipmentLoading}}" aria-label="复制运单号">复制</button>
       </view>
       <button wx:if="{{tracking.events.length>2}}" class="detail-link tracking-preview__history" bindtap="showTrackingHistory">查看全部 {{tracking.events.length}} 条轨迹</button>
       <text wx:if="{{shipment.noCourier && shipment.shippedLabel}}" class="detail-copy">{{shipment.carrierName}} · {{shipment.shippedLabel}}</text>
@@ -198,13 +209,17 @@
     <text class="detail-heading" aria-role="heading">订单信息</text>
     <button wx:if="{{order.status==='paid'}}" class="detail-link {{busy||!coreReady||navigating?'text-button--disabled':''}}" hover-class="detail-pressed" bindtap="openAftersale" disabled="{{busy||!coreReady||navigating}}">{{order.aftersale?'查看售后进度':'售后服务'}}</button>
   </view>
-  <view class="order-meta-row order-meta-row--number">
-    <text class="order-meta-label">订单号</text>
-    <text class="order-meta-value" user-select>{{order.orderNumber}}</text>
-    <button class="detail-link {{!coreReady?'text-button--disabled':''}}" hover-class="detail-pressed" bindtap="copyOrderNumber" disabled="{{!coreReady}}" aria-label="复制订单号">复制</button>
-  </view>
-  <view class="order-meta-row">
-    <text class="order-meta-label">下单时间</text><text class="order-meta-value">{{order.createdLabel}}</text>
+  <view class="order-meta__summary">
+    <view class="order-meta__data">
+      <view class="order-meta-row order-meta-row--number">
+        <text class="order-meta-label">订单号</text>
+        <text class="order-meta-value" user-select>{{order.orderNumber}}</text>
+      </view>
+      <view class="order-meta-row">
+        <text class="order-meta-label">下单时间</text><text class="order-meta-value">{{order.createdLabel}}</text>
+      </view>
+    </view>
+    <button class="detail-link order-meta__copy {{!coreReady?'text-button--disabled':''}}" hover-class="detail-pressed" bindtap="copyOrderNumber" disabled="{{!coreReady}}" aria-label="复制订单号">复制</button>
   </view>
   <block wx:if="{{order.paidLabel||shipment.carrierName||order.paymentLabel}}">
     <block wx:if="{{orderInfoExpanded}}">
