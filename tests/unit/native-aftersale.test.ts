@@ -192,3 +192,29 @@ it('prioritizes physical receipt over the no-return exception for an inbound par
   {action:'approve_refund_without_return',label:'无需寄回处理'}
  ]);
 });
+
+it('rehydrates an authorized return after the camera hides it and ignores a stale response for a changed case',async()=>{
+ const instruction={version:1,recipientName:'云仓',phone:'00000000000',address:'示例地址',region:'上海市',freightPayer:'merchant'};
+ const ready={...record,kind:'return_refund',state:'awaiting_return',returnDestination:instruction,returnInstructionHistory:[instruction]};
+ for(const version of [1,2]){
+  const p=await page();
+  p.selection=ready.id;
+  m.request.mockResolvedValueOnce(ready);
+  await p.load();
+  p.toggleMail();
+  p.edit({currentTarget:{dataset:{field:'tracking'}},detail:{value:'123456789900'}});
+  let capture!:WechatMiniprogram.ScanCodeOption;
+  (globalThis as any).wx.scanCode=(options:WechatMiniprogram.ScanCodeOption)=>{capture=options;};
+  const request=p.scanReturnTracking();
+  p.onHide();
+  expect(p.data.tracking).toBe('');
+  capture.success?.({result:'https://label.example.invalid/?waybillNo=SF0000001234567',scanType:'QR_CODE'} as WechatMiniprogram.ScanCodeSuccessCallbackResult);
+  await request;
+  m.request.mockResolvedValueOnce({...ready,version});
+  await p.onShow();
+  if(version===1)expect(p.data).toMatchObject({tracking:'SF0000001234567',carrier:'顺丰速运',mailOpen:true});
+  else expect(p.data).toMatchObject({tracking:'',mailOpen:false});
+  p.onUnload();
+ }
+ expect(m.request.mock.calls.filter(([input])=>input.method==='POST')).toHaveLength(0);
+});

@@ -50,11 +50,7 @@
 }
 .management-order-detail{background:#f7f2f8}.admin-detail-card{display:flex;flex-direction:column;gap:14rpx;margin-top:22rpx;padding:24rpx;border:1rpx solid var(--cisme-line);border-radius:26rpx;background:#fff}.admin-detail-card>strong{font-size:28rpx;font-weight:500}.admin-detail-card>text{color:var(--cisme-muted);font-size:24rpx;line-height:1.55}
 
-.shipment-card label{display:flex;flex-direction:column;gap:12rpx;font-size:24rpx;color:var(--cisme-ink)}.shipment-card input{box-sizing:border-box;min-height:92rpx;padding:20rpx;border:1rpx solid var(--cisme-line);border-radius:18rpx;font-size:28rpx;background:var(--cisme-bg,#f7f2f8)}.shipment-picker-field{min-height:88rpx;display:flex;align-items:center;padding:0 20rpx;border:1rpx solid var(--cisme-line);border-radius:18rpx;font-size:26rpx}.shipment-card button{width:100%;margin:0;white-space:normal}
-
-.shipment-picker-field{justify-content:space-between;background:var(--cisme-page)}.shipment-carrier-error{color:var(--cisme-muted);font-size:var(--cisme-text-small)}
-.shipment-carrier-suggestions { display: flex; flex-wrap: wrap; gap: 6rpx 18rpx; }
-.shipment-carrier-suggestions button { width: auto; }
+.shipment-evidence-field{display:flex;flex-direction:column;gap:12rpx;font-size:24rpx;color:var(--cisme-ink)}.shipment-evidence-input{box-sizing:border-box;min-height:92rpx;padding:20rpx;border:1rpx solid var(--cisme-line);border-radius:18rpx;font-size:28rpx;background:var(--cisme-bg,#f7f2f8)}.shipment-card-action{width:100%;margin:0;white-space:normal}
 
 .shipment-admin__heading{display:flex;align-items:baseline;justify-content:space-between;gap:16rpx}
 .shipment-admin__heading strong{font-size:var(--cisme-text-action);font-weight:500}
@@ -74,8 +70,7 @@
 .order-aftersale .text-button{padding:0}
 .order-aftersale__reason{white-space:pre-wrap;overflow-wrap:anywhere}
 .order-aftersale__actions{display:flex;flex-wrap:wrap;align-items:center;gap:16rpx}
-.management-ui .order-aftersale__actions .primary-button,
-.management-ui .shipment-card .shipment-submit{
+.management-ui .order-aftersale__actions .primary-button{
   flex:1;
   min-width:180rpx;
   min-height:var(--cisme-hit-target);
@@ -84,7 +79,6 @@
   color:#fff;
   font-weight:500;
 }
-.shipment-card .shipment-submit { margin-top: 20rpx; }
 .order-aftersale .order-aftersale__reject{padding:0 14rpx;color:var(--cisme-danger)}
 .order-aftersale__hint{color:var(--cisme-muted);font-size:var(--cisme-text-small)}
 
@@ -146,13 +140,6 @@
 .manage-order-address__copy { flex: none; min-height: var(--cisme-hit-target); margin: 0; padding: 0; color: var(--cisme-plum); }
 .manage-order-address__recipient { display: flex; flex-wrap: wrap; gap: 4rpx 18rpx; font-size: .9375rem; font-weight: 600; line-height: 1.55; }
 .manage-order-address__line { display: block; margin-top: 6rpx; color: var(--cisme-ink); font-size: .875rem; line-height: 1.55; overflow-wrap: anywhere; }
-.shipment-scan-field { display: flex; align-items: center; box-sizing: border-box; min-height: 88rpx; border: 1rpx solid var(--cisme-line); border-radius: 18rpx; background: var(--cisme-page); }
-.shipment-card .shipment-scan-field input { flex: 1; min-width: 0; height: 86rpx; min-height: 0; padding: 0 20rpx; border: 0; background: transparent; }
-.shipment-card .shipment-scan-button { display: grid; place-items: center; flex: none; width: var(--cisme-hit-target); height: var(--cisme-hit-target); padding: 0; background: transparent; }
-.shipment-scan-button image { width: 42rpx; height: 42rpx; }
-.shipment-picker-field__action { display: flex; align-items: center; gap: 6rpx; color: var(--cisme-plum); }
-.shipment-picker-field__action image { width: 30rpx; height: 30rpx; }
-.shipment-card .shipment-picker-field--retry { display: flex; font-weight: 400; }
 .manage-order-review .order-aftersale__heading,
 .manage-order-review .order-aftersale__footer {
   min-height: var(--cisme-hit-target);

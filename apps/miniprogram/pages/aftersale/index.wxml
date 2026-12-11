@@ -155,10 +155,8 @@
                 <text class="case-body">公司名称</text>
                 <input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="其他快递公司名称" placeholder="填写快递公司" value="{{carrier}}" maxlength="80" data-field="carrier" bindinput="edit" disabled="{{busy || locked || needsReconcile}}"/>
               </view>
-              <view class="case-mail__field">
-                <text class="case-body">运单号</text>
-                <input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="退货运单号" placeholder="填写寄回运单号" value="{{tracking}}" maxlength="64" data-field="tracking" bindinput="edit" disabled="{{busy || locked || needsReconcile}}"/>
-              </view>
+              <shipment-form tracking-only="{{true}}" tracking-number="{{tracking}}" tracking-limit="{{64}}" scan-pending="{{returnScanning}}" scan-error="{{mailScanError}}"
+                disabled="{{busy || locked || needsReconcile}}" bind:fieldinput="returnWaybillInput" bind:scan="scanReturnTracking"/>
               <text wx:if="{{mailError}}" class="case-warning" aria-live="polite">{{mailError}}</text>
             </view>
           </block>

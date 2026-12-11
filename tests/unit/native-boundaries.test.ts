@@ -167,7 +167,7 @@ describe("native mini program boundary", () => {
       "product/index.wxml": 3,
       "referral/index.wxml": 2,
       "rewards/index.wxml": 3,
-      "management-rewards/index.wxml": 9,
+      "management-rewards/index.wxml": 8,
       "sharing-officer/index.wxml": 11,
       "management-sharing/index.wxml": 8,
       "management-support-chat/index.wxml": 3,
@@ -249,7 +249,7 @@ describe("native mini program boundary", () => {
       "management-catalog": ["back", "create", "load", "open", "loadMore"],
       "management-product": ["back", "keepLocalDraft", "loadRemoteDraft", "save", "qualify", "qualify", "qualify", "publication", "publication", "inventory"],
       "management-orders": ["back","openAftersale","openRewards","openFulfillment","clearDates","load","loadMore"],
-      "management-order-detail": ["back", "back", "load", "copyDeliveryAddress", "previewCaseImage", "retryCaseImages", "moreCaseImages", "decideAftersale", "openAftersale", "decideAftersale", "decideAftersale", "contactBuyer", "openAftersale", "load", "retryShipment", "reconcile", "openCorrection", "scanTracking", "loadCarriers", "selectSuggestion", "reconcile", "closeCorrection", "submitShipment", "submitWithoutLogistics", "reconcile"],
+      "management-order-detail": ["back", "back", "load", "copyDeliveryAddress", "previewCaseImage", "retryCaseImages", "moreCaseImages", "decideAftersale", "openAftersale", "decideAftersale", "decideAftersale", "contactBuyer", "openAftersale", "load", "retryShipment", "reconcile", "openCorrection", "closeCorrection", "submitWithoutLogistics", "reconcile"],
       aftersale: ["back", "retry", "submit", "reconcile", "open", "next", "chooseOrderItems", "refreshPickup", "copyPickupWaybill", "cancelPickup", "openChat", "copyReturnTracking", "togglePickup", "loadPickupOptions", "bookPickup", "toggleMail", "copyReturnAddress", "retry", "submit", "submit", "submit", "openOrder", "openChat", "clearAttention", "retry", "retry", "submit", "reconcile", "selectStage", "open", "next", "copyOrder", "openOrder", "prepareAction", "openFinance", "openChat", "closeAction", "submitPrepared"],
       "management-fulfillment": ["back", "retry", "retry", "openOrder", "next", "exportExcel", "chooseXlsx", "submit", "reconcileBatch", "newBatch", "openOrder"],
       "management-privacy": ["back", "retry", "retry", "select", "loadMore", "retry", "executeCorrection", "submit", "closeDetail"],
@@ -274,7 +274,8 @@ describe("native mini program boundary", () => {
       support: ["back", "resumeAftersale", "loadOlder", "openAftersaleCase", "openAftersaleCase", "toggleReturnInstruction", "openHelp", "previewImage", "openOrder", "retrySend", "retry", "retryHandoff", "jumpToLatest", "requestHuman", "startNewTopic", "retryImageUpload", "removeImage", "removeOrder", "openAttachmentSheet", "send", "chooseImage", "chooseImage", "openOrderPicker", "closeAttachmentSheet", "selectOrder", "loadMoreOrders", "openOrderPicker", "closeOrderPicker"],
       "checkout/components/reward-checkout": ["load", "retryPending", "cancelPending", "openBundleSheet", "editAddresses", "selectAddress", "editSurvey", "viewClaim", "support", "viewCompleted", "confirm", "closeBundleSheet", "load", "previewBundle", "previewBundle", "chooseBundle", "support", "confirmBundle"],
       "rewards": ["back", "load", "openWallet", "retryPending", "cancelPending", "openVoucher", "openClaim", "support", "support", "openClaim", "loadMoreClaims", "useCoupon", "copyTracking", "openCoupons", "cancelClaim", "openReturn", "support", "receive", "closeRules", "support", "closeReturn", "submitReturn", "closeProducts", "openCouponProduct", "support"],
-      "management-rewards": ["back","retryLoad","reconcile","openIssue","openConfig","openConfig","openStock","openRevoke","loadMore","export","clearDates","openExportMenu","openBulk","exportNext","loadMore","closeSheet","reconcile","loadProducts","saveConfig","saveConfig","saveConfig","stockDirection","stockDirection","saveStock","@share","revoke","export","chooseBulkFile","@disabled","reconcile","toggleImportReady","toggleImportSkipped","closeSheet","confirmBulk","exportNext","copyDelivery","copyTracking","changeCorrection","scanTracking","chooseCarrierMatch","toggleManualCarrier","operate","changeCorrection","operate","operate"],
+      "management-order-detail/components/shipment-form": ["scan", "retry", "choose", "toggleManual", "submit"],
+      "management-rewards": ["back","retryLoad","reconcile","openIssue","openConfig","openConfig","openStock","openRevoke","loadMore","export","clearDates","openExportMenu","openBulk","exportNext","loadMore","closeSheet","reconcile","loadProducts","saveConfig","saveConfig","saveConfig","stockDirection","stockDirection","saveStock","@share","revoke","export","chooseBulkFile","@disabled","reconcile","toggleImportReady","toggleImportSkipped","closeSheet","confirmBulk","exportNext","copyDelivery","copyTracking","changeCorrection","changeCorrection","operate","operate"],
       "sharing-officer": ["back","retry","recover","recover","giftDetails","openLinkedReferrer","open","open","open","open","openGiftSharing","promote","moreProducts","clearSource","detail","more","toggleAgreement","openAgreement","open","@share","retryGiftShare","close","operate","operate","previewReferrer","operate","@share","openTimeline","moreHistory","settlementOrders","recover","recover","closeAgreement","agree"],
       "management-sharing": ["back", "retry", "recover", "recover", "selectOfficer", "openPolicy", "order", "operate", "selectBatch", "closeBatch", "exportBatch", "operate", "selectLine", "more", "close", "operate", "refreshOfficerReview", "toggleOfficerRecord", "toggleOfficerRecord", "toggleOfficerRecord", "toggleOfficerRecord", "retryCustomers", "chooseCustomer", "moreCustomers", "confirmCustomer", "operate", "readPayee", "loadLineOrders", "order", "moreLineOrders", "operate", "operate", "operate", "operate", "moreHistory", "operate", "recover", "recover", "chooseDecision", "chooseDecision", "toggleQualificationActions", "openCustomers", "chooseDecision", "chooseDecision", "chooseDecision"],
       "management-members/commercial": ["back", "openGlobalRateForm", "togglePending", "reviewRate", "reviewRate", "loadMoreRates", "search", "load", "openMember", "loadMore", "closeGlobalRateForm", "closeGlobalRateForm", "submitGlobalRateForm"],
@@ -307,6 +308,25 @@ describe("native mini program boundary", () => {
     expect(attributeValue(card, "class")).toContain("{{disabled ? 'control--disabled' : ''}}");
     expect(await readFile(resolve(component, "index.ts"), "utf8")).toContain('this.triggerEvent("choose")');
     const cardHandlers = {"management-orders": "open", "management-rewards": "openDetail"};
+
+    for (const route of ["management-order-detail","management-rewards"]) {
+      const configuration = JSON.parse(await readFile(resolve(root, route, "index.json"), "utf8"));
+      expect(configuration.usingComponents["shipment-form"]).toBe("/pages/management-order-detail/components/shipment-form/index");
+      const markup = await readFile(resolve(root, route, "index.wxml"), "utf8");
+      const form = markup.match(/<shipment-form[\s\S]+?bind:register="registerShipment">/)?.[0];
+      expect(form).toContain('bind:scan="scanTracking"');
+      const logic = await readFile(resolve(root, route, "index.ts"), "utf8");
+      for (const match of form!.matchAll(/bind:[a-z]+="([^"]+)"/g)) expect(logic).toContain(match[1] + "(");
+    }
+
+    const returnPath = resolve(root, "aftersale");
+    const returnConfig = JSON.parse(await readFile(resolve(returnPath, "index.json"), "utf8"));
+    expect(returnConfig.usingComponents["shipment-form"]).toBe("/pages/management-order-detail/components/shipment-form/index");
+    const returnMarkup = await readFile(resolve(returnPath, "index.wxml"), "utf8");
+    const returnForm = returnMarkup.match(/<shipment-form[^>]+>/)?.[0] ?? "";
+    expect(returnForm).toContain('tracking-only="{{true}}"');
+    expect(returnForm).toContain('bind:scan="scanReturnTracking"');
+    expect(await readFile(resolve(returnPath, "index.ts"), "utf8")).toContain("async scanReturnTracking(");
 
     for (const [route, actions] of Object.entries(expected)) {
       let logic = await readFile(resolve(root, route, "index.ts"), "utf8");

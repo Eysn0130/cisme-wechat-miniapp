@@ -205,3 +205,28 @@ it('exports subsequent fulfillment batches only after an explicit next action an
  services.exportRewards.mockResolvedValue({fileBase64:'AA==',count:1,nextCursor:null});await page.exportNext();expect(services.exportRewards.mock.calls[2]![2]).toBe(quoteId);expect(page.data).toMatchObject({exportAfter:'',exportCount:501,exportDone:true});
  page.selectDate({currentTarget:{dataset:{field:'from'}},detail:{value:'2026-11-17'}});expect(page.data).toMatchObject({exportKind:'',exportAfter:'',exportCount:0,exportDone:false});
 });
+
+it('restores the same gift after the scanner closes and drops receipts for another version',async()=>{
+ let detail={id:claimId,version:1,state:'placed'};
+ services.rewardManagement.mockResolvedValue({memberId:owner,activities:[],vouchers:[],claims:[],permissions:{fulfill:true}});
+ services.rewardClaim.mockImplementation(async()=>detail);
+ reads.pageRead.mockResolvedValue({carriers:[{id:'SF',name:'合成承运商'}]});
+ let scan:any;
+ wx.scanCode=(options:any)=>{scan=options;};
+ await import('../../apps/miniprogram/pages/management-rewards/index');
+ page.onLoad({tab:'fulfill'});await page.onShow();await page.loadDetail(claimId);
+ const first=page.scanTracking();
+ page.onHide();
+ scan.success({result:'https://parcel.example.invalid/label?billNo=SF0000012345678'});
+ await first;expect(page.data.trackingInput).toBe('');
+ await page.onShow();
+ expect(page.data.trackingInput).toBe('SF0000012345678');
+ const second=page.scanTracking();
+ page.onHide();
+ detail={...detail,version:2};
+ await page.onShow();
+ scan.success({result:'JD0000027182809'});
+ await second;
+ expect(page.data.trackingInput).toBe('');
+ expect(services.rewardManagementCommand).not.toHaveBeenCalled();
+});
