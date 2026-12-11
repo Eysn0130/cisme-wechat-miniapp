@@ -32,6 +32,7 @@
     "wx.getWindowInfo",
     "wx.hideKeyboard",
     "wx.hideShareMenu",
+    "wx.hideToast",
     "wx.login",
     "wx.navigateBack",
     "wx.navigateTo",

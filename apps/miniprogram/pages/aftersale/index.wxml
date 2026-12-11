@@ -63,7 +63,7 @@
       <view wx:if="{{selected.jdPickup.booking.state!=='canceled'}}" class="case-key-value"><text class="case-muted">取件时段</text><text class="case-body case-numeric">{{selected.jdPickup.booking.windowLabel}}</text></view>
       <view wx:if="{{selected.jdPickup.booking.waybill && !selected.returnTracking && selected.jdPickup.booking.state!=='canceled'}}" class="case-pickup-waybill">
         <view class="case-key-value"><text class="case-muted">运单号</text><text class="case-body case-numeric" user-select>{{selected.jdPickup.booking.waybill}}</text></view>
-        <button class="case-inline {{busy || loading || pickupSaving?'control--disabled':''}}" bindtap="copyPickupWaybill" disabled="{{busy || loading || pickupSaving}}">复制</button>
+        <button class="case-copy {{copyLabels.pickup==='已复制' ? 'case-copy--done' : ''}} case-inline {{busy || loading || pickupSaving?'control--disabled':''}}" bindtap="copyPickupWaybill" disabled="{{busy || loading || pickupSaving}}" aria-label="{{copyLabels.pickup || '复制京东取件运单号'}}" aria-live="polite">{{copyLabels.pickup || '复制'}}</button>
       </view>
       <view wx:if="{{selected.jdPickup.booking.canCancel && !selected.terminal}}" class="case-pickup-actions">
         <button class="case-inline {{busy || loading || pickupSaving?'control--disabled':''}}" bindtap="cancelPickup" disabled="{{busy || loading || pickupSaving}}">取消取件</button>
@@ -75,7 +75,7 @@
     <view wx:if="{{selected.returnTracking}}" class="case-section">
       <view class="case-card-heading">
         <text class="case-section__title">退货物流</text>
-        <button class="case-inline {{busy || loading || locked ? 'control--disabled' : ''}}" bindtap="copyReturnTracking" disabled="{{busy || loading || locked}}">复制运单</button>
+        <button class="case-copy {{copyLabels.return==='已复制' ? 'case-copy--done' : ''}} case-inline {{busy || loading || locked ? 'control--disabled' : ''}}" bindtap="copyReturnTracking" disabled="{{busy || loading || locked}}" aria-label="{{copyLabels.return || '复制退货运单号'}}" aria-live="polite">{{copyLabels.return || '复制'}}</button>
       </view>
       <view class="case-key-value"><text class="case-muted">快递公司</text><text class="case-body">{{selected.returnCarrier}}</text></view>
       <view class="case-key-value"><text class="case-muted">运单号</text><text class="case-body case-numeric" user-select>{{selected.returnTracking}}</text></view>
@@ -101,19 +101,21 @@
             <text class="case-muted">{{pickupAddress.fullAddress}}</text>
           </view>
           <text wx:if="{{pickupLoading}}" class="case-muted" aria-live="polite">正在查询可约时段</text>
-          <picker wx:if="{{pickupOptions.length}}" range="{{pickupOptions}}" range-key="label" value="{{pickupOptionIndex < 0 ? 0 : pickupOptionIndex}}" bindchange="choosePickupOption" disabled="{{pickupSaving || pickupLoading}}" aria-label="选择取件时段">
+          <picker wx:if="{{pickupDays.length}}" mode="multiSelector" range="{{pickupRange}}" value="{{pickupWheel}}"
+            bindcolumnchange="movePickupWheel" bindchange="choosePickupOption" bindcancel="restorePickupWheel"
+            disabled="{{pickupSaving || pickupLoading}}" aria-label="{{pickupLabel ? '上门时间，'+pickupLabel : '选择上门日期和时段'}}">
             <view class="case-pickup-choice">
               <text class="case-body">上门时间</text>
-              <text class="case-muted">{{pickupOptionIndex >= 0 ? pickupOptions[pickupOptionIndex].label : '请选择'}}</text>
+              <text class="case-muted">{{pickupLabel || '请选择'}}</text>
               <image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
             </view>
           </picker>
           <view wx:if="{{pickupAddress}}" class="case-key-value"><text class="case-muted">退回运费</text><text class="case-body">商家承担</text></view>
           <view wx:if="{{pickupError}}" class="case-pickup-actions">
             <text class="case-warning" aria-live="polite">{{pickupError}}</text>
-            <button wx:if="{{!pickupOptions.length}}" class="case-inline {{pickupLoading || pickupSaving?'control--disabled':''}}" bindtap="loadPickupOptions" disabled="{{pickupLoading || pickupSaving}}">重试</button>
+            <button wx:if="{{!pickupDays.length}}" class="case-inline {{pickupLoading || pickupSaving?'control--disabled':''}}" bindtap="loadPickupOptions" disabled="{{pickupLoading || pickupSaving}}">重试</button>
           </view>
-          <button wx:if="{{pickupOptions.length}}" class="case-primary {{pickupSaving || pickupLoading || pickupOptionIndex < 0?'control--disabled':''}}" bindtap="bookPickup" loading="{{pickupSaving}}" disabled="{{pickupSaving || pickupLoading || pickupOptionIndex < 0}}">预约取件</button>
+          <button wx:if="{{pickupDays.length}}" class="case-primary {{pickupSaving || pickupLoading || !pickupLabel?'control--disabled':''}}" bindtap="bookPickup" loading="{{pickupSaving}}" disabled="{{pickupSaving || pickupLoading || !pickupLabel}}">预约取件</button>
         </view>
         <text wx:if="{{pickupError && !pickupOpen}}" class="case-warning" aria-live="polite">{{pickupError}}</text>
         <button class="case-method {{mailOpen?'case-method--open':''}} {{busy || locked || pickupSaving || needsReconcile ? 'control--disabled' : ''}}" bindtap="toggleMail" aria-expanded="{{mailOpen}}" disabled="{{busy || locked || pickupSaving || needsReconcile}}">
@@ -126,7 +128,7 @@
           <block wx:if="{{shipmentInstruction}}">
             <view class="case-card-heading">
               <text class="case-section__title">退货地址</text>
-              <button class="case-inline {{busy || loading || locked ? 'control--disabled' : ''}}" bindtap="copyReturnAddress" disabled="{{busy || loading || locked}}">复制</button>
+              <button class="case-copy {{copyLabels.address==='已复制' ? 'case-copy--done' : ''}} case-inline {{busy || loading || locked ? 'control--disabled' : ''}}" bindtap="copyReturnAddress" disabled="{{busy || loading || locked}}" aria-label="{{copyLabels.address || '复制退货地址'}}" aria-live="polite">{{copyLabels.address || '复制'}}</button>
             </view>
             <view class="case-mail__address">
               <text class="case-body" user-select>{{shipmentInstruction.recipientName}} · {{shipmentInstruction.phone}}</text>
@@ -141,7 +143,17 @@
             <view class="case-mail__form">
               <view class="case-mail__field">
                 <text class="case-body">快递公司</text>
-                <input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="退货快递公司" placeholder="填写快递公司" value="{{carrier}}" maxlength="80" data-field="carrier" bindinput="edit" disabled="{{busy || locked || needsReconcile}}"/>
+                <picker mode="selector" range="{{returnCarriers}}" value="{{carrierIndex}}" bindchange="pickReturnCarrier"
+                  aria-label="{{carrierIndex ? '快递公司，'+returnCarriers[carrierIndex] : '选择快递公司'}}" disabled="{{busy || locked || needsReconcile}}">
+                  <view class="case-mail__select {{carrierIndex ? 'case-mail__select--chosen' : ''}}">
+                    <text>{{returnCarriers[carrierIndex]}}</text>
+                    <image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+                  </view>
+                </picker>
+              </view>
+              <view wx:if="{{carrierIndex===manualCarrierIndex}}" class="case-mail__field">
+                <text class="case-body">公司名称</text>
+                <input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="其他快递公司名称" placeholder="填写快递公司" value="{{carrier}}" maxlength="80" data-field="carrier" bindinput="edit" disabled="{{busy || locked || needsReconcile}}"/>
               </view>
               <view class="case-mail__field">
                 <text class="case-body">运单号</text>
@@ -217,7 +229,7 @@
  </block>
  <block wx:if="{{coreReady&&selected}}">
   <view class="case-overview"><view class="case-overview__head"><text class="case-overview__status">{{selected.label}}</text><text class="case-overview__amount">¥{{selected.amountLabel}}</text></view><view class="case-overview__meta"><text>{{selected.kind==='return_refund'?'退货退款':'仅退款'}}<text wx:if="{{selected.fulfillmentLabel}}"> · {{selected.fulfillmentLabel}}</text></text><text>{{selected.dateLabel}}</text></view>
-   <view class="case-order"><text class="case-order__number" user-select>{{selected.orderNumber||selected.id}}</text><button wx:if="{{selected.orderNumber}}" class="text-button {{busy||loading?'control--disabled':''}}" bindtap="copyOrder" disabled="{{busy||loading}}">复制</button><button wx:if="{{canOrder}}" class="text-button {{busy||loading||locked?'control--disabled':''}}" bindtap="openOrder" disabled="{{busy||loading||locked}}">订单</button></view>
+   <view class="case-order"><text class="case-order__number" user-select>{{selected.orderNumber||selected.id}}</text><button wx:if="{{selected.orderNumber}}" class="case-copy {{copyLabels.order==='已复制' ? 'case-copy--done' : ''}} text-button {{busy||loading?'control--disabled':''}}" bindtap="copyOrder" disabled="{{busy||loading}}" aria-label="{{copyLabels.order || '复制订单号'}}" aria-live="polite">{{copyLabels.order || '复制'}}</button><button wx:if="{{canOrder}}" class="text-button {{busy||loading||locked?'control--disabled':''}}" bindtap="openOrder" disabled="{{busy||loading||locked}}">订单</button></view>
   </view>
   <view class="case-section">
    <text class="case-section__title">申请商品</text>

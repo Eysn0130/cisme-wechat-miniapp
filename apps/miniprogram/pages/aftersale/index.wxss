@@ -184,6 +184,8 @@
   line-height: 1.3;
   white-space: normal;
 }
+.aftersale-shell .case-copy { min-width: 50px; justify-content: center; flex: none; }
+.aftersale-shell .case-copy--done { color: var(--cisme-plum); font-weight: 600; }
 .case-method {
   box-sizing: border-box;
   display: flex;
@@ -215,7 +217,23 @@
   align-items: center;
   gap: 10px;
 }
-.buyer-case-page .case-mail__field input { background: var(--cisme-page); }
+.buyer-case-page .case-mail__field input, .case-mail__select { background: var(--cisme-page); }
+.case-mail__select {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: var(--cisme-hit-target);
+  padding: 10px 12px;
+  border: 1rpx solid var(--cisme-line);
+  border-radius: var(--cisme-radius-control);
+  color: var(--cisme-muted);
+  font-size: var(--cisme-text-body);
+}
+.case-mail__select--chosen { color: var(--cisme-ink); }
+.case-mail__select image { flex: none; width: 12px; height: 12px; transform: rotate(90deg); }
+.case-pickup-choice image { transform: rotate(90deg); }
 .case-sheet__body input { height: var(--cisme-hit-target); }
  .case-sheet__field {
   display: grid;
