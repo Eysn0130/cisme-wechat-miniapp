@@ -50,7 +50,7 @@ describe('independent owner-authorized editorial (synthetic DB only)',()=>{
   expect((await app.inject({method:'GET',url:'/v1/ugc/status'})).json()).toMatchObject({publicEnabled:false});
   expect((await app.inject({method:'GET',url:'/v1/community/brand-scalp-ritual'})).statusCode).toBe(503);
   const media=await app.inject({method:'GET',url:`/v1/editorial/media/${id}/${mediaSha}`});expect(media.statusCode).toBe(200);expect(media.headers['content-type']).toMatch(/^image\/webp/);expect(media.headers['cache-control']).toBe('private, no-store');
-  const share=await app.inject({method:'GET',url:`/v1/editorial/media/${id}/${mediaSha}?format=jpeg`});
+  const share=await app.inject({method:'GET',url:`/v1/editorial/media/${id}/${mediaSha}?format=jpeg&tp=wxpic&length=2868&width=1320`});
   expect(share.statusCode).toBe(200);
   expect(share.headers).toMatchObject({'content-type':'image/jpeg','x-content-type-options':'nosniff','cache-control':'private, no-store'});
   expect(await sharp(share.rawPayload).metadata()).toMatchObject({format:'jpeg',width:8,height:8});

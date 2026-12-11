@@ -100,7 +100,7 @@ it("keeps image-only drafts private, reuses owned media across revisions, and pu
     payload:{decision:"approve",reason:"人工审核已取消",ruleVersion:"UGC-R1",expectedVersion:4}})).statusCode).toBe(410);
   expect((await openApp.inject({method:"POST",url:`/v1/management/ugc/posts/${draft.id}/publish`,headers:auth(publisher),payload:{expectedVersion:4}})).statusCode).toBe(410);
   expect((await openApp.inject({method:"GET",url:`/v1/ugc/posts/${draft.id}`})).statusCode).toBe(404);
-  const shareUrl=`/v1/ugc/media/${upload.mediaId}?variant=thumbnail&format=jpeg`;
+  const shareUrl=`/v1/ugc/media/${upload.mediaId}?variant=thumbnail&format=jpeg&tp=wxpic&length=2868&width=1320`;
   expect((await openApp.inject({method:"GET",url:shareUrl})).statusCode).toBe(404);
   await completeSafeImages(pool,openConfig,createApiGatewayStorage(openConfig),draft.id);
   expect((await openApp.inject({method:"GET",url:reviewPreviewPath})).statusCode).toBe(404);
