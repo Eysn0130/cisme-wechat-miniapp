@@ -280,9 +280,10 @@ export class EditorialService{
         items:await this.publicCards(client,rows.slice(0,p.limit)),nextCursor:next(rows,p.limit,p.scope)};
     });
   }
-  async media(articleId:string,sha:string,range?:string){
+  async media(articleId:string,sha:string,range?:string,imageOnly=false){
     if(!SHA.test(sha))throw NOT_FOUND();return transaction(this.pool,async client=>{
       const a=await this.article(client,articleId,true),media=mediaObjects(a.media).find(x=>x.sha256===sha);if(!media)throw NOT_FOUND();
+      if(imageOnly&&videoMedia(media))throw NOT_FOUND();
       // The SHARE locks serialize withdrawal and author deactivation with this read.
       const object=await this.checkedMedia(media);
       if(!videoMedia(media)||range===undefined)return {...object,statusCode:200,contentRange:null,acceptRanges:videoMedia(media)};

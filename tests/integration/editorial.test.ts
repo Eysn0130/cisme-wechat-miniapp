@@ -50,6 +50,10 @@ describe('independent owner-authorized editorial (synthetic DB only)',()=>{
   expect((await app.inject({method:'GET',url:'/v1/ugc/status'})).json()).toMatchObject({publicEnabled:false});
   expect((await app.inject({method:'GET',url:'/v1/community/brand-scalp-ritual'})).statusCode).toBe(503);
   const media=await app.inject({method:'GET',url:`/v1/editorial/media/${id}/${mediaSha}`});expect(media.statusCode).toBe(200);expect(media.headers['content-type']).toMatch(/^image\/webp/);expect(media.headers['cache-control']).toBe('private, no-store');
+  const share=await app.inject({method:'GET',url:`/v1/editorial/media/${id}/${mediaSha}?format=jpeg`});
+  expect(share.statusCode).toBe(200);
+  expect(share.headers).toMatchObject({'content-type':'image/jpeg','x-content-type-options':'nosniff','cache-control':'private, no-store'});
+  expect(await sharp(share.rawPayload).metadata()).toMatchObject({format:'jpeg',width:8,height:8});
  });
  it('rejects guests, wrong provider principals, unauthorized publishers and self follows',async()=>{
   expect((await app.inject({method:'PUT',url:`/v1/editorial/articles/${id}/reaction`,payload:{kind:'like',active:true}})).statusCode).toBe(401);
@@ -149,6 +153,7 @@ describe('independent owner-authorized editorial (synthetic DB only)',()=>{
  it('withdraws old detail/media immediately; purge keeps shared media until its last reference',async()=>{
   await service.withdraw(author.id,author.principal,id,1,'OWNER_REQUEST');expect((await detail()).statusCode).toBe(404);
   expect((await app.inject({method:'GET',url:`/v1/editorial/media/${id}/${mediaSha}`})).statusCode).toBe(404);
+  expect((await app.inject({method:'GET',url:`/v1/editorial/media/${id}/${mediaSha}?format=jpeg`})).statusCode).toBe(404);
   const hold=(await pool.query(`INSERT INTO legal_hold(reason_code,legal_basis,approved_by,review_at,expires_at)
     VALUES('SYNTHETIC_HOLD','synthetic temporary test legal hold','synthetic-test',now()+interval '1 day',now()+interval '2 days') RETURNING id`)).rows[0].id;
   await pool.query("INSERT INTO legal_hold_binding(hold_id,object_type,object_id) VALUES($1,'editorial_article',$2)",[hold,id]);
@@ -220,6 +225,10 @@ describe('independent owner-authorized editorial (synthetic DB only)',()=>{
   const detail=await app.inject({method:'GET',url:`/v1/editorial/articles/${article.id}`});
   expect(detail.json()).toMatchObject({coverUrl:posterUrl,provenanceLabel:'品牌原帖视频',media:[{id:sha,url,type:'video',mimeType:'video/mp4',posterUrl,width:32,height:24,durationMs:400}]});
   const full=await app.inject({method:'GET',url});expect(full.statusCode).toBe(200);expect(full.rawPayload).toEqual(syntheticEditorialMp4);
+  const sharePoster=await app.inject({method:'GET',url:posterUrl+'?format=jpeg'});
+  expect(sharePoster.statusCode).toBe(200);
+  expect(await sharp(sharePoster.rawPayload).metadata()).toMatchObject({format:'jpeg',width:32,height:24});
+  expect((await app.inject({method:'GET',url:url+'?format=jpeg'})).statusCode).toBe(404);
   expect(full.headers).toMatchObject({'content-type':'video/mp4','accept-ranges':'bytes','x-content-type-options':'nosniff','cache-control':'private, no-store'});
   for(const [range,start,end] of [['bytes=0-99',0,99],['bytes=100-',100,syntheticEditorialMp4.length-1],['bytes=-20',syntheticEditorialMp4.length-20,syntheticEditorialMp4.length-1],['bytes=0-999999',0,syntheticEditorialMp4.length-1]] as const){
    const result=await app.inject({method:'GET',url,headers:{range}});expect(result.statusCode).toBe(206);

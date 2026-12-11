@@ -104,7 +104,7 @@ describe("published editorial native contracts",()=>{
   await page.load();
   const wx = (globalThis as any).wx;
   const query = `id=${articleId}&source=editorial`;
-  const card = {title:article().title};
+  const card = {title:article().title,imageUrl:"https://synthetic.invalid"+mediaPath+"?format=jpeg"};
   page.openShareDestinations();
   expect(page.data).toMatchObject({shareOverlay:"destinations", shareReady:true});
   expect(page.onShareAppMessage()).toEqual({...card,path:`/pages/post/index?${query}`});
@@ -122,6 +122,17 @@ describe("published editorial native contracts",()=>{
   expect(page.data.shareOverlay).toBe("timeline-guide");
   expect(page.onShareTimeline()).toEqual({...card,query});
   expect(page.data.shareOverlay).toBe("");
+ });
+ it("uses the configured image cover, and the poster when sharing a video", async () => {
+  const cover=`/v1/editorial/media/${articleId}/${"e".repeat(64)}`;
+  mocks.request.mockResolvedValueOnce({...article(),coverUrl:cover,media:[...article().media,{id:"e".repeat(64),url:cover}]});
+  await mount("post",{id:articleId,source:"editorial"});await page.load();
+  expect(page.onShareAppMessage().imageUrl).toBe("https://synthetic.invalid"+cover+"?format=jpeg");
+  mocks.request.mockResolvedValueOnce({...article(),coverUrl:"https://foreign.invalid/image.jpg",media:[{
+    id:"d".repeat(64),url:mediaPath,type:"video",mimeType:"video/mp4",width:750,height:1000,durationMs:1000,posterUrl:cover
+  }]});
+  await page.load();
+  expect(page.onShareTimeline().imageUrl).toBe("https://synthetic.invalid"+cover+"?format=jpeg");
  });
  it("reads the original article in the WeChat Moments single-page scene", async () => {
   const wx = (globalThis as any).wx;
