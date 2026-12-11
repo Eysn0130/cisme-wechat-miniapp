@@ -71,10 +71,22 @@
 .order-progress__line--done { background: var(--cisme-plum); }
 .order-progress__step { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10rpx; font-size: .875rem; }
 .order-progress__dot {
-  display: flex; align-items: center; justify-content: center; width: 36rpx; height: 36rpx; border: 2rpx solid var(--cisme-line);
+  position: relative; display: flex; align-items: center; justify-content: center; width: 36rpx; height: 36rpx;
+  border: 2rpx solid var(--cisme-line);
   border-radius: 50%; background: var(--cisme-page); box-shadow: 0 0 0 5rpx var(--cisme-page);
 }
 .order-progress__dot--done, .order-progress__dot--current { background: var(--cisme-plum); border-color: var(--cisme-plum); }
+.order-progress__ring {
+  display: none; position: absolute; top: -7rpx; right: -7rpx; bottom: -7rpx; left: -7rpx;
+  border: 1px solid var(--cisme-plum); border-radius: 50%; opacity: .28; pointer-events: none;
+}
+.order-progress__step--current .order-progress__ring { display: block; animation: order-progress-ring 780ms ease-out 2; }
+.order-progress--static .order-progress__step--current .order-progress__ring { animation: none; }
+@keyframes order-progress-ring {
+  from { transform: scale(.84); opacity: .52; }
+  to { transform: scale(1.27); opacity: .08; }
+}
+.order-payment-note { margin: -10rpx 0 11rpx; }
 .order-progress__check {
   width: 15rpx; height: 8rpx; margin-top: -3rpx; border-left: 3rpx solid #fff; border-bottom: 3rpx solid #fff;
   transform: rotate(-45deg);
@@ -148,6 +160,15 @@
   overflow-wrap: anywhere;
 }
 
+.order-address__body { position: relative; margin-top: 6rpx; }
+.order-address__text {
+  display: block; color: var(--cisme-muted); font-size: .8125rem; line-height: 1.5; overflow-wrap: anywhere;
+}
+.order-address__text--collapsed {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-height: 3em; overflow: hidden;
+}
+.order-address__measure { position: absolute; top: 0; right: 0; left: 0; visibility: hidden; pointer-events: none; }
+.order-address__toggle { margin-left: auto; }
 .order-address__empty {
   display: flex;
   align-items: center;

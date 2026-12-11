@@ -84,21 +84,22 @@
 </page-container>
 
 <block wx:if="{{order}}">
-<view wx:if="{{coreReady && shipment && order.status==='paid' && !order.aftersale && !order.refundedCents && !order.paymentReview && shipment.logisticsState!=='exception' && !shipment.holdReason}}"
-  class="order-progress" aria-label="{{shipment.receiptConfirmedAt?'已收货':shipment.fulfillmentLabel==='已签收'?'已签收':shipment.id?'待收货':'待发货'}}">
+<view wx:if="{{coreReady && !order.paymentReview && (order.status==='pending_payment' && !closedRights || shipment && order.status==='paid' && !order.aftersale && !order.refundedCents && shipment.logisticsState!=='exception' && !shipment.holdReason)}}"
+  class="order-progress {{reducedTrackingMotion?'order-progress--static':''}}" aria-label="{{order.status==='pending_payment'?'待付款':shipment.receiptConfirmedAt?'已收货':shipment.fulfillmentLabel==='已签收'?'已签收':shipment.id?'待收货':'待发货'}}">
   <view class="order-progress__track">
     <view class="order-progress__line {{shipment.id ? 'order-progress__line--done' : ''}}"/>
     <view class="order-progress__line {{shipment.receiptConfirmedAt ? 'order-progress__line--done' : ''}}"/>
   </view>
-  <view class="order-progress__step">
-    <view class="order-progress__dot order-progress__dot--done"><view class="order-progress__check" aria-hidden="true"/></view><text>已付款</text>
+  <view class="order-progress__step {{order.status==='pending_payment'?'order-progress__step--current':''}}">
+    <view class="order-progress__dot {{order.status==='paid'?'order-progress__dot--done':'order-progress__dot--current'}}"><view class="order-progress__ring" aria-hidden="true"/><view wx:if="{{order.status==='paid'}}" class="order-progress__check" aria-hidden="true"/></view>
+    <text class="{{order.status==='pending_payment'?'order-progress__current':''}}">{{order.status==='paid'?'已付款':'待付款'}}</text>
   </view>
-  <view class="order-progress__step">
-    <view class="order-progress__dot {{shipment.id?'order-progress__dot--done':'order-progress__dot--current'}}"><view wx:if="{{shipment.id}}" class="order-progress__check" aria-hidden="true"/></view>
-    <text class="{{!shipment.id ? 'order-progress__current' : ''}}">{{shipment.id?'已发货':'待发货'}}</text>
+  <view class="order-progress__step {{order.status==='paid'&&!shipment.id?'order-progress__step--current':''}}">
+    <view class="order-progress__dot {{shipment.id?'order-progress__dot--done':order.status==='paid'?'order-progress__dot--current':''}}"><view class="order-progress__ring" aria-hidden="true"/><view wx:if="{{shipment.id}}" class="order-progress__check" aria-hidden="true"/></view>
+    <text class="{{order.status==='pending_payment'?'order-progress__future':!shipment.id?'order-progress__current':''}}">{{shipment.id?'已发货':order.status==='paid'?'待发货':'发货'}}</text>
   </view>
-  <view class="order-progress__step">
-    <view class="order-progress__dot {{shipment.receiptConfirmedAt?'order-progress__dot--done':shipment.id?'order-progress__dot--current':''}}"><view wx:if="{{shipment.receiptConfirmedAt}}" class="order-progress__check" aria-hidden="true"/></view>
+  <view class="order-progress__step {{shipment.id?'order-progress__step--current':''}}">
+    <view class="order-progress__dot {{shipment.receiptConfirmedAt?'order-progress__dot--done':shipment.id?'order-progress__dot--current':''}}"><view class="order-progress__ring" aria-hidden="true"/><view wx:if="{{shipment.receiptConfirmedAt}}" class="order-progress__check" aria-hidden="true"/></view>
     <text class="{{shipment.id?'order-progress__current':'order-progress__future'}}">{{shipment.receiptConfirmedAt?'已收货':shipment.fulfillmentLabel==='已签收'?'已签收':shipment.id?'待收货':'收货'}}</text>
   </view>
 </view>
@@ -106,14 +107,16 @@
   <text wx:if="{{coreReady && order.status==='paid' && !order.aftersale && shipment.logisticsState==='exception'}}" class="order-hero__status" aria-role="heading">物流异常</text>
   <text wx:elif="{{coreReady && order.status==='paid' && !order.aftersale && !order.refundedCents && !order.paymentReview && shipment.fulfillmentLabel}}" class="order-hero__status" aria-role="heading">{{shipment.fulfillmentLabel}}</text>
   <text wx:else class="order-hero__status" aria-role="heading" aria-label="{{!coreReady?'正在核对最新订单状态，暂不可操作':order.statusLabel}}">{{!coreReady?'正在核对 · '+order.statusLabel:order.statusLabel}}</text>
-  <block wx:if="{{order.status==='pending_payment'&&!order.paymentReview}}">
+</view>
+<block wx:if="{{order.status==='pending_payment'&&!order.paymentReview}}">
+<view class="order-payment-note">
     <text class="order-hero__copy" wx:if="{{closedRights}}">账号已注销，不能发起新付款；如已付款，请从本单售后联系客服核对。</text>
     <text class="order-hero__copy" wx:elif="{{runtimeMode==='formal'&&isolatedPayment}}">请于 {{order.expiresLabel}} 前付款</text>
     <text class="order-hero__copy" wx:elif="{{isolatedPayment}}">测试订单，不会实际扣款 · {{order.expiresLabel}} 到期</text>
     <text class="order-hero__copy" wx:elif="{{paymentRecovery}}">暂时无法付款，可查询已有付款结果。</text>
     <text class="order-hero__copy" wx:else>暂时无法付款 · {{order.expiresLabel}} 到期</text>
-  </block>
 </view>
+</block>
 <view class="order-lines" aria-label="商品明细">
   <view wx:if="{{order.lines.length===1}}" class="order-product order-product--single">
     <image class="order-product__image" src="{{order.lines[0].image}}" mode="aspectFill" aria-hidden="true"/>
@@ -142,10 +145,17 @@
   </view>
 </view>
 <view class="detail-panel order-address">
-  <text class="detail-heading" aria-role="heading">收货信息</text>
+  <view class="detail-panel__head">
+    <text class="detail-heading" aria-role="heading">收货信息</text>
+    <button wx:if="{{coreReady&&!closedRights&&order.address}}" class="detail-link" hover-class="detail-pressed" bindtap="copyReceivingAddress" aria-label="复制收货信息">复制</button>
+  </view>
   <block wx:if="{{order.address}}">
-    <text class="order-address__recipient" user-select>{{order.address.recipientName}} · {{order.receiverPhone}}</text>
-    <text class="detail-copy" user-select>{{order.addressSummary}}</text>
+    <text class="order-address__recipient" user-select>{{order.address.recipientName}} · {{coreReady&&!closedRights?order.address.phone:order.receiverPhone}}</text>
+    <view class="order-address__body">
+      <view class="order-address__text {{addressExpanded?'':'order-address__text--collapsed'}}"><text user-select>{{order.addressSummary}}</text></view>
+      <view class="order-address__text order-address__measure" aria-hidden="true"><text>{{order.addressSummary}}</text></view>
+    </view>
+    <button wx:if="{{addressCanExpand}}" class="detail-link order-address__toggle" hover-class="detail-pressed" bindtap="toggleAddress" aria-expanded="{{addressExpanded}}" aria-label="{{addressExpanded?'收起收货地址':'查看详细收货地址'}}">{{addressExpanded?'收起':'详细'}}</button>
   </block>
   <view wx:else class="order-address__empty"><text class="detail-copy">暂无收货信息</text><button class="detail-link {{!coreReady||busy||navigating?'text-button--disabled':''}}" bindtap="openOrderSupport" disabled="{{!coreReady||busy||navigating}}" aria-label="就本单收货信息联系客服">联系客服</button></view>
 </view>
