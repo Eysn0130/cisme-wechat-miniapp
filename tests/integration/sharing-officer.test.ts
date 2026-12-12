@@ -835,6 +835,26 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  expect(page.items[0].id).not.toBe(shopper.memberId);
  expect((await expectOk(app.inject({url:'/v1/me/sharing-officer',headers:auth(officer)}))).customerCount).toBe(1);
  expect((await app.inject({url:customers,headers:auth(shopper)})).statusCode).toBe(403);
+ // Exercise the member's actual visibility command and the moderator's separate review.
+ const saveVisibility=(communityVisible:boolean,expectedVersion:number)=>expectOk(app.inject({method:'PUT',
+  url:'/v1/me/profile',headers:auth(shopper),payload:{displayName:'合成公开昵称',wechatHandle:'private_handle',communityVisible,expectedVersion}}));
+ const currentProfile=await expectOk(app.inject({url:'/v1/me/profile',headers:auth(shopper)}));
+ const pendingProfile=await saveVisibility(true,currentProfile.profile_revision);
+ const projections=async()=>({
+  customer:(await expectOk(app.inject({url:customers,headers:auth(officer)}))).items[0],
+  buyer:(await expectOk(app.inject({url:timeline,headers:auth(officer)}))).items[0].buyer
+ });
+ const hidden={customer:{id:page.items[0].id,profile:null},buyer:null};
+ expect(await projections()).toMatchObject(hidden);
+ await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+   VALUES($1,'community.moderate','fixture','synthetic profile review','test','integration_fixture')`,[reviewer.memberId]);
+ await expectOk(app.inject({method:'POST',url:'/v1/team/member-profiles/'+shopper.memberId+'/review',headers:auth(reviewer),
+  payload:{decision:'approve',expectedVersion:pendingProfile.profile_revision,reason:'已核对合成资料'}}));
+ const visible=await projections();
+ expect(visible).toMatchObject({customer:{id:page.items[0].id,profile:{nickname:'合成公开昵称'}},buyer:{nickname:'合成公开昵称'}});
+ for(const value of [shopper.memberId,'private_handle'])expect(JSON.stringify(visible)).not.toContain(value);
+ await saveVisibility(false,pendingProfile.profile_revision);
+ expect(await projections()).toMatchObject(hidden);
 });
 
 it('reads only the saved account of the authenticated owner and does not expose it in the status response or audit',async()=>{

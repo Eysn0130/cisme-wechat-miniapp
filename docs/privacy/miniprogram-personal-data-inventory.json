@@ -1584,7 +1584,7 @@
       "sharing_command"
     ],
     "financialBoundary": "Reuse verified order/payment/refund ledger; program partition excludes officer money from legacy transfer/credit conversion. Prepared/reviewed allocations hold funds; reviewed tax/payee versions and actual manual-payment attestation are mandatory; post-payment refund preserves paid history and records recovery separately.",
-    "privacy": "No referred buyer identity, phone, address or openid in officer DTO/CSV/export. No raw bank data in command receipts, logs, frontend storage or default company CSV. Authorized payee reads audited; revoked finance receipts redacted; admin hide clears sensitive memory; temporary exports registered with session cleanup.",
+    "privacy": "SO-PRIVACY-01 仅对已开通分享官的有效客户及已核验归属订单展示本人开启公开、微信昵称安全检查与独立资料审核通过的昵称、头像及公开徽章。社区管理资料审核受 community.moderate 限制。私密客户仅显示分享官范围的关系键短码，订单用订单号尾号，不推断二者对应关系。禁止输出客户会员编号、实名、电话、地址或 OpenID。 No raw bank data in command receipts, logs, frontend storage or default company CSV. Authorized payee reads audited; revoked finance receipts redacted; admin hide clears sensitive memory; temporary exports registered with session cleanup.",
     "testBoundary": "One newly initialized isolated PostgreSQL16 cluster and disposable local object directory only. No real member/payment/finance records are created during acceptance. Remote-tunnel latency is not evidence of deployed co-located API/database speed; original portable-export deadline remains unchanged.",
     "physicalDeviceAccepted": false
   },

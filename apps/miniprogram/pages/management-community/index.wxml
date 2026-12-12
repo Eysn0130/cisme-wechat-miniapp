@@ -1,11 +1,23 @@
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="management-ui posts-page" style="{{chromeStyle}}">
   <view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回管理中心"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">社区管理</text></view>
   <view class="posts-body">
-    <view class="posts-search"><input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{qInput}}" bindinput="inputSearch" bindconfirm="search" maxlength="80" confirm-type="search" placeholder="搜索帖子或作者" aria-label="搜索帖子或作者" disabled="{{!!busyId}}"/><button class="text-button {{!!busyId?'control--disabled':''}}" bindtap="search" disabled="{{!!busyId}}">搜索</button></view>
-    <section-tabs items="{{[{id:'recommend',label:'推荐'},{id:'featured',label:'精选'},{id:'hidden',label:'已下架'}]}}" value="{{tab}}" label="帖子展示位置" bindchange="selectTab" disabled="{{!!busyId}}"/>
+    <view wx:if="{{tab!=='profiles'}}" class="posts-search"><input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{qInput}}" bindinput="inputSearch" bindconfirm="search" maxlength="80" confirm-type="search" placeholder="搜索帖子或作者" aria-label="搜索帖子或作者" disabled="{{!!busyId}}"/><button class="text-button {{!!busyId?'control--disabled':''}}" bindtap="search" disabled="{{!!busyId}}">搜索</button></view>
+    <section-tabs items="{{[{id:'recommend',label:'推荐'},{id:'featured',label:'精选'},{id:'hidden',label:'已下架'},{id:'profiles',label:'资料审核'}]}}" value="{{tab}}" label="社区管理分类" bindchange="selectTab" disabled="{{!!busyId}}"/>
     <view class="posts-summary"><text wx:if="{{total!==null}}">{{total}} 篇</text><text wx:else aria-hidden="true"> </text><button wx:if="{{ready&&!denied}}" class="text-button {{!!busyId?'control--disabled':''}}" bindtap="openEditorialComments" disabled="{{!!busyId}}">精选评论</button><button class="text-button {{!!busyId?'control--disabled':''}}" bindtap="openGovernance" disabled="{{!!busyId}}">举报与申诉</button><button class="text-button {{loading||loadingMore||!!busyId?'control--disabled':''}}" bindtap="refresh" disabled="{{loading||loadingMore||!!busyId}}">刷新</button></view>
     <view wx:if="{{error}}" class="posts-error" aria-live="assertive"><text>{{error}}</text><button wx:if="{{!denied}}" class="text-button {{!!busyId?'control--disabled':''}}" bindtap="refresh" disabled="{{!!busyId}}">重试</button></view>
-    <view wx:if="{{loading&&!ready}}" class="posts-skeleton" aria-role="status" aria-label="正在读取帖子"><view wx:for="{{[0,1,2]}}" wx:key="*this" class="posts-skeleton__row"><view class="posts-skeleton__image"/><view class="posts-skeleton__copy"><view/><view/><view class="posts-skeleton__line--short"/></view></view></view>
+    <view wx:if="{{loading&&!ready}}" class="posts-skeleton" aria-role="status" aria-label="正在读取列表"><view wx:for="{{[0,1,2]}}" wx:key="*this" class="posts-skeleton__row"><view class="posts-skeleton__image"/><view class="posts-skeleton__copy"><view/><view/><view class="posts-skeleton__line--short"/></view></view></view>
+    <block wx:if="{{tab==='profiles'}}">
+      <view wx:if="{{ready&&!profiles.length&&!error}}" class="posts-empty">暂无待审核的公开资料</view>
+      <view wx:for="{{profiles}}" wx:key="id" class="post-row">
+        <view class="profile-review"><member-avatar src="{{item.avatar}}" size="{{64}}"/><text>{{item.name}}</text></view>
+        <text wx:if="{{item.avatarFailed}}" class="posts-error">头像加载失败，请刷新后审核</text>
+        <view wx:else class="post-row__actions">
+          <button class="text-button {{!!busyId?'control--disabled':''}}" data-id="{{item.id}}" data-decision="reject" bindtap="reviewProfile" disabled="{{!!busyId}}">退回</button>
+          <button class="text-button {{!!busyId?'control--disabled':''}}" data-id="{{item.id}}" data-decision="approve" bindtap="reviewProfile" disabled="{{!!busyId}}">通过</button>
+        </view>
+      </view>
+    </block>
+    <block wx:else>
     <view wx:if="{{ready&&!rows.length&&!error}}" class="posts-empty">{{q?'没有找到相关帖子':tab==='featured'?'还没有会员精选':tab==='hidden'?'暂无下架帖子':'暂无推荐帖子'}}</view>
     <view wx:for="{{rows}}" wx:key="id" class="post-row">
       <view class="post-row__content" data-id="{{item.id}}" bindtap="openDetail" aria-role="button" aria-label="查看{{item.displayTitle}}">
@@ -21,6 +33,7 @@
     </view>
     <view wx:if="{{loadingMore}}" class="posts-more" aria-role="status" aria-label="正在读取更多帖子"><view class="page-read-loading__indicator"/></view>
     <button wx:elif="{{nextCursor}}" class="text-button posts-more {{!!busyId?'control--disabled':''}}" bindtap="onReachBottom" disabled="{{!!busyId}}">查看更多</button>
+    </block>
   </view>
   <view wx:if="{{detail}}" class="post-detail-mask" bindtap="closeDetail" catchtouchmove="hold"><view class="post-detail" catchtap="hold" aria-role="dialog" aria-modal="{{true}}" aria-label="帖子详情">
     <view class="post-detail__head"><text>帖子详情</text><button class="text-button {{!!busyId?'control--disabled':''}}" bindtap="closeDetail" disabled="{{!!busyId}}">关闭</button></view>

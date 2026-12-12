@@ -120,3 +120,19 @@ it('keeps birthday edits dirty if an older backend ignores them, rather than sho
 it('does not send a birthday write during an unrelated nickname edit',async()=>{
  await page.saveProfile();expect(mocks.request.mock.calls[0]![0].data).not.toHaveProperty('birthdayMonthDay');
 });
+
+it('submits public visibility only on save, confirms pending and permits withdrawal',async()=>{
+ page.changeCommunityVisibility({detail:{value:true}});
+ expect(mocks.request).not.toHaveBeenCalled();expect(page.data.profileDirty).toBe(true);
+ mocks.request.mockResolvedValueOnce({...saved,community_visible:true,public_status:'pending'});
+ await page.saveProfile();expect(mocks.request.mock.calls[0]![0].data).toMatchObject({communityVisible:true,expectedVersion:2});
+ expect(page.data).toMatchObject({publicStatus:'pending',communityVisible:true,profileDirty:false});
+ page.changeCommunityVisibility({detail:{value:false}});mocks.request.mockResolvedValueOnce({...saved,profile_revision:4});
+ await page.saveProfile();expect(mocks.request.mock.calls[1]![0].data).toMatchObject({communityVisible:false,expectedVersion:3});
+ expect(page.data).toMatchObject({publicStatus:'private',communityVisible:false});
+});
+it('does not report a mismatched visibility receipt as saved or send an edit across accounts',async()=>{
+ page.changeCommunityVisibility({detail:{value:true}});await page.saveProfile();
+ expect(wxMock.showToast).not.toHaveBeenCalled();expect(page.data.profileError).toContain('核对');
+ mocks.token='other-member';await page.saveProfile();expect(mocks.request).toHaveBeenCalledTimes(1);
+});

@@ -1,10 +1,10 @@
 import {beforeEach,expect,it,vi} from 'vitest';
-const m=vi.hoisted(()=>({read:vi.fn(),change:vi.fn(),login:vi.fn(),modal:vi.fn(),token:'admin-a',revision:0}));
+const m=vi.hoisted(()=>({queue:vi.fn(),review:vi.fn(),read:vi.fn(),change:vi.fn(),login:vi.fn(),modal:vi.fn(),token:'admin-a',revision:0}));
 vi.mock('../../apps/miniprogram/services/layout',()=>({currentChromeStyle:()=>''}));
-vi.mock('../../apps/miniprogram/services/api',()=>({requireMemberAccess:m.login}));
-vi.mock('../../apps/miniprogram/services/page-requests',()=>({cancelPageReads:vi.fn()}));
+vi.mock('../../apps/miniprogram/services/api',()=>({requireMemberAccess:m.login,request:m.review}));
+vi.mock('../../apps/miniprogram/services/page-requests',()=>({cancelPageReads:vi.fn(),pageRead:m.queue}));
 vi.mock('../../apps/miniprogram/services/commerce-command-store',()=>({commerceContextRevision:()=>m.revision}));
-vi.mock('../../apps/miniprogram/services/member-avatar',()=>({localMemberAvatar:async()=>'/local-public-avatar'}));
+vi.mock('../../apps/miniprogram/services/member-avatar',()=>({defaultMemberAvatar:'neutral',localMemberAvatar:async()=>'/local-public-avatar'}));
 vi.mock('../../apps/miniprogram/services/community-management',()=>({managedCommunityPosts:m.read,changeCommunityPost:m.change}));
 const id='11111111-1111-4111-8111-111111111111';
 const row=(v:Record<string,unknown>={})=>({id,version:4,revision:2,title:'公开的护理体验',body:'本人已经公开的护理感受',authorId:'22222222-2222-4222-8222-222222222222',author:'真实会员昵称',avatar:'data:image/png;base64,synthetic',avatarRevision:'r1',coverId:null,publishedAt:'2026-11-16T10:00:00Z',state:'published',placement:'recommend',likeCount:3,commentCount:2,...v});
@@ -61,4 +61,24 @@ it('requires a meaningful reason in the existing takedown confirmation and sends
 });
 it('an unknown write outcome remains unconfirmed and is not sent again',async()=>{
  m.change.mockRejectedValueOnce(new Error('network'));await p.act(tap('delete'));expect(m.change).toHaveBeenCalledTimes(1);expect(wxMock.showToast).not.toHaveBeenCalled();expect(p.data.rows).toHaveLength(1);expect(p.data.error).toContain('结果暂未确认');
+});
+
+const profile={member_id:id,display_name:'待审昵称',profile_revision:8,avatar_data_url:'synthetic-avatar',avatar_revision:'r1'};
+const profileTap={currentTarget:{dataset:{id,decision:'approve'}}};
+it('binds public profile review to the displayed revision and only publishes a confirmed result',async()=>{
+ m.queue.mockResolvedValueOnce([profile]).mockResolvedValue([]);p.data.tab='profiles';await p.load();
+ expect(m.queue).toHaveBeenCalledWith(p,{path:'/v1/team/member-profiles'});
+ expect(p.data.profiles).toEqual([{id,name:'待审昵称',version:8,avatar:'/local-public-avatar',avatarFailed:false}]);
+ m.modal.mockResolvedValueOnce({confirm:true,content:'已核验头像昵称'});m.review.mockResolvedValueOnce({memberId:id,status:'approved'});
+ await p.reviewProfile(profileTap);
+ expect(m.review).toHaveBeenCalledExactlyOnceWith({path:'/v1/team/member-profiles/'+id+'/review',method:'POST',data:{decision:'approve',expectedVersion:8,reason:'已核验头像昵称'}});
+ expect(p.data.profiles).toEqual([]);expect(wxMock.showToast).toHaveBeenCalledWith({title:'已通过',icon:'success'});
+});
+it('drops a stale review after hiding and surfaces a pending safety scan without retrying approval',async()=>{
+ m.queue.mockResolvedValue([profile]);p.data.tab='profiles';await p.load();
+ m.modal.mockResolvedValue({confirm:true,content:'已核验头像昵称'});m.review.mockRejectedValueOnce({status:409,title:'安全检测尚未通过'});
+ await p.reviewProfile(profileTap);expect(p.data.error).toContain('安全检测');expect(p.data.profiles).toEqual([]);
+ await p.load();const d=deferred();m.modal.mockReturnValueOnce(d.promise);const action=p.reviewProfile(profileTap);
+ p.onHide();d.resolve({confirm:true,content:'确认通过'});await action;
+ expect(m.review).toHaveBeenCalledTimes(1);expect(p.data.profiles).toEqual([]);
 });
