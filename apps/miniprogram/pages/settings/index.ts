@@ -206,7 +206,10 @@ Page({
   reviewNickname(event:WechatMiniprogram.CustomEvent) {
     if (event.detail.pass === false) this.setData({nicknameInvalid:true,profileError:"昵称未通过微信审核，请修改后保存。"});
   },
-  changeCommunityVisibility(event:WechatMiniprogram.SwitchChange) { this.setData({communityVisible:event.detail.value}); this.markProfileDirty(); },
+  changeCommunityVisibility(event:WechatMiniprogram.SwitchChange) {
+    if(!this.profileVisible || !this.data.profileReady || this.data.profileBusy || this.data.avatarBusy || this.data.phoneBusy || typeof event.detail.value !== "boolean")return;
+    this.setData({communityVisible:event.detail.value});this.markProfileDirty();
+  },
   async chooseAvatar(event:WechatMiniprogram.CustomEvent) {
     const path = event.detail.avatarUrl;
     if (this.data.workingConsentId || this.data.confirmingLogout || this.data.loggingOut || this.data.leavePromptOpen || this.data.phoneBusy || !path || !this.data.profileReady || this.data.avatarBusy || this.data.profileBusy) return;
@@ -232,19 +235,22 @@ Page({
   },
   async saveProfile(event?:WechatMiniprogram.CustomEvent) {
     if(!this.profileVisible || this.data.leaving || this.data.workingConsentId || this.data.confirmingLogout || this.data.loggingOut || this.data.leavePromptOpen || this.data.phoneBusy || this.data.profileBusy || !this.data.profileReady || this.data.avatarBusy || this.data.nicknameInvalid) return;
+    if(!this.profileSessionToken || this.profileSessionToken !== getApp<IAppOption>().globalData.sessionToken)return;
     const submittedName = event?.detail?.value?.nickname;
     if(typeof submittedName === "string")this.setData({displayName:submittedName});
     const token = getApp<IAppOption>().globalData.sessionToken;
     const memberId = this.data.memberId;confirmCreditOwner(memberId);
     const version = this.data.profileVersion;
+    const submittedVisibility = this.data.communityVisible;
     const submittedBirthday = this.data.birthdayDirty ? this.data.birthday || null : undefined;
     const attempt = ++this.data.profileAttempt;
     const current = () => this.data.pageAlive && this.profileVisible && !this.data.leaving && attempt === this.data.profileAttempt && token === getApp<IAppOption>().globalData.sessionToken;
     this.setData({profileBusy:true, profileError:""});
     try {
-      const profile = await request<any>({path:"/v1/me/profile", method:"PUT", data:{displayName:this.data.displayName,wechatHandle:this.data.wechatHandle,communityVisible:this.data.communityVisible,expectedVersion:version,...(this.data.birthdayDirty?{birthdayMonthDay:this.data.birthday||null}:{}),...(this.data.avatarChanged ? {avatarDataUrl:this.data.avatarPayload} : {})}});
+      const profile = await request<any>({path:"/v1/me/profile", method:"PUT", data:{displayName:this.data.displayName,wechatHandle:this.data.wechatHandle,communityVisible:submittedVisibility,expectedVersion:version,...(this.data.birthdayDirty?{birthdayMonthDay:this.data.birthday||null}:{}),...(this.data.avatarChanged ? {avatarDataUrl:this.data.avatarPayload} : {})}});
       if(!current())return;
       if(profile?.id !== memberId || typeof profile.display_name !== "string" || !profile.display_name.trim() || !Number.isSafeInteger(profile.profile_revision) || profile.profile_revision <= version)throw new Error("INVALID_SAVED_PROFILE");
+      if(profile.community_visible !== submittedVisibility || !(submittedVisibility ? ["pending","approved","rejected"] : ["private"]).includes(profile.public_status))throw new Error("INVALID_SAVED_VISIBILITY");
       if(submittedBirthday !== undefined && profile.birthday_month_day !== submittedBirthday)throw new Error("INVALID_SAVED_BIRTHDAY");
       this.profileSessionToken=token;
       const known=memberIdentity();

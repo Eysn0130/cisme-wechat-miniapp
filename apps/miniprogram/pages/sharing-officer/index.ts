@@ -38,15 +38,17 @@ type SharedProfile={
  avatarRevision?:string|null;
  displayIdentity?:string|null;
 };
-async function profileRow(profile?:SharedProfile|null){
+async function profileRow(profile:SharedProfile|null|undefined,placeholder:string){
  const name=profile?.nickname?.trim();
- if(!name)return {name:'资料未公开',avatar:'',badge:'',badgeLabel:''};
+ if(!name)return {name:placeholder,avatar:'',badge:'',badgeLabel:''};
  const badge=memberIdentityBadge(profile?.displayIdentity);
  return {name,badge,badgeLabel:identityLabel(badge),avatar:await localMemberAvatar(profile?.avatar,profile?.avatarRevision)};
 }
 type CustomerRecord={id:string;effectiveAt?:string|null;profile?:SharedProfile|null};
 async function customerRow({id,effectiveAt,profile}:CustomerRecord){
- return {id,effectiveDate:officerDate(effectiveAt).slice(0,10),profile:await profileRow(profile)};
+ // This key is already scoped to the officer by dashboardCustomers, never a member number.
+ const code=/^[a-f0-9]{8}-[a-f0-9]{4}-5[a-f0-9]{3}-8[a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)?id.slice(0,8).toUpperCase():'';
+ return {id,effectiveDate:officerDate(effectiveAt).slice(0,10),profile:await profileRow(profile,code?'客户 · '+code:'匿名客户')};
 }
 type AgreementIdentity={version:string;digest:string;effectiveOn:string};
 type AgreementDocument=Omit<AgreementIdentity,'effectiveOn'>&{
@@ -64,7 +66,9 @@ async function orderRow(r:any,holdAll:boolean){
  const available=r.availableCents??0,heldForRecovery=holdAll?available:0;
  const pending=(r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0)+heldForRecovery;
  const orderedAt=officerDate(r.orderedAt);
- return {...r,buyer:await profileRow(r.buyer),orderedAt,day:orderedAt.slice(0,10),time:orderedAt.slice(11),cash:officerMoney(r.cashMerchandiseCents),
+ const suffix=typeof r.orderNumber==='string'&&/^CM[0-9]{8}[0-9A-F]{12}$/.test(r.orderNumber)?r.orderNumber.slice(-6):'';
+ const buyer=await profileRow(r.attributionReviewPending?null:r.buyer,r.attributionReviewPending?'归属待核':suffix?'订单尾号 '+suffix:'匿名买家');
+ return {...r,buyer,orderedAt,day:orderedAt.slice(0,10),time:orderedAt.slice(11),cash:officerMoney(r.cashMerchandiseCents),
   refund:officerMoney(r.refundedMerchandiseCents),attributionEstimate:officerMoney(r.attributionReviewCents),
   pending:officerMoney(pending+(r.attributionReviewCents??0)),
   available:officerMoney(available-heldForRecovery),
@@ -74,7 +78,8 @@ async function orderRow(r:any,holdAll:boolean){
 }
 function settlementRow(r:any){return {...r,date:officerDate(r.paidAt||r.createdAt),gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),label:officerLabels[r.state]||r.state};}
 const giftClear={giftActivities:[] as OfficerRewardOffers['activities'],giftActivityId:'',giftActivityTitle:'',giftActivityIndex:0,giftBundles:[] as any[],giftShare:null as any,giftShareBusy:false,giftError:'',giftAvailable:false,detailBusy:false};
-const cleared={...giftClear,...payeeCleared,tab:'overview',tabs,orderMonth:null as string|null,monthOptions:[allOrderMonths],monthIndex:0,fulfillmentIndex:0,memberId:'',wallet:null as any,metrics:{} as Record<string,string>,items:[] as any[],products:[] as any[],productCursor:null as string|null,moreProducts:false,nextCursor:null as string|null,hasMore:false,pending:null as OfficerPending|null,preview:null as any,assets:null as any,share:null as any,sheet:'',selected:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false,orderLineId:'',sourcePeriod:'',note:'',legalName:'',channel:'',account:'',code:'',error:'',agreement:null as AgreementDocument|null,agreementChecked:false,qualificationMotion:'' as QualificationMotion,qualificationPurchaseNeeded:false,qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset};
+const emptyRecords={items:[] as any[],nextCursor:null as string|null,hasMore:false,selected:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false};
+const cleared={...giftClear,...payeeCleared,tab:'overview',tabs,orderMonth:null as string|null,monthOptions:[allOrderMonths],monthIndex:0,fulfillmentIndex:0,memberId:'',wallet:null as any,metrics:{} as Record<string,string>,...emptyRecords,products:[] as any[],productCursor:null as string|null,moreProducts:false,pending:null as OfficerPending|null,preview:null as any,assets:null as any,share:null as any,sheet:'',orderLineId:'',sourcePeriod:'',note:'',legalName:'',channel:'',account:'',code:'',error:'',agreement:null as AgreementDocument|null,agreementChecked:false,qualificationMotion:'' as QualificationMotion,qualificationPurchaseNeeded:false,qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset};
 Page({
   dismissNativeKeyboardOnTap,
  alive:false,visible:false,epoch:0,session:'',context:0,qrPath:'',
@@ -117,7 +122,7 @@ Page({
   this.agreementConsent=null;
   this.payeeRead++;
   this.stopPayeeHold();
-  this.setData({...payeeCleared,sheet:'',legalName:'',channel:'',account:'',assets:null,giftShare:null,giftShareBusy:false,detailBusy:false,agreementChecked:false,qualificationMotion:'',qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset});
+  this.setData({...emptyRecords,...payeeCleared,sheet:'',legalName:'',channel:'',account:'',assets:null,giftShare:null,giftShareBusy:false,detailBusy:false,agreementChecked:false,qualificationMotion:'',qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset});
  },
  onUnload(){this.onHide();discardQualificationPurchase(this.qualificationKey);this.alive=false;this.setData({...cleared});},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
@@ -146,7 +151,8 @@ Page({
   const previous=this.data.wallet,previousTab=this.data.tab,previousMonth=this.data.monthOptions[this.data.monthIndex]?.id;
   const wasPending=this.isReviewPending();
   this.stopReviewPolling();
-  if(!syncReview)this.setData({loading:true,error:''});
+  if(!syncReview)this.setData({loading:true,error:'',
+   ...(!more&&['orders','customers'].includes(previousTab)?{...emptyRecords,...(this.data.sheet==='detail'?{sheet:''}:{})}:{})});
   try{
    const {applicationAgreement,...wallet}=more&&previous
     ?{...previous,applicationAgreement:this.data.agreement}
@@ -225,8 +231,8 @@ Page({
   }catch(error){
    if(this.current(epoch)){
     if(syncReview&&this.isReviewPending())this.reviewFailures=Math.min(this.reviewFailures+1,2);
-    else if(this.data.tab==='customers'&&(error as {code?:string}).code==='SHARING_CUSTOMERS_UNAVAILABLE')
-     this.setData({items:[],nextCursor:null,hasMore:false,error:officerError(error)});
+    else if([401,403].includes(Number((error as {status?:number})?.status))||(error as {code?:string})?.code==='SHARING_CUSTOMERS_UNAVAILABLE')
+     this.setData({...emptyRecords,sheet:'',error:officerError(error)});
     else this.setData({error:officerError(error)});
    }
   }finally{

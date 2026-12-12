@@ -251,7 +251,7 @@ describe("native mini program boundary", () => {
       "management-member": ["back", "back", "load", "changeMembership", "changeMembership", "openRateForm", "selectOrderMode", "selectOrderMode", "openRow", "loadMoreSection", "retrySection", "closeRateForm", "selectRateMode", "selectRateMode", "closeRateForm", "submitRateForm"],
       "management-members": ["back", "administratorSelect", "commercial", "openFilter", "toggleSelect", "openFields", "exportUsers", "retry", "tapPerson", "inspect", "exportUsers", "more", "more", "close", "resetFilter", "applyFilter", "toggleField", "applyFields"],
       "management": ["back", "retry", "openSupport", "openAftersale", "openAftersale", "openAftersale", "openAftersale", "openAftersale", "openFinance", "openPrivacy", "retry", "openCatalog", "openOrders", "openAftersale", "openFinance", "openMembers", "openSharing", "openRewards", "openPoints", "openSupport", "openCommunityPosts", "openPrivacy", "retryRuntime"],
-      "management-community": ["back", "search", "openEditorialComments", "openGovernance", "refresh", "refresh", "act", "act", "act", "onReachBottom", "closeDetail", "openOriginal"],
+      "management-community": ["back", "search", "openEditorialComments", "openGovernance", "refresh", "refresh", "reviewProfile", "reviewProfile", "act", "act", "act", "onReachBottom", "closeDetail", "openOriginal"],
       "management-catalog": ["back", "create", "load", "open", "loadMore"],
       "management-product": ["back", "keepLocalDraft", "loadRemoteDraft", "save", "qualify", "qualify", "qualify", "publication", "publication", "inventory"],
       "management-orders": ["back","openAftersale","openRewards","openFulfillment","clearDates","load","loadMore"],

@@ -392,3 +392,28 @@ it('reveals the saved account only while the touch is held, including a response
  p.onHide();
  expect(p.data).toMatchObject({payeeDetails:null,payeeHeld:false,payeeSummary:null});
 });
+
+it('distinguishes private customers across pages, preserves the public projection and drops stale data',async()=>{
+ const first={id:'a1234567-0000-5000-8000-000000000000',profile:null,effectiveAt:'2026-12-01T17:10:00Z'};
+ const second={...first,id:'b1234567-0000-5000-8000-000000000000'};
+ const visible={...first,id:'c1234567-0000-5000-8000-000000000000',profile:{nickname:'公开昵称',displayIdentity:'sharing-officer'}};
+ const dashboard={...approvedReview,customerCount:3};
+ m.read.mockImplementation(async(_page:any,path:string)=>path.includes('/customers?')?
+  path.includes('cursor=next')?{items:[first,second],hasMore:true,nextCursor:'third'}:{items:[visible,first],hasMore:true,nextCursor:'next'}:dashboard);
+ const p=await mount('consumer');p.onShow();await flush();p.changeTab({detail:{value:'customers'}});await flush();
+ expect(p.data.items[0].profile).toMatchObject({name:'公开昵称',badge:'sharing-officer'});
+ expect(p.data.items[1]).toMatchObject({effectiveDate:'2026-12-02',profile:{name:'客户 · A1234567',avatar:'',badge:''}});
+ await p.load(true);
+ expect(p.data.items.map((v:any)=>v.profile.name)).toEqual(['公开昵称','客户 · A1234567','客户 · B1234567']);
+ m.read.mockRejectedValueOnce({status:403});await p.load(true);
+ expect(p.data.items).toEqual([]);expect(p.data.hasMore).toBe(false);
+ await p.load();p.onHide();expect(p.data.items).toEqual([]);
+});
+it('uses an order suffix only for private buyers and suppresses unverified identities',async()=>{
+ const order={id:'one',orderNumber:'CM20261201ABCDEF123456',basisPoints:1000,productName:'合成商品',skuLabel:'100mL'};
+ const buyer={nickname:'审核通过'};
+ m.read.mockImplementation(async(_page:any,path:string)=>path.includes('/orders?')?{items:[order,{...order,id:'two',buyer},{...order,id:'three',buyer,attributionReviewPending:true}]}:approvedReview);
+ const p=await mount('consumer');p.onShow();await flush();p.changeTab({detail:{value:'orders'}});await flush();
+ expect(p.data.items.map((v:any)=>v.buyer.name)).toEqual(['订单尾号 123456','审核通过','归属待核']);
+ m.read.mockRejectedValueOnce({status:503});await p.load();expect(p.data.items).toEqual([]);
+});
