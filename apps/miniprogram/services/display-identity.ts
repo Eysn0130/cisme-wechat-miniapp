@@ -1,7 +1,7 @@
 import { officialEditorialPublisherId } from "./editorial-publisher";
 
 export type CommunityIdentityBadge = "sharing-officer" | "administrator" | "official";
-type MemberIdentityBadge = "sharing-officer" | "administrator" | "support";
+type MemberIdentityBadge = "sharing-officer" | "administrator" | "support" | "commercial";
 export type MemberDisplayIdentity = "member" | MemberIdentityBadge;
 const labels: Record<string, string> = {
   member: "普通会员",
@@ -22,7 +22,7 @@ export function communityIdentityBadge(kind: unknown, authorId?: string): Commun
 }
 
 export function memberIdentityBadge(kind: unknown): MemberIdentityBadge | "" {
-  return kind === "sharing-officer" || kind === "administrator" || kind === "support" ? kind : "";
+  return kind === "sharing-officer" || kind === "administrator" || kind === "support" || kind === "commercial" ? kind : "";
 }
 
 export function avatarIdentityBadge(kind: unknown, commercial: boolean) {

@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "8c0d9a5f8ba3617960a5e50f50205931e93756bade61b321769f58259da47c2b",
+  "packageSourceSha256": "d3adbea5d0bc0ecb709f7d6e61fb6a1efac36c1cc37e77701b0fe3c78767b7ee",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-14 分享官有效客户、客户及购买明细按下单日期分组，精修用户管理、业务订单、我的订单及商品缩略图。当前包全路由和真机矩阵仍待验。",
+  "note": "2026-12-14 头像身份标记、登录与设置同步。当前包全路由和真机矩阵仍待验。",
   "previousSourceRecord": {
-    "packageSourceSha256": "482212c3cf7561101bb7c61f6226ab17ea1f1db7cd4869c2a3969457ff801b5d",
-    "scope": "原全屏购买明细的验收范围仅归属于原包。"
+    "packageSourceSha256": "8c0d9a5f8ba3617960a5e50f50205931e93756bade61b321769f58259da47c2b",
+    "scope": "原用户与订单列表的验收范围仅归属于原包。"
   },
   "pendingSourceRebind": false
 }

@@ -1,3 +1,4 @@
+import {readFileSync,readdirSync} from 'node:fs';
 import { expect, it, vi } from "vitest";
 import { memberDisplayIdentities } from "../../services/api/src/displayIdentity";
 import { avatarIdentityBadge, communityIdentityBadge, identityLabel, claimIdentityBadgeIntro, memberIdentityBadge } from "../../apps/miniprogram/services/display-identity";
@@ -11,6 +12,8 @@ it("omits the badge for ordinary or unknown avatars and preserves each verified 
     expect(avatarIdentityBadge(identity, true)).toBe(identity);
   }
   expect(avatarIdentityBadge("member", true)).toBe("commercial");
+  expect(avatarIdentityBadge("commercial",false)).toBe("commercial");
+  expect(communityIdentityBadge("commercial","member")).toBe("");
 });
 
 it("uses effective administrative and explicit display grants together, and counts a sharing officer independently", async () => {
@@ -66,4 +69,17 @@ it("projects the badge and private overlay independently, then replaces a restor
   expect(feedColumnPatch(hidden,restored)).toEqual({ "feedColumns[0][0]":restored[0][0] });
   expect(feedColumnPatch(restored,projectFeedCards([{ ...story, identityBadge:undefined }])))
     .toMatchObject({ "feedColumns[0][0]":{ identityBadge:"" } });
+});
+
+it('binds a verified badge on every native member avatar except the static AI help icon',()=>{
+ const root='apps/miniprogram';
+ let count=0;
+ for(const file of readdirSync(root,{recursive:true,encoding:'utf8'}).filter(name=>name.endsWith('.wxml'))){
+  const body=readFileSync(root+'/'+file,'utf8');
+  for(const [tag] of body.matchAll(/<member-avatar\b[^>]*>/g)){
+   if(tag.includes('supportAiAvailable')&&tag.includes('cisme-ai-avatar-v1.png'))continue;
+   expect(tag,file).toContain('kind="{{');count++;
+  }
+ }
+ expect(count).toBeGreaterThan(25);
 });
