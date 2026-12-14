@@ -4,7 +4,7 @@ import type { AddressPayload } from './deliveryAddress.js';
 /** Owner-approved launch rules, 2026-09-22 task reply. This is not a grant to
  * enable sales or a substitute for verified carrier coverage/return contacts. */
 export const LAUNCH_FULFILLMENT_POLICY_VERSION='cisme-launch-fulfillment-20260922-v1';
-const MERCHANT_RETURN_FULFILLMENT_POLICY_VERSION='cisme-launch-fulfillment-20261211-v2';
+const MERCHANT_RETURN_FULFILLMENT_POLICY_VERSION='cisme-launch-fulfillment-20261214-v3';
 // Shared by the management list, fulfillment queue and actual dispatch check.
 export const shipmentRefundHold=`EXISTS(SELECT 1 FROM commission_refund_intent WHERE order_id=o.id AND state<>'closed') OR
   EXISTS(SELECT 1 FROM commerce_refund_request r LEFT JOIN commission_refund_intent i ON i.request_id=r.id
@@ -20,8 +20,8 @@ export function launchFulfillmentPolicy(address:Pick<AddressPayload,'province'|'
     throw new DomainError('DELIVERY_REGION_UNSUPPORTED','首发仅配送中国大陆快递可达地区，港澳台暂不配送',422);
   return {
     version:merchantPaysNoReasonReturn?MERCHANT_RETURN_FULFILLMENT_POLICY_VERSION:LAUNCH_FULFILLMENT_POLICY_VERSION,region:'CN_MAINLAND_COURIER_REACHABLE',shippingCents:0,
-    dispatchWithinHoursAfterPaid:72,preorder:false,disclosedExceptions:[] as string[],
-    dispatchPromise:'普通现货支付成功后72小时内发货；本订单未另行约定预售或延迟发货。',
+    dispatchWithinHoursAfterPaid:merchantPaysNoReasonReturn?720:72,preorder:false,disclosedExceptions:[] as string[],
+    dispatchPromise:merchantPaysNoReasonReturn?'支付成功后30天内发货。':'普通现货支付成功后72小时内发货；本订单未另行约定预售或延迟发货。',
     shippingPromise:'中国大陆快递可达地区全场包邮，港澳台暂不配送。',
     returnsPromise:'依法支持七日无理由退货；化妆品按必要的一次性密封是否完整及商品是否完好判断，不按拆封一律拒退。',
     returnFreight:{noReason:merchantPaysNoReasonReturn?'merchant_reasonable_cost':'consumer',qualityWrongMissingTransport:'merchant_reasonable_cost'},

@@ -1,3 +1,4 @@
+import {reconcileRefundedCustomer} from './sharingOfficerV2.js';
 import { createHash } from "node:crypto";
 import {restoreRefundedCoupon} from './rewardLedger.js';
 import type pg from "pg";
@@ -373,6 +374,7 @@ export class VerifiedRefundInbox{
       await client.query(`UPDATE commission_refund_intent SET state='succeeded',finalized_at=$2,
         reconcile_lease_until=NULL WHERE id=$1`,
         [intent.id,fact.succeeded_at]);
+      if(snapshot?.program==='sharing_officer')await reconcileRefundedCustomer(client,order.member_id,snapshot.referrer_member_id);
       await restoreRefundedCoupon(client,order.id,new Date(fact.succeeded_at));
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,
         after_state,trace_id) VALUES('worker:refund-inbox','commerce.refund_applied','commerce_order',

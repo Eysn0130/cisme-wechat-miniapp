@@ -41,6 +41,7 @@
         </view>
         <text class="product-name">{{item.name}}</text>
         <text class="product-subline">{{item.subtitle}}</text>
+        <text wx:if="{{item.purchaseEnabled}}" class="product-subline">付款后30天内发货</text>
         <text wx:if="{{item.materials.value}}" class="product-value">{{item.materials.value}}</text>
       </view>
       <view wx:if="{{error}}" class="product-sync" aria-live="polite"><text>{{error}}</text><button class="text-button" bindtap="load">重试</button></view>

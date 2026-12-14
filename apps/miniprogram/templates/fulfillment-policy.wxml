@@ -2,13 +2,13 @@
   <view class="fulfillment-policy">
     <view wx:if="{{!detailsOnly}}" class="fulfillment-policy__head">
       <strong>配送与售后</strong>
-      <button wx:if="{{(policy.version==='cisme-launch-fulfillment-20260922-v1'||policy.version==='cisme-launch-fulfillment-20261211-v2')}}" class="text-button" bindtap="toggleFulfillment" aria-expanded="{{open}}" aria-label="{{open?'收起配送与售后详情':'查看配送与售后详情'}}">{{open?'收起':'详情'}}</button>
+      <button wx:if="{{(policy.dispatchWithinHoursAfterPaid===720||policy.dispatchWithinHoursAfterPaid===72)}}" class="text-button" bindtap="toggleFulfillment" aria-expanded="{{open}}" aria-label="{{open?'收起配送与售后详情':'查看配送与售后详情'}}">{{open?'收起':'详情'}}</button>
     </view>
-    <block wx:if="{{!detailsOnly && (policy.version==='cisme-launch-fulfillment-20260922-v1'||policy.version==='cisme-launch-fulfillment-20261211-v2')}}">
-      <text class="fulfillment-policy__summary">大陆包邮 · 72小时内发货</text>
+    <block wx:if="{{!detailsOnly && (policy.dispatchWithinHoursAfterPaid===720||policy.dispatchWithinHoursAfterPaid===72)}}">
+      <text class="fulfillment-policy__summary">大陆包邮 · {{policy.dispatchWithinHoursAfterPaid===720?'30天':'72小时'}}内发货</text>
       <text class="fulfillment-policy__summary">7天无理由，退货条件见详情</text>
     </block>
-    <view wx:if="{{open||(policy.version!=='cisme-launch-fulfillment-20260922-v1'&&policy.version!=='cisme-launch-fulfillment-20261211-v2')}}" class="fulfillment-policy__details">
+    <view wx:if="{{open||(policy.dispatchWithinHoursAfterPaid!==720&&policy.dispatchWithinHoursAfterPaid!==72)}}" class="fulfillment-policy__details">
       <text>{{policy.shippingPromise}}</text>
       <text>{{policy.dispatchPromise}}</text>
       <text>{{policy.returnsPromise}}</text>

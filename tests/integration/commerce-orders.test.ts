@@ -97,6 +97,7 @@ describe("R4-B isolated pending-payment order flow", () => {
       expect(rejected.statusCode).toBe(422);expect(rejected.json().code).toBe("COMMERCE_TENDER_UNSUPPORTED");
     }
     expect(first.json()).toMatchObject({ currency: "CNY", quantity: 2, unitPriceCents: 12345, subtotalCents: 24690, memberDiscountCents: 0, shippingCents: 0, totalCents: 24690, paymentAvailable: false });
+    expect(first.json().fulfillmentPolicy).toMatchObject({dispatchWithinHoursAfterPaid:720,dispatchPromise:'支付成功后30天内发货。'});
     const replay = await quote(buyerA, target, "quote-idem-buyer-a-01", 2);
     expect(replay.json()).toMatchObject({ id: first.json().id, totalCents: 24690 });
     const conflict = await quote(buyerA, target, "quote-idem-buyer-a-01", 1);
@@ -155,6 +156,7 @@ describe("R4-B isolated pending-payment order flow", () => {
       .toEqual([{points_share_referrer:buyerB.memberId}]);
     expect((await createOrder(buyerA,quoted.id,"order-create-buyer-a-01")).json().id).toBe(created.json().id);
     expect(created.statusCode).toBe(200);
+    expect(created.json().fulfillmentPolicy).toEqual(quoted.fulfillmentPolicy);
     expect(created.json()).toMatchObject({ status: "pending_payment", currency: "CNY", totalCents: 12345, paymentAvailable: false, address: { recipientName: "合成收货人1001", phone: "13800001001" } });
     expect((await pool.query("SELECT principal_id FROM audit_log WHERE action='commerce.order.create' AND object_id=$1",
       [created.json().id])).rows[0].principal_id).toBe(buyerA.principalId);

@@ -11,7 +11,7 @@ export interface CheckoutAddress {
   label: "home" | "company" | "other"; isDefault: boolean; version: number; updatedAt: string;
 }
 export interface FulfillmentPolicy {
-  version:string; shippingPromise:string; dispatchPromise:string; returnsPromise:string;
+  version:string; dispatchWithinHoursAfterPaid?:number; shippingPromise:string; dispatchPromise:string; returnsPromise:string;
   returnFreight:{noReason:string;qualityWrongMissingTransport:string};
 }
 export type NoCourierDelivery = "local_delivery" | "pickup";

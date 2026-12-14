@@ -1,6 +1,6 @@
 import {hasSharingOrderAttributionGap} from "../../api/src/sharingOfficerOrderAttribution.js";
 import {releaseSharingCommissions} from "../../api/src/sharingOfficer.js";
-import {assessSharingV2Performance} from "../../api/src/sharingOfficerV2.js";
+import {assessSharingV2Performance,reconcilePaidCustomers} from "../../api/src/sharingOfficerV2.js";
 import { loadConfig } from "@cisme/config";
 import { createPool } from "../../api/src/db.js";
 import { createObjectStorage } from "../../api/src/storage.js";
@@ -60,6 +60,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       if(gap&&!sharingGapReported)console.error('CISME_SHARING_ORDER_ATTRIBUTION_GAP');
       sharingGapReported=gap;
     }catch(error){console.error('CISME_SHARING_ATTRIBUTION_AUDIT_FAILED',safeFailureFields(error));}
+    await reconcilePaidCustomers(pool);
     await releaseSharingCommissions(pool);
     await assessSharingV2Performance(pool);
     return false;
