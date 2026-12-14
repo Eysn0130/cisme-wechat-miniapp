@@ -8,7 +8,7 @@ import {sharingMemberCards,sharingReviewDetail,sharingReviewQueue} from './shari
 import {sharingAdminCustomers} from './sharingOfficerCustomerAdmin.js';
 import {sharingFail as fail,sharingId as id,sharingInt as int,sharingText as text,sharingMonth,sharingTax,csvCell} from './sharingOfficerPolicy.js';
 import {pageLimit,pageScope,readPageCursor,finishPage} from './keysetPage.js';
-import {sharingV2Cutoff,sharingV2PaymentWindow} from './sharingOfficerV2.js';
+import {sharingRefundCashSql,sharingV2Cutoff,sharingV2PaymentWindow} from './sharingOfficerV2.js';
 type Row=Record<string,any>;
 const v2AllocationSql=`EXISTS(SELECT 1 FROM sharing_settlement_allocation sa
  JOIN commission_order_snapshot cs ON cs.order_id=sa.order_id WHERE sa.line_id=l.id AND cs.sharing_v2_application_version IS NOT NULL)`;
@@ -125,8 +125,10 @@ export class SharingOfficerFinance {
    const records=(await client.query(`WITH records AS (
     SELECT e.id,e.occurred_at AS at,jsonb_build_object('kind',e.kind,'amountCents',e.amount_cents,'sourceFactId',e.source_fact_id) AS payload
      FROM commission_ledger_entry e WHERE e.order_id=$1
-    UNION ALL SELECT i.id,i.created_at,jsonb_build_object('kind','refund_record','state',i.state,'merchandiseCents',i.eligible_merchandise_refund_cents,'reference',i.out_refund_no)
-     FROM commission_refund_intent i WHERE i.order_id=$1
+    UNION ALL SELECT i.id,i.finalized_at,jsonb_build_object('kind','refund_record','state',i.state,'merchandiseCents',${sharingRefundCashSql},'reference',i.out_refund_no)
+     FROM commission_refund_intent i JOIN commerce_refund_amount a ON a.refund_intent_id=i.id
+     JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=i.payment_inbox_id
+     WHERE i.order_id=$1 AND i.state='succeeded'
     UNION ALL SELECT l.id,l.created_at,jsonb_build_object('kind','payment_record','state',l.state,'period',b.period,'orderGrossCents',a.amount_cents,
      'settlementGrossCents',l.gross_cents,'settlementTaxCents',l.tax_cents,'settlementNetCents',l.net_cents,'paidAt',l.paid_at,'reference',l.payment_reference)
      FROM sharing_settlement_allocation a JOIN sharing_settlement_line l ON l.id=a.line_id JOIN sharing_settlement_batch b ON b.id=l.batch_id WHERE a.order_id=$1

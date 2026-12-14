@@ -439,3 +439,13 @@ it('renders only server-projected buyers including verified operations cases',as
  expect(p.data.items.map((v:any)=>v.buyer.name)).toEqual(['会员资料暂不可用','合成买家','合成买家']);
  m.read.mockRejectedValueOnce({status:503});await p.load();expect(p.data.items).toEqual([]);
 });
+
+it('distinguishes the actual goods refund from the signed commission reversal',async()=>{
+ const {officerHistoryRow,officerOrderStatus}=await import('../../apps/miniprogram/services/sharing-officer');
+ expect(officerHistoryRow({kind:'refund_record',merchandiseCents:10000})).toMatchObject({label:'已退商品款',amount:'100.00'});
+ expect(officerHistoryRow({kind:'refund_reversal',amountCents:-3000})).toMatchObject({label:'佣金冲回',amount:'-30.00'});
+ const paid={cashMerchandiseCents:29800,orderStatus:'paid',refundedMerchandiseCents:10000,availableCents:5940};
+ expect(officerOrderStatus({...paid,disputed:true})).toBe('售后处理中');
+ expect(officerOrderStatus(paid)).toBe('可结算');
+ expect(officerOrderStatus({...paid,refundedMerchandiseCents:29800,availableCents:0})).toBe('已退款');
+});

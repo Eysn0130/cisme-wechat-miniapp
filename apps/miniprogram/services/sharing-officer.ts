@@ -20,7 +20,7 @@ export function officerOrderStatus(r:any,heldForRecovery=0){
 }
 export function officerDate(value:string|null|undefined){if(!value)return'';const d=new Date(value);if(!Number.isFinite(d.getTime()))return'';const n=new Date(d.getTime()+8*3600_000);return n.toISOString().slice(0,16).replace('T',' ');}
 export const officerError=(error:unknown)=>String((error as {title?:string})?.title||'暂未完成，请重试');
-export function officerHistoryRow(r:any){const label:Record<string,string>={accrual:'佣金入账',refund_reversal:'退款冲回',release:'转为可结算',settlement:'财务已结算',refund_record:'商品退款',payment_record:'月结付款记录',recovery_record:'冲回已核对'};
+export function officerHistoryRow(r:any){const label:Record<string,string>={accrual:'佣金入账',refund_reversal:'佣金冲回',release:'转为可结算',settlement:'财务已结算',refund_record:'已退商品款',payment_record:'月结付款记录',recovery_record:'冲回已核对'};
  return {...r,label:label[r.kind]||'佣金记录',date:officerDate(r.at),amount:officerMoney(r.kind==='refund_record'?r.merchandiseCents:r.amountCents),
   gross:officerMoney(r.settlementGrossCents),tax:officerMoney(r.settlementTaxCents),net:officerMoney(r.settlementNetCents),received:officerMoney(r.receivedCents),taxAdjustment:officerMoney(r.taxAdjustmentCents),stateLabel:officerLabels[r.state]||''};}
 export interface OfficerPending{owner:string;origin:string;key:string;management:boolean;action:string}

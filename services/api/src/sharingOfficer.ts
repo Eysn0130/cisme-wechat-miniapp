@@ -8,7 +8,7 @@ import {transaction,type DbClient} from './db.js';
 import {commissionBuckets,roundedCommissionCents} from './commissionPolicy.js';
 import {sharingFail as fail,sharingText as text,sharingId as id,sharingInt as int,sharingPolicyInput} from './sharingOfficerPolicy.js';
 import {pageLimit,pageScope,readPageCursor,finishPage} from './keysetPage.js';
-import {sharingDisputeSql,queuedReferralSql,protectPaidCustomer,restorePerformanceCustomers,bindReleasedSharingCustomer,clearSharingV2Referrals,setSharingV2Intent,sharingV2BasisPoints} from './sharingOfficerV2.js';
+import {retainedCashSql,sharingRefundTotalSql,sharingDisputeSql,queuedReferralSql,protectPaidCustomer,restorePerformanceCustomers,bindReleasedSharingCustomer,clearSharingV2Referrals,setSharingV2Intent,sharingV2BasisPoints} from './sharingOfficerV2.js';
 import {changeSharingCustomer} from './sharingOfficerCustomerAdmin.js';
 import {dashboardCustomerCount,dashboardCustomers,dashboardOrderFilters,dashboardProfiles,dashboardPurchases} from './sharingOfficerDashboard.js';
 
@@ -22,7 +22,7 @@ function commandCapability(action:string):Capability|null{
 }
 export const sharingHash=(input:unknown)=>createHash('sha256').update(JSON.stringify(input)).digest('hex');
 type AgreementAcceptance={version:string;digest:string;effectiveOn:string;acceptedAt:string};
-const approvalRevisionEffectiveOn='2026-12-14';
+const approvalRevisionEffectiveOn='2026-12-15';
 function applicationAgreement(effectiveOn:string|null){
  const document=effectiveOn?{
   ...sharingOfficerAgreement,draftNotice:'',
@@ -103,9 +103,7 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  (SELECT l.sku_label FROM commerce_order_line l WHERE l.order_id=s.order_id ORDER BY l.line_number LIMIT 1) AS sku_label,
  (SELECT l.image_path FROM commerce_order_line l WHERE l.order_id=s.order_id ORDER BY l.line_number LIMIT 1) AS product_image,
  ship.shipped_at,ship.receipt_confirmed_at,
- COALESCE((SELECT sum(CASE WHEN amounts.discount_cents>0 THEN a.payer_refund_cents ELSE i.eligible_merchandise_refund_cents END)
-   FROM commission_refund_intent i JOIN commerce_refund_amount a ON a.refund_intent_id=i.id
-   WHERE i.order_id=s.order_id AND i.state='succeeded'),0)::text AS refunded,
+ ${sharingRefundTotalSql}::text AS refunded,
  COALESCE((SELECT sum(e.amount_cents) FROM commission_ledger_entry e WHERE e.order_id=s.order_id AND e.kind='accrual'),0)::text AS accrued,
  COALESCE((SELECT -sum(e.amount_cents) FROM commission_ledger_entry e WHERE e.order_id=s.order_id AND e.kind='refund_reversal'),0)::text AS reversed,
  COALESCE((SELECT sum(e.amount_cents) FROM commission_ledger_entry e WHERE e.order_id=s.order_id AND e.kind='release'),0)::text AS released,
@@ -592,23 +590,31 @@ export async function snapshotSharingOfficer(client:DbClient,orderId:string,buye
 /** Immutable release based on recorded receipt and the order's locked company policy. */
 export async function releaseSharingCommissions(pool:pg.Pool,limit=50){
  return transaction(pool,async client=>{
-  const candidates=(await client.query(`SELECT s.order_id FROM commission_order_snapshot s
+  const candidates=(await client.query(`SELECT s.order_id,balance.net FROM commission_order_snapshot s
    JOIN sharing_policy p ON p.id=s.sharing_policy_id JOIN commerce_order o ON o.id=s.order_id
    JOIN commerce_shipment ship ON ship.order_id=s.order_id
    JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
    JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
+   CROSS JOIN LATERAL (SELECT COALESCE(sum(e.amount_cents),0) AS net FROM commission_ledger_entry e
+     WHERE e.order_id=s.order_id AND e.kind IN ('accrual','refund_reversal')) balance
+   CROSS JOIN LATERAL (SELECT ${retainedCashSql} AS cents) retained
    WHERE ${verifiedSharingOrderSql} AND amounts.payer_total_cents>o.shipping_cents
+    AND retained.cents>0 AND balance.net=trunc((retained.cents*s.basis_points+5000)/10000)
     AND ship.receipt_confirmed_at<=clock_timestamp()-make_interval(days=>p.release_days)
     AND NOT ${sharingDisputeSql('s')}
     AND NOT EXISTS(SELECT 1 FROM commission_ledger_entry e WHERE e.order_id=s.order_id AND e.kind='release')
-    AND COALESCE((SELECT sum(e.amount_cents) FROM commission_ledger_entry e
-      WHERE e.order_id=s.order_id AND e.kind IN ('accrual','refund_reversal')),0)>0
+    AND (balance.net>0 OR EXISTS(
+      SELECT 1 FROM sharing_customer_relation r JOIN sharing_relation_event e ON e.buyer_id=r.buyer_id AND e.version=r.version
+      WHERE r.buyer_id=s.buyer_member_id AND r.officer_id=s.referrer_member_id AND r.paid_protection AND r.removed_at IS NULL
+       AND (s.sharing_relation_event_id=e.id OR (s.sharing_relation_event_id IS NULL AND o.paid_at>=r.effective_at)))
+     OR EXISTS(SELECT 1 FROM sharing_v2_referral_intent i WHERE i.id=s.sharing_v2_intent_id
+       AND i.state='pending' AND i.source='member_choice'))
    ORDER BY ship.receipt_confirmed_at,s.order_id LIMIT $1 FOR UPDATE OF o SKIP LOCKED`,[limit])).rows;
   let released=0;
   for(const row of candidates){
-   const sums=(await client.query(`SELECT COALESCE(sum(amount_cents) FILTER(WHERE kind IN ('accrual','refund_reversal')),0)::text AS net
-    FROM commission_ledger_entry WHERE order_id=$1`,[row.order_id])).rows[0];
-   const amount=Number(sums.net);if(amount<=0)continue;
+   const amount=Number(row.net);
+   // A retained cent can complete a purchase without creating a money entry.
+   if(amount===0){await bindReleasedSharingCustomer(client,row.order_id);continue;}
    const release=await client.query(`INSERT INTO commission_ledger_entry(order_id,referrer_member_id,event_key,kind,amount_cents,source_fact_id,actor_principal_id)
     SELECT order_id,referrer_member_id,$2,'release',$3,sharing_policy_id,'worker:sharing-release' FROM commission_order_snapshot WHERE order_id=$1
     ON CONFLICT(event_key) DO NOTHING`,[row.order_id,`sharing-release:${row.order_id}`,amount]);
