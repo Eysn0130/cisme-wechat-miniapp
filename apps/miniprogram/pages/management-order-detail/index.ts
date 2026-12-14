@@ -1,7 +1,7 @@
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { authorityProjection, requireCapability } from "../../services/authority";
 import { centsToYuan } from "../../services/commerce";
-import { nativeCatalogImage } from "../../services/catalog";
+import { orderThumbnail } from "../../services/catalog";
 import { shipmentCarriers, matchShipmentCarrier, scanShipmentNumber, type ShipmentCarrier, clientOperationKey, orderLineSummary, orderPaymentReviewLabel, orderSkuLabel, type CommerceOrder, type ManagementOrderAddress, type NoCourierDelivery, type OrderShipment } from "../../services/orders";
 import {managementOrder,managementShipment,dispatchShipment, reconcileShipment, type ShipmentDispatchInput, type ShipmentCorrection} from "./shipment";
 import {beijingDateTimeLabel} from '../../services/business-time';
@@ -98,7 +98,7 @@ Page({
  },
  onUnload(){this.onHide();this.dispatchScan=null;this.pendingDecision=null;this.pendingShippingQuery=null;},
  current(epoch:number,token:string){return this.data.pageAlive&&this.data.epoch===epoch&&token===getApp<IAppOption>().globalData.sessionToken;},
- normalize(order:CommerceOrder<ManagementOrderAddress>){return {...order,statusLabel:order.aftersale?aftersaleLabels[order.aftersale.phase]:order.status==="paid"&&(order.refundedCents??0)>0?(order.refundedCents!>=order.totalCents?"已退款":"部分退款"):(orderPaymentReviewLabel(order)??labels[order.status]??order.status),totalYuan:centsToYuan(order.totalCents),creditYuan:centsToYuan(order.creditTenderCents),cashYuan:centsToYuan(order.cashPayableCents),createdLabel:beijingDateTimeLabel(order.createdAt),lines:order.lines.map(line=>({...line,skuLabel:orderSkuLabel(line),image:nativeCatalogImage(line.image),unitPriceYuan:centsToYuan(line.unitPriceCents),totalYuan:centsToYuan(line.totalCents)})),addressSummary:order.address?`${order.address.province}${order.address.city===order.address.province?'':order.address.city}${order.address.district}`:""};},
+ normalize(order:CommerceOrder<ManagementOrderAddress>){return {...order,statusLabel:order.aftersale?aftersaleLabels[order.aftersale.phase]:order.status==="paid"&&(order.refundedCents??0)>0?(order.refundedCents!>=order.totalCents?"已退款":"部分退款"):(orderPaymentReviewLabel(order)??labels[order.status]??order.status),totalYuan:centsToYuan(order.totalCents),creditYuan:centsToYuan(order.creditTenderCents),cashYuan:centsToYuan(order.cashPayableCents),createdLabel:beijingDateTimeLabel(order.createdAt),lines:order.lines.map(line=>({...line,skuLabel:orderSkuLabel(line),image:orderThumbnail(line.productCode,line.image,'/pages/management-order-detail/assets'),unitPriceYuan:centsToYuan(line.unitPriceCents),totalYuan:centsToYuan(line.totalCents)})),addressSummary:order.address?`${order.address.province}${order.address.city===order.address.province?'':order.address.city}${order.address.district}`:""};},
  async load(){
   if(this.data.dispatchBusy||this.data.decisionBusy)return;
   const epoch=++this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;

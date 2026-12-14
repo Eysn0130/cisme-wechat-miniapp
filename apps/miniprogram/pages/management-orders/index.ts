@@ -4,7 +4,7 @@ import { clearAuthenticationRedirectSuppression, requireMemberAccess, retainMemb
 import { commerceContextRevision } from "../../services/commerce-command-store";
 import { cancelPageReads } from "../../services/page-requests";
 import { centsToYuan } from "../../services/commerce";
-import { nativeCatalogImage } from "../../services/catalog";
+import { orderThumbnail } from "../../services/catalog";
 import { managementOrders, orderPaymentReviewLabel, orderSkuLabel, type CommerceOrderSummary } from "../../services/orders";
 import { currentChromeStyle } from "../../services/layout";
 import { aftersaleLabels } from '../../services/order-aftersale';
@@ -33,7 +33,7 @@ Page({
         :item.status==='paid'?({unshipped:'待发货',shipped:'已发货',delivered:'已签收',completed:'已完成'}[item.fulfillmentState??'unshipped']??'已付款')
         :(orderPaymentReviewLabel(item)??labels[item.status]??"状态待核对");
       return {...item,statusLabel,totalYuan:centsToYuan(item.totalCents),
-        cardTitle:first?.productName??'商品订单',cardImage:nativeCatalogImage(first?.image),cardSpec:spec,
+        cardTitle:first?.productName??'商品订单',cardImage:orderThumbnail(first?.productCode,first?.image,'/pages/management-orders/assets'),cardSpec:spec,
         buyerCode:item.buyerNumber?`No. ${item.buyerNumber.padStart(5,'0')}`:''};
     });
   },

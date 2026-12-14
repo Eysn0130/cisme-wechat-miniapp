@@ -1,3 +1,4 @@
+import {catalogSkuLabel,orderThumbnail} from '../../services/catalog';
 import {localMemberAvatar} from '../../services/member-avatar';
 import type {MemberDisplayIdentity} from '../../services/display-identity';
 import {request} from '../../services/api';
@@ -51,11 +52,11 @@ export function recordView(r:any){let title=r.title,amount='',meta=[r.number,dat
  else if(r.kind==='care'){meta=r.day+' · '+date(r.updatedAt,true);amount=r.rewards?`${Math.max(0,r.rewards.pointsGranted-r.rewards.pointsReversed-r.rewards.debtOffset)} 分`:'';}
  else if(r.kind==='settlement'){amount=r.netCents==null?'':money(r.netCents);details=['税前 '+money(r.grossCents),r.taxCents==null?'扣税待审核':'扣税 '+money(r.taxCents),...(r.paidAt?['付款 '+date(r.paidAt)]:[])];}
  else if(r.kind==='sharing_order'){amount=money(r.cashMerchandiseCents);details=[
-  ...(r.skuLabel?[r.skuLabel+(r.quantity?' · × '+r.quantity:'')]:[]),
-  '待结算 '+money((r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0)),
+  ...(r.attributionReviewPending?['归属待财务审核']:[]),
+  '待结算 '+money((r.attributionReviewCents??0)+(r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0)),
   '可结算 '+money(r.availableCents),'已结算 '+money(r.settledCents)];}
  else if(r.kind==='order'){
-  const paymentKnown=r.paidCents>0||['awaiting_dispatch','shipped','received','refunded'].includes(r.state);
+  const paymentKnown=r.verifiedPayment??(r.paidCents>0);
   amount=money(paymentKnown?r.paidCents:r.amountCents);
   if(r.refundedCents>0)details.push('已退款 '+money(r.refundedCents));
   if(r.couponDiscountCents>0)details.push('优惠券 '+money(r.couponDiscountCents));
@@ -65,9 +66,18 @@ export function recordView(r:any){let title=r.title,amount='',meta=[r.number,dat
  else if(r.kind==='points_gift')amount=number(r.amount)+' 分';
  else if(r.amountCents!=null)amount=money(r.amountCents);
  if(r.expiresAt)details.push('有效至 '+date(r.expiresAt));
- const stateLabel=r.kind==='address'?(r.isDefault?'默认':''):r.kind==='audit'?'':r.kind==='sharing_order'?officerOrderStatus(r):labels[r.state]||r.state||'';
+ const stateLabel=r.kind==='order'&&r.state==='expired'?'已超时':r.kind==='address'?(r.isDefault?'默认':''):r.kind==='audit'?'':r.kind==='sharing_order'?officerOrderStatus(r):labels[r.state]||r.state||'';
  const source=r.promotionSource??r.source;
- return {...r,source,title,meta,amount,details,body:r.note??r.body??'',stateLabel,actor:r.actor??'',navigable:Boolean(source)};
+ const commerce=['order','sharing_order','aftersale'].includes(r.kind);
+ const snapshots=r.lines?.length?r.lines:commerce?[{productName:r.title,skuLabel:r.skuLabel,quantity:r.quantity,image:r.productImage}]:[];
+ const products=snapshots.map((line:any,index:number)=>({
+  key:line.lineNumber??index,name:line.productName,photo:orderThumbnail(line.productCode,line.image,'/pages/management-members/assets'),
+  spec:[catalogSkuLabel(line.productName,line.skuLabel),line.quantity?'× '+line.quantity:''].filter(Boolean).join(' · ')
+ }));
+ const amountLabel=r.kind==='aftersale'?'售后金额':r.kind==='sharing_order'?'商品实付':
+   r.kind==='order'?(r.verifiedPayment??(r.paidCents>0))?'实付':r.state==='pending_payment'?'待付':'订单金额':'';
+ const linkLabel=r.kind==='address'?'复制':r.kind==='sharing_order'?'推广详情':commerce?'订单详情':'查看来源';
+ return {...r,source,title,meta,amount,details,products,commerce,amountLabel,linkLabel,when:date(r.occurredAt),body:r.note??r.body??'',stateLabel,actor:r.actor??'',navigable:Boolean(source)};
 }
 
 // Exact phone search is a read-only POST so phone values never enter URL/access logs.

@@ -27,3 +27,11 @@ describe.each(["orders","management-orders"])("owned list reads: %s",name=>{
   it("keeps the explicit paid display instead of an internal state label",async()=>{await load();read.resolve({items:[item],nextCursor:null});await flush();expect(page.data.items[0].statusLabel).toBe(name==="management-orders"?"待发货":"已付款");});
 });
 it("hidden management authority denial cannot navigate the newly visible page",async()=>{await import("../../apps/miniprogram/pages/management-orders/index");void page.onShow();page.onHide();authority.reject({status:403});await flush();expect(wx.navigateBack).not.toHaveBeenCalled();expect(m.request.mock.calls.filter(([o])=>o.path.startsWith("/v1/management/"))).toHaveLength(0);});
+
+it('uses the ordered product for the thumbnail and separates payer amounts from order totals',async()=>{
+ await import('../../apps/miniprogram/pages/orders/index');
+ const lines=[{productName:'洗发露',productCode:'aigerong-moisture-shampoo-280',image:'/assets/commerce/product2-glass-v4b.jpg',quantity:1}];
+ const [paid,due]=page.normalize([{...item,lines,actualPaidCents:900,payerRefundCents:300},{...item,lines,status:'pending_payment',cashPayableCents:1000}]);
+ expect(paid).toMatchObject({amountLabel:'实付',amountYuan:'9.00',refundYuan:'3.00',products:[{image:'/pages/orders/assets/order-product-1.jpg'}]});
+ expect(due).toMatchObject({amountLabel:'待付',amountYuan:'10.00'});
+});

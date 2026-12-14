@@ -313,11 +313,13 @@ it('shows the same verified payment, refund, coupon-free order and paid sharing 
  const admin=new MemberAdministration(pool,config),member=await admin.overview(manager.memberId,other.memberId);
  expect(member.member.commerce).toMatchObject({orderCount:1,paidOrderCount:1,paidCents:9300,refundedCents:8800,netCents:500});
  const orders:any=await admin.section(manager.memberId,other.memberId,'orders');
- expect(orders.items).toHaveLength(1);expect(orders.items[0]).toMatchObject({id:historical.id,paidCents:9300,refundedCents:8800,source:{kind:'order',id:historical.id}});
+ expect(orders.items).toHaveLength(1);
+ expect(orders.items[0]).toMatchObject({verifiedPayment:true,lines:[{productCode:'sharing-test-product',productName:'合成分享商品',skuLabel:'One',quantity:1}]});
+ expect(orders.items[0]).toMatchObject({id:historical.id,paidCents:9300,refundedCents:8800,source:{kind:'order',id:historical.id}});
  const sharing:any=await admin.section(manager.memberId,b.memberId,'sharing');
  expect(sharing.data.commission).toMatchObject({settledCents:1584,taxCents:84,netCents:1500,outstandingRecoveryCents:0});
  const promoted:any=await admin.section(manager.memberId,b.memberId,'sharing-orders');
- expect(promoted.items.find((r:any)=>r.id===historical.id)).toMatchObject({settledCents:1584,outstandingRecoveryCents:0,
+ expect(promoted.items.find((r:any)=>r.id===historical.id)).toMatchObject({lines:orders.items[0].lines,settledCents:1584,outstandingRecoveryCents:0,
   source:{kind:'order',id:historical.id},promotionSource:{kind:'sharing_order',id:historical.id}});
  const commissionReader=await expectOk(app.inject({method:'POST',url:'/v1/identity/dev',payload:{
   externalUserId:'sharing-commission-only-source',displayName:'合成推广查阅人',consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
@@ -736,6 +738,8 @@ it('locks a sourced checkout without the visit request or background bind, prese
   await pool.query('UPDATE catalog_product SET image_path=NULL WHERE id=$1',[qualProduct]);
   await pay({id:first.id,number:first.orderNumber,owner:shopper,at:new Date(first.createdAt),total:first.totalCents,
    transactionId:'TX'+randomBytes(12).toString('hex')});
+  const buyerList=await expectOk(checkoutApp.inject({url:'/v1/me/orders?limit=20',headers:auth(shopper)}));
+  expect(buyerList.items[0]).toMatchObject({id:first.id,actualPaidCents:29800,payerRefundCents:0,address:null,lines:[{image:orderedImage}]});
   expect((await service.orders(officer.memberId)).items[0]).toMatchObject({id:first.id,productImage:orderedImage,fulfillmentState:'unshipped',pendingCents:2980,availableCents:0});
   expect(await hasSharingOrderAttributionGap(pool)).toBe(false);
   // A first login brought the receipt, but onboarding rebuilt the product page without its query.

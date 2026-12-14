@@ -39,14 +39,21 @@ export async function memberAdministrationSection(service:MemberAdministration,c
    commission:wallet?{...wallet.breakdown,...wallet.metrics,taxCents:wallet.metrics.settledTaxCents,netCents:wallet.metrics.settledNetCents}:null,
    canManage:scope.manage,canFinance:scope.finance}};
  }
- const limit=pageLimit(input.limit),key=pageScope(['member-admin-section',actor,target,section,scope,input.day??null]),cursor=readPageCursor(input.cursor,key);
+ const limit=pageLimit(input.limit),key=pageScope(['member-admin-section',actor,target,section,section==='sharing-orders'?'ordered':'created',scope,input.day??null]),cursor=readPageCursor(input.cursor,key);
  const args:unknown[]=[target,cursor?.at??null,cursor?.id??null,limit+1];let sql='',map:(r:Row)=>Row=(r)=>r;
  const bound="($2::timestamptz IS NULL OR (x.at,x.id)<($2,$3::uuid))";
+ // Project merchandise only for orders already scoped by this section.
+ const products=(order:string,claim=false)=>`(SELECT json_agg(json_build_object(
+   'lineNumber',l.line_number,'productCode',l.product_code,'productName',l.product_name,
+   'skuLabel',l.sku_label,'image',l.image_path,'quantity',${claim?"(claim.value->>'quantity')::int":"l.quantity"}) ORDER BY l.line_number)
+   FROM commerce_order_line l
+   ${claim?"JOIN LATERAL jsonb_array_elements(a.lines) AS claim(value) ON claim.value->>'lineId'=l.id::text":""}
+   WHERE l.order_id=${order}) AS lines`;
  if(section==='sharing-orders'){
-  sql=`SELECT x.*,x.created_at::text AS cursor_at FROM(${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1)x WHERE ($2::timestamptz IS NULL OR (x.created_at,x.order_id)<($2,$3::uuid)) ORDER BY x.created_at DESC,x.order_id DESC LIMIT $4`;
+  sql=`SELECT x.*,${products('x.order_id')},x.ordered_cursor_at AS cursor_at FROM(${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1)x WHERE ($2::timestamptz IS NULL OR (x.ordered_at,x.order_id)<($2,$3::uuid)) ORDER BY x.ordered_at DESC,x.order_id DESC LIMIT $4`;
   const rows=(await c.query(sql,args)).rows.map(r=>({...r,id:r.order_id,cursorAt:r.cursor_at}));const page=finishPage(rows,limit,key);
   return {section,items:page.items.map(r=>({
-   kind:'sharing_order',...sharingOrderView(r),title:r.product_name,number:r.order_number,occurredAt:r.paid_at,
+   kind:'sharing_order',...sharingOrderView(r),lines:r.lines??[],title:r.product_name,number:r.order_number,occurredAt:r.ordered_at,
    source:scope.orders?{kind:'order',id:r.order_id}:null,promotionSource:{kind:'sharing_order',id:r.order_id}
   })),nextCursor:page.nextCursor,hasMore:page.hasMore};
  }
@@ -77,16 +84,23 @@ export async function memberAdministrationSection(service:MemberAdministration,c
    source:r.kind==='purchase_coupon'&&r.linked_id&&scope.orders?{kind:'order',id:r.linked_id}:r.kind==='travel_claim'&&caps.includes('commerce.fulfillment.manage')?{kind:'reward_claim',id:r.id}:r.kind==='travel_voucher'&&scope.manage&&caps.includes('commerce.product.manage')?{kind:'reward_voucher',id:r.id}:r.kind==='points_gift'&&caps.includes('commerce.fulfillment.manage')?{kind:'points_gift',id:r.id}:null});
  }else if(section==='orders'){
   sql=`SELECT x.* FROM(SELECT o.id,o.created_at AS at,o.created_at::text AS cursor_at,o.order_number,o.status,o.total_cents,o.points_spent,CASE WHEN o.points_spent>0 THEN GREATEST(0,o.member_discount_cents-o.coupon_discount_cents) ELSE 0 END AS points_discount_cents,o.coupon_discount_cents,
-   (SELECT sum(pay.amount_cents) FROM commission_payment_inbox pay WHERE pay.order_id=o.id AND pay.state='applied') AS paid,
-   (SELECT sum(ri.refund_cents) FROM commission_refund_intent ri WHERE ri.order_id=o.id AND ri.state='succeeded') AS refunded,
+   o.paid_at,${products('o.id')},
+   (SELECT sum(COALESCE(v.payer_total_cents,pay.amount_cents)) FROM commission_payment_inbox pay
+    LEFT JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=pay.id WHERE pay.order_id=o.id AND pay.state='applied' AND o.status='paid') AS paid,
+   (SELECT sum(ri.refund_cents) FROM commission_refund_intent ri WHERE ri.order_id=o.id AND ri.state='succeeded') AS gross_refund,
+   (SELECT sum(COALESCE(a.payer_refund_cents,ri.payer_refund_cents)) FROM commission_refund_intent ri
+    LEFT JOIN commerce_refund_amount a ON a.refund_intent_id=ri.id WHERE ri.order_id=o.id AND ri.state='succeeded') AS refunded,
    (SELECT string_agg(l.product_name,' · ' ORDER BY l.line_number) FROM commerce_order_line l WHERE l.order_id=o.id) AS title,
    ship.shipped_at,ship.receipt_confirmed_at FROM commerce_order o LEFT JOIN commerce_shipment ship ON ship.order_id=o.id
    WHERE o.member_id=$1 AND o.transaction_source_kind='verified_commerce')x WHERE ${bound} ORDER BY x.at DESC,x.id DESC LIMIT $4`;
-  map=r=>({id:r.id,kind:'order',title:r.title||'商品订单',number:r.order_number,occurredAt:r.at,state:r.refunded&&userNumber(r.refunded)>=userNumber(r.total_cents)?'refunded':r.status==='paid'?r.receipt_confirmed_at?'received':r.shipped_at?'shipped':'awaiting_dispatch':r.status,
+  map=r=>({id:r.id,kind:'order',title:r.title||'商品订单',lines:r.lines??[],number:r.order_number,occurredAt:r.at,paidAt:r.paid_at,verifiedPayment:r.paid!=null,state:r.gross_refund&&userNumber(r.gross_refund)>=userNumber(r.total_cents)?'refunded':r.status==='paid'?r.receipt_confirmed_at?'received':r.shipped_at?'shipped':'awaiting_dispatch':r.status,
    amountCents:userNumber(r.total_cents),paidCents:userNumber(r.paid),refundedCents:userNumber(r.refunded),pointsSpent:userNumber(r.points_spent),pointsDiscountCents:userNumber(r.points_discount_cents),couponDiscountCents:userNumber(r.coupon_discount_cents),source:{kind:'order',id:r.id}});
  }else if(section==='aftersales'){
-  sql=`SELECT x.* FROM(SELECT a.id,a.created_at AS at,a.created_at::text AS cursor_at,a.order_id,a.kind,a.state,a.amount_cents,a.reason,o.order_number FROM commerce_aftersale_case a JOIN commerce_order o ON o.id=a.order_id WHERE a.member_id=$1)x WHERE ${bound} ORDER BY x.at DESC,x.id DESC LIMIT $4`;
-  map=r=>({id:r.id,kind:'aftersale',title:r.kind==='return_refund'?'退货退款':'退款',number:r.order_number,state:r.state,occurredAt:r.at,amountCents:userNumber(r.amount_cents),body:r.reason,source:{kind:'order',id:r.order_id}});
+  sql=`SELECT x.* FROM(SELECT a.id,a.created_at AS at,a.created_at::text AS cursor_at,a.order_id,a.kind,a.state,a.amount_cents,a.reason,o.order_number,${products('o.id',true)},ri.state AS refund_state
+   FROM commerce_aftersale_case a JOIN commerce_order o ON o.id=a.order_id AND o.member_id=a.member_id
+   LEFT JOIN commission_refund_intent ri ON ri.request_id=a.refund_request_id AND ri.order_id=o.id
+   WHERE a.member_id=$1 AND o.transaction_source_kind='verified_commerce')x WHERE ${bound} ORDER BY x.at DESC,x.id DESC LIMIT $4`;
+  map=r=>({id:r.id,kind:'aftersale',lines:r.lines??[],title:r.kind==='return_refund'?'退货退款':'退款',number:r.order_number,state:r.refund_state==='succeeded'?'refunded':r.state,occurredAt:r.at,amountCents:userNumber(r.amount_cents),body:r.reason,source:{kind:'order',id:r.order_id}});
  }else if(section==='settlements'){
   sql=`SELECT x.* FROM(SELECT l.id,l.created_at AS at,l.created_at::text AS cursor_at,l.batch_id,b.period,l.state,l.gross_cents,l.tax_cents,l.net_cents,l.paid_at,l.payment_reference FROM sharing_settlement_line l JOIN sharing_settlement_batch b ON b.id=l.batch_id WHERE l.member_id=$1)x WHERE ${bound} ORDER BY x.at DESC,x.id DESC LIMIT $4`;
   map=r=>({id:r.id,kind:'settlement',title:r.period+' 月结',state:r.state,occurredAt:r.at,grossCents:userNumber(r.gross_cents),taxCents:r.tax_cents===null?null:userNumber(r.tax_cents),netCents:r.net_cents===null?null:userNumber(r.net_cents),paidAt:r.paid_at,paymentReference:scope.finance?r.payment_reference:undefined,source:scope.finance?{kind:'sharing_settlement',id:r.id,batchId:r.batch_id}:null});

@@ -13,3 +13,5 @@
 .foot { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8rpx 14rpx; padding-top:14rpx; border-top:1rpx solid var(--cisme-line); color:var(--cisme-muted); font-size:11px; line-height:1.6; font-variant-numeric:tabular-nums; }
 .amount { color:var(--cisme-ink); font-size:15px; font-weight:600; }
 .late { color:var(--cisme-danger); font-size:13px; line-height:1.6; }
+
+.photo--product { width:72px;height:58px;border-radius:9px;background:#f6f1f8; }

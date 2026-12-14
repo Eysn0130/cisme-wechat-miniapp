@@ -178,6 +178,7 @@ paths:
     get:
       tags: [Authority]
       operationId: getManagedUserSection
+      description: Order, aftersale and attributed promotion entries include order line product code, snapshot image, name, SKU label and quantity. Buyer and promotion scopes stay independent.
       summary: Paged source owned details with separate contact care finance and service scopes
       security: [{session: []}]
       x-release-stage: V2.1-R4-UM
@@ -2360,7 +2361,7 @@ paths:
       operationId: myCommerceOrders
       security: [{session: []}]
       parameters: [{$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/PageLimit'}]
-      responses: {'200': {description: Owner-only pending-payment, cancelled and expired order summary page; address is always null and no delivery snapshot is read}}
+      responses: {'200': {description: Owner-only summaries include ordered lines and status. Paid orders with verified payer composition include actualPaidCents and payerRefundCents. Address is always null and no delivery snapshot is read}}
     post:
       tags: [Commerce]
       operationId: createPendingCommerceOrder
