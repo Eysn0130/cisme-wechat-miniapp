@@ -66,7 +66,7 @@ export function recordView(r:any){let title=r.title,amount='',meta=[r.number,dat
  else if(r.kind==='points_gift')amount=number(r.amount)+' 分';
  else if(r.amountCents!=null)amount=money(r.amountCents);
  if(r.expiresAt)details.push('有效至 '+date(r.expiresAt));
- const stateLabel=r.kind==='order'&&r.state==='expired'?'已超时':r.kind==='address'?(r.isDefault?'默认':''):r.kind==='audit'?'':r.kind==='sharing_order'?officerOrderStatus(r):labels[r.state]||r.state||'';
+ const stateLabel=r.kind==='order'&&r.state==='expired'?'已超时':r.kind==='address'?(r.isDefault?'默认':''):r.kind==='audit'||r.kind==='points'?'':r.kind==='sharing_order'?officerOrderStatus(r):labels[r.state]||r.state||'';
  const source=r.promotionSource??r.source;
  const commerce=['order','sharing_order','aftersale'].includes(r.kind);
  const snapshots=r.lines?.length?r.lines:commerce?[{productName:r.title,skuLabel:r.skuLabel,quantity:r.quantity,image:r.productImage}]:[];

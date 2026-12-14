@@ -175,3 +175,9 @@ it('separates available coupons and claims and scopes product cards to their sou
  expect(order).toMatchObject({amountLabel:'待付',products:[{photo:'/pages/management-members/assets/order-product-2.jpg',spec:'100mL · × 2'}]});
  expect(recordView({kind:'sharing_order',attributionReviewPending:true,attributionReviewCents:8940,pendingCents:0}).details).toContain('待结算 ¥89.40');
 });
+
+it('shows point reasons and balance deltas without repeating storage event names',async()=>{
+ const {recordView}=await import('../../apps/miniprogram/pages/management-members/service');
+ const entry=recordView({kind:'points',state:'grant_available',title:'care_day',changes:{available:5}});
+ expect(entry).toMatchObject({title:'今日护理',stateLabel:'',amount:'+5',details:['可用 +5']});
+});
