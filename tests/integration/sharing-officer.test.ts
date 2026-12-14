@@ -860,8 +860,12 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  const payment=await pay(original);
  const readOriginal=async()=>(await pool.query('SELECT paid_at,version,source_quote_id FROM commerce_order WHERE id=$1',[original.id])).rows[0];
  const originalFacts=await readOriginal();
+ const reviewCount=async()=> (await expectOk(app.inject({headers:auth(manager),
+  url:`/v1/management/sharing-officer?section=officer-detail&memberId=${officer.memberId}&version=1`}))).detail.member.referrals.verifiedPaidOrders;
+ expect(await reviewCount()).toBe(0);
  expect((await stage(original.id)).rows[0].created).toBe(true);
  expect((await stage(original.id)).rows[0].created).toBe(false);
+ expect(await reviewCount()).toBe(1);
  expect((await service.mine(shopper.memberId)).relation).toMatchObject({source:'operations_confirmed'});
  const clientRead=async(person:any)=>expectOk(app.inject({url:'/v1/me/sharing-officer/orders',headers:auth(person)}));
  expect((await clientRead(officer)).items).toMatchObject([{id:original.id,attributionReviewPending:true,fulfillmentState:'unshipped',
@@ -889,6 +893,7 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  expect(stagedCustomer).toMatchObject({quantity:1,paidCents:29800,profile:{nickname:'confirmed-buyer'}});
  expect((await service.customerPurchases(officer.memberId,stagedCustomer.id)).items).toMatchObject([{id:original.id,paidCents:29800}]);
  const next=await seedOrder(shopper,false,true);
+ expect(await reviewCount()).toBe(1);
  expect(await walletMetrics(officer)).toMatchObject({orderCount:1,pendingCents:0,attributionReviewCents:8940});
  expect((await service.customers(officer.memberId)).items[0]).toMatchObject({quantity:1,paidCents:29800});
  expect((await pool.query('SELECT referrer_member_id FROM commission_order_snapshot WHERE order_id=$1',[next.id])).rows[0].referrer_member_id).toBe(officer.memberId);
@@ -900,6 +905,7 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  expect(await expectOk(command(reviewer,'approve_order_attribution',input,true,'confirmed-sharing-approval'))).toEqual(approved);
  expect((await command(reviewer,'approve_order_attribution',input,true)).statusCode).toBe(409);
  expect(await readOriginal()).toEqual(originalFacts);
+ expect(await reviewCount()).toBe(1);
  expect((await pool.query('SELECT kind,amount_cents,source_fact_id FROM commission_ledger_entry WHERE order_id=$1',[original.id])).rows)
    .toEqual([{kind:'accrual',amount_cents:'8940',source_fact_id:payment}]);
  expect((await clientRead(officer)).items).toMatchObject([{id:original.id,fulfillmentState:'unshipped',pendingCents:8940,availableCents:0}]);
