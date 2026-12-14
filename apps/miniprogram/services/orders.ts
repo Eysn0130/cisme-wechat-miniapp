@@ -126,7 +126,7 @@ export function orderLineSummary(line: {productName:string;skuLabel:string;quant
   const variant=orderSkuLabel(line);
   return [line.productName?.trim(),variant].filter(Boolean).join(" · ")+` × ${line.quantity}`;
 }
-export type CommerceOrderSummary = Omit<CommerceOrder, "address"> & { address: null;fulfillmentState?:string;
+export type CommerceOrderSummary = Omit<CommerceOrder, "address"> & { address: null;fulfillmentState?:string;payerRefundCents?:number;
   buyerName?:string|null;buyerNumber?:string|null;
   shipmentDeliveryMethod?:OrderShipment["deliveryMethod"]|null; wechatReceipt?:WechatReceiptState|null };
 export interface CommerceOrderPage {totalCount?:number|null;

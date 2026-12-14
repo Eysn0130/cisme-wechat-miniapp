@@ -21,3 +21,9 @@ export function catalogSkuLabel(productName: string, skuLabel: string): string {
   const variant=skuLabel?.trim()||"";
   return product&&variant.startsWith(product)?variant.slice(product.length).replace(/^[\s·｜|:：-]+/u,""):variant;
 }
+
+// Resolve by the ordered product, even for historical snapshots with a stale cover.
+export function orderThumbnail(code:string|null|undefined,image:string|null|undefined,dir:string){
+ const n=code==='aigerong-moisture-shampoo-280'?1:code==='aigerong-scalp-repair-essence-100'?2:0;
+ return n?dir+'/order-product-'+n+'.jpg':nativeCatalogImage(image);
+}

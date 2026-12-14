@@ -213,3 +213,5 @@
 }
 .order-aftersale__thumbnail image { width: 100%; height: 100%; }
 .order-aftersale__thumbnail .order-aftersale__placeholder { width: 42rpx; height: 42rpx; }
+
+.order-product .order-product__image {width:75px;height:60px;}

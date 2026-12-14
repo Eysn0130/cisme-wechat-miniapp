@@ -1,7 +1,7 @@
-<button class="fulfillment-card {{disabled ? 'control--disabled' : ''}}" disabled="{{disabled}}" bindtap="choose">
+<button class="fulfillment-card {{amount?'fulfillment-card--product':''}} {{disabled ? 'control--disabled' : ''}}" disabled="{{disabled}}" bindtap="choose">
   <view class="head"><text class="item-title">{{title}}</text><text class="order-state">{{state}}</text></view>
   <view class="body">
-    <image class="photo" src="{{photo}}" mode="{{cropPhoto ? 'aspectFill' : 'aspectFit'}}" aria-hidden="true"/>
+    <image class="photo {{amount?'photo--product':''}}" src="{{photo}}" mode="{{cropPhoto ? 'aspectFill' : 'aspectFit'}}" aria-hidden="true"/>
     <view class="copy">
       <text class="buyer">{{buyer}}<text wx:if="{{buyerCode}}"> · {{buyerCode}}</text></text>
       <text class="spec">{{spec}}</text>

@@ -69,6 +69,7 @@ type CatalogCheckoutRow = {
   stock_on_hand: number; reserved_quantity: number; inventory_version: number;
 };
 type OrderRow = {
+  actual_paid?:string|null; actual_refund?:string|null;
   buyer_name?: string | null; buyer_number?: string | null;
   cursor_at?:string;coupon_id:string|null;coupon_discount_cents:number;
   shopping_points_multiplier:number;points_spent:number;points_policy_version:string|null;
@@ -362,7 +363,15 @@ export class CommerceOrderService {
       shipped:`o.status='paid' AND EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id AND s.receipt_confirmed_at IS NULL)`,completed:`EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id AND s.receipt_confirmed_at IS NOT NULL)`,refunded:`${refundSql}>0`,closed:`o.status IN ('cancelled','expired') AND NOT ${receivedPayment}`};
     const predicate=stages[filter?.stage??'all']!+" AND ($4::date IS NULL OR o.created_at>=($4::date::timestamp AT TIME ZONE 'Asia/Shanghai')) AND ($5::date IS NULL OR o.created_at<(($5::date+1)::timestamp AT TIME ZONE 'Asia/Shanghai'))";
     const page = owner
-      ? await client.query<OrderRow>(`SELECT commerce_order.*,created_at::text AS cursor_at FROM commerce_order WHERE member_id=$1 AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::uuid))
+      ? await client.query<OrderRow>(`SELECT commerce_order.*,created_at::text AS cursor_at,
+          (SELECT a.payer_total_cents FROM commission_payment_inbox f JOIN commerce_verified_payment_amount a ON a.payment_inbox_id=f.id
+           WHERE f.order_id=commerce_order.id AND f.state='applied' AND commerce_order.status='paid'
+            AND commerce_order.paid_at IS NOT NULL AND commerce_order.transaction_source_kind='verified_commerce'
+            AND f.amount_cents=commerce_order.total_cents-commerce_order.credit_tender_cents
+            AND a.payer_total_cents+a.discount_cents=f.amount_cents) AS actual_paid,
+          (SELECT sum(ra.payer_refund_cents) FROM commission_refund_intent i JOIN commerce_refund_amount ra ON ra.refund_intent_id=i.id
+           WHERE i.order_id=commerce_order.id AND i.state='succeeded') AS actual_refund
+          FROM commerce_order WHERE member_id=$1 AND ($2::timestamptz IS NULL OR (created_at,id)<($2::timestamptz,$3::uuid))
           ORDER BY created_at DESC,id DESC LIMIT $4`, [owner,cursor?.at??null,cursor?.id??null,limit+1])
       : await client.query<OrderRow>(`SELECT o.*,o.created_at::text AS cursor_at,m.display_name AS buyer_name,n.number::text AS buyer_number
           FROM commerce_order o LEFT JOIN member m ON m.id=o.member_id AND m.status<>'deleted'
@@ -401,7 +410,7 @@ export class CommerceOrderService {
       return {...this.orderSummaryView(row,byOrder.get(row.id)??[],byReceipt.get(row.id),refunded.get(row.id)??0),
         ...(paymentReview?{paymentReview}:{}),
         ...(shipping.get(row.id)??{fulfillmentState:'unshipped'}),...(aftersale?{aftersale}:{}),
-        ...(owner?{}:{buyerName:row.buyer_name??null,buyerNumber:row.buyer_number??null})};
+        ...(owner?(row.actual_paid==null?{}:{actualPaidCents:money(row.actual_paid),payerRefundCents:money(row.actual_refund??0)}):{buyerName:row.buyer_name??null,buyerNumber:row.buyer_number??null})};
     }), nextCursor: hasMore ? encodeCursor(rows[rows.length - 1]!,filter?.scope) : null };
   }
 

@@ -130,7 +130,9 @@
      </block>
      <block wx:elif="{{tab==='customers'}}">
       <view wx:if="{{items.length}}" class="officer-customer-list" aria-label="当前归属客户">
-       <button wx:for="{{items}}" wx:key="id" class="officer-customer-card {{busy||loading?'control--disabled':''}}" data-id="{{item.id}}" bindtap="openCustomer" disabled="{{busy||loading}}" hover-class="customer-pressed">
+       <block wx:for="{{items}}" wx:key="id">
+       <view wx:if="{{item.group}}" class="officer-order-day" aria-role="heading">{{item.group}}</view>
+       <button class="officer-customer-card {{busy||loading?'control--disabled':''}}" data-id="{{item.id}}" bindtap="openCustomer" disabled="{{busy||loading}}" hover-class="customer-pressed">
         <view class="customer-main">
          <member-avatar src="{{item.profile.avatar}}" kind="{{item.profile.badge}}" size="{{42}}" badge-size="{{30}}" label="{{item.profile.badgeLabel}}" decorative="{{!item.profile.badge}}"/>
          <view class="officer-buyer-meta"><text class="officer-customer-name">{{item.profile.name}}</text><text class="customer-sub">{{item.profile.card}}</text></view>
@@ -138,8 +140,9 @@
          <text wx:else class="customer-sub">暂无购买</text>
          <image class="officer-entry-caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
         </view>
-        <view class="customer-dates"><view><text class="customer-sub">最近登录</text><text>{{item.login}}</text></view><view><text class="customer-sub">{{item.quantity?'最近购买':'归属生效'}}</text><text>{{item.quantity?item.recent:item.effectiveDate}}</text></view></view>
+        <view class="customer-dates"><view><text class="customer-sub">最近登录</text><text>{{item.login}}</text></view><view><text class="customer-sub">{{item.ordered?'最近下单':item.quantity?'最近购买':'归属生效'}}</text><text>{{item.ordered||(item.quantity?item.recent:item.effectiveDate)}}</text></view></view>
        </button>
+       </block>
       </view>
       <view wx:elif="{{!loading&&!error}}" class="officer-empty">暂无当前归属客户</view>
       <button wx:if="{{hasMore}}" class="action-text officer-more {{loading||busy ? 'control--disabled' : ''}}" bindtap="more" disabled="{{loading||busy}}">加载更多</button>
@@ -266,20 +269,24 @@
      <view class="officer-buyer-meta"><text class="officer-customer-name">{{selected.profile.name}}</text><text class="customer-sub">{{selected.profile.card}}</text></view>
      <view class="customer-amount"><text>¥{{selected.paid}}</text><text class="customer-sub">已购 {{selected.quantity}} 件</text></view>
     </view>
-    <view wx:for="{{history}}" wx:key="id" class="customer-order">
-     <view class="purchase-time"><text>下单时间</text><text>{{item.ordered}}</text></view>
-     <view wx:for="{{item.lines}}" wx:for-item="line" wx:key="key" class="order-product">
+    <block wx:for="{{history}}" wx:key="id">
+     <view wx:if="{{item.dateHeading}}" class="purchase-date">{{item.dateHeading}}</view>
+     <view class="customer-order {{item.dateHeading?'customer-order--first':''}} {{item.dayEnd?'customer-order--last':''}}">
+     <view wx:for="{{item.lines}}" wx:for-item="line" wx:key="key" class="order-product {{index?'purchase-extra':''}}">
       <image class="order-product__image" src="{{line.image}}" mode="aspectFill" aria-hidden="true"/>
       <view class="order-product__content">
        <text class="order-product__name">{{line.name}}</text>
-       <text wx:if="{{line.variant}}" class="order-product__spec">{{line.variant}}</text>
-       <text class="purchase-unit">¥{{line.unit}} × {{line.quantity}}</text>
+       <text class="order-product__spec">{{line.variant ? line.variant+' · ' : ''}}¥{{line.unit}} × {{line.quantity}}</text>
       </view>
       <button wx:if="{{line.code}}" class="action-text purchase-link" data-code="{{line.code}}" bindtap="purchaseProduct" aria-label="查看{{line.name}}商品页">商品页<image class="officer-entry-caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></button>
      </view>
-     <view class="purchase-total"><text class="customer-sub">{{item.paidAt}} 付款</text><text>实付 ¥{{item.paid}}</text></view>
+     <view class="purchase-total">
+      <view class="purchase-times customer-sub"><text>{{item.orderTime}} 下单</text><text wx:if="{{item.paymentTime}}">{{item.paymentTime}} 付款</text></view>
+      <text>实付 ¥{{item.paid}}</text>
+     </view>
      <text wx:if="{{item.refund}}" class="customer-refund">已退 ¥{{item.refund}}</text>
-    </view>
+     </view>
+    </block>
     <text wx:if="{{error}}" class="officer-error" aria-live="polite">{{error}}</text>
     <view wx:if="{{historyLoading}}" class="officer-empty" aria-live="polite">正在读取商品…</view>
     <button wx:elif="{{historyMore||error}}" class="action-text officer-more" bindtap="purchases">{{error?'重试':'加载更多'}}</button>

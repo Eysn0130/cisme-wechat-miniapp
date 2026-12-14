@@ -34,10 +34,10 @@ export function userProjectionSql(s:Pick<UserScope,'points'|'orders'|'care'|'rew
  sum(CASE WHEN l.expires_at<=$1 THEN l.frozen_amount ELSE 0 END) AS expired_frozen,
  sum(CASE WHEN (l.expires_at IS NULL OR l.expires_at>$1) AND NOT g.blocked_for_use AND g.available_after<=$1 THEN l.frozen_amount ELSE 0 END) AS unlock_frozen
  FROM points_lot l JOIN points_grant g ON g.id=l.grant_id WHERE ${yes(s.points)} AND g.member_id=m.id)due ON true
- LEFT JOIN LATERAL(SELECT count(*) AS order_count,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM commission_payment_inbox pay WHERE pay.order_id=o.id AND pay.state='applied')) AS paid_count,
- COALESCE(sum((SELECT sum(pay.amount_cents) FROM commission_payment_inbox pay WHERE pay.order_id=o.id AND pay.state='applied')),0) AS paid_cents,max(o.created_at) AS last_at
+ LEFT JOIN LATERAL(SELECT count(*) AS order_count,count(*) FILTER(WHERE o.status='paid' AND EXISTS(SELECT 1 FROM commission_payment_inbox pay WHERE pay.order_id=o.id AND pay.state='applied')) AS paid_count,
+ COALESCE(sum((SELECT sum(COALESCE(pa.payer_total_cents,pay.amount_cents)) FROM commission_payment_inbox pay LEFT JOIN commerce_verified_payment_amount pa ON pa.payment_inbox_id=pay.id WHERE pay.order_id=o.id AND pay.state='applied' AND o.status='paid')),0) AS paid_cents,max(o.created_at) AS last_at
  FROM commerce_order o WHERE ${yes(s.orders)} AND o.member_id=m.id AND o.transaction_source_kind='verified_commerce')ord ON true
- LEFT JOIN LATERAL(SELECT sum(i.refund_cents) AS refunded_cents FROM commission_refund_intent i JOIN commerce_order o ON o.id=i.order_id
+ LEFT JOIN LATERAL(SELECT sum(COALESCE(ra.payer_refund_cents,i.payer_refund_cents)) AS refunded_cents FROM commission_refund_intent i LEFT JOIN commerce_refund_amount ra ON ra.refund_intent_id=i.id JOIN commerce_order o ON o.id=i.order_id
  WHERE ${yes(s.orders)} AND o.member_id=m.id AND o.transaction_source_kind='verified_commerce' AND i.state='succeeded')ref ON true
  LEFT JOIN LATERAL(SELECT count(*) AS open_count FROM commerce_aftersale_case ac LEFT JOIN commission_refund_intent ri ON ri.request_id=ac.refund_request_id
  WHERE ${yes(s.orders)} AND ac.member_id=m.id AND ac.state NOT IN ('cancelled','rejected') AND NOT(ac.state='refund_pending' AND COALESCE(ri.state='succeeded',false)))afs ON true

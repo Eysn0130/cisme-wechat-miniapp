@@ -1,9 +1,9 @@
-import { nativeCatalogImage } from "../../services/catalog";
+import { orderThumbnail } from "../../services/catalog";
 import { clearAuthenticationRedirectSuppression, historicalCommerceClosed, historicalCommerceToken, requireHistoricalCommerceAccess, retainMemberSnapshot } from "../../services/api";
 import { commerceContextRevision } from "../../services/commerce-command-store";
 import { cancelPageReads } from "../../services/page-requests";
 import { centsToYuan } from "../../services/commerce";
-import { orderFulfillmentLabel, orderLineSummary, orderPaymentReviewLabel, myOrders, type CommerceOrderSummary } from "../../services/orders";
+import { orderFulfillmentLabel, orderLineSummary, orderSkuLabel, orderPaymentReviewLabel, myOrders, type CommerceOrderSummary } from "../../services/orders";
 import {beijingDateTimeLabel} from '../../services/business-time';
 import { currentChromeStyle } from "../../services/layout";
 import { aftersaleLabels } from '../../services/order-aftersale';
@@ -32,10 +32,13 @@ Page({
   canOpen(){return this.data.coreReady&&this.current(this.data.loadAttempt,this.lastToken)&&!this.data.navigating;},
   normalize(items:CommerceOrderSummary[]){
     return items.map(item=>{
-      const firstLine=item.lines[0];
-      return {...item,statusLabel:orderStatusLabel(item),totalYuan:centsToYuan(item.totalCents),
-        createdLabel:beijingDateTimeLabel(item.createdAt),previewImage:firstLine?nativeCatalogImage(firstLine.image):'',
-        summary:item.lines.map(orderLineSummary).join('；')};
+      const verified=item.status==='paid'&&item.actualPaidCents!=null;
+      const amountLabel=verified?'实付':item.status==='pending_payment'&&!item.paymentReview?'待付':'订单金额';
+      const amount=verified?item.actualPaidCents!:amountLabel==='待付'?item.cashPayableCents??item.totalCents:item.totalCents;
+      return {...item,statusLabel:orderStatusLabel(item),totalYuan:centsToYuan(item.totalCents),amountLabel,amountYuan:centsToYuan(amount),
+        createdLabel:beijingDateTimeLabel(item.createdAt),refundYuan:item.payerRefundCents?centsToYuan(item.payerRefundCents):'',
+        summary:item.lines.map(orderLineSummary).join("；"),products:item.lines.map(line=>({key:line.lineNumber,name:line.productName,spec:orderSkuLabel(line),quantity:line.quantity,
+          image:orderThumbnail(line.productCode,line.image,'/pages/orders/assets')}))};
     });
   },
   async load(event?:WechatMiniprogram.TouchEvent){

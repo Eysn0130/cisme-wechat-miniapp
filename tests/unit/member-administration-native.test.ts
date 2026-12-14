@@ -162,3 +162,22 @@ it('keeps selected duties usable and removes dependent duties when their prerequ
  const {administratorSelection}=await import('../../apps/miniprogram/pages/management-members/service');const groups=[{items:[{capability:'support.read',requires:[]},{capability:'support.reply',requires:['support.read']}]}];
  expect(administratorSelection(groups,['support.reply'])).toEqual(['support.read','support.reply']);expect(administratorSelection(groups,['support.reply'],'support.read')).toEqual([]);
 });
+
+it('separates available coupons and claims and scopes product cards to their source',async()=>{
+ await inspector();
+ expect(component.data.metrics.find((m:any)=>m.section==='vouchers').value).toBe('1');
+ expect(component.data.facts).toContainEqual({label:'待领取奖励',value:'1 份'});
+ expect(component.data.shortcuts.map((s:any)=>s.id)).not.toContain('orders');
+ const {recordView}=await import('../../apps/miniprogram/pages/management-members/service');
+ const order=recordView({kind:'order',state:'pending_payment',amountCents:29800,verifiedPayment:false,lines:[
+  {productCode:'aigerong-scalp-repair-essence-100',image:'/assets/commerce/product1-glass-v4b.jpg',productName:'精华',skuLabel:'精华 100mL',quantity:2}
+ ]});
+ expect(order).toMatchObject({amountLabel:'待付',products:[{photo:'/pages/management-members/assets/order-product-2.jpg',spec:'100mL · × 2'}]});
+ expect(recordView({kind:'sharing_order',attributionReviewPending:true,attributionReviewCents:8940,pendingCents:0}).details).toContain('待结算 ¥89.40');
+});
+
+it('shows point reasons and balance deltas without repeating storage event names',async()=>{
+ const {recordView}=await import('../../apps/miniprogram/pages/management-members/service');
+ const entry=recordView({kind:'points',state:'grant_available',title:'care_day',changes:{available:5}});
+ expect(entry).toMatchObject({title:'今日护理',stateLabel:'',amount:'+5',details:['可用 +5']});
+});

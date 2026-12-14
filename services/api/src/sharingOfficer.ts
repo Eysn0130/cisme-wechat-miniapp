@@ -145,7 +145,7 @@ export const verifiedSharingOrderSql=`s.program='sharing_officer' AND s.source_k
  AND o.member_id=s.buyer_member_id AND payment.id IS NOT NULL AND amounts.payment_inbox_id IS NOT NULL
  AND payment.amount_cents=o.total_cents AND amounts.payer_total_cents+amounts.discount_cents=payment.amount_cents`;
 const customerOrdersSql=`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql}
- AND s.referrer_member_id=$1 AND s.buyer_member_id=ANY($2::uuid[])
+ AND s.referrer_member_id=$1
  AND (NOT s.attribution_review_pending OR s.attribution_review_cash_cents IS NOT NULL)`;
 export async function sharingWalletTotals(client:DbClient,memberId:string){
  const source=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1`,[memberId])).rows;

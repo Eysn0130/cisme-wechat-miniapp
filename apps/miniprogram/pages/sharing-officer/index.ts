@@ -46,9 +46,10 @@ async function profileRow(profile:SharedProfile|null|undefined,placeholder:strin
  const badge=memberIdentityBadge(profile?.displayIdentity);
  return {name,card,badge,badgeLabel:identityLabel(badge),avatar:await localMemberAvatar(profile?.avatar,profile?.avatarRevision)};
 }
-type CustomerRecord={id:string;effectiveAt:string;profile:SharedProfile|null;lastLoginAt:string|null;lastPaidAt:string|null;paidCents:number;quantity:number;refundCents:number};
+type CustomerRecord={id:string;effectiveAt:string;profile:SharedProfile|null;lastLoginAt:string|null;lastPaidAt:string|null;lastOrderedAt:string|null;paidCents:number;quantity:number;refundCents:number};
 async function customerRow(row:CustomerRecord){
- return {id:row.id,effectiveDate:officerDate(row.effectiveAt).slice(0,10),profile:await profileRow(row.profile,'会员资料暂不可用'),
+ const ordered=officerDate(row.lastOrderedAt);
+ return {id:row.id,ordered,day:ordered.slice(0,10),effectiveDate:officerDate(row.effectiveAt).slice(0,10),profile:await profileRow(row.profile,'会员资料暂不可用'),
   login:officerDate(row.lastLoginAt)||'暂无记录',recent:officerDate(row.lastPaidAt)||'暂无购买',
   quantity:row.quantity,paid:officerMoney(row.paidCents),refunded:row.refundCents?officerMoney(row.refundCents):''};
 }
@@ -56,7 +57,8 @@ type PurchasedLine={lineNumber:number;productName:string;productCode:string|null
  skuLabel:string;quantity:number;unitPriceCents:number};
 type PurchasedOrder={id:string;orderedAt:string;paidAt:string;paidCents:number;refundCents:number;lines:PurchasedLine[]};
 function purchaseRow(r:PurchasedOrder){
- return {id:r.id,ordered:officerDate(r.orderedAt),paidAt:officerDate(r.paidAt),
+ const ordered=officerDate(r.orderedAt),paidAt=officerDate(r.paidAt),day=ordered.slice(0,10);
+ return {id:r.id,ordered,paidAt,day,orderTime:ordered.slice(11),paymentTime:paidAt.slice(0,10)===day?paidAt.slice(11):paidAt,
   paid:officerMoney(r.paidCents),refund:r.refundCents?officerMoney(r.refundCents):'',
   lines:r.lines.map(line=>({key:line.lineNumber,name:line.productName,code:line.productCode,
    variant:catalogSkuLabel(line.productName,line.skuLabel),quantity:line.quantity,unit:officerMoney(line.unitPriceCents),
@@ -237,6 +239,8 @@ Page({
     const merged:any[]=append?[...new Map([...this.data.items,...rows].map(row=>[row.id,row])).values()]:rows;
     const items=currentTab==='orders'?merged.map((row,index)=>({...row,
      group:row.day!==merged[index-1]?.day?orderDay(row.day,monthIndex===0||Boolean(this.data.orderLineId)):''
+    })):currentTab==='customers'?merged.map((row,index)=>({...row,
+     group:row.day===merged[index-1]?.day?'':row.day?orderDay(row.day,true):row.quantity?'':'暂无购买'
     })):merged;
     this.setData({items,nextCursor:page.nextCursor,hasMore:page.hasMore});
     if(this.resumePurchases){
@@ -514,7 +518,11 @@ Page({
    const result=await officerRead(this,'/v1/me/sharing-officer/customers/'+encodeURIComponent(selected.id)+'/purchases?limit=20'+(cursor?'&cursor='+encodeURIComponent(cursor):''));
    if(!current())return;
    const rows=result.items.map(purchaseRow);
-   const history=[...new Map([...this.data.history,...rows].map(item=>[item.id,item])).values()];
+   const merged=[...new Map([...this.data.history,...rows].map(item=>[item.id,item])).values()];
+   const history=merged.map((item,index)=>({...item,
+    dateHeading:item.day===merged[index-1]?.day?'':orderDay(item.day,true),
+    dayEnd:item.day!==merged[index+1]?.day
+   }));
    this.setData({history,historyCursor:result.nextCursor,historyMore:result.hasMore});
   }catch(error){
    if(!current())return;
