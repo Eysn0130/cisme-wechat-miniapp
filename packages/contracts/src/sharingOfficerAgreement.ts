@@ -1,7 +1,7 @@
 // V2.0 Word source SHA-256: b8d90cef5dc438121d9285c832c5e131267e6342a646e02a56ed850b0a53a64c
-// V2.0.2 protects paid referrals independently of the monthly settlement calendar.
+// V2.0.3 clarifies partial refunds and the original performance date.
 export const sharingOfficerAgreement = {
-  "version": "V2.0.2",
+  "version": "V2.0.3",
   "title": "产品分享官合作协议",
   "brand": "AIGERONG",
   "subtitle": "小程序线上申请与电子确认版",
@@ -9,7 +9,7 @@ export const sharingOfficerAgreement = {
     "专研40+头皮精准愈养",
     "创造万缕年轻丰盈"
   ],
-  "draftNotice": "协议草案 V2.0.2｜启用后可提交申请",
+  "draftNotice": "协议草案 V2.0.3｜启用后可提交申请",
   "parties": [
     "甲方（品牌方／平台运营方）：熹芃（上海）生物科技有限公司",
     "统一社会信用代码：91310120MAEUC70F74",
@@ -94,7 +94,7 @@ export const sharingOfficerAgreement = {
         },
         {
           "kind": "paragraph",
-          "text": "3. 退款、取消、刷单、虚假交易、本人自购及其他无效订单不计佣金。已暂计或已发放的订单佣金如后续发生退款、欺诈或结算错误，甲方可依据实际情况在后续佣金中冲回或依法追偿，并向乙方提供相应订单依据。"
+          "text": "3. 全额退款、取消、刷单、虚假交易、本人自购及其他无效订单不计佣金。部分退款按剩余商品实付重新计算佣金。已暂计或已发放的订单佣金如后续发生退款、欺诈或结算错误，甲方可依据实际情况在后续佣金中冲回或依法追偿，并向乙方提供相应订单依据。"
         },
         {
           "kind": "paragraph",
@@ -111,7 +111,7 @@ export const sharingOfficerAgreement = {
         },
         {
           "kind": "paragraph",
-          "text": "2. 客户已核验付款但尚待发货、收货或结算确认的推荐订单，核实结果前暂缓取消资格。本人账号消费、退款订单、取消订单及其他无效订单不计入业绩。"
+          "text": "2. 客户已核验付款但尚待发货、收货或结算确认的推荐订单，核实结果前暂缓取消资格。部分退款后仍有商品实付的，履约并达到结算条件后计一次有效推荐，后续部分退款不重算日期。本人消费、商品款全退、取消及其他无效订单不计入业绩。"
         },
         {
           "kind": "paragraph",
@@ -298,7 +298,7 @@ export const sharingOfficerAgreement = {
   ],
   "closing": [
     "甲方：熹芃（上海）生物科技有限公司",
-    "协议版本：V2.0.2",
+    "协议版本：V2.0.3",
     "生效日期：以小程序公布并启用的版本及日期为准"
   ]
 } as const;

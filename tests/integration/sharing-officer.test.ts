@@ -63,16 +63,20 @@ async function seedOrder(owner:any,historical=false,qualified=false,sharingSourc
  }finally{client.release();}
  return {id:orderId,number,owner,at,total,transactionId:'TX'+randomBytes(12).toString('hex')};
 }
-async function pay(order:any,beforePosting?:()=>Promise<void>){
- const fact=signedFact({appid:appId,mchid:merchantId,out_trade_no:order.number,transaction_id:order.transactionId,trade_type:'JSAPI',trade_state:'SUCCESS',success_time:new Date(order.at.getTime()+1000).toISOString(),amount:{total:order.total,payer_total:order.total,currency:'CNY',payer_currency:'CNY'},payer:{openid:'payer-'+order.owner.memberId}},'TRANSACTION.SUCCESS','pay-'+order.id,'transaction');
+async function pay(order:any,beforePosting?:()=>Promise<void>,discount=0){
+ const fact=signedFact({appid:appId,mchid:merchantId,out_trade_no:order.number,transaction_id:order.transactionId,trade_type:'JSAPI',trade_state:'SUCCESS',success_time:new Date(order.at.getTime()+1000).toISOString(),amount:{total:order.total,payer_total:order.total-discount,currency:'CNY',payer_currency:'CNY'},
+  ...(discount?{promotion_detail:[{coupon_id:'synthetic-discount',scope:'GLOBAL',amount:discount}]}:{}),payer:{openid:'payer-'+order.owner.memberId}},'TRANSACTION.SUCCESS','pay-'+order.id,'transaction');
  const received=await payments.receive(fact.rawBody,fact.headers);await beforePosting?.();expect(await payments.processOne(received.inboxId)).toBe('applied');expect(await payments.processOne(received.inboxId)).toBe('applied');return received.inboxId;
 }
-async function refund(order:any,amount:number,paymentId:string){
+async function refund(order:any,amount:number,paymentId:string,options:{paid?:number;returned?:number;beforeApply?:()=>Promise<void>}={}){
  const ref='RF'+randomBytes(12).toString('hex'),lineId=(await pool.query('SELECT id FROM commerce_order_line WHERE order_id=$1',[order.id])).rows[0].id;
  await pool.query(`INSERT INTO commission_refund_intent(order_id,payment_inbox_id,out_refund_no,refund_cents,payer_refund_cents,eligible_merchandise_refund_cents,other_merchandise_refund_cents,shipping_cash_refund_cents,line_allocation,allocation_policy_version,created_by)
   VALUES($1,$2,$3,$4,$4,$4,0,0,$5,'sharing-synthetic-v1','isolated-test')`,[order.id,paymentId,ref,amount,JSON.stringify([{lineId,eligibleCashRefundCents:amount,otherCashRefundCents:0}])]);
- const fact=signedFact({mchid:merchantId,out_trade_no:order.number,transaction_id:order.transactionId,out_refund_no:ref,refund_id:'PR'+randomBytes(10).toString('hex'),refund_status:'SUCCESS',success_time:new Date().toISOString(),amount:{total:9300,refund:amount,payer_total:9300,payer_refund:amount}},'REFUND.SUCCESS','refund-'+ref,'refund');
- const received=await refunds.receive(fact.rawBody,fact.headers);expect(await refunds.processOne(received.inboxId)).toBe('applied');expect((await refunds.receive(fact.rawBody,fact.headers)).inboxId).toBe(received.inboxId);return received;
+ const fact=signedFact({mchid:merchantId,out_trade_no:order.number,transaction_id:order.transactionId,out_refund_no:ref,refund_id:'PR'+randomBytes(10).toString('hex'),refund_status:'SUCCESS',success_time:new Date().toISOString(),amount:{total:order.total,refund:amount,payer_total:options.paid??order.total,payer_refund:options.returned??amount}},'REFUND.SUCCESS','refund-'+ref,'refund');
+ const received=await refunds.receive(fact.rawBody,fact.headers);
+ await options.beforeApply?.();
+ expect(await refunds.processOne(received.inboxId)).toBe('applied');
+ expect(await refunds.processOne(received.inboxId)).toBe('applied');expect((await refunds.receive(fact.rawBody,fact.headers)).inboxId).toBe(received.inboxId);return received;
 }
 async function ship(order:any,sameDay=false,receive=true){
  const sync=(await pool.query(`INSERT INTO commerce_shipping_sync(order_id,created_by_member_id,request_key,request_hmac,encrypted_parcel,key_version,evidence_reference)
@@ -98,7 +102,7 @@ afterAll(async()=>{await app?.close();await pool.end();});
 
 it('requires a paid essence set before applications, isolates review authority and preserves idempotent decisions',async()=>{
  expect((await app.inject({method:'GET',url:'/v1/me/sharing-officer'})).statusCode).toBe(401);
- const status=await service.mine(a.memberId);expect(status).toMatchObject({canApply:false,qualification:{met:false},applicationAgreement:{version:'V2.0.2',effectiveOn:null},policy:{attributionDays:null,priority:'first',selfPurchase:false,basisPoints:1000,releaseDays:7}});policyVersion=status.policy!.version;
+ const status=await service.mine(a.memberId);expect(status).toMatchObject({canApply:false,qualification:{met:false},applicationAgreement:{version:'V2.0.3',effectiveOn:null},policy:{attributionDays:null,priority:'first',selfPurchase:false,basisPoints:1000,releaseDays:7}});policyVersion=status.policy!.version;
  expect((await command(a,'apply',{})).json().code).toBe('SHARING_PURCHASE_REQUIRED');
  for(const member of [a,b])await pay(await seedOrder(member,false,true));
  expect((await service.mine(a.memberId)).canApply).toBe(true);
@@ -393,7 +397,7 @@ it('records simple approval, protects the first paid order, and clears expired V
   consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
  const [officer,next,customer]=await Promise.all(['sharing-v2-officer','sharing-v2-next','sharing-v2-customer'].map(identity));
  for(const applicant of [officer,next])await pay(await seedOrder(applicant,false,true));
- expect((await service.mine(officer.memberId)).applicationAgreement).toMatchObject({version:'V2.0.2',effectiveOn:null});
+ expect((await service.mine(officer.memberId)).applicationAgreement).toMatchObject({version:'V2.0.3',effectiveOn:null});
  expect((await command(officer,'apply',{agreement:{accepted:true}})).json().code).toBe('SHARING_AGREEMENT_NOT_EFFECTIVE');
  config.sharingAgreementV2EffectiveOn='2026-01-01';
  try{
@@ -405,17 +409,17 @@ it('records simple approval, protects the first paid order, and clears expired V
    expect((await command(applicant,'apply',{agreement:{...agreement,digest:'0'.repeat(64)}})).json().code).toBe('SHARING_AGREEMENT_CHANGED');
    const key='sharing-v2-consent-'+applicant.memberId;
    const application=await expectOk(command(applicant,'apply',{agreement},false,key));
-   expect(application).toMatchObject({state:'pending',version:1,agreement:{version:'V2.0.2',effectiveOn:'2026-12-14',digest:document.digest,acceptedAt:expect.any(String)}});
+   expect(application).toMatchObject({state:'pending',version:1,agreement:{version:'V2.0.3',effectiveOn:'2026-12-15',digest:document.digest,acceptedAt:expect.any(String)}});
    expect(await expectOk(command(applicant,'apply',{agreement},false,key))).toEqual(application);
    const queueUrl='/v1/management/sharing-officer?section=officers&filter=pending&memberId='+applicant.memberId;
    expect((await app.inject({method:'GET',url:queueUrl,headers:auth(applicant)})).statusCode).toBe(403);
    const readQueue=()=>expectOk(app.inject({method:'GET',url:queueUrl,headers:auth(manager)}));
-   expect((await readQueue()).items).toEqual([expect.objectContaining({memberId:applicant.memberId,state:'pending',version:1,agreementVersion:'V2.0.2',
+   expect((await readQueue()).items).toEqual([expect.objectContaining({memberId:applicant.memberId,state:'pending',version:1,agreementVersion:'V2.0.3',
     applicationAt:application.agreement.acceptedAt,availablePoints:expect.any(Number)})]);
    const readDetail=(version:number)=>app.inject({method:'GET',headers:auth(manager),
     url:`/v1/management/sharing-officer?section=officer-detail&memberId=${applicant.memberId}&version=${version}`});
    const pendingDetail=await expectOk(readDetail(1));
-   expect(pendingDetail.detail).toMatchObject({qualification:{met:true},agreement:{acceptedAt:application.agreement.acceptedAt,version:'V2.0.2'},
+   expect(pendingDetail.detail).toMatchObject({qualification:{met:true},agreement:{acceptedAt:application.agreement.acceptedAt,version:'V2.0.3'},
     member:{registeredAt:expect.any(String),publicPosts:0,commerce:{paidOrderCount:1,orders:[{paidCents:29800}]}}});
    expect((await command(manager,'officer_state',{memberId:applicant.memberId,expectedVersion:1,state:'rejected'},true)).statusCode).toBe(422);
    const reason=codes.length?'已达到申请条件':undefined;
@@ -427,7 +431,7 @@ it('records simple approval, protects the first paid order, and clears expired V
    expect((await readDetail(1)).statusCode).toBe(409);
    const reviewed=await expectOk(readDetail(2));
    expect(reviewed.detail).toMatchObject({review:{result:'active',occurredAt:expect.any(String),reviewer:'sharing-manager',reason:reason??''}});
-   expect(reviewed.detail.agreement).toEqual({acceptedAt:application.agreement.acceptedAt,version:'V2.0.2'});
+   expect(reviewed.detail.agreement).toEqual({acceptedAt:application.agreement.acceptedAt,version:'V2.0.3'});
    expect((await service.mine(applicant.memberId)).policy).toMatchObject({basisPoints:3000});
    const evidence=await pool.query(`SELECT agreement_digest,verified_at,verification_reference,
     sharing_v2_approval_at(member_id,application_version) AS approval FROM sharing_v2_application WHERE member_id=$1`,[applicant.memberId]);
@@ -484,8 +488,8 @@ it('records simple approval, protects the first paid order, and clears expired V
   expect(await service.mine(customer.memberId)).toMatchObject({relation:{code:codes[0]},pendingReferrer:null});
   await ship(firstV2,true);
   await releaseSharingCommissions(pool);
-  expect(await service.mine(customer.memberId)).toMatchObject({relation:{version:1,code:codes[0],agreementVersion:'V2.0.2'},pendingReferrer:null});
-  expect((await service.orders(officer.memberId,{id:firstV2.id})).items[0]).toMatchObject({availableCents:2640,cashMerchandiseCents:8800,agreementVersion:'V2.0.2'});
+  expect(await service.mine(customer.memberId)).toMatchObject({relation:{version:1,code:codes[0],agreementVersion:'V2.0.3'},pendingReferrer:null});
+  expect((await service.orders(officer.memberId,{id:firstV2.id})).items[0]).toMatchObject({availableCents:2640,cashMerchandiseCents:8800,agreementVersion:'V2.0.3'});
 
   const customerPage=(filter:string,viewer=manager)=>expectOk(app.inject({method:'GET',headers:auth(viewer),
    url:`/v1/management/sharing-officer?section=customers&memberId=${officer.memberId}&customerFilter=${filter}&limit=1`}));
@@ -1074,4 +1078,177 @@ it('posts only the specifically directed set once, without changing pending tota
   expect(facts.rows).toEqual(Array(4).fill({kind:'accrual',amount_cents:'8940',original:true,owner_directed:true}));
   await expect(c.query(down)).rejects.toThrow('SHARING_ACCRUAL_REQUIRES_EVIDENCE_PRESERVATION');
  }finally{await c.query('ROLLBACK');c.release();}
+});
+
+async function paidReferralFixture(discount=0){
+ const identity=async(name:string)=>(await pool.query('INSERT INTO member(display_name,registration_completed_at) VALUES($1,now()) RETURNING id AS "memberId"',[name])).rows[0];
+ const seller=await identity('退款推荐人'),customer=await identity('退款客户');
+ await pool.query(`INSERT INTO sharing_officer(member_id,referral_code,state,version)
+  SELECT member_id,user_code,'active',2 FROM member_card_number WHERE member_id=$1`,[seller.memberId]);
+ await pool.query(`INSERT INTO sharing_officer_event(member_id,version,from_state,to_state,actor_id,reason,occurred_at)
+  VALUES($1,2,'pending','active',$2,'isolated-fixture',now()-interval '4 months')`,[seller.memberId,manager.memberId]);
+ await pool.query(`INSERT INTO sharing_policy(enabled,priority,self_purchase,basis_points,release_days,reason,created_principal)
+  VALUES(true,'first',false,3000,0,'合成退款场景','fixture')`);
+ const c=await pool.connect(),visitKey=randomUUID();
+ let shareId:string;
+ try{shareId=await officerShareLink(c,seller.memberId,'aigerong-scalp-repair-essence-100');}finally{c.release();}
+ await service.visit(shareId,visitKey);
+ await pool.query(`UPDATE sharing_visit SET visited_at=now()-interval '12 seconds',bound_at=now()-interval '10 seconds',visitor_id=$3
+    WHERE share_id=$1 AND visit_key=$2`,[shareId,visitKey,customer.memberId]);
+ const order=await seedOrder(customer,false,true,{shareId,visitKey}),payment=await pay(order,undefined,discount);
+ const metrics=async()=> (await service.mine(seller.memberId)).metrics;
+ const performance=async()=> (await pool.query(`SELECT *,due_at<=now() AND pending_orders=0 AS due
+   FROM (${sharingPerformanceSql}) d WHERE member_id=$1`,[seller.memberId])).rows[0];
+ const ownership=async()=> (await pool.query('SELECT officer_id,paid_protection FROM sharing_customer_relation WHERE buyer_id=$1 AND removed_at IS NULL',[customer.memberId])).rows[0];
+ const history=async()=> (await finance.orderDetail(seller.memberId,order.id)).items.filter((row:any)=>row.kind==='refund_record');
+ return {order,payment,seller,customer,metrics,performance,ownership,history};
+}
+
+it('keeps discounted cash protected until the actual remaining cents are refunded',async()=>{
+ const {order,payment,metrics,ownership,history}=await paidReferralFixture(100);
+ expect(await metrics()).toMatchObject({pendingCents:8910});
+ await refund(order,29700,payment,{paid:29700,returned:29600});
+ expect(await metrics()).toMatchObject({pendingCents:30,refundedMerchandiseCents:29600});
+ expect(await ownership()).toMatchObject({paid_protection:true});
+ expect(await history()).toMatchObject([{merchandiseCents:29600}]);
+ await refund(order,100,payment,{paid:29700,returned:100});
+ expect(await metrics()).toMatchObject({pendingCents:0,refundedMerchandiseCents:29700});
+ expect(await ownership()).toBeUndefined();
+});
+
+it('holds a standalone refund before posting, rounds the cumulative balance and never double-debits a replay',async()=>{
+ const {seller,order,payment,metrics,ownership,history}=await paidReferralFixture();
+ await ship(order,true);
+ await refund(order,1,payment,{beforeApply:async()=>{
+  await releaseSharingCommissions(pool);
+  expect(await metrics()).toMatchObject({pendingCents:8940,availableCents:0,refundedMerchandiseCents:0});
+  expect(await ownership()).toMatchObject({paid_protection:true});
+  expect(await history()).toEqual([]);
+ }});
+ await refund(order,1,payment);
+ expect(await metrics()).toMatchObject({pendingCents:8939,refundedMerchandiseCents:2});
+ await refund(order,29798,payment);
+ expect(await metrics()).toMatchObject({pendingCents:0,availableCents:0,refundedMerchandiseCents:29800});
+ expect(await ownership()).toBeUndefined();
+ expect((await pool.query(`SELECT sum(amount_cents)::int AS net,count(*) FILTER(WHERE kind='refund_reversal')::int AS reversals
+  FROM commission_ledger_entry WHERE order_id=$1 AND referrer_member_id=$2`,[order.id,seller.memberId])).rows[0]).toEqual({net:0,reversals:2});
+});
+
+it('restores protection when the already attributed repeat purchase is paid after a full first-order refund',async()=>{
+ const {seller,customer,order,payment,ownership,metrics}=await paidReferralFixture();
+ const repeat=await seedOrder(customer,false,true);
+ await refund(order,29800,payment);
+ expect(await ownership()).toBeUndefined();
+ expect(await metrics()).toMatchObject({pendingCents:0});
+ const repeatPayment=await pay(repeat);
+ expect(await metrics()).toMatchObject({pendingCents:8940});
+ expect(await ownership()).toMatchObject({officer_id:seller.memberId,paid_protection:true});
+ await refund(repeat,29800,repeatPayment);
+ expect(await ownership()).toBeUndefined();
+});
+
+it('keeps a partial sale pending, counts it once on release and rolls back only the fully refunded recommendation',async()=>{
+ const {order,payment,metrics,ownership,performance}=await paidReferralFixture();
+ const opening=await performance();
+ expect(opening).toMatchObject({pending_orders:'1',due:false});
+ await refund(order,10000,payment);
+ expect(await performance()).toMatchObject({pending_orders:'1',due:false,anchor_at:opening.approved_at});
+ expect(await metrics()).toMatchObject({pendingCents:5940,availableCents:0});
+ await ship(order,true); await releaseSharingCommissions(pool);
+ const released=await performance();
+ expect(released).toMatchObject({pending_orders:'0',due:false});
+ expect(+released.anchor_at).toBeGreaterThan(+opening.approved_at);
+ expect(await ownership()).toMatchObject({paid_protection:false});
+ await refund(order,5000,payment);
+ expect(await performance()).toMatchObject({anchor_at:released.anchor_at,pending_orders:'0',due:false});
+ expect(await metrics()).toMatchObject({pendingCents:0,availableCents:4440});
+ await refund(order,14800,payment);
+ expect(await performance()).toMatchObject({anchor_at:opening.approved_at,pending_orders:'0',due:true});
+ expect(await metrics()).toMatchObject({pendingCents:0,availableCents:0});
+ expect(await ownership()).toMatchObject({paid_protection:false});
+});
+
+it('blocks a return in progress, reverses nothing on cancellation and defers assessment while a released order is disputed',async()=>{
+ const {order,customer,ownership,metrics,performance}=await paidReferralFixture();
+ await ship(order,true);
+ const open=async()=> (await pool.query(`INSERT INTO commerce_aftersale_case(order_id,member_id,kind,reason,lines,amount_cents,idempotency_key,request_hash)
+   SELECT $1,$2,'return_refund','合成退货申请',jsonb_build_array(jsonb_build_object('lineId',id,'quantity',1)),29800,$3,$4
+    FROM commerce_order_line WHERE order_id=$1 RETURNING id`,[order.id,customer.memberId,randomUUID(),'a'.repeat(64)])).rows[0].id;
+ const first=await open();
+ await releaseSharingCommissions(pool);
+ expect(await metrics()).toMatchObject({pendingCents:8940,availableCents:0,refundedMerchandiseCents:0});
+ expect(await performance()).toMatchObject({pending_orders:'1',due:false});
+ expect(await ownership()).toMatchObject({paid_protection:true});
+ await pool.query("UPDATE commerce_aftersale_case SET state='cancelled',version=version+1 WHERE id=$1",[first]);
+ await releaseSharingCommissions(pool);
+ expect(await metrics()).toMatchObject({pendingCents:0,availableCents:8940});
+ const {anchor_at}=await performance();
+ const next=await open();
+ expect(await metrics()).toMatchObject({pendingCents:8940,availableCents:0});
+ expect(await performance()).toMatchObject({pending_orders:'1',anchor_at});
+ await pool.query("UPDATE commerce_aftersale_case SET state='rejected',version=version+1 WHERE id=$1",[next]);
+ expect(await performance()).toMatchObject({pending_orders:'0',anchor_at});
+ expect(await metrics()).toMatchObject({pendingCents:0,availableCents:8940});
+ expect((await pool.query("SELECT kind FROM commission_ledger_entry WHERE order_id=$1 ORDER BY kind",[order.id])).rows)
+  .toEqual([{kind:'accrual'},{kind:'release'}]);
+});
+
+it('does not replace a newer referrer when an order locked before a refund pays late',async()=>{
+ const {order,payment,customer,ownership}=await paidReferralFixture();
+ const unposted=await seedOrder(customer,false,true);
+ await refund(order,29800,payment);
+ const newer=await paidReferralFixture();
+ const c=await pool.connect();
+ try{
+  const shareId=await officerShareLink(c,newer.seller.memberId,'aigerong-scalp-repair-essence-100'),visitKey=randomUUID();
+  await service.visit(shareId,visitKey);
+  await c.query('UPDATE sharing_visit SET bound_at=now(),visitor_id=$3 WHERE share_id=$1 AND visit_key=$2',[shareId,visitKey,customer.memberId]);
+  await pay(await seedOrder(customer,false,true,{shareId,visitKey}));
+ }finally{c.release();}
+ await pay(unposted);
+ expect(await ownership()).toMatchObject({officer_id:newer.seller.memberId});
+});
+
+it('counts a one-cent retained sale without creating a zero-value release or holding the customer provisionally forever',async()=>{
+ const {order,payment,metrics,ownership,performance}=await paidReferralFixture();
+ await refund(order,29799,payment);
+ expect(await performance()).toMatchObject({pending_orders:'1',due:false});
+ await ship(order,true);
+ await releaseSharingCommissions(pool);
+ await releaseSharingCommissions(pool);
+ expect(await metrics()).toMatchObject({pendingCents:0,availableCents:0,refundedMerchandiseCents:29799});
+ expect(await ownership()).toMatchObject({paid_protection:false});
+ expect(await performance()).toMatchObject({pending_orders:'0',due:false});
+ expect((await pool.query("SELECT 1 FROM commission_ledger_entry WHERE order_id=$1 AND kind='release'",[order.id])).rowCount).toBe(0);
+});
+
+it('keeps returned goods on hold through transit and inspection without treating physical return as a refund',async()=>{
+ const {order,customer,metrics,performance,ownership,history}=await paidReferralFixture();
+ await ship(order,true);
+ const id=(await pool.query(`INSERT INTO commerce_aftersale_case(order_id,member_id,kind,state,reason,lines,amount_cents,idempotency_key,request_hash,return_destination)
+   SELECT $1,$2,'return_refund','awaiting_return','合成售后退货',jsonb_build_array(jsonb_build_object('lineId',id,'quantity',1)),29800,$3,$4,'{"version":1}'
+    FROM commerce_order_line WHERE order_id=$1 RETURNING id`,[order.id,customer.memberId,randomUUID(),'b'.repeat(64)])).rows[0].id;
+ for(const state of ['return_in_transit','return_received','quality_checked']){
+  await pool.query(`UPDATE commerce_aftersale_case SET state=$2,version=version+1,return_tracking='SYNTHETIC01',return_carrier='合成物流',
+   quality_result=CASE WHEN $2='quality_checked' THEN 'sellable' END WHERE id=$1`,[id,state]);
+  await releaseSharingCommissions(pool);
+  expect(await metrics()).toMatchObject({pendingCents:8940,availableCents:0,refundedMerchandiseCents:0});
+  expect(await performance()).toMatchObject({pending_orders:'1',due:false});
+  expect(await ownership()).toMatchObject({paid_protection:true});
+  expect(await history()).toEqual([]);
+ }
+});
+
+it('falls back to the previous valid recommendation if the latest released purchase is returned in full',async()=>{
+ const {order,customer,metrics,performance,ownership}=await paidReferralFixture();
+ await ship(order,true);await releaseSharingCommissions(pool);
+ const previous=await performance();
+ const second=await seedOrder(customer,false,true);
+ const secondPayment=await pay(second);await ship(second,true);await releaseSharingCommissions(pool);
+ const latest=await performance();
+ expect(+latest.anchor_at).toBeGreaterThan(+previous.anchor_at);
+ await refund(second,29800,secondPayment);
+ expect(await performance()).toMatchObject({anchor_at:previous.anchor_at,due_at:previous.due_at,pending_orders:'0'});
+ expect(await metrics()).toMatchObject({pendingCents:0,availableCents:8940,refundedMerchandiseCents:29800});
+ expect(await ownership()).toMatchObject({paid_protection:false});
 });

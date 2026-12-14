@@ -46,16 +46,26 @@ const paidReferralSql=`o.status='paid' AND o.transaction_source_kind='verified_c
  AND amounts.payer_total_cents+amounts.discount_cents=payment.amount_cents
  AND amounts.payer_total_cents>o.shipping_cents`;
 
+// Refund intents reserve gross amounts. Only a successful refund supplies
+// the actual cash component, which can differ when WeChat restores a coupon.
+export const sharingRefundCashSql=`CASE WHEN amounts.discount_cents>0 THEN a.payer_refund_cents
+ ELSE i.eligible_merchandise_refund_cents END`;
+export const sharingRefundTotalSql=`COALESCE((SELECT sum(${sharingRefundCashSql})
+ FROM commission_refund_intent i JOIN commerce_refund_amount a ON a.refund_intent_id=i.id
+ WHERE i.order_id=o.id AND i.state='succeeded'),0)`;
+export const retainedCashSql=`(s.cash_merchandise_cents-amounts.discount_cents-${sharingRefundTotalSql})`;
 const remainingPurchaseSql=`s.program='sharing_officer' AND s.source_kind='verified_commerce'
  AND s.buyer_member_id=o.member_id AND s.referrer_member_id<>s.buyer_member_id
- AND ${paidReferralSql}
- AND s.cash_merchandise_cents-amounts.discount_cents>COALESCE((
-   SELECT sum(CASE WHEN amounts.discount_cents>0 THEN f.payer_refund_cents ELSE f.eligible_merchandise_refund_cents END)
-   FROM commission_refund_intent f WHERE f.order_id=o.id AND f.state='succeeded'),0)`;
+ AND ${paidReferralSql} AND ${retainedCashSql}>0`;
 
 const paymentJoin=`FROM commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
  JOIN commission_payment_inbox payment ON payment.order_id=o.id
  JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id`;
+
+const supportingPurchaseSql=`EXISTS(SELECT 1 ${paymentJoin}
+ WHERE s.buyer_member_id=r.buyer_id AND s.referrer_member_id=r.officer_id
+ AND (s.sharing_relation_event_id=e.id OR (s.sharing_relation_event_id IS NULL AND o.paid_at>=r.effective_at))
+ AND ${remainingPurchaseSql})`;
 
 // A signed payment can be queued briefly before it is posted. Never
 // manufacture a binding or post money from this intermediate state.
@@ -108,12 +118,52 @@ export async function reconcilePaidCustomers(pool:pg.Pool,limit=25){
 // A second purchase under the same protection keeps it alive.
 export async function reconcileRefundedCustomer(client:DbClient,buyer:string,officer:string){
  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-relation:${buyer}`]);
- await client.query(`DELETE FROM sharing_customer_relation r USING sharing_relation_event e
+ // Preserve administrator removals, but do not offer to restore a protection
+ // that subsequently lost all payment support.
+ await client.query(`UPDATE sharing_customer_relation r SET expires_at=clock_timestamp(),control_version=control_version+1
+  FROM sharing_relation_event e WHERE r.buyer_id=$1 AND r.officer_id=$2 AND r.paid_protection
+   AND r.removed_at IS NOT NULL AND r.expires_at IS NULL AND e.buyer_id=r.buyer_id AND e.version=r.version
+   AND NOT ${supportingPurchaseSql}`,[buyer,officer]);
+ await client.query(`WITH ended AS (
+  DELETE FROM sharing_customer_relation r USING sharing_relation_event e
   WHERE r.buyer_id=$1 AND r.officer_id=$2 AND r.paid_protection AND r.removed_at IS NULL
    AND e.buyer_id=r.buyer_id AND e.version=r.version AND e.to_officer_id=r.officer_id
-   AND NOT EXISTS(SELECT 1 ${paymentJoin} WHERE s.buyer_member_id=r.buyer_id AND s.referrer_member_id=r.officer_id
-     AND (s.sharing_relation_event_id=e.id OR (s.sharing_relation_event_id IS NULL AND o.paid_at>=r.effective_at))
-     AND ${remainingPurchaseSql})`,[buyer,officer]);
+   AND NOT ${supportingPurchaseSql}
+  RETURNING e.id,r.control_version
+ ) INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,after_state,trace_id)
+   SELECT 'worker:refund-inbox','sharing.protection_ended','sharing_relation_event',id,'MERCHANDISE_FULLY_REFUNDED',
+    jsonb_build_object('controlVersion',control_version),gen_random_uuid()::text FROM ended`,[buyer,officer]);
+}
+
+// A repeat order may have been created under the first payment's protection
+// and paid only after that payment was refunded. Reuse its exact event only
+// for a refund-driven removal. Never infer ownership from a missing row.
+export async function protectPaidRepeat(client:DbClient,buyer:string,orderId:string){
+ await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-relation:${buyer}`]);
+ await client.query(`INSERT INTO sharing_customer_relation
+  (buyer_id,officer_id,visit_id,source,effective_at,policy_id,version,control_version,paid_protection)
+  SELECT e.buyer_id,e.to_officer_id,e.visit_id,e.source,o.paid_at,s.sharing_policy_id,e.version,
+    (ended.after_state->>'controlVersion')::int+1,true
+  ${paymentJoin}
+  JOIN sharing_relation_event e ON e.id=s.sharing_relation_event_id AND e.buyer_id=s.buyer_member_id
+    AND e.to_officer_id=s.referrer_member_id
+  JOIN LATERAL (SELECT after_state FROM audit_log WHERE object_type='sharing_relation_event'
+    AND object_id=e.id AND action='sharing.protection_ended' AND principal_id='worker:refund-inbox'
+    AND reason_code='MERCHANDISE_FULLY_REFUNDED' ORDER BY created_at DESC,id DESC LIMIT 1) ended ON true
+  JOIN sharing_officer so ON so.member_id=e.to_officer_id AND so.state='active'
+  JOIN member seller ON seller.id=so.member_id AND seller.status='active'
+  JOIN member customer ON customer.id=e.buyer_id AND customer.status='active'
+  WHERE e.buyer_id=$1 AND s.order_id=$2 AND ${remainingPurchaseSql}
+   AND so.v2_application_version IS NOT DISTINCT FROM s.sharing_v2_application_version
+   AND NOT EXISTS(SELECT 1 FROM sharing_officer_event h WHERE h.member_id=so.member_id
+    AND h.to_state='terminated' AND h.occurred_at>=s.created_at)
+   AND NOT EXISTS(SELECT 1 FROM sharing_relation_event later WHERE later.buyer_id=e.buyer_id AND later.version>e.version)
+   AND NOT EXISTS(SELECT 1 FROM commercial_referral_relation WHERE referred_member_id=e.buyer_id)
+   AND NOT EXISTS(SELECT 1 FROM sharing_performance_release WHERE relation_id=e.id)
+   AND NOT EXISTS(SELECT 1 FROM sharing_v2_referral_intent i WHERE i.buyer_id=e.buyer_id
+    AND i.state='pending' AND i.source='member_choice')
+   AND NOT EXISTS(SELECT 1 FROM sharing_customer_relation WHERE buyer_id=e.buyer_id)
+  FOR SHARE OF so,seller,customer ON CONFLICT(buyer_id) DO NOTHING`,[buyer,orderId]);
 }
 
 export async function bindReleasedSharingCustomer(client:DbClient,orderId:string){
@@ -210,8 +260,10 @@ export const sharingDisputeSql=(alias:string)=>`(EXISTS(SELECT 1 FROM commission
  OR EXISTS(SELECT 1 FROM commerce_wechat_receipt_observation w WHERE w.order_id=${alias}.order_id AND w.in_complaint=true)
  OR EXISTS(SELECT 1 FROM commerce_aftersale_case c LEFT JOIN commission_refund_intent ci ON ci.request_id=c.refund_request_id
  WHERE c.order_id=${alias}.order_id AND c.state NOT IN ('cancelled','rejected') AND NOT(c.state='refund_pending' AND COALESCE(ci.state='succeeded',false)))
+ OR EXISTS(SELECT 1 FROM commission_refund_intent pending WHERE pending.order_id=${alias}.order_id
+    AND pending.state IN ('prepared','abnormal'))
  OR EXISTS(SELECT 1 FROM commerce_refund_request r LEFT JOIN commission_refund_intent i ON i.request_id=r.id
- WHERE r.order_id=${alias}.order_id AND (r.state='requested' OR r.state='approved' AND (i.id IS NULL OR i.state IN ('prepared','abnormal')))))`;
+ WHERE r.order_id=${alias}.order_id AND (r.state='requested' OR r.state='approved' AND i.id IS NULL)))`;
 
 // Qualification uses individual Shanghai anniversaries. Accounting periods,
 // including the separate 31st-day rollover, only govern settlement.
@@ -228,11 +280,11 @@ export const sharingPerformanceSql=`WITH active AS (
  SELECT a.member_id,o.id,CASE
    WHEN l.occurred_at IS NOT NULL THEN l.occurred_at
    -- Zero-rate and sub-cent commissions never receive a ledger release.
-   WHEN (s.cash_merchandise_cents-amounts.discount_cents)*s.basis_points<5000
+   WHEN ${retainedCashSql}*s.basis_points<5000
      AND ship.receipt_confirmed_at+make_interval(days=>p.release_days)<=statement_timestamp()
      AND NOT ${sharingDisputeSql('s')}
    THEN ship.receipt_confirmed_at+make_interval(days=>p.release_days)
-  END AS valid_at
+  END AS valid_at,${sharingDisputeSql('s')} AS disputed
  FROM active a JOIN commission_order_snapshot s ON s.referrer_member_id=a.member_id
  JOIN commerce_order o ON o.id=s.order_id
  JOIN commission_payment_inbox payment ON payment.order_id=o.id
@@ -242,13 +294,10 @@ export const sharingPerformanceSql=`WITH active AS (
  LEFT JOIN commission_ledger_entry l ON l.order_id=o.id AND l.kind='release' AND l.referrer_member_id=a.member_id
  WHERE ${remainingPurchaseSql} AND s.created_at>=a.approved_at
   AND s.sharing_v2_application_version IS NOT DISTINCT FROM a.v2_application_version
-  AND NOT EXISTS(SELECT 1 FROM commission_refund_intent f WHERE f.order_id=o.id AND f.state='succeeded')
-  AND (l.occurred_at IS NULL OR COALESCE((SELECT sum(n.amount_cents) FROM commission_ledger_entry n
-    WHERE n.order_id=o.id AND n.kind IN ('accrual','refund_reversal') AND n.referrer_member_id=a.member_id),0)>0)
  UNION ALL
  -- A proven historical referral awaiting independent financial review can
  -- defer termination. It cannot create a qualifying release or a ledger entry.
- SELECT a.member_id,o.id,NULL::timestamptz FROM active a
+ SELECT a.member_id,o.id,NULL::timestamptz,false FROM active a
  JOIN sharing_relation_event e ON e.to_officer_id=a.member_id AND e.source='operations_confirmed'
  JOIN sharing_confirmed_order c ON c.relation_event_id=e.id AND c.approved_at IS NULL
  JOIN commerce_order o ON o.id=c.order_id AND o.member_id=e.buyer_id AND o.member_id<>a.member_id
@@ -256,10 +305,12 @@ export const sharingPerformanceSql=`WITH active AS (
  JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
  WHERE ${paidReferralSql} AND c.application_version IS NOT DISTINCT FROM a.v2_application_version
   AND o.paid_at>=a.approved_at AND c.cash_merchandise_cents>amounts.discount_cents
-  AND NOT EXISTS(SELECT 1 FROM commission_refund_intent f WHERE f.order_id=o.id AND f.state='succeeded')
+  AND c.cash_merchandise_cents-amounts.discount_cents>COALESCE((
+    SELECT sum(a.payer_refund_cents-i.shipping_cash_refund_cents) FROM commission_refund_intent i
+    JOIN commerce_refund_amount a ON a.refund_intent_id=i.id WHERE i.order_id=o.id AND i.state='succeeded'),0)
 ), anchors AS (
  SELECT a.*,greatest(a.approved_at,max(r.valid_at)) AS anchor_at,
-   count(r.id) FILTER(WHERE r.valid_at IS NULL) AS pending_orders
+   count(r.id) FILTER(WHERE r.valid_at IS NULL OR r.disputed) AS pending_orders
  FROM active a LEFT JOIN recommendations r ON r.member_id=a.member_id
  GROUP BY a.member_id,a.v2_application_version,a.approval_id,a.approved_at
 )
