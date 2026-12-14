@@ -23,7 +23,7 @@ export const portableQuerySpecs = [
   {section:'account',collection:'careProfile',single:true,sql:careProfilePortableQuery},
   {section:'account',collection:'careProfileChoices',single:false,sql:`SELECT choice,purpose,text_version,text_snapshot,decided_at
     FROM member_care_consent_event WHERE member_id=$1 ORDER BY decided_at,id`},
-  {section:'account',collection:'identity',single:false,sql:`SELECT provider,app_id,openid,unionid,created_at FROM wechat_identity
+  {section:'account',collection:'identity',single:false,sql:`SELECT provider,app_id,openid,unionid,created_at,last_login_at FROM wechat_identity
         WHERE member_id=$1`},
   {section:'account',collection:'profile',single:true,sql:`SELECT wechat_handle,avatar_data_url,public_status,community_bio,community_bio_revision,completed_at,updated_at
         FROM member_profile WHERE member_id=$1`},

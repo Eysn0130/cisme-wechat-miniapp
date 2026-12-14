@@ -7,7 +7,8 @@ export const sharingPortableSpecs=[
  {section:'sharingOfficer',collection:'agreementConfirmations',single:false,sql:`SELECT a.application_version,a.agreement_version,a.agreement_digest,a.effective_on,a.accepted_at,a.verified_at,a.verification_reference,d.body_snapshot AS document
   FROM sharing_v2_application a JOIN sharing_v2_agreement_document d USING(agreement_version,agreement_digest,effective_on)
   WHERE a.member_id=$1 ORDER BY a.application_version`},
- {section:'sharingOfficer',collection:'monthlyAssessments',single:false,sql:`SELECT application_version,through_period,valid_order_counts,terminated,reviewed_at FROM sharing_v2_assessment WHERE member_id=$1 ORDER BY application_version,through_period`},
+ {section:'sharingOfficer',collection:'monthlyAssessments',single:false,sql:`SELECT application_version,through_period,valid_order_counts,terminated,reviewed_at FROM sharing_v2_assessment WHERE member_id=$1
+  UNION ALL SELECT NULL,a.through_period,a.valid_order_counts,a.terminated,a.reviewed_at FROM sharing_legacy_assessment a JOIN sharing_officer_event e ON e.id=a.approval_id WHERE e.member_id=$1 ORDER BY application_version,through_period`},
  {section:'sharingOfficer',collection:'referralIntents',single:false,sql:`SELECT i.source,i.state,i.created_at,o.referral_code AS to_code
   FROM sharing_v2_referral_intent i JOIN sharing_officer o ON o.member_id=i.officer_id WHERE i.buyer_id=$1 ORDER BY i.created_at,i.id`},
  {section:'sharingOfficer',collection:'customerRelation',single:true,sql:`SELECT o.referral_code,r.source,r.effective_at,r.expires_at,r.version,r.removed_at FROM sharing_customer_relation r JOIN sharing_officer o ON o.member_id=r.officer_id WHERE r.buyer_id=$1`},

@@ -57,6 +57,10 @@
    <text class="officer-review-section">{{selected.state==='pending'?'开通条件':selected.state==='promotion_only'?'推广授权':'审核记录'}}</text>
    <view class="officer-review-card">
     <block wx:if="{{selected.state==='pending'}}">
+     <block wx:if="{{review.previousTermination}}">
+      <view class="officer-review-fact"><text>上次取消资格</text><text>{{review.previousTermination.date}}</text></view>
+      <view class="officer-review-fact"><text>取消原因</text><text class="officer-review-caution">{{review.previousTermination.reason}}</text></view>
+     </block>
      <view wx:if="{{!review.accountActive}}" class="officer-review-fact"><text>账号状态</text><text class="officer-review-caution">当前不可开通</text></view>
      <view class="officer-review-fact"><text>精华套组</text><text class="{{review.qualificationMet?'':'officer-review-caution'}}">{{review.qualificationMet?'已购至少 1 组':'条件未达成'}}</text></view>
     </block>

@@ -933,7 +933,7 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "ffb175c31842222936e8b0b3b564e81503726773e44901dbc1c0b4eeba55176c",
+  "migrationSetSha256": "4a9431f84602f298412f47506c1adb287f5b668d159725f62618b20e48aea2b8",
   "egressSignatureSha256": "930b5b3d863264b1e67d18e6d5329f63a2dd03ccf91275db4689c27b7812f133",
   "performanceRepairReview": {
     "date": "2026-09-20",
@@ -1584,7 +1584,7 @@
       "sharing_command"
     ],
     "financialBoundary": "Reuse verified order/payment/refund ledger; program partition excludes officer money from legacy transfer/credit conversion. Prepared/reviewed allocations hold funds; reviewed tax/payee versions and actual manual-payment attestation are mandatory; post-payment refund preserves paid history and records recovery separately.",
-    "privacy": "SO-PRIVACY-01 仅对已开通分享官的有效客户及已核验归属订单展示本人开启公开、微信昵称安全检查与独立资料审核通过的昵称、头像及公开徽章。社区管理资料审核受 community.moderate 限制。私密客户仅显示分享官范围的关系键短码，订单用订单号尾号，不推断二者对应关系。禁止输出客户会员编号、实名、电话、地址或 OpenID。 No raw bank data in command receipts, logs, frontend storage or default company CSV. Authorized payee reads audited; revoked finance receipts redacted; admin hide clears sensitive memory; temporary exports registered with session cleanup.",
+    "privacy": "SO-PRIVACY-01 限已开通分享官。本人有效客户及经核验归属的实付订单使用当前昵称、头像、No. 卡号和可展示徽章，不依赖社区公开设置。仅当前客户展示最近一次已核验微信登录时间、归属该分享官的商品实付、退款、时间、数量及商品快照。关系键在每次翻页时重新核验。微信联系仅由用户手选转发固定卡片，无客户、订单或归属信息。sharing_performance_release 保留资格终止时原关系事件、策略和期限以供恢复，sharing_legacy_assessment 按批准事件保留考核期和成交数，沿用推广证据留存边界。未保存的登录时间不补造，wechat_identity.last_login_at 随本人身份导出及清除。禁止输出客户实名、电话、地址、微信标识、会员 UUID 或其他分享官交易。 No raw bank data in command receipts, logs, frontend storage or default company CSV. Authorized payee reads audited; revoked finance receipts redacted; admin hide clears sensitive memory; temporary exports registered with session cleanup.",
     "testBoundary": "One newly initialized isolated PostgreSQL16 cluster and disposable local object directory only. No real member/payment/finance records are created during acceptance. Remote-tunnel latency is not evidence of deployed co-located API/database speed; original portable-export deadline remains unchanged.",
     "physicalDeviceAccepted": false
   },

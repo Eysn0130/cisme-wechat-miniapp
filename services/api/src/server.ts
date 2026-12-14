@@ -235,8 +235,15 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
  });
  app.get<{Params:{key:string}}>('/v1/me/sharing-officer/commands/:key',r=>officers.commandStatus(r.memberId,r.params.key));
  app.post<{Params:{key:string}}>('/v1/me/sharing-officer/commands/:key/abandon',{bodyLimit:1000},r=>officers.commandStatus(r.memberId,r.params.key,true));
- app.get<{Querystring:{limit?:string;cursor?:string;id?:string;lineId?:string;view?:string;month?:string;fulfillment?:string}}>('/v1/me/sharing-officer/orders',r=>officers.orders(r.memberId,r.query));
- app.get<{Querystring:{limit?:string;cursor?:string}}>('/v1/me/sharing-officer/customers',r=>officers.customers(r.memberId,r.query));
+ app.get<{Querystring:{limit?:string;cursor?:string;id?:string;lineId?:string;view?:string;month?:string;fulfillment?:string}}>('/v1/me/sharing-officer/orders',(r,reply)=>{reply.header('Cache-Control','private, no-store');return officers.orders(r.memberId,r.query);});
+ app.get<{Querystring:{limit?:string;cursor?:string}}>('/v1/me/sharing-officer/customers',(r,reply)=>{
+  reply.header('Cache-Control','private, no-store');
+  return officers.customers(r.memberId,r.query);
+ });
+ app.get<{Params:{customerId:string};Querystring:{cursor?:string;limit?:string}}>('/v1/me/sharing-officer/customers/:customerId/purchases',(r,reply)=>{
+  reply.header('Cache-Control','private, no-store');
+  return officers.customerPurchases(r.memberId,r.params.customerId,r.query);
+ });
  app.get<{Params:{id:string};Querystring:{cursor?:string;limit?:string}}>('/v1/me/sharing-officer/orders/:id',r=>officerFinance.orderDetail(r.memberId,r.params.id,false,r.query));
  app.get<{Querystring:{limit?:string;cursor?:string;id?:string}}>('/v1/me/sharing-officer/settlements',r=>officerFinance.settlements(r.memberId,r.query));
  app.get<{Querystring:{code?:string}}>('/v1/me/sharing-officer/referrer-preview',r=>officers.previewReferrer(r.memberId,r.query.code));

@@ -49,7 +49,7 @@ export async function collectMemberPortableData(client:DbClient,config:AppConfig
     pointsClub,
     account:{id:member.id,displayName:member.display_name,createdAt:member.created_at,
       membershipCard:(await client.query(memberCardPortableQuery,[memberId])).rows[0]??null,
-      identity:(await client.query(`SELECT provider,app_id,openid,unionid,created_at FROM wechat_identity
+      identity:(await client.query(`SELECT provider,app_id,openid,unionid,created_at,last_login_at FROM wechat_identity
         WHERE member_id=$1`,[memberId])).rows,
       profile:(await client.query(`SELECT wechat_handle,avatar_data_url,public_status,community_bio,community_bio_revision,completed_at,updated_at
         FROM member_profile WHERE member_id=$1`,[memberId])).rows[0]??null,

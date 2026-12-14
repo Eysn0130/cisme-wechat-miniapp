@@ -563,6 +563,21 @@ it('records simple approval, binds only after valid orders, and clears expired V
   expect(sharingV2Period(new Date('2026-12-30T16:00:00Z'))).toBe('2027-01');
   expect(sharingV2Cutoff('2027-02').toISOString()).toBe('2027-02-28T16:00:00.000Z');
   expect(sharingV2PaymentWindow('2026-12')).toEqual({start:'2027-01-10',end:'2027-01-15'});
+  const loyal=await identity('returning-customer'),changedOwner=await identity('customer-new-choice');
+  for(const person of [loyal,changedOwner]){
+   await expectOk(command(person,'change_referrer',{code:codes[1],confirmed:true,expectedVersion:0}));
+   const paidOrder=await seedOrder(person);await pay(paidOrder);await ship(paidOrder,true);await releaseSharingCommissions(pool);
+   expect((await service.mine(person.memberId)).relation?.code).toBe(codes[1]);
+  }
+  // C's product link cannot eclipse an existing relationship to A.
+  const competingKey='competitor-product-visit-01';
+  const competing=await service.visit(shareId,competingKey);
+  await expectOk(command(loyal,'bind_visit',{visitToken:competing.visitToken}));
+  const linked=await seedOrder(loyal,false,false,{shareId,visitKey:competingKey});
+  expect((await pool.query('SELECT referrer_member_id FROM commission_order_snapshot WHERE order_id=$1',[linked.id])).rows[0].referrer_member_id).toBe(next.memberId);
+  const walletBefore=await walletMetrics(next);
+  await pay(linked);
+  expect((await walletMetrics(next)).pendingCents).toBe(walletBefore.pendingCents+2640);
   const releaseAt=(await pool.query<{occurred_at:Date}>("SELECT occurred_at FROM commission_ledger_entry WHERE order_id=$1 AND kind='release'",[changed.id])).rows[0]!.occurred_at;
   const [year,month]=sharingV2Period(releaseAt).split('-').map(Number);
   await assessSharingV2Performance(pool,25,new Date(Date.UTC(year!,month!+2,5)));
@@ -572,6 +587,28 @@ it('records simple approval, binds only after valid orders, and clears expired V
   expect(await service.mine(customer.memberId)).toMatchObject({relation:null,pendingReferrer:null});
   expect((await service.mine(next.memberId)).officer).toMatchObject({state:'terminated',reviewReason:'连续三个月有效推荐业绩为零'});
   expect((await service.orders(next.memberId,{id:changed.id})).items[0]).toMatchObject({availableCents:2640});
+  expect((await service.mine(loyal.memberId)).relation).toBeNull();
+  const gapOrder=await seedOrder(loyal);
+  expect((await pool.query('SELECT 1 FROM commission_order_snapshot WHERE order_id=$1',[gapOrder.id])).rowCount).toBe(0);
+  async function reapprove(person:any){
+   const document=(await service.mine(person.memberId)).applicationAgreement!;
+   const application=await expectOk(command(person,'apply',{agreement:{accepted:true,version:document.version,digest:document.digest,effectiveOn:document.effectiveOn}}));
+   const review=await expectOk(app.inject({headers:auth(manager),url:'/v1/management/sharing-officer?section=officer-detail&memberId='+person.memberId+'&version='+application.version}));
+   expect(review.detail.previousTermination).toMatchObject({automatic:true,reason:'连续三个月有效推荐业绩为零'});
+   const approval={memberId:person.memberId,state:'active',expectedVersion:application.version};
+   const key='approve-renewal-'+person.memberId;
+   await expectOk(command(manager,'officer_state',approval,true,key));
+   await expectOk(command(manager,'officer_state',approval,true,key));
+  }
+  await reapprove(officer);
+  await expectOk(command(changedOwner,'change_referrer',{code:codes[0],confirmed:true,expectedVersion:0}));
+  await reapprove(next);
+  expect((await service.mine(loyal.memberId)).relation).toMatchObject({code:codes[1],version:2});
+  expect(await service.mine(changedOwner.memberId)).toMatchObject({relation:null,pendingReferrer:{code:codes[0]}});
+  expect((await service.mine(customer.memberId)).relation).toBeNull();
+  const renewed=await seedOrder(loyal);
+  expect((await pool.query('SELECT referrer_member_id FROM commission_order_snapshot WHERE order_id=$1',[renewed.id])).rows[0].referrer_member_id).toBe(next.memberId);
+  expect((await pool.query('SELECT 1 FROM commission_order_snapshot WHERE order_id=$1',[gapOrder.id])).rowCount).toBe(0);
  }finally{config.sharingAgreementV2EffectiveOn=null;}
 });
 
@@ -694,6 +731,26 @@ it('locks a sourced checkout without the visit request or background bind, prese
    transactionId:'TX'+randomBytes(12).toString('hex')});
   expect((await service.orders(officer.memberId)).items[0]).toMatchObject({id:first.id,productImage:orderedImage,fulfillmentState:'unshipped',pendingCents:2980,availableCents:0});
   expect(await hasSharingOrderAttributionGap(pool)).toBe(false);
+  // A first login brought the receipt, but onboarding rebuilt the product page without its query.
+  const newcomer=await login('registered-on-product');
+  await pool.query(`INSERT INTO wechat_identity(member_id,provider,app_id,openid,adapter)
+   VALUES($1,'wechat_miniprogram',$2,$3,'wechat')`,[newcomer.memberId,appId,'payer-'+newcomer.memberId]);
+  const freshAddress=await addAddress(newcomer,'04');
+  const visitKey='checkout-registration-recovery';
+  await service.visit(shareId,visitKey);
+  await pool.query(`UPDATE sharing_visit v SET visitor_id=m.id,visited_at=m.created_at-interval '2 minutes',
+   bound_at=m.created_at,capture_stream='registration-stream',capture_order=1
+   FROM member m WHERE m.id=$1 AND v.visit_key=$2`,[newcomer.memberId,visitKey]);
+  const restored=await expectOk(quote(newcomer,freshAddress,undefined,'without-query'));
+  expect((await pool.query('SELECT sharing_source FROM commerce_checkout_quote WHERE id=$1',[restored.id])).rows[0].sharing_source).toEqual({shareId,visitKey});
+  const pending=await create(newcomer,restored.id,'restored');
+  const before=await walletMetrics(officer);
+  expect(before).toMatchObject({orderCount:1,pendingCents:2980});
+  expect((await service.orders(officer.memberId)).items.some(r=>r.id===pending.id)).toBe(false);
+  await pay({id:pending.id,number:pending.orderNumber,owner:newcomer,at:new Date(pending.createdAt),total:pending.totalCents,transactionId:'TX'+randomBytes(12).toString('hex')});
+  expect(await walletMetrics(officer)).toMatchObject({orderCount:2,pendingCents:5960});
+  const later=await expectOk(quote(newcomer,freshAddress,undefined,'later-purchase'));
+  expect((await pool.query('SELECT sharing_source FROM commerce_checkout_quote WHERE id=$1',[later.id])).rows[0].sharing_source).toBeNull();
   const otherQuote=await expectOk(quote(otherShopper,otherTarget,source,'foreign-visit'));
   const foreign=await create(otherShopper,otherQuote.id,'foreign-visit');
   const selfQuote=await expectOk(quote(officer,officerTarget,{shareId,visitKey:'checkout-self-purchase-0001'},'self'));
@@ -805,7 +862,12 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  }finally{await pool.query("UPDATE member SET status='active' WHERE id=$1",[shopper.memberId]);}
  expect((await pool.query('SELECT 1 FROM commission_order_snapshot WHERE order_id=$1',[original.id])).rowCount).toBe(0);
  expect((await pool.query('SELECT 1 FROM commission_ledger_entry WHERE order_id=$1',[original.id])).rowCount).toBe(0);
+ const stagedCustomer=(await service.customers(officer.memberId)).items[0]!;
+ expect(stagedCustomer).toMatchObject({quantity:1,paidCents:29800,profile:{nickname:'confirmed-buyer'}});
+ expect((await service.customerPurchases(officer.memberId,stagedCustomer.id)).items).toMatchObject([{id:original.id,paidCents:29800}]);
  const next=await seedOrder(shopper,false,true);
+ expect(await walletMetrics(officer)).toMatchObject({orderCount:1,pendingCents:0,attributionReviewCents:8940});
+ expect((await service.customers(officer.memberId)).items[0]).toMatchObject({quantity:1,paidCents:29800});
  expect((await pool.query('SELECT referrer_member_id FROM commission_order_snapshot WHERE order_id=$1',[next.id])).rows[0].referrer_member_id).toBe(officer.memberId);
  const input={orderId:original.id,confirmed:true,reason:'独立核对原付款与后台确认资料'};
  expect((await command(officer,'approve_order_attribution',input,true)).json()).toMatchObject({code:'SHARING_BENEFICIARY_REVIEW_FORBIDDEN'});
@@ -824,37 +886,26 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  const month=new Date(+original.at+8*3600_000).toISOString().slice(0,7);
  const timeline=`/v1/me/sharing-officer/orders?view=timeline&month=${month}&fulfillment=unshipped`;
  expect((await expectOk(app.inject({url:timeline,headers:auth(officer)}))).items).toMatchObject([
-  {id:original.id,orderedAt:original.at.toISOString(),buyer:null}
+  {id:original.id,orderedAt:original.at.toISOString(),buyer:{nickname:'confirmed-buyer'}}
  ]);
  expect((await expectOk(app.inject({url:timeline,headers:auth(shopper)}))).items).toEqual([]);
  expect((await expectOk(app.inject({url:timeline.replace('unshipped','received'),headers:auth(officer)}))).items).toEqual([]);
  await pool.query("UPDATE member SET registration_completed_at=COALESCE(registration_completed_at,clock_timestamp()) WHERE id=$1",[shopper.memberId]);
  const customers='/v1/me/sharing-officer/customers';
  const page=await expectOk(app.inject({url:customers,headers:auth(officer)}));
- expect(page.items).toMatchObject([{profile:null}]);
+ expect(page.items).toMatchObject([{profile:{nickname:'confirmed-buyer',cardNumber:expect.stringMatching(/^\d{5,}$/)},quantity:1,paidCents:29800,lastLoginAt:null}]);
  expect(page.items[0].id).not.toBe(shopper.memberId);
  expect((await expectOk(app.inject({url:'/v1/me/sharing-officer',headers:auth(officer)}))).customerCount).toBe(1);
  expect((await app.inject({url:customers,headers:auth(shopper)})).statusCode).toBe(403);
- // Exercise the member's actual visibility command and the moderator's separate review.
- const saveVisibility=(communityVisible:boolean,expectedVersion:number)=>expectOk(app.inject({method:'PUT',
-  url:'/v1/me/profile',headers:auth(shopper),payload:{displayName:'合成公开昵称',wechatHandle:'private_handle',communityVisible,expectedVersion}}));
- const currentProfile=await expectOk(app.inject({url:'/v1/me/profile',headers:auth(shopper)}));
- const pendingProfile=await saveVisibility(true,currentProfile.profile_revision);
- const projections=async()=>({
-  customer:(await expectOk(app.inject({url:customers,headers:auth(officer)}))).items[0],
-  buyer:(await expectOk(app.inject({url:timeline,headers:auth(officer)}))).items[0].buyer
- });
- const hidden={customer:{id:page.items[0].id,profile:null},buyer:null};
- expect(await projections()).toMatchObject(hidden);
- await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
-   VALUES($1,'community.moderate','fixture','synthetic profile review','test','integration_fixture')`,[reviewer.memberId]);
- await expectOk(app.inject({method:'POST',url:'/v1/team/member-profiles/'+shopper.memberId+'/review',headers:auth(reviewer),
-  payload:{decision:'approve',expectedVersion:pendingProfile.profile_revision,reason:'已核对合成资料'}}));
- const visible=await projections();
- expect(visible).toMatchObject({customer:{id:page.items[0].id,profile:{nickname:'合成公开昵称'}},buyer:{nickname:'合成公开昵称'}});
- for(const value of [shopper.memberId,'private_handle'])expect(JSON.stringify(visible)).not.toContain(value);
- await saveVisibility(false,pendingProfile.profile_revision);
- expect(await projections()).toMatchObject(hidden);
+ const purchases=customers+'/'+page.items[0].id+'/purchases';
+ const detail=await expectOk(app.inject({url:purchases,headers:auth(officer)}));
+ expect(detail.items).toMatchObject([{id:original.id,orderedAt:original.at.toISOString(),quantity:1,paidCents:29800,refundCents:0}]);
+ for(const forbidden of [shopper.memberId,'phone','openid','address','recipientName','visitKey'])expect(JSON.stringify([page,detail])).not.toContain(forbidden);
+ expect((await app.inject({url:purchases,headers:auth(a)})).statusCode).toBe(403);
+ expect((await app.inject({url:purchases})).statusCode).toBe(401);
+ await pool.query("UPDATE sharing_customer_relation SET removed_at=clock_timestamp(),control_version=control_version+1 WHERE buyer_id=$1",[shopper.memberId]);
+ expect((await app.inject({url:purchases,headers:auth(officer)})).statusCode).toBe(403);
+ expect((await service.customers(officer.memberId)).items).toHaveLength(0);
 });
 
 it('reads only the saved account of the authenticated owner and does not expose it in the status response or audit',async()=>{

@@ -26,6 +26,27 @@ function checkoutSharingSource(value: unknown): CheckoutSharingSource | undefine
   throw new DomainError("CHECKOUT_SHARING_SOURCE_INVALID", "商品分享信息无效，请从原商品链接重新进入", 422);
 }
 
+async function registrationCheckoutSource(client:DbClient,buyer:string,product:string,at:Date,minutes:number){
+  const row=(await client.query<CheckoutSharingSource>(`
+    SELECT v.share_id AS "shareId",v.visit_key AS "visitKey"
+    FROM member m JOIN sharing_visit v ON v.visitor_id=m.id JOIN sharing_link l ON l.share_id=v.share_id
+    JOIN sharing_officer so ON so.member_id=l.officer_id AND so.state='active'
+    JOIN member sponsor ON sponsor.id=so.member_id AND sponsor.status='active'
+    WHERE m.id=$1 AND l.product_code=$2 AND l.product_code<>'' AND l.officer_id<>m.id
+      AND m.registration_completed_at<=$3 AND v.visited_at>=$3::timestamptz-make_interval(mins=>$4)
+      AND v.visited_at<=v.bound_at AND v.bound_at BETWEEN m.created_at AND m.registration_completed_at
+      AND v.capture_stream IS NOT NULL AND v.capture_order IS NOT NULL
+      AND (so.v2_application_version IS NULL OR sharing_v2_approval_at(so.member_id,so.v2_application_version)<=v.visited_at)
+      AND NOT EXISTS(SELECT 1 FROM sharing_visit other WHERE other.visitor_id=m.id AND other.id<>v.id)
+      AND NOT EXISTS(SELECT 1 FROM sharing_relation_event e WHERE e.buyer_id=m.id)
+      AND NOT EXISTS(SELECT 1 FROM sharing_v2_referral_intent i WHERE i.buyer_id=m.id AND i.source='member_choice')
+      AND NOT EXISTS(SELECT 1 FROM commercial_referral_relation cr WHERE cr.referred_member_id=m.id)
+      AND NOT EXISTS(SELECT 1 FROM commerce_order o WHERE o.member_id=m.id AND o.status='paid')
+      AND sharing_product_customer_available(m.id,l.officer_id)
+  `,[buyer,product,at,minutes])).rows[0];
+  return row;
+}
+
 type PaymentReview='confirming'|'attention';
 
 type OrderStatus = "pending_payment" | "cancelled" | "expired" | "paid";
@@ -244,6 +265,11 @@ export class CommerceOrderService {
       const pricingRuleVersion = coupon?'activity-coupon-v1':requestedPoints?'member-points-discount-v1':this.options.formalPayment?"launch-base-price-free-shipping-v1":"r4b-synthetic-base-price-v1";
       const total=subtotal-pointsQuote.discount-couponDiscount;
       const expiresAt = new Date(now.getTime() + this.options.quoteTtlMinutes * 60_000);
+      // Login/onboarding can replace the original product page. Only recover the
+      // same signed-in registration journey. Never look up a generic last click.
+      const checkoutSource=sharingSource??(this.options.sharing
+        ? await registrationCheckoutSource(client,owner,item.product_code,now,this.options.quoteTtlMinutes)
+        : undefined);
       const inserted = await client.query<QuoteRow>(`INSERT INTO commerce_checkout_quote(member_id,product_id,sku_id,address_id,address_version,quantity,currency,
         unit_price_cents,subtotal_cents,member_discount_cents,shipping_cents,total_cents,credit_tender_cents,
         pricing_rule_version,product_version,sku_version,price_version,
@@ -251,7 +277,7 @@ export class CommerceOrderService {
         VALUES($1,$2,$3,$4,$5,$6,'CNY',$7,$8,$19,0,$20,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$21,$22,$23,$24,$25,$26,$27,$28,$29) RETURNING *`,
         [owner,item.product_id,item.sku_id,normalized.addressId,normalized.addressVersion,normalized.quantity,item.amount_cents,subtotal,
           creditCents,pricingRuleVersion,item.product_version,item.sku_version,item.price_version,idempotencyKey,requestHash,expiresAt,now,fulfillmentPolicy,
-          pointsQuote.discount+couponDiscount,total,requestedPoints,pointsQuote.policyVersion,pointsQuote.offerVersion,pointsQuote.maximum,item.shopping_points_multiplier,coupon?.id??null,couponDiscount,coupon?.version??null,sharingSource??null]);
+          pointsQuote.discount+couponDiscount,total,requestedPoints,pointsQuote.policyVersion,pointsQuote.offerVersion,pointsQuote.maximum,item.shopping_points_multiplier,coupon?.id??null,couponDiscount,coupon?.version??null,checkoutSource??null]);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
         VALUES($1,'commerce.quote.create','commerce_checkout_quote',$2,$3,gen_random_uuid()::text)`, [actor, inserted.rows[0]!.id,
         { skuId: item.sku_id, quantity: normalized.quantity, totalCents: total, expiresAt: expiresAt.toISOString() }]);

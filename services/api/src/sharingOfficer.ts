@@ -8,9 +8,9 @@ import {transaction,type DbClient} from './db.js';
 import {commissionBuckets,roundedCommissionCents} from './commissionPolicy.js';
 import {sharingFail as fail,sharingText as text,sharingId as id,sharingInt as int,sharingPolicyInput} from './sharingOfficerPolicy.js';
 import {pageLimit,pageScope,readPageCursor,finishPage} from './keysetPage.js';
-import {bindReleasedSharingCustomer,clearSharingV2Referrals,setSharingV2Intent,sharingV2BasisPoints} from './sharingOfficerV2.js';
+import {restorePerformanceCustomers,bindReleasedSharingCustomer,clearSharingV2Referrals,setSharingV2Intent,sharingV2BasisPoints} from './sharingOfficerV2.js';
 import {changeSharingCustomer} from './sharingOfficerCustomerAdmin.js';
-import {dashboardCustomerCount,dashboardCustomers,dashboardOrderFilters,dashboardProfiles} from './sharingOfficerDashboard.js';
+import {dashboardCustomerCount,dashboardCustomers,dashboardOrderFilters,dashboardProfiles,dashboardPurchases} from './sharingOfficerDashboard.js';
 
 type Row=Record<string,any>;
 export type CheckoutSharingSource={shareId:string;visitKey:string};
@@ -140,7 +140,13 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  LEFT JOIN commerce_shipment ship ON ship.order_id=s.order_id
  LEFT JOIN sharing_v2_application agreement ON agreement.member_id=s.referrer_member_id AND agreement.application_version=s.sharing_v2_application_version`;
 
-export const verifiedSharingOrderSql="s.program='sharing_officer' AND o.paid_at IS NOT NULL AND payment.id IS NOT NULL";
+export const verifiedSharingOrderSql=`s.program='sharing_officer' AND s.source_kind='verified_commerce'
+ AND o.transaction_source_kind='verified_commerce' AND o.status='paid' AND o.paid_at IS NOT NULL
+ AND o.member_id=s.buyer_member_id AND payment.id IS NOT NULL AND amounts.payment_inbox_id IS NOT NULL
+ AND payment.amount_cents=o.total_cents AND amounts.payer_total_cents+amounts.discount_cents=payment.amount_cents`;
+const customerOrdersSql=`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql}
+ AND s.referrer_member_id=$1 AND s.buyer_member_id=ANY($2::uuid[])
+ AND (NOT s.attribution_review_pending OR s.attribution_review_cash_cents IS NOT NULL)`;
 export async function sharingWalletTotals(client:DbClient,memberId:string){
  const source=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1`,[memberId])).rows;
  const rows=source.map(sharingOrderView);
@@ -269,7 +275,10 @@ export class SharingOfficerService {
     const reason='最高管理员特例，免购买及二次审核';
     const opened=rootException?(await client.query(`UPDATE sharing_officer SET state='active',review_reason=$2,
       version=version+1,updated_at=clock_timestamp() WHERE member_id=$1 RETURNING *`,[actor,reason])).rows[0]:row;
-    if(rootException)await this.event(client,actor,opened,'pending',reason,true);
+    if(rootException){
+     await this.event(client,actor,opened,'pending',reason,true);
+     await restorePerformanceCustomers(client,actor,actor,opened.version);
+    }
     return {state:opened.state,version:opened.version,referralCode:opened.referral_code,...(rootException?{rootException:true}:{}),
      ...(effectiveOn&&document?{agreement:{version:document.version,digest:document.digest,effectiveOn,acceptedAt:row.updated_at.toISOString()}}:{})};
    }
@@ -469,7 +478,13 @@ export class SharingOfficerService {
    const actor=await requireActiveMemberWithClient(client,actorId);
    const officer=(await client.query("SELECT 1 FROM sharing_officer WHERE member_id=$1 AND state='active'",[actor])).rows[0];
    if(!officer)fail('SHARING_CUSTOMERS_UNAVAILABLE','当前资格暂不可查看客户资料',403);
-   return dashboardCustomers(client,this.config.env,actor,query);
+   return dashboardCustomers(client,this.config.env,actor,query,customerOrdersSql,this.config.wechat.appId);
+  },'REPEATABLE READ');
+ }
+ async customerPurchases(actorId:string|undefined,key:string,query:{limit?:unknown;cursor?:unknown}={}){
+  return transaction(this.pool,async client=>{
+   const actor=await requireActiveMemberWithClient(client,actorId);
+   return dashboardPurchases(client,actor,id(key).toLowerCase(),query,customerOrdersSql);
   },'REPEATABLE READ');
  }
  async orders(actorId:string|undefined,query:{limit?:unknown;cursor?:unknown;id?:string;lineId?:string;view?:string;month?:unknown;fulfillment?:unknown}={}){
@@ -498,11 +513,11 @@ export class SharingOfficerService {
     AND ($6::uuid IS NULL OR EXISTS(SELECT 1 FROM sharing_settlement_allocation a JOIN sharing_settlement_line l ON l.id=a.line_id WHERE a.order_id=s.order_id AND a.line_id=$6 AND l.member_id=$1))
     ${filter} ORDER BY ${orderAt} DESC,s.order_id DESC LIMIT $5`,params)).rows;
    const page=finishPage(rows.map(row=>({id:row.order_id,cursorAt:timeline?row.ordered_cursor_at:row.created_cursor_at,row})),limit,scope);
-   const buyerIds=timeline?page.items.filter(({row})=>!row.attribution_review_pending).map(({row})=>row.buyer_member_id):[];
+   const buyerIds=timeline?page.items.filter(({row})=>!row.attribution_review_pending||row.attribution_review_cash_cents!=null).map(({row})=>row.buyer_member_id):[];
    const active=buyerIds.length>0&&(await client.query("SELECT 1 FROM sharing_officer WHERE member_id=$1 AND state='active'",[actor])).rowCount;
    const profiles=await dashboardProfiles(client,this.config.env,active?buyerIds:[]);
    return {...page,items:page.items.map(({row})=>({...sharingOrderView(row),...(timeline?{
-    orderedAt:row.ordered_at,buyer:row.attribution_review_pending?null:profiles.get(row.buyer_member_id)??null
+    orderedAt:row.ordered_at,buyer:row.attribution_review_pending&&row.attribution_review_cash_cents==null?null:profiles.get(row.buyer_member_id)??null
    }:{})}))};
   },'REPEATABLE READ');
  }
@@ -532,7 +547,9 @@ export class SharingOfficerService {
      if(row.v2_application_version)await clearSharingV2Referrals(client,target);
      else await client.query("UPDATE sharing_v2_referral_intent SET state='released' WHERE officer_id=$1 AND state='pending'",[target]);
     }
-    await this.event(client,actor,updated,row.state,reason);return {state:updated.state,version:updated.version,referralCode:updated.referral_code};
+    await this.event(client,actor,updated,row.state,reason);
+    if(approving)await restorePerformanceCustomers(client,target,actor,updated.version);
+    return {state:updated.state,version:updated.version,referralCode:updated.referral_code};
    }
    fail('SHARING_ACTION_INVALID','操作无效',422);
   });
@@ -578,7 +595,9 @@ export async function releaseSharingCommissions(pool:pg.Pool,limit=50){
   const candidates=(await client.query(`SELECT s.order_id FROM commission_order_snapshot s
    JOIN sharing_policy p ON p.id=s.sharing_policy_id JOIN commerce_order o ON o.id=s.order_id
    JOIN commerce_shipment ship ON ship.order_id=s.order_id
-   WHERE s.program='sharing_officer' AND s.source_kind='verified_commerce' AND o.status='paid'
+   JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
+   JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
+   WHERE ${verifiedSharingOrderSql} AND amounts.payer_total_cents>o.shipping_cents
     AND ship.receipt_confirmed_at<=clock_timestamp()-make_interval(days=>p.release_days)
     AND NOT ${sharingDisputeSql('s')}
     AND NOT EXISTS(SELECT 1 FROM commission_ledger_entry e WHERE e.order_id=s.order_id AND e.kind='release')

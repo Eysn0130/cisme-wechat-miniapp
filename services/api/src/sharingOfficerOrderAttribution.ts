@@ -71,6 +71,29 @@ export async function hasSharingOrderAttributionGap(pool:pg.Pool){
       AND o.paid_at>=statement_timestamp()-interval '7 days'
       AND NOT EXISTS(SELECT 1 FROM commission_order_snapshot s WHERE s.order_id=o.id)
       AND EXISTS(SELECT 1 FROM sharing_paid_quote_attribution(o.id))
+  ) OR EXISTS(
+    -- A paid first checkout can lose its URL while switching pages during
+    -- registration. Detect missing quotes even if no tracking flag was set.
+    SELECT 1 FROM commerce_order o JOIN commerce_checkout_quote q ON q.id=o.source_quote_id AND q.member_id=o.member_id
+    JOIN member m ON m.id=o.member_id JOIN sharing_visit v ON v.visitor_id=m.id
+    JOIN sharing_link l ON l.share_id=v.share_id AND l.officer_id<>m.id
+    JOIN catalog_product product ON product.id=q.product_id AND product.code=l.product_code
+    JOIN commission_payment_inbox pay ON pay.order_id=o.id AND pay.state='applied'
+    JOIN commerce_verified_payment_amount cash ON cash.payment_inbox_id=pay.id AND cash.payer_total_cents>o.shipping_cents
+    WHERE o.status='paid' AND o.transaction_source_kind='verified_commerce'
+      AND o.paid_at>=statement_timestamp()-interval '7 days' AND q.sharing_source IS NULL
+      AND v.bound_at<=m.registration_completed_at AND m.registration_completed_at<=q.created_at
+      AND v.visited_at<=v.bound_at AND v.capture_stream IS NOT NULL
+      AND NOT EXISTS(SELECT 1 FROM commerce_order prior WHERE prior.member_id=o.member_id AND prior.status='paid' AND prior.created_at<o.created_at)
+      AND NOT EXISTS(SELECT 1 FROM commission_order_snapshot s WHERE s.order_id=o.id)
+      AND NOT EXISTS(SELECT 1 FROM sharing_confirmed_order c WHERE c.order_id=o.id)
+  ) OR EXISTS(
+    SELECT 1 FROM commission_ledger_entry e JOIN commission_order_snapshot s ON s.order_id=e.order_id
+    JOIN commerce_order o ON o.id=s.order_id
+    WHERE s.program='sharing_officer' AND e.kind IN ('accrual','release','settlement')
+      AND (o.status<>'paid' OR o.paid_at IS NULL OR NOT EXISTS(
+       SELECT 1 FROM commission_payment_inbox p JOIN commerce_verified_payment_amount a ON a.payment_inbox_id=p.id
+       WHERE p.order_id=o.id AND p.state='applied' AND a.payer_total_cents>o.shipping_cents))
   )) AS gap`);
   return result.rows[0]?.gap===true;
 }

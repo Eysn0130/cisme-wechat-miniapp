@@ -404,7 +404,7 @@ export class AccountClosure {
             (m.display_name<>'用户' AND encode(digest(m.display_name,'sha256'),'hex')=$2 AND
               NOT EXISTS(SELECT 1 FROM member_profile WHERE member_id=m.id AND updated_at>$3::timestamptz)) OR
             EXISTS(SELECT 1 FROM member_contact WHERE member_id=m.id AND bound_at<=$3::timestamptz) OR
-            EXISTS(SELECT 1 FROM wechat_identity WHERE member_id=m.id AND unionid IS NOT NULL) OR
+            EXISTS(SELECT 1 FROM wechat_identity WHERE member_id=m.id AND (unionid IS NOT NULL OR last_login_at<=$3::timestamptz)) OR
             EXISTS(SELECT 1 FROM phone_authorization WHERE member_id=m.id AND consumed_at<=$3::timestamptz) OR
             EXISTS(SELECT 1 FROM member_profile WHERE member_id=m.id AND updated_at<=$3::timestamptz) OR
             EXISTS(SELECT 1 FROM member_care_profile WHERE member_id=m.id AND erased_at IS NULL AND updated_at<=$3::timestamptz) OR
@@ -425,7 +425,7 @@ export class AccountClosure {
                 OR b.object_type='member_delivery_address' AND b.object_id IN
                   (SELECT id::text FROM member_delivery_address WHERE member_id=m.id)))
           AND (m.display_name<>'已注销用户'
-            OR EXISTS(SELECT 1 FROM wechat_identity WHERE member_id=m.id AND unionid IS NOT NULL)
+            OR EXISTS(SELECT 1 FROM wechat_identity WHERE member_id=m.id AND (unionid IS NOT NULL OR last_login_at IS NOT NULL))
             OR EXISTS(SELECT 1 FROM member_contact WHERE member_id=m.id)
             OR EXISTS(SELECT 1 FROM phone_authorization WHERE member_id=m.id)
             OR EXISTS(SELECT 1 FROM member_profile WHERE member_id=m.id)
@@ -477,7 +477,7 @@ export async function applyAccountClosure(client:DbClient,marker:ClosureMarker) 
     WHERE id=$1 AND (status<>'deleted' OR NOT $2::boolean AND display_name<>'已注销用户')`,
     [marker.memberId,held])).rowCount??0;
   if(!held){
-    changed+=(await client.query('UPDATE wechat_identity SET unionid=NULL WHERE member_id=$1 AND unionid IS NOT NULL',[marker.memberId])).rowCount??0;
+    changed+=(await client.query('UPDATE wechat_identity SET unionid=NULL,last_login_at=NULL WHERE member_id=$1 AND (unionid IS NOT NULL OR last_login_at IS NOT NULL)',[marker.memberId])).rowCount??0;
     changed+=(await client.query('DELETE FROM member_contact WHERE member_id=$1',[marker.memberId])).rowCount??0;
     changed+=(await client.query('DELETE FROM phone_authorization WHERE member_id=$1',[marker.memberId])).rowCount??0;
     changed+=(await client.query('DELETE FROM member_profile WHERE member_id=$1',[marker.memberId])).rowCount??0;
@@ -626,8 +626,8 @@ export async function applyProfileErasure(client:DbClient,marker:ProfileErasureM
     AND encode(digest(display_name,'sha256'),'hex')=$2 AND NOT EXISTS(
       SELECT 1 FROM member_profile WHERE member_id=$1 AND updated_at>$3::timestamptz)`,
     [marker.memberId,marker.displayNameSha256,marker.createdAt]);
-  const unionid=await client.query('UPDATE wechat_identity SET unionid=NULL WHERE member_id=$1 AND unionid IS NOT NULL',
-    [marker.memberId]);
+  const unionid=await client.query('UPDATE wechat_identity SET unionid=NULL,last_login_at=CASE WHEN last_login_at>$2 THEN last_login_at END WHERE member_id=$1 AND (unionid IS NOT NULL OR last_login_at<=$2)',
+    [marker.memberId,marker.createdAt]);
   const contact=await client.query('DELETE FROM member_contact WHERE member_id=$1 AND bound_at<=$2::timestamptz',
     [marker.memberId,marker.createdAt]);
   const authorization=await client.query('DELETE FROM phone_authorization WHERE member_id=$1 AND consumed_at<=$2::timestamptz',
