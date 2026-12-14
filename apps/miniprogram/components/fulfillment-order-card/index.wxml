@@ -1,4 +1,4 @@
-<button class="fulfillment-card {{disabled ? 'control--disabled' : ''}}" disabled="{{disabled}}" bindtap="choose">
+<button class="fulfillment-card {{amount?'fulfillment-card--product':''}} {{disabled ? 'control--disabled' : ''}}" disabled="{{disabled}}" bindtap="choose">
   <view class="head"><text class="item-title">{{title}}</text><text class="order-state">{{state}}</text></view>
   <view class="body">
     <image class="photo {{amount?'photo--product':''}}" src="{{photo}}" mode="{{cropPhoto ? 'aspectFill' : 'aspectFit'}}" aria-hidden="true"/>

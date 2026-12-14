@@ -14,4 +14,9 @@
 .amount { color:var(--cisme-ink); font-size:15px; font-weight:600; }
 .late { color:var(--cisme-danger); font-size:13px; line-height:1.6; }
 
-.photo--product { width:72px;height:58px;border-radius:9px;background:#f6f1f8; }
+.fulfillment-card--product {padding:9px 12px;}
+.fulfillment-card--product .body {margin:5px 0;}
+.fulfillment-card--product .item-title {font-size:15px;}
+.fulfillment-card--product .spec {margin-top:2px;}
+.fulfillment-card--product .foot {padding-top:6px;}
+.photo--product { width:60px;height:48px;border-radius:9px;background:#f6f1f8; }
