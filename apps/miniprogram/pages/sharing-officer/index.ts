@@ -56,7 +56,8 @@ type PurchasedLine={lineNumber:number;productName:string;productCode:string|null
  skuLabel:string;quantity:number;unitPriceCents:number};
 type PurchasedOrder={id:string;orderedAt:string;paidAt:string;paidCents:number;refundCents:number;lines:PurchasedLine[]};
 function purchaseRow(r:PurchasedOrder){
- return {id:r.id,ordered:officerDate(r.orderedAt),paidAt:officerDate(r.paidAt),
+ const ordered=officerDate(r.orderedAt),paidAt=officerDate(r.paidAt),day=ordered.slice(0,10);
+ return {id:r.id,ordered,paidAt,day,orderTime:ordered.slice(11),paymentTime:paidAt.slice(0,10)===day?paidAt.slice(11):paidAt,
   paid:officerMoney(r.paidCents),refund:r.refundCents?officerMoney(r.refundCents):'',
   lines:r.lines.map(line=>({key:line.lineNumber,name:line.productName,code:line.productCode,
    variant:catalogSkuLabel(line.productName,line.skuLabel),quantity:line.quantity,unit:officerMoney(line.unitPriceCents),
@@ -514,7 +515,11 @@ Page({
    const result=await officerRead(this,'/v1/me/sharing-officer/customers/'+encodeURIComponent(selected.id)+'/purchases?limit=20'+(cursor?'&cursor='+encodeURIComponent(cursor):''));
    if(!current())return;
    const rows=result.items.map(purchaseRow);
-   const history=[...new Map([...this.data.history,...rows].map(item=>[item.id,item])).values()];
+   const merged=[...new Map([...this.data.history,...rows].map(item=>[item.id,item])).values()];
+   const history=merged.map((item,index)=>({...item,
+    dateHeading:item.day===merged[index-1]?.day?'':orderDay(item.day,true),
+    dayEnd:item.day!==merged[index+1]?.day
+   }));
    this.setData({history,historyCursor:result.nextCursor,historyMore:result.hasMore});
   }catch(error){
    if(!current())return;

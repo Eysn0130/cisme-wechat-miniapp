@@ -434,16 +434,16 @@
 .purchase-panel {position:fixed;inset:0;z-index:105;background:#f6f1f8;padding-top:var(--cisme-topbar-height);box-sizing:border-box;}
 .purchase-scroll {height:100%;}
 .purchase-body {max-width:540px;margin:0 auto;padding:0 15px calc(24px + env(safe-area-inset-bottom));}
-.purchase-owner {padding:22px 4px;}
-.customer-order {background:#fff;border:1rpx solid var(--cisme-line);border-radius:16px;margin-bottom:12px;padding:0 15px;font-variant-numeric:tabular-nums;}
-.purchase-time,.purchase-total {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:13px 0;line-height:1.5;}
-.purchase-time {color:var(--cisme-muted);font-size:13px;}
-.customer-order .order-product {padding:16px 0;border-top:1rpx solid var(--cisme-line);}
-.customer-order .order-product__image {width:64px;height:64px;}
-.purchase-unit,.purchase-link {font-size:13px;color:var(--cisme-plum);}
-.purchase-link {display:flex;align-items:center;flex:none;padding:0 0 0 6px;gap:4px;}
-.purchase-total {border-top:1rpx solid var(--cisme-line);font-size:15px;color:var(--cisme-plum);font-weight:600;}
-.customer-order .customer-refund {margin:-6px 0 12px;}
+.purchase-owner {padding:14px 2px 2px;}
+.purchase-date {padding:15px 2px 8px;font-size:14px;font-weight:500;color:var(--cisme-ink);}
+.customer-order {background:#fff;border-top:1rpx solid var(--cisme-line);padding:10px 13px;font-variant-numeric:tabular-nums;}
+.customer-order--first {border-top:0;border-radius:14px 14px 0 0;}
+.customer-order--last {border-bottom-left-radius:14px;border-bottom-right-radius:14px;}
+.customer-order .purchase-extra {margin-top:8px;}
+.customer-order .order-product__image {width:48px;height:48px;}
+.purchase-link {display:flex;align-items:center;flex:none;padding:0 0 0 6px;gap:4px;font-size:13px;color:var(--cisme-plum);}
+.purchase-total,.purchase-times {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;line-height:1.45;}
+.purchase-total {justify-content:space-between;margin-top:8px;font-size:14px;color:var(--cisme-plum);font-weight:600;}
 @media(max-width:350px){.officer-customer-card{padding:11px;}.customer-dates{font-size:12px;}.customer-main{gap:7px;}}
 .officer-customer-caption { color: var(--cisme-muted); font-size: 11px; }
 

@@ -412,6 +412,15 @@ it('shows real scoped profiles and purchases and drops stale data',async()=>{
  expect(p.data.history).toHaveLength(0);
  m.read.mockResolvedValueOnce({items:[{id:'line',orderedAt:'2026-12-02T02:15:00Z',quantity:1,paidAt:'2026-12-02T02:16:00Z',paidCents:29800,lines:[{lineNumber:1,productName:'合成新品',skuLabel:'100mL',unitPriceCents:29800,quantity:1,productCode:'new-sku-2027'}]}]});
  await p.purchases();expect(p.data.history[0]).toMatchObject({ordered:'2026-12-02 10:15',paidAt:'2026-12-02 10:16',paid:'298.00',lines:[{name:'合成新品',unit:'298.00',quantity:1}]});
+ expect(p.data.history[0]).toMatchObject({dateHeading:'2026年12月2日',orderTime:'10:15',paymentTime:'10:16',dayEnd:true});
+ p.data.historyCursor='next';
+ m.read.mockResolvedValueOnce({items:[
+  {id:'same',orderedAt:'2026-12-01T16:00:00Z',paidAt:'2026-12-01T16:01:00Z',paidCents:100,lines:[]},
+  {id:'earlier',orderedAt:'2026-12-01T15:59:00Z',paidAt:'2026-12-01T16:02:00Z',paidCents:200,lines:[]}
+ ]});
+ await p.purchases();
+ expect(p.data.history).toMatchObject([{dayEnd:false},{dateHeading:'',orderTime:'00:00',dayEnd:true},
+  {dateHeading:'2026年12月1日',orderTime:'23:59',paymentTime:'2026-12-02 00:02',dayEnd:true}]);
  p.purchaseProduct({currentTarget:{dataset:{code:'other-product'}}});expect(wx.navigateTo).not.toHaveBeenCalled();
  p.purchaseProduct({currentTarget:{dataset:{code:'new-sku-2027'}}});
  expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:'/pages/product/index?id=new-sku-2027'}));
