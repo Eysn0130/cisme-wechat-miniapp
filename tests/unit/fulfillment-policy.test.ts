@@ -6,6 +6,11 @@ describe('owner-approved launch fulfillment policy',()=>{
   it.each(['香港特别行政区','澳门特别行政区','台湾省','未知地区'])('refuses unsupported region %s',province=>{
     expect(()=>launchFulfillmentPolicy({province,provinceCode:'',nationalCode:''})).toThrow();
   });
+  it('freezes the 30-day promise on new cash checkouts independently of historical and gift policies',()=>{
+    const p=launchFulfillmentPolicy({province:'上海市',provinceCode:'310000',nationalCode:'310115'},true);
+    expect(p).toMatchObject({version:'cisme-launch-fulfillment-20261214-v3',dispatchWithinHoursAfterPaid:720,
+      dispatchPromise:'支付成功后30天内发货。',returnFreight:{noReason:'merchant_reasonable_cost'}});
+  });
   it('does not infer carrier coverage from mainland membership and freezes ordinary-stock rules',()=>{
     const p=launchFulfillmentPolicy({province:'上海市',provinceCode:'310000',nationalCode:'310115'});
     expect(p).toMatchObject({shippingCents:0,dispatchWithinHoursAfterPaid:72,preorder:false,disclosedExceptions:[],carrierReachabilityVerified:false});

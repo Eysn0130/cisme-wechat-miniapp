@@ -38,8 +38,100 @@ export async function clearSharingV2Referrals(client:DbClient,officer:string){
  return removed.rowCount??0;
 }
 
+// A verified cash purchase is independent of the amount of commission (which
+// can round to zero). Do not infer a referral from an unverified visit.
+const paidReferralSql=`o.status='paid' AND o.transaction_source_kind='verified_commerce'
+ AND o.paid_at IS NOT NULL AND payment.state='applied'
+ AND payment.amount_cents=o.total_cents-o.credit_tender_cents
+ AND amounts.payer_total_cents+amounts.discount_cents=payment.amount_cents
+ AND amounts.payer_total_cents>o.shipping_cents`;
+
+const remainingPurchaseSql=`s.program='sharing_officer' AND s.source_kind='verified_commerce'
+ AND s.buyer_member_id=o.member_id AND s.referrer_member_id<>s.buyer_member_id
+ AND ${paidReferralSql}
+ AND s.cash_merchandise_cents-amounts.discount_cents>COALESCE((
+   SELECT sum(CASE WHEN amounts.discount_cents>0 THEN f.payer_refund_cents ELSE f.eligible_merchandise_refund_cents END)
+   FROM commission_refund_intent f WHERE f.order_id=o.id AND f.state='succeeded'),0)`;
+
+const paymentJoin=`FROM commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
+ JOIN commission_payment_inbox payment ON payment.order_id=o.id
+ JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id`;
+
+// A signed payment can be queued briefly before it is posted. Never
+// manufacture a binding or post money from this intermediate state.
+export const queuedReferralSql=`SELECT s.buyer_member_id,s.referrer_member_id,s.sharing_v2_application_version,s.created_at
+ ${paymentJoin}
+ WHERE s.program='sharing_officer' AND s.source_kind='verified_commerce'
+ AND s.buyer_member_id=o.member_id AND s.referrer_member_id<>s.buyer_member_id
+ AND payment.state='pending' AND o.status='pending_payment'
+ AND payment.amount_cents=o.total_cents-o.credit_tender_cents AND amounts.payer_total_cents>o.shipping_cents
+ AND s.cash_merchandise_cents>amounts.discount_cents`;
+
+// Reuse the very same evidence for historical catch-up and the payment transaction.
+// A later manual decision, a different application, a prior release or a
+// superseded first-touch intent must never be resurrected by a worker replay.
+export const unprotectedPaidSql=`SELECT s.order_id,s.buyer_member_id,o.paid_at
+ ${paymentJoin}
+ JOIN sharing_officer so ON so.member_id=s.referrer_member_id AND so.state='active'
+ JOIN member seller ON seller.id=so.member_id AND seller.status='active'
+ JOIN member customer ON customer.id=o.member_id AND customer.status='active'
+ WHERE ${remainingPurchaseSql}
+ AND s.sharing_relation_event_id IS NULL
+ AND so.v2_application_version IS NOT DISTINCT FROM s.sharing_v2_application_version
+ AND NOT EXISTS(SELECT 1 FROM sharing_order_attribution_repair WHERE order_id=o.id)
+ AND NOT EXISTS(SELECT 1 FROM commission_ledger_entry l WHERE l.order_id=o.id AND l.kind='release')
+ AND NOT EXISTS(SELECT 1 FROM sharing_relation_event e WHERE e.buyer_id=o.member_id AND e.occurred_at>s.created_at)
+ AND NOT EXISTS(SELECT 1 FROM sharing_customer_relation r WHERE r.buyer_id=o.member_id
+   AND (r.removed_at IS NOT NULL OR r.expires_at IS NULL OR r.expires_at>statement_timestamp()))
+ AND ((s.sharing_v2_intent_id IS NULL AND s.sharing_visit_id IS NOT NULL
+        AND sharing_product_customer_available(o.member_id,so.member_id))
+   OR EXISTS(SELECT 1 FROM sharing_v2_referral_intent i WHERE i.id=s.sharing_v2_intent_id
+        AND i.state='pending' AND i.source='member_choice' AND i.buyer_id=o.member_id AND i.officer_id=so.member_id))`;
+
+export async function protectPaidCustomer(client:DbClient,buyer:string){
+ await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-relation:${buyer}`]);
+ const first=(await client.query(`${unprotectedPaidSql} AND o.member_id=$1
+   ORDER BY o.paid_at,payment.applied_at,s.order_id LIMIT 1`,[buyer])).rows[0];
+ if(first)await bindSharingCustomer(client,first.order_id,true);
+}
+
+export async function reconcilePaidCustomers(pool:pg.Pool,limit=25){
+ return transaction(pool,async client=>{
+  const candidates=(await client.query(`SELECT DISTINCT buyer_member_id FROM (${unprotectedPaidSql}) c
+    ORDER BY buyer_member_id LIMIT $1`,[limit])).rows;
+  for(const row of candidates)await protectPaidCustomer(client,row.buyer_member_id);
+  return candidates.length;
+ });
+}
+
+// Only reverse a provisional relationship when no paid merchandise remains.
+// A second purchase under the same protection keeps it alive.
+export async function reconcileRefundedCustomer(client:DbClient,buyer:string,officer:string){
+ await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-relation:${buyer}`]);
+ await client.query(`DELETE FROM sharing_customer_relation r USING sharing_relation_event e
+  WHERE r.buyer_id=$1 AND r.officer_id=$2 AND r.paid_protection AND r.removed_at IS NULL
+   AND e.buyer_id=r.buyer_id AND e.version=r.version AND e.to_officer_id=r.officer_id
+   AND NOT EXISTS(SELECT 1 ${paymentJoin} WHERE s.buyer_member_id=r.buyer_id AND s.referrer_member_id=r.officer_id
+     AND (s.sharing_relation_event_id=e.id OR (s.sharing_relation_event_id IS NULL AND o.paid_at>=r.effective_at))
+     AND ${remainingPurchaseSql})`,[buyer,officer]);
+}
+
 export async function bindReleasedSharingCustomer(client:DbClient,orderId:string){
- const snapshot=(await client.query(`SELECT buyer_member_id,referrer_member_id,sharing_v2_intent_id,
+ const source=(await client.query(`SELECT s.buyer_member_id FROM commission_order_snapshot s
+    WHERE s.order_id=$1 AND s.program='sharing_officer'`,[orderId])).rows[0];
+ if(!source)return;
+ await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-relation:${source.buyer_member_id}`]);
+ const promoted=await client.query(`UPDATE sharing_customer_relation r SET paid_protection=false,
+   expires_at=CASE WHEN s.sharing_v2_application_version IS NULL THEN clock_timestamp()+make_interval(days=>p.attribution_days) END
+   FROM commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id,sharing_policy p,sharing_relation_event e
+   WHERE s.order_id=$1 AND r.buyer_id=s.buyer_member_id AND r.officer_id=s.referrer_member_id
+    AND e.buyer_id=r.buyer_id AND e.version=r.version AND p.id=r.policy_id AND r.paid_protection
+    AND (s.sharing_relation_event_id=e.id OR (s.sharing_relation_event_id IS NULL AND o.paid_at>=r.effective_at))`,[orderId]);
+ if(!promoted.rowCount)await bindSharingCustomer(client,orderId,false);
+}
+
+async function bindSharingCustomer(client:DbClient,orderId:string,protect:boolean){
+ const snapshot=(await client.query(`SELECT buyer_member_id,referrer_member_id,sharing_v2_intent_id,(SELECT paid_at::text FROM commerce_order WHERE id=$1) AS paid_at,
    sharing_visit_id,sharing_policy_id,sharing_v2_application_version
    FROM commission_order_snapshot WHERE order_id=$1 AND program='sharing_officer'
      AND NOT EXISTS(SELECT 1 FROM sharing_order_attribution_repair WHERE order_id=$1)
@@ -69,10 +161,10 @@ export async function bindReleasedSharingCustomer(client:DbClient,orderId:string
  const version=(await client.query(`SELECT COALESCE(max(version),0)+1 AS version FROM sharing_relation_event WHERE buyer_id=$1`,[buyer])).rows[0].version;
  await client.query(`INSERT INTO sharing_relation_event(buyer_id,version,from_officer_id,to_officer_id,visit_id,source)
   VALUES($1,$2,$3,$4,$5,$6)`,[buyer,version,prior?.officer_id??null,choice.officer_id,choice.visit_id,choice.source]);
- await client.query(`INSERT INTO sharing_customer_relation(buyer_id,officer_id,visit_id,source,effective_at,expires_at,policy_id,version)
-  VALUES($1,$2,$3,$4,clock_timestamp(),clock_timestamp()+make_interval(days=>$7),$5,$6)
-  ON CONFLICT(buyer_id) DO UPDATE SET officer_id=$2,visit_id=$3,source=$4,effective_at=excluded.effective_at,expires_at=excluded.expires_at,policy_id=$5,version=$6,removed_at=NULL`,
- [buyer,choice.officer_id,choice.visit_id,choice.source,snapshot.sharing_policy_id,version,choice.v2_application_version?null:choice.attribution_days]);
+ await client.query(`INSERT INTO sharing_customer_relation(buyer_id,officer_id,visit_id,source,effective_at,expires_at,policy_id,version,paid_protection)
+  VALUES($1,$2,$3,$4,COALESCE($8::timestamptz,clock_timestamp()),clock_timestamp()+make_interval(days=>$7),$5,$6,$9)
+  ON CONFLICT(buyer_id) DO UPDATE SET officer_id=$2,visit_id=$3,source=$4,effective_at=excluded.effective_at,expires_at=excluded.expires_at,policy_id=$5,version=$6,removed_at=NULL,paid_protection=excluded.paid_protection`,
+ [buyer,choice.officer_id,choice.visit_id,choice.source,snapshot.sharing_policy_id,version,protect||choice.v2_application_version?null:choice.attribution_days,protect?snapshot.paid_at:null,protect]);
  if(snapshot.sharing_v2_intent_id){
   await client.query("UPDATE sharing_v2_referral_intent SET state='bound' WHERE id=$1",[snapshot.sharing_v2_intent_id]);
  }
@@ -114,48 +206,84 @@ export async function restorePerformanceCustomers(client:DbClient,officer:string
   [`member:${actor}`,officer,{terminationVersion:prior.version,version,restored,skipped:candidates.length-restored},`sharing-restore:${officer}:${version}`]);
 }
 
+export const sharingDisputeSql=(alias:string)=>`(EXISTS(SELECT 1 FROM commission_payment_composition_observation x WHERE x.order_id=${alias}.order_id)
+ OR EXISTS(SELECT 1 FROM commerce_wechat_receipt_observation w WHERE w.order_id=${alias}.order_id AND w.in_complaint=true)
+ OR EXISTS(SELECT 1 FROM commerce_aftersale_case c LEFT JOIN commission_refund_intent ci ON ci.request_id=c.refund_request_id
+ WHERE c.order_id=${alias}.order_id AND c.state NOT IN ('cancelled','rejected') AND NOT(c.state='refund_pending' AND COALESCE(ci.state='succeeded',false)))
+ OR EXISTS(SELECT 1 FROM commerce_refund_request r LEFT JOIN commission_refund_intent i ON i.request_id=r.id
+ WHERE r.order_id=${alias}.order_id AND (r.state='requested' OR r.state='approved' AND (i.id IS NULL OR i.state IN ('prepared','abnormal')))))`;
+
+// Qualification uses individual Shanghai anniversaries. Accounting periods,
+// including the separate 31st-day rollover, only govern settlement.
+export const performanceDeadlineSql="((anchor_at AT TIME ZONE 'Asia/Shanghai')+interval '3 months') AT TIME ZONE 'Asia/Shanghai'";
+export const sharingPerformanceSql=`WITH active AS (
+ SELECT so.member_id,so.v2_application_version,approval.id AS approval_id,
+  COALESCE(sharing_v2_approval_at(so.member_id,so.v2_application_version),approval.occurred_at) AS approved_at
+ FROM sharing_officer so
+ LEFT JOIN LATERAL(SELECT id,occurred_at FROM sharing_officer_event h
+   WHERE so.v2_application_version IS NULL AND h.member_id=so.member_id AND h.to_state='active'
+    AND h.from_state='pending' ORDER BY h.version DESC LIMIT 1) approval ON true
+ WHERE so.state='active'
+), recommendations AS (
+ SELECT a.member_id,o.id,CASE
+   WHEN l.occurred_at IS NOT NULL THEN l.occurred_at
+   -- Zero-rate and sub-cent commissions never receive a ledger release.
+   WHEN (s.cash_merchandise_cents-amounts.discount_cents)*s.basis_points<5000
+     AND ship.receipt_confirmed_at+make_interval(days=>p.release_days)<=statement_timestamp()
+     AND NOT ${sharingDisputeSql('s')}
+   THEN ship.receipt_confirmed_at+make_interval(days=>p.release_days)
+  END AS valid_at
+ FROM active a JOIN commission_order_snapshot s ON s.referrer_member_id=a.member_id
+ JOIN commerce_order o ON o.id=s.order_id
+ JOIN commission_payment_inbox payment ON payment.order_id=o.id
+ JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
+ JOIN sharing_policy p ON p.id=s.sharing_policy_id
+ LEFT JOIN commerce_shipment ship ON ship.order_id=o.id
+ LEFT JOIN commission_ledger_entry l ON l.order_id=o.id AND l.kind='release' AND l.referrer_member_id=a.member_id
+ WHERE ${remainingPurchaseSql} AND s.created_at>=a.approved_at
+  AND s.sharing_v2_application_version IS NOT DISTINCT FROM a.v2_application_version
+  AND NOT EXISTS(SELECT 1 FROM commission_refund_intent f WHERE f.order_id=o.id AND f.state='succeeded')
+  AND (l.occurred_at IS NULL OR COALESCE((SELECT sum(n.amount_cents) FROM commission_ledger_entry n
+    WHERE n.order_id=o.id AND n.kind IN ('accrual','refund_reversal') AND n.referrer_member_id=a.member_id),0)>0)
+ UNION ALL
+ -- A proven historical referral awaiting independent financial review can
+ -- defer termination. It cannot create a qualifying release or a ledger entry.
+ SELECT a.member_id,o.id,NULL::timestamptz FROM active a
+ JOIN sharing_relation_event e ON e.to_officer_id=a.member_id AND e.source='operations_confirmed'
+ JOIN sharing_confirmed_order c ON c.relation_event_id=e.id AND c.approved_at IS NULL
+ JOIN commerce_order o ON o.id=c.order_id AND o.member_id=e.buyer_id AND o.member_id<>a.member_id
+ JOIN commission_payment_inbox payment ON payment.order_id=o.id
+ JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
+ WHERE ${paidReferralSql} AND c.application_version IS NOT DISTINCT FROM a.v2_application_version
+  AND o.paid_at>=a.approved_at AND c.cash_merchandise_cents>amounts.discount_cents
+  AND NOT EXISTS(SELECT 1 FROM commission_refund_intent f WHERE f.order_id=o.id AND f.state='succeeded')
+), anchors AS (
+ SELECT a.*,greatest(a.approved_at,max(r.valid_at)) AS anchor_at,
+   count(r.id) FILTER(WHERE r.valid_at IS NULL) AS pending_orders
+ FROM active a LEFT JOIN recommendations r ON r.member_id=a.member_id
+ GROUP BY a.member_id,a.v2_application_version,a.approval_id,a.approved_at
+)
+ SELECT anchors.*,${performanceDeadlineSql} AS due_at FROM anchors`;
+
 export async function assessSharingV2Performance(pool:pg.Pool,limit=25,asOf?:Date){
  return transaction(pool,async client=>{
   const now=asOf??(await client.query<{at:Date}>('SELECT clock_timestamp() AS at')).rows[0]!.at;
-  const [year,month]=sharingV2Period(now).split('-').map(Number);
-  const periods=[3,2,1].map(offset=>new Date(Date.UTC(year!,month!-1-offset,1)).toISOString().slice(0,7));
-  const through=periods[2]!;
-  const selected=(await client.query(`SELECT o.member_id,o.version,o.v2_application_version,approval.id AS approval_id,
-    COALESCE(sharing_v2_approval_at(o.member_id,o.v2_application_version),approval.occurred_at) AS approved_at
-   FROM sharing_officer o
-   LEFT JOIN LATERAL(SELECT id,occurred_at FROM sharing_officer_event h
-    WHERE o.v2_application_version IS NULL AND h.member_id=o.member_id AND h.to_state='active'
-      AND h.from_state='pending' ORDER BY h.version DESC LIMIT 1) approval ON true
-   WHERE o.state='active' AND COALESCE(sharing_v2_approval_at(o.member_id,o.v2_application_version),approval.occurred_at)<$2
-     AND NOT EXISTS(SELECT 1 FROM sharing_v2_assessment r WHERE r.member_id=o.member_id AND r.application_version=o.v2_application_version AND r.through_period=$1)
-     AND NOT EXISTS(SELECT 1 FROM sharing_legacy_assessment r WHERE r.approval_id=approval.id AND r.through_period=$1)
-   ORDER BY o.member_id LIMIT $3 FOR UPDATE OF o SKIP LOCKED`,[through,sharingV2Cutoff(periods[0]!),limit])).rows;
+  const through=new Date(now.getTime()+shanghaiOffset).toISOString().slice(0,7);
+  const selected=(await client.query(`SELECT d.* FROM (${sharingPerformanceSql}) d
+    JOIN sharing_officer o ON o.member_id=d.member_id AND o.state='active'
+    WHERE d.approved_at IS NOT NULL AND d.pending_orders=0 AND d.due_at<=$1
+     AND NOT EXISTS(SELECT 1 FROM (${queuedReferralSql}) q WHERE q.referrer_member_id=d.member_id
+       AND q.sharing_v2_application_version IS NOT DISTINCT FROM d.v2_application_version AND q.created_at>=d.approved_at)
+    ORDER BY d.due_at,d.member_id LIMIT $2 FOR UPDATE OF o SKIP LOCKED`,[now,limit])).rows;
   let terminated=0;
   for(const officer of selected){
-   const firstMonth=periods[0]!;
-   const [firstYear,firstMonthNumber]=firstMonth.split('-').map(Number);
-   const previousMonth=new Date(Date.UTC(firstYear!,firstMonthNumber!-2,1)).toISOString().slice(0,7);
-   const releases=(await client.query<{occurred_at:Date}>(`SELECT l.occurred_at FROM commission_ledger_entry l
-     JOIN commission_order_snapshot s ON s.order_id=l.order_id
-     JOIN commerce_order o ON o.id=s.order_id
-     JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
-     JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
-     WHERE l.kind='release' AND s.referrer_member_id=$1 AND l.referrer_member_id=$1
-       AND s.sharing_v2_application_version IS NOT DISTINCT FROM $2::int
-       AND s.program='sharing_officer' AND s.source_kind='verified_commerce' AND o.transaction_source_kind='verified_commerce'
-       AND s.buyer_member_id=o.member_id AND o.member_id<>$1 AND o.paid_at IS NOT NULL
-       AND amounts.payer_total_cents>o.shipping_cents AND s.created_at>=$5
-       AND l.occurred_at >= $3 AND l.occurred_at < $4 AND o.status='paid'
-       AND NOT EXISTS(SELECT 1 FROM commission_refund_intent r WHERE r.order_id=s.order_id AND r.state='succeeded')
-       AND COALESCE((SELECT sum(amount_cents) FROM commission_ledger_entry n WHERE n.order_id=s.order_id AND n.kind IN ('accrual','refund_reversal')),0)>0`,
-    [officer.member_id,officer.v2_application_version,sharingV2Cutoff(previousMonth),sharingV2Cutoff(through),officer.approved_at])).rows;
-   const counts=periods.map(period=>releases.filter(row=>sharingV2Period(row.occurred_at)===period).length);
-   const zero=counts.every(count=>count===0);
+   // Existing monthly records are immutable. They cannot postpone a new
+   // anniversary or stand in for the exact decision recorded in the audit log.
+   const counts=[0,0,0];
    if(officer.approval_id)await client.query(`INSERT INTO sharing_legacy_assessment(approval_id,through_period,valid_order_counts,terminated)
-    VALUES($1,$2,$3,$4)`,[officer.approval_id,through,counts,zero]);
+    VALUES($1,$2,$3,true) ON CONFLICT DO NOTHING`,[officer.approval_id,through,counts]);
    else await client.query(`INSERT INTO sharing_v2_assessment(member_id,application_version,through_period,valid_order_counts,terminated)
-    VALUES($1,$2,$3,$4,$5)`,[officer.member_id,officer.v2_application_version,through,counts,zero]);
-   if(!zero)continue;
+    VALUES($1,$2,$3,$4,true) ON CONFLICT DO NOTHING`,[officer.member_id,officer.v2_application_version,through,counts]);
    const reason='连续三个月有效推荐业绩为零';
    const row=(await client.query(`UPDATE sharing_officer SET state='terminated',review_reason=$2,version=version+1,
     updated_at=clock_timestamp() WHERE member_id=$1 RETURNING version`,[officer.member_id,reason])).rows[0];
@@ -169,7 +297,7 @@ export async function assessSharingV2Performance(pool:pg.Pool,limit=25,asOf?:Dat
    const cleared=await clearSharingV2Referrals(client,officer.member_id);
    await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
     VALUES('worker:sharing-v2-performance','sharing.monthly_eligibility','sharing_officer',$1,$2,$3)`,
-   [officer.member_id,{applicationVersion:officer.v2_application_version,periods,counts,cleared},`sharing-v2:${through}:${officer.member_id}`]);
+   [officer.member_id,{applicationVersion:officer.v2_application_version,approvedAt:officer.approved_at,anchorAt:officer.anchor_at,dueAt:officer.due_at,assessedAt:now,counts,cleared},`sharing-v2:${through}:${officer.member_id}`]);
    terminated++;
   }
   return terminated;

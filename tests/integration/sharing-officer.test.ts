@@ -8,7 +8,7 @@ import {AuthorityService} from '../../services/api/src/authority';
 import {SharingOfficerService,officerShareLink,snapshotSharingOfficer,releaseSharingCommissions} from '../../services/api/src/sharingOfficer';
 import {SharingOfficerFinance} from '../../services/api/src/sharingOfficerFinance';
 import {hasSharingOrderAttributionGap} from '../../services/api/src/sharingOfficerOrderAttribution';
-import {assessSharingV2Performance,sharingV2Cutoff,sharingV2PaymentWindow,sharingV2Period} from '../../services/api/src/sharingOfficerV2';
+import {assessSharingV2Performance,performanceDeadlineSql,sharingPerformanceSql,reconcilePaidCustomers,sharingV2Cutoff,sharingV2PaymentWindow,sharingV2Period} from '../../services/api/src/sharingOfficerV2';
 import {VerifiedPaymentInbox} from '../../services/api/src/verifiedPaymentInbox';
 import {WechatPayV3Client} from '../../services/api/src/wechatPayV3';
 import {VerifiedRefundInbox} from '../../services/api/src/verifiedRefundInbox';
@@ -62,9 +62,9 @@ async function seedOrder(owner:any,historical=false,qualified=false,sharingSourc
  }finally{client.release();}
  return {id:orderId,number,owner,at,total,transactionId:'TX'+randomBytes(12).toString('hex')};
 }
-async function pay(order:any){
+async function pay(order:any,beforePosting?:()=>Promise<void>){
  const fact=signedFact({appid:appId,mchid:merchantId,out_trade_no:order.number,transaction_id:order.transactionId,trade_type:'JSAPI',trade_state:'SUCCESS',success_time:new Date(order.at.getTime()+1000).toISOString(),amount:{total:order.total,payer_total:order.total,currency:'CNY',payer_currency:'CNY'},payer:{openid:'payer-'+order.owner.memberId}},'TRANSACTION.SUCCESS','pay-'+order.id,'transaction');
- const received=await payments.receive(fact.rawBody,fact.headers);expect(await payments.processOne(received.inboxId)).toBe('applied');expect(await payments.processOne(received.inboxId)).toBe('applied');return received.inboxId;
+ const received=await payments.receive(fact.rawBody,fact.headers);await beforePosting?.();expect(await payments.processOne(received.inboxId)).toBe('applied');expect(await payments.processOne(received.inboxId)).toBe('applied');return received.inboxId;
 }
 async function refund(order:any,amount:number,paymentId:string){
  const ref='RF'+randomBytes(12).toString('hex'),lineId=(await pool.query('SELECT id FROM commerce_order_line WHERE order_id=$1',[order.id])).rows[0].id;
@@ -97,7 +97,7 @@ afterAll(async()=>{await app?.close();await pool.end();});
 
 it('requires a paid essence set before applications, isolates review authority and preserves idempotent decisions',async()=>{
  expect((await app.inject({method:'GET',url:'/v1/me/sharing-officer'})).statusCode).toBe(401);
- const status=await service.mine(a.memberId);expect(status).toMatchObject({canApply:false,qualification:{met:false},applicationAgreement:{version:'V2.0.1',effectiveOn:null},policy:{attributionDays:null,priority:'first',selfPurchase:false,basisPoints:1000,releaseDays:7}});policyVersion=status.policy!.version;
+ const status=await service.mine(a.memberId);expect(status).toMatchObject({canApply:false,qualification:{met:false},applicationAgreement:{version:'V2.0.2',effectiveOn:null},policy:{attributionDays:null,priority:'first',selfPurchase:false,basisPoints:1000,releaseDays:7}});policyVersion=status.policy!.version;
  expect((await command(a,'apply',{})).json().code).toBe('SHARING_PURCHASE_REQUIRED');
  for(const member of [a,b])await pay(await seedOrder(member,false,true));
  expect((await service.mine(a.memberId)).canApply).toBe(true);
@@ -387,12 +387,12 @@ it('allows only the configured highest administrator to promote and open V2 with
  }finally{config.memberAdministrationRootId=null;config.sharingAgreementV2EffectiveOn=null;}
 });
 
-it('records simple approval, binds only after valid orders, and clears expired V2 relations',async()=>{
+it('records simple approval, protects the first paid order, and clears expired V2 relations',async()=>{
  const identity=(name:string)=>expectOk(app.inject({method:'POST',url:'/v1/identity/dev',payload:{externalUserId:name,displayName:name,
   consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
  const [officer,next,customer]=await Promise.all(['sharing-v2-officer','sharing-v2-next','sharing-v2-customer'].map(identity));
  for(const applicant of [officer,next])await pay(await seedOrder(applicant,false,true));
- expect((await service.mine(officer.memberId)).applicationAgreement).toMatchObject({version:'V2.0.1',effectiveOn:null});
+ expect((await service.mine(officer.memberId)).applicationAgreement).toMatchObject({version:'V2.0.2',effectiveOn:null});
  expect((await command(officer,'apply',{agreement:{accepted:true}})).json().code).toBe('SHARING_AGREEMENT_NOT_EFFECTIVE');
  config.sharingAgreementV2EffectiveOn='2026-01-01';
  try{
@@ -404,17 +404,17 @@ it('records simple approval, binds only after valid orders, and clears expired V
    expect((await command(applicant,'apply',{agreement:{...agreement,digest:'0'.repeat(64)}})).json().code).toBe('SHARING_AGREEMENT_CHANGED');
    const key='sharing-v2-consent-'+applicant.memberId;
    const application=await expectOk(command(applicant,'apply',{agreement},false,key));
-   expect(application).toMatchObject({state:'pending',version:1,agreement:{version:'V2.0.1',effectiveOn:'2026-11-28',digest:document.digest,acceptedAt:expect.any(String)}});
+   expect(application).toMatchObject({state:'pending',version:1,agreement:{version:'V2.0.2',effectiveOn:'2026-12-14',digest:document.digest,acceptedAt:expect.any(String)}});
    expect(await expectOk(command(applicant,'apply',{agreement},false,key))).toEqual(application);
    const queueUrl='/v1/management/sharing-officer?section=officers&filter=pending&memberId='+applicant.memberId;
    expect((await app.inject({method:'GET',url:queueUrl,headers:auth(applicant)})).statusCode).toBe(403);
    const readQueue=()=>expectOk(app.inject({method:'GET',url:queueUrl,headers:auth(manager)}));
-   expect((await readQueue()).items).toEqual([expect.objectContaining({memberId:applicant.memberId,state:'pending',version:1,agreementVersion:'V2.0.1',
+   expect((await readQueue()).items).toEqual([expect.objectContaining({memberId:applicant.memberId,state:'pending',version:1,agreementVersion:'V2.0.2',
     applicationAt:application.agreement.acceptedAt,availablePoints:expect.any(Number)})]);
    const readDetail=(version:number)=>app.inject({method:'GET',headers:auth(manager),
     url:`/v1/management/sharing-officer?section=officer-detail&memberId=${applicant.memberId}&version=${version}`});
    const pendingDetail=await expectOk(readDetail(1));
-   expect(pendingDetail.detail).toMatchObject({qualification:{met:true},agreement:{acceptedAt:application.agreement.acceptedAt,version:'V2.0.1'},
+   expect(pendingDetail.detail).toMatchObject({qualification:{met:true},agreement:{acceptedAt:application.agreement.acceptedAt,version:'V2.0.2'},
     member:{registeredAt:expect.any(String),publicPosts:0,commerce:{paidOrderCount:1,orders:[{paidCents:29800}]}}});
    expect((await command(manager,'officer_state',{memberId:applicant.memberId,expectedVersion:1,state:'rejected'},true)).statusCode).toBe(422);
    const reason=codes.length?'已达到申请条件':undefined;
@@ -426,7 +426,7 @@ it('records simple approval, binds only after valid orders, and clears expired V
    expect((await readDetail(1)).statusCode).toBe(409);
    const reviewed=await expectOk(readDetail(2));
    expect(reviewed.detail).toMatchObject({review:{result:'active',occurredAt:expect.any(String),reviewer:'sharing-manager',reason:reason??''}});
-   expect(reviewed.detail.agreement).toEqual({acceptedAt:application.agreement.acceptedAt,version:'V2.0.1'});
+   expect(reviewed.detail.agreement).toEqual({acceptedAt:application.agreement.acceptedAt,version:'V2.0.2'});
    expect((await service.mine(applicant.memberId)).policy).toMatchObject({basisPoints:3000});
    const evidence=await pool.query(`SELECT agreement_digest,verified_at,verification_reference,
     sharing_v2_approval_at(member_id,application_version) AS approval FROM sharing_v2_application WHERE member_id=$1`,[applicant.memberId]);
@@ -480,11 +480,11 @@ it('records simple approval, binds only after valid orders, and clears expired V
   expect(pendingList.items).toEqual([expect.objectContaining({id:customer.memberId,pending:true})]);
   const firstV2=await seedOrder(customer);
   await pay(firstV2);
-  expect((await service.mine(customer.memberId)).relation).toBeNull();
+  expect(await service.mine(customer.memberId)).toMatchObject({relation:{code:codes[0]},pendingReferrer:null});
   await ship(firstV2,true);
   await releaseSharingCommissions(pool);
-  expect(await service.mine(customer.memberId)).toMatchObject({relation:{version:1,code:codes[0],agreementVersion:'V2.0.1'},pendingReferrer:null});
-  expect((await service.orders(officer.memberId,{id:firstV2.id})).items[0]).toMatchObject({availableCents:2640,cashMerchandiseCents:8800,agreementVersion:'V2.0.1'});
+  expect(await service.mine(customer.memberId)).toMatchObject({relation:{version:1,code:codes[0],agreementVersion:'V2.0.2'},pendingReferrer:null});
+  expect((await service.orders(officer.memberId,{id:firstV2.id})).items[0]).toMatchObject({availableCents:2640,cashMerchandiseCents:8800,agreementVersion:'V2.0.2'});
 
   const customerPage=(filter:string,viewer=manager)=>expectOk(app.inject({method:'GET',headers:auth(viewer),
    url:`/v1/management/sharing-officer?section=customers&memberId=${officer.memberId}&customerFilter=${filter}&limit=1`}));
@@ -587,12 +587,20 @@ it('records simple approval, binds only after valid orders, and clears expired V
   expect(following.items[0]?.id).toBe(previousFirst.id);
   expect(following.items[0]?.id).not.toBe(newest.items[0]?.id);
   expect((await walletMetrics(next)).pendingCents).toBe(walletBefore.pendingCents+2640);
-  const releaseAt=(await pool.query<{occurred_at:Date}>("SELECT occurred_at FROM commission_ledger_entry WHERE order_id=$1 AND kind='release'",[changed.id])).rows[0]!.occurred_at;
-  const [year,month]=sharingV2Period(releaseAt).split('-').map(Number);
-  await assessSharingV2Performance(pool,25,new Date(Date.UTC(year!,month!+2,5)));
+  const farFuture=new Date(Date.now()+150*86400000);
+  const performance=async()=> (await pool.query(`SELECT *,due_at>anchor_at AS later FROM (${sharingPerformanceSql}) d WHERE member_id=$1`,[next.memberId])).rows[0];
+  expect(await performance()).toMatchObject({pending_orders:'1',later:true});
+  // The merchant can take longer than three months without costing this officer their qualification.
+  await assessSharingV2Performance(pool,25,farFuture);
   expect((await service.mine(next.memberId)).officer?.state).toBe('active');
-  expect(await assessSharingV2Performance(pool,25,new Date(Date.UTC(year!,month!+3,5)))).toBe(2);
-  expect(await assessSharingV2Performance(pool,25,new Date(Date.UTC(year!,month!+3,5)))).toBe(0);
+  await ship(linked,true);await releaseSharingCommissions(pool);
+  const after=await performance();
+  expect(after.pending_orders).toBe('0');
+  expect(after.anchor_at).toEqual((await pool.query("SELECT occurred_at FROM commission_ledger_entry WHERE order_id=$1 AND kind='release'",[linked.id])).rows[0].occurred_at);
+  await assessSharingV2Performance(pool,25,new Date(after.due_at.getTime()-1));
+  expect((await service.mine(next.memberId)).officer?.state).toBe('active');
+  expect(await assessSharingV2Performance(pool,25,new Date(after.due_at.getTime()+1))).toBe(1);
+  expect(await assessSharingV2Performance(pool,25,farFuture)).toBe(0);
   expect(await service.mine(customer.memberId)).toMatchObject({relation:null,pendingReferrer:null});
   expect((await service.mine(next.memberId)).officer).toMatchObject({state:'terminated',reviewReason:'连续三个月有效推荐业绩为零'});
   expect((await service.orders(next.memberId,{id:changed.id})).items[0]).toMatchObject({availableCents:2640});
@@ -639,7 +647,7 @@ it('approves a pending V2.0 application using its original agreement and without
 });
 
 
-it('automatically tracks only a paid matching product checkout and binds the customer after receipt',async()=>{
+it('protects a paid matching product before shipment, even across another officer link and replay',async()=>{
  const identity=(name:string)=>expectOk(app.inject({method:'POST',url:'/v1/identity/dev',payload:{externalUserId:name,displayName:name,consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
  const [seller,resharer,customer,unrelated]=await Promise.all(['sharing-auto-owner','sharing-auto-resharer','sharing-auto-buyer','sharing-auto-other'].map(identity));
  for(const officer of [seller,resharer]){
@@ -675,10 +683,14 @@ it('automatically tracks only a paid matching product checkout and binds the cus
  await pay(order);
  expect((await service.orders(seller.memberId,{id:order.id})).items[0]).toMatchObject({productName:'合成分享商品',skuLabel:'One',fulfillmentState:'unshipped',pendingCents:880,availableCents:0});
  expect((await service.orders(resharer.memberId,{id:order.id})).items).toHaveLength(0);
+ expect((await service.mine(customer.memberId)).relation).toMatchObject({source:'product_checkout'});
+ expect(await snapshot(await seedOrder(customer,false,false,otherLink))).toMatchObject({referrer_member_id:seller.memberId,sharing_relation_event_id:expect.any(String)});
+ expect(await snapshot(await seedOrder(customer))).toMatchObject({referrer_member_id:seller.memberId});
+ await reconcilePaidCustomers(pool);
  await ship(order,true,false);
  expect((await service.orders(seller.memberId,{id:order.id})).items[0]).toMatchObject({fulfillmentState:'shipped',availableCents:0});
  await releaseSharingCommissions(pool);
- expect((await service.mine(customer.memberId)).relation).toBeNull();
+ expect((await service.mine(customer.memberId)).relation).toMatchObject({source:'product_checkout'});
  await pool.query('UPDATE commerce_shipment SET receipt_confirmed_at=$2,version=version+1 WHERE order_id=$1',[order.id,new Date(order.at.getTime()+4000)]);
  await releaseSharingCommissions(pool);
  await releaseSharingCommissions(pool);
@@ -945,4 +957,57 @@ it('reads only the saved account of the authenticated owner and does not expose 
  expect((await read(manager,true)).body).not.toContain(registered.account);
  const audit=await pool.query(`SELECT after_state FROM audit_log WHERE object_id=$1 AND action='sharing.payee_self_reveal'`,[member.memberId]);
  expect(audit.rows).toEqual([{after_state:null}]);
+});
+
+it('uses exact Shanghai anniversaries across leap days, year ends and the 31st without a settlement rollover',async()=>{
+ for(const [start,end] of [
+   ['2026-11-20 10:24:17+08','2027-02-20 10:24:17+08'],
+   ['2026-11-30 23:59:59+08','2027-02-28 23:59:59+08'],
+   ['2027-11-30 00:00:00+08','2028-02-29 00:00:00+08'],
+   ['2026-12-31 23:30:00+08','2027-03-31 23:30:00+08'],
+   ['2027-01-31 09:30:00+08','2027-04-30 09:30:00+08']
+ ]){
+  const result=await pool.query(`SELECT (${performanceDeadlineSql})=$2::timestamptz AS correct FROM (SELECT $1::timestamptz AS anchor_at) x`,[start,end]);
+  expect(result.rows[0].correct).toBe(true);
+ }
+});
+
+it('recovers historical payments once, preserves a repeat purchase and releases only exhausted provisional protection',async()=>{
+ const identity=(name:string)=>expectOk(app.inject({method:'POST',url:'/v1/identity/dev',payload:{externalUserId:name,displayName:name,consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
+ const seller=await identity('paid-protection-seller'),customer=await identity('paid-protection-customer');
+ await pool.query(`INSERT INTO sharing_officer(member_id,referral_code,state)
+   SELECT member_id,user_code,'active' FROM member_card_number WHERE member_id=$1`,[seller.memberId]);
+ const shareId=(await expectOk(command(seller,'share',{productCode:'sharing-test-product'}))).shareId;
+ const visitKey=randomUUID();
+ const {visitToken}=await service.visit(shareId,visitKey);
+ await expectOk(command(customer,'bind_visit',{visitToken}));
+ const first=await seedOrder(customer,false,false,{shareId,visitKey});
+ const second=await seedOrder(customer,false,false,{shareId,visitKey});
+ expect((await service.mine(customer.memberId)).relation).toBeNull();
+ const payment1=await pay(first,async()=>{
+  expect((await service.mine(customer.memberId)).relation).toBeNull();
+  const client=await pool.connect();
+  try{
+   await expect(snapshotSharingOfficer(client,second.id,customer.memberId,'verified_commerce',8800))
+    .rejects.toMatchObject({code:'SHARING_PAYMENT_SYNCING'});
+  }finally{client.release();}
+ });
+ const check=async()=> (await pool.query('SELECT paid_protection,officer_id FROM sharing_customer_relation WHERE buyer_id=$1',[customer.memberId])).rows;
+ expect(await check()).toEqual([{paid_protection:true,officer_id:seller.memberId}]);
+ const payment2=await pay(second);
+ expect(await check()).toHaveLength(1);
+ await refund(first,8800,payment1);
+ expect(await check()).toHaveLength(1);
+ await refund(second,4400,payment2);
+ expect(await check()).toHaveLength(1);
+ await refund(second,4400,payment2);
+ expect(await check()).toHaveLength(0);
+ await reconcilePaidCustomers(pool);
+ expect(await check()).toHaveLength(0);
+ const third=await seedOrder(customer,false,false,{shareId,visitKey});
+ await pay(third);
+ expect(await check()).toHaveLength(1);
+ await pool.query("UPDATE sharing_customer_relation SET removed_at=clock_timestamp(),control_version=control_version+1 WHERE buyer_id=$1",[customer.memberId]);
+ await reconcilePaidCustomers(pool);
+ expect((await service.mine(customer.memberId)).relation).toBeNull();
 });

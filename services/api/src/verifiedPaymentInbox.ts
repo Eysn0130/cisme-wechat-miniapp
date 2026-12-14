@@ -1,3 +1,4 @@
+import {protectPaidCustomer} from './sharingOfficerV2.js';
 import {roundedCommissionCents} from './commissionPolicy.js';
 import { createHash } from "node:crypto";
 import type pg from "pg";
@@ -236,6 +237,8 @@ export class VerifiedPaymentInbox {
         lease_until=NULL,lease_token=NULL WHERE id=$1`,[inboxId]);
       await client.query(`UPDATE commerce_payment_attempt SET state='paid',request_lease_until=NULL,
         updated_at=now() WHERE id=$1`,[attempt.id]);
+      if(snapshot?.program==='sharing_officer'&&!snapshot.sharing_relation_event_id)
+        await protectPaidCustomer(client,order.member_id);
       if(snapshot){
         const base=BigInt(snapshot.cash_merchandise_cents)-BigInt(discount),rate=BigInt(snapshot.basis_points);
         const commission=roundedCommissionCents(base,rate);

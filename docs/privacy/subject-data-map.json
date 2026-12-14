@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "c23d971440f6affbf8271bfaa579bfeac3019f9821e2e8c7fd7945dbcb69a5a2",
+  "migrationSetSha256": "4fe644187564712c211da8482d3fc85dc18f7c075d8d18471ca279d5cd4621ed",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -9507,7 +9507,7 @@
         ]
       ],
       "actorColumns": [],
-      "specialHandling": "The buyer owns the relationship projection, including the removal time if management detached it. Only the public referrer code is derived. Under V2.0 a relationship commits after a qualifying order. Qualification termination removes the live relation while retaining history. The sharing officer's export excludes their referred buyers' identity.",
+      "specialHandling": "The buyer owns the relationship projection, including the removal time if management detached it. Only the public referrer code is derived. Verified first payment protects attribution pending settlement. The internal protection flag is excluded. Qualification termination removes the live relation while retaining history. The sharing officer's export excludes their referred buyers' identity.",
       "exportFields": [
         "source",
         "effective_at",
@@ -9520,7 +9520,8 @@
         "officer_id",
         "visit_id",
         "policy_id",
-        "control_version"
+        "control_version",
+        "paid_protection"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",

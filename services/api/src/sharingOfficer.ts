@@ -8,7 +8,7 @@ import {transaction,type DbClient} from './db.js';
 import {commissionBuckets,roundedCommissionCents} from './commissionPolicy.js';
 import {sharingFail as fail,sharingText as text,sharingId as id,sharingInt as int,sharingPolicyInput} from './sharingOfficerPolicy.js';
 import {pageLimit,pageScope,readPageCursor,finishPage} from './keysetPage.js';
-import {restorePerformanceCustomers,bindReleasedSharingCustomer,clearSharingV2Referrals,setSharingV2Intent,sharingV2BasisPoints} from './sharingOfficerV2.js';
+import {sharingDisputeSql,queuedReferralSql,protectPaidCustomer,restorePerformanceCustomers,bindReleasedSharingCustomer,clearSharingV2Referrals,setSharingV2Intent,sharingV2BasisPoints} from './sharingOfficerV2.js';
 import {changeSharingCustomer} from './sharingOfficerCustomerAdmin.js';
 import {dashboardCustomerCount,dashboardCustomers,dashboardOrderFilters,dashboardProfiles,dashboardPurchases} from './sharingOfficerDashboard.js';
 
@@ -22,7 +22,7 @@ function commandCapability(action:string):Capability|null{
 }
 export const sharingHash=(input:unknown)=>createHash('sha256').update(JSON.stringify(input)).digest('hex');
 type AgreementAcceptance={version:string;digest:string;effectiveOn:string;acceptedAt:string};
-const approvalRevisionEffectiveOn='2026-11-28';
+const approvalRevisionEffectiveOn='2026-12-14';
 function applicationAgreement(effectiveOn:string|null){
  const document=effectiveOn?{
   ...sharingOfficerAgreement,draftNotice:'',
@@ -74,13 +74,6 @@ export async function sharingQualification(client:DbClient,memberId:string){
  ) AS met`,[memberId,sharingQualificationProduct])).rows[0];
  return {met:row?.met===true,productCode:sharingQualificationProduct,quantity:1,priceCents:29800};
 }
-export const sharingDisputeSql=(alias:string)=>`(EXISTS(SELECT 1 FROM commission_payment_composition_observation x WHERE x.order_id=${alias}.order_id)
- OR EXISTS(SELECT 1 FROM commerce_wechat_receipt_observation w WHERE w.order_id=${alias}.order_id AND w.in_complaint=true)
- OR EXISTS(SELECT 1 FROM commerce_aftersale_case c LEFT JOIN commission_refund_intent ci ON ci.request_id=c.refund_request_id
- WHERE c.order_id=${alias}.order_id AND c.state NOT IN ('cancelled','rejected') AND NOT(c.state='refund_pending' AND COALESCE(ci.state='succeeded',false)))
- OR EXISTS(SELECT 1 FROM commerce_refund_request r LEFT JOIN commission_refund_intent i ON i.request_id=r.id
- WHERE r.order_id=${alias}.order_id AND (r.state='requested' OR r.state='approved' AND (i.id IS NULL OR i.state IN ('prepared','abnormal')))))`;
-
 export function officerPolicyView(p:Row|undefined){return p?{id:p.id,version:p.version,enabled:p.enabled,attributionDays:p.attribution_days,
  priority:p.priority,selfPurchase:p.self_purchase,basisPoints:p.basis_points,releaseDays:p.release_days}:null;}
 export function officerView(r:Row|undefined){return r?{state:r.state,version:r.version,applicationNote:r.application_note,
@@ -143,7 +136,7 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
 export const verifiedSharingOrderSql=`s.program='sharing_officer' AND s.source_kind='verified_commerce'
  AND o.transaction_source_kind='verified_commerce' AND o.status='paid' AND o.paid_at IS NOT NULL
  AND o.member_id=s.buyer_member_id AND payment.id IS NOT NULL AND amounts.payment_inbox_id IS NOT NULL
- AND payment.amount_cents=o.total_cents AND amounts.payer_total_cents+amounts.discount_cents=payment.amount_cents`;
+ AND payment.amount_cents=o.total_cents-o.credit_tender_cents AND amounts.payer_total_cents+amounts.discount_cents=payment.amount_cents`;
 const customerOrdersSql=`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql}
  AND s.referrer_member_id=$1
  AND (NOT s.attribution_review_pending OR s.attribution_review_cash_cents IS NOT NULL)`;
@@ -373,7 +366,7 @@ export class SharingOfficerService {
   await client.query(`INSERT INTO sharing_customer_relation(buyer_id,officer_id,visit_id,source,effective_at,expires_at,policy_id,version)
    VALUES($1,$2,NULL,'member_choice',$3,$4,$5,$6) ON CONFLICT(buyer_id) DO UPDATE
    SET officer_id=EXCLUDED.officer_id,visit_id=NULL,source='member_choice',effective_at=EXCLUDED.effective_at,
-       expires_at=EXCLUDED.expires_at,policy_id=EXCLUDED.policy_id,version=EXCLUDED.version,removed_at=NULL`,
+       expires_at=EXCLUDED.expires_at,policy_id=EXCLUDED.policy_id,version=EXCLUDED.version,removed_at=NULL,paid_protection=false`,
    [buyer,officer,at,expiry,p.id,version]);
  }
  async relationWithClient(client:DbClient,buyer:string){
@@ -560,6 +553,13 @@ export class SharingOfficerService {
 export async function snapshotSharingOfficer(client:DbClient,orderId:string,buyerId:string,sourceKind:string,cashMerchandiseCents:number){
  const policy=(await client.query(currentSharingPolicySql)).rows[0];if(!policy?.enabled)return null;
  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-relation:${buyerId}`]);
+ if(sourceKind==='verified_commerce'){
+  await protectPaidCustomer(client,buyerId);
+  if((await client.query(`SELECT 1 FROM (${queuedReferralSql}) q WHERE q.buyer_member_id=$1
+     AND NOT EXISTS(SELECT 1 FROM sharing_customer_relation r WHERE r.buyer_id=$1 AND r.removed_at IS NULL
+       AND (r.expires_at IS NULL OR r.expires_at>statement_timestamp()))
+     LIMIT 1`,[buyerId])).rowCount)fail('SHARING_PAYMENT_SYNCING','上一笔付款正在确认，请稍后重试',409);
+ }
  const intent=(await client.query(`SELECT i.officer_id,i.visit_id,i.id AS intent_id,o.v2_application_version,NULL::uuid AS relation_event_id,
    o.state='active' AND m.status='active'
      AND (o.v2_application_version IS NULL OR sharing_v2_approval_at(o.member_id,o.v2_application_version) IS NOT NULL) AS eligible
