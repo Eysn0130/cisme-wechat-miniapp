@@ -1,20 +1,26 @@
+<template name="return-cost">
+  <text class="delivery-line" wx:if="{{policy.returnFreight.noReason==='consumer'}}">无理由退货运费自理</text>
+  <text class="delivery-line" wx:if="{{policy.returnFreight.noReason==='merchant_reasonable_cost'}}">商城承担合理退货运费</text>
+  <text class="delivery-line" wx:elif="{{policy.returnFreight.qualityWrongMissingTransport==='merchant_reasonable_cost'}}">质量、错漏发或运输问题，商城承担合理运费</text>
+</template>
 <template name="fulfillment-policy">
-  <view class="fulfillment-policy">
-    <view wx:if="{{!detailsOnly}}" class="fulfillment-policy__head">
+  <block wx:if="{{(policy.version==='cisme-launch-fulfillment-20261214-v3'&&policy.dispatchWithinHoursAfterPaid===720)||((policy.version==='cisme-launch-fulfillment-20261211-v2'||policy.version==='cisme-launch-fulfillment-20260922-v1')&&policy.dispatchWithinHoursAfterPaid===72)}}">
+    <view wx:if="{{!detailsOnly}}" class="delivery-head">
       <strong>配送与售后</strong>
-      <button wx:if="{{(policy.dispatchWithinHoursAfterPaid===720||policy.dispatchWithinHoursAfterPaid===72)}}" class="text-button" bindtap="toggleFulfillment" aria-expanded="{{open}}" aria-label="{{open?'收起配送与售后详情':'查看配送与售后详情'}}">{{open?'收起':'详情'}}</button>
+      <button class="text-button" bindtap="toggleFulfillment" aria-expanded="{{open}}" aria-label="{{open?'收起':'展开'}}配送与售后">{{open?'收起':'详情'}}</button>
     </view>
-    <block wx:if="{{!detailsOnly && (policy.dispatchWithinHoursAfterPaid===720||policy.dispatchWithinHoursAfterPaid===72)}}">
-      <text class="fulfillment-policy__summary">大陆包邮 · {{policy.dispatchWithinHoursAfterPaid===720?'30天':'72小时'}}内发货</text>
-      <text class="fulfillment-policy__summary">7天无理由，退货条件见详情</text>
-    </block>
-    <view wx:if="{{open||(policy.dispatchWithinHoursAfterPaid!==720&&policy.dispatchWithinHoursAfterPaid!==72)}}" class="fulfillment-policy__details">
-      <text>{{policy.shippingPromise}}</text>
-      <text>{{policy.dispatchPromise}}</text>
-      <text>{{policy.returnsPromise}}</text>
-      <text wx:if="{{policy.returnFreight.noReason==='consumer'}}">无理由退货运费由你承担。</text>
-      <text wx:if="{{policy.returnFreight.noReason==='merchant_reasonable_cost'}}">符合退货条件的订单，退回运费由商城承担。</text>
-      <text wx:elif="{{policy.returnFreight.qualityWrongMissingTransport==='merchant_reasonable_cost'}}">质量、错发、漏发及运输问题的合理费用由商家承担。</text>
+    <text class="delivery-line">大陆包邮 · 付款后{{policy.dispatchWithinHoursAfterPaid===720?'30天':'72小时'}}内发货</text>
+    <text class="delivery-line">7天无理由退货</text>
+    <view wx:if="{{open}}" class="delivery-terms">
+      <text>仅限大陆快递可达地区</text>
+      <text>化妆品退货需核对商品及必要密封是否完好</text>
+      <template is="return-cost" data="{{policy:policy}}"/>
     </view>
+  </block>
+  <view wx:else class="delivery-terms">
+    <text>{{policy.shippingPromise}}</text>
+    <text>{{policy.dispatchPromise}}</text>
+    <text>{{policy.returnsPromise}}</text>
+    <template is="return-cost" data="{{policy:policy}}"/>
   </view>
 </template>
