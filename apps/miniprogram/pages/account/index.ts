@@ -3,6 +3,7 @@ import { ensureWechatPrivacy } from "../../services/wechat-privacy";
 import {prepareOfficerLoginVisits} from '../../services/officer-attribution';
 import {acknowledgeShareRecovery, identifyShareVisitor, shareRecoveryEntries} from '../../services/share-visit-store';
 import {syncShareVisitRecovery} from '../../services/share-visit-sync';
+import { memberIdentityBadge } from "../../services/display-identity";
 import { publishMemberIdentity } from "../../services/member-identity";
 import { needsLoginName, hasCompleteLoginProfile } from "../../services/member-setup";
 import { confirmMemberEntry, memberEntryReady } from "../../services/member-entry";
@@ -49,7 +50,7 @@ Page({
   authenticationReturnUrl:"/pages/home/index",
   renewalSessionToken:"",
   renewalDestination:"",
-  data: { checkoutFromProduct:false,restoringSession:false,sessionRestoreFailed:false,renewalMode:false,renewalComplete:false,legalAcceptanceStarted:false,loginStage:"login",loginName:"",loginNameInvalid:false,loginProfileUncertain:false,profileAttempt:0, avatarBusy:false, avatarAttempt:0, pageVisible:true, avatarUrl:defaultMemberAvatar, notice:"", serverLegalDocuments: null as LegalDocumentVersions | null, legalAttempt: 0, legalLoadError: "" as LegalLoadError, legalFailureCode: "", chromeStyle: currentChromeStyle(), reducedMotion:shouldReduceMotion(), heroMotionActive:false, loading: false, identityCommitStarted: false, leavePromptOpen: false, leaving: false, pendingDestination: "", crossBorderAccepted: false, crossBorderRequired: false, agreementAccepted: false, legalTextsReady: false, legalLoading: true, localLegalFixture: false, pageAlive: true, authAttempt: 0, error: "", accountHelpAvailable:false,accountHelpBusy:false },
+  data: { checkoutFromProduct:false,restoringSession:false,sessionRestoreFailed:false,renewalMode:false,renewalComplete:false,legalAcceptanceStarted:false,loginStage:"login",loginName:"",loginNameInvalid:false,loginProfileUncertain:false,profileAttempt:0, avatarBusy:false, avatarAttempt:0, pageVisible:true, avatarBadge:"",avatarUrl:defaultMemberAvatar, notice:"", serverLegalDocuments: null as LegalDocumentVersions | null, legalAttempt: 0, legalLoadError: "" as LegalLoadError, legalFailureCode: "", chromeStyle: currentChromeStyle(), reducedMotion:shouldReduceMotion(), heroMotionActive:false, loading: false, identityCommitStarted: false, leavePromptOpen: false, leaving: false, pendingDestination: "", crossBorderAccepted: false, crossBorderRequired: false, agreementAccepted: false, legalTextsReady: false, legalLoading: true, localLegalFixture: false, pageAlive: true, authAttempt: 0, error: "", accountHelpAvailable:false,accountHelpBusy:false },
   async openAccountHelp(){
     if(this.data.accountHelpBusy)return;
     const attempt=++this.data.authAttempt;
@@ -76,9 +77,7 @@ Page({
   async syncLegalDocuments() {
     const previous = this.documents();
     const attempt = ++this.data.legalAttempt;
-    // Keep the accepted versions for comparison, but do not authorize a new
-    // login until the current read finishes. Returning from a legal page may
-    // otherwise leave the old ready/accepted pair actionable during refresh.
+    // Wait for the current legal versions before accepting a new login.
     this.setData({legalLoading:true,legalTextsReady:false,legalLoadError:"",legalFailureCode:"",...(legalReadErrors.has(this.data.error)?{error:""}:{})});
     let documents = currentLegalDocuments();
     let legalLoadError: LegalLoadError = "";
@@ -184,7 +183,7 @@ Page({
   onShow() {
     this.data.pageVisible = true;if(this.data.leaving)return;
     const flowToken=getApp<IAppOption>().globalData.sessionToken;
-    if(this.loginFlowToken&&this.loginFlowToken!==flowToken){loginAvatarDrafts.delete(this);this.loginFlowToken='';this.loginOwnerId='';this.setData({loginStage:'login',loginName:'',loginNameInvalid:false,avatarUrl:defaultMemberAvatar,avatarBusy:false,loading:false,loginProfileUncertain:false});}
+    if(this.loginFlowToken&&this.loginFlowToken!==flowToken){loginAvatarDrafts.delete(this);this.loginFlowToken='';this.loginOwnerId='';this.setData({loginStage:'login',loginName:'',loginNameInvalid:false,avatarBadge:"",avatarUrl:defaultMemberAvatar,avatarBusy:false,loading:false,loginProfileUncertain:false});}
     else if(this.loginFlowToken&&this.data.loginProfileUncertain&&!this.data.loading&&!this.data.avatarBusy)void this.advanceLogin();
     const reducedMotion=shouldReduceMotion(),token=getApp<IAppOption>().globalData.sessionToken;
     this.setData({reducedMotion,heroMotionActive:!reducedMotion});
@@ -207,7 +206,7 @@ Page({
     if(!this.data.pageAlive||this.data.leaving||this.data.renewalMode||getApp<IAppOption>().globalData.sessionToken||(!this.data.pendingDestination&&this.data.loginStage!=="avatar"))return false;
     this.data.authAttempt+=1;this.data.avatarAttempt+=1;loginAvatarDrafts.delete(this);this.loginFlowToken="";this.loginOwnerId="";this.data.profileAttempt+=1;
     this.setData({pendingDestination:"",loginStage:"login",avatarBusy:false,loading:false,restoringSession:false,sessionRestoreFailed:false,identityCommitStarted:false,
-      agreementAccepted:false,crossBorderAccepted:false,avatarUrl:defaultMemberAvatar,error:"",notice:""});
+      agreementAccepted:false,crossBorderAccepted:false,avatarBadge:"",avatarUrl:defaultMemberAvatar,error:"",notice:""});
     return true;
   },
   onHide() { if(this.loginFlowToken)this.setData({loginProfileUncertain:this.data.loading||this.data.avatarBusy,loading:false});this.data.pageVisible = false; this.data.avatarAttempt += 1;this.data.profileAttempt+=1;if(this.data.restoringSession){this.data.authAttempt+=1;this.setData({loading:false,restoringSession:false,sessionRestoreFailed:true});} this.setData({heroMotionActive:false,...(this.data.avatarBusy?{avatarBusy:false}:{})}); },
@@ -311,7 +310,7 @@ Page({
       let draft=loginAvatarDrafts.get(this);if(draft&&(draft.token!==token||draft.owner!==profile.id)){loginAvatarDrafts.delete(this);draft=undefined;}
       if(profile.avatar_data_url){loginAvatarDrafts.delete(this);draft=undefined;}
       const avatarUrl=draft?.local??await localMemberAvatar(profile.avatar_data_url,profile.avatar_revision);if(!current())return;
-      this.setData({avatarUrl});
+      this.setData({avatarUrl,avatarBadge:memberIdentityBadge(profile.displayIdentity)});
       if(!profile.avatar_data_url&&!draft||needsLoginName(profile)){
         // The official privacy dialog records WeChat consent separately from our legal checkbox.
         // Nickname input alone cannot trigger it, so confirm before focusing the native field.
@@ -394,8 +393,7 @@ Page({
     this.setData({ authAttempt: attempt, loading: true, identityCommitStarted: false, error: "", accountHelpAvailable:false });
     try {
       const account = wx.getAccountInfoSync();
-      // wx.login provides an identity code, not a nickname. The server uses
-      // this default only for a new member; later logins retain saved profile.
+      // The server uses this default only for new members.
       const base = { displayName: "CISME 会员", consents: [{ documentType: "privacy", version: legalDocuments.privacy }, { documentType: "terms", version: legalDocuments.terms }] };
       if (legalDocuments.crossBorder) base.consents.push({documentType:"cross_border",version:legalDocuments.crossBorder});
       let result: {sessionToken:string;memberId:string;onboardingRequired?:boolean;settledShareVisits?:number[]};

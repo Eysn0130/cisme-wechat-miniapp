@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { TEST_DATABASE_URL, resetDatabase, testPool } from '@cisme/testkit';
 import { AuthorityService } from '../../services/api/src/authority';
+import { memberDisplayIdentities } from "../../services/api/src/displayIdentity";
 import { CommercialMembershipService } from '../../services/api/src/commercialMembership';
 
 const pool=testPool();
@@ -44,6 +45,8 @@ it('uses formal WeChat identity, explicit expiry and an approved operator rate w
     {state:'active',expiresAt:expiry,expectedVersion:0,reason:'正式会员资格到期日'});
   expect(membership).toMatchObject({state:'active',policyKind:'operator_explicit'});
   expect(new Date(membership.expiresAt!).toISOString()).toBe(expiry);
+  expect((await memberDisplayIdentities(pool,'production',[sponsor.id])).get(sponsor.id))
+    .toEqual({privateIdentity:'commercial',publicBadge:undefined});
   await expect(commercial.ensureCode(sponsor.id)).rejects.toMatchObject({code:'REFERRAL_POLICY_UNAVAILABLE'});
 
   const proposal=await commercial.proposeRate(operator.id,operator.principal,'formal-global-rate-0001',

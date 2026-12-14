@@ -3,13 +3,13 @@ import type pg from 'pg';
 import type { Capability, SupportSenderIdentityView } from '@cisme/contracts';
 import type { DbClient } from './db.js';
 import type { AppEnvironment } from '@cisme/config';
-import { displayCapabilities, privateMemberDisplayIdentity } from './displayIdentity.js';
+import { commercialBadgeSql, displayCapabilities, privateMemberDisplayIdentity } from './displayIdentity.js';
 
 type IdentityMessage = { sender_type: string; sender_principal_id?: string | null };
 type IdentityConversation = { id: string; member_id: string; current_handler_principal_id: string | null };
 type IdentityRow = { role: string; principal: string | null; status: string | null; display_name: string | null;
   alias: string | null; operator_updated_at: Date | null; profile_revision: number; avatar_revision: string | null; avatar_data_url: string | null;
-  verified_support: boolean; officer: boolean; grants: Capability[] };
+  verified_support: boolean; officer: boolean; commercial:boolean; grants: Capability[] };
 
 export function supportSenderKey(conversationId: string, role: string, principal: string): string {
   return createHash('sha256').update(JSON.stringify([conversationId, role, principal])).digest('hex');
@@ -28,12 +28,12 @@ export async function supportIdentities(client: DbClient | pg.Pool, conversation
   const rows = await client.query<IdentityRow>(`
     SELECT 'user'::text AS role,NULL::text AS principal,m.status,m.display_name,NULL::text AS alias,
       NULL::timestamptz AS operator_updated_at,COALESCE(p.profile_revision,0) AS profile_revision,p.avatar_revision,p.avatar_data_url,
-      false AS verified_support,COALESCE(so.state='active',false) AS officer,${memberGrants} AS grants
+      false AS verified_support,COALESCE(so.state='active',false) AS officer,${commercialBadgeSql} AS commercial,${memberGrants} AS grants
     FROM member m LEFT JOIN member_profile p ON p.member_id=m.id LEFT JOIN sharing_officer so ON so.member_id=m.id WHERE m.id=$1
     UNION ALL
     SELECT 'admin',actor.principal,m.status,m.display_name,o.display_name,o.updated_at,
       COALESCE(p.profile_revision,0),p.avatar_revision,p.avatar_data_url,
-      ${verifiedSupport},false,ARRAY[]::text[]
+      ${verifiedSupport},false,false,ARRAY[]::text[]
     FROM unnest($2::text[]) AS actor(principal)
     LEFT JOIN support_operator_profile o ON o.principal_id=actor.principal
     LEFT JOIN wechat_identity w ON w.id=CASE WHEN actor.principal ~ '^[a-z_]+:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
@@ -44,7 +44,7 @@ export async function supportIdentities(client: DbClient | pg.Pool, conversation
     const key = supportSenderKey(conversation.id, row.role, row.role === 'user' ? conversation.member_id : row.principal!);
     const redacted = row.status === 'deleted';
     const identity = row.status !== 'active' ? 'member' : row.role === 'admin' ? (row.verified_support ? 'support' : 'member')
-      : privateMemberDisplayIdentity(row.officer,row.grants??[]);
+      : privateMemberDisplayIdentity(row.officer,row.grants??[],row.commercial);
     identities[key] = { key, displayName: redacted ? (row.role === 'user' ? '已注销会员' : 'CISME 客服')
       : (row.role === 'admin' ? row.alias || row.display_name || 'CISME 客服' : row.display_name || 'CISME 会员'),
       profileRevision: Number(row.profile_revision), operatorUpdatedAt: row.operator_updated_at?.toISOString() ?? null,

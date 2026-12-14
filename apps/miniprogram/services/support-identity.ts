@@ -3,7 +3,7 @@ import { memberIdentity, publishMemberIdentity, type MemberIdentity } from './me
 import { memberIdentityBadge } from './display-identity';
 import { request } from './api';
 
-export type SupportIdentityBadge = "sharing-officer" | "administrator" | "support";
+export type SupportIdentityBadge = "sharing-officer" | "administrator" | "support" | "commercial";
 export type SupportSender = { key: string; displayName: string; profileRevision: number; operatorUpdatedAt: string | null;
   avatarRevision: string | null; avatarDataUrl?: string | null; redacted?: boolean; identityBadge?: SupportIdentityBadge | undefined };
 type Entry = { identity: SupportSender; avatarPath: string; failed: boolean; loading: boolean };

@@ -62,7 +62,7 @@ export const CISME_OFFICIAL_PUBLISHER = {
   key: 'cisme-scalp-lab', id: 'fe841ebb-1db1-57de-988b-4ff1534f23e6',
   name: 'CISME头皮实验室', avatar: '/assets/cisme/cisme-scalp-lab-avatar-v1.jpg'
 } as const;
-export type MemberDisplayIdentity = "member" | "sharing-officer" | "administrator" | "support";
+export type MemberDisplayIdentity = "member" | "sharing-officer" | "administrator" | "support" | "commercial";
 export type CommunityIdentityBadge = "sharing-officer" | "administrator" | "official";
 export interface EditorialCard {
   id:string;title:string;excerpt:string;authorId:string;author:string;avatar:string;
