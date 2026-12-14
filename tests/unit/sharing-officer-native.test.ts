@@ -394,8 +394,8 @@ it('reveals the saved account only while the touch is held, including a response
 });
 
 it('shows real scoped profiles and purchases and drops stale data',async()=>{
- const first={id:'a1234567-0000-5000-8000-000000000000',profile:{nickname:'合成甲',cardNumber:'00097'},effectiveAt:'2026-12-01T17:10:00Z',lastLoginAt:'2026-12-02T02:15:00Z',quantity:1,paidCents:29800};
- const second={...first,profile:{nickname:'合成乙'},id:'b1234567-0000-5000-8000-000000000000'};
+ const first={id:'a1234567-0000-5000-8000-000000000000',profile:{nickname:'合成甲',cardNumber:'00097'},effectiveAt:'2026-12-01T17:10:00Z',lastLoginAt:'2026-12-02T02:15:00Z',lastOrderedAt:'2026-12-01T16:00:00Z',quantity:1,paidCents:29800};
+ const second={...first,quantity:0,lastOrderedAt:null,profile:{nickname:'合成乙'},id:'b1234567-0000-5000-8000-000000000000'};
  const visible={...first,id:'c1234567-0000-5000-8000-000000000000',profile:{nickname:'公开昵称',displayIdentity:'sharing-officer'}};
  const dashboard={...approvedReview,customerCount:3};
  m.read.mockImplementation(async(_page:any,path:string)=>path.includes('/customers?')?
@@ -405,6 +405,7 @@ it('shows real scoped profiles and purchases and drops stale data',async()=>{
  expect(p.data.items[1]).toMatchObject({effectiveDate:'2026-12-02',profile:{name:'合成甲',card:'No.00097',badge:''},login:'2026-12-02 10:15',quantity:1,paid:'298.00'});
  await p.load(true);
  expect(p.data.items.map((v:any)=>v.profile.name)).toEqual(['公开昵称','合成甲','合成乙']);
+ expect(p.data.items.map((v:any)=>v.group)).toEqual(['2026年12月2日','','暂无购买']);
  const tap={currentTarget:{dataset:{id:first.id}}};
  p.openCustomer(tap);expect(p.data.sheet).toBe('customer');
  const late=deferred();m.read.mockReturnValueOnce(late.promise);const request=p.purchases();

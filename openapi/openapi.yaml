@@ -4357,7 +4357,7 @@ paths:
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50}}
         - {name: cursor, in: query, schema: {type: string, maxLength: 600}}
       responses:
-        '200': {description: Current active customers with scoped row keys, effective time, saved display profile, card number, last verified login and attributed paid purchases. No contact details or member UUID.}
+        '200': {description: Current active customers grouped by Shanghai order day, newest verified lastOrderedAt first and nulls last. Includes scoped row keys, effective time, saved display profile, card number, last verified login and attributed paid purchases. No contact details or member UUID.}
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}

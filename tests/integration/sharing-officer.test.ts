@@ -576,7 +576,14 @@ it('records simple approval, binds only after valid orders, and clears expired V
   const linked=await seedOrder(loyal,false,false,{shareId,visitKey:competingKey});
   expect((await pool.query('SELECT referrer_member_id FROM commission_order_snapshot WHERE order_id=$1',[linked.id])).rows[0].referrer_member_id).toBe(next.memberId);
   const walletBefore=await walletMetrics(next);
+  const previousFirst=(await service.customers(next.memberId,{limit:1})).items[0]!;
+  expect(previousFirst.lastOrderedAt!.getTime()).toBeLessThan(linked.at.getTime());
   await pay(linked);
+  const newest=await service.customers(next.memberId,{limit:1});
+  expect(newest.items[0]).toMatchObject({quantity:2,lastOrderedAt:linked.at});
+  const following=await service.customers(next.memberId,{limit:1,cursor:newest.nextCursor});
+  expect(following.items[0]?.id).toBe(previousFirst.id);
+  expect(following.items[0]?.id).not.toBe(newest.items[0]?.id);
   expect((await walletMetrics(next)).pendingCents).toBe(walletBefore.pendingCents+2640);
   const releaseAt=(await pool.query<{occurred_at:Date}>("SELECT occurred_at FROM commission_ledger_entry WHERE order_id=$1 AND kind='release'",[changed.id])).rows[0]!.occurred_at;
   const [year,month]=sharingV2Period(releaseAt).split('-').map(Number);

@@ -412,7 +412,7 @@
   font-weight: 600;
 }
 .officer-buyer-name { font-size: 14px; }
-.officer-customer-list { padding-top: 14px; }
+.officer-customer-list .officer-order-day { margin-bottom: 9px; }
 .officer-customer-card {
   display: block; box-sizing: border-box; width: 100%; margin: 0 0 10px; padding: 14px;
   background: var(--cisme-card); border: 1rpx solid var(--cisme-line); border-radius: var(--cisme-radius-card);

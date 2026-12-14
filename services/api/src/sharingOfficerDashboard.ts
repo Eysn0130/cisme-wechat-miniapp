@@ -34,26 +34,32 @@ const customerKeySql=`overlay(overlay(left(encode(sha256(convert_to(r.officer_id
  placing '5' from 13) placing '8' from 17)::uuid`;
 type PageQuery={limit?:unknown;cursor?:unknown};
 export async function dashboardCustomers(client:DbClient,env:AppEnvironment,officer:string,query:PageQuery,ordersSql:string,appId:string|null){
- const scope=pageScope(['officer-customers',officer]),limit=pageLimit(query.limit),cursor=readPageCursor(query.cursor,scope);
- const result=await client.query<{id:string;buyer_id:string;effective_at:Date;cursor_at:string;login:Date|null}>(`WITH customers AS (
+ // Rank each current customer once, before pagination. Only the sort key uses
+ // epoch for customers without paid orders. No synthetic date leaves the API.
+ const scope=pageScope(['officer-customers-by-order',officer]),limit=pageLimit(query.limit),cursor=readPageCursor(query.cursor,scope);
+ const result=await client.query<{id:string;buyer_id:string;effective_at:Date;cursor_at:string;login:Date|null;
+  quantity:string|null;paid:string|null;refund:string|null;latest:Date|null;last_ordered:Date|null}>(`WITH customers AS (
   SELECT r.buyer_id,r.effective_at,${customerKeySql} AS id ${currentCustomersSql}
- ) SELECT id,buyer_id,effective_at,effective_at::text AS cursor_at,
-   (SELECT max(w.last_login_at) FROM wechat_identity w WHERE w.member_id=buyer_id AND w.adapter='wechat'
-    AND w.provider='wechat_miniprogram' AND w.app_id=$5) AS login FROM customers
-  WHERE ($2::timestamptz IS NULL OR (effective_at,id)<($2,$3::uuid))
-  ORDER BY effective_at DESC,id DESC LIMIT $4`,[officer,cursor?.at??null,cursor?.id??null,limit+1,appId??null]);
- const page=finishPage(result.rows.map(row=>({...row,cursorAt:row.cursor_at})),limit,scope);
- const buyers=page.items.map(row=>row.buyer_id);
- const profiles=await dashboardProfiles(client,env,buyers);
- const totals=await client.query<{buyer_member_id:string;quantity:string;paid:string;refund:string;latest:Date}>(`
+ ), totals AS (
   SELECT buyer_member_id,sum(quantity) AS quantity,sum(cash_merchandise_cents) AS paid,
-   sum(refunded::bigint) AS refund,max(paid_at) AS latest FROM (${ordersSql}) paid_orders GROUP BY buyer_member_id`,[officer,buyers]);
- const summary=new Map(totals.rows.map(row=>[row.buyer_member_id,row]));
- return {...page,items:page.items.map(row=>{
-  const stats=summary.get(row.buyer_id);
-  return {id:row.id,effectiveAt:row.effective_at,profile:profiles.get(row.buyer_id)??null,lastLoginAt:row.login,
-   quantity:Number(stats?.quantity??0),paidCents:Number(stats?.paid??0),refundCents:Number(stats?.refund??0),lastPaidAt:stats?.latest??null};
- })};
+   sum(refunded::bigint) AS refund,max(paid_at) AS latest,max(ordered_at) AS last_ordered
+  FROM (${ordersSql}) paid_orders JOIN customers ON customers.buyer_id=paid_orders.buyer_member_id
+  GROUP BY buyer_member_id
+ ), ranked AS (
+  SELECT c.*,t.*,COALESCE(t.last_ordered,'epoch'::timestamptz) AS sort_at
+  FROM customers c LEFT JOIN totals t ON t.buyer_member_id=c.buyer_id
+ ) SELECT id,buyer_id,effective_at,quantity,paid,refund,latest,last_ordered,sort_at::text AS cursor_at,
+   (SELECT max(w.last_login_at) FROM wechat_identity w WHERE w.member_id=buyer_id AND w.adapter='wechat'
+    AND w.provider='wechat_miniprogram' AND w.app_id=$5) AS login FROM ranked
+  WHERE ($2::timestamptz IS NULL OR (sort_at,id)<($2,$3::uuid))
+  ORDER BY sort_at DESC,id DESC LIMIT $4`,[officer,cursor?.at??null,cursor?.id??null,limit+1,appId??null]);
+ const page=finishPage(result.rows.map(row=>({...row,cursorAt:row.cursor_at})),limit,scope);
+ const profiles=await dashboardProfiles(client,env,page.items.map(row=>row.buyer_id));
+ return {...page,items:page.items.map(row=>({
+  id:row.id,effectiveAt:row.effective_at,profile:profiles.get(row.buyer_id)??null,lastLoginAt:row.login,
+  quantity:Number(row.quantity??0),paidCents:Number(row.paid??0),refundCents:Number(row.refund??0),
+  lastPaidAt:row.latest,lastOrderedAt:row.last_ordered
+ }))};
 }
 
 export async function dashboardPurchases(client:DbClient,officer:string,key:string,query:PageQuery,ordersSql:string){
@@ -64,9 +70,9 @@ export async function dashboardPurchases(client:DbClient,officer:string,key:stri
  if(!customer)sharingFail('SHARING_CUSTOMERS_UNAVAILABLE','客户归属已更新，请刷新列表',403);
  const scope=pageScope(['officer-purchases',officer,key,customer.version,customer.control_version]);
  const limit=pageLimit(query.limit),cursor=readPageCursor(query.cursor,scope);
- const rows=await client.query(`SELECT * FROM (${ordersSql}) paid_orders
+ const rows=await client.query(`SELECT * FROM (${ordersSql} AND s.buyer_member_id=$2::uuid) paid_orders
   WHERE ($3::timestamptz IS NULL OR (ordered_at,order_id)<($3,$4::uuid))
-  ORDER BY ordered_at DESC,order_id DESC LIMIT $5`,[officer,[customer.buyer_id],cursor?.at??null,cursor?.id??null,limit+1]);
+  ORDER BY ordered_at DESC,order_id DESC LIMIT $5`,[officer,customer.buyer_id,cursor?.at??null,cursor?.id??null,limit+1]);
  const page=finishPage(rows.rows.map(r=>({id:r.order_id as string,cursorAt:r.ordered_cursor_at as string,row:r})),limit,scope);
  // Only the verified page can supply order IDs. Read every SKU from the order
  // snapshot, using the current public catalogue solely for navigation and cover.

@@ -46,9 +46,10 @@ async function profileRow(profile:SharedProfile|null|undefined,placeholder:strin
  const badge=memberIdentityBadge(profile?.displayIdentity);
  return {name,card,badge,badgeLabel:identityLabel(badge),avatar:await localMemberAvatar(profile?.avatar,profile?.avatarRevision)};
 }
-type CustomerRecord={id:string;effectiveAt:string;profile:SharedProfile|null;lastLoginAt:string|null;lastPaidAt:string|null;paidCents:number;quantity:number;refundCents:number};
+type CustomerRecord={id:string;effectiveAt:string;profile:SharedProfile|null;lastLoginAt:string|null;lastPaidAt:string|null;lastOrderedAt:string|null;paidCents:number;quantity:number;refundCents:number};
 async function customerRow(row:CustomerRecord){
- return {id:row.id,effectiveDate:officerDate(row.effectiveAt).slice(0,10),profile:await profileRow(row.profile,'会员资料暂不可用'),
+ const ordered=officerDate(row.lastOrderedAt);
+ return {id:row.id,ordered,day:ordered.slice(0,10),effectiveDate:officerDate(row.effectiveAt).slice(0,10),profile:await profileRow(row.profile,'会员资料暂不可用'),
   login:officerDate(row.lastLoginAt)||'暂无记录',recent:officerDate(row.lastPaidAt)||'暂无购买',
   quantity:row.quantity,paid:officerMoney(row.paidCents),refunded:row.refundCents?officerMoney(row.refundCents):''};
 }
@@ -238,6 +239,8 @@ Page({
     const merged:any[]=append?[...new Map([...this.data.items,...rows].map(row=>[row.id,row])).values()]:rows;
     const items=currentTab==='orders'?merged.map((row,index)=>({...row,
      group:row.day!==merged[index-1]?.day?orderDay(row.day,monthIndex===0||Boolean(this.data.orderLineId)):''
+    })):currentTab==='customers'?merged.map((row,index)=>({...row,
+     group:row.day===merged[index-1]?.day?'':row.day?orderDay(row.day,true):row.quantity?'':'暂无购买'
     })):merged;
     this.setData({items,nextCursor:page.nextCursor,hasMore:page.hasMore});
     if(this.resumePurchases){
