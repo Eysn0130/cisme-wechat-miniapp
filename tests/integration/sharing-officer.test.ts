@@ -899,7 +899,14 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  expect((await app.inject({url:customers,headers:auth(shopper)})).statusCode).toBe(403);
  const purchases=customers+'/'+page.items[0].id+'/purchases';
  const detail=await expectOk(app.inject({url:purchases,headers:auth(officer)}));
- expect(detail.items).toMatchObject([{id:original.id,orderedAt:original.at.toISOString(),quantity:1,paidCents:29800,refundCents:0}]);
+ expect(detail.items).toMatchObject([{id:original.id,orderedAt:original.at.toISOString(),quantity:1,paidCents:29800,refundCents:0,
+  lines:[{lineNumber:1,quantity:1,productName:'合成分享商品',productCode:expect.any(String),unitPriceCents:expect.any(Number)}]}]);
+ const code=detail.items[0].lines[0].productCode;
+ await pool.query("UPDATE catalog_product SET publication_status='unpublished' WHERE code=$1",[code]);
+ try{
+  expect((await service.customerPurchases(officer.memberId,page.items[0].id)).items[0]).toMatchObject({paidCents:29800,lines:[{productCode:null,productName:'合成分享商品'}]});
+ }finally{await pool.query("UPDATE catalog_product SET publication_status='published' WHERE code=$1",[code]);}
+ expect((await service.customerPurchases(officer.memberId,page.items[0].id)).items[0]?.lines[0]?.productCode).toBe(code);
  for(const forbidden of [shopper.memberId,'phone','openid','address','recipientName','visitKey'])expect(JSON.stringify([page,detail])).not.toContain(forbidden);
  expect((await app.inject({url:purchases,headers:auth(a)})).statusCode).toBe(403);
  expect((await app.inject({url:purchases})).statusCode).toBe(401);

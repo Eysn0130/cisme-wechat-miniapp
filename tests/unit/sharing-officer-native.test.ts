@@ -410,8 +410,12 @@ it('shows real scoped profiles and purchases and drops stale data',async()=>{
  const late=deferred();m.read.mockReturnValueOnce(late.promise);const request=p.purchases();
  p.purchaseBack();late.resolve({items:[{id:'stale'}]});await request;
  expect(p.data.history).toHaveLength(0);
- m.read.mockResolvedValueOnce({items:[{id:'line',orderedAt:'2026-12-02T02:15:00Z',quantity:1,paidCents:29800,productName:'合成商品',skuLabel:'100mL'}]});
- await p.purchases();expect(p.data.history[0]).toMatchObject({ordered:'2026-12-02 10:15',paid:'298.00'});
+ m.read.mockResolvedValueOnce({items:[{id:'line',orderedAt:'2026-12-02T02:15:00Z',quantity:1,paidAt:'2026-12-02T02:16:00Z',paidCents:29800,lines:[{lineNumber:1,productName:'合成新品',skuLabel:'100mL',unitPriceCents:29800,quantity:1,productCode:'new-sku-2027'}]}]});
+ await p.purchases();expect(p.data.history[0]).toMatchObject({ordered:'2026-12-02 10:15',paidAt:'2026-12-02 10:16',paid:'298.00',lines:[{name:'合成新品',unit:'298.00',quantity:1}]});
+ p.purchaseProduct({currentTarget:{dataset:{code:'other-product'}}});expect(wx.navigateTo).not.toHaveBeenCalled();
+ p.purchaseProduct({currentTarget:{dataset:{code:'new-sku-2027'}}});
+ expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:'/pages/product/index?id=new-sku-2027'}));
+ p.resumePurchases='';
  p.close();p.openCustomer(tap);m.read.mockRejectedValueOnce({status:403});await p.purchases();
  expect(p.data.sheet).toBe('');expect(p.data.selected).toBeNull();
  expect(p.data.items).toEqual([]);expect(p.data.hasMore).toBe(false);

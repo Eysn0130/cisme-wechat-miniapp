@@ -4372,7 +4372,7 @@ paths:
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50}}
         - {name: cursor, in: query, schema: {type: string, maxLength: 600}}
       responses:
-        '200': {description: Order time and payment time, product snapshot, quantity, gross merchandise paid and verified refunds in cents. Newest orders first.}
+        '200': {description: Newest paid orders first. Each item provides orderedAt and paidAt, gross merchandise paidCents and refundCents, quantity and lines with lineNumber, productName, skuLabel, quantity, unitPriceCents, productImage and a nullable public productCode.}
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}

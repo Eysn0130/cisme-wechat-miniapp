@@ -68,8 +68,25 @@ export async function dashboardPurchases(client:DbClient,officer:string,key:stri
   WHERE ($3::timestamptz IS NULL OR (ordered_at,order_id)<($3,$4::uuid))
   ORDER BY ordered_at DESC,order_id DESC LIMIT $5`,[officer,[customer.buyer_id],cursor?.at??null,cursor?.id??null,limit+1]);
  const page=finishPage(rows.rows.map(r=>({id:r.order_id as string,cursorAt:r.ordered_cursor_at as string,row:r})),limit,scope);
- return {...page,items:page.items.map(({id,row})=>({id,orderedAt:row.ordered_at,paidAt:row.paid_at,productName:row.product_name,
-  productImage:row.product_image,skuLabel:row.sku_label,quantity:row.quantity,paidCents:Number(row.cash_merchandise_cents),refundCents:Number(row.refunded)}))};
+ // Only the verified page can supply order IDs. Read every SKU from the order
+ // snapshot, using the current public catalogue solely for navigation and cover.
+ const details=await client.query<{order_id:string;line_number:number;product_name:string;sku_label:string;
+  quantity:number;unit_price_cents:number;image:string|null;code:string|null}>(`
+  SELECT l.order_id,l.line_number,l.product_name,l.sku_label,l.quantity,l.unit_price_cents,
+   COALESCE(p.image_path,l.image_path) AS image,p.code
+  FROM commerce_order_line l LEFT JOIN catalog_product p ON p.id=l.product_id
+   AND p.publication_status='published' AND p.qualification_status='eligible'
+  WHERE l.order_id=ANY($1::uuid[]) ORDER BY l.order_id,l.line_number`,[page.items.map(({id})=>id)]);
+ const lines=new Map<string,typeof details.rows>();
+ for(const line of details.rows){
+  const group=lines.get(line.order_id)??[];
+  group.push(line);lines.set(line.order_id,group);
+ }
+ return {...page,items:page.items.map(({id,row})=>({id,orderedAt:row.ordered_at,paidAt:row.paid_at,
+  quantity:row.quantity,paidCents:Number(row.cash_merchandise_cents),refundCents:Number(row.refunded),
+  lines:(lines.get(id)??[]).map(line=>({lineNumber:line.line_number,productName:line.product_name,
+   productCode:line.code,productImage:line.image,skuLabel:line.sku_label,quantity:line.quantity,unitPriceCents:line.unit_price_cents}))
+ }))};
 }
 
 export function dashboardOrderFilters(month:unknown,fulfillment:unknown){

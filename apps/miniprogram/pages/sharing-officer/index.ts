@@ -52,10 +52,15 @@ async function customerRow(row:CustomerRecord){
   login:officerDate(row.lastLoginAt)||'暂无记录',recent:officerDate(row.lastPaidAt)||'暂无购买',
   quantity:row.quantity,paid:officerMoney(row.paidCents),refunded:row.refundCents?officerMoney(row.refundCents):''};
 }
-function purchaseRow(r:any){
- return {id:r.id,ordered:officerDate(r.orderedAt),paidAt:officerDate(r.paidAt),name:r.productName,
-  variant:catalogSkuLabel(r.productName,r.skuLabel),quantity:r.quantity,paid:officerMoney(r.paidCents),
-  refund:r.refundCents?officerMoney(r.refundCents):'',image:catalogShareCover(nativeCatalogImage(r.productImage),'/pages/sharing-officer/assets')};
+type PurchasedLine={lineNumber:number;productName:string;productCode:string|null;productImage:string|null;
+ skuLabel:string;quantity:number;unitPriceCents:number};
+type PurchasedOrder={id:string;orderedAt:string;paidAt:string;paidCents:number;refundCents:number;lines:PurchasedLine[]};
+function purchaseRow(r:PurchasedOrder){
+ return {id:r.id,ordered:officerDate(r.orderedAt),paidAt:officerDate(r.paidAt),
+  paid:officerMoney(r.paidCents),refund:r.refundCents?officerMoney(r.refundCents):'',
+  lines:r.lines.map(line=>({key:line.lineNumber,name:line.productName,code:line.productCode,
+   variant:catalogSkuLabel(line.productName,line.skuLabel),quantity:line.quantity,unit:officerMoney(line.unitPriceCents),
+   image:catalogShareCover(nativeCatalogImage(line.productImage),'/pages/sharing-officer/assets')}))};
 }
 type AgreementIdentity={version:string;digest:string;effectiveOn:string};
 type AgreementDocument=Omit<AgreementIdentity,'effectiveOn'>&{
@@ -90,7 +95,7 @@ Page({
   dismissNativeKeyboardOnTap,
  alive:false,visible:false,epoch:0,session:'',context:0,qrPath:'',
  qualificationKey:'',
- purchaseAttempt:0,payeeRead:0,payeeHold:0,payeeTouching:false,
+ resumePurchases:'',purchaseAttempt:0,payeeRead:0,payeeHold:0,payeeTouching:false,
  reviewTimer:null as ReturnType<typeof setTimeout>|null,
  reviewApprovalTimer:null as ReturnType<typeof setTimeout>|null,
  reviewFailures:0,
@@ -104,6 +109,7 @@ Page({
   this.reviewFailures=0;
   const session=getApp<IAppOption>().globalData.sessionToken,context=commerceContextRevision();
   if(session!==this.session||context!==this.context){
+   this.resumePurchases='';
    this.stopAgreementTimers();
    this.agreementConsent=null;
    discardQualificationPurchase(this.qualificationKey);
@@ -233,6 +239,11 @@ Page({
      group:row.day!==merged[index-1]?.day?orderDay(row.day,monthIndex===0||Boolean(this.data.orderLineId)):''
     })):merged;
     this.setData({items,nextCursor:page.nextCursor,hasMore:page.hasMore});
+    if(this.resumePurchases){
+     const selected=currentTab==='customers'&&items.find(row=>row.id===this.resumePurchases);
+     this.resumePurchases='';
+     if(selected){this.setData({selected,sheet:'customer'});void this.purchases();}
+    }
    }
   }catch(error){
    if(this.current(epoch)){
@@ -511,6 +522,17 @@ Page({
    if(status===401||status===403)this.setData({...emptyRecords,sheet:'',error:officerError(error)});
    else this.setData({error:officerError(error)});
   }finally{if(current())this.setData({historyLoading:false});}
+ },
+ purchaseProduct(e:WechatMiniprogram.TouchEvent){
+  const code=e.currentTarget.dataset.code;
+  if(!this.current()||this.data.sheet!=='purchases'||!this.data.selected||this.resumePurchases||
+    typeof code!=='string'||!/^[a-z0-9][a-z0-9-]{2,63}$/.test(code)||
+    !this.data.history.some(order=>order.lines.some((line:{code:string|null})=>line.code===code)))return;
+  this.resumePurchases=this.data.selected.id;
+  wx.navigateTo({url:'/pages/product/index?id='+encodeURIComponent(code),fail:()=>{
+   this.resumePurchases='';
+   if(this.current())wx.showToast({title:'商品页暂时无法打开',icon:'none'});
+  }});
  },
  purchaseBack(){
   if(this.data.sheet!=='purchases')return;
