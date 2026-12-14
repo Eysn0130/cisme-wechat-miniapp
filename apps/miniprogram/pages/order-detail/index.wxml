@@ -232,7 +232,7 @@
       <text class="detail-heading" aria-role="heading">安心保障</text>
       <image class="order-assurance__icon" src="./assets/assurance-shield-gold.png" mode="aspectFit" aria-hidden="true"/>
     </view>
-    <button wx:if="{{order.fulfillmentPolicy}}" class="detail-link" hover-class="detail-pressed" bindtap="toggleFulfillment" aria-expanded="{{fulfillmentOpen}}">{{fulfillmentOpen?'收起规则':'退货规则'}}</button>
+    <button wx:if="{{order.fulfillmentPolicy}}" class="detail-link" hover-class="detail-pressed" bindtap="toggleFulfillment" aria-expanded="{{fulfillmentOpen}}">{{fulfillmentOpen?'收起':'配送与售后'}}</button>
   </view>
   <view class="order-assurance__row">
     <text class="order-assurance__label">价格保障</text><text class="order-assurance__status">本单暂无价保约定</text>

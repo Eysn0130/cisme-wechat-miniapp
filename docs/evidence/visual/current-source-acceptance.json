@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "4f3b188776f9e978cd2ffd0561d5b350aeea12dd9c5dee0081231f556cddad82",
+  "packageSourceSha256": "fdee704a07c1d62726b56fbe5a5e25910f95601fdd3d059c99a3770a1347c691",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-14 新商城报价30天发货，订单保留原快照。当前包全路由和真机矩阵仍待验。",
+  "note": "2026-12-14 精简配送与售后摘要及运费说明。当前包全路由和真机矩阵仍待验。",
   "previousSourceRecord": {
-    "packageSourceSha256": "d3adbea5d0bc0ecb709f7d6e61fb6a1efac36c1cc37e77701b0fe3c78767b7ee",
-    "scope": "前一版分享官和管理订单页面验收仅归属于原包。"
+    "packageSourceSha256": "4f3b188776f9e978cd2ffd0561d5b350aeea12dd9c5dee0081231f556cddad82",
+    "scope": "前一版发货承诺的模板检查仅归属于原包。"
   },
   "pendingSourceRebind": false
 }
