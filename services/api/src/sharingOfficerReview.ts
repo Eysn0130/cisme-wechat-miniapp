@@ -75,6 +75,8 @@ export async function sharingReviewDetail(client:DbClient,actor:string,target:st
  const qualification=row.state==='pending'?await sharingQualification(client,target):null;
  const review=row.reviewed_at?{occurredAt:row.reviewed_at,result:row.reviewed_state,reviewer:row.reviewer_name??null,reason:row.decision_reason}:null;
  const agreement=row.accepted_at?{acceptedAt:row.accepted_at,version:row.agreement_version}:null;
+ const previousTermination=row.state==='pending'?(await client.query(`SELECT occurred_at AS "occurredAt",reason,system_assessment AS automatic
+  FROM sharing_officer_event WHERE member_id=$1 AND to_state='terminated' ORDER BY version DESC LIMIT 1`,[target])).rows[0]??null:null;
  const history=(await client.query(`SELECT e.version,e.occurred_at AS "occurredAt",e.to_state AS result,m.display_name AS reviewer,e.reason
   FROM sharing_officer_event e LEFT JOIN member m ON m.id=e.actor_id
   WHERE e.member_id=$1 AND e.from_state='pending' AND e.to_state IN ('active','rejected')
@@ -100,6 +102,6 @@ export async function sharingReviewDetail(client:DbClient,actor:string,target:st
     AND EXISTS(SELECT 1 FROM commission_payment_inbox p WHERE p.order_id=s.order_id AND p.state='applied')) END AS "verifiedPaidOrders"`,[target,scope.commission])).rows[0]:null;
  await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,after_state,trace_id)
   VALUES($1,'sharing.admin.review.read','member',$2,'SHARING_APPLICATION_REVIEW',$3,$4)`,[`member:${actor}`,target,{version:row.version,...scope},randomUUID()]);
- return {officer:reviewView(row),accountState:row.member_status,qualification,review,agreement,history,
+ return {officer:reviewView(row),accountState:row.member_status,qualification,review,agreement,history,previousTermination,
   member:member?{registeredAt:member.created_at,publicPosts:Number(member.post_count),posts,commerce:commerce?{...commerce,orders}:null,referrals}:null};
 }

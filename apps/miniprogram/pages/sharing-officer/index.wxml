@@ -130,13 +130,16 @@
      </block>
      <block wx:elif="{{tab==='customers'}}">
       <view wx:if="{{items.length}}" class="officer-customer-list" aria-label="当前归属客户">
-       <view wx:for="{{items}}" wx:key="id" class="officer-customer-card">
-        <member-avatar src="{{item.profile.avatar}}" kind="{{item.profile.badge}}" size="{{40}}" badge-size="{{31}}" label="{{item.profile.badgeLabel}}" decorative="{{!item.profile.badge}}"/>
-        <text class="officer-customer-name">{{item.profile.name}}</text>
-        <view wx:if="{{item.effectiveDate}}" class="officer-customer-date">
-         <text>{{item.effectiveDate}}</text><text class="officer-customer-caption">归属生效</text>
+       <button wx:for="{{items}}" wx:key="id" class="officer-customer-card {{busy||loading?'control--disabled':''}}" data-id="{{item.id}}" bindtap="openCustomer" disabled="{{busy||loading}}" hover-class="customer-pressed">
+        <view class="customer-main">
+         <member-avatar src="{{item.profile.avatar}}" kind="{{item.profile.badge}}" size="{{42}}" badge-size="{{30}}" label="{{item.profile.badgeLabel}}" decorative="{{!item.profile.badge}}"/>
+         <view class="officer-buyer-meta"><text class="officer-customer-name">{{item.profile.name}}</text><text class="customer-sub">{{item.profile.card}}</text></view>
+         <view class="customer-amount" wx:if="{{item.quantity}}"><text>¥{{item.paid}}</text><text class="customer-sub">已购 {{item.quantity}} 件</text></view>
+         <text wx:else class="customer-sub">暂无购买</text>
+         <image class="officer-entry-caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
         </view>
-       </view>
+        <view class="customer-dates"><view><text class="customer-sub">最近登录</text><text>{{item.login}}</text></view><view><text class="customer-sub">{{item.quantity?'最近购买':'归属生效'}}</text><text>{{item.quantity?item.recent:item.effectiveDate}}</text></view></view>
+       </button>
       </view>
       <view wx:elif="{{!loading&&!error}}" class="officer-empty">暂无当前归属客户</view>
       <button wx:if="{{hasMore}}" class="action-text officer-more {{loading||busy ? 'control--disabled' : ''}}" bindtap="more" disabled="{{loading||busy}}">加载更多</button>
@@ -190,11 +193,11 @@
   </view>
  </view>
  <view wx:if="{{giftMode&&wallet.canShare&&giftActivities.length}}" class="officer-gift-footer"><text wx:if="{{giftError}}" class="officer-error">{{giftError}}</text><button wx:if="{{giftShare}}" class="primary {{loading||!giftAvailable?'primary--disabled':''}}" open-type="share" disabled="{{loading||!giftAvailable}}">分享这份礼遇</button><button wx:else class="primary {{loading||giftShareBusy||!giftAvailable?'primary--disabled':''}}" bindtap="retryGiftShare" loading="{{giftShareBusy}}" disabled="{{loading||giftShareBusy||!giftAvailable}}">{{!giftAvailable?'礼遇已领完':giftError?'重试分享':'准备分享'}}</button></view>
- <view wx:if="{{sheet}}" class="officer-mask {{sheet==='payee-saved'?'officer-mask--saved':''}} {{payeeHeld?'officer-mask--payee-held':''}}" bindtap="close">
+ <view wx:if="{{sheet&&sheet!=='purchases'}}" class="officer-mask {{sheet==='payee-saved'?'officer-mask--saved':''}} {{payeeHeld?'officer-mask--payee-held':''}}" bindtap="close">
   <view class="officer-sheet {{sheet==='payee'||sheet==='payee-saved'?'officer-sheet--payee':''}}" catchtap="stop" aria-role="dialog" aria-modal="true">
    <view wx:if="{{sheet==='payee'}}" class="officer-sheet-grip" aria-hidden="true"/>
    <view class="officer-sheet-head {{sheet==='payee-saved'?'officer-sheet-head--center':''}}">
-    <text>{{sheet==='apply'?'申请分享官':sheet==='payee'||sheet==='payee-saved'?'收款资料':sheet==='referrer'?'查找推荐人':sheet==='share'?'专属分享':'明细'}}</text>
+    <text>{{sheet==='customer'?'客户详情':sheet==='apply'?'申请分享官':sheet==='payee'||sheet==='payee-saved'?'收款资料':sheet==='referrer'?'查找推荐人':sheet==='share'?'专属分享':'明细'}}</text>
     <button wx:if="{{sheet==='payee'||sheet==='payee-saved'}}" class="officer-sheet-close action-text {{busy ? 'control--disabled' : ''}}" bindtap="close" disabled="{{busy}}" aria-label="关闭收款资料"><image src="/assets/icons/close-plum.svg" aria-hidden="true"/></button>
     <button wx:else class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="close" disabled="{{busy}}">关闭</button>
    </view>
@@ -226,9 +229,21 @@
   </block>
   <block wx:elif="{{sheet==='referrer'}}"><label class="officer-field"><text>用户编号</text><input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{code}}" placeholder="输入12位用户编号" data-field="code" bindinput="edit" maxlength="12" disabled="{{busy||pending}}"/></label><button class="action-text {{busy||pending||code.length!==12 ? 'control--disabled' : ''}}" bindtap="previewReferrer" disabled="{{busy||pending||code.length!==12}}">查找用户</button><view wx:if="{{preview}}" class="officer-referrer"><text class="officer-strong">{{preview.label}}</text><text>{{preview.code}}</text><text class="officer-note">{{preview.eligible?(preview.unchanged?'保留当前推荐人。':preview.onFirstValidOrder?'新订单将使用该推荐人，首笔有效成交后更新归属。':'此次选择适用于之后创建的订单。'):'该分享官当前不可选择。'}}</text><button class="primary {{busy||pending||!preview.eligible ? 'primary--disabled' : ''}}" data-action="change_referrer" bindtap="operate" loading="{{busy}}" disabled="{{busy||pending||!preview.eligible}}">确认选择</button></view></block>
   <block wx:elif="{{sheet==='share'}}"><text class="officer-strong">{{selected.name}}</text><image wx:if="{{assets}}" class="officer-qr" src="{{assets.qrPath}}" mode="aspectFit" aria-label="专属商品小程序码"/><view wx:elif="{{busy}}" class="officer-empty">正在生成小程序码</view><button wx:if="{{share}}" class="primary {{busy ? 'primary--disabled' : ''}}" open-type="share" disabled="{{busy}}">分享给朋友</button><button wx:if="{{share}}" class="action-text officer-more {{busy ? 'control--disabled' : ''}}" bindtap="openTimeline" disabled="{{busy}}">分享朋友圈</button></block>
+  <block wx:elif="{{sheet==='customer'&&selected}}">
+   <view class="customer-main customer-person">
+    <member-avatar src="{{selected.profile.avatar}}" kind="{{selected.profile.badge}}" size="{{44}}" badge-size="{{30}}"/>
+    <view class="officer-buyer-meta"><text class="officer-customer-name">{{selected.profile.name}}</text><text class="customer-sub">{{selected.profile.card}}</text></view>
+   </view>
+    <view class="officer-detail-row"><text>归属生效</text><text>{{selected.effectiveDate}}</text></view>
+    <view class="officer-detail-row"><text>最近登录</text><text>{{selected.login}}</text></view>
+    <view class="officer-detail-row"><text>最近购买</text><text>{{selected.recent}}</text></view>
+    <view class="officer-detail-row"><text>商品实付</text><text>¥{{selected.paid}}</text></view>
+    <view wx:if="{{selected.refunded}}" class="officer-detail-row"><text>已退款</text><text>¥{{selected.refunded}}</text></view>
+    <button class="customer-purchases" bindtap="purchases"><text>购置商品</text><text>{{selected.quantity}} 件</text><image class="officer-entry-caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></button>
+  </block>
   <block wx:elif="{{sheet==='detail'&&selected}}"><block wx:if="{{tab==='orders'}}"><text class="officer-strong">{{selected.productName}}</text><text class="officer-note">{{selected.orderNumber}}</text><view class="officer-buyer">
    <member-avatar src="{{selected.buyer.avatar}}" kind="{{selected.buyer.badge}}" size="{{32}}" badge-size="{{25}}" label="{{selected.buyer.badgeLabel}}" decorative="{{!selected.buyer.badge}}"/>
-   <view class="officer-buyer-meta"><text class="officer-buyer-name">{{selected.buyer.name}}</text><text wx:if="{{selected.orderedAt}}" class="officer-customer-caption">{{selected.orderedAt}} 下单</text></view>
+   <view class="officer-buyer-meta"><text class="officer-buyer-name">{{selected.buyer.name}}{{selected.buyer.card?' · '+selected.buyer.card:''}}</text><text wx:if="{{selected.orderedAt}}" class="officer-customer-caption">{{selected.orderedAt}} 下单</text></view>
   </view><view class="officer-detail-row"><text>商品实付</text><text>¥{{selected.cash}}</text></view><view class="officer-detail-row"><text>退款</text><text>¥{{selected.refund}}</text></view><view class="officer-detail-row"><text>下单时佣金比例</text><text>{{selected.rate}}%</text></view><view class="officer-detail-row">
    <view><text>待结算 · 税前</text><text wx:if="{{selected.attributionReviewPending}}" class="officer-muted">归属待财务审核</text></view>
    <text>¥{{selected.pending}}</text>
@@ -242,6 +257,36 @@
   </block>
   <text wx:if="{{error}}" class="officer-error">{{error}}</text><view wx:if="{{pending}}" class="officer-actions"><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="recover" disabled="{{busy}}">查询上次操作</button><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="recover" data-abandon="{{true}}" disabled="{{busy}}">结束这次请求</button></view>
  </scroll-view></view></view>
+ <view wx:if="{{sheet==='purchases'&&selected}}" class="purchase-panel" aria-role="dialog" aria-modal="true" aria-label="购置商品">
+  <view class="topbar"><button class="topbar__back customer-back" bindtap="purchaseBack" aria-label="返回客户详情"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">购置商品</text></view>
+  <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="purchase-scroll">
+   <view class="purchase-body">
+    <view class="customer-main purchase-owner">
+     <member-avatar src="{{selected.profile.avatar}}" kind="{{selected.profile.badge}}" size="{{44}}" badge-size="{{30}}"/>
+     <view class="officer-buyer-meta"><text class="officer-customer-name">{{selected.profile.name}}</text><text class="customer-sub">{{selected.profile.card}}</text></view>
+     <view class="customer-amount"><text>¥{{selected.paid}}</text><text class="customer-sub">已购 {{selected.quantity}} 件</text></view>
+    </view>
+    <view wx:for="{{history}}" wx:key="id" class="customer-order">
+     <view class="purchase-time"><text>下单时间</text><text>{{item.ordered}}</text></view>
+     <view wx:for="{{item.lines}}" wx:for-item="line" wx:key="key" class="order-product">
+      <image class="order-product__image" src="{{line.image}}" mode="aspectFill" aria-hidden="true"/>
+      <view class="order-product__content">
+       <text class="order-product__name">{{line.name}}</text>
+       <text wx:if="{{line.variant}}" class="order-product__spec">{{line.variant}}</text>
+       <text class="purchase-unit">¥{{line.unit}} × {{line.quantity}}</text>
+      </view>
+      <button wx:if="{{line.code}}" class="action-text purchase-link" data-code="{{line.code}}" bindtap="purchaseProduct" aria-label="查看{{line.name}}商品页">商品页<image class="officer-entry-caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></button>
+     </view>
+     <view class="purchase-total"><text class="customer-sub">{{item.paidAt}} 付款</text><text>实付 ¥{{item.paid}}</text></view>
+     <text wx:if="{{item.refund}}" class="customer-refund">已退 ¥{{item.refund}}</text>
+    </view>
+    <text wx:if="{{error}}" class="officer-error" aria-live="polite">{{error}}</text>
+    <view wx:if="{{historyLoading}}" class="officer-empty" aria-live="polite">正在读取商品…</view>
+    <button wx:elif="{{historyMore||error}}" class="action-text officer-more" bindtap="purchases">{{error?'重试':'加载更多'}}</button>
+    <view wx:elif="{{!history.length}}" class="officer-empty">暂无已付款商品</view>
+   </view>
+  </scroll-view>
+ </view>
  <view wx:if="{{agreementOpen}}" class="officer-agreement-overlay {{agreementClosing ? 'officer-agreement-overlay--closing' : ''}} {{agreementReduced ? 'officer-agreement-overlay--still' : ''}}">
   <view class="officer-agreement-scrim" catchtouchmove="stop" aria-hidden="true"/>
   <view class="officer-agreement-panel" aria-role="dialog" aria-modal="true" aria-label="{{agreement.title}}">

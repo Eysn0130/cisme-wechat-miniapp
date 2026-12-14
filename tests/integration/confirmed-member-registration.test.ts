@@ -51,6 +51,7 @@ it('does not create a member, award points or consume a number while browsing an
 it('keeps an interrupted identity outside member lists, identifiers, rewards and business services',async()=>{
   const before=await state(),pending=await login('interrupted-registration');
   const me=(await app.inject({url:'/v1/me',headers:headers(pending.sessionToken)})).json();
+  expect((await pool.query("SELECT last_login_at FROM wechat_identity WHERE member_id=$1 AND adapter='wechat'",[pending.memberId])).rows[0].last_login_at).toBeInstanceOf(Date);
   expect(me).toMatchObject({id:pending.memberId,registration_completed_at:null,card_number:null,user_code:null});
   expect(await state()).toMatchObject({members:before.members+1,cards:before.cards,last_number:before.last_number,grants:before.grants});
   for(const url of ['/v1/bootstrap/home','/v1/me/care-profile','/v1/me/orders','/v1/me/rewards','/v1/management/users']){

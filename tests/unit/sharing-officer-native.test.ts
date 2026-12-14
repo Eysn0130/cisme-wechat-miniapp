@@ -393,27 +393,39 @@ it('reveals the saved account only while the touch is held, including a response
  expect(p.data).toMatchObject({payeeDetails:null,payeeHeld:false,payeeSummary:null});
 });
 
-it('distinguishes private customers across pages, preserves the public projection and drops stale data',async()=>{
- const first={id:'a1234567-0000-5000-8000-000000000000',profile:null,effectiveAt:'2026-12-01T17:10:00Z'};
- const second={...first,id:'b1234567-0000-5000-8000-000000000000'};
+it('shows real scoped profiles and purchases and drops stale data',async()=>{
+ const first={id:'a1234567-0000-5000-8000-000000000000',profile:{nickname:'合成甲',cardNumber:'00097'},effectiveAt:'2026-12-01T17:10:00Z',lastLoginAt:'2026-12-02T02:15:00Z',quantity:1,paidCents:29800};
+ const second={...first,profile:{nickname:'合成乙'},id:'b1234567-0000-5000-8000-000000000000'};
  const visible={...first,id:'c1234567-0000-5000-8000-000000000000',profile:{nickname:'公开昵称',displayIdentity:'sharing-officer'}};
  const dashboard={...approvedReview,customerCount:3};
  m.read.mockImplementation(async(_page:any,path:string)=>path.includes('/customers?')?
   path.includes('cursor=next')?{items:[first,second],hasMore:true,nextCursor:'third'}:{items:[visible,first],hasMore:true,nextCursor:'next'}:dashboard);
  const p=await mount('consumer');p.onShow();await flush();p.changeTab({detail:{value:'customers'}});await flush();
  expect(p.data.items[0].profile).toMatchObject({name:'公开昵称',badge:'sharing-officer'});
- expect(p.data.items[1]).toMatchObject({effectiveDate:'2026-12-02',profile:{name:'客户 · A1234567',avatar:'',badge:''}});
+ expect(p.data.items[1]).toMatchObject({effectiveDate:'2026-12-02',profile:{name:'合成甲',card:'No.00097',badge:''},login:'2026-12-02 10:15',quantity:1,paid:'298.00'});
  await p.load(true);
- expect(p.data.items.map((v:any)=>v.profile.name)).toEqual(['公开昵称','客户 · A1234567','客户 · B1234567']);
- m.read.mockRejectedValueOnce({status:403});await p.load(true);
+ expect(p.data.items.map((v:any)=>v.profile.name)).toEqual(['公开昵称','合成甲','合成乙']);
+ const tap={currentTarget:{dataset:{id:first.id}}};
+ p.openCustomer(tap);expect(p.data.sheet).toBe('customer');
+ const late=deferred();m.read.mockReturnValueOnce(late.promise);const request=p.purchases();
+ p.purchaseBack();late.resolve({items:[{id:'stale'}]});await request;
+ expect(p.data.history).toHaveLength(0);
+ m.read.mockResolvedValueOnce({items:[{id:'line',orderedAt:'2026-12-02T02:15:00Z',quantity:1,paidAt:'2026-12-02T02:16:00Z',paidCents:29800,lines:[{lineNumber:1,productName:'合成新品',skuLabel:'100mL',unitPriceCents:29800,quantity:1,productCode:'new-sku-2027'}]}]});
+ await p.purchases();expect(p.data.history[0]).toMatchObject({ordered:'2026-12-02 10:15',paidAt:'2026-12-02 10:16',paid:'298.00',lines:[{name:'合成新品',unit:'298.00',quantity:1}]});
+ p.purchaseProduct({currentTarget:{dataset:{code:'other-product'}}});expect(wx.navigateTo).not.toHaveBeenCalled();
+ p.purchaseProduct({currentTarget:{dataset:{code:'new-sku-2027'}}});
+ expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:'/pages/product/index?id=new-sku-2027'}));
+ p.resumePurchases='';
+ p.close();p.openCustomer(tap);m.read.mockRejectedValueOnce({status:403});await p.purchases();
+ expect(p.data.sheet).toBe('');expect(p.data.selected).toBeNull();
  expect(p.data.items).toEqual([]);expect(p.data.hasMore).toBe(false);
  await p.load();p.onHide();expect(p.data.items).toEqual([]);
 });
-it('uses an order suffix only for private buyers and suppresses unverified identities',async()=>{
+it('renders only server-projected buyers including verified operations cases',async()=>{
  const order={id:'one',orderNumber:'CM20261201ABCDEF123456',basisPoints:1000,productName:'合成商品',skuLabel:'100mL'};
- const buyer={nickname:'审核通过'};
+ const buyer={nickname:'合成买家'};
  m.read.mockImplementation(async(_page:any,path:string)=>path.includes('/orders?')?{items:[order,{...order,id:'two',buyer},{...order,id:'three',buyer,attributionReviewPending:true}]}:approvedReview);
  const p=await mount('consumer');p.onShow();await flush();p.changeTab({detail:{value:'orders'}});await flush();
- expect(p.data.items.map((v:any)=>v.buyer.name)).toEqual(['订单尾号 123456','审核通过','归属待核']);
+ expect(p.data.items.map((v:any)=>v.buyer.name)).toEqual(['会员资料暂不可用','合成买家','合成买家']);
  m.read.mockRejectedValueOnce({status:503});await p.load();expect(p.data.items).toEqual([]);
 });

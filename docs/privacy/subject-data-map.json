@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "b97c6da850fb29c1887e9da6d261621a0aaae11e02e950c39b1b138ffd8348bf",
+  "migrationSetSha256": "c23d971440f6affbf8271bfaa579bfeac3019f9821e2e8c7fd7945dbcb69a5a2",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -9531,6 +9531,37 @@
       ]
     },
     {
+      "table": "sharing_legacy_assessment",
+      "subjectPaths": [
+        [
+          "sharing_legacy_assessment.approval_id -> sharing_officer_event.id",
+          "sharing_officer_event.actor_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_legacy_assessment.approval_id -> sharing_officer_event.id",
+          "sharing_officer_event.member_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "Use only the approved member on the referenced event for monthly assessment export. Exclude internal approval identifiers and the reviewer.",
+      "exportFields": [
+        "through_period",
+        "valid_order_counts",
+        "terminated",
+        "reviewed_at"
+      ],
+      "excludedFields": [
+        "approval_id"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "NECESSARY_QUALIFICATION_AND_FINANCIAL_EVIDENCE_WITH_LEGAL_HOLD; NO_AUTOMATIC_PURGE_POLICY_INFERRED",
+      "fullSubjectResolverStatus": "APPROVED_TYPED_OWNER_PROJECTION_IMPLEMENTED"
+    },
+    {
       "table": "sharing_link",
       "subjectPaths": [
         [
@@ -10106,6 +10137,71 @@
         "account"
       ],
       "accountClosure": "Same minimum-data financial/legal-hold guard; reviewed encrypted payment evidence is retained independently."
+    },
+    {
+      "table": "sharing_performance_release",
+      "subjectPaths": [
+        [
+          "sharing_performance_release.policy_id -> sharing_policy.id",
+          "sharing_policy.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_performance_release.relation_id -> sharing_relation_event.id",
+          "sharing_relation_event.buyer_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_performance_release.relation_id -> sharing_relation_event.id",
+          "sharing_relation_event.from_officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_performance_release.relation_id -> sharing_relation_event.id",
+          "sharing_relation_event.to_officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_performance_release.relation_id -> sharing_relation_event.id",
+          "sharing_relation_event.visit_id -> sharing_visit.id",
+          "sharing_visit.share_id -> sharing_link.share_id",
+          "sharing_link.officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_performance_release.relation_id -> sharing_relation_event.id",
+          "sharing_relation_event.visit_id -> sharing_visit.id",
+          "sharing_visit.visitor_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_performance_release.termination_id -> sharing_officer_event.id",
+          "sharing_officer_event.actor_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_performance_release.termination_id -> sharing_officer_event.id",
+          "sharing_officer_event.member_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "Internal eligibility evidence for restoring the same customer relationship after performance termination. Existing owner exports cover relation and qualification events. Exclude internal references and the restoration snapshot.",
+      "exportFields": [],
+      "excludedFields": [
+        "termination_id",
+        "relation_id",
+        "policy_id",
+        "expires_at"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "NECESSARY_QUALIFICATION_AND_FINANCIAL_EVIDENCE_WITH_LEGAL_HOLD; NO_AUTOMATIC_PURGE_POLICY_INFERRED",
+      "fullSubjectResolverStatus": "RELATIONSHIPS_MAPPED_NOT_EXPORT_AUTHORIZATION"
     },
     {
       "table": "sharing_policy",
@@ -12943,7 +13039,8 @@
         "unionid",
         "created_at",
         "app_id",
-        "provider"
+        "provider",
+        "last_login_at"
       ],
       "excludedFields": [
         "id",

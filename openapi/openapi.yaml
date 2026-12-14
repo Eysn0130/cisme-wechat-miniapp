@@ -4344,7 +4344,7 @@ paths:
         - {name: month, in: query, description: Order creation month in Asia/Shanghai for the timeline view, schema: {type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'}}
         - {name: fulfillment, in: query, description: Fulfillment filter for the timeline view, schema: {type: string, enum: [unshipped, shipped, received]}}
       responses:
-        '200': {description: Verified paid orders. The timeline view uses order creation time and includes an approved public nickname and avatar only for already attributed orders of the active officer. No buyer contact details or member identifiers.}
+        '200': {description: Verified paid orders. The timeline view uses order creation time and includes the saved display identity only for verified attribution or an evidence-backed operations case of the active officer. No buyer contact details or member identifiers.}
         '401': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
   /v1/me/sharing-officer/customers:
@@ -4357,7 +4357,22 @@ paths:
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50}}
         - {name: cursor, in: query, schema: {type: string, maxLength: 600}}
       responses:
-        '200': {description: Current active customer relationships with opaque row keys, effective time, and approved public profile or null}
+        '200': {description: Current active customers with scoped row keys, effective time, saved display profile, card number, last verified login and attributed paid purchases. No contact details or member UUID.}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /v1/me/sharing-officer/customers/{customerId}/purchases:
+    get:
+      tags: [Attribution]
+      operationId: sharingOfficerCustomerPurchases
+      summary: Verified paid merchandise attributed to this officer for one current customer
+      security: [{session: []}]
+      parameters:
+        - {name: customerId, in: path, required: true, schema: {type: string, format: uuid}, description: Opaque officer-scoped row key}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50}}
+        - {name: cursor, in: query, schema: {type: string, maxLength: 600}}
+      responses:
+        '200': {description: Newest paid orders first. Each item provides orderedAt and paidAt, gross merchandise paidCents and refundCents, quantity and lines with lineNumber, productName, skuLabel, quantity, unitPriceCents, productImage and a nullable public productCode.}
         '401': {$ref: '#/components/responses/Problem'}
         '403': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}

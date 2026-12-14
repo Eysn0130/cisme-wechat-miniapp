@@ -212,6 +212,9 @@ export class PlatformService {
       });
       const onboardingRequired=Boolean((await client.query(`SELECT 1 FROM member_care_profile
         WHERE member_id=$1 AND required AND completed_at IS NULL`,[memberId])).rowCount);
+      if (input.adapter === 'wechat') {
+        await client.query('UPDATE wechat_identity SET last_login_at=GREATEST(last_login_at,$2::timestamptz) WHERE id=$1',[identityId,now]);
+      }
       const settledShareVisits = recoverShares ? await recoverShares(client,memberId) : undefined;
       return { memberId, identityId, principalId, onboardingRequired, ...(settledShareVisits ? {settledShareVisits} : {}) };
     });

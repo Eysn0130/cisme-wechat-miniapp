@@ -14,5 +14,3 @@
 @media(max-width:350px){.post-row__date{display:none}.post-row__cover{width:112rpx;height:136rpx}.management-ui .post-row__actions .text-button{padding-left:6rpx;padding-right:6rpx}.post-row__stats{font-size:11px}}
 
 .posts-summary{flex-wrap:wrap;column-gap:8rpx}.posts-summary .text-button{padding-left:8rpx;padding-right:8rpx}
-.profile-review{display:flex;align-items:center;gap:24rpx;font-size:16px;line-height:1.5;overflow-wrap:anywhere}
-.profile-review text{flex:1;min-width:0}

@@ -185,7 +185,9 @@ export class SharingOfficerFinance {
  }
  private async validateLine(client:DbClient,line:Row){
   const sources=(await client.query(`${sharingOrderProjection} JOIN sharing_settlement_allocation a ON a.order_id=s.order_id
-   WHERE a.line_id=$1 AND s.program='sharing_officer'`,[line.id])).rows;
+   WHERE a.line_id=$1 AND ${verifiedSharingOrderSql} AND s.referrer_member_id=$2`,[line.id,line.member_id])).rows;
+  const expected=(await client.query('SELECT count(*)::int AS n FROM sharing_settlement_allocation WHERE line_id=$1',[line.id])).rows[0].n;
+  if(sources.length!==expected)fail('SHARING_SETTLEMENT_SOURCE_CHANGED','付款核验记录已变化，请重新核对');
   if(!sources.length)fail('SHARING_ALLOCATION_MISSING','结算来源缺失');
   for(const source of sources){const view=sharingOrderView(source);
    if(view.disputed||view.orderStatus!=='paid'||view.reservedRecoveryCents>0||view.outstandingRecoveryCents>0)
@@ -211,8 +213,8 @@ export class SharingOfficerFinance {
    const orderIds=(await client.query(`SELECT s.order_id FROM commission_order_snapshot s WHERE s.program='sharing_officer'
     AND s.referrer_member_id=$1 AND s.source_kind='verified_commerce' AND s.created_at<$2 ORDER BY s.order_id`,[owner.member_id,cutoff])).rows;
    for(const row of orderIds)await client.query('SELECT id FROM commerce_order WHERE id=$1 FOR UPDATE',[row.order_id]);
-   const views=(await client.query(`${sharingOrderProjection} WHERE s.program='sharing_officer' AND s.referrer_member_id=$1
-    AND s.source_kind='verified_commerce' AND s.created_at<$2`,[owner.member_id,cutoff])).rows.map(sharingOrderView);
+   const views=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1
+    AND s.created_at<$2`,[owner.member_id,cutoff])).rows.map(sharingOrderView);
    if(views.some(r=>r.outstandingRecoveryCents>0)){skipped.push(owner.member_id);continue;}
    const allocations:Array<{orderId:string;amount:number}>=[];
    for(const row of views){

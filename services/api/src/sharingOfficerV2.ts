@@ -78,16 +78,57 @@ export async function bindReleasedSharingCustomer(client:DbClient,orderId:string
  }
 }
 
+// Called under the approving officer's row lock. A later choice, removal,
+// reassignment, expiry or account closure must survive re-approval.
+export async function restorePerformanceCustomers(client:DbClient,officer:string,actor:string,version:number){
+ const prior=(await client.query(`SELECT id,version,system_assessment FROM sharing_officer_event
+  WHERE member_id=$1 AND to_state='terminated' ORDER BY version DESC LIMIT 1`,[officer])).rows[0];
+ if(!prior?.system_assessment)return;
+ const candidates=(await client.query(`SELECT e.buyer_id,e.version,e.visit_id,e.source,a.policy_id,a.expires_at::text AS expires
+  FROM sharing_performance_release a JOIN sharing_relation_event e ON e.id=a.relation_id
+  WHERE a.termination_id=$1 AND e.to_officer_id=$2 AND e.buyer_id<>$2 ORDER BY e.buyer_id`,[prior.id,officer])).rows;
+ let restored=0;
+ for(const row of candidates){
+  const buyer=row.buyer_id;
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-relation:${buyer}`]);
+  const inserted=await client.query(`WITH RECURSIVE chain(id) AS (
+    SELECT $1::uuid UNION SELECT r.officer_id FROM chain c JOIN sharing_customer_relation r ON r.buyer_id=c.id
+    WHERE r.removed_at IS NULL AND (r.expires_at IS NULL OR r.expires_at>clock_timestamp())
+   ), restored AS (
+    INSERT INTO sharing_customer_relation(buyer_id,officer_id,visit_id,source,effective_at,expires_at,policy_id,version)
+    SELECT $2,$1,$3,$4,clock_timestamp(),$5::timestamptz,$6,$7::int+1
+    WHERE ($5::timestamptz IS NULL OR $5>clock_timestamp())
+     AND EXISTS(SELECT 1 FROM member WHERE id=$2 AND status='active' AND registration_completed_at IS NOT NULL)
+     AND NOT EXISTS(SELECT 1 FROM chain WHERE id=$2)
+     AND NOT EXISTS(SELECT 1 FROM sharing_relation_event WHERE buyer_id=$2 AND version>$7)
+     AND NOT EXISTS(SELECT 1 FROM sharing_v2_referral_intent WHERE buyer_id=$2 AND state='pending' AND source='member_choice')
+     AND NOT EXISTS(SELECT 1 FROM commercial_referral_relation WHERE referred_member_id=$2)
+     ON CONFLICT(buyer_id) DO NOTHING RETURNING *
+   ) INSERT INTO sharing_relation_event(buyer_id,version,to_officer_id,visit_id,source,occurred_at)
+     SELECT buyer_id,version,officer_id,visit_id,source,effective_at FROM restored`,
+   [officer,buyer,row.visit_id,row.source,row.expires,row.policy_id,row.version]);
+  restored+=inserted.rowCount??0;
+ }
+ await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
+   VALUES($1,'sharing.performance_reinstatement','sharing_officer',$2,$3,$4)`,
+  [`member:${actor}`,officer,{terminationVersion:prior.version,version,restored,skipped:candidates.length-restored},`sharing-restore:${officer}:${version}`]);
+}
+
 export async function assessSharingV2Performance(pool:pg.Pool,limit=25,asOf?:Date){
  return transaction(pool,async client=>{
   const now=asOf??(await client.query<{at:Date}>('SELECT clock_timestamp() AS at')).rows[0]!.at;
   const [year,month]=sharingV2Period(now).split('-').map(Number);
   const periods=[3,2,1].map(offset=>new Date(Date.UTC(year!,month!-1-offset,1)).toISOString().slice(0,7));
   const through=periods[2]!;
-  const selected=(await client.query(`SELECT o.member_id,o.version,o.v2_application_version
+  const selected=(await client.query(`SELECT o.member_id,o.version,o.v2_application_version,approval.id AS approval_id,
+    COALESCE(sharing_v2_approval_at(o.member_id,o.v2_application_version),approval.occurred_at) AS approved_at
    FROM sharing_officer o
-   WHERE o.state='active' AND sharing_v2_approval_at(o.member_id,o.v2_application_version) < $2
+   LEFT JOIN LATERAL(SELECT id,occurred_at FROM sharing_officer_event h
+    WHERE o.v2_application_version IS NULL AND h.member_id=o.member_id AND h.to_state='active'
+      AND h.from_state='pending' ORDER BY h.version DESC LIMIT 1) approval ON true
+   WHERE o.state='active' AND COALESCE(sharing_v2_approval_at(o.member_id,o.v2_application_version),approval.occurred_at)<$2
      AND NOT EXISTS(SELECT 1 FROM sharing_v2_assessment r WHERE r.member_id=o.member_id AND r.application_version=o.v2_application_version AND r.through_period=$1)
+     AND NOT EXISTS(SELECT 1 FROM sharing_legacy_assessment r WHERE r.approval_id=approval.id AND r.through_period=$1)
    ORDER BY o.member_id LIMIT $3 FOR UPDATE OF o SKIP LOCKED`,[through,sharingV2Cutoff(periods[0]!),limit])).rows;
   let terminated=0;
   for(const officer of selected){
@@ -97,22 +138,35 @@ export async function assessSharingV2Performance(pool:pg.Pool,limit=25,asOf?:Dat
    const releases=(await client.query<{occurred_at:Date}>(`SELECT l.occurred_at FROM commission_ledger_entry l
      JOIN commission_order_snapshot s ON s.order_id=l.order_id
      JOIN commerce_order o ON o.id=s.order_id
-     WHERE l.kind='release' AND s.referrer_member_id=$1 AND s.sharing_v2_application_version=$2
+     JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
+     JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
+     WHERE l.kind='release' AND s.referrer_member_id=$1 AND l.referrer_member_id=$1
+       AND s.sharing_v2_application_version IS NOT DISTINCT FROM $2::int
+       AND s.program='sharing_officer' AND s.source_kind='verified_commerce' AND o.transaction_source_kind='verified_commerce'
+       AND s.buyer_member_id=o.member_id AND o.member_id<>$1 AND o.paid_at IS NOT NULL
+       AND amounts.payer_total_cents>o.shipping_cents AND s.created_at>=$5
        AND l.occurred_at >= $3 AND l.occurred_at < $4 AND o.status='paid'
        AND NOT EXISTS(SELECT 1 FROM commission_refund_intent r WHERE r.order_id=s.order_id AND r.state='succeeded')
        AND COALESCE((SELECT sum(amount_cents) FROM commission_ledger_entry n WHERE n.order_id=s.order_id AND n.kind IN ('accrual','refund_reversal')),0)>0`,
-    [officer.member_id,officer.v2_application_version,sharingV2Cutoff(previousMonth),sharingV2Cutoff(through)])).rows;
+    [officer.member_id,officer.v2_application_version,sharingV2Cutoff(previousMonth),sharingV2Cutoff(through),officer.approved_at])).rows;
    const counts=periods.map(period=>releases.filter(row=>sharingV2Period(row.occurred_at)===period).length);
    const zero=counts.every(count=>count===0);
-   await client.query(`INSERT INTO sharing_v2_assessment(member_id,application_version,through_period,valid_order_counts,terminated)
+   if(officer.approval_id)await client.query(`INSERT INTO sharing_legacy_assessment(approval_id,through_period,valid_order_counts,terminated)
+    VALUES($1,$2,$3,$4)`,[officer.approval_id,through,counts,zero]);
+   else await client.query(`INSERT INTO sharing_v2_assessment(member_id,application_version,through_period,valid_order_counts,terminated)
     VALUES($1,$2,$3,$4,$5)`,[officer.member_id,officer.v2_application_version,through,counts,zero]);
    if(!zero)continue;
    const reason='连续三个月有效推荐业绩为零';
    const row=(await client.query(`UPDATE sharing_officer SET state='terminated',review_reason=$2,version=version+1,
     updated_at=clock_timestamp() WHERE member_id=$1 RETURNING version`,[officer.member_id,reason])).rows[0];
+   const termination=(await client.query(`INSERT INTO sharing_officer_event(member_id,version,from_state,to_state,actor_id,reason,system_assessment)
+    VALUES($1,$2,'active','terminated',NULL,$3,true) RETURNING id`,[officer.member_id,row.version,reason])).rows[0];
+   await client.query(`INSERT INTO sharing_performance_release(termination_id,relation_id,policy_id,expires_at)
+    SELECT $1,e.id,r.policy_id,r.expires_at FROM sharing_customer_relation r
+    JOIN sharing_relation_event e ON e.buyer_id=r.buyer_id AND e.version=r.version AND e.to_officer_id=r.officer_id
+    WHERE r.officer_id=$2 AND r.removed_at IS NULL AND r.effective_at<=clock_timestamp()
+     AND (r.expires_at IS NULL OR r.expires_at>clock_timestamp())`,[termination.id,officer.member_id]);
    const cleared=await clearSharingV2Referrals(client,officer.member_id);
-   await client.query(`INSERT INTO sharing_officer_event(member_id,version,from_state,to_state,actor_id,reason,system_assessment)
-    VALUES($1,$2,'active','terminated',NULL,$3,true)`,[officer.member_id,row.version,reason]);
    await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
     VALUES('worker:sharing-v2-performance','sharing.monthly_eligibility','sharing_officer',$1,$2,$3)`,
    [officer.member_id,{applicationVersion:officer.v2_application_version,periods,counts,cleared},`sharing-v2:${through}:${officer.member_id}`]);

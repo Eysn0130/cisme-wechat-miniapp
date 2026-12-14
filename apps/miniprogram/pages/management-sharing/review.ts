@@ -58,7 +58,7 @@ export function officerReviewView(data:any){
  const {member,officer,agreement,review,qualification,history}=data;
  const commerce=member?.commerce;
  const accountActive=data.accountState==='active';
- return {accountActive,qualificationMet:qualification?.met===true,canApprove:accountActive&&qualification?.met===true,reason:officer.reviewReason||'',
+ return {accountActive,previousTermination:data.previousTermination?{date:officerDate(data.previousTermination.occurredAt),reason:data.previousTermination.reason}:null,qualificationMet:qualification?.met===true,canApprove:accountActive&&qualification?.met===true,reason:officer.reviewReason||'',
   agreement:agreement?{accepted:officerDate(agreement.acceptedAt),version:agreement.version}:null,
   review:review?decision(review):null,history:(history??[]).map(decision),
   member:member?{registered:officerDate(member.registeredAt).slice(0,10),referrals:member.referrals,publicPosts:member.publicPosts,

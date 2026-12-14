@@ -14,6 +14,8 @@ beforeAll(async()=>{
 afterAll(async()=>{await pool.end();});
 it('removes only the unused bootstrap and reapplies while preserving prior tables',async()=>{
  const c=await pool.connect();try{await c.query('BEGIN');
+  const [renewalUp,renewalDown]=(await readFile('db/migrations/202612140002_sharing_renewal.sql','utf8')).split('-- migrate:down') as [string,string];
+  await c.query(renewalDown);await c.query(renewalUp);await c.query(renewalDown);
   await c.query(confirmedDown);
   await c.query(confirmedUp);
   expect((await c.query("SELECT to_regclass('public.sharing_confirmed_order') AS name")).rows[0].name).toBe('sharing_confirmed_order');
