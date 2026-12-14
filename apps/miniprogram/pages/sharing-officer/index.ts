@@ -435,7 +435,7 @@ Page({
   await this.previewReferrer();
  },
  close(){if(!this.data.busy){this.purchaseAttempt++;this.stopPayeeHold();this.payeeRead++;this.cleanupQr();this.setData({...payeeCleared,sheet:'',selected:null,history:[],historyCursor:null,historyMore:false,historyLoading:false,assets:null,preview:null,legalName:'',channel:'',account:'',error:''});}},
- stop(){},back(){if(this.data.agreementOpen){this.closeAgreement();return;}if(this.data.busy)return;if(['purchases','contact'].includes(this.data.sheet)){this.purchaseBack();return;}if(this.data.sheet){this.close();return;}wx.navigateBack({fail:()=>wx.switchTab({url:'/pages/profile/index'})});},
+ stop(){},back(){if(this.data.agreementOpen){this.closeAgreement();return;}if(this.data.busy)return;if(this.data.sheet==='purchases'){this.purchaseBack();return;}if(this.data.sheet){this.close();return;}wx.navigateBack({fail:()=>wx.switchTab({url:'/pages/profile/index'})});},
  async operate(e:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.pending||!this.current())return;const action=String(e.currentTarget.dataset.action);let input:Record<string,unknown>;
   if(action==='apply'){const consent=this.applicationConsent();if(this.data.sheet!=='apply'||!consent)return;input={note:this.data.note,agreement:{...consent,accepted:true}};}else if(action==='payee'&&this.data.sheet==='payee')input={legalName:this.data.legalName,channel:this.data.channel,account:this.data.account,expectedVersion:this.data.wallet?.payee?.version??0};
   else if(action==='change_referrer'&&this.data.preview?.eligible===true)input={code:this.data.preview.code,confirmed:true,expectedVersion:this.data.wallet?.relation?.version??0,...(this.data.wallet?.pendingReferrer?{expectedPendingId:this.data.wallet.pendingReferrer.id}:{})};else return;
@@ -482,13 +482,7 @@ Page({
  },
  previewCode(){if(this.qrPath)wx.previewImage({current:this.qrPath,urls:[this.qrPath]});},
  cleanupQr(){if(this.qrPath){try{wx.getFileSystemManager().unlinkSync(this.qrPath);}catch{}this.qrPath='';}},
- onShareAppMessage(event?:WechatMiniprogram.Page.IShareAppMessageOption){
-  const contact=event?.target?.dataset?.contact;
-  // Never allow a previous promotion or a screenshot of customer data into a contact card.
-  if(contact||this.data.tab==='customers')return {
-   title:contact==='introduce'?'方便的话，可以帮我引荐一下吗？':contact==='hello'?'你好，最近洗护体验怎么样？':'CISME',
-   path:'/pages/shop/index',imageUrl:'/assets/cisme/onboarding-pearl-seal-v1.png'
-  };
+ onShareAppMessage(){
   if(this.data.giftMode){const share=this.current()&&this.data.wallet?.canShare&&this.data.giftShare?.activityId===this.data.giftActivityId?this.data.giftShare:null;return {title:'送你一份旅行洗护礼遇',path:share?.path??'/pages/home/index',imageUrl:'/assets/cisme/travel-reward-share-v2.jpg'};}
   const share=this.current()&&this.data.wallet?.canShare?this.data.share:null;
   return share?.path?{title:share.title,path:share.path,imageUrl:share.imageUrl}
@@ -518,12 +512,8 @@ Page({
    else this.setData({error:officerError(error)});
   }finally{if(current())this.setData({historyLoading:false});}
  },
- contactCustomer(){
-  if(this.current()&&this.data.sheet==='customer'&&this.data.selected&&this.data.wallet?.canShare)
-   this.setData({sheet:'contact',error:''});
- },
  purchaseBack(){
-  if(!['purchases','contact'].includes(this.data.sheet))return;
+  if(this.data.sheet!=='purchases')return;
   this.purchaseAttempt++;
   this.setData({sheet:'customer',history:[],historyMore:false,historyCursor:null,historyLoading:false,error:''});
  },

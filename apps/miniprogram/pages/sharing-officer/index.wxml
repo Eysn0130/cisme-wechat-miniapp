@@ -198,8 +198,8 @@
   <view class="officer-sheet {{sheet==='payee'||sheet==='payee-saved'?'officer-sheet--payee':''}}" catchtap="stop" aria-role="dialog" aria-modal="true">
    <view wx:if="{{sheet==='payee'}}" class="officer-sheet-grip" aria-hidden="true"/>
    <view class="officer-sheet-head {{sheet==='payee-saved'?'officer-sheet-head--center':''}}">
-    <button wx:if="{{sheet==='purchases'||sheet==='contact'}}" class="action-text customer-back" bindtap="purchaseBack" aria-label="返回客户详情"><image src="/assets/icons/arrow-left-ink.svg"/></button>
-    <text>{{sheet==='customer'?'客户详情':sheet==='contact'?'联系客户':sheet==='purchases'?'购置商品':sheet==='apply'?'申请分享官':sheet==='payee'||sheet==='payee-saved'?'收款资料':sheet==='referrer'?'查找推荐人':sheet==='share'?'专属分享':'明细'}}</text>
+    <button wx:if="{{sheet==='purchases'}}" class="action-text customer-back" bindtap="purchaseBack" aria-label="返回客户详情"><image src="/assets/icons/arrow-left-ink.svg"/></button>
+    <text>{{sheet==='customer'?'客户详情':sheet==='purchases'?'购置商品':sheet==='apply'?'申请分享官':sheet==='payee'||sheet==='payee-saved'?'收款资料':sheet==='referrer'?'查找推荐人':sheet==='share'?'专属分享':'明细'}}</text>
     <button wx:if="{{sheet==='payee'||sheet==='payee-saved'}}" class="officer-sheet-close action-text {{busy ? 'control--disabled' : ''}}" bindtap="close" disabled="{{busy}}" aria-label="关闭收款资料"><image src="/assets/icons/close-plum.svg" aria-hidden="true"/></button>
     <button wx:else class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="close" disabled="{{busy}}">关闭</button>
    </view>
@@ -231,7 +231,7 @@
   </block>
   <block wx:elif="{{sheet==='referrer'}}"><label class="officer-field"><text>用户编号</text><input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{code}}" placeholder="输入12位用户编号" data-field="code" bindinput="edit" maxlength="12" disabled="{{busy||pending}}"/></label><button class="action-text {{busy||pending||code.length!==12 ? 'control--disabled' : ''}}" bindtap="previewReferrer" disabled="{{busy||pending||code.length!==12}}">查找用户</button><view wx:if="{{preview}}" class="officer-referrer"><text class="officer-strong">{{preview.label}}</text><text>{{preview.code}}</text><text class="officer-note">{{preview.eligible?(preview.unchanged?'保留当前推荐人。':preview.onFirstValidOrder?'新订单将使用该推荐人，首笔有效成交后更新归属。':'此次选择适用于之后创建的订单。'):'该分享官当前不可选择。'}}</text><button class="primary {{busy||pending||!preview.eligible ? 'primary--disabled' : ''}}" data-action="change_referrer" bindtap="operate" loading="{{busy}}" disabled="{{busy||pending||!preview.eligible}}">确认选择</button></view></block>
   <block wx:elif="{{sheet==='share'}}"><text class="officer-strong">{{selected.name}}</text><image wx:if="{{assets}}" class="officer-qr" src="{{assets.qrPath}}" mode="aspectFit" aria-label="专属商品小程序码"/><view wx:elif="{{busy}}" class="officer-empty">正在生成小程序码</view><button wx:if="{{share}}" class="primary {{busy ? 'primary--disabled' : ''}}" open-type="share" disabled="{{busy}}">分享给朋友</button><button wx:if="{{share}}" class="action-text officer-more {{busy ? 'control--disabled' : ''}}" bindtap="openTimeline" disabled="{{busy}}">分享朋友圈</button></block>
-  <block wx:elif="{{(sheet==='customer'||sheet==='purchases'||sheet==='contact')&&selected}}">
+  <block wx:elif="{{(sheet==='customer'||sheet==='purchases')&&selected}}">
    <view class="customer-main customer-person">
     <member-avatar src="{{selected.profile.avatar}}" kind="{{selected.profile.badge}}" size="{{44}}" badge-size="{{30}}"/>
     <view class="officer-buyer-meta"><text class="officer-customer-name">{{selected.profile.name}}</text><text class="customer-sub">{{selected.profile.card}}</text></view>
@@ -243,13 +243,6 @@
     <view class="officer-detail-row"><text>商品实付</text><text>¥{{selected.paid}}</text></view>
     <view wx:if="{{selected.refunded}}" class="officer-detail-row"><text>已退款</text><text>¥{{selected.refunded}}</text></view>
     <button class="customer-purchases" bindtap="purchases"><text>购置商品</text><text>{{selected.quantity}} 件</text><image class="officer-entry-caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></button>
-    <button wx:if="{{wallet.canShare}}" class="customer-contact primary" bindtap="contactCustomer">联系客户</button>
-   </block>
-   <block wx:elif="{{sheet==='contact'}}">
-    <text class="officer-note">请在微信中选择收件人。卡片不含客户或订单信息。</text>
-    <button class="primary customer-contact" open-type="share" data-contact="hello">发问候给微信好友</button>
-    <text class="officer-note customer-intro">还没加好友？转发时请在留言中说明想认识谁。</text>
-    <button class="secondary customer-contact" open-type="share" data-contact="introduce">请共同好友引荐</button>
    </block>
    <block wx:else>
     <view wx:for="{{history}}" wx:key="id" class="customer-order">

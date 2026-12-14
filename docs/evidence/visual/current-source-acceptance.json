@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "93944265568acfa2172b4a0b2e9227146b82b21e64508e6f98c166745f754950",
+  "packageSourceSha256": "5709a51ef06c8eb63777ad7aa5188e3db76da204aabe043e8e5935cb44d4bde3",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,7 +316,7 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-14 分享官有效客户、购买详情、微信联系与资格恢复。当前包全路由和真机矩阵仍待验。",
+  "note": "2026-12-14 分享官有效客户、购买详情与资格恢复。当前包全路由和真机矩阵仍待验。",
   "previousSourceRecord": {
     "packageSourceSha256": "366f39573df8fe201a5ba93031552c36c2abea6aea0e2851288dd7e7eef89f46",
     "scope": "前一版客户资料选择与审核验收仅归属于原包。"

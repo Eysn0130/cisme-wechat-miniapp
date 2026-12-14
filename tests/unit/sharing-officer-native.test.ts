@@ -407,14 +407,6 @@ it('shows real scoped profiles and purchases and drops stale data',async()=>{
  expect(p.data.items.map((v:any)=>v.profile.name)).toEqual(['公开昵称','合成甲','合成乙']);
  const tap={currentTarget:{dataset:{id:first.id}}};
  p.openCustomer(tap);expect(p.data.sheet).toBe('customer');
- p.data.share={path:'/pages/product/index?ref=old'};
- p.contactCustomer();expect(p.data.sheet).toBe('contact');
- for(const contact of ['hello','introduce']){
-  const card=p.onShareAppMessage({from:'button',target:{dataset:{contact}}});
-  expect(card).toEqual({title:contact==='hello'?'你好，最近洗护体验怎么样？':'方便的话，可以帮我引荐一下吗？',path:'/pages/shop/index',imageUrl:'/assets/cisme/onboarding-pearl-seal-v1.png'});
- }
- expect(p.onShareAppMessage().path).toBe('/pages/shop/index');
- p.back();expect(p.data.sheet).toBe('customer');
  const late=deferred();m.read.mockReturnValueOnce(late.promise);const request=p.purchases();
  p.purchaseBack();late.resolve({items:[{id:'stale'}]});await request;
  expect(p.data.history).toHaveLength(0);

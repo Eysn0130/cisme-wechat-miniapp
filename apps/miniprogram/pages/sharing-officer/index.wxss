@@ -428,8 +428,6 @@
 .customer-dates view:last-child {align-items:flex-end;}
 .customer-refund {display:block;text-align:right;margin-top:6px;}
 .customer-pressed {background:#f2edf5;}
-.customer-contact {width:100%;min-height:48px;margin-top:12px;}
-.customer-intro {display:block;margin-top:20px;}
 .customer-person {padding:4px 0 16px;}
 .customer-purchases {justify-content:space-between;box-sizing:border-box;width:100%;min-height:52px;padding:0 14px;margin-top:16px;border:0;border-radius:var(--cisme-radius-control);color:var(--cisme-plum);background:#f0e9f4;font-size:15px;}
 .customer-purchases text:first-child {flex:1;text-align:left;font-weight:600;}
