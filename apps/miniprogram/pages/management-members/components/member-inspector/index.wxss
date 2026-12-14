@@ -27,3 +27,4 @@
 .inspector-record .inspector-record-body,.inspector-order .inspector-record-body {display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.55;margin-top:4px;}
 .inspector-fact-value,.inspector-answer {overflow-wrap:anywhere;}
 @media(max-width:350px){.inspector-panel{padding-left:13px;padding-right:13px;}.inspector-links{column-gap:12px;}.inspector-metrics{display:grid;grid-template-columns:1fr 1fr;}}
+.inspector-metric--center {align-items:center;text-align:center;}
