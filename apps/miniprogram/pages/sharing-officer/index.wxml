@@ -139,7 +139,6 @@
          <image class="officer-entry-caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
         </view>
         <view class="customer-dates"><view><text class="customer-sub">最近登录</text><text>{{item.login}}</text></view><view><text class="customer-sub">{{item.quantity?'最近购买':'归属生效'}}</text><text>{{item.quantity?item.recent:item.effectiveDate}}</text></view></view>
-        <text wx:if="{{item.refunded}}" class="customer-refund">已退 ¥{{item.refunded}}</text>
        </button>
       </view>
       <view wx:elif="{{!loading&&!error}}" class="officer-empty">暂无当前归属客户</view>
