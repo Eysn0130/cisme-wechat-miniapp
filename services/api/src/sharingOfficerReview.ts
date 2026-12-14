@@ -5,7 +5,7 @@ import {memberAdminCardNumber,memberAdminCommerce,memberAdminPoints} from './mem
 import {userProjectionSql} from './memberAdministrationSql.js';
 import {userNumber} from './memberAdministrationPolicy.js';
 import {memberDisplayIdentities} from './displayIdentity.js';
-import {officerView,sharingQualification} from './sharingOfficer.js';
+import {officerView,sharingOrderProjection,sharingQualification,verifiedSharingOrderSql} from './sharingOfficer.js';
 import {sharingFail as fail} from './sharingOfficerPolicy.js';
 import {finishPage,type PageCursor} from './keysetPage.js';
 
@@ -98,8 +98,9 @@ export async function sharingReviewDetail(client:DbClient,actor:string,target:st
   (SELECT count(*)::int FROM sharing_customer_relation r JOIN member m ON m.id=r.buyer_id
     WHERE r.officer_id=$1 AND m.status='active' AND m.registration_completed_at IS NOT NULL AND r.removed_at IS NULL
       AND r.effective_at<=transaction_timestamp() AND (r.expires_at IS NULL OR r.expires_at>transaction_timestamp())) AS "attributedMembers",
-  CASE WHEN $2 THEN (SELECT count(*)::int FROM commission_order_snapshot s WHERE s.referrer_member_id=$1 AND s.program='sharing_officer'
-    AND EXISTS(SELECT 1 FROM commission_payment_inbox p WHERE p.order_id=s.order_id AND p.state='applied')) END AS "verifiedPaidOrders"`,[target,scope.commission])).rows[0]:null;
+  CASE WHEN $2 THEN (SELECT count(*)::int FROM (
+    ${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1
+  ) paid_orders) END AS "verifiedPaidOrders"`,[target,scope.commission])).rows[0]:null;
  await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,after_state,trace_id)
   VALUES($1,'sharing.admin.review.read','member',$2,'SHARING_APPLICATION_REVIEW',$3,$4)`,[`member:${actor}`,target,{version:row.version,...scope},randomUUID()]);
  return {officer:reviewView(row),accountState:row.member_status,qualification,review,agreement,history,previousTermination,

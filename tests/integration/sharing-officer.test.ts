@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 import {createCipheriv,generateKeyPairSync,randomBytes,randomUUID,sign} from 'node:crypto';
 import {beforeAll,afterAll,it,expect} from 'vitest';
 import {loadConfig} from '@cisme/config';
@@ -5,7 +6,7 @@ import {testPool,resetDatabase,TEST_DATABASE_URL} from '@cisme/testkit';
 import {createApp} from '../../services/api/src/server';
 import {createApiGatewayStorage} from '../../services/api/src/storage';
 import {AuthorityService} from '../../services/api/src/authority';
-import {SharingOfficerService,officerShareLink,snapshotSharingOfficer,releaseSharingCommissions} from '../../services/api/src/sharingOfficer';
+import {sharingWalletTotals,SharingOfficerService,officerShareLink,snapshotSharingOfficer,releaseSharingCommissions} from '../../services/api/src/sharingOfficer';
 import {SharingOfficerFinance} from '../../services/api/src/sharingOfficerFinance';
 import {hasSharingOrderAttributionGap} from '../../services/api/src/sharingOfficerOrderAttribution';
 import {assessSharingV2Performance,performanceDeadlineSql,sharingPerformanceSql,reconcilePaidCustomers,sharingV2Cutoff,sharingV2PaymentWindow,sharingV2Period} from '../../services/api/src/sharingOfficerV2';
@@ -860,8 +861,12 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  const payment=await pay(original);
  const readOriginal=async()=>(await pool.query('SELECT paid_at,version,source_quote_id FROM commerce_order WHERE id=$1',[original.id])).rows[0];
  const originalFacts=await readOriginal();
+ const reviewCount=async()=> (await expectOk(app.inject({headers:auth(manager),
+  url:`/v1/management/sharing-officer?section=officer-detail&memberId=${officer.memberId}&version=1`}))).detail.member.referrals.verifiedPaidOrders;
+ expect(await reviewCount()).toBe(0);
  expect((await stage(original.id)).rows[0].created).toBe(true);
  expect((await stage(original.id)).rows[0].created).toBe(false);
+ expect(await reviewCount()).toBe(1);
  expect((await service.mine(shopper.memberId)).relation).toMatchObject({source:'operations_confirmed'});
  const clientRead=async(person:any)=>expectOk(app.inject({url:'/v1/me/sharing-officer/orders',headers:auth(person)}));
  expect((await clientRead(officer)).items).toMatchObject([{id:original.id,attributionReviewPending:true,fulfillmentState:'unshipped',
@@ -889,6 +894,7 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  expect(stagedCustomer).toMatchObject({quantity:1,paidCents:29800,profile:{nickname:'confirmed-buyer'}});
  expect((await service.customerPurchases(officer.memberId,stagedCustomer.id)).items).toMatchObject([{id:original.id,paidCents:29800}]);
  const next=await seedOrder(shopper,false,true);
+ expect(await reviewCount()).toBe(1);
  expect(await walletMetrics(officer)).toMatchObject({orderCount:1,pendingCents:0,attributionReviewCents:8940});
  expect((await service.customers(officer.memberId)).items[0]).toMatchObject({quantity:1,paidCents:29800});
  expect((await pool.query('SELECT referrer_member_id FROM commission_order_snapshot WHERE order_id=$1',[next.id])).rows[0].referrer_member_id).toBe(officer.memberId);
@@ -900,6 +906,7 @@ it('shows a confirmed legacy purchase before independent approval and accrues on
  expect(await expectOk(command(reviewer,'approve_order_attribution',input,true,'confirmed-sharing-approval'))).toEqual(approved);
  expect((await command(reviewer,'approve_order_attribution',input,true)).statusCode).toBe(409);
  expect(await readOriginal()).toEqual(originalFacts);
+ expect(await reviewCount()).toBe(1);
  expect((await pool.query('SELECT kind,amount_cents,source_fact_id FROM commission_ledger_entry WHERE order_id=$1',[original.id])).rows)
    .toEqual([{kind:'accrual',amount_cents:'8940',source_fact_id:payment}]);
  expect((await clientRead(officer)).items).toMatchObject([{id:original.id,fulfillmentState:'unshipped',pendingCents:8940,availableCents:0}]);
@@ -1010,4 +1017,61 @@ it('recovers historical payments once, preserves a repeat purchase and releases 
  await pool.query("UPDATE sharing_customer_relation SET removed_at=clock_timestamp(),control_version=control_version+1 WHERE buyer_id=$1",[customer.memberId]);
  await reconcilePaidCustomers(pool);
  expect((await service.mine(customer.memberId)).relation).toBeNull();
+});
+
+it('posts only the specifically directed set once, without changing pending totals or granting a general approval path',async()=>{
+ const identity=async(name:string)=>(await pool.query('INSERT INTO member(display_name,registration_completed_at) VALUES($1,now()) RETURNING id AS "memberId"',[name])).rows[0];
+ const officer=await identity('directed-batch-officer');
+ await pool.query(`INSERT INTO sharing_officer(member_id,referral_code,state)
+   SELECT member_id,user_code,'active' FROM member_card_number WHERE member_id=$1`,[officer.memberId]);
+ await pool.query(`INSERT INTO sharing_officer_event(member_id,version,to_state,actor_id,reason,occurred_at)
+   VALUES($1,1,'active',$2,'isolated-fixture',now()-interval '1 minute')`,[officer.memberId,manager.memberId]);
+ await pool.query(`INSERT INTO sharing_policy(enabled,priority,self_purchase,basis_points,release_days,reason,created_principal,created_at)
+   VALUES(true,'first',false,3000,7,'合成补登记验证','fixture',now()-interval '30 seconds')`);
+ const c=await pool.connect();
+ try{
+  const link=await officerShareLink(c,officer.memberId);
+  const orders:string[]=[];
+  for(let n=0;n<4;n++){
+   const shopper=await identity('directed-batch-customer-'+n);
+   const key=randomUUID();
+   await service.visit(link,key);
+   await c.query(`UPDATE sharing_visit SET visited_at=now()-interval '12 seconds',bound_at=now()-interval '10 seconds',visitor_id=$3
+    WHERE share_id=$1 AND visit_key=$2`,[link,key,shopper.memberId]);
+   const order=await seedOrder(shopper,false,true,undefined,false);
+   await pay(order);
+   orders.push(order.id);
+  }
+  await c.query('BEGIN');
+  for(const order of orders)await c.query("SELECT register_sharing_confirmed_order($1,$2,'合成历史确认')",[order,officer.memberId]);
+  const wallet=async()=> (await sharingWalletTotals(c,officer.memberId)).metrics;
+  const staged={orderCount:4,attributionReviewCents:35760,pendingCents:0,availableCents:0};
+  expect(await wallet()).toMatchObject(staged);
+  const [up,down]=(await readFile('db/migrations/202612140004_sharing_confirmed_accrual.sql','utf8')).split('-- migrate:down') as [string,string];
+  await c.query('SAVEPOINT guard');
+  await expect(c.query('UPDATE sharing_confirmed_order SET approved_at=now() WHERE order_id=$1',[orders[0]])).rejects.toThrow('SHARING_APPROVAL_ACTOR_REQUIRED');
+  await c.query('ROLLBACK TO guard');
+  await c.query(down);
+  await c.query(up);
+  expect(await wallet()).toMatchObject(staged);
+  await c.query(down);
+  // Replace only the pinned batch fingerprint with the disposable fixture's.
+  const fingerprint=(await c.query(`SELECT encode(sha256(convert_to(string_agg(concat_ws('|',c.order_id,c.relation_event_id,c.policy_id,coalesce(c.application_version,0),e.buyer_id,e.to_officer_id,e.visit_id,c.basis_points,c.cash_merchandise_cents),'/' ORDER BY c.order_id),'UTF8')),'hex') AS digest
+ FROM sharing_confirmed_order c JOIN sharing_relation_event e ON e.id=c.relation_event_id WHERE c.approved_at IS NULL`)).rows[0].digest;
+  const fixture=up.replace(/[a-f0-9]{64}/,fingerprint);
+  await c.query('SAVEPOINT changed');
+  await c.query("UPDATE sharing_customer_relation SET removed_at=clock_timestamp() WHERE buyer_id=(SELECT member_id FROM commerce_order WHERE id=$1)",[orders[0]]);
+  await expect(c.query(fixture)).rejects.toThrow('SHARING_CONFIRMED_BATCH_MISMATCH');
+  await c.query('ROLLBACK TO changed');
+  expect(await wallet()).toMatchObject(staged);
+  await c.query(fixture);
+  const replay=fixture.slice(fixture.indexOf('DO $post$'),fixture.lastIndexOf('END $post$;')+'END $post$;'.length);
+  await c.query(replay);
+  expect(await wallet()).toMatchObject({orderCount:4,attributionReviewCents:0,pendingCents:35760,availableCents:0});
+  const facts=await c.query(`SELECT l.kind,l.amount_cents,f.order_id=l.order_id AS original,co.approved_by IS NULL AS owner_directed
+   FROM commission_ledger_entry l JOIN commission_payment_inbox f ON f.id=l.source_fact_id
+   JOIN sharing_confirmed_order co ON co.order_id=l.order_id WHERE l.order_id=ANY($1::uuid[])`,[orders]);
+  expect(facts.rows).toEqual(Array(4).fill({kind:'accrual',amount_cents:'8940',original:true,owner_directed:true}));
+  await expect(c.query(down)).rejects.toThrow('SHARING_ACCRUAL_REQUIRES_EVIDENCE_PRESERVATION');
+ }finally{await c.query('ROLLBACK');c.release();}
 });

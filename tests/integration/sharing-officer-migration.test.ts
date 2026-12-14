@@ -14,6 +14,8 @@ beforeAll(async()=>{
 afterAll(async()=>{await pool.end();});
 it('removes only the unused bootstrap and reapplies while preserving prior tables',async()=>{
  const c=await pool.connect();try{await c.query('BEGIN');
+  const [postUp,postDown]=(await readFile('db/migrations/202612140004_sharing_confirmed_accrual.sql','utf8')).split('-- migrate:down') as [string,string];
+  await c.query(postDown);await c.query(postUp);await c.query(postDown);
   const [paidUp,paidDown]=(await readFile('db/migrations/202612140003_sharing_paid_protection.sql','utf8')).split('-- migrate:down') as [string,string];
   await c.query(paidDown);await c.query(paidUp);await c.query(paidDown);
   const [renewalUp,renewalDown]=(await readFile('db/migrations/202612140002_sharing_renewal.sql','utf8')).split('-- migrate:down') as [string,string];
