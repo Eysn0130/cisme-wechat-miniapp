@@ -933,7 +933,7 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "edd3edbddced630929c0b54a74181868f87123a6bf04fbb40b9ae0cc97154e3a",
+  "migrationSetSha256": "38b7c3d3dc428698f784869ce9e6b07e372937ad9d3d4a3254b9fe20a3225aa7",
   "egressSignatureSha256": "930b5b3d863264b1e67d18e6d5329f63a2dd03ccf91275db4689c27b7812f133",
   "performanceRepairReview": {
     "date": "2026-09-20",
@@ -1661,5 +1661,9 @@
     "shareRecovery": "服务端以核实的当前微信身份记录访问。设备顺序组及访问键仅用于幂等和排序，不作为跨账号设备标识提供，不进入会员或运营导出。管理员按已有资格查看本人确认人及首次链接来源。",
     "shippingHistory": "商品更正记录和礼品旧运单材料为加密的履约证据；原订单、资金、历史交寄和相关主体权利保留。分开识别购买/领取人和履约操作者。识别服务独立于微信通知和第三方物流节点。",
     "providerOperation": "当前环境未启用运单识别；投用前核对企业服务授权、合法处理用途、披露和实测。源码审阅不代表平台已更新隐私配置。"
+  },
+  "sharingOffsetReview20261214": {
+    "scope": "Original officer order, monthly settlement, net offset, external receipt and verified tax adjustment. No new external data recipient.",
+    "access": "Only the beneficiary and authorized staff. Payment lock and failure operators remain internal. Preserve settlement evidence through termination."
   }
 }

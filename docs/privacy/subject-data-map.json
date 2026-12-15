@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "6e2bc382c9660e25930dc941a03ac735afe5927238043ddabb764f4bb27c7667",
+  "migrationSetSha256": "a365029c964d83217b7a82ceee46c2f7a15a5f14284fc45fc2c119fdfb3a6bc8",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -10634,10 +10634,42 @@
           "commission_order_snapshot.sharing_visit_id -> sharing_visit.id",
           "sharing_visit.visitor_id -> member.id",
           "member.id"
+        ],
+        [
+          "sharing_recovery.offset_line_id -> sharing_settlement_line.id",
+          "sharing_settlement_line.batch_id -> sharing_settlement_batch.id",
+          "sharing_settlement_batch.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_recovery.offset_line_id -> sharing_settlement_line.id",
+          "sharing_settlement_line.member_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_recovery.offset_line_id -> sharing_settlement_line.id",
+          "sharing_settlement_line.paid_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_recovery.offset_line_id -> sharing_settlement_line.id",
+          "sharing_settlement_line.reviewed_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_recovery.offset_line_id -> sharing_settlement_line.id",
+          "sharing_settlement_line.payout_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_recovery.offset_line_id -> sharing_settlement_line.id",
+          "sharing_settlement_line.failure_by -> member.id",
+          "member.id"
         ]
       ],
       "actorColumns": [],
-      "specialHandling": "Original order referrer is beneficiary/data subject; actor_id is finance operator. Immutable post-payment refund reconciliation records reviewed gross reversal, actual cash returned and tax adjustment separately; no implicit cross-order offset or payout-history overwrite.",
+      "specialHandling": "Original order referrer is beneficiary/data subject; actor_id is finance operator. Immutable post-payment refund reconciliation records reviewed gross reversal, actual cash returned and tax adjustment separately; no implicit cross-order offset or payout-history overwrite. Distinguish cash received from internal offsets. Never disclose other beneficiaries or finance actors.",
       "exportFields": [
         "id",
         "order_id",
@@ -10646,10 +10678,13 @@
         "tax_adjustment_cents",
         "note",
         "reference",
-        "recorded_at"
+        "recorded_at",
+        "offset_line_id",
+        "offset_cents"
       ],
       "excludedFields": [
-        "actor_id"
+        "actor_id",
+        "receipt_parent"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -11184,12 +11219,22 @@
         [
           "sharing_settlement_line.reviewed_by -> member.id",
           "member.id"
+        ],
+        [
+          "sharing_settlement_line.payout_by -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_settlement_line.failure_by -> member.id",
+          "member.id"
         ]
       ],
       "actorColumns": [
-        "reviewed_by"
+        "reviewed_by",
+        "payout_by",
+        "failure_by"
       ],
-      "specialHandling": "member_id identifies payee; reviewed_by/paid_by are separate operators. Tax is reviewed explicit integer amounts, not inferred exemption/rate. Payee snapshot is encrypted and frozen at review; raw cipher is excluded; own archive separately decrypts own reviewed snapshot. Paid/voided rows are immutable. This is manual finance attestation, not a WeChat transfer fact.",
+      "specialHandling": "member_id identifies payee; reviewed_by/paid_by are separate operators. Tax is reviewed explicit integer amounts, not inferred exemption/rate. Payee snapshot is encrypted and frozen at review; raw cipher is excluded; own archive separately decrypts own reviewed snapshot. Paid/voided rows are immutable. This is manual finance attestation, not a WeChat transfer fact. Offsets link only the same beneficiary’s prior commission orders. Payout and failure confirmation actors are internal finance operators.",
       "exportFields": [
         "id",
         "state",
@@ -11200,7 +11245,10 @@
         "reviewed_at",
         "paid_at",
         "payment_reference",
-        "created_at"
+        "created_at",
+        "offset_cents",
+        "offset_plan",
+        "carry_cents"
       ],
       "excludedFields": [
         "batch_id",
@@ -11210,7 +11258,11 @@
         "reviewed_by",
         "paid_by",
         "payment_note",
-        "version"
+        "version",
+        "payout_by",
+        "payout_started_at",
+        "payout_unknown_at",
+        "failure_by"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",

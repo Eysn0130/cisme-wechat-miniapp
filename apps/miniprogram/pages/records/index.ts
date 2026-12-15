@@ -9,7 +9,7 @@ import { careProtocolSteps, careSelfAssessments, type CareSelfAssessmentValue } 
 import { readDailyCareRecords, changeDailyCareRecord, type DailyCareRecord, type DailyCareResult } from "../../services/daily-care";
 import { clientOperationKey } from "../../services/orders";
 import { advanceCalendarCoverage, recordsCalendar, calendarMidnightDelay, CalendarPageError,
-  type CalendarCoverage, type CalendarDay } from "../../services/records-calendar";
+  type CalendarCoverage, type CalendarDay } from "./calendar";
 
 function scrollToRecordsError() {
   wx.pageScrollTo({ selector: "#records-error-summary", duration: motionDuration(200) });

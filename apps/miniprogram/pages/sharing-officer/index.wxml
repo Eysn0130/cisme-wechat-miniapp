@@ -114,9 +114,9 @@
        <text wx:if="{{wallet.metrics.attributionReviewCents > 0}}" class="officer-metrics__review">{{wallet.metrics.pendingCents > 0 ? '含待审核 ¥'+metrics.attributionReviewCents : '归属待财务审核'}}</text>
       </view>
       <view><text class="officer-money">{{metrics.availableCents}}</text><text>可结算 · 税前</text></view>
-      <view><text class="officer-money">{{metrics.settledNetCents}}</text><text>已到账 · 税后</text></view>
+      <view><text class="officer-money">{{metrics.settledNetCents}}</text><text>累计打款 · 税后</text></view>
      </view>
-     <view wx:if="{{(tab==='overview'||tab==='settlements')&&wallet.metrics.outstandingRecoveryCents}}" class="officer-warning">退款待核对冲回 ¥{{metrics.outstandingRecoveryCents}}</view>
+     <view wx:if="{{(tab==='overview'||tab==='settlements')&&wallet.metrics.outstandingRecoveryCents}}" class="officer-warning"><text wx:if="{{wallet.metrics.recoveryCashCents}}">待抵扣 ¥{{metrics.recoveryCashCents}}</text><text wx:if="{{wallet.metrics.recoveryTaxCents}}"> 待核税 ¥{{metrics.recoveryTaxCents}}</text></view>
      <block wx:if="{{tab==='overview'}}"><button wx:if="{{wallet.canShare}}" class="officer-gift-entry {{busy||pending?'control--disabled':''}}" bindtap="openGiftSharing" disabled="{{busy||pending}}"><image src="/assets/cisme/travel-reward-share-v2.jpg" mode="aspectFill"/><view><text class="officer-strong">旅行洗护礼遇</text><text class="officer-muted">分享体验装</text></view><image class="officer-gift-chevron" src="/assets/icons/caret-right-muted.svg"/></button><view class="officer-between officer-section officer-promotion-section"><text>推广商品</text><text wx:if="{{wallet.officer.state!=='promotion_only'}}" class="officer-muted">佣金 {{rate}}%</text></view>
       <button wx:for="{{products}}" wx:key="code" class="officer-product {{busy||pending||!wallet.canShare ? 'control--disabled' : ''}}" data-code="{{item.code}}" bindtap="promote" disabled="{{busy||pending||!wallet.canShare}}">
        <view class="officer-product__thumb">
@@ -177,7 +177,7 @@
        <block wx:else>
         <view class="officer-between"><text class="officer-strong">{{item.period}} 月结</text><text class="officer-link">{{item.label}}</text></view>
         <view class="officer-between officer-muted"><text>{{item.date}}</text><text>税前 ¥{{item.gross}}</text></view>
-        <view wx:if="{{item.taxCents!==null}}" class="officer-between officer-muted"><text>扣税 ¥{{item.tax}}</text><text>{{item.state==='paid'?'实际到账':'预计实付'}} ¥{{item.net}}</text></view>
+        <view wx:if="{{item.offsetCents}}" class="officer-between officer-muted"><text>历史抵扣</text><text>−¥{{item.offset}}</text></view><view wx:if="{{item.taxCents!==null}}" class="officer-between officer-muted"><text>扣税 ¥{{item.tax}}</text><text>{{item.state==='paid'?'实付':'预计实付'}} ¥{{item.net}}</text></view>
        </block>
       </button>
       </block>
@@ -197,12 +197,12 @@
  </view>
  <view wx:if="{{giftMode&&wallet.canShare&&giftActivities.length}}" class="officer-gift-footer"><text wx:if="{{giftError}}" class="officer-error">{{giftError}}</text><button wx:if="{{giftShare}}" class="primary {{loading||!giftAvailable?'primary--disabled':''}}" open-type="share" disabled="{{loading||!giftAvailable}}">分享这份礼遇</button><button wx:else class="primary {{loading||giftShareBusy||!giftAvailable?'primary--disabled':''}}" bindtap="retryGiftShare" loading="{{giftShareBusy}}" disabled="{{loading||giftShareBusy||!giftAvailable}}">{{!giftAvailable?'礼遇已领完':giftError?'重试分享':'准备分享'}}</button></view>
  <view wx:if="{{sheet&&sheet!=='purchases'}}" class="officer-mask {{sheet==='payee-saved'?'officer-mask--saved':''}} {{payeeHeld?'officer-mask--payee-held':''}}" bindtap="close">
-  <view class="officer-sheet {{sheet==='payee'||sheet==='payee-saved'?'officer-sheet--payee':''}}" catchtap="stop" aria-role="dialog" aria-modal="true">
-   <view wx:if="{{sheet==='payee'}}" class="officer-sheet-grip" aria-hidden="true"/>
+  <view class="officer-sheet {{sheet==='detail'&&tab==='settlements'?'bill-sheet':''}} {{sheet==='payee'||sheet==='payee-saved'?'officer-sheet--payee':''}}" catchtap="stop" aria-role="dialog" aria-modal="true">
+   <view wx:if="{{sheet==='payee'||sheet==='detail'&&tab==='settlements'}}" class="officer-sheet-grip" aria-hidden="true"/>
    <view class="officer-sheet-head {{sheet==='payee-saved'?'officer-sheet-head--center':''}}">
-    <text>{{sheet==='customer'?'客户详情':sheet==='apply'?'申请分享官':sheet==='payee'||sheet==='payee-saved'?'收款资料':sheet==='referrer'?'查找推荐人':sheet==='share'?'专属分享':'明细'}}</text>
+    <text>{{sheet==='customer'?'客户详情':sheet==='apply'?'申请分享官':sheet==='payee'||sheet==='payee-saved'?'收款资料':sheet==='referrer'?'查找推荐人':sheet==='share'?'专属分享':sheet==='detail'&&tab==='settlements'?selected.month:'明细'}}</text>
     <button wx:if="{{sheet==='payee'||sheet==='payee-saved'}}" class="officer-sheet-close action-text {{busy ? 'control--disabled' : ''}}" bindtap="close" disabled="{{busy}}" aria-label="关闭收款资料"><image src="/assets/icons/close-plum.svg" aria-hidden="true"/></button>
-    <button wx:else class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="close" disabled="{{busy}}">关闭</button>
+    <button wx:else class="action-text {{sheet==='detail'&&tab==='settlements'?'bill-close':''}} {{busy ? 'control--disabled' : ''}}" bindtap="close" aria-label="关闭" disabled="{{busy}}"><image wx:if="{{sheet==='detail'&&tab==='settlements'}}" src="/assets/icons/close-plum.svg" aria-hidden="true"/><text wx:else>关闭</text></button>
    </view>
    <scroll-view scroll-y class="officer-sheet-scroll" enhanced show-scrollbar="{{false}}">
 
@@ -250,13 +250,17 @@
   </view><view class="officer-detail-row"><text>商品实付</text><text>¥{{selected.cash}}</text></view><view wx:if="{{selected.refundedMerchandiseCents}}" class="officer-detail-row"><text>已退商品款</text><text>¥{{selected.refund}}</text></view><view class="officer-detail-row"><text>下单时佣金比例</text><text>{{selected.rate}}%</text></view><view class="officer-detail-row">
    <view><text>待结算 · 税前</text><text wx:if="{{selected.attributionReviewPending}}" class="officer-muted">归属待财务审核</text></view>
    <text>¥{{selected.pending}}</text>
-  </view><view class="officer-detail-row"><text>可结算 · 税前</text><text>¥{{selected.available}}</text></view><view class="officer-detail-row"><text>已结算 · 税前</text><text>¥{{selected.settled}}</text></view><view wx:if="{{selected.outstandingRecoveryCents}}" class="officer-detail-row"><text>待核对冲回</text><text>¥{{selected.recovery}}</text></view><view class="officer-section">佣金记录</view><view wx:if="{{historyLoading}}" class="officer-note" aria-role="status">正在加载</view>
+  </view><view class="officer-detail-row"><text>可结算 · 税前</text><text>¥{{selected.available}}</text></view><view class="officer-detail-row"><text>已结算 · 税前</text><text>¥{{selected.settled}}</text></view><view wx:if="{{selected.outstandingRecoveryCents}}" class="officer-detail-row"><text>待核销</text><text>¥{{selected.recovery}}</text></view><view class="officer-section">佣金记录</view><view wx:if="{{historyLoading}}" class="officer-note" aria-role="status">正在加载</view>
 <view wx:for="{{history}}" wx:key="id" class="officer-history-record"><view class="officer-between"><text class="officer-strong">{{item.label}}</text><text wx:if="{{item.kind!=='payment_record'}}" class="officer-link">¥{{item.amount}}</text><text wx:else class="officer-link">{{item.stateLabel}}</text></view><text class="officer-muted">{{item.date}}</text>
- <block wx:if="{{item.kind==='payment_record'}}"><text class="officer-note">本单税前佣金 ¥{{item.orderGrossCents/100}} · {{item.period}} 月结</text><text class="officer-note">整笔月结税前 ¥{{item.gross}} · 扣税 {{item.settlementTaxCents===null?'待审核':'¥'+item.tax}} · {{item.state==='paid'?'实付':'预计实付'}} {{item.settlementNetCents===null?'待审核':'¥'+item.net}}</text></block>
+ <block wx:if="{{item.kind==='payment_record'}}"><text class="officer-note">本单税前佣金 ¥{{item.orderGrossCents/100}} · {{item.period}} 月结</text><text class="officer-note">整笔月结税前 ¥{{item.gross}}{{item.offsetCents?' · 抵扣 ¥'+item.offset:''}} · 扣税 {{item.settlementTaxCents===null?'待审核':'¥'+item.tax}} · {{item.state==='paid'?'实付':'预计实付'}} {{item.settlementNetCents===null?'待审核':'¥'+item.net}}</text></block>
  <text wx:if="{{item.kind==='recovery_record'}}" class="officer-note">实收 ¥{{item.received}} · 财务税务调整 ¥{{item.taxAdjustment}}</text><text wx:if="{{item.reference}}" class="officer-reference" user-select>{{item.reference}}</text>
 </view><button wx:if="{{historyMore}}" class="action-text officer-more {{historyLoading ? 'control--disabled' : ''}}" bindtap="moreHistory" disabled="{{historyLoading}}">更早的记录</button>
 </block>
-   <block wx:else><text class="officer-strong">{{selected.period}} 月结 · {{selected.label}}</text><text wx:if="{{selected.paymentWindow&&selected.state!=='paid'}}" class="officer-note">计划发放 {{selected.paymentWindow.start}} 至 {{selected.paymentWindow.end}}</text><view class="officer-detail-row"><text>税前佣金</text><text>¥{{selected.gross}}</text></view><view class="officer-detail-row"><text>扣税</text><text>{{selected.taxCents===null?'待审核':'¥'+selected.tax}}</text></view><view class="officer-detail-row"><text>{{selected.state==='paid'?'实际到账':'预计实付'}}</text><text>{{selected.taxCents===null?'待审核':'¥'+selected.net}}</text></view><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="settlementOrders" disabled="{{busy}}">查看本次推广订单</button><text wx:if="{{selected.taxNote}}" class="officer-note">{{selected.taxNote}}</text><text wx:if="{{selected.paymentReference}}" class="officer-note">付款流水：{{selected.paymentReference}}</text></block>
+   <block wx:else>
+    <include src="/templates/officer-settlement.wxml"/>
+    <button class="bill-link action-text {{busy ? 'control--disabled' : ''}}" bindtap="settlementOrders" disabled="{{busy}}"><text>推广订单</text><image class="bill-arrow" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></button>
+    <text wx:if="{{selected.paymentReference}}" class="bill-window" user-select>付款流水 {{selected.paymentReference}}</text>
+   </block>
   </block>
   <text wx:if="{{error}}" class="officer-error">{{error}}</text><view wx:if="{{pending}}" class="officer-actions"><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="recover" disabled="{{busy}}">查询上次操作</button><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="recover" data-abandon="{{true}}" disabled="{{busy}}">结束这次请求</button></view>
  </scroll-view></view></view>

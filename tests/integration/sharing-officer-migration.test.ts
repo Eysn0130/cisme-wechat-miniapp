@@ -14,6 +14,8 @@ beforeAll(async()=>{
 afterAll(async()=>{await pool.end();});
 it('removes only the unused bootstrap and reapplies while preserving prior tables',async()=>{
  const c=await pool.connect();try{await c.query('BEGIN');
+  const [offsetUp,offsetDown]=(await readFile('db/migrations/202612150002_sharing_offsets.sql','utf8')).split('-- migrate:down') as [string,string];
+  await c.query(offsetDown);await c.query(offsetUp);await c.query(offsetDown);
   const [refundUp,refundDown]=(await readFile('db/migrations/202612150001_sharing_refund_rules.sql','utf8')).split('-- migrate:down') as [string,string];
   await c.query(refundDown);await c.query(refundUp);await c.query(refundDown);
   const [postUp,postDown]=(await readFile('db/migrations/202612140004_sharing_confirmed_accrual.sql','utf8')).split('-- migrate:down') as [string,string];

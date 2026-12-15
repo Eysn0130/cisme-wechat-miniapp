@@ -1,0 +1,21 @@
+<view class="bill-card">
+ <view class="bill-line">
+  <text>{{selected.taxCents===null?'税前佣金':selected.state==='paid'?'本期实付':'预计实付'}}</text>
+  <text class="bill-status">{{selected.label}}</text>
+ </view>
+ <view class="bill-amount"><text class="bill-yuan">¥</text>{{selected.taxCents===null?selected.gross:selected.net}}</view>
+ <view wx:if="{{selected.taxCents!==null}}" class="bill-breakdown">
+  <view><text>税前佣金</text><text>¥{{selected.gross}}</text></view>
+  <view class="{{selected.offsetCents?'bill-center':'bill-right'}}"><text>扣税</text><text>{{selected.taxCents?'−':''}}¥{{selected.tax}}</text></view>
+  <view wx:if="{{selected.offsetCents}}" class="bill-right"><text>历史抵扣</text><text>−¥{{selected.offset}}</text></view>
+ </view>
+ <view wx:if="{{selected.carryCents}}" class="bill-line bill-balance"><text>结转下期</text><text>¥{{selected.carry}}</text></view>
+</view>
+<view wx:if="{{selected.window}}" class="bill-window">预计发放 {{selected.window}}</view>
+<button wx:if="{{selected.offsetCents}}" class="bill-link action-text {{busy ? 'control--disabled' : ''}}" disabled="{{busy}}" bindtap="toggleOffsets" aria-expanded="{{offsetOpen}}">
+ <text>抵扣明细</text><text class="bill-count">{{selected.offsets.length}} 笔</text>
+ <image class="bill-arrow {{offsetOpen?'bill-up':'bill-down'}}" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+</button>
+<view wx:if="{{offsetOpen}}" class="bill-sources">
+ <view wx:for="{{selected.offsets}}" wx:key="orderId" class="bill-line"><text user-select>{{item.orderNumber}}</text><text>¥{{item.amount}}</text></view>
+</view>
