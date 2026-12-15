@@ -449,3 +449,13 @@ it('distinguishes the actual goods refund from the signed commission reversal',a
  expect(officerOrderStatus(paid)).toBe('可结算');
  expect(officerOrderStatus({...paid,refundedMerchandiseCents:29800,availableCents:0})).toBe('已退款');
 });
+
+it('shows cash offsets separately from tax and never labels untouched orders as refunded',async()=>{
+ const {officerSettlement,officerOrderStatus,officerHistoryRow}=await import('../../apps/miniprogram/services/sharing-officer');
+ const row={state:'paid',offsetCents:3000,netCents:0,carryCents:1000,offsets:[{orderId:'one',amountCents:3000}]};
+ expect(officerSettlement(row)).toMatchObject({label:'已结清',offset:'30.00',carry:'10.00',offsets:[{amount:'30.00'}]});
+ expect(officerSettlement({state:'unknown'}).label).toBe('结果待查');
+ expect(officerOrderStatus({availableCents:2000})).toBe('可结算');
+ expect(officerOrderStatus({outstandingRecoveryCents:100,recoveryCashCents:0})).toBe('待核税');
+ expect(officerHistoryRow({kind:'offset_record',amountCents:3000})).toMatchObject({label:'月结抵扣',amount:'30.00'});
+});

@@ -39,10 +39,10 @@ function signedFact(payload:any,eventType:string,eventId:string,originalType:str
  const signature=sign('RSA-SHA256',Buffer.concat([Buffer.from(`${timestamp}\n${requestNonce}\n`),rawBody,Buffer.from('\n')]),platform.privateKey).toString('base64');
  return {rawBody,headers:{'Wechatpay-Serial':'PUB_KEY_ID_3000000001','Wechatpay-Timestamp':timestamp,'Wechatpay-Nonce':requestNonce,'Wechatpay-Signature':signature}};
 }
-async function seedOrder(owner:any,historical=false,qualified=false,sharingSource?:{shareId:string;visitKey:string},withSnapshot=true){
+async function seedOrder(owner:any,historical=false,qualified=false,sharingSource?:{shareId:string;visitKey:string},withSnapshot=true,monthsBack=1){
  const orderProduct=qualified?qualProduct:product,orderSku=qualified?qualSku:sku,unit=qualified?29800:10000,discount=qualified?0:1200,shipping=qualified?0:500,net=unit-discount,total=net+shipping;
  const orderId=randomUUID(),quote=randomUUID(),number='CM20261113'+randomBytes(6).toString('hex').toUpperCase();
- const now=new Date(),at=historical?new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-1,5,2)):new Date(now.getTime()-5000),expires=new Date(at.getTime()+3600_000);
+ const now=new Date(),at=historical?new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-monthsBack,5,2)):new Date(now.getTime()-5000),expires=new Date(at.getTime()+3600_000);
  await pool.query(`INSERT INTO commerce_checkout_quote(id,member_id,product_id,sku_id,address_id,address_version,quantity,currency,unit_price_cents,subtotal_cents,member_discount_cents,shipping_cents,total_cents,pricing_rule_version,product_version,sku_version,price_version,status,idempotency_key,request_hash,expires_at,consumed_at,created_at,sharing_source)
   VALUES($1,$2,$3,$4,$5,1,1,'CNY',${unit},${unit},${discount},${shipping},${total},'sharing-synthetic-v1',1,1,1,'consumed',$6,$7,$8,$9,$9,$10)`,[quote,owner.memberId,orderProduct,orderSku,address,'sharing-quote-'+quote,'a'.repeat(64),expires,at,sharingSource??null]);
  await pool.query(`INSERT INTO commerce_order(id,order_number,member_id,source_quote_id,status,currency,subtotal_cents,member_discount_cents,shipping_cents,total_cents,pricing_rule_version,expires_at,created_at,updated_at,transaction_source_kind)
@@ -218,7 +218,7 @@ it('records encrypted payee data and rejects ordinary users reading company fina
  await expectOk(command(b,'payee',{legalName:'合成收款人',channel:'合成银行',account:'SYNTHETIC-ACCOUNT-ONLY',expectedVersion:0}));
  const db=(await pool.query('SELECT encrypted_payload FROM sharing_payee WHERE member_id=$1',[b.memberId])).rows[0];expect(db.encrypted_payload).not.toContain('SYNTHETIC');
  expect((await app.inject({method:'POST',url:'/v1/management/sharing-officer/payee/'+b.memberId,headers:auth(other)})).statusCode).toBe(403);
- expect(await service.readPayee(manager.memberId,b.memberId)).toMatchObject({legalName:'合成收款人',account:'SYNTHETIC-ACCOUNT-ONLY'});
+ await expect(service.readPayee(manager.memberId,b.memberId)).rejects.toThrow('请从付款明细');
  expect((await pool.query("SELECT response::text FROM sharing_command WHERE actor_id=$1",[b.memberId])).rows.every(r=>!r.response.includes('SYNTHETIC-ACCOUNT'))).toBe(true);
 });
 it('recovers ambiguous commands without permitting a delayed abandoned request to execute',async()=>{
@@ -241,17 +241,19 @@ it('generates monthly held sources, rechecks changed payee/refunds and records r
  const scopedPayee=(memberId:string,expectedVersion:number)=>app.inject({method:'POST',
   url:'/v1/management/sharing-officer/payee/'+memberId,headers:auth(manager),payload:{lineId:line.id,expectedVersion}});
  const lockedPayee=await scopedPayee(b.memberId,reviewed.version);
- expect(lockedPayee.statusCode).toBe(200);
- expect(lockedPayee.json()).toMatchObject({version:1,account:'SYNTHETIC-ACCOUNT-ONLY'});
+ expect(lockedPayee.statusCode).toBe(409);
+ expect(lockedPayee.json().code).toBe('SHARING_PAYMENT_NOT_STARTED');
  expect((await scopedPayee(a.memberId,reviewed.version)).statusCode).toBe(409);
  await expectOk(command(b,'payee',{legalName:'合成收款人更新',channel:'合成银行',account:'SYNTHETIC-ACCOUNT-UPDATED',expectedVersion:1}));
  const withheldDetails=await scopedPayee(b.memberId,reviewed.version);
  expect(withheldDetails.statusCode).toBe(409);
- expect(withheldDetails.json()).toMatchObject({code:'SHARING_PAYEE_CHANGED'});
+ expect(withheldDetails.json()).toMatchObject({code:'SHARING_PAYMENT_NOT_STARTED'});
  expect(withheldDetails.body).not.toContain('SYNTHETIC-ACCOUNT');
  const sourceClock=async()=>(await pool.query('SELECT clock_timestamp() AS at')).rows[0].at.toISOString();
  const payInput={lineId:line.id,expectedVersion:reviewed.version,paidConfirmed:true,paymentReference:'SYNTHETIC-PAYEE-CHANGED',paymentNote:'合成记录',paidAt:await sourceClock()};
- const changed=await command(manager,'record_payment',payInput,true);expect(changed.statusCode).toBe(409);expect(changed.json().code).toBe('SHARING_PAYEE_CHANGED');
+ const changed=await command(manager,'record_payment',payInput,true);expect(changed.statusCode).toBe(409);expect(changed.json().code).toBe('SHARING_PAYMENT_NOT_STARTED');
+ const start={lineId:line.id,expectedVersion:reviewed.version,netCents:reviewed.netCents,confirmed:true};
+ expect((await command(manager,'begin_payment',start,true)).json().code).toBe('SHARING_PAYEE_CHANGED');
  await refund(historical,880,historical.paymentId);
  expect(await walletMetrics(b)).toMatchObject({pendingCents:1584,availableCents:1760,settledNetCents:0});
  const disputed=await command(manager,'review_line',{lineId:line.id,expectedVersion:reviewed.version,taxCents:176,taxNote:'合成退款重审'},true);expect(disputed.statusCode).toBe(409);expect(disputed.json().code).toBe('SHARING_SETTLEMENT_SOURCE_CHANGED');
@@ -259,7 +261,9 @@ it('generates monthly held sources, rechecks changed payee/refunds and records r
  const again=await expectOk(command(manager,'prepare_month',{period},true));expect(again.created).toBe(1);
  lines=await finance.management(manager.memberId,{section:'lines',batchId:monthBatch});line=('items'in lines?lines.items:[]).find((r:any)=>r.state==='prepared');expect(line.grossCents).toBe(1584);
  const checked=await expectOk(command(manager,'review_line',{lineId:line.id,expectedVersion:line.version,taxCents:84,taxNote:'合成财务核定金额；不代表真实税率'},true));
- await new Promise(resolve=>setTimeout(resolve,5));const input={lineId:line.id,expectedVersion:checked.version,paidConfirmed:true,paymentReference:'SYNTHETIC-PAID-'+line.id,paymentNote:'隔离测试人工付款结果，不发生任何真实转账',paidAt:await sourceClock()},key='sharing-payment-exact-replay';
+ const reserved=await expectOk(command(manager,'begin_payment',{lineId:line.id,expectedVersion:checked.version,netCents:1500,confirmed:true},true));
+ expect((await scopedPayee(b.memberId,reserved.version)).json()).toMatchObject({version:2,account:'SYNTHETIC-ACCOUNT-UPDATED'});
+ await new Promise(resolve=>setTimeout(resolve,5));const input={lineId:line.id,expectedVersion:reserved.version,netCents:1500,paidConfirmed:true,paymentReference:'SYNTHETIC-PAID-'+line.id,paymentNote:'隔离测试人工付款结果，不发生任何真实转账',paidAt:await sourceClock()},key='sharing-payment-exact-replay';
  const paid=await expectOk(command(manager,'record_payment',input,true,key));expect(paid).toMatchObject({state:'paid',grossCents:1584,taxCents:84,netCents:1500});
  await expectOk(command(b,'payee',{legalName:'合成收款人再更新',channel:'合成银行',account:'SYNTHETIC-ACCOUNT-NEW',expectedVersion:2}));
  expect((await scopedPayee(b.memberId,paid.version)).json()).toMatchObject({version:2,account:'SYNTHETIC-ACCOUNT-UPDATED'});
@@ -273,7 +277,7 @@ it('generates monthly held sources, rechecks changed payee/refunds and records r
 });
 it('keeps paid history immutable after a later full merchandise refund and records reconciled recovery separately',async()=>{
  await refund(historical,7920,historical.paymentId);
- expect(await walletMetrics(b)).toMatchObject({pendingCents:1760,availableCents:0,outstandingRecoveryCents:1584,settledNetCents:1500});
+ expect(await walletMetrics(b)).toMatchObject({pendingCents:0,availableCents:1760,outstandingRecoveryCents:1584,settledNetCents:1500});
  const order=(await service.orders(b.memberId,{id:historical.id})).items[0]!;expect(order).toMatchObject({settledCents:1584,recoveryCents:1584,outstandingRecoveryCents:1584,pendingCents:0,availableCents:0});
  const settled=(await finance.settlements(b.memberId,{id:line.id})).items[0];expect(settled).toMatchObject({grossCents:1584,taxCents:84,netCents:1500,state:'paid'});
  await expect(pool.query("UPDATE sharing_settlement_line SET tax_cents=0,version=version+1 WHERE id=$1",[line.id])).rejects.toThrow('SHARING_SETTLEMENT_IMMUTABLE');
@@ -339,6 +343,104 @@ it('shows the same verified payment, refund, coupon-free order and paid sharing 
  const settlements:any=await admin.section(manager.memberId,b.memberId,'settlements');
  expect(settlements.items.find((r:any)=>r.id===line.id)).toMatchObject({grossCents:1584,taxCents:84,netCents:1500,state:'paid',source:null});
  expect(JSON.stringify(settlements)).not.toContain('SYNTHETIC-PAID-');
+});
+
+it('nets confirmed cash once across months and reconciles uncertain transfers without reopening paid orders',async()=>{
+ const staff=async(name:string)=>{
+  const user=await expectOk(app.inject({remoteAddress:'192.0.2.11',method:'POST',url:'/v1/identity/dev',payload:{externalUserId:name,displayName:name,consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
+  await pool.query("INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source) VALUES($1,'commission.settlement.approve','fixture','offset test','test','integration_fixture')",[user.memberId]);
+  return user;
+ };
+ const op=await staff('offset-operator'),checker=await staff('offset-checker');
+ const cycle=async(months:number,returned=0)=>{
+  const order=await seedOrder(other,true,false,undefined,true,months),pid=await pay(order);
+  await ship(order);
+  await pool.query(`INSERT INTO commission_ledger_entry(order_id,referrer_member_id,event_key,kind,amount_cents,source_fact_id,actor_principal_id,occurred_at)
+    SELECT order_id,referrer_member_id,$2,'release',1760,sharing_policy_id,'synthetic-history-fixture',$3 FROM commission_order_snapshot WHERE order_id=$1`,
+    [order.id,'offset-release-'+order.id,new Date(order.at.getTime()+15*86400_000)]);
+  if(returned)await refund(order,returned,pid);
+  const period=order.at.toISOString().slice(0,7);
+  const prepare=async()=>{
+   const batch=await expectOk(command(op,'prepare_month',{period},true));
+   const rows:any=await finance.management(op.memberId,{section:'lines',batchId:batch.batchId});
+   return rows.items.find((v:any)=>v.state==='prepared'&&v.memberId===b.memberId);
+  };
+  return {order,pid,prepare,period};
+ };
+ const base=(l:any)=>({lineId:l.id,expectedVersion:l.version,netCents:l.netCents});
+ const review=(l:any,taxCents=0)=>expectOk(command(op,'review_line',{...base(l),taxCents,taxNote:'隔离核算'},true));
+ const begin=(l:any,key?:string)=>command(op,'begin_payment',{...base(l),confirmed:true},true,key);
+ const wire=async(l:any,ref:string)=>({...base(l),paymentReference:ref,paidConfirmed:true,paymentNote:'隔离交易',paidAt:(await pool.query('SELECT clock_timestamp() AS at')).rows[0].at.toISOString()});
+ const source=await cycle(6);
+ const reviewed=await review(await source.prepare(),160);
+ const locked=await expectOk(begin(reviewed));
+ expect(locked).toMatchObject({state:'paying',netCents:1600});
+ expect((await begin(reviewed)).statusCode).toBe(409);
+ expect((await command(op,'void_line',{...base(locked),reason:'禁止重发'},true)).statusCode).toBe(409);
+ const input=await wire(locked,'OFFSET-WIRE-001');
+ await refund(source.order,4400,source.pid,{beforeApply:async()=>{
+  await expect(service.readPayee(op.memberId,b.memberId,{lineId:locked.id,expectedVersion:locked.version})).rejects.toThrow('核对银行结果');
+  const recorded=await expectOk(command(op,'record_payment',input,true,'offset-payment-001'));
+  expect(recorded.netCents).toBe(1600);
+ }});
+ const paid=await expectOk(command(op,'record_payment',input,true,'offset-payment-001'));
+ expect(paid).toMatchObject({state:'paid',netCents:1600});
+ expect(await expectOk(command(op,'record_payment',input,true,'offset-payment-001'))).toEqual(paid);
+ expect(await walletMetrics(b)).toMatchObject({recoveryCashCents:800,recoveryTaxCents:80});
+ const rec={orderId:source.order.id,amountCents:100,receivedCents:100,taxAdjustmentCents:0,reference:'OFFSET-CASH-1',note:'合成回款',receivedConfirmed:true};
+ expect((await command(op,'record_recovery',{...rec,receivedCents:0,taxAdjustmentCents:100},true)).statusCode).toBe(422);
+ const small=await cycle(5,6800);
+ const stale=await review(await small.prepare());
+ await expectOk(command(op,'record_recovery',rec,true));
+ expect((await command(op,'record_recovery',{...rec,reference:'offset-cash-1'},true)).statusCode).toBe(409);
+ expect((await begin(stale)).json().code).toBe('SHARING_OFFSET_CHANGED');
+ const cashless=await review(stale);
+ expect(cashless).toMatchObject({offsetCents:400,netCents:0,carryCents:300});
+ const done=await expectOk(begin(cashless,'offset-cashless'));
+ expect(done).toMatchObject({state:'paid',netCents:0,paymentReference:null});
+ expect(await expectOk(begin(cashless,'offset-cashless'))).toEqual(done);
+ expect((await begin(cashless)).statusCode).toBe(409);
+ expect(await walletMetrics(b)).toMatchObject({recoveryCashCents:300,recoveryTaxCents:80});
+ await refund(source.order,4400,source.pid);
+ await refund(small.order,2000,small.pid);
+ expect(await walletMetrics(b)).toMatchObject({recoveryCashCents:1500,recoveryTaxCents:160});
+ const large=await cycle(4);
+ const next=await review(await large.prepare(),60);
+ expect(next).toMatchObject({netCents:200,offsetCents:1500,carryCents:0});
+ expect(next.offsets).toHaveLength(2);
+ const first=await expectOk(begin(next));
+ expect((await command(op,'record_recovery',{...rec,reference:'OTHER-WIRE'},true)).statusCode).toBe(409);
+ const unknown=await expectOk(command(op,'mark_unknown',{...base(first),confirmed:true},true));
+ expect(unknown.state).toBe('unknown');
+ const proof={...base(unknown),reason:'合成银行失败凭证',unpaidConfirmed:true};
+ expect((await command(op,'confirm_failure',proof,true)).statusCode).toBe(403);
+ await expectOk(command(checker,'confirm_failure',proof,true));
+ expect(await walletMetrics(b)).toMatchObject({recoveryCashCents:1500});
+ const retry=await expectOk(begin(await review(await large.prepare(),60)));
+ const same=await wire(retry,'offset-wire-001');
+ expect((await command(op,'record_payment',same,true)).json().code).toBe('SHARING_PAYMENT_REFERENCE_DUPLICATE');
+ await expectOk(command(op,'record_payment',{...same,paymentReference:'OFFSET-WIRE-002'},true));
+ expect(await walletMetrics(b)).toMatchObject({recoveryCashCents:0,recoveryTaxCents:160,outstandingRecoveryCents:160});
+ const adjustment={...rec,amountCents:160,receivedCents:0,taxAdjustmentCents:160,reference:'OFFSET-TAX-1'};
+ expect((await command(op,'record_recovery',adjustment,true)).statusCode).toBe(403);
+ await expectOk(command(checker,'record_recovery',adjustment,true));
+ expect(await walletMetrics(b)).toMatchObject({outstandingRecoveryCents:0});
+ expect((await pool.query('SELECT sum(offset_cents)::int AS n,count(*)::int AS c FROM sharing_recovery WHERE offset_line_id IS NOT NULL')).rows[0]).toEqual({n:1900,c:3});
+ const detail=await finance.orderDetail(b.memberId,source.order.id);
+ expect(detail.items.filter((v:any)=>v.kind==='offset_record')).toHaveLength(2);
+ const one=await cycle(3);
+ const last=await expectOk(begin(await review(await one.prepare())));
+ await expectOk(command(op,'record_payment',await wire(last,'OFFSET-WIRE-003'),true));
+ await refund(large.order,8800,large.pid);
+ await refund(one.order,8800,one.pid);
+ const grouped={...rec,orderId:one.order.id,combine:true,reference:'OFFSET-GROUPED-01',receivedCents:4000,amountCents:4000};
+ expect((await command(op,'record_recovery',grouped,true)).statusCode).toBe(422);
+ expect(await walletMetrics(b)).toMatchObject({recoveryCashCents:3460});
+ const success={...grouped,amountCents:1900,receivedCents:1900};
+ await expectOk(command(op,'record_recovery',success,true,'grouped-recovery-key'));
+ await expectOk(command(op,'record_recovery',success,true,'grouped-recovery-key'));
+ expect(await walletMetrics(b)).toMatchObject({recoveryCashCents:1560});
+ expect((await finance.orderDetail(b.memberId,large.order.id)).items.some((v:any)=>v.reference===success.reference&&v.amountCents===140)).toBe(true);
 });
 
 it('allows only the configured highest administrator to promote and open V2 without a qualifying purchase',async()=>{

@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "ac8b7493d5327d9a3bb237eb2d73f2317bd656d6ee4bbc7796633caa341fabd0",
+  "packageSourceSha256": "89801b308b89907d6b00ee689a606a8753f5258a500548e70b233f8d9cdf6c45",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-14 退款商品款与佣金冲回分列，核验实付及分次退款。当前包全路由和真机矩阵仍待验。",
+  "note": "2026-12-14 分享官月结抵扣、付款锁定和暂缓原因。全路由及真机矩阵仍待验。",
   "previousSourceRecord": {
-    "packageSourceSha256": "fdee704a07c1d62726b56fbe5a5e25910f95601fdd3d059c99a3770a1347c691",
-    "scope": "前一版配送与售后的模板检查仅归属于原包。"
+    "packageSourceSha256": "ac8b7493d5327d9a3bb237eb2d73f2317bd656d6ee4bbc7796633caa341fabd0",
+    "scope": "前一版退款明细检查仅归属于原包。"
   },
   "pendingSourceRebind": false
 }

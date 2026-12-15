@@ -18,7 +18,7 @@ type OfficerVisitLink={officer_id:string;product_code:string;state:string;public
  qualification_status:string|null;member_status:string};
 function commandCapability(action:string):Capability|null{
  if(action==='officer_state'||action==='customer_relation')return 'member.manage';if(action==='policy')return 'commission.rate.manage';
- return ['prepare_month','review_line','void_line','record_payment','record_recovery','approve_order_attribution'].includes(action)?'commission.settlement.approve':null;
+ return ['prepare_month','review_line','void_line','begin_payment','mark_unknown','confirm_failure','record_payment','record_recovery','approve_order_attribution'].includes(action)?'commission.settlement.approve':null;
 }
 export const sharingHash=(input:unknown)=>createHash('sha256').update(JSON.stringify(input)).digest('hex');
 type AgreementAcceptance={version:string;digest:string;effectiveOn:string;acceptedAt:string};
@@ -93,7 +93,7 @@ export function sharingOrderView(r:Row){
   cashMerchandiseCents:Number(r.cash_merchandise_cents),refundedMerchandiseCents:Number(r.refunded),
   ...buckets,pendingCents:buckets.pendingCents+(disputed?buckets.availableCents:0),
   availableCents:disputed?0:buckets.availableCents,recoveredCents:Number(r.recovered),outstandingRecoveryCents:Math.max(0,buckets.recoveryCents-Number(r.recovered)),
-  disputed,receiptAt:r.receipt_confirmed_at,eligibleAt:r.receipt_confirmed_at?new Date(new Date(r.receipt_confirmed_at).getTime()+r.release_days*86400_000).toISOString():null};
+  recoveryTaxCents:Number(r.tax_due??0),recoveryCashCents:Number(r.cash_due??0),disputed,receiptAt:r.receipt_confirmed_at,eligibleAt:r.receipt_confirmed_at?new Date(new Date(r.receipt_confirmed_at).getTime()+r.release_days*86400_000).toISOString():null};
 }
 export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_at,s.created_at::text AS created_cursor_at,o.created_at AS ordered_at,o.created_at::text AS ordered_cursor_at,s.buyer_member_id,o.paid_at,o.status AS order_status,s.attribution_review_pending,s.attribution_review_cash_cents,
  so.referral_code AS officer_code,s.basis_points,s.cash_merchandise_cents-COALESCE(amounts.discount_cents,0) AS cash_merchandise_cents,
@@ -110,7 +110,7 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  COALESCE((SELECT sum(e.amount_cents) FROM commission_ledger_entry e WHERE e.order_id=s.order_id AND e.kind='settlement'),0)::text AS paid,
  COALESCE((SELECT sum(a.amount_cents) FROM sharing_settlement_allocation a JOIN sharing_settlement_line l ON l.id=a.line_id WHERE a.order_id=s.order_id AND l.state IN ('prepared','reviewed')),0)::text AS held,
  COALESCE((SELECT sum(r.amount_cents) FROM sharing_recovery r WHERE r.order_id=s.order_id),0)::text AS recovered,
- ${sharingDisputeSql('s')} AS disputed
+ balance.cash_due,balance.tax_due,${sharingDisputeSql('s')} AS disputed
  FROM (
   SELECT order_id,buyer_member_id,referrer_member_id,created_at,basis_points,cash_merchandise_cents,sharing_v2_application_version,sharing_policy_id,program,source_kind,
     false AS attribution_review_pending,NULL::bigint AS attribution_review_cash_cents FROM commission_order_snapshot WHERE program='sharing_officer'
@@ -129,7 +129,7 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  LEFT JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
  LEFT JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
  LEFT JOIN commerce_shipment ship ON ship.order_id=s.order_id
- LEFT JOIN sharing_v2_application agreement ON agreement.member_id=s.referrer_member_id AND agreement.application_version=s.sharing_v2_application_version`;
+ LEFT JOIN sharing_recovery_balance balance ON balance.order_id=s.order_id LEFT JOIN sharing_v2_application agreement ON agreement.member_id=s.referrer_member_id AND agreement.application_version=s.sharing_v2_application_version`;
 
 export const verifiedSharingOrderSql=`s.program='sharing_officer' AND s.source_kind='verified_commerce'
  AND o.transaction_source_kind='verified_commerce' AND o.status='paid' AND o.paid_at IS NOT NULL
@@ -142,20 +142,16 @@ export async function sharingWalletTotals(client:DbClient,memberId:string){
  const source=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1`,[memberId])).rows;
  const rows=source.map(sharingOrderView);
  const orderMonths=[...new Set<string>(source.map(row=>new Date(+row.ordered_at+8*3600_000).toISOString().slice(0,7)))].sort().reverse();
- const metrics={attributionReviewCents:0,pendingCents:0,availableCents:0,paymentHeldCents:0,settledCents:0,outstandingRecoveryCents:0,
+ const metrics={attributionReviewCents:0,pendingCents:0,availableCents:0,paymentHeldCents:0,settledCents:0,outstandingRecoveryCents:0,recoveryCashCents:0,recoveryTaxCents:0,
   paidMerchandiseCents:0,refundedMerchandiseCents:0,orderCount:rows.length};
  const breakdown={creditConvertedCents:0,recoveryCents:0,reservedRecoveryCents:0,netEarnedCents:0};
  for(const row of rows){
-  for(const key of ['availableCents','paymentHeldCents','settledCents','outstandingRecoveryCents'] as const)metrics[key]+=row[key];
+  for(const key of ['availableCents','paymentHeldCents','settledCents','outstandingRecoveryCents','recoveryCashCents','recoveryTaxCents'] as const)metrics[key]+=row[key];
   for(const key of ['creditConvertedCents','recoveryCents','reservedRecoveryCents','netEarnedCents'] as const)breakdown[key]+=row[key];
   metrics.attributionReviewCents+=row.attributionReviewCents??0;
   metrics.pendingCents+=row.pendingCents+row.paymentHeldCents-row.reservedRecoveryCents;
   metrics.paidMerchandiseCents+=row.cashMerchandiseCents;
   metrics.refundedMerchandiseCents+=row.refundedMerchandiseCents;
- }
- if(metrics.outstandingRecoveryCents>0){
-  metrics.pendingCents+=metrics.availableCents;
-  metrics.availableCents=0;
  }
  const paid=(await client.query(`SELECT COALESCE(sum(tax_cents),0)::text AS tax,COALESCE(sum(net_cents),0)::text AS net
   FROM sharing_settlement_line WHERE member_id=$1 AND state='paid'`,[memberId])).rows[0];
@@ -447,17 +443,24 @@ export class SharingOfficerService {
  async readPayee(actorId:string|undefined,targetInput:string,settlement?:{lineId?:unknown;expectedVersion?:unknown}){
   return transaction(this.pool,async client=>{
    const actor=await this.authority.requireWithClient(client,actorId,'commission.settlement.approve'),target=id(targetInput);
-   const lineId=settlement?id(settlement.lineId):null;
-   const line=lineId?(await client.query(`SELECT state,version,payee_version,payee_snapshot FROM sharing_settlement_line
-     WHERE id=$1 AND member_id=$2 FOR SHARE`,[lineId,target])).rows[0]:null;
-   if(settlement&&(!line||line.version!==int(settlement.expectedVersion,'结算版本',1,2_000_000_000)))
+   if(!settlement)fail('SHARING_PAYMENT_SCOPE_REQUIRED','请从付款明细查看收款资料',403);
+   const lineId=id(settlement.lineId);
+   const line=(await client.query(`SELECT state,version,payee_version,payee_snapshot,payout_by,payout_unknown_at FROM sharing_settlement_line
+     WHERE id=$1 AND member_id=$2 FOR SHARE`,[lineId,target])).rows[0];
+   if(!line||line.version!==int(settlement.expectedVersion,'结算版本',1,2_000_000_000))
     fail('VERSION_CONFLICT','结算记录已更新，请重新加载');
    if(line?.state==='voided')fail('SHARING_LINE_FINAL','本条月结已撤销');
-   const payee=line?.state==='paid'?null:(await client.query('SELECT version,encrypted_payload FROM sharing_payee WHERE member_id=$1 FOR SHARE',[target])).rows[0];
-   if(line?.state==='reviewed'&&(!payee||payee.version!==line.payee_version))
-    fail('SHARING_PAYEE_CHANGED','收款资料已变化，请重新审核后付款');
-   const locked=line?.state==='reviewed'||line?.state==='paid';
-   const payload=locked?line.payee_snapshot:payee?.encrypted_payload,version=locked?line.payee_version:payee?.version;
+   if(line&&line.state!=='paid'&&(!line.payout_by||line.payout_by!==actor||line.payout_unknown_at))
+    fail('SHARING_PAYMENT_NOT_STARTED','请先锁定付款，结果待查时不得重复汇款');
+   if(line.state==='reviewed'){
+    const current=(await client.query('SELECT version FROM sharing_payee WHERE member_id=$1 FOR SHARE',[target])).rows[0];
+    const sources=(await client.query(`${sharingOrderProjection} JOIN sharing_settlement_allocation a ON a.order_id=s.order_id
+     WHERE a.line_id=$1 AND ${verifiedSharingOrderSql} AND s.referrer_member_id=$2`,[lineId,target])).rows;
+    if(!current||current.version!==line.payee_version||!sources.length||sources.some(r=>{
+     const view=sharingOrderView(r);return view.disputed||view.reservedRecoveryCents>0;
+    }))fail('SHARING_PAYMENT_RECHECK','收款资料或订单已变化，请核对银行结果，勿再次付款');
+   }
+   const payload=line.payee_snapshot,version=line.payee_version;
    if(!payload)fail('SHARING_PAYEE_MISSING','该记录尚无可核对的收款资料');
    await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
     VALUES($1,'sharing.payee_read','sharing_payee',$2,$3,$4)`,[`member:${actor}`,target,lineId?{lineId}:null,randomUUID()]);

@@ -1,3 +1,4 @@
+import {officerSettlement} from '../../services/sharing-officer';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {requireMemberAccess,request,registerPrivateExport} from '../../services/api';
 import {authorityProjection} from '../../services/authority';
@@ -16,9 +17,9 @@ const qualificationConfirmation:Record<string,string>={
  active:'仍保留归属的会员，从恢复后的新订单起计佣。暂停期间的订单不补计。',
  terminated:'终止后需重新申请。已有订单按原归属处理。'
 };
-const empty={...reviewEmpty,officerGroups:[] as OfficerDay[],memberId:'',scope:null as any,policy:null as any,items:[] as any[],tabs:[] as Array<{id:string;label:string}>,nextCursor:null as string|null,hasMore:false,pending:null as OfficerPending|null,selected:null as any,sheet:'',payee:null as any,error:'',reason:'',approving:false,rate:'',days:'',attributionDays:'',durationIndex:0,priorityIndex:0,enabled:false,tax:'',taxNote:'',reference:'',paymentNote:'',paidAt:'',recoveryAmount:'',receivedAmount:'',taxAdjustment:'',orderDetail:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false,sourceOrders:[] as any[],sourceCursor:null as string|null,sourceMore:false};
+const empty={...reviewEmpty,wireAmount:'',skipped:[] as Array<{code:string;reason:string;amount:string}>,officerGroups:[] as OfficerDay[],memberId:'',scope:null as any,policy:null as any,items:[] as any[],tabs:[] as Array<{id:string;label:string}>,nextCursor:null as string|null,hasMore:false,pending:null as OfficerPending|null,selected:null as any,sheet:'',payee:null as any,error:'',reason:'',approving:false,rate:'',days:'',attributionDays:'',durationIndex:0,priorityIndex:0,enabled:false,tax:'',taxNote:'',reference:'',paymentNote:'',paidAt:'',recoveryAmount:'',receivedAmount:'',taxAdjustment:'',orderDetail:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false,sourceOrders:[] as any[],sourceCursor:null as string|null,sourceMore:false};
 function moneyInput(value:string){const m=/^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(value.trim());return m?Number(m[1])*100+Number((m[2]??'').padEnd(2,'0')):NaN;}
-function viewRow(r:any){return {...r,label:r.orderStatus?officerOrderStatus(r):officerLabels[r.state]||'',date:officerDate((r.state==='pending'?r.updatedAt:null)||r.paidAt||r.appliedAt||r.createdAt),gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),cash:officerMoney(r.cashMerchandiseCents),recovery:officerMoney(r.outstandingRecoveryCents)};}
+function viewRow(r:any){return {...r,...officerSettlement(r),...(r.orderStatus?{label:officerOrderStatus(r)}:{}),date:officerDate((r.state==='pending'?r.updatedAt:null)||r.paidAt||r.appliedAt||r.createdAt),gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),cash:officerMoney(r.cashMerchandiseCents),recovery:officerMoney(r.outstandingRecoveryCents)};}
 Page({
   dismissNativeKeyboardOnTap,
  alive:false,visible:false,epoch:0,reviewAttempt:0,customerAttempt:0,session:'',context:0,target:{memberId:'',batchId:'',lineId:'',orderId:'',tab:''},openedTarget:false,files:[] as Array<()=>void>,
@@ -74,7 +75,7 @@ Page({
   this.setData({filterIndex:index,filter:filter.id,items:[],officerGroups:[],nextCursor:null,hasMore:false});
   void this.load();
  },
- edit(e:WechatMiniprogram.CustomEvent){const field=String(e.currentTarget.dataset.field);if(['reason','rate','days','attributionDays','tax','taxNote','reference','paymentNote','paidAt','period','recoveryAmount','receivedAmount','taxAdjustment'].includes(field)&&!this.data.busy)this.setData({[field]:String(e.detail.value)});},
+ edit(e:WechatMiniprogram.CustomEvent){const field=String(e.currentTarget.dataset.field);if(['wireAmount','reason','rate','days','attributionDays','tax','taxNote','reference','paymentNote','paidAt','period','recoveryAmount','receivedAmount','taxAdjustment'].includes(field)&&!this.data.busy)this.setData({[field]:String(e.detail.value)});},
  pick(e:WechatMiniprogram.CustomEvent){const field=String(e.currentTarget.dataset.field);if(['durationIndex','priorityIndex'].includes(field))this.setData({[field]:Number(e.detail.value)});},
  toggle(e:WechatMiniprogram.CustomEvent){this.setData({enabled:Boolean(e.detail.value)});},
  openPolicy(){if(this.target.memberId)return;if(!this.data.scope?.configure||this.data.busy||this.data.pending)return;const p=this.data.policy;this.setData({sheet:'policy',rate:String((p?.basisPoints??0)/100),days:String(p?.releaseDays??0),durationIndex:p?.attributionDays===null?0:1,attributionDays:p?.attributionDays===null?'':String(p?.attributionDays??''),priorityIndex:p?.priority==='last'?1:0,enabled:p?.enabled===true,reason:'',error:''});},
@@ -189,9 +190,9 @@ Page({
   const approving=selected.state==='pending'&&state==='active';
   if(!this.data.review?.accountActive||this.data.reviewStale||approving&&!this.data.review.canApprove)return;
   this.setData({decisionState:state,decisionLabel:String(e.currentTarget.dataset.label),sheet:'decision',approving,reason:'',error:''});},
- selectBatch(e:WechatMiniprogram.TouchEvent){if(this.data.busy)return;const row=this.data.items.find(v=>v.id===e.currentTarget.dataset.id);if(!row)return;this.setData({batchId:row.id,batchPeriod:row.period,items:[],nextCursor:null,hasMore:false});void this.load();},
- closeBatch(){if(this.data.busy)return;this.setData({batchId:'',batchPeriod:'',items:[]});void this.load();},
- selectLine(e:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.pending)return;const row=this.data.items.find(v=>v.id===e.currentTarget.dataset.id);if(row)this.setData({sheet:'line',selected:row,payee:null,sourceOrders:[],sourceCursor:null,sourceMore:false,error:'',tax:row.taxCents===null?'':row.tax,taxNote:row.taxNote??'',reference:'',paymentNote:'',paidAt:new Date(Date.now()+8*3600_000).toISOString().slice(0,19).replace('T',' ')});},
+ selectBatch(e:WechatMiniprogram.TouchEvent){if(this.data.busy)return;const row=this.data.items.find(v=>v.id===e.currentTarget.dataset.id);if(!row)return;this.setData({skipped:[],continuePrepare:false,afterMemberId:'',batchId:row.id,batchPeriod:row.period,items:[],nextCursor:null,hasMore:false});void this.load();},
+ closeBatch(){if(this.data.busy)return;this.setData({skipped:[],continuePrepare:false,afterMemberId:'',batchId:'',batchPeriod:'',items:[]});void this.load();},
+ selectLine(e:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.pending)return;const row=this.data.items.find(v=>v.id===e.currentTarget.dataset.id);if(row)this.setData({sheet:'line',selected:row,payee:null,sourceOrders:[],sourceCursor:null,sourceMore:false,error:'',tax:row.taxCents===null?'':row.tax,taxNote:row.taxNote??'',reference:'',paymentNote:'',paidAt:'',wireAmount:'',reason:''});},
  async readPayee(){
   const line=this.data.selected;
   if(!this.current()||this.data.busy||this.data.sheet!=='line'||!this.data.scope?.finance||!line||line.state==='voided')return;
@@ -235,7 +236,7 @@ Page({
    if(!this.data.approving&&!reason)return;
    input={memberId:selected.memberId,state:this.data.decisionState,expectedVersion:selected.version,...(reason?{reason}:{})};
   }
-  else if(action==='prepare_month')input={period:this.data.period,...(this.data.continuePrepare?{afterMemberId:this.data.afterMemberId}:{})};
+  else if(action==='prepare_month')input={period:this.data.continuePrepare?this.data.batchPeriod:this.data.period,...(this.data.continuePrepare?{afterMemberId:this.data.afterMemberId}:{})};
   else if(action==='approve_order_attribution'&&selected&&this.data.scope?.finance&&this.data.sheet==='order'&&this.data.orderDetail){
    const epoch=this.epoch,reason=this.data.reason.trim();
    if(reason.length<2)return;
@@ -245,9 +246,32 @@ Page({
   }
   else if(action==='review_line'&&selected)input={lineId:selected.id,expectedVersion:selected.version,taxCents:moneyInput(this.data.tax),taxNote:this.data.taxNote};
   else if(action==='void_line'&&selected)input={lineId:selected.id,expectedVersion:selected.version,reason:this.data.reason};
-  else if(action==='record_payment'&&selected){const confirmed=await wx.showModal({title:'登记已完成的付款',content:`税前 ¥${selected.gross}，扣税 ¥${selected.tax}，实际付款 ¥${selected.net}。请确认公司已经付款。`,confirmText:'已实际付款'});if(!confirmed.confirm||!this.current())return;
-   input={lineId:selected.id,expectedVersion:selected.version,paidConfirmed:true,paymentReference:this.data.reference,paymentNote:this.data.paymentNote,paidAt:this.data.paidAt.replace(' ','T')+(this.data.paidAt.length===16?':00':'')+'+08:00'};}
-  else if(action==='record_recovery'&&selected){const confirmed=await wx.showModal({title:'登记已完成的回收',content:'请确认公司已实际收到退款佣金，税务调整金额已经财务审核。',confirmText:'已实际收回'});if(!confirmed.confirm||!this.current())return;input={orderId:selected.id,amountCents:moneyInput(this.data.recoveryAmount),receivedCents:moneyInput(this.data.receivedAmount),taxAdjustmentCents:this.data.taxAdjustment.startsWith('-')?-moneyInput(this.data.taxAdjustment.slice(1)):moneyInput(this.data.taxAdjustment),reference:this.data.reference,note:this.data.reason,receivedConfirmed:true};}else return;
+  else if(['begin_payment','mark_unknown','confirm_failure','record_payment','record_recovery'].includes(action)&&selected){
+   const base={lineId:selected.id,expectedVersion:selected.version};
+   let title='',content='',confirmText='';
+   if(action==='begin_payment'){
+    title=selected.netCents?'锁定本次付款':'确认结清';
+    content=(selected.offsetCents?'抵扣 ¥'+selected.offset+'，':'')+(selected.netCents?'实付 ¥'+selected.net+'。锁定后仅经办人可查看收款资料。':'本期无需转账。');
+    confirmText=selected.netCents?'锁定付款':'确认结清';
+    input={...base,netCents:selected.netCents,confirmed:true};
+   }else if(action==='mark_unknown'){
+    title='标记结果待查';content='暂停付款，待核对银行流水。';confirmText='确认待查';
+    input={...base,confirmed:true};
+   }else if(action==='confirm_failure'){
+    title='确认未付款';content='请核实银行未扣款。确认后释放本期金额。';confirmText='确认未付';
+    input={...base,unpaidConfirmed:true,reason:this.data.reason};
+   }else if(action==='record_payment'){
+    if(!this.data.wireAmount||moneyInput(this.data.wireAmount)!==selected.netCents){this.setData({error:'请核对银行实付金额'});return;}
+    title='登记已完成的付款';content='确认已向'+selected.displayName+'付款 ¥'+selected.net+'？';confirmText='已实际付款';
+    input={...base,netCents:moneyInput(this.data.wireAmount),paidConfirmed:true,paymentReference:this.data.reference,paymentNote:this.data.paymentNote,paidAt:this.data.paidAt.replace(' ','T')+(this.data.paidAt.length===16?':00':'')+'+08:00'};
+   }else{
+    const combine=moneyInput(this.data.receivedAmount)>selected.recoveryCashCents;
+    title=combine?'确认合并回款':'核销退款佣金';content=(combine?'超出部分将按打款顺序抵同一分享官的其他欠款。':'')+'实收 ¥'+this.data.receivedAmount+'，税务调整 ¥'+this.data.taxAdjustment+'。请核对凭证。';confirmText='确认核销';
+    input={combine,orderId:selected.id,amountCents:moneyInput(this.data.recoveryAmount),receivedCents:moneyInput(this.data.receivedAmount),taxAdjustmentCents:moneyInput(this.data.taxAdjustment),reference:this.data.reference,note:this.data.reason,receivedConfirmed:true};
+   }
+   const decision=await wx.showModal({title,content,confirmText});
+   if(!decision.confirm||!this.current()||this.data.busy||this.data.pending||this.data.selected?.id!==selected.id||this.data.selected?.version!==selected.version)return;
+  }else return;
   const epoch=this.epoch;this.setData({busy:true,error:''});try{
    if(action==='officer_state'&&selected.state!=='pending'){
     const label=this.data.decisionLabel,content=this.data.decisionState==='terminated'&&selected.agreementVersion
@@ -258,8 +282,8 @@ Page({
     if(!confirmed.confirm||!this.current(epoch))return;
    }
    const result=await officerCommand(this.data.memberId,action,input,true);if(!this.current(epoch))return;
-   this.setData({sheet:'',selected:null,payee:null,reason:'',approving:false,reference:'',paymentNote:'',taxNote:'',...(action==='prepare_month'?{batchId:result.batchId,batchPeriod:result.period,continuePrepare:result.hasMore,afterMemberId:result.afterMemberId??''}:{})});
-   const title=action==='prepare_month'?`已生成 ${result.created} 条`:action==='officer_state'&&result.state==='active'?(selected.state==='suspended'?'资格已恢复':'分享官已开通'):'已保存';
+   this.setData({sheet:'',selected:null,payee:null,reason:'',approving:false,reference:'',paymentNote:'',taxNote:'',...(action==='prepare_month'?{batchId:result.batchId,batchPeriod:result.period,skipped:[...(this.data.continuePrepare?this.data.skipped:[]),...(result.skipped??[]).map((v:any)=>({...v,amount:officerMoney(v.amountCents)}))],continuePrepare:result.hasMore,afterMemberId:result.afterMemberId??''}:{})});
+   const title=action==='prepare_month'?`已生成 ${result.created} 条${result.skipped?.length?'，暂缓 '+result.skipped.length+' 条':''}`:action==='officer_state'&&result.state==='active'?(selected.state==='suspended'?'资格已恢复':'分享官已开通'):'已保存';
    wx.showToast({title,icon:'none'});await this.load();
   }catch(error){if(this.current(epoch))this.setData({error:officerError(error),pending:officerPending(this.data.memberId)});}finally{if(this.current(epoch))this.setData({busy:false});}},
  async recover(e:WechatMiniprogram.TouchEvent){const p=this.data.pending;if(!p||this.data.busy)return;const epoch=this.epoch;this.setData({busy:true,error:''});try{const r=await resolveOfficerPending(p,e.currentTarget.dataset.abandon===true);if(!this.current(epoch))return;if(r.state==='not_found')this.setData({error:'尚未执行，可结束这次请求后重新填写。'});else{this.setData({pending:null,sheet:'',payee:null});await this.load();}}catch(e){if(this.current(epoch))this.setData({error:officerError(e)});}finally{if(this.current(epoch))this.setData({busy:false});}},

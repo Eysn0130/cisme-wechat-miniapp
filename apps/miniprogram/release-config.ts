@@ -6,16 +6,7 @@ export interface CloudHttpTarget { env: string; name: string }
 export const miniProgramCloudFunctions: Partial<Record<MiniProgramRuntime, CloudHttpTarget>> = {};
 const productionApiOrigin = "https://api.cisme.cn";
 
-/**
- * These URLs are public release metadata, not credentials.
- *
- * - devtools: real WeChat identity and the isolated staging API.
- * - preview: QR codes opened on a physical device (envVersion=develop).
- * - trial and release: the same production API and business records.
- *
- * Cloud targets take precedence when configured. Otherwise device runtimes
- * require an HTTPS API origin registered in the Mini Program console.
- */
+// Devtools and preview use staging. Trial and release share production data.
 export const miniProgramApiOrigins: Record<MiniProgramRuntime, string> = {
   devtools: "https://staging-api.cisme.cn",
   preview: "https://staging-api.cisme.cn",
@@ -37,12 +28,7 @@ export function isPrivateLanHttpOrigin(value: string): boolean {
   return first === 10 || (first === 172 && second >= 16 && second <= 31) || (first === 192 && second === 168);
 }
 
-/**
- * Account-less temporary tunnels are accepted only for an explicitly requested
- * physical-device development launch. The strict origin-only host allowlist
- * prevents arbitrary HTTPS hosts, paths, queries or user-info from entering
- * runtime configuration. These origins never flow into trial or release.
- */
+// Allowlisted tunnels are development-only on physical devices.
 export function isTemporaryRemoteDebugHttpsOrigin(value: string): boolean {
   const origin = value.trim();
   return /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com(?::443)?$/.test(origin)
@@ -53,9 +39,7 @@ export function remoteDebugApiOrigin(envVersion: string, platform: string, query
   if (envVersion !== "develop" || platform === "devtools" || query.cisme_remote_debug !== "1") return "";
   let origin = query.api_origin?.trim() ?? "";
   try {
-    // QR physical debugging preserves the URLSearchParams-encoded query value
-    // on some DevTools/base-library combinations. Decode exactly once, then
-    // apply the same strict origin-only allowlist below.
+    // Decode the QR parameter exactly once before checking the allowlist.
     origin = decodeURIComponent(origin);
   } catch {
     return "";
@@ -70,12 +54,7 @@ export type LegalDocumentVersions = {
   localFixture: boolean;
 };
 
-/**
- * Compiled production legal versions stay fail-closed. Account may instead use
- * the active server-published terms and privacy versions returned by /v1/legal;
- * publication in the database still does not prove WeChat-console or legal
- * approval. Do not replace this null with a date-shaped placeholder.
- */
+// Keep null until approved. Server-published versions come from /v1/legal.
 export const approvedLegalDocumentVersions: LegalDocumentVersions | null = null;
 
 const localLegalFixture: LegalDocumentVersions = {

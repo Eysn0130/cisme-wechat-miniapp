@@ -1,3 +1,4 @@
+import {officerSettlement} from '../../services/sharing-officer';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {officerRewardOffers,prepareOfficerRewardShare,type OfficerRewardOffers} from '../../services/rewards';
 import {prepareRewardDetailImages} from '../../services/reward-images';
@@ -76,20 +77,20 @@ const agreementReset={agreementOpen:false,agreementClosing:false,agreementSecond
 function sameAgreement(agreement:AgreementDocument|null,confirmation:AgreementIdentity|null) {
  return !!agreement?.effectiveOn&&!!confirmation&&agreement.version===confirmation.version&&agreement.digest===confirmation.digest&&agreement.effectiveOn===confirmation.effectiveOn;
 }
-async function orderRow(r:any,holdAll:boolean){
- const available=r.availableCents??0,heldForRecovery=holdAll?available:0;
- const pending=(r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0)+heldForRecovery;
+async function orderRow(r:any){
+ const available=r.availableCents??0;
+ const pending=(r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0);
  const orderedAt=officerDate(r.orderedAt);
  const buyer=await profileRow(r.buyer,r.attributionReviewPending?'归属待核':'会员资料暂不可用');
- return {...r,buyer,orderedAt,day:orderedAt.slice(0,10),time:orderedAt.slice(11),cash:officerMoney(r.cashMerchandiseCents),
+ return {...r,...officerSettlement(r),buyer,orderedAt,day:orderedAt.slice(0,10),time:orderedAt.slice(11),cash:officerMoney(r.cashMerchandiseCents),
   refund:officerMoney(r.refundedMerchandiseCents),attributionEstimate:officerMoney(r.attributionReviewCents),
   pending:officerMoney(pending+(r.attributionReviewCents??0)),
-  available:officerMoney(available-heldForRecovery),
+  available:officerMoney(available),
   settled:officerMoney(r.settledCents),recovery:officerMoney(r.outstandingRecoveryCents),
-  rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label:officerOrderStatus(r,heldForRecovery),
+  rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label:officerOrderStatus(r),
   image:catalogShareCover(nativeCatalogImage(r.productImage),'/pages/sharing-officer/assets'),variant:catalogSkuLabel(r.productName,r.skuLabel)};
 }
-function settlementRow(r:any){return {...r,date:officerDate(r.paidAt||r.createdAt),gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),label:officerLabels[r.state]||r.state};}
+function settlementRow(r:any){return {...r,date:officerDate(r.paidAt||r.createdAt),gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),...officerSettlement(r)};}
 const giftClear={giftActivities:[] as OfficerRewardOffers['activities'],giftActivityId:'',giftActivityTitle:'',giftActivityIndex:0,giftBundles:[] as any[],giftShare:null as any,giftShareBusy:false,giftError:'',giftAvailable:false,detailBusy:false};
 const emptyRecords={items:[] as any[],nextCursor:null as string|null,hasMore:false,selected:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false};
 const cleared={...giftClear,...payeeCleared,tab:'overview',tabs,orderMonth:null as string|null,monthOptions:[allOrderMonths],monthIndex:0,fulfillmentIndex:0,memberId:'',wallet:null as any,metrics:{} as Record<string,string>,...emptyRecords,products:[] as any[],productCursor:null as string|null,moreProducts:false,pending:null as OfficerPending|null,preview:null as any,assets:null as any,share:null as any,sheet:'',orderLineId:'',sourcePeriod:'',note:'',legalName:'',channel:'',account:'',code:'',error:'',agreement:null as AgreementDocument|null,agreementChecked:false,qualificationMotion:'' as QualificationMotion,qualificationPurchaseNeeded:false,qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset};
@@ -232,8 +233,7 @@ Page({
     if(append&&this.data.nextCursor)query.push('cursor='+encodeURIComponent(this.data.nextCursor));
     const page=await officerRead(this,`/v1/me/sharing-officer/${currentTab}?${query.join('&')}`);
     if(!this.current(epoch))return;
-    const holdsForRecovery=wallet.metrics.outstandingRecoveryCents>0;
-    const rows=this.data.tab==='orders'?await Promise.all(page.items.map((row:any)=>orderRow(row,holdsForRecovery)))
+    const rows=this.data.tab==='orders'?await Promise.all(page.items.map((row:any)=>orderRow(row)))
      :this.data.tab==='customers'?await Promise.all(page.items.map(customerRow)):page.items.map(settlementRow);
     if(!this.current(epoch))return;
     const merged:any[]=append?[...new Map([...this.data.items,...rows].map(row=>[row.id,row])).values()]:rows;

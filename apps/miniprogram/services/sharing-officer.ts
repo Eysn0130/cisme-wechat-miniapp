@@ -2,13 +2,13 @@ import {request} from './api';
 import {pageRead} from './page-requests';
 import {clientOperationKey} from './orders';
 import {commerceUuid} from './commerce-command-store';
-export const officerLabels:Record<string,string>={pending:'待审核',rejected:'未通过',active:'已开通',promotion_only:'已开通推广',suspended:'已暂停',terminated:'已终止',prepared:'待审核',reviewed:'待付款',paid:'已付款',voided:'已撤销'};
+export const officerLabels:Record<string,string>={pending:'待审核',rejected:'未通过',active:'已开通',promotion_only:'已开通推广',suspended:'已暂停',terminated:'已终止',prepared:'待审核',reviewed:'待确认',paying:'付款中',unknown:'结果待查',paid:'已付款',voided:'已撤销'};
 export const officerMoney=(value:number|null|undefined)=>value==null?'—':(value/100).toFixed(2);
-export function officerOrderStatus(r:any,heldForRecovery=0){
+export function officerOrderStatus(r:any){
  if(r.orderStatus==='pending_payment')return '待付款';
  if(['cancelled','expired','closed'].includes(r.orderStatus))return '已关闭';
  if(r.disputed)return '售后处理中';
- if(r.outstandingRecoveryCents||heldForRecovery)return '待核对冲回';
+ if(r.outstandingRecoveryCents)return r.recoveryCashCents===0?'待核税':'待抵扣';
  if(r.refundedMerchandiseCents>0&&r.refundedMerchandiseCents>=r.cashMerchandiseCents)return '已退款';
  if(r.paymentHeldCents)return '结算中';
  if(r.settledCents)return '已结算';
@@ -20,8 +20,8 @@ export function officerOrderStatus(r:any,heldForRecovery=0){
 }
 export function officerDate(value:string|null|undefined){if(!value)return'';const d=new Date(value);if(!Number.isFinite(d.getTime()))return'';const n=new Date(d.getTime()+8*3600_000);return n.toISOString().slice(0,16).replace('T',' ');}
 export const officerError=(error:unknown)=>String((error as {title?:string})?.title||'暂未完成，请重试');
-export function officerHistoryRow(r:any){const label:Record<string,string>={accrual:'佣金入账',refund_reversal:'佣金冲回',release:'转为可结算',settlement:'财务已结算',refund_record:'已退商品款',payment_record:'月结付款记录',recovery_record:'冲回已核对'};
- return {...r,label:label[r.kind]||'佣金记录',date:officerDate(r.at),amount:officerMoney(r.kind==='refund_record'?r.merchandiseCents:r.amountCents),
+export function officerHistoryRow(r:any){const label:Record<string,string>={accrual:'佣金入账',refund_reversal:'佣金冲回',release:'转为可结算',settlement:'财务已结算',refund_record:'已退商品款',payment_record:'月结付款记录',recovery_record:'冲回已核对',offset_record:'月结抵扣'};
+ return {...r,label:label[r.kind]||'佣金记录',offset:officerMoney(r.offsetCents),date:officerDate(r.at),amount:officerMoney(r.kind==='refund_record'?r.merchandiseCents:r.amountCents),
   gross:officerMoney(r.settlementGrossCents),tax:officerMoney(r.settlementTaxCents),net:officerMoney(r.settlementNetCents),received:officerMoney(r.receivedCents),taxAdjustment:officerMoney(r.taxAdjustmentCents),stateLabel:officerLabels[r.state]||''};}
 export interface OfficerPending{owner:string;origin:string;key:string;management:boolean;action:string}
 const storage='cisme.sharing-command.v1';
@@ -42,3 +42,10 @@ export async function resolveOfficerPending(p:OfficerPending,abandon=false){
  if(result.state==='completed'||result.state==='abandoned')clearOfficerPending(p);return result;
 }
 export function officerRead<T=any>(page:object,path:string){return pageRead<T>(page,{path});}
+
+export function officerSettlement(r:any){
+ return {offset:officerMoney(r.offsetCents),carry:officerMoney(r.carryCents),
+  offsets:(r.offsets??[]).map((o:any)=>({...o,amount:officerMoney(o.amountCents)})),
+  label:r.state==='paid'&&r.netCents===0?'已结清':officerLabels[r.state]||r.state,
+  cashDue:officerMoney(r.recoveryCashCents),taxDue:officerMoney(r.recoveryTaxCents)};
+}
