@@ -459,3 +459,21 @@ it('shows cash offsets separately from tax and never labels untouched orders as 
  expect(officerOrderStatus({outstandingRecoveryCents:100,recoveryCashCents:0})).toBe('待核税');
  expect(officerHistoryRow({kind:'offset_record',amountCents:3000})).toMatchObject({label:'月结抵扣',amount:'30.00'});
 });
+
+it('opens compact bills with optional details closed and resets finance forms on row changes',async()=>{
+ const {officerSettlement}=await import('../../apps/miniprogram/services/sharing-officer');
+ const row={id:'one',state:'reviewed',period:'2026-11',taxCents:0,tax:'0.00',offsetCents:2000,carryCents:1000};
+ expect(officerSettlement(row)).toMatchObject({month:'2026年11月结算',offset:'20.00',carry:'10.00'});
+ const p=await mount('admin');
+ p.setData({items:[row],pending:null,busy:false});
+ const choose=()=>p.selectLine({currentTarget:{dataset:{id:row.id}}});
+ choose();
+ expect(p.data).toMatchObject({offsetOpen:false,lineEdit:'',sheet:'line'});
+ p.toggleOffsets();
+ p.editLine({currentTarget:{dataset:{edit:'tax'}}});
+ expect(p.data).toMatchObject({offsetOpen:true,lineEdit:'tax'});
+ p.editLine({currentTarget:{dataset:{edit:'void'}}});
+ expect(p.data.lineEdit).toBe('void');
+ choose();
+ expect(p.data).toMatchObject({offsetOpen:false,lineEdit:'',wireAmount:'',reason:''});
+});

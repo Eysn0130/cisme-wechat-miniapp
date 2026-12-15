@@ -44,7 +44,10 @@ export async function resolveOfficerPending(p:OfficerPending,abandon=false){
 export function officerRead<T=any>(page:object,path:string){return pageRead<T>(page,{path});}
 
 export function officerSettlement(r:any){
- return {offset:officerMoney(r.offsetCents),carry:officerMoney(r.carryCents),
+ const w=r.paymentWindow;
+ return {month:r.period?r.period.slice(0,4)+'年'+Number(r.period.slice(5))+'月结算':'结算明细',
+  window:w&&['prepared','reviewed'].includes(r.state)?w.start.slice(5)+' 至 '+w.end.slice(5):'',
+  offset:officerMoney(r.offsetCents),carry:officerMoney(r.carryCents),
   offsets:(r.offsets??[]).map((o:any)=>({...o,amount:officerMoney(o.amountCents)})),
   label:r.state==='paid'&&r.netCents===0?'已结清':officerLabels[r.state]||r.state,
   cashDue:officerMoney(r.recoveryCashCents),taxDue:officerMoney(r.recoveryTaxCents)};

@@ -45,3 +45,15 @@
 .officer-customer-pause{display:block;margin-bottom:12px}
 .officer-customer-card .action-text{flex:none;padding:0 2px}
 .officer-picker{min-height:44px;display:flex;align-items:center}.officer-month{width:220rpx;height:48px;font-size:16px;color:var(--cisme-ink);font-variant-numeric:tabular-nums}.officer-private{display:flex;flex-direction:column;gap:14rpx;background:#efe7f3;padding:28rpx;border-radius:20rpx;font-size:14px;margin:20rpx 0 32rpx;word-break:break-all}.officer-audit{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16rpx;font-size:13px;padding:22rpx 0;border-bottom:1rpx solid #e8e0ed}.officer-audit .officer-muted{width:100%;word-break:break-all}
+.bill-person{display:flex;align-items:baseline;gap:10px;margin:0 2px 12px;line-height:1.5}
+.bill-person text:first-child{font-size:16px;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.bill-person text+text{flex:none;font-size:12px;color:var(--cisme-muted)}
+.bill-tools{display:flex;align-items:center;justify-content:center;margin-top:6px}
+.bill-tools .action-text{margin:0;flex:1;font-size:14px;font-weight:400}
+.bill-divider{width:1rpx;height:16px;background:#e4dbea}
+.bill-tools .bill-void{color:var(--cisme-danger)}
+.bill-sheet .officer-field{margin:14px 0}
+.bill-sheet .officer-field>text{margin-bottom:6px}
+.bill-sheet .officer-field input,.bill-sheet .officer-field textarea{min-height:44px;background:#fff;border:1rpx solid #e5dce9;border-radius:10px;padding:10px 12px}
+.bill-sheet .officer-field textarea{height:72px}
+.bill-sheet .primary{margin:16px auto 6px}

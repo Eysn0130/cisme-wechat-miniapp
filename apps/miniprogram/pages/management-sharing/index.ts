@@ -17,7 +17,7 @@ const qualificationConfirmation:Record<string,string>={
  active:'仍保留归属的会员，从恢复后的新订单起计佣。暂停期间的订单不补计。',
  terminated:'终止后需重新申请。已有订单按原归属处理。'
 };
-const empty={...reviewEmpty,wireAmount:'',skipped:[] as Array<{code:string;reason:string;amount:string}>,officerGroups:[] as OfficerDay[],memberId:'',scope:null as any,policy:null as any,items:[] as any[],tabs:[] as Array<{id:string;label:string}>,nextCursor:null as string|null,hasMore:false,pending:null as OfficerPending|null,selected:null as any,sheet:'',payee:null as any,error:'',reason:'',approving:false,rate:'',days:'',attributionDays:'',durationIndex:0,priorityIndex:0,enabled:false,tax:'',taxNote:'',reference:'',paymentNote:'',paidAt:'',recoveryAmount:'',receivedAmount:'',taxAdjustment:'',orderDetail:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false,sourceOrders:[] as any[],sourceCursor:null as string|null,sourceMore:false};
+const empty={...reviewEmpty,offsetOpen:false,lineEdit:'',wireAmount:'',skipped:[] as Array<{code:string;reason:string;amount:string}>,officerGroups:[] as OfficerDay[],memberId:'',scope:null as any,policy:null as any,items:[] as any[],tabs:[] as Array<{id:string;label:string}>,nextCursor:null as string|null,hasMore:false,pending:null as OfficerPending|null,selected:null as any,sheet:'',payee:null as any,error:'',reason:'',approving:false,rate:'',days:'',attributionDays:'',durationIndex:0,priorityIndex:0,enabled:false,tax:'',taxNote:'',reference:'',paymentNote:'',paidAt:'',recoveryAmount:'',receivedAmount:'',taxAdjustment:'',orderDetail:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false,sourceOrders:[] as any[],sourceCursor:null as string|null,sourceMore:false};
 function moneyInput(value:string){const m=/^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(value.trim());return m?Number(m[1])*100+Number((m[2]??'').padEnd(2,'0')):NaN;}
 function viewRow(r:any){return {...r,...officerSettlement(r),...(r.orderStatus?{label:officerOrderStatus(r)}:{}),date:officerDate((r.state==='pending'?r.updatedAt:null)||r.paidAt||r.appliedAt||r.createdAt),gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),cash:officerMoney(r.cashMerchandiseCents),recovery:officerMoney(r.outstandingRecoveryCents)};}
 Page({
@@ -192,7 +192,13 @@ Page({
   this.setData({decisionState:state,decisionLabel:String(e.currentTarget.dataset.label),sheet:'decision',approving,reason:'',error:''});},
  selectBatch(e:WechatMiniprogram.TouchEvent){if(this.data.busy)return;const row=this.data.items.find(v=>v.id===e.currentTarget.dataset.id);if(!row)return;this.setData({skipped:[],continuePrepare:false,afterMemberId:'',batchId:row.id,batchPeriod:row.period,items:[],nextCursor:null,hasMore:false});void this.load();},
  closeBatch(){if(this.data.busy)return;this.setData({skipped:[],continuePrepare:false,afterMemberId:'',batchId:'',batchPeriod:'',items:[]});void this.load();},
- selectLine(e:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.pending)return;const row=this.data.items.find(v=>v.id===e.currentTarget.dataset.id);if(row)this.setData({sheet:'line',selected:row,payee:null,sourceOrders:[],sourceCursor:null,sourceMore:false,error:'',tax:row.taxCents===null?'':row.tax,taxNote:row.taxNote??'',reference:'',paymentNote:'',paidAt:'',wireAmount:'',reason:''});},
+ toggleOffsets(){this.setData({offsetOpen:!this.data.offsetOpen});},
+ editLine(e:WechatMiniprogram.TouchEvent){
+  if(this.data.busy||this.data.pending||this.data.sheet!=='line')return;
+  const action=e.currentTarget.dataset.edit;
+  this.setData({lineEdit:this.data.lineEdit===action?'':action,reason:'',error:''});
+ },
+ selectLine(e:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.pending)return;const row=this.data.items.find(v=>v.id===e.currentTarget.dataset.id);if(row)this.setData({sheet:'line',offsetOpen:false,lineEdit:'',selected:row,payee:null,sourceOrders:[],sourceCursor:null,sourceMore:false,error:'',tax:row.taxCents===null?'':row.tax,taxNote:row.taxNote??'',reference:'',paymentNote:'',paidAt:'',wireAmount:'',reason:''});},
  async readPayee(){
   const line=this.data.selected;
   if(!this.current()||this.data.busy||this.data.sheet!=='line'||!this.data.scope?.finance||!line||line.state==='voided')return;
@@ -209,7 +215,10 @@ Page({
  async readHistory(more=false){const selected=this.data.selected;if(!selected||this.data.sheet!=='order'||this.data.historyLoading)return;const epoch=this.epoch;this.setData({historyLoading:true});try{const data=await officerRead(this,`/v1/management/sharing-officer/orders/${selected.id}?limit=20${more&&this.data.historyCursor?'&cursor='+encodeURIComponent(this.data.historyCursor):''}`);if(this.current(epoch)&&this.data.sheet==='order'&&this.data.selected?.id===selected.id)this.setData({orderDetail:data.attributionReview??null,history:[...(more?this.data.history:[]),...data.items.map(officerHistoryRow)],historyCursor:data.nextCursor,historyMore:data.hasMore});}catch(e){if(this.current(epoch))this.setData({error:officerError(e)});}finally{if(this.current(epoch)&&this.data.selected?.id===selected.id)this.setData({historyLoading:false});}},
  moreHistory(){void this.readHistory(true);},
  async lineOrders(more=false){const selected=this.data.selected;if(!selected||this.data.busy||this.data.loading)return;const epoch=this.epoch;this.setData({historyLoading:true,error:''});try{const result=await officerRead(this,`/v1/management/sharing-officer?section=orders&lineId=${selected.id}&limit=20${more&&this.data.sourceCursor?'&cursor='+encodeURIComponent(this.data.sourceCursor):''}`);if(this.current(epoch)&&this.data.sheet==='line'&&this.data.selected?.id===selected.id)this.setData({sourceOrders:[...(more?this.data.sourceOrders:[]),...result.items.map(viewRow)],sourceCursor:result.nextCursor,sourceMore:result.hasMore});}catch(e){if(this.current(epoch))this.setData({error:officerError(e)});}finally{if(this.current(epoch))this.setData({historyLoading:false});}},
- loadLineOrders(){void this.lineOrders();},moreLineOrders(){void this.lineOrders(true);},
+ loadLineOrders(){
+  if(this.data.sourceOrders.length){this.setData({sourceOrders:[],sourceCursor:null,sourceMore:false});return;}
+  void this.lineOrders();
+ },moreLineOrders(){void this.lineOrders(true);},
  close(){
   if(this.data.busy)return;
   const sheet=this.data.sheet;
@@ -273,6 +282,10 @@ Page({
    if(!decision.confirm||!this.current()||this.data.busy||this.data.pending||this.data.selected?.id!==selected.id||this.data.selected?.version!==selected.version)return;
   }else return;
   const epoch=this.epoch;this.setData({busy:true,error:''});try{
+   if(action==='void_line'){
+    const ok=await wx.showModal({title:'撤销结算明细',content:'确认尚未转账，撤销后可重新生成。',confirmText:'确认撤销'});
+    if(!ok.confirm||!this.current(epoch))return;
+   }
    if(action==='officer_state'&&selected.state!=='pending'){
     const label=this.data.decisionLabel,content=this.data.decisionState==='terminated'&&selected.agreementVersion
      ?'终止后将解除推荐归属。再次开通需重新申请。已有订单按原归属处理。'

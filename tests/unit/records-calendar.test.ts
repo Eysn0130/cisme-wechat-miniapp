@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceCalendarCoverage, recordsCalendar, calendarMidnightDelay, type CalendarCoverage, type CalendarPageFacts } from "../../apps/miniprogram/services/records-calendar";
+import { advanceCalendarCoverage, recordsCalendar, calendarMidnightDelay, type CalendarCoverage, type CalendarPageFacts } from "../../apps/miniprogram/pages/records/calendar";
 
 const row = (careDay: string) => ({ careDay });
 function page(serverDay: string, days: string[], nextCursor: string | null = null): CalendarPageFacts {
