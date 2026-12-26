@@ -15,6 +15,9 @@ export interface AppConfig {
   env: AppEnvironment;
   memberAdministrationRootId?: string | null;
   sharingAgreementV2EffectiveOn: string | null;
+  wechatProfitSharingEnabled: boolean;
+  wechatProfitSharingEffectiveOn: string | null;
+  wechatProfitSharing?: { effectiveOn:string; relationType:'PARTNER'|'DISTRIBUTOR'|'USER'|'CUSTOM'; maxBps:number; freezeDays:number };
   port: number;
   databaseUrl: string;
   allowDevAdapters: boolean;
@@ -330,6 +333,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         throw new Error(`FAIL_CLOSED:COMMERCE_FORMAL_${kind.toUpperCase()}_NOTIFY_URL_INVALID`);
   }
 
+  // An existing merchant credential or ordinary checkout permission cannot authorize a payout.
+  const wechatProfitSharingEnabled=bool(env.WECHAT_PROFIT_SHARING_ENABLED);
+  const wechatProfitSharingEffectiveOn=env.WECHAT_PROFIT_SHARING_EFFECTIVE_ON?.trim()||null;
+  let wechatProfitSharing:AppConfig['wechatProfitSharing'];
+  if(!['true','false',undefined].includes(env.WECHAT_PROFIT_SHARING_ENABLED))
+    throw new Error('CONFIG_INVALID:WECHAT_PROFIT_SHARING_ENABLED');
+  if(wechatProfitSharingEnabled||wechatProfitSharingEffectiveOn){
+    const date=wechatProfitSharingEffectiveOn;
+    const relationType=env.WECHAT_PROFIT_SHARING_RELATION;
+    const maxBps=Number(env.WECHAT_PROFIT_SHARING_MAX_BPS),freezeDays=Number(env.WECHAT_PROFIT_SHARING_FREEZE_DAYS);
+    if(!date||!/^20\d{2}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||
+       new Date(date).toISOString().slice(0,10)!==date||date>new Date(Date.now()+28800000).toISOString().slice(0,10)||
+       !(relationType==='PARTNER'||relationType==='DISTRIBUTOR'||relationType==='USER'||relationType==='CUSTOM')||
+       !Number.isSafeInteger(maxBps)||maxBps<2700||maxBps>10000||!Number.isSafeInteger(freezeDays)||freezeDays<1||freezeDays>30)
+      throw new Error('CONFIG_INVALID:WECHAT_PROFIT_SHARING_TERMS');
+    if(appEnv!=='test'&&(!formalProtocol?.commerceAuthorizationFile||!formalProtocol.recoveryAuthorizationFile||
+       !formalProtocol.merchantCertificateFile||!/^[a-f0-9]{64}$/i.test(env.CONTACT_ENCRYPTION_KEY??'')||(wechatProfitSharingEnabled&&!orderFlowEnabled)))
+      throw new Error('FAIL_CLOSED:WECHAT_PROFIT_SHARING_DEPENDENCIES');
+    wechatProfitSharing={effectiveOn:date,relationType,maxBps,freezeDays};
+  }
   const fulfillmentEnabled=bool(env.COMMERCE_FULFILLMENT_ENABLED);
   const carrierRecognitionFile=env.COMMERCE_CARRIER_RECOGNITION_FILE?.trim();
   if(carrierRecognitionFile&&(!carrierRecognitionFile.startsWith('/')||carrierRecognitionFile.includes('\0')))
@@ -383,6 +406,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     pointsRedemptionApprovalExpiresAt: env.POINTS_REDEMPTION_APPROVAL_EXPIRES_AT?.trim() || null,
     ugcGoLiveGate,
     sharingAgreementV2EffectiveOn,
+    wechatProfitSharingEnabled,wechatProfitSharingEffectiveOn,...(wechatProfitSharing?{wechatProfitSharing}:{}),
     pointsRulesEnabled,
     pointsRuleIds,
     pointsFinanceApprovalId: env.POINTS_FINANCE_APPROVAL_ID ?? null,

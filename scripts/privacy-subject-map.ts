@@ -5,7 +5,15 @@ const schema=JSON.parse(await readFile(input,'utf8')) as {kind:string;migrationS
 if(schema.kind!=='synthetic-migrated-schema-only-NOT-personal-data-export')throw new Error('SCHEMA_METADATA_ONLY');
 const tables=new Map(schema.tables.map(t=>[t.table,t]));
 const allow:Record<string,string[]>={member:['id','display_name','created_at'],member_profile:['wechat_handle','updated_at'],daily_care_record:['id','completed_at','timezone','protocol_version','step_codes','self_assessment','care_day','version','updated_at']};
+allow.sharing_profit_consent=['agreement_version','agreement_digest','effective_on','confirmed_at'];
+allow.sharing_profit_order=['order_id','effective_on','state','gross_cents','tax_cents','offset_cents','net_cents','paid_at'];
 const special:Record<string,string>={
+ sharing_profit_consent:'Only the officer who confirmed can export the dated acceptance and matching agreement text. This consent is independent of qualification and never inferred from old applications. Preserve immutable evidence and legal holds.',
+ sharing_profit_order:'Resolve the officer from the effective commission snapshot, including audited corrections. A locked recipient must match. Project verified order amounts and status only to that officer. Query-only processing projects as review. Exclude the buyer, encrypted OpenID, internal IDs, leases, offset plan, provider references and result digests. Financial retention and legal holds apply.',
+ sharing_profit_event:'Restricted worker events and evidence digests. Resolve subjects via the underlying split order. The member receives the projected result without raw events, provider data or audit metadata. Financial retention and legal holds apply.',
+ sharing_profit_bill:'Restricted daily reconciliation totals, state and evidence digest. The API and member archives do not expose merchant-level checks. No downloaded bill or recipient details are stored. Financial retention and legal holds apply.',
+ sharing_payee:'Historical bank profile encrypted for its owner. WeChat settlement needs no bank profile. After cutover the member cannot submit or reveal a bank profile in the application. Owner archive and audited finance access to scoped legacy payments remain. Pending or recoverable legacy payments and legal holds can block optional erasure.',
+ sharing_recovery:'Resolve the effective beneficiary via the original paid order. The finance operator is distinct from the beneficiary. An automatic WeChat offset has no human actor. Export the amount and same-owner source order, never the internal profit ID or reference. Preserve original cash, offset, tax and legal-hold evidence.',
  commerce_courier_tracking:'The shipment links the buyer via the order. Keep only the latest bound carrier time, signed time and next check; no tracking number, contact, payment or settlement proof. The member order view projects the signed observation. Order-linked retention and legal holds apply.',
  member_points_first_purchase:'Buyer owns the order. Optional invitation beneficiary is a separate member. Preserve the one-time entitlement and immutable policy reference through refunds; do not export the other member identity or erase order-linked evidence independently.',
  daily_care_record:'Member-owned daily current projection, one live record per Asia/Shanghai day. Export only nondeleted, nonsuperseded, unsuppressed owner facts. Exclude member_id, operation keys, request hash and internal visibility markers. Versioned update and recoverable deletion do not create a cycle, qualification or reward. Exact record visibility markers replay after backup restore; account closure deletes unheld facts and isolates held facts until hold release.',
@@ -42,6 +50,15 @@ const special:Record<string,string>={
 function paths(name:string,seen=new Set<string>()):string[][]{
  // Only these direct parties own correction data. Following every order FK
  // through coupons and catalog administration can hide the actual recipient.
+ if(name==='sharing_profit_consent')return [
+  ['sharing_profit_consent.member_id -> sharing_officer.member_id','sharing_officer.member_id -> member.id','member.id']
+ ];
+ if(name==='sharing_profit_order')return [
+  ['sharing_profit_order.member_id -> sharing_officer.member_id','sharing_officer.member_id -> member.id','member.id'],
+  ['sharing_profit_order.order_id -> commission_order_snapshot.order_id','commission_order_snapshot.buyer_member_id -> member.id','member.id'],
+  ['sharing_profit_order.order_id -> commission_order_snapshot.order_id','commission_order_snapshot.referrer_member_id -> member.id','member.id']
+ ];
+ if(name==='sharing_profit_event')return paths('sharing_profit_order').map(path=>['sharing_profit_event.order_id -> sharing_profit_order.order_id',...path]);
  if(name==='sharing_order_transfer')return [
   ['sharing_order_transfer.order_id -> commission_order_snapshot.order_id','commission_order_snapshot.buyer_member_id -> member.id','member.id'],
   ['sharing_order_transfer.actor_id -> member.id','member.id'],
@@ -82,12 +99,24 @@ const result={schemaVersion:1,migrationSetSha256:schema.migrationSetSha256,scope
   fullSubjectResolverStatus:special[t.table]?'TYPED_RESOLVER_REQUIRED':'RELATIONSHIPS_MAPPED_NOT_EXPORT_AUTHORIZATION'}))};
 // New or changed tables are reviewed above. Keep unrelated approved
 // projections/typed ownership and retain new unknown columns as excluded.
+const profitTables=new Set(['sharing_profit_bill','sharing_profit_consent','sharing_profit_order','sharing_profit_event']);
 const changed=new Set(['daily_care_record','daily_care_record_revision','sharing_order_reassignment','sharing_order_transfer']);
 result.tables=result.tables.map(row=>{
+ if(profitTables.has(row.table))return {...row,
+  retention:'NECESSARY_QUALIFICATION_AND_FINANCIAL_EVIDENCE_WITH_LEGAL_HOLD; NO_AUTOMATIC_PURGE_POLICY_INFERRED',
+  fullSubjectResolverStatus:allow[row.table]?'TYPED_OWNER_PROJECTION_IMPLEMENTED':'RESTRICTED_RECONCILIATION_EVIDENCE'};
  const prior=existing.get(row.table);if(!prior||changed.has(row.table))return row;
  const columns=new Set(tables.get(row.table)!.columns.map(c=>c.name));
  const exportFields=(prior.exportFields??[]).filter((field:string)=>columns.has(field));
- return {...row,...prior,table:row.table,exportFields,
+ const update:Record<string,unknown>={};
+ if(row.table==='sharing_payee'||row.table==='sharing_recovery')update.specialHandling=special[row.table];
+ if(row.table==='sharing_recovery'){
+  update.actorColumns=['actor_id'];
+  const source='sharing_recovery.offset_profit_id -> sharing_profit_order.id';
+  update.subjectPaths=[...prior.subjectPaths.filter((path:string[])=>path[0]!==source),
+   [source,'sharing_profit_order.member_id -> sharing_officer.member_id','sharing_officer.member_id -> member.id','member.id']];
+ }
+ return {...row,...prior,...update,table:row.table,exportFields,
   excludedFields:[...columns].filter(field=>!exportFields.includes(field))};
 });
 const output={...reviewed,...result,productionErasureEnabled:reviewed.productionErasureEnabled,

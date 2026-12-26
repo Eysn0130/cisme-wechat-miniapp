@@ -10,7 +10,7 @@ type Attempt={id:string;order_id:string;out_trade_no:string;member_id:string;pay
   app_id:string;merchant_id:string;amount_cents:string;currency:string;expires_at:Date;
   state:"prepared"|"prepay_ready"|"unknown"|"closed"|"paid";prepay_id:string|null;
   request_lease_until:Date|null;request_lease_token:string|null;first_dispatch_started_at:Date|null};
-type OrderAttempt=Attempt & {order_status:string;order_version:number;product_name:string|null;verified_payment:boolean};
+type OrderAttempt=Attempt & {profit_sharing:boolean;order_status:string;order_version:number;product_name:string|null;verified_payment:boolean};
 
 function queryBoundPayment(channel:WechatPayV3Client,row:Attempt,inbox:Pick<VerifiedPaymentInbox,"queryOriginal">){
   const binding={appId:row.app_id,merchantId:row.merchant_id,outTradeNo:row.out_trade_no,
@@ -81,6 +81,7 @@ export class PaymentAttemptService{
   private async attempt(orderId:string,memberId:string):Promise<OrderAttempt>{
     if(!UUID.test(orderId))throw new DomainError("ORDER_ID_INVALID","订单编号无效",422);
     const row=(await this.pool.query<OrderAttempt>(`SELECT a.*,o.status AS order_status,o.version AS order_version,
+      EXISTS(SELECT 1 FROM sharing_profit_order sp WHERE sp.order_id=o.id) AS profit_sharing,
       l.product_name,EXISTS(SELECT 1 FROM commission_payment_inbox f WHERE f.order_id=o.id) AS verified_payment
       FROM commerce_payment_attempt a JOIN commerce_order o ON o.id=a.order_id
       LEFT JOIN LATERAL (SELECT product_name FROM commerce_order_line WHERE order_id=o.id ORDER BY line_number LIMIT 1) l ON true
@@ -186,6 +187,7 @@ export class PaymentAttemptService{
       // cannot make a later caller infer that prepay was never sent.
       const prepay=await this.channel.createJsapiPrepay({appId:claimed.app_id,outTradeNo:claimed.out_trade_no,
         payerOpenid:claimed.payer_openid,totalCents:Number(claimed.amount_cents),
+        ...(current.profit_sharing?{profitSharing:true}:{}),
         description,notifyUrl:this.options.notifyUrl,
         expiresAt:claimed.expires_at});
       const saved=await transaction(this.pool,async client=>{

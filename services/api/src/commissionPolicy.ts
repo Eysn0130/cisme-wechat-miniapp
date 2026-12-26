@@ -17,6 +17,15 @@ function cents(value:unknown,label:string):number{
     throw new DomainError("COMMISSION_AMOUNT_INVALID",`${label}金额无效`,422);
   return Number(value);
 }
+/** Round the two entitlements independently on the same retained cash.
+ * The reserve is the exact difference, so it cannot create or lose a cent. */
+export function sharingProfitAmounts(basis:number){
+  const retained=BigInt(cents(basis,"分账商品实付"));
+  const gross=Number(roundedCommissionCents(retained,3000n));
+  const net=Number(roundedCommissionCents(retained,2700n));
+  return {gross,tax:gross-net,net};
+}
+
 function basisPoints(value:unknown):number{
   if(!Number.isInteger(value)||Number(value)<0||Number(value)>10000)
     throw new DomainError("COMMISSION_RATE_INVALID","佣金比例须在 0%–100% 之间",422);

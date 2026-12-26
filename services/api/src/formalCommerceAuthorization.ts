@@ -3,8 +3,8 @@ import { DomainError } from '@cisme/domain';
 import { protectedText, recoveryTransport, type RecoveryCapability } from './formalPaymentAuthorization.js';
 import {ownerExperienceCommerceScope} from './experienceCommerceScope.js';
 
-export type CommerceCapability = 'order.create' | 'payment.prepare' | 'payment.close' | 'refund.request' | 'refund.approve' | 'refund.submit';
-const capabilities: readonly string[] = ['order.create','payment.prepare','payment.close','refund.request','refund.approve','refund.submit'];
+export type CommerceCapability = 'order.create' | 'payment.prepare' | 'payment.close' | 'refund.request' | 'refund.approve' | 'refund.submit' | 'profitsharing.submit' | 'profitsharing.query';
+const capabilities: readonly string[] = ['order.create','payment.prepare','payment.close','refund.request','refund.approve','refund.submit','profitsharing.submit','profitsharing.query'];
 type Profile = NonNullable<AppConfig['commerce']['formalProtocol']>;
 function denied(): never { throw new DomainError('FORMAL_COMMERCE_NOT_AUTHORIZED','该正式交易操作尚未授权',503); }
 /** Runtime consumers reread exact-environment approval on every command. Merely
@@ -28,6 +28,15 @@ export function commerceAuthorization(config:AppConfig,profile:Profile,now=()=>D
   // startup. Every dispatch below still reads and validates the current grant.
   return (capability:CommerceCapability)=>{
     const grant=read();if(!(grant.capabilities as string[]).includes(capability))denied();
+    if(capability.startsWith('profitsharing.')){
+      if(capability==='profitsharing.submit'&&(!config.wechatProfitSharingEnabled||
+        !(grant.capabilities as string[]).includes('profitsharing.query')))denied();
+      const terms=config.wechatProfitSharing;
+      const approved=grant.profitSharing as Record<string,unknown>|undefined;
+      if(!terms||!approved||approved.personalOpenid!==true||approved.taxReserveBps!==300||
+        approved.grossBps!==3000||approved.effectiveOn!==terms.effectiveOn||approved.maxBps!==terms.maxBps||
+        approved.freezeDays!==terms.freezeDays||approved.relationType!==terms.relationType)denied();
+    }
     return String(grant.approvalReference);
   };
 }
@@ -40,15 +49,28 @@ export function commerceTransport(authorize:(capability:CommerceCapability)=>str
   return async(input,init)=>{
     const url=new URL(input instanceof Request?input.url:String(input));
     const method=(init?.method??(input instanceof Request?input.method:'GET')).toUpperCase();
-    if(method==='GET')return read(input,init);
+    if(method==='GET'&&!url.pathname.startsWith('/v3/profitsharing/'))return read(input,init);
     let capability:CommerceCapability|undefined;
-    if(method==='POST'&&url.protocol==='https:'&&url.hostname==='api.mch.weixin.qq.com'
-      &&!url.username&&!url.password&&!url.hash&&!url.port&&!url.search){
+    if(url.protocol!=='https:'||url.hostname!=='api.mch.weixin.qq.com'||url.username||url.password||url.hash||url.port)denied();
+    if(method==='GET'&&(
+      (url.pathname==='/v3/profitsharing/bills'&&/^\?bill_date=20\d\d-\d\d-\d\d$/.test(url.search))||
+      (/^\/v3\/profitsharing\/orders\/[A-Za-z0-9_-]{1,64}$/.test(url.pathname)&&/^\?transaction_id=[A-Za-z0-9_-]{1,32}$/.test(url.search))||
+      (/^\/v3\/profitsharing\/transactions\/[A-Za-z0-9_-]{1,32}\/amounts$/.test(url.pathname)&&!url.search)))
+      capability='profitsharing.query';
+    if(method==='POST'&&!url.search){
+      if(['/v3/profitsharing/receivers/add','/v3/profitsharing/orders','/v3/profitsharing/orders/unfreeze'].includes(url.pathname))
+        capability='profitsharing.submit';
       if(url.pathname==='/v3/pay/transactions/jsapi')capability='payment.prepare';
       else if(/^\/v3\/pay\/transactions\/out-trade-no\/[A-Za-z0-9_-]{6,32}\/close$/.test(url.pathname))capability='payment.close';
       else if(url.pathname==='/v3/refund/domestic/refunds')capability='refund.submit';
     }
     if(!capability)denied();
+    if(capability==='payment.prepare'&&(init?.body!=null||input instanceof Request)){
+      if(typeof init?.body!=='string')denied();
+      let body;
+      try{body=JSON.parse(init.body);}catch{denied();}
+      if(body?.settle_info?.profit_sharing){authorize('profitsharing.query');authorize('profitsharing.submit');}
+    }
     const approvalReference=authorize(capability),started=Date.now();
     try{
       const response=await fetch(input,{...init,redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(15000),...(init?.signal?[init.signal]:[])])});

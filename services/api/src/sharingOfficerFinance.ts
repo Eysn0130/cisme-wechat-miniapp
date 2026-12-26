@@ -45,7 +45,7 @@ export class SharingOfficerFinance {
    const profile=capabilities.capabilities.includes('member.profile.read'),canReadPoints=profile&&capabilities.capabilities.includes('commerce.money.reconcile');
    const authority=this.service.authority;
    const adjustCustomers=canManage&&profile&&(await this.service.customerAccess(client,actor)).adjustCustomers;
-   const p=(await client.query(currentSharingPolicySql)).rows[0],result={memberId:actor,scope:{manage:canManage,customers:canManage&&profile,adjustCustomers,configure:canConfigure,read:canRead,finance:canFinance},policy:officerPolicyView(p)};
+   const p=(await client.query(currentSharingPolicySql)).rows[0],result={memberId:actor,scope:{manage:canManage,customers:canManage&&profile,adjustCustomers,configure:canConfigure,read:canRead,finance:canFinance},policy:officerPolicyView(p,this.service.wechatProfitSharingEnabled)};
    if(section==='customers'){
     await authority.requireWithClient(client,actor,'member.manage');
     await authority.requireWithClient(client,actor,'member.profile.read');
@@ -136,21 +136,40 @@ export class SharingOfficerFinance {
       CASE WHEN l.state='reviewed' AND l.payout_unknown_at IS NOT NULL THEN 'unknown' WHEN l.state='reviewed' AND l.payout_by IS NOT NULL THEN 'paying' ELSE l.state END,'offsetCents',l.offset_cents,'period',b.period,'orderGrossCents',a.amount_cents,
      'settlementGrossCents',l.gross_cents,'settlementTaxCents',l.tax_cents,'settlementNetCents',l.net_cents,'paidAt',l.paid_at,'reference',l.payment_reference)
      FROM sharing_settlement_allocation a JOIN sharing_settlement_line l ON l.id=a.line_id JOIN sharing_settlement_batch b ON b.id=l.batch_id WHERE a.order_id=$1
-    UNION ALL SELECT r.id,r.recorded_at,jsonb_build_object('kind',CASE WHEN r.offset_line_id IS NULL THEN 'recovery_record' ELSE 'offset_record' END,'offsetCents',r.offset_cents,'amountCents',r.amount_cents,'receivedCents',r.received_cents,
-     'taxAdjustmentCents',r.tax_adjustment_cents,'note',r.note,'reference',COALESCE((SELECT parent.reference FROM sharing_recovery parent WHERE parent.id=r.receipt_parent),r.reference)) FROM sharing_recovery r WHERE r.order_id=$1
+    UNION ALL SELECT r.id,r.recorded_at,jsonb_build_object('kind',CASE WHEN r.offset_line_id IS NULL AND r.offset_profit_id IS NULL THEN 'recovery_record' ELSE 'offset_record' END,'offsetCents',r.offset_cents,'amountCents',r.amount_cents,'receivedCents',r.received_cents,
+     'taxAdjustmentCents',r.tax_adjustment_cents,'note',r.note,'reference',CASE WHEN r.offset_profit_id IS NULL THEN COALESCE((SELECT parent.reference FROM sharing_recovery parent WHERE parent.id=r.receipt_parent),r.reference) END) FROM sharing_recovery r WHERE r.order_id=$1
    ) SELECT id,at,at::text AS cursor_at,payload FROM records
     WHERE ($2::timestamptz IS NULL OR (at,id)<($2,$3::uuid)) ORDER BY at DESC,id DESC LIMIT $4`,[orderId,cursor?.at??null,cursor?.id??null,limit+1])).rows;
    const page=finishPage(records.map(r=>({id:r.id,cursorAt:r.cursor_at,at:r.at,...r.payload})),limit,scope);
-   return {order:sharingOrderView(raw),...page,items:page.items.map(({cursorAt:_,...r})=>r),...(attributionReview?{attributionReview}:{})};
+   const view=sharingOrderView(raw);
+   const retry=finance&&this.service.wechatProfitSharingEnabled&&view.profitSharing&&raw.profit_can_retry&&
+    actor!==raw.buyer_member_id&&!(await client.query('SELECT 1 FROM effective_commission_order_snapshot WHERE order_id=$1 AND referrer_member_id=$2',[orderId,actor])).rowCount;
+   return {order:retry?{...view,profitSharing:{...view.profitSharing,canRetry:true}}:view,...page,items:page.items.map(({cursorAt:_,...r})=>r),...(attributionReview?{attributionReview}:{})};
   },'REPEATABLE READ');
  }
  async command(actorId:string|undefined,key:string,action:string,input:Row){
   if(action==='approve_order_attribution')return this.service.command(actorId,key,action,input,
    (client,actor)=>approveSharingOrderAttribution(client,actor,input,key));
-  if(!['prepare_month','review_line','void_line','begin_payment','mark_unknown','confirm_failure','record_payment','record_recovery'].includes(action))return this.service.adminCommand(actorId,key,action,input);
+  if(!['prepare_month','review_line','void_line','begin_payment','mark_unknown','confirm_failure','record_payment','record_recovery','retry_profit'].includes(action))return this.service.adminCommand(actorId,key,action,input);
   return this.service.command(actorId,key,action,input,async(client,actor)=>{
    await this.service.require(client,actor,'commission.settlement.approve');
    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('sharing-finance',0))");
+   await this.service.require(client,actor,'commission.settlement.approve');
+   if(action==='retry_profit'){
+    const orderId=id(input.orderId);
+    if(!this.service.wechatProfitSharingEnabled||input.confirmed!==true||Object.keys(input).some(k=>!['orderId','confirmed'].includes(k)))
+      fail('SHARING_RETRY_CONFIRMATION','请先确认分账核验信息');
+    await client.query('SELECT id FROM commerce_order WHERE id=$1 FOR UPDATE',[orderId]);
+    const resumed=await client.query(`UPDATE sharing_profit_order w SET state='waiting',query_only=false,issue=NULL,
+      attempts=0,next_at=clock_timestamp() FROM effective_commission_order_snapshot s,commission_payment_inbox p
+      WHERE w.order_id=$1 AND s.order_id=w.order_id AND p.order_id=w.order_id AND p.state='applied'
+       AND $2 NOT IN(s.buyer_member_id,s.referrer_member_id)
+       AND w.state='review' AND w.submissions=0 AND w.started_at IS NULL AND w.issue='QUERY_ONLY'
+       AND p.verified_paid_at+make_interval(days=>w.freeze_days)>clock_timestamp()+interval '1 minute'`,[orderId,actor]);
+    if(!resumed.rowCount)fail('SHARING_RETRY_UNAVAILABLE','该订单不能重新发起，请核对原单');
+    await client.query("INSERT INTO sharing_profit_event(order_id,event) VALUES($1,'FINANCE_RECHECK')",[orderId]);
+    return {orderId,state:'waiting'};
+   }
    if(action==='prepare_month')return this.prepare(client,actor,input);
    if(action==='record_recovery')return this.recovery(client,actor,input);
    const lineId=id(input.lineId),expected=int(input.expectedVersion,'结算版本',1,2_000_000_000);
@@ -186,7 +205,7 @@ export class SharingOfficerFinance {
  }
  private async validateLine(client:DbClient,line:Row){
   const sources=(await client.query(`${sharingOrderProjection} JOIN sharing_settlement_allocation a ON a.order_id=s.order_id
-   WHERE a.line_id=$1 AND ${verifiedSharingOrderSql} AND s.referrer_member_id=$2`,[line.id,line.member_id])).rows;
+   WHERE a.line_id=$1 AND NOT EXISTS(SELECT 1 FROM sharing_profit_order sp WHERE sp.order_id=s.order_id) AND ${verifiedSharingOrderSql} AND s.referrer_member_id=$2`,[line.id,line.member_id])).rows;
   const expected=(await client.query('SELECT count(*)::int AS n FROM sharing_settlement_allocation WHERE line_id=$1',[line.id])).rows[0].n;
   if(sources.length!==expected)fail('SHARING_SETTLEMENT_SOURCE_CHANGED','付款核验记录已变化，请重新核对');
   if(!sources.length)fail('SHARING_ALLOCATION_MISSING','结算来源缺失');
@@ -202,6 +221,7 @@ export class SharingOfficerFinance {
   // Work in bounded officer pages. Repeating prepare only picks unprepared officers.
   const owners=(await client.query(`SELECT DISTINCT s.referrer_member_id AS member_id FROM effective_commission_order_snapshot s
    WHERE s.program='sharing_officer' AND s.source_kind='verified_commerce' AND s.created_at<$2
+    AND NOT EXISTS(SELECT 1 FROM sharing_profit_order sp WHERE sp.order_id=s.order_id)
     AND NOT EXISTS(SELECT 1 FROM sharing_settlement_line l WHERE l.batch_id=$1 AND l.member_id=s.referrer_member_id AND l.state<>'voided')
     AND EXISTS(SELECT 1 FROM commission_ledger_entry e WHERE e.order_id=s.order_id AND e.kind='release'
       AND e.occurred_at<CASE WHEN s.sharing_v2_application_version IS NULL THEN $2 ELSE $4::timestamptz END)
@@ -211,7 +231,7 @@ export class SharingOfficerFinance {
   for(const owner of owners.slice(0,10)){
    await lockOfficerOrders(client,owner.member_id);
    const views=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1
-    AND s.created_at<$2`,[owner.member_id,cutoff])).rows.map(sharingOrderView);
+    AND s.created_at<$2 AND NOT EXISTS(SELECT 1 FROM sharing_profit_order sp WHERE sp.order_id=s.order_id)`,[owner.member_id,cutoff])).rows.map(sharingOrderView);
 
    const allocations:Array<{orderId:string;amount:number}>=[];
    for(const row of views){
@@ -224,7 +244,7 @@ export class SharingOfficerFinance {
    const status=(await client.query(`SELECT EXISTS(SELECT 1 FROM sharing_payee WHERE member_id=$1) AS payee,
      EXISTS(SELECT 1 FROM sharing_settlement_line WHERE member_id=$1 AND state IN ('prepared','reviewed')) AS busy`,[owner.member_id])).rows[0];
    if(status.busy||(!status.payee&&(await offsetPlan(client,owner.member_id,gross)).offset<gross)){
-    skipped.push({code:views[0]!.officerCode,amountCents:gross,reason:status.busy?'上期未完成':'缺收款资料'});continue;
+    skipped.push({code:views[0]!.officerCode,amountCents:gross,reason:status.busy?'上期未完成':this.service.wechatProfitSharingEnabled?'历史未付款待核对':'缺收款资料'});continue;
    }
    const line=(await client.query(`INSERT INTO sharing_settlement_line(batch_id,member_id,gross_cents) VALUES($1,$2,$3) RETURNING id`,[batch.id,owner.member_id,gross])).rows[0];
    for(const a of allocations)await client.query('INSERT INTO sharing_settlement_allocation(line_id,order_id,amount_cents) VALUES($1,$2,$3)',[line.id,a.orderId,a.amount]);created++;

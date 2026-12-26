@@ -302,3 +302,32 @@ export const sharingOfficerAgreement = {
     "生效日期：以小程序公布并启用的版本及日期为准"
   ]
 } as const;
+
+// Preserve the prior template as well as the signed historical documents.
+// Only this revision applies to orders routed to WeChat profit sharing.
+export const sharingOfficerProfitAgreement = {
+ ...sharingOfficerAgreement,
+ version: 'V2.0.4',
+ draftNotice: '协议草案 V2.0.4｜启用后可确认',
+ introduction: '请完整阅读本协议。新申请人须主动勾选并提交申请，审核通过后开通。已开通的分享官须自行确认本版协议，方可通过微信分账收款，无需重新申请。',
+ sections: sharingOfficerAgreement.sections.map(section=>{
+  switch(section.heading){
+   case '第六条 佣金统计、发放与税费':
+    return {...section,paragraphs:[
+     '1. 微信分账订单按每笔有效商品实付金额计算。税前佣金为30%，从同一商品实付金额中预留3%作为税费，扣除后收益为27%。例如有效商品实付100元，佣金30元，预留税费3元，收益27元。',
+     '2. 税前佣金和扣除税费后的收益分别四舍五入到分，差额为预留税费。预留金额不代表法定税率或已完成纳税，实际税务处理由甲方依法核实并提供依据。',
+     '3. 收货后等待期届满、售后核清且本人已确认本版协议后，甲方按订单发起微信分账至乙方本人的微信零钱，无需填写银行账户。实际到账以微信支付确认的结果为准。超过分账期限或分账异常时，甲方另行核对处理，乙方可在推广订单中查看状态并联系客服。',
+     '4. 已发放后发生退款，按实际退款和原订单核算应退金额。应退现金从乙方后续收益中抵扣，不足部分顺延，相关税费另行核对。抵扣后实际到账相应减少，已抵扣部分不重复追偿。',
+     '5. 仅标注为微信分账的订单按本条结算。切换前订单保留原有规则和付款记录，不重复发放。'
+    ].map(text=>({kind:'paragraph' as const,text}))};
+   case '第十条 个人信息处理':
+    return {...section,paragraphs:[...section.paragraphs,{kind:'paragraph',text:'3. 为向本人微信零钱分账及核对结果，甲方将向微信支付提供乙方在本小程序的微信用户标识（OpenID）、相关订单标识及分账金额。接收账户以本人在本小程序的微信身份为准，不可指定他人代收。'}]};
+   case '第十一条 协议生效、版本与电子确认':
+    return {...section,paragraphs:[{kind:'paragraph',text:'1. 新申请人主动勾选并提交本协议，审核通过后生效。已有分享官自行确认本版协议后，微信分账条款对相关订单生效。确认不改变既有资格、申请审核结果或历史结算记录。'},...section.paragraphs.slice(1)]};
+   case '电子确认提示':
+    return {...section,paragraphs:[{kind:'paragraph',text:'请完整阅读本协议及相关隐私政策。勾选并提交即表示本人已阅读、理解并同意本版协议，包括第六条的税费预留、微信分账与退款抵扣规则。'}]};
+   default:return section;
+  }
+ }),
+ closing: [sharingOfficerAgreement.closing[0],'协议版本：V2.0.4',sharingOfficerAgreement.closing[2]]
+} as const;

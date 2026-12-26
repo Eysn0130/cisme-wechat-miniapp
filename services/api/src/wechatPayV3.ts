@@ -1,5 +1,7 @@
 import { createDecipheriv, createHash, randomBytes, sign, verify } from "node:crypto";
 import { DomainError } from "@cisme/domain";
+import { profitSharingProtocol, rejectProfitSharingResponse, type ProfitSharingBinding,
+  type ProfitSharingReceiver, type ProfitSharingTransaction, type WechatProfitSharingClient } from "./wechatProfitSharingProtocol.js";
 
 type HeaderMap=Record<string,string|undefined>;
 const refundPath="/v3/refund/domestic/refunds";
@@ -235,8 +237,9 @@ export function selectWechatPayPublicKey(platformKeys:ReadonlyMap<string,string>
   return publicIds[0];
 }
 /** Protocol adapter only. Callers must persist verified facts before 204 and keep the MAKE gate closed until approved. */
-export class WechatPayV3Client{
+export class WechatPayV3Client implements WechatProfitSharingClient{
   private readonly activePublicKeyId:string|undefined;
+  private readonly sharing:WechatProfitSharingClient;
   constructor(private readonly merchantId:string,private readonly merchantSerial:string,private readonly privateKeyPem:string,
     private readonly platformKeys:ReadonlyMap<string,string>,private readonly fetcher:typeof fetch=fetch,
     private readonly baseUrl="https://api.mch.weixin.qq.com",activePublicKeyId?:string){
@@ -244,6 +247,7 @@ export class WechatPayV3Client{
       !/^http:\/\/(127\.0\.0\.1|\[::1\]):[0-9]{2,5}$/.test(baseUrl))
       throw new DomainError("WECHAT_PAY_ENDPOINT_INVALID","仅允许微信支付正式域名或隔离测试回环地址",500);
     this.activePublicKeyId=selectWechatPayPublicKey(platformKeys,activePublicKeyId);
+    this.sharing=profitSharingProtocol(merchantId,this.request.bind(this));
   }
   private authorization(method:string,pathWithQuery:string,body:string){
     const timestamp=Math.floor(Date.now()/1000).toString(),nonce=randomBytes(16).toString("hex");
@@ -252,9 +256,17 @@ export class WechatPayV3Client{
     return `WECHATPAY2-SHA256-RSA2048 mchid="${this.merchantId}",nonce_str="${nonce}",timestamp="${timestamp}",serial_no="${this.merchantSerial}",signature="${signature}"`;
   }
   private async request(method:"GET"|"POST",path:string,body=""){
+    let serial=this.activePublicKeyId;
+    if(!serial&&method==="POST"&&(path==="/v3/profitsharing/receivers/add"||path==="/v3/profitsharing/orders")){
+      // Both endpoints require Wechatpay-Serial. Never substitute the
+      // merchant's signing certificate or guess among overlapping certificates.
+      if(this.platformKeys.size!==1)
+        throw new DomainError("WECHAT_PROFIT_SHARING_SERIAL_REQUIRED","请核对微信分账验签配置",503);
+      serial=this.platformKeys.keys().next().value;
+    }
     const response=await this.fetcher(`${this.baseUrl}${path}`,{method,headers:{
       Authorization:this.authorization(method,path,body),Accept:"application/json",
-      ...(this.activePublicKeyId?{'Wechatpay-Serial':this.activePublicKeyId}:{}),
+      ...(serial?{'Wechatpay-Serial':serial}:{}),
       ...(body?{"Content-Type":"application/json"}:{}),"User-Agent":"CISME/1.0"},
       ...(body?{body}:{}),redirect:"error",signal:AbortSignal.timeout(10000)});
     const raw=await boundedResponseBody(response,1_000_000);
@@ -262,6 +274,7 @@ export class WechatPayV3Client{
     if(!response.ok){
       let code:unknown;
       try{code=(JSON.parse(raw.toString("utf8")) as {code?:unknown}).code;}catch{/* fail closed */}
+      if(path.startsWith("/v3/profitsharing/"))rejectProfitSharingResponse(method,path,response.status,code);
       if(method==="GET"&&response.status===404&&code==="ORDER_NOT_EXIST")
         throw new DomainError("WECHAT_PAY_ORDER_NOT_FOUND","原商户订单号在渠道中不存在",404);
       if(method==="GET"&&path.startsWith(refundPath+"/")&&response.status===404&&code==="RESOURCE_NOT_EXISTS")
@@ -285,14 +298,16 @@ export class WechatPayV3Client{
     return {status:response.status,raw};
   }
   async createJsapiPrepay(input:{appId:string;outTradeNo:string;payerOpenid:string;totalCents:number;
-    description:string;notifyUrl:string;expiresAt:Date}){
+    description:string;notifyUrl:string;expiresAt:Date;profitSharing?:boolean}){
     const descriptionLength=Array.from(input.description).length;
     if(!/^[A-Za-z0-9_-]{6,32}$/.test(input.outTradeNo)||!Number.isSafeInteger(input.totalCents)||
       input.totalCents<1||input.totalCents>9_900_000_000||
+      (input.profitSharing!==undefined&&typeof input.profitSharing!=="boolean")||
       !/^https:\/\/[^?#]+$/.test(input.notifyUrl)||descriptionLength<1||descriptionLength>127)
       reject("预支付参数无效");
     const body=JSON.stringify({appid:input.appId,mchid:this.merchantId,description:input.description,
       out_trade_no:input.outTradeNo,time_expire:input.expiresAt.toISOString(),notify_url:input.notifyUrl,
+      ...(input.profitSharing===true?{settle_info:{profit_sharing:true}}:{}),
       amount:{total:input.totalCents,currency:"CNY"},payer:{openid:input.payerOpenid}});
     const {raw}=await this.request("POST","/v3/pay/transactions/jsapi",body);
     let value:unknown;
@@ -301,6 +316,10 @@ export class WechatPayV3Client{
     if(typeof prepayId!=="string"||prepayId.length<8||prepayId.length>128)reject("预支付标识无效");
     return {prepayId,rawSha256:createHash("sha256").update(raw).digest("hex")};
   }
+  addProfitSharingReceiver(input:ProfitSharingReceiver){return this.sharing.addProfitSharingReceiver(input);}
+  queryProfitSharingAmount(input:ProfitSharingTransaction){return this.sharing.queryProfitSharingAmount(input);}
+  createProfitSharing(input:ProfitSharingBinding){return this.sharing.createProfitSharing(input);}
+  queryProfitSharing(input:ProfitSharingBinding){return this.sharing.queryProfitSharing(input);}
   miniProgramPaymentParams(appId:string,prepayId:string){
     if(!/^wx[a-zA-Z0-9]{16}$/.test(appId)||prepayId.length<8||prepayId.length>128)
       reject("小程序支付参数无效");
@@ -387,44 +406,57 @@ export class WechatPayV3Client{
     return {...assertTransferQueryBinding(result,binding),
       rawSha256:createHash("sha256").update(raw).digest("hex")};
   }
-  /** Trade-bill download responses are unsigned; the signed application response supplies SHA1. */
   async downloadTradeBill(billDate:string,billType:"SUCCESS"|"REFUND"){
+    if(!["SUCCESS","REFUND"].includes(billType))reject("交易账单类型无效");
+    return this.downloadBill(billDate,billType);
+  }
+  async downloadProfitSharingBill(billDate:string){
+    return this.downloadBill(billDate,"PROFIT_SHARING");
+  }
+  /** The signed application supplies the digest of the original file.
+   * The download itself must be requested with a signature but is unsigned. */
+  private async downloadBill(billDate:string,billType:"SUCCESS"|"REFUND"|"PROFIT_SHARING"){
     const parsedDate=new Date(`${billDate}T00:00:00Z`);
     if(!/^\d{4}-\d{2}-\d{2}$/.test(billDate)||!Number.isFinite(parsedDate.getTime())||
-      parsedDate.toISOString().slice(0,10)!==billDate||
-      !["SUCCESS","REFUND"].includes(billType))reject("交易账单日期或类型无效");
+      parsedDate.toISOString().slice(0,10)!==billDate)reject("微信账单日期无效");
     const shanghaiToday=new Date(Date.now()+8*60*60*1000).toISOString().slice(0,10);
     if(billDate>=shanghaiToday||parsedDate.getTime()<Date.now()-89*24*60*60*1000)
-      reject("交易账单须为最近三个月内已结束的历史日期");
-    const path=`/v3/bill/tradebill?bill_date=${billDate}&bill_type=${billType}`;
-    const {raw}=await this.request("GET",path);
+      reject("微信账单须为最近三个月内已结束的历史日期");
+    const path=billType==="PROFIT_SHARING" ? `/v3/profitsharing/bills?bill_date=${billDate}` :
+      `/v3/bill/tradebill?bill_date=${billDate}&bill_type=${billType}`;
+    const {status,raw}=await this.request("GET",path);
     let application:{download_url?:unknown;hash_type?:unknown;hash_value?:unknown};
-    try{application=JSON.parse(raw.toString("utf8"));}catch{reject("交易账单申请响应无效");}
-    if(application.hash_type!=="SHA1"||typeof application.hash_value!=="string"||
-      !/^[0-9a-f]{40}$/i.test(application.hash_value)||typeof application.download_url!=="string")
-      reject("交易账单摘要或下载地址无效");
+    try{application=JSON.parse(raw.toString("utf8"));}catch{reject("微信账单申请响应无效");}
+    if(status!==200||application?.hash_type!=="SHA1"||typeof application.hash_value!=="string"||
+      !/^[0-9a-f]{40}$/i.test(application.hash_value)||typeof application.download_url!=="string"||
+      application.download_url.length>2048)reject("微信账单摘要或下载地址无效");
     let url:URL;
-    try{url=new URL(application.download_url);}catch{reject("交易账单下载地址无效");}
+    try{url=new URL(application.download_url);}catch{reject("微信账单下载地址无效");}
     const billDownloadHosts = new Set([
       "api.mch.weixin.qq.com",
       "api2.mch.weixin.qq.com"
     ]);
     const allowed=this.baseUrl.startsWith("http://")
       ?url.origin===this.baseUrl
-      :url.protocol==="https:" && billDownloadHosts.has(url.hostname);
-    if(!allowed||url.username||url.password||url.hash||!url.pathname.startsWith("/v3/billdownload/"))
-      reject("交易账单下载地址不属于渠道");
+      :url.protocol==="https:" && !url.port && billDownloadHosts.has(url.hostname);
+    // The profit-sharing application and download references show two
+    // different paths. Only follow the official paths and the signed token.
+    const validPath=billType==="PROFIT_SHARING"
+      ? (url.pathname==="/v3/billdownload/file"||url.pathname==="/v3/bill/downloadurl")&&
+        url.searchParams.size===1&&Boolean(url.searchParams.get("token"))
+      :url.pathname.startsWith("/v3/billdownload/");
+    if(!allowed||url.username||url.password||url.hash||!validPath)reject("微信账单下载地址不属于渠道");
     const signedPath=url.pathname+url.search;
     const response=await this.fetcher(url,{method:"GET",headers:{
       Authorization:this.authorization("GET",signedPath,""),Accept:"application/octet-stream",
       ...(this.activePublicKeyId?{'Wechatpay-Serial':this.activePublicKeyId}:{}),
       "User-Agent":"CISME/1.0"},redirect:"error",signal:AbortSignal.timeout(15000)});
-    if(!response.ok||Number(response.headers.get("content-length")??0)>10_000_000)
+    if(response.status!==200||Number(response.headers.get("content-length")??0)>10_000_000)
       throw new DomainError("WECHAT_BILL_DOWNLOAD_UNAVAILABLE","交易账单暂时无法下载或超出大小上限",503);
     const bytes=await boundedResponseBody(response,10_000_000);
     if(bytes.length>10_000_000||
       createHash("sha1").update(bytes).digest("hex")!==application.hash_value.toLowerCase())
-      reject("交易账单文件摘要不匹配");
+      reject("微信账单文件摘要不匹配");
     return {bytes,sourceSha1:application.hash_value.toLowerCase(),
       sourceSha256:createHash("sha256").update(bytes).digest("hex")};
   }

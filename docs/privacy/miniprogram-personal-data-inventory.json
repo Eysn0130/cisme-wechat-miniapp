@@ -796,12 +796,12 @@
     },
     {
       "surface": "sharing_officer_application_and_finance",
-      "informationType": "Canonical applicant identity, reviewed qualification, version and digest of the explicitly accepted cooperation agreement, server acceptance timestamp and application version, company verification outcome, reference and internal reviewer/time, direct referral intents and relation events, period order counts, and immutable commission sources; optional encrypted legal name/payment method/account supplied by the member.",
-      "purpose": "Free promotion applications, explicit referrer replacement, direct-order commission and finance-reviewed monthly manual settlement.",
-      "activation": "Applicant submits voluntarily; company grants are checked server-side; bank data is collected only on explicit Save, not during login.",
-      "serverStorage": "Independent experience/formal PostgreSQL; existing versioned AES-GCM contact key with canonical-owner AAD; minimum necessary immutable transaction/payee snapshot evidence retained.",
-      "authorization": "Member owns application/performance; member.manage reviews; commission.rate.manage configures; commission.read reads company performance; commission.settlement.approve alone reads payee, reviews tax, exports or records manual payments. No automatic money transfer.",
-      "retention": "Owner export supports current bank data and reviewed snapshots, without referred buyer PII. Live optional payee is erasable unless unsettled/recoverable commission or legal holds require it. Close account terminates qualification."
+      "informationType": "Canonical qualification and direct referral history, cooperation agreement version, digest and server confirmation, commission sources, relevant transaction and settlement evidence. WeChat profit sharing uses the beneficiary’s existing mini program OpenID. Legacy bank data is restricted to earlier settlement and retention needs.",
+      "purpose": "Calculate commission for eligible orders, allocate the tax reserve and refund offsets, pay the eligible officer’s WeChat balance and reconcile provider receipts. Earlier orders remain on their original route.",
+      "activation": "New applications require explicit agreement acceptance. Existing officers confirm the new terms separately before a personal payment. The mini program no longer collects, updates or reveals member-entered bank details to applicants.",
+      "serverStorage": "PostgreSQL stores the accepted terms, order amounts, payout state, sealed recipient identifier, provider result identifiers and audit evidence. Historical payee snapshots retain their original encryption and controls.",
+      "authorization": "Server verifies the effective beneficiary and associated WeChat identity. Only owner and authorized roles see related order projections. Legacy payee reads require commission.settlement.approve and an eligible historical payment line. Member and management order views do not expose OpenID.",
+      "retention": "Portable copies cover the owner’s agreement, profit orders, recoveries, historical settlement and applicable legacy payee data. Preserve necessary financial evidence and legal holds through termination. No bank details or recipient identifier in client command storage."
     },
     {
       "surface": "member_administration",
@@ -933,7 +933,7 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "e4f8954c2671dd2a779fabf006b32406075ce1e40d62c019ef276782609e16bc",
+  "migrationSetSha256": "606edb2bfeca6a44e1002004a019a175818b9207ab9fefef7404839638b54222",
   "egressSignatureSha256": "930b5b3d863264b1e67d18e6d5329f63a2dd03ccf91275db4689c27b7812f133",
   "performanceRepairReview": {
     "date": "2026-09-20",
@@ -1665,5 +1665,18 @@
   "sharingOffsetReview20261214": {
     "scope": "Original officer order, monthly settlement, net offset, external receipt and verified tax adjustment. No new external data recipient.",
     "access": "Only the beneficiary and authorized staff. Payment lock and failure operators remain internal. Preserve settlement evidence through termination."
+  },
+  "sharingWechatProfitReview20261226": {
+    "tables": [
+      "sharing_profit_consent",
+      "sharing_profit_order",
+      "sharing_profit_event",
+      "sharing_profit_bill",
+      "sharing_recovery.offset_profit_id"
+    ],
+    "recipient": "WeChat Pay receives the relevant merchant and mini program identifiers, verified transaction and profit-sharing references, recipient OpenID, relationship, description and amount for the authorized allocation and its verification.",
+    "boundary": "No bank account entry or new mini program permission. Consent for a new agreement is recorded separately from historical qualification. Do not include identity, bank data or raw provider replies in client diagnostics or operational summaries.",
+    "rollout": "Merchant activation, publication of applicable notices, application of the approved effective date and real device and payment acceptance remain separate from this source review.",
+    "reconciliation": "The worker reconciles WeChat Pay transaction and recipient data in memory. The daily check retains only the date, aggregate counts and mismatch results, source hash, check time and retry state. Never persist the downloaded bill or return it to the mini program."
   }
 }

@@ -1,3 +1,5 @@
+import {SharingProfitBills} from '../../api/src/sharingProfitBill.js';
+import {SharingProfitWorker} from '../../api/src/sharingProfit.js';
 import {hasSharingOrderAttributionGap} from "../../api/src/sharingOfficerOrderAttribution.js";
 import {releaseSharingCommissions} from "../../api/src/sharingOfficer.js";
 import {assessSharingV2Performance,reconcilePaidCustomers} from "../../api/src/sharingOfficerV2.js";
@@ -95,10 +97,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
             notifyUrl:paymentProtocol.transferNotifyUrl}):undefined,
       paymentProtocol.transferInbox,
       error=>console.error("CISME_MONEY_WORKER_TICK_FAILED",safeFailureFields(error))):null;
+  const profitProcessor=formalProtocol&&config.commerce.formalProtocol&&config.wechatProfitSharing
+    ?new SharingProfitWorker(pool,config,config.commerce.formalProtocol,formalProtocol.channel):null;
+  const profitWorker=profitProcessor?startWorkerLoop(()=>profitProcessor.runOne(),
+    error=>console.error('CISME_SHARING_PROFIT_FAILED',safeFailureFields(error)),5000):null;
+  const profitBills=formalProtocol&&config.commerce.formalProtocol&&config.wechatProfitSharing
+    ?new SharingProfitBills(pool,config,config.commerce.formalProtocol.merchantId,formalProtocol.channel):null;
+  const billWorker=profitBills?startWorkerLoop(()=>profitBills.runOne(),
+    error=>console.error('CISME_SHARING_BILL_FAILED',safeFailureFields(error)),15*60_000):null;
   const recoveryWorker=formalProtocol
     ?startFormalRecoveryWorker(config,pool,formalProtocol,error=>console.error("CISME_FORMAL_RECOVERY_FAILED",safeFailureFields(error))):null;
   const stop = async () => {
-    await Promise.all([pickupWorker?.stop(),shippingWorker?.stop(),receiptWorker?.stop(),giftReceiptWorker?.stop(),logisticsMessageWorker?.stop(),tradeWorker?.stop(),recoveryWorker?.stop(),moneyWorker?.stop(),safetyWorker?.stop(),sharingWorker.stop(),worker.stop()]);
+    await Promise.all([billWorker?.stop(),profitWorker?.stop(),pickupWorker?.stop(),shippingWorker?.stop(),receiptWorker?.stop(),giftReceiptWorker?.stop(),logisticsMessageWorker?.stop(),tradeWorker?.stop(),recoveryWorker?.stop(),moneyWorker?.stop(),safetyWorker?.stop(),sharingWorker.stop(),worker.stop()]);
     await pool.end();
   };
   process.once("SIGTERM", () => void stop());

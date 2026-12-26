@@ -1,8 +1,25 @@
 import { describe,expect,it } from "vitest";
 import { allocateDiscount,commissionAdjustment,commissionBuckets,commissionOrderBuckets,cumulativeCommission,
-  scopedCommissionBasis } from "../../services/api/src/commissionPolicy";
+  scopedCommissionBasis,sharingProfitAmounts } from "../../services/api/src/commissionPolicy";
 
 describe("commission integer policy",()=>{
+  it.each([
+    [0,0,0,0],
+    [1,0,0,0],
+    [2,1,0,1],
+    [5,2,1,1],
+    [50,15,1,14],
+    [10_000,3_000,300,2_700],
+    [29_813,8_944,894,8_050],
+    [9_900_000_000,2_970_000_000,297_000_000,2_673_000_000]
+  ])("rounds WeChat commission and net independently for %i retained cents",(basis,gross,tax,net)=>{
+    expect(sharingProfitAmounts(basis)).toEqual({gross,tax,net});
+    expect(net+tax).toBe(gross);
+  });
+  it("rejects invalid and out-of-range WeChat profit bases before calculation",()=>{
+    for(const basis of [-1,0.5,NaN,Infinity,9_900_000_001,Number.MAX_SAFE_INTEGER+1])
+      expect(()=>sharingProfitAmounts(basis)).toThrow();
+  });
   it("allocates a whole-order discount exactly with deterministic remainders",()=>{
     const shares=allocateDiscount([{lineId:"b",merchandiseCents:101},{lineId:"a",merchandiseCents:101},
       {lineId:"c",merchandiseCents:101}],100);

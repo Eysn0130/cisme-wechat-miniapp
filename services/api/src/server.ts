@@ -296,6 +296,15 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     throw new Error("FAIL_CLOSED:LEGACY_DIRECT_SETTLEMENT_TEST_FIXTURE_ONLY");
   const orders = new CommerceOrderService(pool, authority, deliveryAddresses, commercial, {
     sharing:officers,
+    ...(config.wechatProfitSharing?{profitSharing:{
+      ...config.wechatProfitSharing,authorize:()=>{
+        if(!config.wechatProfitSharingEnabled)throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
+        if(config.env==='test'&&!formalRecoveryProfile)return;
+        const grant=dependencies.paymentProtocol?.authorizeCommerce;
+        if(!grant)throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
+        grant('profitsharing.query');grant('profitsharing.submit');
+      }
+    }}:{}),
     ...(config.wechat.appId?{identityAppId:config.wechat.appId}:{}),
     enabled: config.commerce.orderFlowEnabled,
     quoteTtlMinutes: config.commerce.quoteTtlMinutes,
