@@ -5,7 +5,8 @@ import {commerceUuid} from './commerce-command-store';
 export const officerLabels:Record<string,string>={pending:'待审核',rejected:'未通过',active:'已开通',promotion_only:'已开通推广',suspended:'已暂停',terminated:'已终止',prepared:'未审核',reviewed:'已审核',paying:'已锁款待核对',unknown:'结果待查',paid:'已付款',voided:'已撤销'};
 export const officerMoney=(value:number|null|undefined)=>value==null?'—':(value/100).toFixed(2);
 type ProfitSharing={
- state:'waiting'|'processing'|'paid'|'closed'|'review'|'expired';
+ state:'waiting'|'processing'|'paid'|'closed'|'review'|'expired'|'awaiting_confirmation';
+ channel?:'merchant_transfer'|'profit_sharing';
  grossCents:number;taxCents:number;netCents:number;offsetCents?:number;paidAt?:string|null;
 };
 export function officerProfit(profit?:ProfitSharing|null){
@@ -17,13 +18,15 @@ export function officerProfit(profit?:ProfitSharing|null){
  const closed=state==='closed'&&valid&&netCents===0;
  const processing=state==='processing'&&valid;
  const waiting=state==='waiting'&&valid;
- const review=!paidAt&&!closed&&!processing&&!waiting;
- const label=paidAt?'零钱已到账':closed?(offsetCents?'已全额抵扣':'无需分账'):
-  processing?'微信分账中':waiting?'待分账':state==='expired'?'分账已超时':'分账待核对';
- return {label,review,paidAt,waiting,closed,
+ const transfer=profit.channel==='merchant_transfer',route=transfer?'转账':'分账';
+ const awaiting=transfer&&state==='awaiting_confirmation'&&valid&&netCents>0;
+ const review=!paidAt&&!closed&&!processing&&!waiting&&!awaiting;
+ const label=paidAt?'零钱已到账':closed?(offsetCents?'已全额抵扣':'无需'+route):awaiting?'待确认收款':
+  processing?'微信'+route+'中':waiting?'待'+route:route+(state==='expired'?'已超时':'待核对');
+ return {label,review,paidAt,waiting,closed,transfer,awaiting,
   gross:valid?officerMoney(grossCents):'',tax:valid?officerMoney(taxCents):'',
   offset:valid&&offsetCents?officerMoney(offsetCents):'',
-  net:valid?officerMoney(netCents):'',amountLabel:paidAt||closed?'实收':review?'待核对金额':'预计到账'};
+  net:valid?officerMoney(netCents):'',amountLabel:paidAt||closed?'实收':review?'待核对金额':awaiting?'待收':'预计到账'};
 }
 export function legacyGross(r:any){
  if(r.profitSharing||r.legacyWechatPending!==true)return '';
@@ -49,7 +52,7 @@ export function officerOrderStatus(r:any){
 }
 export function officerDate(value:string|null|undefined){if(!value)return'';const d=new Date(value);if(!Number.isFinite(d.getTime()))return'';const n=new Date(d.getTime()+8*3600_000);return n.toISOString().slice(0,16).replace('T',' ');}
 export const officerError=(error:unknown)=>String((error as {title?:string})?.title||'暂未完成，请重试');
-export function officerHistoryRow(r:any,wechat=false){const label:Record<string,string>={accrual:'计提佣金',refund_reversal:'佣金冲回',release:'税前佣金解冻',settlement:wechat?'分账结清 · 税前':'财务已结算',refund_record:'已退商品款',payment_record:'月结付款记录',recovery_record:'冲回已核对',offset_record:'退款抵扣'};
+export function officerHistoryRow(r:any,wechat=false){const label:Record<string,string>={accrual:'计提佣金',refund_reversal:'佣金冲回',release:'税前佣金解冻',settlement:wechat?'微信结清 · 税前':'财务已结算',refund_record:'已退商品款',payment_record:'月结付款记录',recovery_record:'冲回已核对',offset_record:'退款抵扣'};
  return {...r,label:label[r.kind]||'佣金记录',offset:officerMoney(r.offsetCents),date:officerDate(r.at),amount:officerMoney(r.kind==='refund_record'?r.merchandiseCents:r.amountCents),
   gross:officerMoney(r.settlementGrossCents),tax:officerMoney(r.settlementTaxCents),net:officerMoney(r.settlementNetCents),received:officerMoney(r.receivedCents),taxAdjustment:officerMoney(r.taxAdjustmentCents),stateLabel:officerLabels[r.state]||''};}
 export interface OfficerPending{owner:string;origin:string;key:string;management:boolean;action:string}

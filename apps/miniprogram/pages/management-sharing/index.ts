@@ -204,7 +204,7 @@ Page({
   }
   else if(action==='prepare_month')input={period:this.data.continuePrepare?this.data.batchPeriod:this.data.period,...(this.data.continuePrepare?{afterMemberId:this.data.afterMemberId}:{})};
   else if(action==='retry_profit'){
-   if(this.data.sheet!=='order'||!this.data.scope?.finance||selected?.profitSharing?.canRetry!==true||
+   if(this.data.sheet!=='order'||!this.data.scope?.finance||selected?.profit?.transfer||selected?.profitSharing?.canRetry!==true||
       this.data.historyLoading||this.data.loading||this.data.error)return;
    input={orderId:selected.id,confirmed:true};
   }

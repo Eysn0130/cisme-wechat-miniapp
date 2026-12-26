@@ -2,7 +2,7 @@ import {sealSharingPayload,openSharingPayload,sharingCommandDigest} from './shar
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import type pg from 'pg';
 import type {AppConfig} from '@cisme/config';
-import {sharingOfficerAgreement,sharingOfficerProfitAgreement,type Capability} from '@cisme/contracts';
+import {sharingOfficerAgreement,sharingOfficerProfitAgreement,sharingOfficerWalletAgreement,type Capability} from '@cisme/contracts';
 import {AuthorityService,memberAdministrationCapabilities,matchesMemberAdministrationRoot,requireActiveMemberWithClient} from './authority.js';
 import {transaction,type DbClient} from './db.js';
 import {commissionBuckets,roundedCommissionCents,sharingProfitAmounts} from './commissionPolicy.js';
@@ -24,16 +24,18 @@ function commandCapability(action:string):Capability|null{
 export const sharingHash=(input:unknown)=>createHash('sha256').update(JSON.stringify(input)).digest('hex');
 type AgreementAcceptance={version:string;digest:string;effectiveOn:string;acceptedAt:string};
 const approvalRevisionEffectiveOn='2026-12-15';
-function applicationAgreement(effectiveOn:string|null,profit=false){
- const template=profit?sharingOfficerProfitAgreement:sharingOfficerAgreement;
+function applicationAgreement(effectiveOn:string|null,profit=false,transfer=false){
+ const template=transfer?sharingOfficerWalletAgreement:profit?sharingOfficerProfitAgreement:sharingOfficerAgreement;
  const document=effectiveOn?{
   ...template,draftNotice:'',
   closing:[template.closing[0],`协议版本：${template.version}`,`生效日期：${effectiveOn}`]
  }:template;
  return {...document,effectiveOn,digest:sharingHash({...document,effectiveOn})};
 }
-export function sharingProfitAgreement(effectiveOn:string){
- return applicationAgreement(effectiveOn,true);
+export function sharingProfitAgreement(effectiveOn:string,version:string=sharingOfficerProfitAgreement.version){
+ if(version!==sharingOfficerProfitAgreement.version&&version!==sharingOfficerWalletAgreement.version)
+  fail('SHARING_AGREEMENT_CHANGED','结算协议版本需核对',409);
+ return applicationAgreement(effectiveOn,true,version===sharingOfficerWalletAgreement.version);
 }
 type AgreementDocument=ReturnType<typeof applicationAgreement>;
 function requireAcceptance(input:Row,document:AgreementDocument){
@@ -104,25 +106,30 @@ export async function sharingQualification(client:DbClient,memberId:string){
 // cannot turn deployed sharing-officer payments back into new bank wires.
 export function bankPayoutRetired(config:AppConfig){
  return config.env==='production'||config.env==='staging'||config.wechatProfitSharingEnabled===true||
-  Boolean(config.wechatProfitSharingEffectiveOn);
+  Boolean(config.wechatProfitSharingEffectiveOn||config.wechatOfficerTransfer);
 }
-export function officerPolicyView(p:Row|undefined,wechatProfitSharing=false,retired=wechatProfitSharing){
- return p?{id:p.id,wechatProfitSharing,bankPayoutRetired:retired,version:p.version,enabled:p.enabled,attributionDays:p.attribution_days,
+export function officerPolicyView(p:Row|undefined,wechatProfitSharing=false,retired=wechatProfitSharing,wechatOfficerTransfer=false){
+ return p?{id:p.id,wechatProfitSharing,wechatOfficerTransfer,bankPayoutRetired:retired,version:p.version,enabled:p.enabled,attributionDays:p.attribution_days,
  priority:p.priority,selfPurchase:p.self_purchase,basisPoints:p.basis_points,releaseDays:p.release_days}:null;}
 export function officerView(r:Row|undefined){return r?{state:r.state,version:r.version,applicationNote:r.application_note,
  reviewReason:r.review_reason,appliedAt:r.created_at,updatedAt:r.updated_at,referralCode:r.referral_code,
  ...(r.agreement_version?{agreementVersion:r.agreement_version}:{})}:null;}
 // Until a payout is locked, estimate from retained merchandise after discounts
 // and confirmed refunds. A late refund cannot rewrite a confirmed receipt.
-function profitView(r:Row){
+function profitView(r:Row,owner:boolean){
  if(!r.profit_state)return null;
  const {gross,tax,net}=r.profit_gross==null
   ?sharingProfitAmounts(Math.max(0,Number(r.cash_merchandise_cents)-Number(r.refunded)))
   :{gross:Number(r.profit_gross),tax:Number(r.profit_tax),net:Number(r.profit_net)};
- return {state:r.profit_state,grossCents:gross,taxCents:tax,netCents:net,
+ const actionable=r.profit_state==='processing'&&r.profit_channel==='merchant_transfer'&&r.transfer_state==='WAIT_USER_CONFIRM'
+   &&r.transfer_confirmable===true&&r.disputed===false&&net>0&&new Date(r.transfer_deadline).getTime()>Date.now()
+   &&r.profit_basis!=null&&Number(r.profit_basis)===Number(r.cash_merchandise_cents)-Number(r.refunded);
+ return {channel:r.profit_channel,state:actionable?'awaiting_confirmation':r.profit_state,
+  transferState:r.transfer_state??null,transferDeadline:r.transfer_deadline??null,
+  ...(owner&&actionable?{canConfirm:true}:{}),grossCents:gross,taxCents:tax,netCents:net,
   offsetCents:Number(r.profit_offset??0),paidAt:r.profit_paid_at??null};
 }
-export function sharingOrderView(r:Row,retired=false){
+export function sharingOrderView(r:Row,retired=false,owner=false){
  const buckets=commissionBuckets({accruedCents:Number(r.accrued),reversedCents:Number(r.reversed),releasedCents:Number(r.released),paidCents:Number(r.paid),heldCents:Number(r.held)});
  const disputed=r.disputed===true;
  // Historical entitlements keep the original beneficiary, rate and claim.
@@ -133,7 +140,7 @@ export function sharingOrderView(r:Row,retired=false){
  const attributionReviewCents=r.attribution_review_pending&&!disputed&&r.attribution_review_cash_cents!=null
   ?Number(roundedCommissionCents(BigInt(r.attribution_review_cash_cents),BigInt(r.basis_points))):0;
  return {id:r.order_id,...(legacyUnpaidGrossCents>0?{legacyWechatPending:true,legacyUnpaidGrossCents}:{}),
-  profitSharing:profitView(r),orderNumber:r.order_number,createdAt:r.created_at,paidAt:r.paid_at,orderStatus:r.order_status,
+  profitSharing:profitView(r,owner),orderNumber:r.order_number,createdAt:r.created_at,paidAt:r.paid_at,orderStatus:r.order_status,
   officerCode:r.officer_code,productName:r.product_name,skuLabel:r.sku_label,productImage:r.product_image,quantity:r.quantity,
   fulfillmentState:r.receipt_confirmed_at?'received':r.shipped_at?'shipped':'unshipped',
   basisPoints:r.basis_points,policyVersion:r.policy_version,
@@ -160,8 +167,14 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  (COALESCE((SELECT sum(a.amount_cents) FROM sharing_settlement_allocation a JOIN sharing_settlement_line l ON l.id=a.line_id WHERE a.order_id=s.order_id AND l.state IN ('prepared','reviewed')),0)
   + CASE WHEN profit.state='processing' THEN COALESCE(profit.gross_cents,0) ELSE 0 END)::text AS held,
  COALESCE((SELECT sum(r.amount_cents) FROM sharing_recovery r WHERE r.order_id=s.order_id),0)::text AS recovered,
- CASE WHEN profit.state='processing' AND profit.query_only THEN 'review' ELSE profit.state END AS profit_state,profit.gross_cents AS profit_gross,profit.tax_cents AS profit_tax,
- (profit.state='review' AND profit.started_at IS NULL AND profit.submissions=0 AND profit.issue='QUERY_ONLY'
+ CASE WHEN profit.state='processing' AND profit.query_only OR profit.state='waiting' AND
+   profit.issue IN ('LIMIT_EXCEEDED','SOURCE_MISMATCH','LEDGER_MISMATCH','IDENTITY_REQUIRED')
+   THEN 'review' ELSE profit.state END AS profit_state,profit.gross_cents AS profit_gross,profit.tax_cents AS profit_tax,
+ profit.channel AS profit_channel,profit.basis_cents AS profit_basis,profit.transfer_state,profit.transfer_deadline,
+ (profit.member_id=s.referrer_member_id AND profit.package_sealed IS NOT NULL AND profit.package_sealed<>''
+   AND profit.transfer_deadline>clock_timestamp() AND NOT profit.query_only
+   AND NOT EXISTS(SELECT 1 FROM sharing_officer_transfer_notice n WHERE n.order_id=profit.order_id)) AS transfer_confirmable,
+ (profit.channel='profit_sharing' AND profit.state='review' AND profit.started_at IS NULL AND profit.submissions=0 AND profit.issue='QUERY_ONLY'
    AND payment.verified_paid_at+make_interval(days=>profit.freeze_days)>now()+interval '1 minute') AS profit_can_retry,
  profit.net_cents AS profit_net,profit.offset_cents AS profit_offset,profit.paid_at AS profit_paid_at,
  balance.cash_due,balance.tax_due,${sharingDisputeSql('s')} AS disputed
@@ -196,11 +209,18 @@ const customerOrdersSql=`${sharingOrderProjection} WHERE ${verifiedSharingOrderS
 export async function sharingWalletTotals(client:DbClient,memberId:string,retired=false){
  const source=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1`,[memberId])).rows;
  const rows=source.map(row=>sharingOrderView(row,retired));
+ let awaitingTransferOrderId:string|null=null,earliestDeadline=Infinity;
  const orderMonths=[...new Set<string>(source.map(row=>new Date(+row.ordered_at+8*3600_000).toISOString().slice(0,7)))].sort().reverse();
  const metrics={attributionReviewCents:0,pendingCents:0,availableCents:0,paymentHeldCents:0,settledCents:0,outstandingRecoveryCents:0,recoveryCashCents:0,recoveryTaxCents:0,
   paidMerchandiseCents:0,refundedMerchandiseCents:0,orderCount:rows.length};
  const breakdown={creditConvertedCents:0,recoveryCents:0,reservedRecoveryCents:0,netEarnedCents:0};
  for(const row of rows){
+  if(row.profitSharing?.state==='awaiting_confirmation'){
+   const deadline=new Date(row.profitSharing.transferDeadline).getTime();
+   if(deadline<earliestDeadline||(deadline===earliestDeadline&&awaitingTransferOrderId&&row.id<awaitingTransferOrderId)){
+    earliestDeadline=deadline;awaitingTransferOrderId=row.id;
+   }
+  }
   for(const key of ['availableCents','paymentHeldCents','settledCents','outstandingRecoveryCents','recoveryCashCents','recoveryTaxCents'] as const)metrics[key]+=row[key];
   for(const key of ['creditConvertedCents','recoveryCents','reservedRecoveryCents','netEarnedCents'] as const)breakdown[key]+=row[key];
   metrics.attributionReviewCents+=row.attributionReviewCents??0;
@@ -211,12 +231,13 @@ export async function sharingWalletTotals(client:DbClient,memberId:string,retire
  const paid=(await client.query(`SELECT COALESCE(sum(tax_cents),0)::text AS tax,COALESCE(sum(net_cents),0)::text AS net
   FROM (SELECT tax_cents,net_cents FROM sharing_settlement_line WHERE member_id=$1 AND state='paid'
   UNION ALL SELECT tax_cents,net_cents FROM sharing_profit_order WHERE member_id=$1 AND state IN ('paid','closed')) payments`,[memberId])).rows[0];
- return {metrics:{...metrics,settledTaxCents:Number(paid.tax),settledNetCents:Number(paid.net)},breakdown,orderMonths};
+ return {metrics:{...metrics,settledTaxCents:Number(paid.tax),settledNetCents:Number(paid.net)},breakdown,orderMonths,awaitingTransferOrderId};
 }
 
 export class SharingOfficerService {
  constructor(readonly pool:pg.Pool,readonly authority:AuthorityService,private config:AppConfig){}
  get wechatProfitSharingEnabled(){return this.config.wechatProfitSharingEnabled===true;}
+ get wechatOfficerTransferEnabled(){return this.config.wechatOfficerTransfer?.enabled===true;}
  get bankPayoutRetired(){return bankPayoutRetired(this.config);}
  private profitEffectiveDate(){
   const date=this.config.wechatProfitSharingEffectiveOn;
@@ -225,17 +246,24 @@ export class SharingOfficerService {
  private async profitDocument(client:DbClient,actor:string,officer:Row|undefined){
   const date=this.profitEffectiveDate();
   if(!date||!officer)return null;
-  // Give the oldest outstanding locked terms priority, even after a date
-  // change, a stop to new routes or the end of the officer's qualification.
-  const pending=(await client.query<{effective_on:string}>(`SELECT to_char(w.effective_on,'YYYY-MM-DD') AS effective_on
-   FROM sharing_profit_order w JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id
-   JOIN commission_payment_inbox p ON p.order_id=s.order_id AND p.state='applied'
-   WHERE s.referrer_member_id=$1 AND w.state='waiting' AND w.effective_on<=(now() AT TIME ZONE 'Asia/Shanghai')::date
-    AND NOT EXISTS(SELECT 1 FROM sharing_profit_consent c WHERE c.member_id=$1
-      AND c.agreement_version=$2 AND c.effective_on=w.effective_on)
-   ORDER BY w.effective_on LIMIT 1`,[actor,sharingOfficerProfitAgreement.version])).rows[0];
-  if(pending)return sharingProfitAgreement(pending.effective_on);
-  return this.wechatProfitSharingEnabled&&officer.state==='active'?sharingProfitAgreement(date):null;
+  // Keep signed terms intact. Unsigned V2.0.4 profit orders can move to
+  // the newly offered V2.0.5 date, without backdating the officer's consent.
+  const unified=Boolean(this.config.wechatOfficerTransfer);
+  const pending=(await client.query<{effective_on:string;version:string}>(`WITH required AS (
+    SELECT CASE WHEN w.agreement_version='V2.0.4' AND $2 THEN 'V2.0.5' ELSE w.agreement_version END AS version,
+     CASE WHEN w.agreement_version='V2.0.4' AND $2 THEN $3::date ELSE w.effective_on END AS effective_on
+    FROM sharing_profit_order w JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id
+    JOIN commission_payment_inbox p ON p.order_id=w.order_id AND p.state='applied'
+    WHERE s.referrer_member_id=$1 AND w.state='waiting' AND w.effective_on<=$3::date
+     AND NOT EXISTS(SELECT 1 FROM sharing_profit_consent c WHERE c.member_id=$1
+       AND c.agreement_version=w.agreement_version AND c.effective_on=w.effective_on)
+   ) SELECT to_char(t.effective_on,'YYYY-MM-DD') AS effective_on,t.version FROM required t
+    WHERE NOT EXISTS(SELECT 1 FROM sharing_profit_consent c WHERE c.member_id=$1
+      AND c.agreement_version=t.version AND c.effective_on=t.effective_on)
+    ORDER BY t.effective_on,t.version LIMIT 1`,[actor,unified,date])).rows[0];
+  if(pending)return sharingProfitAgreement(pending.effective_on,pending.version);
+  return (this.wechatProfitSharingEnabled||this.wechatOfficerTransferEnabled)&&officer.state==='active'
+   ?applicationAgreement(date,true,unified):null;
  }
  private effectiveAgreementDate(){
   if(this.bankPayoutRetired)return this.wechatProfitSharingEnabled?this.profitEffectiveDate():null;
@@ -305,7 +333,7 @@ export class SharingOfficerService {
    const profitConsentRequired=profitAgreement!==null&&!(await client.query(`SELECT 1 FROM sharing_profit_consent
     WHERE member_id=$1 AND agreement_version=$2 AND effective_on=$3 AND agreement_digest=$4`,
     [actor,profitAgreement.version,profitAgreement.effectiveOn,profitAgreement.digest])).rowCount;
-   const {metrics,orderMonths}=await sharingWalletTotals(client,actor,this.bankPayoutRetired);
+   const {metrics,orderMonths,awaitingTransferOrderId}=await sharingWalletTotals(client,actor,this.bankPayoutRetired);
    const customerCount=officer?.state==='active'?await dashboardCustomerCount(client,actor):null;
    const relation=await this.relationWithClient(client,actor);
    const pendingReferrer=await pendingSharingReferrer(client,actor,p?.enabled===true);
@@ -315,11 +343,11 @@ export class SharingOfficerService {
    const offersApplication=Boolean(p?.enabled&&(!officer||['rejected','terminated','promotion_only'].includes(officer.state)));
    const rootException=offersApplication&&await sharingRootException(client,this.config,actor);
    const canApply=offersApplication&&(rootException||!promotionOnly&&qualification.met);
-   return {memberId:actor,officer:officerView(officer),policy:officerPolicyView(officer?.v2_application_version&&p?{...p,basis_points:sharingV2BasisPoints}:p,this.wechatProfitSharingEnabled,this.bankPayoutRetired),relation,
-    profitConsentRequired,profitAgreement:profitConsentRequired?profitAgreement:null,
+   return {memberId:actor,officer:officerView(officer),policy:officerPolicyView(officer?.v2_application_version&&p?{...p,basis_points:sharingV2BasisPoints}:p,this.wechatProfitSharingEnabled,this.bankPayoutRetired,this.wechatOfficerTransferEnabled),relation,
+    awaitingTransferOrderId,profitConsentRequired,profitAgreement:profitConsentRequired?profitAgreement:null,
     pendingReferrer,linkReferrer,
     qualification,canApply,...(rootException?{rootException:true}:{}),
-    ...(offersApplication?{applicationAgreement:applicationAgreement(this.effectiveAgreementDate(),this.bankPayoutRetired)}:{}),
+    ...(offersApplication?{applicationAgreement:applicationAgreement(this.effectiveAgreementDate(),this.bankPayoutRetired,Boolean(this.config.wechatOfficerTransfer))}:{}),
     canShare:Boolean(p?.enabled&&(officer?.state==='active'||promotionOnly&&rootException)),payee:payee?{version:payee.version,updatedAt:payee.updated_at}:null,
     metrics,orderMonths,customerCount};
   },'REPEATABLE READ');
@@ -366,7 +394,7 @@ export class SharingOfficerService {
     if(officer?.state==='promotion_only'&&!rootException)fail('SHARING_OFFICER_INACTIVE','分享官资格当前不可推广',403);
     if(!rootException&&!(await sharingQualification(client,actor)).met)fail('SHARING_PURCHASE_REQUIRED','购买精华套组1组后可申请；退款或售后中的商品暂不计入',409);
     const effectiveOn=this.effectiveAgreementDate();
-    const document=effectiveOn?applicationAgreement(effectiveOn,this.bankPayoutRetired):null;
+    const document=effectiveOn?applicationAgreement(effectiveOn,this.bankPayoutRetired,Boolean(this.config.wechatOfficerTransfer)):null;
     if(document)requireAcceptance(input,document);
     else if(this.bankPayoutRetired||rootException||input.agreement!==undefined||officer?.v2_application_version)
      fail('SHARING_AGREEMENT_NOT_EFFECTIVE','合作协议尚未启用',409);
@@ -394,7 +422,7 @@ export class SharingOfficerService {
    }
    if(!officer)fail('SHARING_OFFICER_REQUIRED','请先申请分享官资格',403);
    if(action==='payee'){
-    if(this.bankPayoutRetired)fail('SHARING_PAYEE_RETIRED','微信分账无需填写银行账户',409);
+    if(this.bankPayoutRetired)fail('SHARING_PAYEE_RETIRED','微信零钱收款无需填写银行账户',409);
     if(officer.state==='promotion_only')fail('SHARING_AGREEMENT_REQUIRED','请本人确认分享官合作协议',409);
     const payload={legalName:text(input.legalName,'收款人姓名',2,80),channel:text(input.channel,'收款方式',1,60),account:text(input.account,'收款账号',3,160)};
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-payee:${actor}`]);
@@ -641,7 +669,7 @@ export class SharingOfficerService {
    const buyerIds=timeline?page.items.filter(({row})=>!row.attribution_review_pending||row.attribution_review_cash_cents!=null).map(({row})=>row.buyer_member_id):[];
    const active=buyerIds.length>0&&(await client.query("SELECT 1 FROM sharing_officer WHERE member_id=$1 AND state='active'",[actor])).rowCount;
    const profiles=await dashboardProfiles(client,this.config.env,active?buyerIds:[]);
-   return {...page,items:page.items.map(({row})=>({...sharingOrderView(row,this.bankPayoutRetired),...(timeline?{
+   return {...page,items:page.items.map(({row})=>({...sharingOrderView(row,this.bankPayoutRetired,true),...(timeline?{
     orderedAt:row.ordered_at,buyer:row.attribution_review_pending&&row.attribution_review_cash_cents==null?null:profiles.get(row.buyer_member_id)??null
    }:{})}))};
   },'REPEATABLE READ');
@@ -658,7 +686,7 @@ export class SharingOfficerService {
      fail('SHARING_PROFIT_RELEASE_INVALID','收货后等待天数须短于微信分账期限',422);
     const current=(await client.query(currentSharingPolicySql)).rows[0];if((current?.version??0)!==int(input.expectedVersion,'规则版本',0,2_000_000_000))fail('VERSION_CONFLICT','规则已更新，请重新加载');
     const row=(await client.query(`INSERT INTO sharing_policy(enabled,attribution_days,priority,self_purchase,basis_points,release_days,reason,created_by,created_principal)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,[p.enabled,p.attributionDays,p.priority,p.selfPurchase,p.basisPoints,p.releaseDays,p.reason,actor,`member:${actor}`])).rows[0];return officerPolicyView(row,this.wechatProfitSharingEnabled,this.bankPayoutRetired);
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,[p.enabled,p.attributionDays,p.priority,p.selfPurchase,p.basisPoints,p.releaseDays,p.reason,actor,`member:${actor}`])).rows[0];return officerPolicyView(row,this.wechatProfitSharingEnabled,this.bankPayoutRetired,this.wechatOfficerTransferEnabled);
    }
    if(action==='officer_state'){
     await this.require(client,actor,'member.manage');const target=id(input.memberId).toLowerCase(),desired=text(input.state,'资格状态'),expected=int(input.expectedVersion,'申请版本',1,2_000_000_000);

@@ -1,3 +1,4 @@
+import { OfficerTransferInbox } from './sharingOfficerTransferChannel.js';
 import { commerceAuthorization, commerceTransport, type CommerceCapability } from "./formalCommerceAuthorization.js";
 import { createPrivateKey, createPublicKey, X509Certificate } from "node:crypto";
 import { protectedText, recoveryAuthorization, recoveryTransport } from "./formalPaymentAuthorization.js";
@@ -82,13 +83,15 @@ export function formalPaymentProtocol(config:AppConfig,pool:pg.Pool,testTranspor
     return approval;
   };
   const channel=new WechatPayV3Client(profile.merchantId,profile.merchantSerial,
-    privatePem,platformKeys,testTransport??(profile.commerceAuthorizationFile?commerceTransport(authorizeCommerce,authorizeRecovery):profile.recoveryAuthorizationFile?recoveryTransport(authorizeRecovery):disabledTransport),undefined,activePublicKeyId);
+    privatePem,platformKeys,testTransport??(profile.commerceAuthorizationFile?commerceTransport(authorizeCommerce,authorizeRecovery,config):profile.recoveryAuthorizationFile?recoveryTransport(authorizeRecovery):disabledTransport),undefined,activePublicKeyId);
   const inbox=new VerifiedPaymentInbox(pool,{appId:profile.appId,
     merchantId:profile.merchantId,apiV3Key,platformKeys});
   const refundInbox=new VerifiedRefundInbox(pool,{merchantId:profile.merchantId,apiV3Key,platformKeys});
   const transferInbox=profile.transferSceneId
     ?new TransferCallbackInbox(pool,{merchantId:profile.merchantId,apiV3Key,platformKeys}):undefined;
-  return {channel,inbox,refundInbox,...(transferInbox?{transferInbox}:{}),
+  const officerTransferInbox=config.wechatOfficerTransfer
+    ?new OfficerTransferInbox(pool,config,profile,channel,{apiV3Key,publicKeys:platformKeys}):undefined;
+  return {channel,inbox,refundInbox,...(officerTransferInbox?{officerTransferInbox}:{}),...(transferInbox?{transferInbox}:{}),
     paymentNotifyUrl:profile.paymentNotifyUrl,refundNotifyUrl:profile.refundNotifyUrl,
     ...(profile.transferNotifyUrl?{transferNotifyUrl:profile.transferNotifyUrl}:{}),
     networkAuthorized:Boolean(profile.recoveryAuthorizationFile&&merchantCertificate),isolatedSyntheticTransport:Boolean(testTransport),

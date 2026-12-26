@@ -6,13 +6,14 @@ if(schema.kind!=='synthetic-migrated-schema-only-NOT-personal-data-export')throw
 const tables=new Map(schema.tables.map(t=>[t.table,t]));
 const allow:Record<string,string[]>={member:['id','display_name','created_at'],member_profile:['wechat_handle','updated_at'],daily_care_record:['id','completed_at','timezone','protocol_version','step_codes','self_assessment','care_day','version','updated_at']};
 allow.sharing_profit_consent=['agreement_version','agreement_digest','effective_on','confirmed_at'];
-allow.sharing_profit_order=['order_id','effective_on','state','gross_cents','tax_cents','offset_cents','net_cents','paid_at'];
+allow.sharing_profit_order=['order_id','channel','agreement_version','effective_on','transfer_state','transfer_deadline','transfer_finished_at','state','gross_cents','tax_cents','offset_cents','net_cents','paid_at'];
 const special:Record<string,string>={
+ sharing_officer_transfer_notice:'Restricted WeChat merchant transfer notification evidence for the original officer order. Store the signed event reference, state, receiving time and evidence digest. Only the verified order projection is visible to the beneficiary. No raw notices, confirmation packages, recipient identifiers or other members in exports. Financial retention and legal holds apply.',
  sharing_profit_consent:'Only the officer who confirmed can export the dated acceptance and matching agreement text. This consent is independent of qualification and never inferred from old applications. Preserve immutable evidence and legal holds.',
- sharing_profit_order:'Resolve the officer from the effective commission snapshot, including audited corrections. A locked recipient must match. Project verified order amounts and status only to that officer. Query-only processing projects as review. Exclude the buyer, encrypted OpenID, internal IDs, leases, offset plan, provider references and result digests. Financial retention and legal holds apply.',
+ sharing_profit_order:'Resolve the officer from the effective commission snapshot, including audited corrections. A locked recipient must match. Project verified order amounts, channel, agreement version, transfer status, confirmation deadline and completion time only to that officer. Query-only processing projects as review. Exclude the buyer, encrypted OpenID, sealed confirmation package, callback URL, cutover configuration, internal IDs, leases, offset plan, provider references and result digests. Financial retention and legal holds apply.',
  sharing_profit_event:'Restricted worker events and evidence digests. Resolve subjects via the underlying split order. The member receives the projected result without raw events, provider data or audit metadata. Financial retention and legal holds apply.',
- sharing_profit_bill:'Restricted daily reconciliation totals, state and evidence digest. The API and member archives do not expose merchant-level checks. No downloaded bill or recipient details are stored. Financial retention and legal holds apply.',
- sharing_payee:'Historical bank profile encrypted for its owner. WeChat settlement needs no bank profile. After cutover the member cannot submit or reveal a bank profile in the application. Owner archive and audited finance access to scoped legacy payments remain. Pending or recoverable legacy payments and legal holds can block optional erasure.',
+ sharing_profit_bill:'Restricted per-channel daily reconciliation totals, state and evidence digest. Merchant transfer movements retain a joint SHA-256 digest of both bill references, direction and integer cents. The API and member archives exclude these internal checks. No downloaded bill or recipient details are stored. Financial retention and legal holds apply.',
+ sharing_payee:'Historical bank profile encrypted for its owner. WeChat settlement needs no bank profile. After cutover the member cannot submit or reveal a bank profile. Finance can reconcile previously locked payments without reopening bank profiles. Owner archives preserve the applicable historical record. Pending or recoverable legacy payments and legal holds can block optional erasure.',
  sharing_recovery:'Resolve the effective beneficiary via the original paid order. The finance operator is distinct from the beneficiary. An automatic WeChat offset has no human actor. Export the amount and same-owner source order, never the internal profit ID or reference. Preserve original cash, offset, tax and legal-hold evidence.',
  commerce_courier_tracking:'The shipment links the buyer via the order. Keep only the latest bound carrier time, signed time and next check; no tracking number, contact, payment or settlement proof. The member order view projects the signed observation. Order-linked retention and legal holds apply.',
  member_points_first_purchase:'Buyer owns the order. Optional invitation beneficiary is a separate member. Preserve the one-time entitlement and immutable policy reference through refunds; do not export the other member identity or erase order-linked evidence independently.',
@@ -58,7 +59,8 @@ function paths(name:string,seen=new Set<string>()):string[][]{
   ['sharing_profit_order.order_id -> commission_order_snapshot.order_id','commission_order_snapshot.buyer_member_id -> member.id','member.id'],
   ['sharing_profit_order.order_id -> commission_order_snapshot.order_id','commission_order_snapshot.referrer_member_id -> member.id','member.id']
  ];
- if(name==='sharing_profit_event')return paths('sharing_profit_order').map(path=>['sharing_profit_event.order_id -> sharing_profit_order.order_id',...path]);
+ if(name==='sharing_profit_event'||name==='sharing_officer_transfer_notice')
+  return paths('sharing_profit_order').map(path=>[`${name}.order_id -> sharing_profit_order.order_id`,...path]);
  if(name==='sharing_order_transfer')return [
   ['sharing_order_transfer.order_id -> commission_order_snapshot.order_id','commission_order_snapshot.buyer_member_id -> member.id','member.id'],
   ['sharing_order_transfer.actor_id -> member.id','member.id'],
@@ -99,7 +101,7 @@ const result={schemaVersion:1,migrationSetSha256:schema.migrationSetSha256,scope
   fullSubjectResolverStatus:special[t.table]?'TYPED_RESOLVER_REQUIRED':'RELATIONSHIPS_MAPPED_NOT_EXPORT_AUTHORIZATION'}))};
 // New or changed tables are reviewed above. Keep unrelated approved
 // projections/typed ownership and retain new unknown columns as excluded.
-const profitTables=new Set(['sharing_profit_bill','sharing_profit_consent','sharing_profit_order','sharing_profit_event']);
+const profitTables=new Set(['sharing_officer_transfer_notice','sharing_profit_bill','sharing_profit_consent','sharing_profit_order','sharing_profit_event']);
 const changed=new Set(['daily_care_record','daily_care_record_revision','sharing_order_reassignment','sharing_order_transfer']);
 result.tables=result.tables.map(row=>{
  if(profitTables.has(row.table))return {...row,

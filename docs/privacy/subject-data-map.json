@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "eb8147c72cf546ba78bc14b9f8fa1c3afea76ec1f4346f015ace92e3f41afe47",
+  "migrationSetSha256": "330e8e8f7e41b3dbc15e048c39f2d61c5e7d2795dd1e2beee5b024b1553329cf",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -9649,6 +9649,44 @@
       "fullSubjectResolverStatus": "APPROVED_TYPED_OWNER_PROJECTION_IMPLEMENTED"
     },
     {
+      "table": "sharing_officer_transfer_notice",
+      "subjectPaths": [
+        [
+          "sharing_officer_transfer_notice.order_id -> sharing_profit_order.order_id",
+          "sharing_profit_order.member_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_officer_transfer_notice.order_id -> sharing_profit_order.order_id",
+          "sharing_profit_order.order_id -> commission_order_snapshot.order_id",
+          "commission_order_snapshot.buyer_member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_officer_transfer_notice.order_id -> sharing_profit_order.order_id",
+          "sharing_profit_order.order_id -> commission_order_snapshot.order_id",
+          "commission_order_snapshot.referrer_member_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "Restricted WeChat merchant transfer notification evidence for the original officer order. Store the signed event reference, state, receiving time and evidence digest. Only the verified order projection is visible to the beneficiary. No raw notices, confirmation packages, recipient identifiers or other members in exports. Financial retention and legal holds apply.",
+      "exportFields": [],
+      "excludedFields": [
+        "notification_id",
+        "order_id",
+        "provider_bill_no",
+        "state",
+        "raw_sha256",
+        "received_at"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "NECESSARY_QUALIFICATION_AND_FINANCIAL_EVIDENCE_WITH_LEGAL_HOLD; NO_AUTOMATIC_PURGE_POLICY_INFERRED",
+      "fullSubjectResolverStatus": "RESTRICTED_RECONCILIATION_EVIDENCE"
+    },
+    {
       "table": "sharing_order_attribution_repair",
       "subjectPaths": [
         [
@@ -10198,7 +10236,7 @@
         ]
       ],
       "actorColumns": [],
-      "specialHandling": "Historical bank profile encrypted for its owner. WeChat settlement needs no bank profile. After cutover the member cannot submit or reveal a bank profile in the application. Owner archive and audited finance access to scoped legacy payments remain. Pending or recoverable legacy payments and legal holds can block optional erasure.",
+      "specialHandling": "Historical bank profile encrypted for its owner. WeChat settlement needs no bank profile. After cutover the member cannot submit or reveal a bank profile. Finance can reconcile previously locked payments without reopening bank profiles. Owner archives preserve the applicable historical record. Pending or recoverable legacy payments and legal holds can block optional erasure.",
       "exportFields": [
         "version",
         "updated_at"
@@ -10320,7 +10358,7 @@
       "table": "sharing_profit_bill",
       "subjectPaths": [],
       "actorColumns": [],
-      "specialHandling": "Restricted daily reconciliation totals, state and evidence digest. The API and member archives do not expose merchant-level checks. No downloaded bill or recipient details are stored. Financial retention and legal holds apply.",
+      "specialHandling": "Restricted per-channel daily reconciliation totals, state and evidence digest. Merchant transfer movements retain a joint SHA-256 digest of both bill references, direction and integer cents. The API and member archives exclude these internal checks. No downloaded bill or recipient details are stored. Financial retention and legal holds apply.",
       "exportFields": [],
       "excludedFields": [
         "bill_date",
@@ -10332,7 +10370,9 @@
         "provider_count",
         "mismatches",
         "source_sha256",
-        "checked_at"
+        "checked_at",
+        "channel",
+        "transfer_movements"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -10421,10 +10461,15 @@
         ]
       ],
       "actorColumns": [],
-      "specialHandling": "Resolve the officer from the effective commission snapshot, including audited corrections. A locked recipient must match. Project verified order amounts and status only to that officer. Query-only processing projects as review. Exclude the buyer, encrypted OpenID, internal IDs, leases, offset plan, provider references and result digests. Financial retention and legal holds apply.",
+      "specialHandling": "Resolve the officer from the effective commission snapshot, including audited corrections. A locked recipient must match. Project verified order amounts, channel, agreement version, transfer status, confirmation deadline and completion time only to that officer. Query-only processing projects as review. Exclude the buyer, encrypted OpenID, sealed confirmation package, callback URL, cutover configuration, internal IDs, leases, offset plan, provider references and result digests. Financial retention and legal holds apply.",
       "exportFields": [
         "order_id",
+        "channel",
+        "agreement_version",
         "effective_on",
+        "transfer_state",
+        "transfer_deadline",
+        "transfer_finished_at",
         "state",
         "gross_cents",
         "tax_cents",
@@ -10450,7 +10495,10 @@
         "started_at",
         "provider_order_id",
         "detail_id",
-        "result_sha256"
+        "result_sha256",
+        "package_sealed",
+        "transfer_cutoff",
+        "transfer_notify_url"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",

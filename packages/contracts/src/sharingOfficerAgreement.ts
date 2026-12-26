@@ -304,7 +304,7 @@ export const sharingOfficerAgreement = {
 } as const;
 
 // Preserve the prior template as well as the signed historical documents.
-// Only this revision applies to orders routed to WeChat profit sharing.
+// This revision covers the original profit-sharing route.
 export const sharingOfficerProfitAgreement = {
  ...sharingOfficerAgreement,
  version: 'V2.0.4',
@@ -330,4 +330,33 @@ export const sharingOfficerProfitAgreement = {
   }
  }),
  closing: [sharingOfficerAgreement.closing[0],'协议版本：V2.0.4',sharingOfficerAgreement.closing[2]]
+} as const;
+
+// V2.0.4 must remain byte-identical for already confirmed profit-sharing orders.
+export const sharingOfficerWalletAgreement = {
+ ...sharingOfficerProfitAgreement,
+ version: 'V2.0.5',
+ draftNotice: '协议草案 V2.0.5｜启用后可确认',
+ introduction: '请完整阅读本协议。新申请人须主动勾选并提交申请，审核通过后开通。原分享官可单独确认本版协议，无需重新申请。请特别留意第六条对历史订单税费和本人逐笔确认收款的约定。',
+ sections: sharingOfficerProfitAgreement.sections.map(section=>{
+  switch(section.heading){
+   case '第六条 佣金统计、发放与税费':
+    return {...section,paragraphs:[
+     '1. 本条适用于标注微信分账的新订单和标注商家转账的合格历史未结订单。两类订单均按每笔有效商品实付金额计算，税前佣金30%，从同一基数预留3%作为税费，扣除后收益为27%。例如商品实付100元，佣金30元，预留税费3元，收益27元。',
+     '2. 税前佣金和扣除税费后的收益分别四舍五入到分，差额为预留税费。预留金额不代表法定税率或已完成纳税，实际税务处理由甲方依法核实并提供依据。',
+     '3. 收货等待期届满、售后核清并由本人确认适用协议后，微信分账订单由甲方按订单发起分账至本人微信零钱。无需填写银行账户。',
+     '4. 本人同意将原按30%计提、符合条件且尚未发放的历史佣金按本条第1、2款预留税费，通过微信支付商家转账发至本人微信零钱。本人需在「推广订单」查看每笔转账的金额及有效期，并在期限内逐笔通过微信确认收款。逾期请等待微信结果核对，不重复发放。',
+     '5. 此次确认保留历史计提、原付款及退款记录。已付款、部分付款、付款已锁定、原比例不同或存在争议的款项须另行核对。实际到账以微信支付确认的成功结果为准。分账或转账异常可联系客服核对。',
+     '6. 已发放后发生退款，按实际退款和原订单核算应退金额。应退现金从乙方后续收益中抵扣，不足部分顺延，相关税费另行核对。抵扣后实际到账相应减少，已抵扣部分不重复追偿。'
+    ].map(text=>({kind:'paragraph' as const,text}))};
+   case '第十条 个人信息处理':
+    return {...section,paragraphs:[...section.paragraphs.slice(0,2),{kind:'paragraph',text:'3. 为办理微信零钱分账、历史佣金转账和结果核对，甲方将向微信支付提供乙方在本小程序的微信用户标识（OpenID）、相关订单或转账标识、用途及金额。收款账户以乙方本人微信身份为准，不能指定他人代收。'}]};
+   case '第十一条 协议生效、版本与电子确认':
+    return {...section,paragraphs:[{kind:'paragraph',text:'1. 新申请人主动勾选并提交本协议，审核通过后生效。原分享官自行确认本版协议后，分账和历史佣金转账条款对相关订单生效。确认不改变既有资格或申请审核结果。历史佣金仍需本人在微信逐笔确认收款。'},...section.paragraphs.slice(1)]};
+   case '电子确认提示':
+    return {...section,paragraphs:[{kind:'paragraph',text:'请完整阅读本版协议及相关隐私政策。勾选并提交即表示本人已阅读、理解并同意本版协议，包括微信分账、历史佣金按30%计提并预留同一基数的3%税费后按27%计算收益、商家转账逐笔确认收款及退款抵扣规则。'}]};
+   default:return section;
+  }
+ }),
+ closing: [sharingOfficerAgreement.closing[0],'协议版本：V2.0.5',sharingOfficerAgreement.closing[2]]
 } as const;

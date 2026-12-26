@@ -10,7 +10,7 @@ type Attempt={id:string;order_id:string;out_trade_no:string;member_id:string;pay
   app_id:string;merchant_id:string;amount_cents:string;currency:string;expires_at:Date;
   state:"prepared"|"prepay_ready"|"unknown"|"closed"|"paid";prepay_id:string|null;
   request_lease_until:Date|null;request_lease_token:string|null;first_dispatch_started_at:Date|null};
-type OrderAttempt=Attempt & {profit_sharing:boolean;order_status:string;order_version:number;product_name:string|null;verified_payment:boolean};
+type OrderAttempt=Attempt & {requires_split:boolean;profit_sharing:boolean;order_status:string;order_version:number;product_name:string|null;verified_payment:boolean};
 
 function queryBoundPayment(channel:WechatPayV3Client,row:Attempt,inbox:Pick<VerifiedPaymentInbox,"queryOriginal">){
   const binding={appId:row.app_id,merchantId:row.merchant_id,outTradeNo:row.out_trade_no,
@@ -76,12 +76,14 @@ export async function reconcileExpiredPaymentAttempts(pool:pg.Pool,channel:Wecha
 export class PaymentAttemptService{
   constructor(private readonly pool:pg.Pool,private readonly orders:CommerceOrderService,
     private readonly inbox:VerifiedPaymentInbox,private readonly channel:WechatPayV3Client,
-    private readonly options:{appId:string;merchantId:string;notifyUrl:string;simulation?:boolean}){}
+    private readonly options:{appId:string;merchantId:string;notifyUrl:string;simulation?:boolean;guardSharingCutover?:boolean}){}
 
   private async attempt(orderId:string,memberId:string):Promise<OrderAttempt>{
     if(!UUID.test(orderId))throw new DomainError("ORDER_ID_INVALID","订单编号无效",422);
     const row=(await this.pool.query<OrderAttempt>(`SELECT a.*,o.status AS order_status,o.version AS order_version,
-      EXISTS(SELECT 1 FROM sharing_profit_order sp WHERE sp.order_id=o.id) AS profit_sharing,
+      EXISTS(SELECT 1 FROM sharing_profit_order sp WHERE sp.order_id=o.id AND sp.channel='profit_sharing') AS profit_sharing,
+      EXISTS(SELECT 1 FROM commission_order_snapshot s WHERE s.order_id=o.id
+        AND s.program='sharing_officer' AND s.cash_merchandise_cents>0) AS requires_split,
       l.product_name,EXISTS(SELECT 1 FROM commission_payment_inbox f WHERE f.order_id=o.id) AS verified_payment
       FROM commerce_payment_attempt a JOIN commerce_order o ON o.id=a.order_id
       LEFT JOIN LATERAL (SELECT product_name FROM commerce_order_line WHERE order_id=o.id ORDER BY line_number LIMIT 1) l ON true
@@ -118,6 +120,10 @@ export class PaymentAttemptService{
     if(current.verified_payment)return {orderId,state:"verified_pending" as const,simulation:this.options.simulation??true};
     if(current.expires_at<=new Date())throw new DomainError("PAYMENT_ORDER_EXPIRED","订单支付时间已结束",409);
     if(current.state==="prepay_ready")return this.ready(current);
+    // Pending checkout created before activation with no original dispatch
+    // cannot become an ordinary paid order on the wrong side of the cutoff.
+    if(this.options.guardSharingCutover&&current.requires_split&&!current.profit_sharing&&!current.first_dispatch_started_at)
+      throw new DomainError('SHARING_CHECKOUT_CHANGED','推广订单结算规则已更新，请取消待支付订单后重新下单',409);
     const claim=await transaction(this.pool,async client=>{
       const prior=(await client.query<{state:Attempt["state"]}>(`SELECT state FROM commerce_payment_attempt
         WHERE id=$1 AND state IN ('prepared','unknown')

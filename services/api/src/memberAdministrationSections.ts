@@ -31,7 +31,7 @@ export async function memberAdministrationSection(service:MemberAdministration,c
     AND r.effective_at<=transaction_timestamp() AND (r.expires_at IS NULL OR r.expires_at>transaction_timestamp())`,[target])).rows[0];
   const pending=await pendingSharingReferrer(c,target,policy?.enabled===true);
   const wallet=scope.commission?await sharingWalletTotals(c,target,bankPayoutRetired(service.config)):null;
-  return {section,data:{officer:officerView(officer),policy:officerPolicyView(officer?.v2_application_version&&policy?{...policy,basis_points:sharingV2BasisPoints}:policy,service.config.wechatProfitSharingEnabled,bankPayoutRetired(service.config)),relation:relation??null,
+  return {section,data:{officer:officerView(officer),policy:officerPolicyView(officer?.v2_application_version&&policy?{...policy,basis_points:sharingV2BasisPoints}:policy,service.config.wechatProfitSharingEnabled,bankPayoutRetired(service.config),service.config.wechatOfficerTransfer?.enabled===true),relation:relation??null,
    pendingReferrer:pending?{code:pending.code,label:pending.label,eligible:pending.eligible}:null,
    assignedReferrerName:sharing?.assignedReferrerName??null,linkSourceName:sharing?.linkSourceName??null,
    customerCount:sharing?.directCount??0,orderCount:wallet?.metrics.orderCount??null,

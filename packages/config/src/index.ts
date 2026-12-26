@@ -15,6 +15,7 @@ export interface AppConfig {
   env: AppEnvironment;
   memberAdministrationRootId?: string | null;
   sharingAgreementV2EffectiveOn: string | null;
+  wechatOfficerTransfer?: {enabled:boolean;cutoff:string;perBillCents:number;dailyCents:number;perUserDailyCents:number};
   wechatProfitSharingEnabled: boolean;
   wechatProfitSharingEffectiveOn: string | null;
   wechatProfitSharing?: { effectiveOn:string; relationType:'PARTNER'|'DISTRIBUTOR'|'USER'|'CUSTOM'; maxBps:number; freezeDays:number };
@@ -353,6 +354,28 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       throw new Error('FAIL_CLOSED:WECHAT_PROFIT_SHARING_DEPENDENCIES');
     wechatProfitSharing={effectiveOn:date,relationType,maxBps,freezeDays};
   }
+  const transferEnabled=bool(env.WECHAT_OFFICER_TRANSFER_ENABLED);
+  const cutoff=env.WECHAT_OFFICER_TRANSFER_CUTOFF?.trim();
+  let wechatOfficerTransfer:AppConfig['wechatOfficerTransfer'];
+  if(!['true','false',undefined].includes(env.WECHAT_OFFICER_TRANSFER_ENABLED))
+    throw new Error('CONFIG_INVALID:WECHAT_OFFICER_TRANSFER_ENABLED');
+  if(transferEnabled||cutoff){
+    const perBillCents=Number(env.WECHAT_OFFICER_TRANSFER_PER_BILL_CENTS);
+    const perUserDailyCents=Number(env.WECHAT_OFFICER_TRANSFER_PER_USER_DAILY_CENTS);
+    const dailyCents=Number(env.WECHAT_OFFICER_TRANSFER_DAILY_CENTS);
+    // A single immutable UTC boundary shared with the signed-off commerce grant.
+    if(!cutoff||!/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(cutoff)||
+      !Number.isFinite(Date.parse(cutoff))||new Date(cutoff).toISOString()!==cutoff||Date.parse(cutoff)>Date.now()||
+      ![perBillCents,perUserDailyCents,dailyCents].every(Number.isSafeInteger)||
+      perBillCents<10||perBillCents>20_000||perUserDailyCents<perBillCents||perUserDailyCents>200_000||
+      dailyCents<perUserDailyCents||dailyCents>5_000_000)
+      throw new Error('CONFIG_INVALID:WECHAT_OFFICER_TRANSFER_TERMS');
+    if(!wechatProfitSharing||!formalProtocol?.transferNotifyUrl||formalProtocol.transferSceneId!=='1005'||
+       formalProtocol.transferNotifyUrl!==new URL('/v1/payments/wechat/transfer-callback',formalProtocol.paymentNotifyUrl).href||
+       !/^https:\/\/[A-Za-z0-9.-]+\//.test(formalProtocol.transferNotifyUrl))
+      throw new Error('FAIL_CLOSED:WECHAT_OFFICER_TRANSFER_DEPENDENCIES');
+    wechatOfficerTransfer={enabled:transferEnabled,cutoff,perBillCents,perUserDailyCents,dailyCents};
+  }
   const fulfillmentEnabled=bool(env.COMMERCE_FULFILLMENT_ENABLED);
   const carrierRecognitionFile=env.COMMERCE_CARRIER_RECOGNITION_FILE?.trim();
   if(carrierRecognitionFile&&(!carrierRecognitionFile.startsWith('/')||carrierRecognitionFile.includes('\0')))
@@ -406,6 +429,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     pointsRedemptionApprovalExpiresAt: env.POINTS_REDEMPTION_APPROVAL_EXPIRES_AT?.trim() || null,
     ugcGoLiveGate,
     sharingAgreementV2EffectiveOn,
+    ...(wechatOfficerTransfer?{wechatOfficerTransfer}:{}),
     wechatProfitSharingEnabled,wechatProfitSharingEffectiveOn,...(wechatProfitSharing?{wechatProfitSharing}:{}),
     pointsRulesEnabled,
     pointsRuleIds,

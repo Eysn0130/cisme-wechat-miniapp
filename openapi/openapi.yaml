@@ -2599,11 +2599,15 @@ paths:
   /v1/payments/wechat/transfer-callback:
     post:
       tags: [Commerce]
-      operationId: receiveIsolatedWechatTransferNotification
+      operationId: receiveWechatTransferNotification
       security: []
-      description: Test-only raw signed and encrypted terminal transfer callback. Binds merchant bill number, recipient and integer cents before durable 204. A separate signed original-bill query confirms the terminal state before settlement ledger entry.
+      description: >-
+        Signed and encrypted WeChat Pay merchant transfer notification. The authorized officer
+        transfer flow and isolated test settlement flow use independent bill bindings. Verify
+        merchant, recipient, bill and amount before acknowledging. Confirm the original
+        bill by a signed query before recording a settlement.
       requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
-      responses: {'204': {description: Signed, bound and durable transfer notification}, '422': {description: invalid signature or binding}, '503': {description: isolated transfer disabled}}
+      responses: {'204': {description: Signed, bound and durable transfer notification}, '409': {description: Unavailable transfer or conflicting notification}, '422': {description: Invalid signature or binding}, '503': {description: Transfer callback not authorized or unavailable}}
   /v1/management/money/issues:
     get: {tags: [Commerce, Authority], operationId: isolatedMoneyIssues, security: [{session: []}], parameters: [{$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/PageLimit'}], description: Requires commerce.money.reconcile; redacted cursor-paged exception summary and exact count across payment, refund and transfer workers., responses: {'200': {description: Exception queue}, '403': {$ref: '#/components/responses/Problem'}, '503': {description: isolated money operations disabled}}}
   /v1/management/money/inboxes/{kind}/{inboxId}/redrive:
@@ -4327,7 +4331,7 @@ paths:
         '422': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
   /v1/me/sharing-officer:
-    get: {"tags":["Attribution"],"operationId":"sharingOfficer1","summary":"本人资格、推广和税前税后汇总","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"description":"Potential applicants receive applicationAgreement with the agreement text, version, digest, and effectiveOn. Applicants who have not qualified can read the agreement; approval requires qualification and an effective agreement date. Owners receive their confirmed pending referrer separately from the established relation. A linkReferrer is an optional unconfirmed suggestion and does not assign customers or orders. An unavailable pending choice stays visible with eligible=false. policy.wechatProfitSharing applies to new orders. policy.bankPayoutRetired prohibits new bank payment preparation, review, payee updates and wire locks even during a pause. When profitConsentRequired is true, the officer must read and accept the current profitAgreement before a WeChat payout. A new V2.0.4 application records this confirmation atomically. metrics.settledNetCents sums legacy recorded net payments and WeChat-confirmed net receipts. Settled tax includes the reserved amount and does not establish tax filing."}
+    get: {"tags":["Attribution"],"operationId":"sharingOfficer1","summary":"本人资格、推广和税前税后汇总","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"description":"Potential applicants receive applicationAgreement with the agreement text, version, digest, and effectiveOn. Applicants who have not qualified can read the agreement; approval requires qualification and an effective agreement date. Owners receive their confirmed pending referrer separately from the established relation. A linkReferrer is an optional unconfirmed suggestion and does not assign customers or orders. An unavailable pending choice stays visible with eligible=false. policy.wechatProfitSharing applies to new orders. policy.bankPayoutRetired prohibits new bank payment preparation, review, payee updates and wire locks even during a pause. When profitConsentRequired is true, the officer must read and accept the current profitAgreement before a WeChat payout. A new V2.0.4 or V2.0.5 application records this confirmation atomically. policy.wechatOfficerTransfer enables merchant transfers for qualifying historical orders only with V2.0.5. awaitingTransferOrderId is null or the authenticated officer’s order awaiting receipt confirmation with the nearest deadline. metrics.settledNetCents sums legacy recorded net payments and WeChat-confirmed net receipts. Settled tax includes the reserved amount and does not establish tax filing."}
   /v1/me/sharing-officer/commands/{key}:
     get: {"tags":["Attribution"],"operationId":"sharingOfficer2","summary":"{key}","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"key","in":"path","required":true,"schema":{"type":"string","minLength":8,"maxLength":160}}]}
   /v1/me/sharing-officer/commands/{key}/abandon:
@@ -4419,6 +4423,37 @@ paths:
         '422': {$ref: '#/components/responses/Problem'}
   /v1/me/sharing-officer/orders/{id}:
     get: {"tags":["Attribution"],"operationId":"sharingOfficer5","summary":"{id}","security":[{"session":[]}],"responses":{"200":{"description":"Verified paid orders attributed to the authenticated officer, with order product, fulfillment status and profitSharing (SharingProfitReceipt). No buyer contact or profile fields."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}}]}
+  /v1/me/sharing-officer/orders/{id}/transfer-confirmation:
+    get:
+      tags: [Attribution]
+      operationId: officerTransferConfirmation
+      summary: Get a short-lived confirmation package for the signed-in officer's original merchant transfer
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      description: >-
+        Request only after the original beneficiary chooses to confirm receipt.
+        A successful native confirmation does not establish payment. Refresh the original
+        order to obtain the verified result. Never cache, log, persist or forward the package.
+      responses:
+        '200':
+          description: Owner-only arguments for wx.requestMerchantTransfer
+          headers:
+            Cache-Control: {schema: {type: string}, description: Private and no-store}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [appId, mchId, package]
+                properties:
+                  appId: {type: string, minLength: 1}
+                  mchId: {type: string, minLength: 1}
+                  package: {type: string, minLength: 1}
+        '401': {$ref: '#/components/responses/Problem'}
+        '409': {description: Generic unavailability for unknown orders, owner or identity mismatch, expired or unavailable confirmation}
+        '429': {description: Too many attempts}
+        '503': {description: Confirmation unavailable or unable to verify the transfer}
   /v1/me/sharing-officer/settlements:
     get: {"tags":["Attribution"],"operationId":"sharingOfficer6","summary":"settlements","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}}],"description":"V2.0 lines include the scheduled paymentWindow start and end dates. Existing manual payment evidence determines the actual paid time."}
   /v1/me/sharing-officer/referrer-preview:
@@ -4667,15 +4702,21 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        WeChat profit sharing to the verified officer's own wallet. Amounts are integer CNY cents.
+        New orders use profit sharing. Eligible historical orders use merchant transfers after
+        explicit V2.0.5 consent. Each transfer requires confirmation by the same officer.
+        Amounts are integer CNY cents.
         Until locked, estimates use retained merchandise cash after verified refunds. Round 30% gross
         and 27% net independently per order. The difference is the tax reserve. netCents includes
         any subsequent offset deduction. Only paid confirms wallet receipt. closed is a zero payout.
         review and expired require reconciliation.
-      required: [state, grossCents, taxCents, offsetCents, netCents, paidAt]
+      required: [channel, state, grossCents, taxCents, offsetCents, netCents, paidAt]
       properties:
         canRetry: {type: boolean, description: Only in eligible independent finance detail responses.}
-        state: {type: string, enum: [waiting, processing, paid, closed, review, expired]}
+        channel: {type: string, enum: [profit_sharing, merchant_transfer]}
+        state: {type: string, enum: [waiting, processing, awaiting_confirmation, paid, closed, review, expired]}
+        canConfirm: {const: true, description: Only on eligible owner reads. The server rechecks live eligibility when reading the package.}
+        transferState: {type: [string, 'null'], description: Merchant transfer state reported by WeChat Pay}
+        transferDeadline: {type: [string, 'null'], format: date-time}
         grossCents: {type: integer, minimum: 0}
         taxCents: {type: integer, minimum: 0}
         offsetCents: {type: integer, minimum: 0}
@@ -4704,7 +4745,7 @@ components:
                 required: [accepted, version, digest, effectiveOn]
                 properties:
                   accepted: {const: true}
-                  version: {const: V2.0.4}
+                  version: {type: string, enum: [V2.0.4, V2.0.5]}
                   digest: {type: string, pattern: '^[0-9a-f]{64}$'}
                   effectiveOn: {type: string, format: date}
     SharingCustomerCard:

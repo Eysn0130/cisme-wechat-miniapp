@@ -417,4 +417,4 @@ export interface OutboxEvent<T = Record<string, unknown>> {
   occurredAt: string;
   payload: T;
 }
-export { sharingOfficerAgreement, sharingOfficerProfitAgreement } from "./sharingOfficerAgreement.js";
+export { sharingOfficerAgreement, sharingOfficerProfitAgreement, sharingOfficerWalletAgreement } from "./sharingOfficerAgreement.js";

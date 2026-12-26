@@ -32,7 +32,7 @@ beforeEach(()=>{vi.resetModules();vi.clearAllMocks();m.token='owner-session';m.c
  (globalThis as any).wx={hideShareMenu:vi.fn(),showShareMenu:vi.fn(),stopPullDownRefresh:vi.fn(),getStorageSync:()=>'',setStorageSync:vi.fn(),showToast:vi.fn(),showModal:vi.fn(),nextTick:vi.fn(),env:{USER_DATA_PATH:'/synthetic'},getFileSystemManager:()=>({unlinkSync:vi.fn(),writeFileSync:vi.fn()}),navigateBack:vi.fn(),navigateTo:vi.fn()};
  m.authority.mockResolvedValue({capabilities:['member.manage','commission.rate.manage','commission.read','commission.settlement.approve']});
 });
-afterEach(()=>{page?.stopAgreementTimers?.();page?.stopReviewPolling?.();page?.stopReviewApproval?.();vi.useRealTimers();});
+afterEach(()=>{page?.stopTransferTimer?.();page?.stopAgreementTimers?.();page?.stopReviewPolling?.();page?.stopReviewApproval?.();vi.useRealTimers();});
 
 it('shows the agreement before qualification and uses the same main action for the scoped purchase',async()=>{
  vi.useFakeTimers();
@@ -388,6 +388,131 @@ const profitWallet={...approvedReview,profitConsentRequired:true,profitAgreement
  policy:{...wallet.policy,wechatProfitSharing:true,basisPoints:3000}};
 const confirmProfit={currentTarget:{dataset:{action:'confirm_profit'}}};
 const profitExample={state:'paid' as const,grossCents:8940,taxCents:894,offsetCents:1000,netCents:7046,paidAt:'2026-12-26T02:03:00Z'};
+
+const transferId='b6f937cf-7716-4473-a410-520faca39caf';
+const transferTicket={mchId:'1230000000',appId:'wx-synthetic-app',package:'opaque-local-only'};
+const transferPath='/v1/me/sharing-officer/orders/'+transferId+'/transfer-confirmation';
+async function transferPage(ticket:any=transferTicket,attrs:Record<string,unknown>={}){
+ const row={id:transferId,orderStatus:'paid',productName:'合成历史订单',basisPoints:3000,cashMerchandiseCents:29800,
+  orderedAt:'2026-11-10T02:00:00Z',profitSharing:{...profitExample,state:'awaiting_confirmation',paidAt:null,
+   transferDeadline:'2099-12-25T13:59:00Z',channel:'merchant_transfer',canConfirm:true,...attrs}};
+ const model={row};
+ m.read.mockImplementation(async(_page:any,path:string)=>{
+  if(path===transferPath)return ticket;
+  if(path.includes('/orders?'))return {items:[model.row]};
+  if(path.includes('/orders/'))return {order:model.row,items:[]};
+  return {...approvedReview,policy:{...wallet.policy,wechatOfficerTransfer:true},awaitingTransferOrderId:transferId};
+ });
+ Object.assign(wx,{canIUse:vi.fn(()=>true),getAccountInfoSync:()=>({miniProgram:{appId:transferTicket.appId}}),requestMerchantTransfer:vi.fn()});
+ const p=await mount('consumer');p.onShow();await flush();await p.openPendingTransfer();
+ return {p,model};
+}
+
+it('loads the owner’s next expiring transfer across month filters and trusts only a fresh order result',async()=>{
+ const {p,model}=await transferPage();
+ expect(m.read).toHaveBeenCalledWith(p,'/v1/me/sharing-officer/orders?view=timeline&id='+transferId+'&limit=1');
+ expect(p.data).toMatchObject({transferAllowed:true,sheet:'detail',selected:{deadline:'2099-12-25 21:59',profit:{label:'待确认收款',amountLabel:'待收'}}});
+ await Promise.all([p.confirmTransfer(),p.confirmTransfer()]);
+ expect(wx.requestMerchantTransfer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(transferTicket));
+ expect(m.read.mock.calls.filter(call=>call[1]===transferPath)).toHaveLength(1);
+ expect(JSON.stringify(p.data)).not.toContain(transferTicket.package);
+ expect(wx.setStorageSync).not.toHaveBeenCalled();
+ const args=vi.mocked(wx.requestMerchantTransfer).mock.calls[0]![0];
+ Object.assign(model.row.profitSharing,{state:'processing',canConfirm:false});
+ args.success?.({errMsg:'requestMerchantTransfer:ok'});args.complete?.({errMsg:'requestMerchantTransfer:ok'});await flush();
+ expect(p.data).toMatchObject({busy:false,transferAllowed:false,selected:{profit:{label:'微信转账中',paidAt:''}}});
+ expect(m.command).not.toHaveBeenCalled();
+ Object.assign(model.row.profitSharing,{state:'paid',paidAt:'2026-12-26T02:03:00Z'});
+ await p.refreshTransfer();
+ expect(p.data.selected.profit).toMatchObject({label:'零钱已到账',paidAt:'2026-12-26 10:03'});
+});
+
+it('refreshes on native cancellation and never retries or records a payment on behalf of the user',async()=>{
+ const {p}=await transferPage();await p.confirmTransfer();
+ const args=vi.mocked(wx.requestMerchantTransfer).mock.calls[0]![0];
+ args.fail?.({errMsg:'cancel'});args.complete?.({errMsg:'cancel'});await flush();
+ expect(p.data).toMatchObject({busy:false,transferAllowed:true,transferNotice:expect.stringContaining('取消')});
+ expect(p.data.selected.profit.paidAt).toBe('');
+ expect(wx.requestMerchantTransfer).toHaveBeenCalledTimes(1);expect(m.command).not.toHaveBeenCalled();
+ p.close();await flush();expect(p.data.transferNotice).toBe('');
+});
+
+it('retains only the order ID across native interruption and never relaunches confirmation automatically',async()=>{
+ const {p,model}=await transferPage();await p.confirmTransfer();
+ const args=vi.mocked(wx.requestMerchantTransfer).mock.calls[0]![0];
+ p.onHide();expect(p.data).toMatchObject({selected:null,transferAllowed:false,busy:false});
+ expect(p.resumeTransfer).toBe(transferId);
+ Object.assign(model.row.profitSharing,{state:'review',canConfirm:false});
+ p.onShow();await flush();args.success?.({errMsg:'requestMerchantTransfer:ok'});await flush();
+ expect(p.data).toMatchObject({sheet:'detail',selected:{id:transferId,profit:{label:'转账待核对'}},transferAllowed:false});
+ expect(wx.requestMerchantTransfer).toHaveBeenCalledTimes(1);
+ p.onHide();m.token='another-member';m.read.mockResolvedValue(approvedReview);p.onShow();await flush();
+ expect(p.data.selected).toBeNull();expect(p.resumeTransfer).toBe('');
+});
+
+it('does not call WeChat when the credential arrives after hide, the app differs or the SDK is unavailable',async()=>{
+ const q=deferred();const {p}=await transferPage(q.promise);
+ Object.assign(wx,{canIUse:()=>false});
+ await p.confirmTransfer();
+ expect(p.data.transferNotice).toContain('更新微信');
+ expect(m.read.mock.calls.some(c=>c[1]===transferPath)).toBe(false);
+ Object.assign(wx,{canIUse:()=>true});
+ const task=p.confirmTransfer();p.onHide();q.resolve(transferTicket);await task;
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();
+});
+it.each([{appId:'wrong'},{mchId:''},{package:''},{package:' '.repeat(4)}])('refuses a malformed confirmation ticket %j',async bad=>{
+ const {p}=await transferPage({...transferTicket,...bad});await p.confirmTransfer();await flush();
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();expect(p.data.transferNotice).toContain('刷新');
+ expect(JSON.stringify(p.data)).not.toContain(transferTicket.package);
+});
+
+it.each([{canConfirm:false},{state:'processing'},{transferDeadline:'2001-01-01T01:01:00Z'},{netCents:0}])('will not fetch a credential for ineligible transfer %j',async attrs=>{
+ const {p}=await transferPage(transferTicket,attrs);await p.confirmTransfer();
+ expect(p.data.transferAllowed).toBe(false);
+ expect(m.read.mock.calls.some(call=>call[1]===transferPath)).toBe(false);
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();
+});
+
+it('allows only fresh transfer order data to re-enable the action after a failed confirmation refresh',async()=>{
+ const {p}=await transferPage();await p.confirmTransfer();
+ m.read.mockRejectedValueOnce({status:503});
+ vi.mocked(wx.requestMerchantTransfer).mock.calls[0]![0].complete?.({errMsg:'unknown'});await flush();
+ expect(p.data.transferAllowed).toBe(false);await p.confirmTransfer();
+ expect(wx.requestMerchantTransfer).toHaveBeenCalledTimes(1);
+ await p.refreshTransfer();expect(p.data.transferAllowed).toBe(true);
+});
+
+it('recovers the owner’s action if the native application never returns a callback',async()=>{
+ vi.useFakeTimers();
+ const {p}=await transferPage();await p.confirmTransfer();expect(p.data.busy).toBe(true);
+ await vi.advanceTimersByTimeAsync(60_000);
+ expect(p.data).toMatchObject({busy:false,transferAllowed:true,selected:{profit:{label:'待确认收款'}}});
+ expect(wx.requestMerchantTransfer).toHaveBeenCalledTimes(1);
+ expect(m.read.mock.calls.filter(call=>call[1]===transferPath)).toHaveLength(1);
+});
+
+it('ignores an otherwise valid receipt ticket after the session changes',async()=>{
+ const q=deferred();const {p}=await transferPage(q.promise);
+ const task=p.confirmTransfer();m.token='replacement';q.resolve(transferTicket);await task;
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();
+ expect(JSON.stringify(p.data)).not.toContain(transferTicket.package);
+});
+
+it('does not launch a transfer using a stale list flag if the detail is missing or belongs to another order',async()=>{
+ const {p,model}=await transferPage();m.read.mockResolvedValueOnce({items:[],order:{...model.row,id:owner}});
+ await p.refreshTransfer();await p.confirmTransfer();
+ expect(p.data.transferAllowed).toBe(false);
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();
+});
+
+it('keeps management orders read-only for a transfer awaiting the owner',async()=>{
+ m.read.mockResolvedValue({memberId:owner,scope:{finance:true},items:[]});
+ const p=await mount('admin');p.onShow();await flush();
+ expect(p.confirmTransfer).toBeUndefined();
+ p.setData({sheet:'order',selected:{id:transferId,profit:{transfer:true},profitSharing:{channel:'merchant_transfer',canRetry:true}}});
+ await p.operate({currentTarget:{dataset:{action:'retry_profit'}}});
+ expect(m.command).not.toHaveBeenCalled();expect(wx.showModal).not.toHaveBeenCalled();
+});
 
 it('drops legacy payee metadata and refuses old account actions even with a stale wallet',async()=>{
  m.read.mockResolvedValue({...approvedReview,payee:{version:1,updatedAt:'2026-12-08T01:00:00Z'}});

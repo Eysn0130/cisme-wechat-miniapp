@@ -151,7 +151,8 @@ export class CommerceOrderService {
     private readonly options: { enabled: boolean; quoteTtlMinutes: number; pendingOrderTtlMinutes: number;
       identityAppId?: string;
       sharing?: Pick<SharingOfficerService,'recordCheckoutVisit'>;
-      profitSharing?: {effectiveOn:string; freezeDays:number; authorize:()=>void};
+      requireSharingRoute?:boolean;
+      profitSharing?: {agreementVersion?:string;effectiveOn:string; freezeDays:number; authorize:()=>void};
       simulatedPayment?: { appId: string; merchantId: string; transferSceneId?: string };
       formalTestPayment?: { appId: string; merchantId: string };
       formalPayment?: { appId:string; merchantId:string; authorize:()=>void; recoveryAvailable:()=>boolean }; isolatedCreditCheckout?:boolean }
@@ -533,13 +534,15 @@ export class CommerceOrderService {
       }
       const commission=await this.commercial.snapshotOrder(client,orderId,owner,transactionSource,cashMerchandiseCents,now);
       const sharingTracked=commission?.program==='sharing_officer';
+      if(sharingTracked&&cashMerchandiseCents>0&&this.options.requireSharingRoute&&(!paymentBinding||!this.options.profitSharing))
+        throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用，请稍后重试',503);
       if(sharingTracked&&paymentBinding&&cashMerchandiseCents>0&&this.options.profitSharing){
         const terms=this.options.profitSharing;
         terms.authorize();
-        const routed=await client.query(`INSERT INTO sharing_profit_order(order_id,effective_on,freeze_days)
-          SELECT s.order_id,$2,$3 FROM commission_order_snapshot s JOIN sharing_policy p ON p.id=s.sharing_policy_id
+        const routed=await client.query(`INSERT INTO sharing_profit_order(order_id,effective_on,freeze_days,agreement_version)
+          SELECT s.order_id,$2,$3,$4 FROM commission_order_snapshot s JOIN sharing_policy p ON p.id=s.sharing_policy_id
           WHERE s.order_id=$1 AND s.program='sharing_officer' AND s.basis_points=3000
-           AND s.source_kind='verified_commerce' AND p.release_days<$3`,[orderId,terms.effectiveOn,terms.freezeDays]);
+           AND s.source_kind='verified_commerce' AND p.release_days<$3`,[orderId,terms.effectiveOn,terms.freezeDays,terms.agreementVersion??'V2.0.4']);
         if(!routed.rowCount)throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算规则待核对，请稍后重试',503);
       }
       if(protectedSharingSource&&!sharingTracked&&

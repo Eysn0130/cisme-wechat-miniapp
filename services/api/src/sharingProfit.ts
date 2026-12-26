@@ -1,3 +1,6 @@
+import {createHash} from 'node:crypto';
+import {transferBinding,type TransferGateway} from './sharingOfficerTransferChannel.js';
+import type {OfficerTransferResult} from './wechatOfficerTransferProtocol.js';
 import type {AppConfig} from '@cisme/config';
 import {DomainError} from '@cisme/domain';
 import type pg from 'pg';
@@ -11,6 +14,8 @@ import type {ProfitSharingBinding,ProfitSharingResult,WechatProfitSharingClient}
 
 type Profile={merchantId:string;appId:string};
 type Job={
+ channel:'profit_sharing'|'merchant_transfer';agreement_version:string;transfer_state:string|null;
+ transfer_notify_url:string|null;transfer_cutoff:Date|null;transfer_deadline:Date|null;package_sealed:string|null;
  id:string;order_id:string;lease:string;state:'waiting'|'processing';attempts:number;submissions:number;
  member_id:string|null;payment_id:string|null;out_order_no:string|null;receiver_sealed:string|null;
  basis_cents:string|null;gross_cents:string|null;net_cents:string|null;offset_plan:Offset[];
@@ -30,19 +35,20 @@ async function event(c:DbClient,job:Job,kind:string,digest?:string){
 // No network I/O inside a transaction. A lease permits a read, never a new
 // payout number. Reserve the exact request before dispatch, even on a crash.
 export class SharingProfitWorker{
- constructor(private pool:pg.Pool,private config:AppConfig,private profile:Profile,private channel:WechatProfitSharingClient){}
+ constructor(private pool:pg.Pool,private config:AppConfig,private profile:Profile,private channel:WechatProfitSharingClient,
+  private transfer?:TransferGateway){}
  private async claim(){
   return (await this.pool.query<Job>(`WITH next AS (
     SELECT w.order_id,p.provider_transaction_id,p.verified_paid_at FROM sharing_profit_order w
     JOIN commission_payment_inbox p ON p.order_id=w.order_id AND p.state='applied'
     WHERE w.state IN ('waiting','processing') AND w.next_at<=clock_timestamp()
-      AND p.app_id=$1 AND p.merchant_id=$2
+      AND (w.channel='profit_sharing' OR $3) AND p.app_id=$1 AND p.merchant_id=$2
       AND (w.state='processing' OR p.verified_paid_at<=clock_timestamp()-interval '1 minute')
     ORDER BY w.next_at,w.order_id LIMIT 1 FOR UPDATE OF w SKIP LOCKED
    ) UPDATE sharing_profit_order w SET lease=gen_random_uuid(),next_at=clock_timestamp()+interval '90 seconds',
       attempts=attempts+1 FROM next WHERE w.order_id=next.order_id
    RETURNING w.*,w.effective_on::text AS effective_date,next.verified_paid_at,next.provider_transaction_id AS transaction_id`,
-   [this.profile.appId,this.profile.merchantId])).rows[0];
+   [this.profile.appId,this.profile.merchantId,Boolean(this.transfer)])).rows[0];
  }
  private async locked<T>(job:Job,work:(c:DbClient)=>Promise<T>){
   return transaction(this.pool,async c=>{
@@ -58,26 +64,30 @@ export class SharingProfitWorker{
   await transaction(this.pool,async c=>{
    const updated=await c.query(`UPDATE sharing_profit_order SET lease=NULL,issue=$3,
     query_only=query_only OR $3 IN ('QUERY_ONLY','WINDOW_EXPIRED','ORIGINAL_CHANGED_QUERY_ONLY')
-      OR (state='processing' AND (attempts>=12 OR (submissions>=3 AND $3='NOT_FOUND'))),
+      OR (state='processing' AND ((channel='profit_sharing' AND attempts>=12) OR (submissions>=3 AND $3='NOT_FOUND'))),
     state=CASE WHEN state='waiting' AND $3='WINDOW_EXPIRED' THEN 'expired'
       WHEN state='waiting' AND $3='QUERY_ONLY' THEN 'review' ELSE state END,
     next_at=clock_timestamp()+make_interval(secs=>$4)
     WHERE order_id=$1 AND lease=$2 RETURNING state`,[job.order_id,job.lease,issue,seconds]);
    if(updated.rowCount&&job.issue!==issue){
     await event(c,job,issue);
-    if(['WINDOW_EXPIRED','QUERY_ONLY','ORIGINAL_CHANGED_QUERY_ONLY','LEDGER_MISMATCH','SOURCE_MISMATCH'].includes(issue))
+    if(['WINDOW_EXPIRED','QUERY_ONLY','ORIGINAL_CHANGED_QUERY_ONLY','LEDGER_MISMATCH','SOURCE_MISMATCH','LIMIT_EXCEEDED','IDENTITY_REQUIRED'].includes(issue))
      console.error('CISME_SHARING_REVIEW_REQUIRED',issue);
    }
   });
  }
  private async plan(c:DbClient,job:Job):Promise<Plan|Pending>{
   const terms=this.config.wechatProfitSharing!;
-  const agreement=sharingProfitAgreement(job.effective_date);
+  const historical=job.channel==='merchant_transfer',rules=this.config.wechatOfficerTransfer;
+  const agreement=sharingProfitAgreement(job.effective_date,job.agreement_version);
+  const current=sharingProfitAgreement(terms.effectiveOn,'V2.0.5');
   const row=(await c.query(`SELECT s.referrer_member_id AS owner,payment.id AS payment, payment.amount_cents,
-     payment.verified_paid_at + make_interval(days=>LEAST(w.freeze_days,$7)) <= clock_timestamp()+interval '1 minute' AS expired,
+     w.channel='profit_sharing' AND payment.verified_paid_at + make_interval(days=>LEAST(w.freeze_days,$7)) <= clock_timestamp()+interval '1 minute' AS expired,
      ${retainedCashSql} AS retained,${sharingDisputeSql('s')} AS disputed,
-     EXISTS(SELECT 1 FROM sharing_profit_consent a WHERE a.member_id=s.referrer_member_id AND a.effective_on=w.effective_on
-       AND a.agreement_version=$5 AND a.agreement_digest=$6) AS accepted,
+     EXISTS(SELECT 1 FROM sharing_profit_consent a WHERE a.member_id=s.referrer_member_id AND (
+       (a.effective_on=w.effective_on AND a.agreement_version=$5 AND a.agreement_digest=$6) OR
+       (w.agreement_version='V2.0.4' AND a.agreement_version='V2.0.5' AND a.effective_on=$8 AND a.agreement_digest=$9)
+     )) AS accepted,
      (SELECT i.openid FROM wechat_identity i JOIN member m ON m.id=i.member_id
        WHERE i.member_id=s.referrer_member_id AND m.status='active' AND m.registration_completed_at IS NOT NULL
          AND i.adapter='wechat' AND i.provider='wechat_miniprogram' AND i.app_id=payment.app_id
@@ -88,7 +98,7 @@ export class SharingProfitWorker{
        WHERE e.order_id=s.order_id AND e.kind='release') AS released,
      EXISTS(SELECT 1 FROM sharing_settlement_line l WHERE l.member_id=s.referrer_member_id AND l.state='reviewed' AND l.payout_by IS NOT NULL)
        OR EXISTS(SELECT 1 FROM sharing_profit_order other WHERE other.member_id=s.referrer_member_id
-          AND other.order_id<>s.order_id AND other.state='processing' AND NOT other.query_only) AS busy
+          AND other.channel='profit_sharing' AND other.order_id<>s.order_id AND other.state='processing' AND NOT other.query_only) AS busy
     FROM sharing_profit_order w JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id
     JOIN commerce_order o ON o.id=s.order_id JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
     JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
@@ -100,10 +110,12 @@ export class SharingProfitWorker{
      AND s.cash_merchandise_cents=payment.amount_cents-o.shipping_cents
      AND NOT EXISTS(SELECT 1 FROM commission_ledger_entry e WHERE e.order_id=w.order_id AND e.kind='settlement')
      AND NOT EXISTS(SELECT 1 FROM commission_payment_inbox p WHERE p.order_id=o.id AND p.id<>payment.id)`,
-   [job.order_id,this.profile.appId,this.profile.merchantId,job.transaction_id,agreement.version,agreement.digest,terms.freezeDays])).rows[0];
+   [job.order_id,this.profile.appId,this.profile.merchantId,job.transaction_id,agreement.version,agreement.digest,terms.freezeDays,terms.effectiveOn,current.digest])).rows[0];
   if(!row)return {issue:'SOURCE_MISMATCH'};
   if(row.expired)return {issue:'WINDOW_EXPIRED'};
-  if(!this.config.wechatProfitSharingEnabled||terms.effectiveOn<job.effective_date)return {issue:'SUBMISSION_PAUSED'};
+  if(terms.effectiveOn<job.effective_date||(historical?
+    !rules?.enabled||rules.cutoff!==job.transfer_cutoff?.toISOString()||this.transfer?.notifyUrl!==job.transfer_notify_url
+    :!this.config.wechatProfitSharingEnabled))return {issue:'SUBMISSION_PAUSED'};
   if(row.disputed||row.busy)return {issue:'ON_HOLD'};
   const basis=Number(row.retained),amount=sharingProfitAmounts(basis);
   if(amount.gross!==Number(row.earned))return {issue:'LEDGER_MISMATCH'};
@@ -113,7 +125,18 @@ export class SharingProfitWorker{
   await lockOfficerOrders(c,row.owner);
   const {entries,offset}=await offsetPlan(c,row.owner,amount.net,job.order_id);
   const net=amount.net-offset;
-  if(BigInt(net)*10000n>BigInt(row.amount_cents)*BigInt(terms.maxBps))return {issue:'LIMIT_EXCEEDED'};
+  if(historical&&net&&rules){
+   if(net<10||net>rules.perBillCents)return {issue:'LIMIT_EXCEEDED'};
+   // The same advisory lock covers reservation and ledger posting. Carry
+   // prior pending bills forward so an overnight confirmation cannot overspend.
+   const used=(await c.query(`SELECT COALESCE(sum(net_cents),0) AS total,
+     COALESCE(sum(net_cents) FILTER(WHERE member_id=$2),0) AS personal FROM sharing_profit_order
+     WHERE channel='merchant_transfer' AND order_id<>$1 AND (state='processing' OR
+       (state='paid' AND (paid_at AT TIME ZONE 'Asia/Shanghai')::date>=(clock_timestamp() AT TIME ZONE 'Asia/Shanghai')::date))`,
+    [job.order_id,row.owner])).rows[0];
+   if(Number(used.total)+net>rules.dailyCents||Number(used.personal)+net>rules.perUserDailyCents)return {issue:'DAILY_LIMIT'};
+  }
+  if(!historical&&BigInt(net)*10000n>BigInt(row.amount_cents)*BigInt(terms.maxBps))return {issue:'LIMIT_EXCEEDED'};
   return {member:row.owner,payment:row.payment,openid:net?row.openid:null,basis,
    gross:amount.gross,tax:amount.tax,offset,net,entries};
  }
@@ -147,7 +170,7 @@ export class SharingProfitWorker{
    const plan=await this.plan(c,job);
    if('issue' in plan||JSON.stringify(plan)!==JSON.stringify(preview))return null;
    const result=retry?
-    await c.query(`UPDATE sharing_profit_order SET submissions=submissions+1 WHERE order_id=$1
+    await c.query(`UPDATE sharing_profit_order SET submissions=submissions+1,issue=NULL,attempts=0 WHERE order_id=$1
       AND state='processing' AND provider_order_id IS NULL AND submissions<3 RETURNING *`,[job.order_id]):
     await c.query(`UPDATE sharing_profit_order SET state='processing',member_id=$2,payment_id=$3,
       receiver_sealed=$4,out_order_no=$5,basis_cents=$6,gross_cents=$7,tax_cents=$8,offset_cents=$9,net_cents=$10,
@@ -211,21 +234,153 @@ export class SharingProfitWorker{
      success?null:result.failReason??'CLOSED']);
    await event(c,job,state.toUpperCase(),result.rawSha256);
    if(!success||!Number(job.gross_cents))return;
+   await this.book(c,job);
+  });
+ }
+ private async book(c:DbClient,job:Job){
+   if(!Number(job.gross_cents))return;
    await c.query(`INSERT INTO commission_ledger_entry(order_id,referrer_member_id,event_key,kind,amount_cents,source_fact_id,actor_principal_id)
      VALUES($1,$2,$3,'settlement',$4,$5,$6)`,
     [job.order_id,job.member_id,'profit:'+job.id,job.gross_cents,job.id,principal]);
    for(const offset of job.offset_plan){
     await c.query(`INSERT INTO sharing_recovery(order_id,amount_cents,received_cents,tax_adjustment_cents,
-      reference,note,offset_profit_id,offset_cents) VALUES($1,$2,0,0,$3,'微信分账抵扣',$4,$2)`,
-     [offset.orderId,offset.amountCents,'profit:'+job.id+':'+offset.orderId,job.id]);
+      reference,note,offset_profit_id,offset_cents) VALUES($1,$2,0,0,$3,$5,$4,$2)`,
+     [offset.orderId,offset.amountCents,'profit:'+job.id+':'+offset.orderId,job.id,job.channel==='merchant_transfer'?'微信转账抵扣':'微信分账抵扣']);
    }
+ }
+ private async processTransfer(job:Job){
+  if(job.state==='waiting')return this.submitTransfer(job);
+  const mayRepeat=!job.query_only&&job.submissions<3&&job.started_at&&Date.now()-+job.started_at<86400000;
+  let result:OfficerTransferResult;
+  try{
+   result=await this.transfer!.channel.queryOfficerTransfer(transferBinding(this.config,this.profile,job));
+  }catch(error){
+   if(error instanceof DomainError&&error.code==='WECHAT_OFFICER_TRANSFER_NOT_FOUND'&&!job.provider_order_id&&
+     mayRepeat&&job.issue==='NOT_FOUND'&&job.attempts>=2)return this.submitTransfer(job);
+   if(job.started_at&&Date.now()-+job.started_at>=86400000)return this.postpone(job,'QUERY_ONLY',3600);
+   throw error;
+  }
+  // A lost POST response also loses package_info. A signed WAIT for the
+  // original bill can recover it only under the same idempotency binding.
+  if(result.state==='WAIT_USER_CONFIRM'&&!job.package_sealed&&mayRepeat&&this.config.wechatOfficerTransfer?.enabled){
+   this.checkTransferTime(job,result);
+   return this.submitTransfer(job,result.providerBillNo);
+  }
+  await this.recordTransfer(job,result,true);
+ }
+ private async submitTransfer(job:Job,recoverBill?:string){
+  const gateway=this.transfer!,retry=job.state==='processing';
+  if(!this.config.wechatOfficerTransfer?.enabled)return this.postpone(job,'SUBMISSION_PAUSED');
+  gateway.authorize();
+  const reserved=await this.locked(job,async c=>{
+   const plan=await this.plan(c,job);
+   if('issue' in plan)return plan;
+   if(retry){
+    const original=transferBinding(this.config,this.profile,job);
+    if(job.member_id!==plan.member||job.payment_id!==plan.payment||original.payeeOpenid!==plan.openid||
+      original.amountCents!==plan.net||Number(job.basis_cents)!==plan.basis||
+      job.offset_plan.length!==plan.entries.length||job.offset_plan.some((entry,i)=>
+        entry.orderId!==plan.entries[i]?.orderId||entry.amountCents!==plan.entries[i]?.amountCents))
+      return {issue:'ORIGINAL_CHANGED_QUERY_ONLY'};
+   }
+   gateway.authorize();
+   const result=retry?
+    await c.query(`UPDATE sharing_profit_order SET submissions=submissions+1,issue=NULL,attempts=0,provider_order_id=COALESCE($2,provider_order_id)
+      WHERE order_id=$1 AND state='processing' AND submissions<3 AND NOT query_only AND package_sealed IS NULL
+        AND (provider_order_id IS NULL OR provider_order_id=$2)
+        AND started_at>clock_timestamp()-interval '24 hours'
+        AND NOT EXISTS(SELECT FROM sharing_officer_transfer_notice WHERE order_id=$1) RETURNING *`,[job.order_id,recoverBill??null]):
+    await c.query(`UPDATE sharing_profit_order SET state='processing',member_id=$2,payment_id=$3,
+      receiver_sealed=$4,out_order_no=$5,basis_cents=$6,gross_cents=$7,tax_cents=$8,offset_cents=$9,net_cents=$10,
+      offset_plan=$11,started_at=clock_timestamp(),issue=NULL,submissions=$12,attempts=0
+      WHERE order_id=$1 AND state='waiting' RETURNING *`,[job.order_id,plan.member,plan.payment,
+       plan.openid?sealSharingPayload(this.config,{openid:plan.openid},'profit:'+job.id):null,
+       'OF'+job.id.replaceAll('-','').slice(0,30),plan.basis,plan.gross,plan.tax,plan.offset,plan.net,
+       JSON.stringify(plan.entries),plan.net?1:0]);
+   if(!result.rowCount)return {issue:'QUERY_ONLY'};
+   const current:Job={...job,...result.rows[0]};
+   if(!plan.net){
+    const digest=createHash('sha256').update(JSON.stringify([job.id,plan.basis,plan.entries])).digest('hex');
+    await c.query(`UPDATE sharing_profit_order SET state='closed',lease=NULL,result_sha256=$2 WHERE order_id=$1`,
+      [job.order_id,digest]);
+    await this.book(c,current);
+    await event(c,current,'NO_TRANSFER_DUE',digest);
+    return;
+   }
+   await event(c,current,retry?'REPEAT_ORIGINAL_TRANSFER':'TRANSFER_RESERVED');
+   return {current};
+  });
+  if(!reserved)return;
+  if('issue' in reserved)return this.postpone(job,reserved.issue);
+  const current=reserved.current;
+  let result;
+  try{
+   gateway.authorize();
+   result=await gateway.channel.createOfficerTransfer(transferBinding(this.config,this.profile,current));
+  }catch(error){
+   if(!retry&&error instanceof DomainError&&error.code==='WECHAT_OFFICER_TRANSFER_REJECTED'){
+    await this.locked(current,async c=>{
+     const declined=await c.query(`UPDATE sharing_profit_order SET state='review',lease=NULL,issue=$2,query_only=true
+      WHERE order_id=$1 AND provider_order_id IS NULL AND submissions=1
+       AND NOT EXISTS(SELECT FROM sharing_officer_transfer_notice WHERE order_id=$1)`,[job.order_id,error.code]);
+     if(declined.rowCount)await event(c,current,error.code);
+    });
+    return;
+   }
+   throw error;
+  }
+  await this.recordTransfer(current,result,false);
+ }
+ private checkTransferTime(job:Job,result:OfficerTransferResult){
+  const start=Date.parse(result.createdAt),end=Date.parse(result.updatedAt??result.createdAt);
+  if(!job.started_at||!Number.isFinite(start)||!Number.isFinite(end)||start<+job.started_at-300000||
+    end<start||end>Date.now()+300000||(job.transfer_deadline&&+job.transfer_deadline!==start+86400000)||
+    (job.provider_order_id&&job.provider_order_id!==result.providerBillNo))
+   throw new DomainError('WECHAT_OFFICER_TRANSFER_INVALID','转账单号或时间不符',409);
+  return new Date(start+86400000);
+ }
+ private async recordTransfer(job:Job,result:OfficerTransferResult,queried:boolean){
+  const deadline=this.checkTransferTime(job,result);
+  const terminal=queried&&['SUCCESS','FAIL','CANCELLED'].includes(result.state);
+  await this.locked(job,async c=>{
+   const notices=await c.query('SELECT provider_bill_no,state FROM sharing_officer_transfer_notice WHERE order_id=$1',[job.order_id]);
+   if(notices.rows.some(r=>r.provider_bill_no!==result.providerBillNo||(terminal&&r.state!==result.state)))
+    throw new DomainError('WECHAT_OFFICER_TRANSFER_INVALID','转账回执不符',409);
+   if(!terminal){
+    const wait=result.state==='WAIT_USER_CONFIRM'&&+deadline>Date.now()&&!notices.rowCount;
+    const pkg=wait?(result.packageInfo?sealSharingPayload(this.config,{package:result.packageInfo},
+      'transfer-package:'+job.id):job.package_sealed):null;
+    const review=wait&&!pkg&&job.submissions>=3;
+    const issue=review?'PACKAGE_MISSING':+deadline<=Date.now()?'TRANSFER_OVERDUE':null;
+    await c.query(`UPDATE sharing_profit_order SET provider_order_id=$2,transfer_state=$3,transfer_deadline=$4,
+      package_sealed=$5,lease=NULL,issue=$6,query_only=query_only OR $7,
+      next_at=clock_timestamp()+make_interval(secs=>$8) WHERE order_id=$1`,
+     [job.order_id,result.providerBillNo,result.state,deadline,pkg,issue,review||+deadline<=Date.now(),
+      !queried||notices.rowCount?5:wait?120:Math.min(1800,10*2**Math.min(8,job.attempts))]);
+    if(!queried||job.transfer_state!==result.state||job.issue!==issue){
+     await event(c,job,issue??(queried?'TRANSFER_'+result.state:'TRANSFER_ACCEPTED'),result.rawSha256);
+     if(issue)console.error('CISME_SHARING_REVIEW_REQUIRED',issue);
+    }
+    return;
+   }
+   if(!job.member_id||!result.updatedAt)throw new Error('TRANSFER_RESULT_INCOMPLETE');
+   const paid=result.state==='SUCCESS';
+   await lockOfficerOrders(c,job.member_id);
+   await c.query(`UPDATE sharing_profit_order SET state=$2,provider_order_id=$3,transfer_state=$4,
+     transfer_deadline=$5,transfer_finished_at=$6,paid_at=$7,result_sha256=$8,issue=$9,lease=NULL,package_sealed=NULL
+     WHERE order_id=$1`,[job.order_id,paid?'paid':'review',result.providerBillNo,result.state,deadline,result.updatedAt,
+      paid?result.updatedAt:null,result.rawSha256,paid?null:result.failReason??result.state]);
+   await event(c,job,'TRANSFER_'+result.state,result.rawSha256);
+   if(paid)await this.book(c,job);
+   else console.error('CISME_SHARING_REVIEW_REQUIRED','TRANSFER_'+result.state);
   });
  }
  async runOne(){
   const job=await this.claim();
   if(!job)return false;
   try{
-   if(job.state==='waiting')await this.submit(job);
+   if(job.channel==='merchant_transfer')await this.processTransfer(job);
+   else if(job.state==='waiting')await this.submit(job);
    else {
     let result;
     try{result=await this.channel.queryProfitSharing(this.binding(job));}
@@ -243,9 +398,9 @@ export class SharingProfitWorker{
    }
   }catch(error){
    const code=error instanceof DomainError?error.code:'';
-   const rejected=['WECHAT_PROFIT_SHARING_REJECTED','WECHAT_PROFIT_SHARING_EMPTY','WECHAT_PROFIT_SHARING_INVALID'].includes(code);
+   const rejected=['WECHAT_OFFICER_TRANSFER_INVALID','WECHAT_OFFICER_TRANSFER_REJECTED','WECHAT_PROFIT_SHARING_REJECTED','WECHAT_PROFIT_SHARING_EMPTY','WECHAT_PROFIT_SHARING_INVALID'].includes(code);
    const issue=rejected||job.query_only?'QUERY_ONLY':
-    code==='WECHAT_PROFIT_SHARING_NOT_FOUND'?'NOT_FOUND':'UNKNOWN';
+    ['WECHAT_OFFICER_TRANSFER_NOT_FOUND','WECHAT_PROFIT_SHARING_NOT_FOUND'].includes(code)?'NOT_FOUND':'UNKNOWN';
    await this.postpone(job,issue,rejected?3600:Math.min(3600,15*2**Math.min(job.attempts,8)));
    if(issue!=='NOT_FOUND')throw new Error('SHARING_PROFIT_'+issue);
   }

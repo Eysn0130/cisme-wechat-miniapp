@@ -23,18 +23,33 @@ SELECT right(l.order_number,8) AS order_suffix,owed AS historical_unpaid_gross_c
   WHERE a.order_id=l.order_id AND line.state IN ('prepared','reviewed')) AS needs_separate_resolution
  FROM legacy l WHERE owed>0 ORDER BY 1;
 
-SELECT w.state,w.issue,w.query_only,count(*) AS orders,
- count(*) FILTER(WHERE w.state='waiting' AND p.verified_paid_at+make_interval(days=>w.freeze_days)<=now()+interval '3 days') AS due_soon,
- count(*) FILTER(WHERE w.state IN ('waiting','processing','review') AND p.verified_paid_at+make_interval(days=>w.freeze_days)<=now()) AS window_elapsed,
+-- Separate merchant transfers from original profit-sharing orders: only
+-- the latter have a freeze window. Transfers use the provider confirmation
+-- deadline. Unpaid transfers remain in all_historical below as well.
+SELECT w.channel,w.state,w.issue,w.query_only,w.transfer_state,count(*) AS orders,
+ count(*) FILTER(WHERE w.channel='profit_sharing' AND w.state='waiting'
+  AND p.verified_paid_at+make_interval(days=>w.freeze_days)<=now()+interval '3 days') AS due_soon,
+ count(*) FILTER(WHERE w.channel='profit_sharing' AND w.state IN ('waiting','processing','review')
+  AND p.verified_paid_at+make_interval(days=>w.freeze_days)<=now()) AS window_elapsed,
+ count(*) FILTER(WHERE w.channel='merchant_transfer' AND w.state='processing' AND w.transfer_state='WAIT_USER_CONFIRM'
+  AND w.transfer_deadline>now() AND w.transfer_deadline<=now()+interval '6 hours') AS confirmation_due_soon,
+ count(*) FILTER(WHERE w.channel='merchant_transfer' AND w.state='processing'
+  AND w.transfer_deadline<=now()) AS confirmation_window_elapsed,
  sum(w.gross_cents) AS locked_gross,sum(w.tax_cents) AS locked_tax,sum(w.offset_cents) AS locked_offset,
  sum(w.net_cents) FILTER(WHERE w.state='paid') AS verified_wallet_cents
  FROM sharing_profit_order w JOIN commission_payment_inbox p ON p.order_id=w.order_id AND p.state='applied'
- GROUP BY w.state,w.issue,w.query_only ORDER BY 1,2,3;
+ GROUP BY w.channel,w.state,w.issue,w.query_only,w.transfer_state ORDER BY 1,2,3,4,5;
 
 SELECT count(*) AS discrepancies FROM sharing_profit_order w
  JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id
  WHERE s.program<>'sharing_officer' OR s.basis_points<>3000 OR (w.member_id IS NOT NULL AND s.referrer_member_id<>w.member_id)
- OR EXISTS(SELECT 1 FROM sharing_settlement_allocation a WHERE a.order_id=w.order_id)
+ OR EXISTS(SELECT 1 FROM sharing_settlement_allocation a JOIN sharing_settlement_line l ON l.id=a.line_id
+    WHERE a.order_id=w.order_id AND l.state<>'voided')
+ OR (w.channel='merchant_transfer' AND (w.agreement_version IS DISTINCT FROM 'V2.0.5'
+    OR (w.state='paid' AND w.transfer_state IS DISTINCT FROM 'SUCCESS')
+    OR (w.started_at IS NOT NULL AND w.gross_cents>0 AND NOT EXISTS(
+      SELECT 1 FROM sharing_profit_consent c WHERE c.member_id=w.member_id
+       AND c.agreement_version=w.agreement_version AND c.effective_on=w.effective_on))))
  OR (w.state IN ('paid','closed') AND w.gross_cents>0) IS DISTINCT FROM
     EXISTS(SELECT 1 FROM commission_ledger_entry e WHERE e.kind='settlement' AND e.order_id=w.order_id
       AND e.referrer_member_id=w.member_id AND e.source_fact_id=w.id AND e.amount_cents=w.gross_cents)
@@ -43,14 +58,18 @@ SELECT count(*) AS discrepancies FROM sharing_profit_order w
 
 -- Distinguish preflight rechecks, uncertain original requests and final
 -- failures. Only the finance app can requeue a never-dispatched preflight.
-SELECT right(o.order_number,8) AS order_suffix,w.state,w.issue,w.submissions,w.query_only,
- w.started_at,w.next_at,right(w.out_order_no,8) AS out_order_no,p.verified_paid_at+make_interval(days=>w.freeze_days) AS deadline
+SELECT right(o.order_number,8) AS order_suffix,w.channel,w.state,w.issue,w.submissions,w.query_only,
+ w.started_at,w.next_at,right(w.out_order_no,8) AS out_order_no,
+ CASE WHEN w.channel='merchant_transfer' THEN w.transfer_deadline
+  ELSE p.verified_paid_at+make_interval(days=>w.freeze_days) END AS deadline
  FROM sharing_profit_order w JOIN commerce_order o ON o.id=w.order_id
  JOIN commission_payment_inbox p ON p.order_id=w.order_id AND p.state='applied'
  WHERE w.state IN ('review','expired') OR (w.state='processing' AND w.query_only) OR
-  (w.state IN ('waiting','processing') AND p.verified_paid_at+make_interval(days=>w.freeze_days)<=now()+interval '3 days')
+  (w.channel='profit_sharing' AND w.state IN ('waiting','processing')
+   AND p.verified_paid_at+make_interval(days=>w.freeze_days)<=now()+interval '3 days') OR
+  (w.channel='merchant_transfer' AND w.state='processing' AND w.transfer_deadline<=now()+interval '6 hours')
  ORDER BY deadline;
-SELECT bill_date,state,local_count,provider_count,mismatches,attempts,checked_at
+SELECT channel,bill_date,state,local_count,provider_count,mismatches,attempts,checked_at
  FROM sharing_profit_bill WHERE state<>'matched' ORDER BY bill_date;
 
 -- These cases lack approved order attribution. Report their count separately
@@ -65,6 +84,8 @@ WITH facts AS (
  SELECT s.order_id,s.basis_points,o.status,o.total_cents-o.credit_tender_cents AS checkout,
   ship.shipped_at,ship.receipt_confirmed_at,policy.release_days,
   t.state AS source_state,t.blocked_reason,ledger.*,reservation.*,
+  w.state AS merchant_state,w.transfer_state,w.query_only,
+  reservation.monthly_held+CASE WHEN w.state='processing' THEN w.gross_cents ELSE 0 END AS held,
   s.cash_merchandise_cents-v.discount_cents-COALESCE(refund.cash,0) AS retained,
   p.id IS NOT NULL AS payment_seen,
   (p.receipts=1 AND p.state='applied' AND o.status='paid' AND o.paid_at IS NOT NULL
@@ -76,12 +97,16 @@ WITH facts AS (
   EXISTS(SELECT 1 FROM sharing_payee b WHERE b.member_id=s.referrer_member_id) AS has_payee,
   EXISTS(SELECT 1 FROM sharing_profit_consent c WHERE c.member_id=s.referrer_member_id
    AND c.agreement_version='V2.0.4' AND c.effective_on<=(now() AT TIME ZONE 'Asia/Shanghai')::date) AS has_v204,
+  EXISTS(SELECT 1 FROM sharing_profit_consent c WHERE c.member_id=s.referrer_member_id
+   AND c.agreement_version='V2.0.5' AND c.effective_on<=(now() AT TIME ZONE 'Asia/Shanghai')::date
+   AND (w.order_id IS NULL OR c.effective_on=w.effective_on)) AS has_v205,
   (SELECT count(*)=1 AND bool_and(i.openid<>a.payer_openid)
    FROM wechat_identity i JOIN member m ON m.id=i.member_id
    WHERE i.member_id=s.referrer_member_id AND m.status='active' AND m.registration_completed_at IS NOT NULL
     AND i.provider='wechat_miniprogram' AND i.adapter='wechat' AND i.app_id=a.app_id) IS TRUE AS identity_ok
  FROM effective_commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
  JOIN sharing_policy policy ON policy.id=s.sharing_policy_id
+ LEFT JOIN sharing_profit_order w ON w.order_id=s.order_id
  LEFT JOIN commerce_shipment ship ON ship.order_id=s.order_id
  LEFT JOIN commerce_payment_attempt a ON a.order_id=s.order_id
  LEFT JOIN LATERAL (SELECT i.id,i.app_id,i.merchant_id,i.amount_cents,i.state,count(*) OVER() AS receipts FROM commission_payment_inbox i
@@ -101,14 +126,14 @@ WITH facts AS (
   FROM effective_commission_ledger_entry e WHERE e.order_id=s.order_id
  ) ledger
  CROSS JOIN LATERAL (
-  SELECT COALESCE(sum(al.amount_cents),0) AS held, bool_or(l.payout_by IS NOT NULL) AS sending,
+  SELECT COALESCE(sum(al.amount_cents),0) AS monthly_held, bool_or(l.payout_by IS NOT NULL) AS sending,
    bool_or(l.payout_unknown_at IS NOT NULL) AS uncertain
   FROM sharing_settlement_allocation al JOIN sharing_settlement_line l ON l.id=al.line_id
   WHERE al.order_id=s.order_id AND l.state IN ('prepared','reviewed')
  ) reservation
  WHERE s.program='sharing_officer' AND s.source_kind='verified_commerce'
-  AND NOT EXISTS(SELECT 1 FROM sharing_profit_order w WHERE w.order_id=s.order_id)
-  AND (o.status IN ('paid','pending_payment') OR p.id IS NOT NULL OR ledger.accruals>0 OR reservation.held>0)
+  AND (w.order_id IS NULL OR w.channel='merchant_transfer')
+  AND (o.status IN ('paid','pending_payment') OR p.id IS NOT NULL OR ledger.accruals>0 OR reservation.monthly_held>0)
 ), amounts AS (
  SELECT *,greatest(0,earned-paid) AS owed,greatest(0,least(earned,released)-paid) AS released_unpaid,
   CASE
@@ -117,12 +142,18 @@ WITH facts AS (
    WHEN accruals=0 AND blocked_reason='review' THEN 'missing_accrual'
    WHEN uncertain THEN 'wire_unknown'
    WHEN sending THEN 'wire_in_flight'
-   WHEN held>0 THEN 'monthly_reserved'
+   WHEN monthly_held>0 THEN 'monthly_reserved'
+   WHEN merchant_state='processing' AND query_only THEN 'merchant_result_unknown'
+   WHEN merchant_state='processing' AND transfer_state='WAIT_USER_CONFIRM' THEN 'merchant_awaiting_confirmation'
+   WHEN merchant_state='processing' THEN 'merchant_in_flight'
+   WHEN merchant_state IN ('review','expired') THEN 'merchant_review'
    WHEN blocked_reason='dispute' THEN 'disputed'
    WHEN blocked_reason='review' OR paid>released OR earned<0 OR (paid>0 AND paid<earned) THEN 'source_review'
+   WHEN merchant_state IN ('paid','closed') THEN 'merchant_settled'
    WHEN paid>0 THEN 'settled'
    WHEN earned=0 THEN 'no_commission'
    WHEN source_state IS DISTINCT FROM 'transferable' THEN 'source_review'
+   WHEN merchant_state='waiting' AND released>0 THEN 'merchant_waiting'
    WHEN released>0 THEN 'released'
    WHEN shipped_at IS NULL THEN 'awaiting_shipment'
    WHEN receipt_confirmed_at IS NULL THEN 'awaiting_receipt'
@@ -134,12 +165,12 @@ WITH facts AS (
  -- with an original 30% entitlement. Round each order before summing. Keep
  -- other rates, disputed sources and old payments at their recorded amounts.
  SELECT *,CASE WHEN stage IN ('released','awaiting_shipment','awaiting_receipt','waiting_period')
-   AND basis_points=3000 AND retained>=0 AND earned=round(retained*30/100::numeric)
+   AND merchant_state IS NULL AND basis_points=3000 AND retained>=0 AND earned=round(retained*30/100::numeric)
    AND paid=0 AND held=0 THEN round(retained*27/100::numeric) END AS simulated_net
  FROM amounts
 )
--- Identity/payee/consent/rate flags overlap. V2.0.4 presence alone neither
--- authorizes a historical payout nor checks a new route's exact digest.
+-- Identity/payee/consent/rate flags overlap. The transfer worker verifies
+-- the exact V2.0.5 digest before dispatch. V2.0.4 cannot authorize transfer.
 SELECT COALESCE(stage,'all_historical') AS historical_stage,count(*) AS orders,
  COALESCE(sum(checkout) FILTER(WHERE stage='pending_payment'),0) AS pending_checkout_cents,
  COALESCE(sum(owed),0) AS unpaid_gross_cents,
@@ -151,6 +182,10 @@ SELECT COALESCE(stage,'all_historical') AS historical_stage,count(*) AS orders,
  COALESCE(sum(owed) FILTER(WHERE NOT has_payee),0) AS no_legacy_payee_gross_cents,
  COALESCE(sum(owed) FILTER(WHERE NOT identity_ok),0) AS identity_review_gross_cents,
  COALESCE(sum(owed) FILTER(WHERE NOT has_v204),0) AS no_v204_record_gross_cents,
+ COALESCE(sum(owed) FILTER(WHERE NOT has_v205),0) AS no_v205_record_gross_cents,
+ count(merchant_state) AS merchant_transfer_orders,
+ COALESCE(sum(owed) FILTER(WHERE merchant_state IS NOT NULL),0) AS merchant_transfer_unpaid_gross_cents,
+ COALESCE(sum(owed) FILTER(WHERE merchant_state IS NULL),0) AS unrouted_unpaid_gross_cents,
  COALESCE(sum(owed) FILTER(WHERE basis_points<>3000),0) AS different_rate_gross_cents,
  count(simulated_net) AS simulated_orders,
  COALESCE(sum(owed) FILTER(WHERE simulated_net IS NOT NULL),0) AS simulated_gross_cents,
@@ -175,7 +210,7 @@ WITH offsets AS (
  SELECT member_id,item->>'orderId' AS source,sum((item->>'amountCents')::bigint) AS cents
  FROM offsets GROUP BY 1,2
 )
-SELECT CASE WHEN w.order_id IS NULL THEN 'historical' ELSE 'wechat_profit' END AS recovery_route,
+SELECT CASE WHEN w.order_id IS NULL THEN 'historical' WHEN w.channel='merchant_transfer' THEN 'merchant_transfer' ELSE 'wechat_profit' END AS recovery_route,
  count(*) AS source_orders,sum(b.cash_due) AS outstanding_cash_cents,sum(b.tax_due) AS outstanding_tax_cents,
  sum(COALESCE(r.cents,0)) AS cash_reserved_cents,
  count(*) FILTER(WHERE b.cash_due<COALESCE(r.cents,0) OR b.tax_due<0 OR b.cash_due+b.tax_due<>b.outstanding) AS recovery_gaps

@@ -10,7 +10,7 @@ export const sharingPortableSpecs=[
  {section:'sharingOfficer',collection:'profitConfirmations',single:false,sql:`SELECT c.agreement_version,c.agreement_digest,c.effective_on,c.confirmed_at,d.body_snapshot AS document
   FROM sharing_profit_consent c JOIN sharing_v2_agreement_document d USING(agreement_version,agreement_digest,effective_on)
   WHERE c.member_id=$1 ORDER BY c.effective_on,c.agreement_version`},
- {section:'sharingOfficer',collection:'profitOrders',single:false,sql:`SELECT w.order_id,w.effective_on,
+ {section:'sharingOfficer',collection:'profitOrders',single:false,sql:`SELECT w.order_id,w.channel,w.agreement_version,w.effective_on,w.transfer_state,w.transfer_deadline,w.transfer_finished_at,
    CASE WHEN w.state='processing' AND w.query_only THEN 'review' ELSE w.state END AS state,w.gross_cents,w.tax_cents,w.offset_cents,w.net_cents,w.paid_at
   FROM sharing_profit_order w JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id
   JOIN commission_payment_inbox p ON p.order_id=w.order_id AND p.state='applied'

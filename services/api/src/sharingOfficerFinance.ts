@@ -45,7 +45,7 @@ export class SharingOfficerFinance {
    const profile=capabilities.capabilities.includes('member.profile.read'),canReadPoints=profile&&capabilities.capabilities.includes('commerce.money.reconcile');
    const authority=this.service.authority;
    const adjustCustomers=canManage&&profile&&(await this.service.customerAccess(client,actor)).adjustCustomers;
-   const p=(await client.query(currentSharingPolicySql)).rows[0],result={memberId:actor,scope:{manage:canManage,customers:canManage&&profile,adjustCustomers,configure:canConfigure,read:canRead,finance:canFinance},policy:officerPolicyView(p,this.service.wechatProfitSharingEnabled,this.service.bankPayoutRetired)};
+   const p=(await client.query(currentSharingPolicySql)).rows[0],result={memberId:actor,scope:{manage:canManage,customers:canManage&&profile,adjustCustomers,configure:canConfigure,read:canRead,finance:canFinance},policy:officerPolicyView(p,this.service.wechatProfitSharingEnabled,this.service.bankPayoutRetired,this.service.wechatOfficerTransferEnabled)};
    if(section==='customers'){
     await authority.requireWithClient(client,actor,'member.manage');
     await authority.requireWithClient(client,actor,'member.profile.read');
@@ -141,7 +141,7 @@ export class SharingOfficerFinance {
    ) SELECT id,at,at::text AS cursor_at,payload FROM records
     WHERE ($2::timestamptz IS NULL OR (at,id)<($2,$3::uuid)) ORDER BY at DESC,id DESC LIMIT $4`,[orderId,cursor?.at??null,cursor?.id??null,limit+1])).rows;
    const page=finishPage(records.map(r=>({id:r.id,cursorAt:r.cursor_at,at:r.at,...r.payload})),limit,scope);
-   const view=sharingOrderView(raw,this.service.bankPayoutRetired);
+   const view=sharingOrderView(raw,this.service.bankPayoutRetired,!management);
    const retry=finance&&this.service.wechatProfitSharingEnabled&&view.profitSharing&&raw.profit_can_retry&&
     actor!==raw.buyer_member_id&&!(await client.query('SELECT 1 FROM effective_commission_order_snapshot WHERE order_id=$1 AND referrer_member_id=$2',[orderId,actor])).rowCount;
    return {order:retry?{...view,profitSharing:{...view.profitSharing,canRetry:true}}:view,...page,items:page.items.map(({cursorAt:_,...r})=>r),...(attributionReview?{attributionReview}:{})};
@@ -168,7 +168,7 @@ export class SharingOfficerFinance {
       attempts=0,next_at=clock_timestamp() FROM effective_commission_order_snapshot s,commission_payment_inbox p
       WHERE w.order_id=$1 AND s.order_id=w.order_id AND p.order_id=w.order_id AND p.state='applied'
        AND $2 NOT IN(s.buyer_member_id,s.referrer_member_id)
-       AND w.state='review' AND w.submissions=0 AND w.started_at IS NULL AND w.issue='QUERY_ONLY'
+       AND w.channel='profit_sharing' AND w.state='review' AND w.submissions=0 AND w.started_at IS NULL AND w.issue='QUERY_ONLY'
        AND p.verified_paid_at+make_interval(days=>w.freeze_days)>clock_timestamp()+interval '1 minute'`,[orderId,actor]);
     if(!resumed.rowCount)fail('SHARING_RETRY_UNAVAILABLE','该订单不能重新发起，请核对原单');
     await client.query("INSERT INTO sharing_profit_event(order_id,event) VALUES($1,'FINANCE_RECHECK')",[orderId]);

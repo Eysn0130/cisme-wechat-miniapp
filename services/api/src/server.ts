@@ -114,6 +114,7 @@ interface AppDependencies {
   storage: ObjectStorage;
   paymentProtocol?: { channel: WechatPayV3Client; inbox: VerifiedPaymentInbox;
     refundInbox: VerifiedRefundInbox; paymentNotifyUrl: string; refundNotifyUrl: string;
+    officerTransferInbox?:import('./sharingOfficerTransferChannel.js').OfficerTransferInbox;
     transferNotifyUrl?: string; transferInbox?: TransferCallbackInbox;
     isolatedSyntheticTransport?: boolean; formalRecovery?: boolean; authorizeRecovery?:(capability:RecoveryCapability)=>string; authorizeCommerce?:(capability:CommerceCapability)=>string };
   legacyDirectSettlementFixture?: boolean;
@@ -226,6 +227,13 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   const activityRewards=new ActivityRewardService(pool,config,authority,deliveryAddresses);
  const officers=new SharingOfficerService(pool,authority,config),officerFinance=new SharingOfficerFinance(officers),officerAssets=new SharingOfficerAssets(officers,
   {appId:config.wechat.appId,appSecret:config.wechat.appSecret,environment:config.wechat.sharingEnvironment},config.env==="test"?dependencies.sharingFetcher:undefined);
+ app.get<{Params:{id:string}}>('/v1/me/sharing-officer/orders/:id/transfer-confirmation',
+  {config:{rateLimit:{max:20,timeWindow:'1 minute'}}},(r,reply)=>{
+   reply.header('Cache-Control','private, no-store');
+   const inbox=dependencies.paymentProtocol?.officerTransferInbox;
+   if(!r.memberId||!config.wechatOfficerTransfer||!inbox)throw new DomainError('SHARING_TRANSFER_UNAVAILABLE','微信收款服务暂不可用',503);
+   return inbox.confirmation(r.memberId,r.principalId,r.params.id);
+  });
  app.get('/v1/me/sharing-officer',r=>officers.mine(r.memberId));
  app.post<{Body:{reveal?:boolean}}>('/v1/me/sharing-officer/payee/view',{bodyLimit:256,config:{rateLimit:{max:20,timeWindow:'1 minute'}}},(r,reply)=>{
   reply.header('Cache-Control','private, no-store');
@@ -296,8 +304,11 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     throw new Error("FAIL_CLOSED:LEGACY_DIRECT_SETTLEMENT_TEST_FIXTURE_ONLY");
   const orders = new CommerceOrderService(pool, authority, deliveryAddresses, commercial, {
     sharing:officers,
+    // Once the bank workflow is retired an absent profile must not create
+    // a new, unmarked referral that no channel can pay.
+    requireSharingRoute:config.env==='production'||config.env==='staging',
     ...(config.wechatProfitSharing?{profitSharing:{
-      ...config.wechatProfitSharing,authorize:()=>{
+      ...config.wechatProfitSharing,agreementVersion:config.wechatOfficerTransfer?'V2.0.5':'V2.0.4',authorize:()=>{
         if(!config.wechatProfitSharingEnabled)throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
         if(config.env==='test'&&!formalRecoveryProfile)return;
         const grant=dependencies.paymentProtocol?.authorizeCommerce;
@@ -337,7 +348,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     ? new PaymentAttemptService(pool,orders,dependencies.paymentProtocol.inbox,
       dependencies.paymentProtocol.channel,{appId:paymentProfile.appId,
         merchantId:paymentProfile.merchantId,notifyUrl:dependencies.paymentProtocol.paymentNotifyUrl,
-        simulation:!formalRecoveryProfile})
+        simulation:!formalRecoveryProfile,guardSharingCutover:config.env==='production'||config.env==='staging'||Boolean(config.wechatProfitSharing)})
     : null;
   const refunds=paymentProfile&&dependencies.paymentProtocol
     ?new RefundCommandService(pool,authority,dependencies.paymentProtocol.channel,
@@ -1225,10 +1236,11 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
       return reply.status(204).send();
     });
     callbackScope.post("/v1/payments/wechat/transfer-callback",async(request,reply)=>{
-      settlementRequired();
+      const officerInbox=config.wechatOfficerTransfer?dependencies.paymentProtocol?.officerTransferInbox:undefined;
+      if(!officerInbox)settlementRequired();
       if(!Buffer.isBuffer(request.body))throw new DomainError("TRANSFER_CALLBACK_RAW_REQUIRED",
         "转账通知原文缺失",400);
-      await dependencies.paymentProtocol!.transferInbox!.receive(request.body,
+      await (officerInbox??dependencies.paymentProtocol!.transferInbox!).receive(request.body,
         request.headers as Record<string,string|undefined>);
       return reply.status(204).send();
     });

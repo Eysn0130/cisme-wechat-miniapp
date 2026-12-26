@@ -517,3 +517,9 @@
 .officer-profit-rule .officer-between { flex-wrap: wrap; gap: 4px 12px; }
 .officer-profit-rule .officer-note { margin: 6px 0 0; }
 .officer-profit-rule .officer-warning { display: block; margin: 8px 0 0; }
+.officer-root .officer-transfer-entry {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 4px 12px; width: 100%; padding: 12px 14px; margin: 8px 0 12px;
+  color: var(--cisme-plum); background: var(--cisme-lilac); border-radius: var(--cisme-radius-control);
+  font-size: 14px; font-weight: 500;
+}
