@@ -36,6 +36,13 @@ describe('approved commerce content and server authority',()=>{
     expect(items.map(p=>p.displayPrice)).toEqual(['198','298']);
     for(const p of items){expect(p.catalogBound).toBe(false);expect(p.purchaseEnabled).toBe(false);expect(p.variants).toEqual([]);}
   });
+  it('shows the 600 mL shampoo offer on the shop and detail pages even with an older catalog subtitle',()=>{
+    const shampoo=commerceContent[0]!;
+    const catalog=live({subtitle:'买 280 mL，享 620 mL'});
+    for(const item of [commerceShopItems([])[0],commerceShopItems([catalog])[0],commercePresentation(catalog,shampoo)]){
+      expect(item?.subtitle).toBe('买 280 mL，享 600 mL');
+    }
+  });
   it('binds the exact admin product and preserves server stock and quote identifiers',()=>{
     const p=commerceShopItems([live()])[0]!;expect(p.catalogBound).toBe(true);expect(p.purchaseEnabled).toBe(true);
     expect(p.variants[0]).toMatchObject({id:'sku-1',availableQuantity:100,inventoryVersion:2,priceVersion:1});

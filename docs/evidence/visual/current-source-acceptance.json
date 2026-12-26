@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "9d24d705ff68f6e10c19cc966846dba9df66185526ead9a57c0188c3056ab970",
+  "packageSourceSha256": "84ce0e31bb76786dc27ceab4479d9185ace4f453b8403cb8513dc1c97175784b",
   "findings": [
     {
       "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,7 +316,7 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-26 仅更新净润小紫瓶首图及其预览缓存文件名。微信模拟器核对了商品首图，完整页面状态和真机矩阵仍待验。",
+  "note": "2026-12-26 净润小紫瓶首图、放大预览和商城及详情页 600 mL 副标题。完整页面状态和真机矩阵仍待验。",
   "previousSourceRecord": {
     "packageSourceSha256": "d7bb76edc6a399fa5d07b2ab5783bd851ca2c98d04b0bfd8f86070270caff690",
     "scope": "0.1.106 的验收记录仅适用于原包。"
