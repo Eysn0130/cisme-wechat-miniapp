@@ -12,7 +12,7 @@ const galleryPhoto=(n:number,file:string,label:string,size:number):ProductMedia=
 });
 const content=(n:number,fields:Omit<CommerceContent,"card"|"hero"|"gallery">,photos:[string,string][]):CommerceContent=>({...fields,
   card:`/assets/commerce/product${n}-hero-v2.jpg`,hero:`/assets/commerce/product${n}-hero-v2.jpg`,
-  gallery:[galleryPhoto(n,"campaign-v1",`${fields.name}、赠品及预售权益`,1120),
+  gallery:[galleryPhoto(n,n===1?"campaign-v2":"campaign-v1",`${fields.name}、赠品及预售权益`,1120),
     ...photos.map(([file,label])=>galleryPhoto(n,file,label,1000))]});
 
 /** Owner-approved product materials, not inventory, prices, qualification or a publication record. */
