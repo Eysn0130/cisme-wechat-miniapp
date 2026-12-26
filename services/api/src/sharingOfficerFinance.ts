@@ -14,11 +14,11 @@ type Row=Record<string,any>;
 const v2AllocationSql=`EXISTS(SELECT 1 FROM sharing_settlement_allocation sa
  JOIN effective_commission_order_snapshot cs ON cs.order_id=sa.order_id WHERE sa.line_id=l.id AND cs.sharing_v2_application_version IS NOT NULL)`;
 
-function lineView(r:Row){return {id:r.id,batchId:r.batch_id,period:r.period,state:payoutState(r),version:r.version,
+function lineView(r:Row,retired=false){return {id:r.id,batchId:r.batch_id,period:r.period,state:payoutState(r),version:r.version,
  offsetCents:Number(r.offset_cents),offsets:r.offset_plan,carryCents:Number(r.carry_cents),payoutStartedAt:r.payout_started_at,
  grossCents:Number(r.gross_cents),taxCents:r.tax_cents===null?null:Number(r.tax_cents),netCents:r.net_cents===null?null:Number(r.net_cents),
  taxNote:r.tax_note,reviewedAt:r.reviewed_at,paidAt:r.paid_at,paymentReference:r.payment_reference,createdAt:r.created_at,
- ...(r.v2_allocation?{paymentWindow:sharingV2PaymentWindow(r.period)}:{})};}
+ ...(!retired&&r.v2_allocation?{paymentWindow:sharingV2PaymentWindow(r.period)}:{})};}
 
 export class SharingOfficerFinance {
  constructor(private service:SharingOfficerService){}
@@ -29,7 +29,7 @@ export class SharingOfficerFinance {
     JOIN sharing_settlement_batch b ON b.id=l.batch_id WHERE l.member_id=$1 AND ($2::uuid IS NULL OR l.id=$2)
     AND ($3::timestamptz IS NULL OR (l.created_at,l.id)<($3,$4::uuid)) ORDER BY l.created_at DESC,l.id DESC LIMIT $5`,
     [actor,query.id?id(query.id):null,cursor?.at??null,cursor?.id??null,limit+1])).rows;
-   const page=finishPage(rows.map(r=>({...lineView(r),cursorAt:r.cursor_at})),limit,scope);
+   const page=finishPage(rows.map(r=>({...lineView(r,this.service.bankPayoutRetired),cursorAt:r.cursor_at})),limit,scope);
    return {...page,items:page.items.map(({cursorAt:_,...r})=>r)};
   },'REPEATABLE READ');
  }
@@ -45,7 +45,7 @@ export class SharingOfficerFinance {
    const profile=capabilities.capabilities.includes('member.profile.read'),canReadPoints=profile&&capabilities.capabilities.includes('commerce.money.reconcile');
    const authority=this.service.authority;
    const adjustCustomers=canManage&&profile&&(await this.service.customerAccess(client,actor)).adjustCustomers;
-   const p=(await client.query(currentSharingPolicySql)).rows[0],result={memberId:actor,scope:{manage:canManage,customers:canManage&&profile,adjustCustomers,configure:canConfigure,read:canRead,finance:canFinance},policy:officerPolicyView(p,this.service.wechatProfitSharingEnabled)};
+   const p=(await client.query(currentSharingPolicySql)).rows[0],result={memberId:actor,scope:{manage:canManage,customers:canManage&&profile,adjustCustomers,configure:canConfigure,read:canRead,finance:canFinance},policy:officerPolicyView(p,this.service.wechatProfitSharingEnabled,this.service.bankPayoutRetired)};
    if(section==='customers'){
     await authority.requireWithClient(client,actor,'member.manage');
     await authority.requireWithClient(client,actor,'member.profile.read');
@@ -85,7 +85,7 @@ export class SharingOfficerFinance {
      AND ($6::uuid IS NULL OR s.order_id=$6)
      ORDER BY s.created_at DESC,s.order_id DESC LIMIT $3`,
      [cursor?.at??null,cursor?.id??null,limit+1,query.lineId?id(query.lineId):null,target,query.orderId?id(query.orderId):null])).rows;
-    const page=finishPage(rows.map(r=>({...sharingOrderView(r),cursorAt:r.created_at.toISOString()})),limit,scope);
+    const page=finishPage(rows.map(r=>({...sharingOrderView(r,this.service.bankPayoutRetired),cursorAt:r.created_at.toISOString()})),limit,scope);
     return {...result,...page,items:page.items.map(({cursorAt:_,...r})=>r)};
    }
    if(section==='batches'){
@@ -103,7 +103,7 @@ export class SharingOfficerFinance {
      FROM sharing_settlement_line l JOIN sharing_settlement_batch b ON b.id=l.batch_id JOIN sharing_officer o ON o.member_id=l.member_id
      JOIN member m ON m.id=l.member_id WHERE l.batch_id=$1 AND ($5::uuid IS NULL OR l.member_id=$5) AND ($6::uuid IS NULL OR l.id=$6) AND ($2::timestamptz IS NULL OR (l.created_at,l.id)<($2,$3::uuid))
      ORDER BY l.created_at DESC,l.id DESC LIMIT $4`,[batchId,cursor?.at??null,cursor?.id??null,limit+1,target,query.lineId?id(query.lineId):null])).rows;
-    const page=finishPage(rows.map(r=>({...lineView(r),memberId:r.member_id,displayName:r.display_name,referralCode:r.referral_code,operator:r.payout_by===actor,cursorAt:r.cursor_at})),limit,scope);
+    const page=finishPage(rows.map(r=>({...lineView(r,this.service.bankPayoutRetired),memberId:r.member_id,displayName:r.display_name,referralCode:r.referral_code,operator:r.payout_by===actor,cursorAt:r.cursor_at})),limit,scope);
     return {...result,...page,items:page.items.map(({cursorAt:_,...r})=>r)};
    }
    fail('SHARING_SECTION_INVALID','分类无效',422);
@@ -141,7 +141,7 @@ export class SharingOfficerFinance {
    ) SELECT id,at,at::text AS cursor_at,payload FROM records
     WHERE ($2::timestamptz IS NULL OR (at,id)<($2,$3::uuid)) ORDER BY at DESC,id DESC LIMIT $4`,[orderId,cursor?.at??null,cursor?.id??null,limit+1])).rows;
    const page=finishPage(records.map(r=>({id:r.id,cursorAt:r.cursor_at,at:r.at,...r.payload})),limit,scope);
-   const view=sharingOrderView(raw);
+   const view=sharingOrderView(raw,this.service.bankPayoutRetired);
    const retry=finance&&this.service.wechatProfitSharingEnabled&&view.profitSharing&&raw.profit_can_retry&&
     actor!==raw.buyer_member_id&&!(await client.query('SELECT 1 FROM effective_commission_order_snapshot WHERE order_id=$1 AND referrer_member_id=$2',[orderId,actor])).rowCount;
    return {order:retry?{...view,profitSharing:{...view.profitSharing,canRetry:true}}:view,...page,items:page.items.map(({cursorAt:_,...r})=>r),...(attributionReview?{attributionReview}:{})};
@@ -155,6 +155,10 @@ export class SharingOfficerFinance {
    await this.service.require(client,actor,'commission.settlement.approve');
    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('sharing-finance',0))");
    await this.service.require(client,actor,'commission.settlement.approve');
+   // Allow only cancellation of uncommitted reservations, verified
+   // resolution of a prior lock, and recovery of previously paid amounts.
+   if(this.service.bankPayoutRetired&&['prepare_month','review_line','begin_payment'].includes(action))
+    fail('SHARING_BANK_RETIRED','已停止新增银行付款，历史未结佣金保留待核对',409);
    if(action==='retry_profit'){
     const orderId=id(input.orderId);
     if(!this.service.wechatProfitSharingEnabled||input.confirmed!==true||Object.keys(input).some(k=>!['orderId','confirmed'].includes(k)))
@@ -231,7 +235,7 @@ export class SharingOfficerFinance {
   for(const owner of owners.slice(0,10)){
    await lockOfficerOrders(client,owner.member_id);
    const views=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1
-    AND s.created_at<$2 AND NOT EXISTS(SELECT 1 FROM sharing_profit_order sp WHERE sp.order_id=s.order_id)`,[owner.member_id,cutoff])).rows.map(sharingOrderView);
+    AND s.created_at<$2 AND NOT EXISTS(SELECT 1 FROM sharing_profit_order sp WHERE sp.order_id=s.order_id)`,[owner.member_id,cutoff])).rows.map(row=>sharingOrderView(row));
 
    const allocations:Array<{orderId:string;amount:number}>=[];
    for(const row of views){

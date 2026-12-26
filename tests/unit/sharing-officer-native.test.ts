@@ -584,12 +584,62 @@ it('shows cash offsets separately from tax and never labels untouched orders as 
  expect(officerHistoryRow({kind:'offset_record',amountCents:3000})).toMatchObject({label:'退款抵扣',amount:'30.00'});
 });
 
+it.each(['consumer','admin'] as const)('preserves fulfillment and the exact unpaid historical gross in the %s order view',async kind=>{
+ const order={id:'old',orderStatus:'paid',basisPoints:1000,netEarnedCents:3500,settledCents:1000,paymentHeldCents:500,
+  legacyWechatPending:true,legacyUnpaidGrossCents:2000,profitSharing:null,productName:'历史商品',cashMerchandiseCents:35000};
+ const items=['unshipped','shipped','received'].map((fulfillmentState,index)=>({...order,id:'old'+index,fulfillmentState}));
+ m.read.mockImplementation(async(_page:any,path:string)=>path.includes('/orders?')||path.includes('section=orders')
+  ?{items,memberId:owner,scope:{finance:true}}:kind==='admin'?{items:[],memberId:owner,scope:{finance:true}}:profitWallet);
+ const p=await mount(kind);p.onShow();await flush();p.changeTab({detail:{value:'orders'}});await flush();
+ expect(p.data.items.map((v:any)=>v.label)).toEqual(['待发货','待收货','历史待核对']);
+ for(const item of p.data.items)expect(item).toMatchObject({legacyGross:'¥20.00',profit:null});
+ const {legacyGross}=await import('../../apps/miniprogram/services/sharing-officer');
+ expect(legacyGross({...order,profitSharing:profitExample})).toBe('');
+ expect(legacyGross({...order,legacyWechatPending:false})).toBe('');
+ expect(legacyGross({...order,legacyUnpaidGrossCents:undefined})).toBe('待核对');
+});
+
+it.each([{}, {bankPayoutRetired:true}, {bankPayoutRetired:true,wechatProfitSharing:true}])('does not start or authorize bank payouts with policy %j',async policy=>{
+ m.read.mockResolvedValue({memberId:owner,items:[],scope:{finance:true},policy});
+ const p=await mount('admin');p.onShow();await flush();
+ expect(p.data.bankActions).toBe(false);
+ p.setData({sheet:'line',selected:{id:'old',state:'reviewed',version:1,netCents:100}});
+ p.editLine({currentTarget:{dataset:{edit:'tax'}}});expect(p.data.lineEdit).toBe('');
+ for(const action of ['prepare_month','review_line','begin_payment','record_payment'])await p.operate({currentTarget:{dataset:{action}}});
+ expect(m.command).not.toHaveBeenCalled();expect(wx.showModal).not.toHaveBeenCalled();
+ p.setData({selected:{id:'old',state:'paying',operator:true,netCents:100}});
+ m.read.mockClear();await p.readPayee();expect(m.read).not.toHaveBeenCalled();
+});
+
+it('allows cancellation of a historical unlocked reservation but never restarts a bank payout',async()=>{
+ const {officerSettlement}=await import('../../apps/miniprogram/services/sharing-officer');
+ const line={id:'old',state:'reviewed',version:2,netCents:100,paymentWindow:{start:'2026-12-10',end:'2026-12-15'}};
+ expect(officerSettlement(line)).not.toHaveProperty('window');
+ m.read.mockResolvedValue({memberId:owner,items:[],scope:{finance:true},policy:{bankPayoutRetired:true}});
+ const p=await mount('admin');p.onShow();await flush();
+ p.setData({sheet:'line',selected:line,reason:'核实未付'});
+ vi.mocked(wx.showModal).mockResolvedValue({confirm:true,cancel:false});m.command.mockResolvedValue({});
+ await p.operate({currentTarget:{dataset:{action:'void_line'}}});
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'void_line',{lineId:'old',expectedVersion:2,reason:'核实未付'},true);
+});
+
+it('retains a locked bank payment as evidence only, and permits verification of an actual completed wire',async()=>{
+ m.read.mockResolvedValue({memberId:owner,items:[],scope:{finance:true},policy:{bankPayoutRetired:true}});
+ const p=await mount('admin');p.onShow();await flush();
+ p.setData({sheet:'line',selected:{id:'old',state:'unknown',version:2,netCents:1100},wireAmount:'11.00',
+  reference:'DEMO-123',paymentNote:'已核实历史凭证',paidAt:'2026-12-14 10:10'});
+ vi.mocked(wx.showModal).mockResolvedValue({confirm:true,cancel:false});m.command.mockResolvedValue({});
+ await p.operate({currentTarget:{dataset:{action:'record_payment'}}});
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'record_payment',expect.objectContaining({
+  lineId:'old',netCents:1100,paidConfirmed:true,paymentReference:'DEMO-123'}),true);
+});
+
 it('opens compact bills with optional details closed and resets finance forms on row changes',async()=>{
  const {officerSettlement}=await import('../../apps/miniprogram/services/sharing-officer');
  const row={id:'one',state:'reviewed',period:'2026-11',taxCents:0,tax:'0.00',offsetCents:2000,carryCents:1000};
  expect(officerSettlement(row)).toMatchObject({month:'2026年11月结算',offset:'20.00',carry:'10.00'});
  const p=await mount('admin');
- p.setData({items:[row],pending:null,busy:false});
+ p.setData({items:[row],pending:null,busy:false,bankActions:true});
  const choose=()=>p.selectLine({currentTarget:{dataset:{id:row.id}}});
  choose();
  expect(p.data).toMatchObject({offsetOpen:false,lineEdit:'',sheet:'line'});

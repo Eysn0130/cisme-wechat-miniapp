@@ -107,9 +107,9 @@ export const supportHelpArticles: readonly SupportHelpArticle[] = [
     action: 'sharing-officer'
   },
   {
-    id: 'cisme.help-sharing-profit', title: '分享官佣金与微信分账', version: '2026-12-26.1',
+    id: 'cisme.help-sharing-profit', title: '分享官佣金与微信分账', version: '2026-12-26.2',
     terms: ['分享官佣金', '分享官分账', '佣金到账', '分享官收款', '分享官税费', '推荐官佣金', '佣金怎么', '分账协议', '佣金发放', '佣金税费', '提成到账', '微信分账'],
-    content: '标注微信分账的订单，按有效商品实付计算30%佣金，预留同一基数的3%作为税费，扣除后为27%。请在「我的 → 分享官」确认新版协议，无需填写银行账户。收货等待期满且售后核清后分账至本人微信零钱，退款抵扣会减少实付。请在推广订单查看到账状态，异常时可申请人工核对。历史订单沿用原规则。',
+    content: '标注微信分账的订单，按有效商品实付计算30%佣金，预留同一基数的3%作为税费，扣除后为27%。请在「我的 → 分享官」确认新版协议，无需填写银行账户。收货等待期满且售后核清后分账至本人微信零钱，退款抵扣会减少实付。请在推广订单查看到账状态，异常时可申请人工核对。未标记分账的历史未结佣金保留原账，待核实微信收款安排。请勿提供银行卡资料。',
     source: ['apps/miniprogram/pages/sharing-officer/index.wxml', 'services/api/src/sharingOfficer.ts', 'packages/contracts/src/sharingOfficerAgreement.ts'],
     action: 'sharing-officer'
   },

@@ -41,7 +41,7 @@ Component({
      {label:'首次链接来源',value:p.linkSourceName||'—'},
      {label:'当前有效归属',value:p.relation?.referrer_name||'暂无'},
      {label:'有效归属客户',value:number(p.customerCount)},
-     ...(c?[{label:'待结算',value:money((c.pendingCents??0)+(c.attributionReviewCents??0))},...(c.attributionReviewCents?[{label:'其中待财务审核',value:money(c.attributionReviewCents)}]:[]),{label:'可结算',value:money(c.availableCents)},{label:'已结算税前',value:money(c.paidCents??c.settledCents)},{label:'预留或已扣税费',value:money(c.taxCents)},{label:'实付净额',value:money(c.netCents)},{label:'待核对冲回',value:money(c.outstandingRecoveryCents??c.recoveryCents)}]:[])
+     ...(c?[{label:'待结算',value:money((c.pendingCents??0)+(c.attributionReviewCents??0))},...(c.attributionReviewCents?[{label:'其中待财务审核',value:money(c.attributionReviewCents)}]:[]),{label:'已解冻税前',value:money(c.availableCents)},{label:'已结算税前',value:money(c.paidCents??c.settledCents)},{label:'预留或已扣税费',value:money(c.taxCents)},{label:'实付净额',value:money(c.netCents)},{label:'待核对冲回',value:money(c.outstandingRecoveryCents??c.recoveryCents)}]:[])
     ]});
    }
    else {

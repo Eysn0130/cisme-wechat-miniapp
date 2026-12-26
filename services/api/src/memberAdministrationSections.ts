@@ -5,7 +5,7 @@ import {userSections,userFail,userNumber,type UserScope} from './memberAdministr
 import {pageLimit,pageScope,readPageCursor,finishPage} from './keysetPage.js';
 import {openPointsNote} from './memberPointsClub.js';
 import {careDayRewards} from './careUsageRewards.js';
-import {sharingOrderProjection,sharingOrderView,officerView,officerPolicyView,currentSharingPolicySql,pendingSharingReferrer,sharingWalletTotals,verifiedSharingOrderSql} from './sharingOfficer.js';
+import {bankPayoutRetired,sharingOrderProjection,sharingOrderView,officerView,officerPolicyView,currentSharingPolicySql,pendingSharingReferrer,sharingWalletTotals,verifiedSharingOrderSql} from './sharingOfficer.js';
 import {sharingV2BasisPoints} from './sharingOfficerV2.js';
 import {DeliveryAddressService} from './deliveryAddress.js';
 type Row=Record<string,any>;
@@ -30,8 +30,8 @@ export async function memberAdministrationSection(service:MemberAdministration,c
    WHERE r.buyer_id=$1 AND r.removed_at IS NULL
     AND r.effective_at<=transaction_timestamp() AND (r.expires_at IS NULL OR r.expires_at>transaction_timestamp())`,[target])).rows[0];
   const pending=await pendingSharingReferrer(c,target,policy?.enabled===true);
-  const wallet=scope.commission?await sharingWalletTotals(c,target):null;
-  return {section,data:{officer:officerView(officer),policy:officerPolicyView(officer?.v2_application_version&&policy?{...policy,basis_points:sharingV2BasisPoints}:policy,service.config.wechatProfitSharingEnabled),relation:relation??null,
+  const wallet=scope.commission?await sharingWalletTotals(c,target,bankPayoutRetired(service.config)):null;
+  return {section,data:{officer:officerView(officer),policy:officerPolicyView(officer?.v2_application_version&&policy?{...policy,basis_points:sharingV2BasisPoints}:policy,service.config.wechatProfitSharingEnabled,bankPayoutRetired(service.config)),relation:relation??null,
    pendingReferrer:pending?{code:pending.code,label:pending.label,eligible:pending.eligible}:null,
    assignedReferrerName:sharing?.assignedReferrerName??null,linkSourceName:sharing?.linkSourceName??null,
    customerCount:sharing?.directCount??0,orderCount:wallet?.metrics.orderCount??null,
@@ -52,7 +52,7 @@ export async function memberAdministrationSection(service:MemberAdministration,c
   sql=`SELECT x.*,${products('x.order_id')},x.ordered_cursor_at AS cursor_at FROM(${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1)x WHERE ($2::timestamptz IS NULL OR (x.ordered_at,x.order_id)<($2,$3::uuid)) ORDER BY x.ordered_at DESC,x.order_id DESC LIMIT $4`;
   const rows=(await c.query(sql,args)).rows.map(r=>({...r,id:r.order_id,cursorAt:r.cursor_at}));const page=finishPage(rows,limit,key);
   return {section,items:page.items.map(r=>({
-   kind:'sharing_order',...sharingOrderView(r),lines:r.lines??[],title:r.product_name,number:r.order_number,occurredAt:r.ordered_at,
+   kind:'sharing_order',...sharingOrderView(r,bankPayoutRetired(service.config)),lines:r.lines??[],title:r.product_name,number:r.order_number,occurredAt:r.ordered_at,
    source:scope.orders?{kind:'order',id:r.order_id}:null,promotionSource:{kind:'sharing_order',id:r.order_id}
   })),nextCursor:page.nextCursor,hasMore:page.hasMore};
  }
@@ -121,7 +121,7 @@ export async function memberAdministrationSection(service:MemberAdministration,c
   sql=`SELECT x.* FROM(SELECT a.id,a.created_at AS at,a.created_at::text AS cursor_at,a.action,a.reason_code,NULL::text AS care_day
    FROM audit_log a WHERE a.principal_id='member:'||$1::uuid::text
    AND a.action NOT LIKE 'member.admin.%' AND a.object_type<>'care_cycle'
-   AND a.action !~ '^(catalog[.]|commission[.]|points_action[.]|tester_enrollment[.]|emergency_switch[.]|worker_failure[.]|support[.](assign|reply|purge)|sharing[.](admin[.]|policy|officer_state|review_line|begin_payment|mark_unknown|confirm_failure|record_payment|record_recovery|prepare_month|void_line|payee_read|settlement_export|customer[.]|customer_relation|transfer_customer|approve_order_attribution|order_attribution[.]))'
+   AND a.action !~ '^(catalog[.]|commission[.]|points_action[.]|tester_enrollment[.]|emergency_switch[.]|worker_failure[.]|support[.](assign|reply|purge)|sharing[.](admin[.]|policy|officer_state|review_line|begin_payment|mark_unknown|confirm_failure|record_payment|record_recovery|prepare_month|void_line|payee_read|settlement_export|customer[.]|customer_relation|transfer_customer|retry_profit|approve_order_attribution|order_attribution[.]))'
    AND (${scope.care?'true':'false'} OR (a.object_type NOT IN ('care_cycle','member_care_profile','member_points_checkin') AND a.action !~ '^(care_|care[.]|member[.]care)'))
    AND (${scope.orders?'true':'false'} OR a.action !~ '^(commerce[.]|order[.])')
    AND (${scope.support?'true':'false'} OR a.action NOT LIKE 'support.%')

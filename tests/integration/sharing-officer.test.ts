@@ -276,8 +276,17 @@ it('generates monthly held sources, rechecks changed payee/refunds and records r
  const checked=await expectOk(command(manager,'review_line',{lineId:line.id,expectedVersion:line.version,taxCents:84,taxNote:'合成财务核定金额；不代表真实税率'},true));
  const reserved=await expectOk(command(manager,'begin_payment',{lineId:line.id,expectedVersion:checked.version,netCents:1500,confirmed:true},true));
  expect((await scopedPayee(b.memberId,reserved.version)).json()).toMatchObject({version:2,account:'SYNTHETIC-ACCOUNT-UPDATED'});
+ const paused=new SharingOfficerService(pool,authority,{...config,wechatProfitSharingEffectiveOn:'2026-12-26',wechatProfitSharingEnabled:false});
+ const retired=new SharingOfficerFinance(paused);
+ await expect(paused.readPayee(manager.memberId,b.memberId,{lineId:line.id,expectedVersion:reserved.version})).rejects.toMatchObject({code:'SHARING_BANK_RETIRED'});
+ expect((await retired.orderDetail(b.memberId,historical.id)).order).not.toHaveProperty('legacyWechatPending');
+ for(const action of ['prepare_month','review_line','begin_payment']){
+  await expect(retired.command(manager.memberId,randomUUID(),action,{lineId:line.id,expectedVersion:reserved.version,period})).rejects.toMatchObject({code:'SHARING_BANK_RETIRED'});
+ }
  await new Promise(resolve=>setTimeout(resolve,5));const input={lineId:line.id,expectedVersion:reserved.version,netCents:1500,paidConfirmed:true,paymentReference:'SYNTHETIC-PAID-'+line.id,paymentNote:'隔离测试人工付款结果，不发生任何真实转账',paidAt:await sourceClock()},key='sharing-payment-exact-replay';
- const paid=await expectOk(command(manager,'record_payment',input,true,key));expect(paid).toMatchObject({state:'paid',grossCents:1584,taxCents:84,netCents:1500});
+ const paid=JSON.parse(JSON.stringify(await retired.command(manager.memberId,key,'record_payment',input)));
+ expect((await retired.orderDetail(b.memberId,historical.id)).order).not.toHaveProperty('legacyWechatPending');
+ expect(paid).toMatchObject({state:'paid',grossCents:1584,taxCents:84,netCents:1500});
  await expectOk(command(b,'payee',{legalName:'合成收款人再更新',channel:'合成银行',account:'SYNTHETIC-ACCOUNT-NEW',expectedVersion:2}));
  expect((await scopedPayee(b.memberId,paid.version)).json()).toMatchObject({version:2,account:'SYNTHETIC-ACCOUNT-UPDATED'});
  expect(await walletMetrics(b)).toMatchObject({pendingCents:0,availableCents:1760,paymentHeldCents:0,settledCents:1584,settledTaxCents:84,settledNetCents:1500});
@@ -1175,6 +1184,10 @@ it('binds new terms to the owner, rejects stale or substituted consent and retir
  await expect(current.adminCommand(manager.memberId,randomUUID(),'policy',{...policy,basisPoints:3000,releaseDays:30}))
   .rejects.toMatchObject({code:'SHARING_PROFIT_RELEASE_INVALID'});
  await pay(await seedOrder(applicant,false,true));
+ const waiting=new SharingOfficerService(pool,authority,{...config,env:'production',sharingAgreementV2EffectiveOn:effectiveOn});
+ expect(await waiting.mine(applicant.memberId)).toMatchObject({policy:{bankPayoutRetired:true},applicationAgreement:{version:'V2.0.4',effectiveOn:null}});
+ await expect(waiting.memberCommand(applicant.memberId,randomUUID(),'apply',{}))
+   .rejects.toMatchObject({code:'SHARING_AGREEMENT_NOT_EFFECTIVE'});
  expect(await current.mine(applicant.memberId)).toMatchObject({canApply:true,applicationAgreement:{digest:agreement.digest}});
  await expect(current.memberCommand(applicant.memberId,randomUUID(),'apply',{agreement:{...agreement,version:'V2.0.3'}}))
   .rejects.toMatchObject({code:'SHARING_AGREEMENT_CHANGED'});
@@ -1868,6 +1881,24 @@ async function profitFixture(){
  const worker=new SharingProfitWorker(pool,options,{appId,merchantId},channel);
  return {base,terms,options,service,finance,member,openid,bind,accept,next,submitted,queried,channel,worker};
 }
+it('retains the effective unpaid entitlement without a bank wire or a fabricated profit-sharing transaction',async()=>{
+ const f=await profitFixture();
+ const orderId=f.base.order.id;
+ for(const settings of [f.options,{...config,wechatProfitSharingEffectiveOn:'2026-01-01'}, {...config,env:'production' as const}]){
+  const retired=new SharingOfficerService(pool,authority,settings),managerView=new SharingOfficerFinance(retired);
+  expect((await retired.mine(f.member)).policy).toMatchObject({bankPayoutRetired:true});
+  const expected={profitSharing:null,legacyWechatPending:true,legacyUnpaidGrossCents:8940,availableCents:0,pendingCents:8940};
+  expect((await managerView.orderDetail(f.member,orderId)).order).toMatchObject(expected);
+  expect((await managerView.orderDetail(manager.memberId,orderId,true)).order).toMatchObject(expected);
+  expect((await retired.orders(f.member,{id:orderId})).items[0]).toMatchObject(expected);
+  await expect(managerView.command(manager.memberId,randomUUID(),'prepare_month',{period})).rejects.toMatchObject({code:'SHARING_BANK_RETIRED'});
+ }
+ await refund(f.base.order,10000,f.base.payment);
+ expect((await f.finance.orderDetail(f.member,orderId)).order).toMatchObject({legacyUnpaidGrossCents:5940});
+ await refund(f.base.order,19800,f.base.payment);
+ expect((await f.finance.orderDetail(f.member,orderId)).order).not.toHaveProperty('legacyWechatPending');
+ expect((await pool.query('SELECT 1 FROM sharing_profit_order WHERE order_id=$1',[orderId])).rowCount).toBe(0);
+});
 it('profit sharing verifies the next-day file against the actual signed receipt, local ledger and sealed payee',async()=>{
  const f=await profitFixture();await f.bind();await f.accept();
  const sale=await f.next();
@@ -2027,4 +2058,68 @@ it('profit sharing isolates uncertain offsets across subsequent orders, queried 
  const sql=(await readFile('scripts/audit-sharing-profit.sql','utf8')).replace(/^\\set ON_ERROR_STOP on$/m,'');
  const result=await pool.query(sql);
  expect(Array.isArray(result)&&result.filter(r=>r.command==='SELECT').map(r=>r.rows)).toContainEqual([{discrepancies:'0'}]);
+ const recovery=Array.isArray(result)&&result.flatMap(r=>r.rows as Record<string,unknown>[]).find(r=>r.recovery_route==='wechat_profit');
+ expect(recovery&&Number(recovery.outstanding_tax_cents)).toBeGreaterThanOrEqual(300);
+ expect(recovery).toMatchObject({recovery_gaps:'0'});
+});
+
+it('audits historical cutover in cents without treating queued, disputed or reserved sources as new payouts',async()=>{
+ const sql=(await readFile('scripts/audit-sharing-profit.sql','utf8')).replace(/^\\set ON_ERROR_STOP on$/m,'');
+ expect(sql).toContain('REPEATABLE READ READ ONLY');
+ async function audit(){
+  const result=await pool.query(sql);
+  if(!Array.isArray(result))throw new Error('Expected read-only reports');
+  const rows=result.filter(r=>r.command==='SELECT').flatMap(r=>r.rows as Record<string,unknown>[]);
+  const historical=rows.filter(r=>r.historical_stage);
+  expect(historical.some(r=>r.historical_stage==='all_historical')).toBe(true);
+  for(const row of historical){
+   expect(Number(row.unpaid_gross_cents)).toBe(Number(row.unreleased_gross_cents)+Number(row.reserved_gross_cents)+Number(row.released_unreserved_gross_cents));
+   expect(Number(row.simulated_gross_cents)).toBe(Number(row.simulated_net_before_offsets_cents)+Number(row.simulated_reserve_cents));
+  }
+  return {rows,amount:(key:string,stage='all_historical')=>Number(historical.find(r=>r.historical_stage===stage)?.[key]??0)};
+ }
+ const before=await audit();
+ const one=await paidReferralFixture(50),two=await paidReferralFixture(50);
+ const pending=await seedOrder(one.customer,false,true);
+ const report=await audit();
+ expect(report.amount('pending_checkout_cents')-before.amount('pending_checkout_cents')).toBe(29800);
+ expect(report.amount('unpaid_gross_cents')-before.amount('unpaid_gross_cents')).toBe(17850);
+ expect(report.amount('identity_review_gross_cents')-before.amount('identity_review_gross_cents')).toBe(17850);
+ expect(report.amount('unreleased_gross_cents')-before.amount('unreleased_gross_cents')).toBe(17850);
+ // Each order rounds 29750 * 27% to 8033. Rounding the combined basis would lose a cent.
+ expect(report.amount('simulated_net_before_offsets_cents','awaiting_shipment')-
+  before.amount('simulated_net_before_offsets_cents','awaiting_shipment')).toBe(16066);
+ expect(report.amount('simulated_reserve_cents')-before.amount('simulated_reserve_cents')).toBe(1784);
+ const openid='audit-'+randomUUID();
+ await pool.query(`INSERT INTO wechat_identity(member_id,provider,app_id,openid,adapter)
+  VALUES($1,'wechat_miniprogram',$2,$3,'wechat')`,[one.seller.memberId,appId,openid]);
+ await refund(one.order,1000,one.payment,{paid:29750,returned:1000,beforeApply:async()=>{
+  const dispute=await audit();
+  expect(dispute.amount('unpaid_gross_cents','disputed')-before.amount('unpaid_gross_cents','disputed')).toBe(8925);
+  expect(dispute.amount('identity_review_gross_cents')-before.amount('identity_review_gross_cents')).toBe(8925);
+  expect(dispute.amount('simulated_net_before_offsets_cents')-before.amount('simulated_net_before_offsets_cents')).toBe(8033);
+ }});
+ await ship(one.order,true,false);
+ await ship(two.order,true);await releaseSharingCommissions(pool);
+ await pool.query(`WITH batch AS (INSERT INTO sharing_settlement_batch(period,cutoff_at,created_by) VALUES('1998-08',now(),$1) RETURNING id),
+   line AS (INSERT INTO sharing_settlement_line(batch_id,member_id,gross_cents) SELECT id,$2,8925 FROM batch RETURNING id)
+  INSERT INTO sharing_settlement_allocation(line_id,order_id,amount_cents) SELECT id,$3,8925 FROM line`,
+  [manager.memberId,two.seller.memberId,two.order.id]);
+ const held=await audit();
+ expect(held.amount('reserved_gross_cents')-before.amount('reserved_gross_cents')).toBe(8925);
+ expect(held.amount('simulated_net_before_offsets_cents','monthly_reserved')).toBe(0);
+ expect(held.amount('unpaid_gross_cents','awaiting_receipt')-before.amount('unpaid_gross_cents','awaiting_receipt')).toBe(8625);
+ expect(held.amount('simulated_net_before_offsets_cents','awaiting_receipt')-before.amount('simulated_net_before_offsets_cents','awaiting_receipt')).toBe(7763);
+ expect(held.amount('verified_unreserved_gross_cents')-before.amount('verified_unreserved_gross_cents')).toBe(8625);
+ expect(held.rows.some(r=>r.legacy_line_state==='prepared')).toBe(true);
+ expect(held.rows).toContainEqual({order_suffix:two.order.number.slice(-8),historical_unpaid_gross_cents:'8925',needs_separate_resolution:false});
+ const current=await profitFixture();
+ const oldOnly=await audit();
+ const nearDeadline=await current.next(0,29*86400000);
+ const due=await audit();
+ expect(due.amount('unpaid_gross_cents')).toBe(oldOnly.amount('unpaid_gross_cents'));
+ expect(due.rows.some(r=>r.state==='waiting'&&Number(r.due_soon)>=1)).toBe(true);
+ expect(due.rows.some(r=>r.order_suffix===nearDeadline.order.number.slice(-8)&&r.deadline)).toBe(true);
+ for(const value of [openid,one.seller.memberId,one.customer.memberId,one.order.number,two.order.number,pending.number,one.order.transactionId])
+  expect(JSON.stringify(held.rows)).not.toContain(value);
 });

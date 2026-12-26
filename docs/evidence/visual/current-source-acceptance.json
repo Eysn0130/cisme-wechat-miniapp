@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "d76ecff0d78873f3e58f65502a83efdaf581eea192d1324db52ef9cb26e4569a",
+  "packageSourceSha256": "8546b1b148bc9de56df9f9a5cc083d7f69f9490b73b5657ffc2f9a418de392ae",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-26 分享官微信分账与历史月结分离。微信开发者工具 412×923 隔离合成数据核对会员概览、协议阅读、按单分账金额和状态、财务重新核验入口及历史月结。真实资金与到账、正式会话、真机和全量状态矩阵仍待验。",
+  "note": "2026-12-26 原银行月结停止新建、审核和锁款，历史未付佣金单列。微信开发者工具 412×923 隔离合成数据核对会员和管理推广订单、履约与历史待核对、不同历史佣金比例、已到账新单对照、历史月结未付撤销和锁款查证入口。未操作真实资金。正式会话、真机与完整状态矩阵仍待验。",
   "previousSourceRecord": {
-    "packageSourceSha256": "e2f6e35f4153dbf684e7f8f4f88fa9fafe5f223ec26ad5778519db1531ffcce6",
-    "scope": "上一版客户归属管理的验收仅适用于原包。"
+    "packageSourceSha256": "d76ecff0d78873f3e58f65502a83efdaf581eea192d1324db52ef9cb26e4569a",
+    "scope": "分账协议和会员、财务页面上一轮截图仅适用于原包。"
   },
   "pendingSourceRebind": false
 }

@@ -1,4 +1,4 @@
-import {officerProfit,officerSettlement} from '../../services/sharing-officer';
+import {legacyGross,officerProfit,officerSettlement} from '../../services/sharing-officer';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {officerRewardOffers,prepareOfficerRewardShare,type OfficerRewardOffers} from '../../services/rewards';
 import {prepareRewardDetailImages} from '../../services/reward-images';
@@ -81,7 +81,7 @@ async function orderRow(r:any){
 function orderAmounts(r:any){
  const available=r.availableCents??0;
  const pending=(r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0);
- return {...r,...officerSettlement(r),profit:officerProfit(r.profitSharing),cash:officerMoney(r.cashMerchandiseCents),
+ return {...r,...officerSettlement(r),profit:officerProfit(r.profitSharing),legacyGross:legacyGross(r),cash:officerMoney(r.cashMerchandiseCents),
   refund:officerMoney(r.refundedMerchandiseCents),attributionEstimate:officerMoney(r.attributionReviewCents),
   pending:officerMoney(pending+(r.attributionReviewCents??0)),
   available:officerMoney(available),
