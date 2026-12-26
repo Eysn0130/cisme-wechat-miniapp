@@ -1,0 +1,89 @@
+<template name="person">
+ <member-avatar src="{{p.avatar}}" kind="{{p.badge}}" size="{{40}}" badge-size="{{31}}"/>
+ <view class="officer-review-person">
+  <text class="officer-person-name">{{p.displayName}}</text>
+  <text class="officer-review-caption">{{p.number}}{{p.points!==''?((p.number?' · ':'')+p.points+' 积分'):''}}</text>
+  <text wx:if="{{p.restorable===false&&!p.removedAt}}" class="officer-review-caption">已另选推荐人，待生效</text>
+ </view>
+</template>
+<view class="chrome-root customers-root" style="{{chromeStyle}}" capture-bind:tap="dismissNativeKeyboardOnTap">
+ <view class="topbar">
+  <button class="topbar__back {{busy?'control--disabled':''}}" bindtap="back" disabled="{{busy}}" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button>
+  <text class="topbar__title">{{titles[mode]}}</text>
+ </view>
+ <view class="page page--stack customer-page">
+  <view wx:if="{{mode==='customers'&&officer}}" class="customer-heading">
+   <template is="person" data="{{p:officer}}"/><text class="customer-count">{{count}} 位客户</text>
+  </view>
+  <view wx:elif="{{customer}}" class="customer-heading">
+   <template is="person" data="{{p:customer}}"/>
+  </view>
+  <view wx:if="{{pending}}" class="recovery" aria-role="alert">
+   <text>上次操作的结果待核对</text>
+   <button class="action-text {{busy?'control--disabled':''}}" disabled="{{busy}}" bindtap="recover">核对结果</button>
+   <button wx:if="{{notFound}}" class="action-text {{busy?'control--disabled':''}}" disabled="{{busy}}" bindtap="recover" data-abandon="{{true}}">结束这次请求</button>
+  </view>
+  <view wx:if="{{error}}" class="customer-alert" aria-role="alert">
+   <text>{{error}}</text><button wx:if="{{readFailed}}" class="action-text" bindtap="retry">重试</button>
+  </view>
+  <block wx:if="{{mode==='customers'||mode==='targets'}}">
+   <section-tabs wx:if="{{mode==='customers'}}" fill="{{true}}" items="{{tabs}}" value="{{filter}}" bindchange="changeFilter" label="客户归属状态"/>
+   <view wx:elif="{{officer}}" class="relation-line"><text>当前归属</text><text>{{officer.description}}</text></view>
+   <input class="customer-search" data-keyboard-field="input" hold-keyboard="{{false}}" confirm-type="search" maxlength="40" value="{{search}}" placeholder="{{mode==='customers'?'搜索客户昵称或编号':'搜索分享官昵称或编号'}}" bindinput="searchInput" bindconfirm="retry"/>
+   <text wx:if="{{mode==='customers'&&officer.state==='suspended'}}" class="customer-note">分享官资格暂停期间，新订单不计佣。</text>
+   <block wx:if="{{mode==='customers'}}">
+    <view wx:for="{{items}}" wx:key="id" class="officer-person-card">
+     <template is="person" data="{{p:item}}"/>
+     <text wx:if="{{item.pending}}" class="officer-review-caption">待首笔有效成交</text>
+     <text wx:elif="{{item.expired||item.removedAt&&!item.restorable}}" class="officer-review-caption">{{item.expired?'已到期':'已另选推荐人'}}</text>
+     <block wx:elif="{{canEdit&&!pending&&!readFailed&&!loading&&item.id!==actor}}">
+      <button wx:if="{{item.removedAt}}" class="action-text" data-id="{{item.id}}" data-action="restore" bindtap="choose" aria-label="{{'恢复'+item.displayName+'的归属'}}">恢复</button>
+      <block wx:else>
+       <button class="action-text" data-id="{{item.id}}" data-action="targets" bindtap="choose" aria-label="{{'更改'+item.displayName+'的归属'}}">更改</button>
+       <button class="action-text customer-danger" data-id="{{item.id}}" data-action="remove" bindtap="choose" aria-label="{{'移除'+item.displayName+'的归属'}}">移除</button>
+      </block>
+     </block>
+    </view>
+   </block>
+   <block wx:else>
+    <button wx:for="{{items}}" wx:key="id" class="officer-person-card {{busy||loading||pending||readFailed?'control--disabled':''}}" disabled="{{busy||loading||pending||readFailed}}" data-id="{{item.id}}" bindtap="choose">
+     <template is="person" data="{{p:item}}"/><image class="officer-review-caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+    </button>
+   </block>
+   <view wx:if="{{!loading&&!error&&!items.length}}" class="customer-empty">{{search?'没有匹配的结果':mode==='targets'?'暂无可选的分享官':filter==='retained'?'暂无归属客户':filter==='removed'?'暂无已移除的客户':'暂无待生效的推荐关系'}}</view>
+   <button wx:if="{{next&&!loading}}" class="action-text more-customers" bindtap="more">加载更多</button>
+  </block>
+  <block wx:elif="{{mode==='current'}}">
+   <view wx:if="{{officer&&!loading}}" class="customer-box">
+    <view class="relation-line"><text>当前分享官</text><text>{{officer.description}}</text></view>
+    <view wx:if="{{canEdit&&!pending&&!error}}" class="customer-actions">
+     <button class="action-text" data-action="targets" bindtap="choose">更改归属</button>
+     <button class="action-text customer-danger" data-action="remove" bindtap="choose">移除归属</button>
+    </view>
+   </view>
+   <view wx:elif="{{!loading&&!error}}" class="customer-empty">暂无有效归属</view>
+  </block>
+  <block wx:elif="{{officer&&customer&&!loading&&!readFailed}}">
+   <view class="customer-box">
+    <view class="relation-line"><text>当前归属</text><text>{{mode==='restore'?'暂无':officer.description}}</text></view>
+    <view class="relation-line"><text>更改后</text><text class="customer-count">{{mode==='remove'?'暂无归属':mode==='restore'?officer.description:recipient.description}}</text></view>
+   </view>
+   <block wx:if="{{preview}}">
+    <view class="customer-subtitle">佣金处理</view>
+    <view class="customer-box">
+     <view class="relation-line"><text>未发放转入</text><text class="customer-count">{{preview.transferCount?preview.transferCount+' 笔 · ¥'+preview.amount:'无'}}</text></view>
+     <view wx:if="{{preview.paidCount}}" class="relation-line"><text>已发放</text><text>{{preview.paidCount}} 笔 · 保留原账</text></view>
+    </view>
+    <view wx:if="{{preview.blockedReason}}" class="customer-alert" aria-role="alert"><text>{{preview.blockedReason}}</text><button class="action-text" bindtap="retry">重新核对</button></view>
+    <text wx:else class="customer-note">后续符合条件的订单计入新分享官名下。</text>
+   </block>
+   <text wx:else class="customer-note">{{mode==='remove'?'保留会员账号和历史佣金。移除后，新订单不再计给这位分享官。':officer.state==='suspended'?'历史订单不变，资格恢复后的新订单才计佣。':'历史订单不变，恢复后的合格订单计入该分享官名下。'}}</text>
+   <block wx:if="{{!pending&&(mode!=='preview'||preview.token&&!preview.blockedReason)}}">
+    <view class="customer-subtitle">调整原因</view>
+    <textarea class="customer-reason" data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" maxlength="300" value="{{reason}}" bindinput="reasonInput" placeholder="填写核实依据，至少 2 个字" cursor-spacing="90" disabled="{{busy}}"/>
+    <button class="primary {{busy||!ready?'primary--disabled':''}}" bindtap="submit" loading="{{busy}}" disabled="{{busy||!ready}}">{{mode==='preview'?'确认更改':mode==='remove'?'确认移除':'确认恢复'}}</button>
+   </block>
+  </block>
+  <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在读取归属"><view class="page-read-loading__indicator"/></view>
+ </view>
+</view>

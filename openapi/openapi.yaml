@@ -4411,11 +4411,83 @@ paths:
   /v1/me/sharing-officer/share-assets:
     post: {"tags":["Attribution"],"operationId":"sharingOfficer10","summary":"share-assets","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["shareId"],"properties":{"shareId":{"type":"string","pattern":"^[a-f0-9]{32}$"}}}}}}}
   /v1/management/sharing-officer:
-    get: {"tags":["Attribution"],"operationId":"sharingOfficer11","summary":"按权限查看申请、审核详情、推荐归属、规则、订单及月结","security":[{"session":[]}],"responses":{"200":{"description":"Permission-scoped projection or cursor page. Currency values are integer CNY cents."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}},{"name":"section","in":"query","schema":{"type":"string","enum":["officers","officer-detail","customers","policy","orders","batches","lines"]}},{"name":"filter","in":"query","schema":{"type":"string","enum":["all","pending","reviewed","active","promotion_only","rejected","suspended","terminated"]}},{"name":"batchId","in":"query","schema":{"type":"string"}},{"name":"orderId","in":"query","schema":{"type":"string","format":"uuid"}},{"name":"memberId","in":"query","schema":{"type":"string","format":"uuid"},"description":"Required for officer-detail and customers. Optional for exact officer scoping elsewhere."},{"name":"version","in":"query","schema":{"type":"integer","minimum":1},"description":"Application or qualification version required by officer-detail."},{"name":"customerFilter","in":"query","schema":{"type":"string","enum":["retained","removed","pending"],"default":"retained"}},{"name":"lineId","in":"query","schema":{"type":"string","format":"uuid"}}],"description":"officers uses application and review event dates. officer-detail requires member.manage, memberId and version. customers requires both member.manage and member.profile.read. Its buyer cards include member number, avatar and identity. The pending filter shows explicit member choices awaiting a qualifying order and does not support customer-relation changes. Both lists return available points only with commerce.money.reconcile. Private projections are not cacheable."}
+    get: {"tags":["Attribution"],"operationId":"sharingOfficer11","summary":"按权限查看申请、审核详情、推荐归属、规则、订单及月结","security":[{"session":[]}],"responses":{"200":{"description":"Permission-scoped projection or cursor page. Currency values are integer CNY cents."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}},{"name":"section","in":"query","schema":{"type":"string","enum":["officers","officer-detail","customers","policy","orders","batches","lines"]}},{"name":"filter","in":"query","schema":{"type":"string","enum":["all","pending","reviewed","active","promotion_only","rejected","suspended","terminated"]}},{"name":"batchId","in":"query","schema":{"type":"string"}},{"name":"orderId","in":"query","schema":{"type":"string","format":"uuid"}},{"name":"memberId","in":"query","schema":{"type":"string","format":"uuid"},"description":"Required for officer-detail and customers. Optional for exact officer scoping elsewhere."},{"name":"version","in":"query","schema":{"type":"integer","minimum":1},"description":"Application or qualification version required by officer-detail."},{"name":"customerFilter","in":"query","schema":{"type":"string","enum":["retained","removed","pending"],"default":"retained"}},{"name":"lineId","in":"query","schema":{"type":"string","format":"uuid"}}],"description":"officers uses application and review event dates. officer-detail requires member.manage, memberId and version. customers requires both member.manage and member.profile.read. scope.adjustCustomers indicates whether the configured No.00001 administrator can adjust a third party’s relationship. Its buyer cards include member number, avatar and identity. The pending filter shows explicit member choices awaiting a qualifying order and does not support customer-relation changes. Both lists return available points only with commerce.money.reconcile. Private projections are not cacheable."}
+  /v1/management/sharing-officer/customer-options:
+    post:
+      tags: [Attribution]
+      operationId: sharingOfficerCustomerOptions
+      summary: 查看分享官名下客户、当前归属、可选分享官或更改预览
+      description: >-
+        An audited, private read requiring member.manage and member.profile.read.
+        Only the configured highest administrator with card No.00001 may request targets or preview.
+        Customer and target lists support literal nickname, card number or full user code search.
+        A preview is bound to the actor, parties, current relationship, member choice, eligibility and order facts.
+        It reveals no order amounts without commission.settlement.approve.
+      security: [{session: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [section]
+              properties:
+                section: {enum: [customers, current, targets, preview]}
+                memberId: {$ref: '#/components/schemas/Uuid', description: Original officer}
+                buyerId: {$ref: '#/components/schemas/Uuid'}
+                recipientId: {$ref: '#/components/schemas/Uuid'}
+                customerFilter: {enum: [retained, removed, pending], default: retained}
+                search: {type: string, maxLength: 80}
+                cursor: {type: string, maxLength: 600}
+                limit: {type: integer, minimum: 1, maximum: 50, default: 30}
+              oneOf:
+                - {properties: {section: {const: customers}}, required: [memberId]}
+                - {properties: {section: {const: current}}, required: [buyerId]}
+                - {properties: {section: {const: targets}}, required: [memberId, buyerId]}
+                - {properties: {section: {const: preview}}, required: [memberId, buyerId, recipientId]}
+      responses:
+        '200':
+          description: Private, no-store. The current section returns null officer and customer if there is no effective relationship.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [memberId, scope, officer]
+                properties:
+                  memberId: {$ref: '#/components/schemas/Uuid', description: Authenticated administrator}
+                  scope:
+                    type: object
+                    required: [customers, adjustCustomers, finance]
+                    properties:
+                      customers: {type: boolean}
+                      adjustCustomers: {type: boolean}
+                      finance: {type: boolean}
+                  officer: {anyOf: [{$ref: '#/components/schemas/SharingCustomerCard'}, {type: 'null'}]}
+                  customer: {anyOf: [{$ref: '#/components/schemas/SharingCustomerCard'}, {type: 'null'}]}
+                  recipient: {$ref: '#/components/schemas/SharingCustomerCard'}
+                  customerCount: {type: integer, minimum: 0, description: Total retained customers before search}
+                  items: {type: array, items: {$ref: '#/components/schemas/SharingCustomerCard'}}
+                  nextCursor: {type: [string, 'null']}
+                  hasMore: {type: boolean}
+                  preview:
+                    type: object
+                    required: [transferCount, transferCents, paidCount, blockedReason, token]
+                    properties:
+                      transferCount: {type: integer, minimum: 0}
+                      transferCents: {type: integer, minimum: 0}
+                      paidCount: {type: integer, minimum: 0}
+                      blockedReason: {type: string, description: Empty only when the change may be confirmed}
+                      token: {type: string, pattern: '^[a-f0-9]{64}$'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
   /v1/management/sharing-officer/orders/{id}:
     get: {"tags":["Attribution"],"operationId":"sharingOfficer12","summary":"{id}","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}}]}
   /v1/management/sharing-officer/commands:
-    post: {"tags":["Attribution"],"operationId":"sharingOfficer13","summary":"commands","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SharingManagementCommand"}}}},"parameters":[{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":8,"maxLength":160}}],"description":"An authorized member manager can approve another member’s pending application with officer_state. A reason is optional for approval. The server rechecks the application version, account status, and purchase qualification and records the reviewer and decision time. Customer relation changes require both member.manage and member.profile.read and write an audit fact. They affect future order snapshots only."}
+    post: {"tags":["Attribution"],"operationId":"sharingOfficer13","summary":"commands","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SharingManagementCommand"}}}},"parameters":[{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":8,"maxLength":160}}],"description":"An authorized member manager can approve another member’s pending application with officer_state. A reason is optional for approval. The server rechecks the application version, account status, and purchase qualification and records the reviewer and decision time. Customer adjustments require the configured highest administrator with card No.00001, member.manage and member.profile.read. The operator must be independent of the customer and both officers. customer_relation removes or restores the current relationship and leaves historical orders untouched. transfer_customer requires a fresh preview and moves all unpaid net commissions from the source officer for this buyer with commission.settlement.approve. Reserved payments and unresolved disputes block the entire transfer. Paid and fully refunded orders retain their payee. No action initiates a payment."}
   /v1/management/sharing-officer/payee/{memberId}:
     post: {"tags":["Attribution"],"operationId":"sharingOfficer14","summary":"Read locked payee for the payment operator or a completed line","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["lineId","expectedVersion"],"properties":{"lineId":{"type":"string","format":"uuid"},"expectedVersion":{"type":"integer","minimum":1}}}}}},"security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"memberId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}]}
   /v1/management/sharing-officer/batches/{batchId}/export:
@@ -4512,7 +4584,7 @@ components:
       type: object
       description: Scope is checked from current grants within the same transaction as projection and audit. Unauthorized fields are null or absent. Native UI never grants roles.
       properties:
-        scope: {type: object, additionalProperties: {type: boolean}}
+        scope: {type: object, additionalProperties: {type: boolean}, properties: {adjustCustomers: {type: boolean, description: Configured highest administrator with first card and both customer management grants}}}
         member: {$ref: '#/components/schemas/UserAdministrationRow'}
         contact: {type: object, description: Phone visible only to the contact-authorized administrator in the current detail; clear on hide or identity change., properties: {phone: {type: [string, 'null']}}}
         items: {type: array, items: {type: object}}
@@ -4573,7 +4645,43 @@ components:
           productCode: {type: string, maxLength: 100}
           target: {type: object, required: [type, ref], properties: {type: {type: string, enum: [invite, product, post]}, ref: {type: string, maxLength: 200}}}
     SharingMemberCommand: {"type":"object","additionalProperties":false,"required":["action","input"],"properties":{"action":{"type":"string","enum":["apply","payee","share","bind_visit","change_referrer"]},"input":{"type":"object","description":"Action-specific fields are validated by the authoritative server. Rates use basisPoints; all currency values use integer CNY cents. Review/paid/void/change-referrer commands require expectedVersion. A payment record requires finance reviewed tax, actual payment attestation, unique bank reference, and payee version unchanged."}}}
-    SharingManagementCommand: {"type":"object","additionalProperties":false,"required":["action","input"],"properties":{"action":{"type":"string","enum":["policy","officer_state","customer_relation","prepare_month","review_line","void_line","begin_payment","mark_unknown","confirm_failure","record_payment","record_recovery","approve_order_attribution"]},"input":{"type":"object","description":"Action-specific fields are validated by the authoritative server. Rates use basisPoints; all currency values use integer CNY cents. Review/paid/void/change-referrer commands require expectedVersion. After review, begin_payment requires confirmed, expectedVersion and netCents. Zero cash closes atomically. Positive cash locks the payee, offsets and amount. record_payment requires the locked netCents, actual payment attestation and unique bank reference. mark_unknown blocks retries. confirm_failure requires a different finance actor and unpaid evidence. record_recovery with combine=true allocates one confirmed cash receipt within one beneficiary. For customer_relation, send memberId, buyerId, expectedVersion, expectedControlVersion, expectedOfficerVersion, remove, confirmed=true, and reason. For approve_order_attribution, send orderId, confirmed=true and reason. Requires commission.settlement.approve, an immutable matched paid-order checkout source, and an approver independent of the buyer and officer. Records the order locally and does not initiate payment or modify the customer relationship."}}}
+    SharingCustomerCard:
+      type: object
+      required: [id, displayName]
+      properties:
+        id: {$ref: '#/components/schemas/Uuid'}
+        displayName: {type: string}
+        userCode: {type: [string, 'null']}
+        cardNumber: {type: [string, 'null']}
+        avatar: {type: [string, 'null']}
+        avatarRevision: {type: [string, 'null']}
+        displayIdentity: {type: [string, 'null']}
+        availablePoints: {type: integer}
+        state: {enum: [active, suspended]}
+        version: {type: integer, minimum: 1}
+        controlVersion: {type: integer, minimum: 1}
+        removedAt: {type: [string, 'null'], format: date-time}
+        effectiveAt: {type: string, format: date-time}
+        expiresAt: {type: [string, 'null'], format: date-time}
+        restorable: {type: boolean}
+        expired: {type: boolean}
+        pending: {type: boolean}
+    SharingCustomerTransfer:
+      type: object
+      additionalProperties: false
+      required: [memberId, buyerId, recipientId, expectedVersion, expectedControlVersion, expectedOfficerVersion, expectedRecipientVersion, previewToken, confirmed, reason]
+      properties:
+        memberId: {$ref: '#/components/schemas/Uuid'}
+        buyerId: {$ref: '#/components/schemas/Uuid'}
+        recipientId: {$ref: '#/components/schemas/Uuid'}
+        expectedVersion: {type: integer, minimum: 1}
+        expectedControlVersion: {type: integer, minimum: 1}
+        expectedOfficerVersion: {type: integer, minimum: 1}
+        expectedRecipientVersion: {type: integer, minimum: 1}
+        previewToken: {type: string, pattern: '^[a-f0-9]{64}$'}
+        confirmed: {const: true}
+        reason: {type: string, minLength: 2, maxLength: 300}
+    SharingManagementCommand: {"type":"object","additionalProperties":false,"if":{"properties":{"action":{"const":"transfer_customer"}}},"then":{"properties":{"input":{"$ref":"#/components/schemas/SharingCustomerTransfer"}}},"required":["action","input"],"properties":{"action":{"type":"string","enum":["policy","officer_state","customer_relation","transfer_customer","prepare_month","review_line","void_line","begin_payment","mark_unknown","confirm_failure","record_payment","record_recovery","approve_order_attribution"]},"input":{"type":"object","description":"Action-specific fields are validated by the authoritative server. Rates use basisPoints; all currency values use integer CNY cents. Review/paid/void/change-referrer commands require expectedVersion. After review, begin_payment requires confirmed, expectedVersion and netCents. Zero cash closes atomically. Positive cash locks the payee, offsets and amount. record_payment requires the locked netCents, actual payment attestation and unique bank reference. mark_unknown blocks retries. confirm_failure requires a different finance actor and unpaid evidence. record_recovery with combine=true allocates one confirmed cash receipt within one beneficiary. For customer_relation, send memberId, buyerId, expectedVersion, expectedControlVersion, expectedOfficerVersion, remove, confirmed=true, and reason. For approve_order_attribution, send orderId, confirmed=true and reason. Requires commission.settlement.approve, an immutable matched paid-order checkout source, and an approver independent of the buyer and officer. Records the order locally and does not initiate payment or modify the customer relationship."}}}
     RewardShare:
       type: object
       required: [id, activityId, title, token, path]

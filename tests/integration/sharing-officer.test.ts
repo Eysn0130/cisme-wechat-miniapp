@@ -22,12 +22,13 @@ const config=loadConfig({APP_ENV:'test',DATABASE_URL:TEST_DATABASE_URL,APP_SESSI
 const authority=new AuthorityService(pool,'test'),service=new SharingOfficerService(pool,authority,config),finance=new SharingOfficerFinance(service);
 const platform=generateKeyPairSync('rsa',{modulusLength:2048}),binding={appId,merchantId,apiV3Key,platformKeys:new Map([['PUB_KEY_ID_3000000001',platform.publicKey.export({type:'spki',format:'pem'}).toString()]])};
 const payments=new VerifiedPaymentInbox(pool,binding),refunds=new VerifiedRefundInbox(pool,binding);
-let app:FastifyInstance,manager:any,a:any,b:any,buyer:any,other:any,product:string,sku:string,address:string,shareA:string,shareB:string,codeA:string,codeB:string,policyVersion:number;
+let app:FastifyInstance,transferApp:FastifyInstance,manager:any,a:any,b:any,buyer:any,other:any,product:string,sku:string,address:string,shareA:string,shareB:string,codeA:string,codeB:string,policyVersion:number;
 let first:any,second:any,monthBatch:string,line:any;let n=0;
 let historical:any,period:string,qualProduct:string,qualSku:string;
 const auth=(p:any)=>({authorization:'Bearer '+p.sessionToken});
 const command=async(p:any,action:string,input:Record<string,unknown>,management=false,key=`sharing-test-${++n}`)=>{
- const r=await app.inject({method:'POST',url:`/v1/${management?'management':'me'}/sharing-officer/commands`,headers:{...auth(p),'idempotency-key':key},payload:{action,input}});return r;
+ const server=action==='transfer_customer'?transferApp:app;
+ const r=await server.inject({method:'POST',url:`/v1/${management?'management':'me'}/sharing-officer/commands`,headers:{...auth(p),'idempotency-key':key},payload:{action,input}});return r;
 };
 const expectOk=async(p:Promise<any>)=>{const r=await p;expect(r.statusCode,r.body).toBe(200);return r.json();};
 const walletMetrics=async(person:any)=>(await expectOk(app.inject({method:'GET',url:'/v1/me/sharing-officer',headers:auth(person)}))).metrics;
@@ -87,8 +88,15 @@ async function ship(order:any,sameDay=false,receive=true){
 }
 beforeAll(async()=>{
  await resetDatabase(pool);app=await createApp({config,pool,storage:createApiGatewayStorage(config)});
+ // Keep the transfer scenarios in a separate HTTP rate-limit window. Both
+ // servers use the same synthetic database, sessions and production limits.
+ transferApp=await createApp({config,pool,storage:createApiGatewayStorage(config)});
  const identity=async(name:string)=>expectOk(app.inject({method:'POST',url:'/v1/identity/dev',payload:{externalUserId:name,displayName:name,consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
- [manager,a,b,buyer,other]=await Promise.all(['sharing-manager','sharing-a','sharing-b','sharing-buyer','sharing-other'].map(identity));
+ // Assign the configured administrator first, independent of concurrent sign-in order.
+ manager=await identity('sharing-manager');
+ expect((await pool.query('SELECT number::int FROM member_card_number WHERE member_id=$1',[manager.memberId])).rows).toEqual([{number:1}]);
+ config.memberAdministrationRootId=manager.memberId;
+ [a,b,buyer,other]=await Promise.all(['sharing-a','sharing-b','sharing-buyer','sharing-other'].map(identity));
  for(const cap of ['member.manage','commission.rate.manage','commission.read','commission.settlement.approve'])await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source) VALUES($1,$2,'fixture','sharing synthetic test','test','integration_fixture')`,[manager.memberId,cap]);
  product=(await pool.query(`INSERT INTO catalog_product(code,name,source_kind,qualification_status,publication_status,created_by,updated_by,published_at) VALUES('sharing-test-product','合成分享商品','admin','eligible','published','fixture','fixture',now()) RETURNING id`)).rows[0].id;
  sku=(await pool.query(`INSERT INTO catalog_sku(product_id,code,label,created_by,updated_by) VALUES($1,'SHARING_SKU','One','fixture','fixture') RETURNING id`,[product])).rows[0].id;
@@ -98,7 +106,7 @@ beforeAll(async()=>{
  await pool.query("INSERT INTO catalog_inventory_level(sku_id,stock_on_hand,updated_by) VALUES($1,100,'fixture')",[qualSku]);
  address=randomUUID();await pool.query(`INSERT INTO member_delivery_address(id,member_id,encrypted_payload,payload_hmac,key_version,label,client_request_key) VALUES($1,$2,'synthetic-only',$3,'fixture','home','sharing-fixture-address')`,[address,buyer.memberId,'a'.repeat(64)]);
 });
-afterAll(async()=>{await app?.close();await pool.end();});
+afterAll(async()=>{await transferApp?.close();await app?.close();await pool.end();});
 
 it('requires a paid essence set before applications, isolates review authority and preserves idempotent decisions',async()=>{
  expect((await app.inject({method:'GET',url:'/v1/me/sharing-officer'})).statusCode).toBe(401);
@@ -491,7 +499,7 @@ it('allows only the configured highest administrator to promote and open V2 with
   expect((await pool.query('SELECT after_state FROM audit_log WHERE trace_id=$1',[key])).rows[0].after_state)
     .toMatchObject({applicationVersion:2,approvalVersion:3,rootException:true,agreement:{version,effectiveOn,digest}});
   expect((await pool.query('SELECT 1 FROM commerce_order WHERE member_id=$1',[root.memberId])).rowCount).toBe(0);
- }finally{config.memberAdministrationRootId=null;config.sharingAgreementV2EffectiveOn=null;}
+ }finally{config.memberAdministrationRootId=manager.memberId;config.sharingAgreementV2EffectiveOn=null;}
 });
 
 it('records simple approval, protects the first paid order, and clears expired V2 relations',async()=>{
@@ -622,6 +630,12 @@ it('records simple approval, protects the first paid order, and clears expired V
    expectedOfficerVersion:4,reason:'合成归属调整',remove:true,confirmed:true};
   expect((await command(manager,'customer_relation',{...commandInput,confirmed:false},true)).json().code).toBe('SHARING_CUSTOMER_CONFIRM_REQUIRED');
   expect((await command(officer,'customer_relation',commandInput,true)).statusCode).toBe(403);
+  expect((await command(profileOnly,'customer_relation',commandInput,true)).statusCode).toBe(403);
+  config.memberAdministrationRootId=profileOnly.memberId;
+  try{
+   // A root ID alone is insufficient, and holding card No. 1 alone is insufficient.
+   for(const actor of [profileOnly,manager])expect((await command(actor,'customer_relation',commandInput,true)).statusCode).toBe(403);
+  }finally{config.memberAdministrationRootId=manager.memberId;}
   const removeKey='sharing-customer-remove-exact';
   const removed=await expectOk(command(manager,'customer_relation',commandInput,true,removeKey));
   expect(removed).toEqual({controlVersion:2,removed:true});
@@ -638,6 +652,7 @@ it('records simple approval, protects the first paid order, and clears expired V
   await expectSnapshot(null);
   const restore={...commandInput,expectedOfficerVersion:6,expectedControlVersion:2,remove:false};
   expect((await command(manager,'customer_relation',{...restore,expectedControlVersion:1},true)).json().code).toBe('VERSION_CONFLICT');
+  expect((await command(profileOnly,'customer_relation',restore,true)).statusCode).toBe(403);
   expect(await expectOk(command(manager,'customer_relation',restore,true))).toEqual({controlVersion:3,removed:false});
   await expectSnapshot(officer.memberId);
   expect((await pool.query('SELECT 1 FROM commission_order_snapshot WHERE order_id=$1',[pausedOrder])).rowCount).toBe(0);
@@ -1424,4 +1439,300 @@ it('moves an unreleased direct sale exactly once, keeps the recipient’s own re
   INSERT INTO sharing_settlement_allocation(line_id,order_id,amount_cents) SELECT id,$3,5940 FROM line`,[batch.id,memberId,order.id]);
  await expect(allocate(original)).rejects.toThrow('SHARING_ALLOCATION_OWNER_MISMATCH');
  expect((await allocate(recipient.id)).rowCount).toBe(1);
+
+ // After the reservation is voided, a later admin decision can move this
+ // previously corrected order twice, including a return to a prior officer.
+ await grantTransferAccess(manager.memberId);
+ const lineId=(await pool.query('SELECT line_id FROM sharing_settlement_allocation WHERE order_id=$1',[order.id])).rows[0].line_id;
+ await expectOk(command(manager,'void_line',{lineId,expectedVersion:1,reason:'合成月结撤回'},true));
+ const third=await transferOfficer('再次转入');
+ for(const [memberId,recipientId,version] of [[recipient.id,third.memberId,2],[third.memberId,recipient.id,3]] as const){
+  const ids={memberId,buyerId,recipientId};
+  const {preview}=await expectOk(customerOptions(manager,{section:'preview',...ids}));
+  expect(preview).toMatchObject({transferCount:1,transferCents:5940});
+  const result=await expectOk(command(manager,'transfer_customer',{...ids,expectedVersion:version,expectedControlVersion:version,
+   expectedOfficerVersion:2,expectedRecipientVersion:2,previewToken:preview.token,reason:'合成再次调整',confirmed:true},true));
+  expect(result).toMatchObject({transferCount:1,version:version+1});
+  expect((await pool.query('SELECT DISTINCT referrer_member_id FROM effective_commission_ledger_entry WHERE order_id=$1',[order.id])).rows)
+   .toEqual([{referrer_member_id:recipientId}]);
+  expect((await service.orders(memberId,{id:order.id})).items).toHaveLength(0);
+  expect((await service.orders(recipientId,{id:order.id})).items[0]).toMatchObject({availableCents:5940});
+ }
+ expect((await pool.query('SELECT 1 FROM sharing_order_transfer WHERE order_id=$1',[order.id])).rowCount).toBe(2);
+ expect(await originalFacts()).toEqual(frozen);
+ const auditSql=(await readFile('scripts/audit-sharing-order-attribution.sql','utf8')).replace('\\set ON_ERROR_STOP on','');
+ const audit=await pool.query(auditSql);
+ expect(Array.isArray(audit)&&audit.filter(r=>r.command==='SELECT').map(r=>r.rows)).toContainEqual([
+  {transfers:'2',transferred_orders:'1',transfer_gaps:'0'}]);
+ const [,down]=(await readFile('db/migrations/202612260002_sharing_transfer.sql','utf8')).split('-- migrate:down');
+ const migration=await pool.connect();
+ try{
+  await migration.query('BEGIN');
+  await expect(migration.query(down!)).rejects.toThrow('SHARING_TRANSFER_REQUIRES_EVIDENCE_PRESERVATION');
+ }finally{await migration.query('ROLLBACK');migration.release();}
+});
+
+const customerOptions=(actor:any,payload:Record<string,unknown>)=>transferApp.inject({method:'POST',
+ url:'/v1/management/sharing-officer/customer-options',headers:auth(actor),payload});
+const grantTransferAccess=(memberId:string)=>pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+ SELECT $1,cap,'fixture','synthetic customer transfer','test','integration_fixture'
+ FROM unnest(ARRAY['member.manage','member.profile.read','commission.settlement.approve']) cap ON CONFLICT DO NOTHING`,[memberId]);
+
+async function transferOfficer(name:string,existingId?:string,v2=false){
+ const memberId=existingId??(await pool.query(`INSERT INTO member(display_name,registration_completed_at)
+  VALUES($1,now()-interval '4 months') RETURNING id`,[name])).rows[0].id;
+ const {rows:[row]}=await pool.query(`INSERT INTO sharing_officer(member_id,referral_code,state,version)
+  SELECT member_id,user_code,'active',2 FROM member_card_number WHERE member_id=$1 RETURNING referral_code`,[memberId]);
+ if(v2){
+  await pool.query(`WITH doc AS (
+    INSERT INTO sharing_v2_agreement_document(agreement_version,agreement_digest,effective_on,body_snapshot)
+    SELECT 'V2.0.3',encode(digest(body,'sha256'),'hex'),'2026-12-15',body::json
+    FROM (SELECT json_build_object('version','V2.0.3','effectiveOn','2026-12-15','title',$2::text)::text AS body) fixture RETURNING *)
+   INSERT INTO sharing_v2_application(member_id,application_version,agreement_version,agreement_digest,effective_on,accepted_at)
+   SELECT $1,1,agreement_version,agreement_digest,effective_on,now()-interval '2 hours' FROM doc`,[memberId,randomUUID()]);
+  await pool.query('UPDATE sharing_officer SET v2_application_version=1 WHERE member_id=$1',[memberId]);
+ }
+ await pool.query(`INSERT INTO sharing_officer_event(member_id,version,from_state,to_state,actor_id,reason,occurred_at)
+  VALUES($1,2,'pending','active',$2,'isolated-transfer',now()-interval '1 hour')`,[memberId,manager.memberId]);
+ return {memberId,code:row.referral_code};
+}
+async function transferFixture(){
+ await grantTransferAccess(manager.memberId);
+ const sale=await paidReferralFixture(),recipient=await transferOfficer('直推接收人',undefined,true);
+ const ids={memberId:sale.seller.memberId,buyerId:sale.customer.memberId,recipientId:recipient.memberId};
+ const preview=async()=> (await expectOk(customerOptions(manager,{section:'preview',...ids}))).preview;
+ const input=(p:{token:string})=>({...ids,expectedVersion:1,expectedControlVersion:1,expectedOfficerVersion:2,
+  expectedRecipientVersion:2,previewToken:p.token,reason:'合成直接归属纠正',confirmed:true});
+ const apply=(p:{token:string},key?:string)=>command(manager,'transfer_customer',input(p),true,key);
+ return {...sale,recipient,ids,preview,input,apply};
+}
+
+it('restricts adjustment to the configured first card, scopes searches and rechecks financial authority on submit',async()=>{
+ const {seller,customer,ids,preview,input,apply,ownership}=await transferFixture();
+ const staff=await expectOk(app.inject({method:'POST',remoteAddress:'192.0.2.55',url:'/v1/identity/dev',payload:{
+  externalUserId:'customer-control-staff',displayName:'sharing-manager',consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}}));
+ await grantTransferAccess(staff.memberId);
+ const list={section:'customers',memberId:seller.memberId,customerFilter:'retained'};
+ expect((await transferApp.inject({method:'POST',url:'/v1/management/sharing-officer/customer-options',payload:list})).statusCode).toBe(401);
+ const response=await customerOptions(staff,list);
+ expect(response.headers['cache-control']).toContain('no-store');
+ const read=await expectOk(Promise.resolve(response));
+ expect(read).toMatchObject({memberId:staff.memberId,scope:{customers:true,adjustCustomers:false,finance:true},items:[{id:customer.memberId}]});
+ const card=read.items[0].cardNumber;
+ expect(card).toMatch(/^No\. \d{5,}$/);
+ for(const search of [card,'退款客户'])expect((await expectOk(customerOptions(manager,{...list,search}))).items.map((r:any)=>r.id)).toEqual([customer.memberId]);
+ expect((await expectOk(customerOptions(manager,{...list,search:'没有这个客户'}))).items).toEqual([]);
+ const current=await expectOk(customerOptions(manager,{section:'current',buyerId:customer.memberId}));
+ expect(current).toMatchObject({scope:{adjustCustomers:true},officer:{id:seller.memberId,version:2},customer:{id:customer.memberId,version:1,controlVersion:1}});
+ const query={section:'targets',memberId:seller.memberId,buyerId:customer.memberId,search:'直推接收人'};
+ expect((await expectOk(customerOptions(manager,query))).items.some((r:any)=>r.id===ids.recipientId)).toBe(true);
+ expect((await customerOptions(staff,query)).statusCode).toBe(403);
+ const second=await transferOfficer('直推接收人乙');
+ const targets=await expectOk(customerOptions(manager,{...query,limit:1}));
+ expect(targets.hasMore).toBe(true);
+ const next=await expectOk(customerOptions(manager,{...query,limit:1,cursor:targets.nextCursor}));
+ expect([targets.items[0].id,next.items[0].id].sort()).toEqual([ids.recipientId,second.memberId].sort());
+ expect((await customerOptions(manager,{...query,search:'不同筛选',cursor:targets.nextCursor})).statusCode).toBe(422);
+ const valid=await preview();
+ expect(valid).toMatchObject({transferCount:1,transferCents:8940,paidCount:0,token:expect.any(String)});
+ const submit=(actor:any,changes:Record<string,unknown>)=>command(actor,'transfer_customer',{...input(valid),...changes},true);
+ expect((await submit(staff,{})).statusCode).toBe(403);
+ expect((await submit(manager,{confirmed:false})).statusCode).toBe(422);
+ expect((await submit(manager,{transferCents:1})).statusCode).toBe(422);
+ expect((await submit(manager,{orderIds:[]})).statusCode).toBe(422);
+ expect((await submit(manager,{reason:' '})).statusCode).toBe(422);
+ for(const key of ['memberId','buyerId','recipientId']){
+  expect((await submit(manager,{[key]:manager.memberId})).json().code).toBe('SHARING_SELF_REVIEW_FORBIDDEN');
+ }
+ for(const key of ['expectedVersion','expectedControlVersion','expectedOfficerVersion','expectedRecipientVersion']){
+  expect((await submit(manager,{[key]:7})).json().code).toBe('VERSION_CONFLICT');
+ }
+ await pool.query(`UPDATE authority_grant SET revoked_at=now(),revoked_by='fixture',revoke_reason='合成提交前撤权'
+   WHERE member_id=$1 AND capability='commission.settlement.approve' AND revoked_at IS NULL`,[manager.memberId]);
+ try{
+  const limited=await preview();
+  expect(limited.blockedReason).toBeTruthy();
+  expect(limited).toMatchObject({transferCount:0,transferCents:0,paidCount:0});
+  expect((await apply(valid)).statusCode).toBe(403);
+ }finally{await grantTransferAccess(manager.memberId);}
+ expect(await ownership()).toMatchObject({officer_id:seller.memberId});
+ expect((await pool.query('SELECT 1 FROM sharing_order_transfer WHERE order_id IN (SELECT id FROM commerce_order WHERE member_id=$1)',[ids.buyerId])).rowCount).toBe(0);
+});
+
+it('transfers every net unpaid direct sale once and preserves the recipient’s own parent, immutable ledger and subsequent refund path',async()=>{
+ const {customer,order,payment,seller,recipient,ids,preview,input,apply,ownership,metrics}=await transferFixture();
+ const parent=(await service.mine(seller.memberId)).officer!.referralCode;
+ await service.memberCommand(recipient.memberId,randomUUID(),'change_referrer',{code:parent,confirmed:true,expectedVersion:0});
+ const parentRelation=(await service.mine(recipient.memberId)).relation;
+ expect(parentRelation).toMatchObject({code:parent});
+ const ownPurchase=await seedOrder(recipient,false,true);await pay(ownPurchase);
+ const firstPreview=await preview();
+ expect(firstPreview).toMatchObject({transferCount:1,transferCents:8940});
+ const repeat=await seedOrder(customer),repeatPayment=await pay(repeat);
+ await refund(repeat,1000,repeatPayment);
+ await ship(repeat,true);await releaseSharingCommissions(pool);
+ expect((await apply(firstPreview)).json().code).toBe('VERSION_CONFLICT');
+ expect(await ownership()).toMatchObject({officer_id:seller.memberId});
+ const frozen=async()=> (await pool.query(`SELECT s.*,l.id,l.kind,l.referrer_member_id AS payee,l.amount_cents,l.source_fact_id
+  FROM commission_order_snapshot s JOIN commission_ledger_entry l USING(order_id)
+  WHERE s.order_id=ANY($1::uuid[]) ORDER BY l.id`,[[order.id,repeat.id,ownPurchase.id]])).rows;
+ const before=await frozen();
+ const current=await preview();
+ expect(current).toMatchObject({transferCount:2,transferCents:11280,paidCount:0});
+ const key=randomUUID();
+ const [moved,concurrent]=await Promise.all([expectOk(apply(current,key)),expectOk(apply(current,key))]);
+ expect(concurrent).toEqual(moved);
+ expect(moved).toMatchObject({transferred:true,version:2,controlVersion:2,transferCount:2,transferCents:11280,paidCount:0});
+ expect(await expectOk(apply(current,key))).toEqual(moved);
+ expect(await service.commandStatus(manager.memberId,key)).toEqual({state:'completed',result:moved});
+ await pool.query(`UPDATE authority_grant SET revoked_at=now(),revoked_by='fixture',revoke_reason='合成调整后撤权'
+   WHERE member_id=$1 AND capability='commission.settlement.approve' AND revoked_at IS NULL`,[manager.memberId]);
+ try{
+  expect(await service.commandStatus(manager.memberId,key)).toEqual({state:'completed',redacted:true});
+  expect((await apply(current,key)).statusCode).toBe(403);
+ }finally{await grantTransferAccess(manager.memberId);}
+ expect((await command(manager,'transfer_customer',{...input(current),reason:'重复请求内容不同'},true,key)).json().code).toBe('IDEMPOTENCY_CONFLICT');
+ expect((await apply(current)).json().code).toBe('VERSION_CONFLICT');
+ expect(await frozen()).toEqual(before);
+ const maintenance=await pool.connect();
+ try{
+  await maintenance.query(await readFile('scripts/reassign-sharing-order.sql','utf8'));
+  await maintenance.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+  await expect(maintenance.query(`SELECT pg_temp.reassign_sharing_order($1,$2,$3,$4,gen_random_uuid(),NULL,gen_random_uuid(),8940,'synthetic')`,
+   [order.id,customer.memberId,seller.memberId,recipient.memberId])).rejects.toThrow('SHARING_ORDER_ALREADY_TRANSFERRED');
+ }finally{await maintenance.query('ROLLBACK');maintenance.release();}
+ expect((await pool.query('SELECT order_id FROM sharing_order_transfer WHERE actor_id=$1 AND from_officer_id=$2 AND to_officer_id=$3',
+  [manager.memberId,seller.memberId,recipient.memberId])).rows.map(r=>r.order_id).sort()).toEqual([order.id,repeat.id].sort());
+ expect((await pool.query('SELECT DISTINCT referrer_member_id FROM effective_commission_ledger_entry WHERE order_id=ANY($1::uuid[])',
+  [[order.id,repeat.id]])).rows).toEqual([{referrer_member_id:recipient.memberId}]);
+ expect(await service.mine(recipient.memberId)).toMatchObject({relation:parentRelation,customerCount:1,metrics:{orderCount:2,pendingCents:8940,availableCents:2340}});
+ expect((await pool.query(`SELECT p.pending_orders,p.anchor_at=l.occurred_at AS anchored FROM (${sharingPerformanceSql}) p
+  JOIN effective_commission_ledger_entry l ON l.referrer_member_id=p.member_id AND l.order_id=$2 AND l.kind='release'
+  WHERE p.member_id=$1`,[recipient.memberId,repeat.id])).rows).toEqual([{pending_orders:'1',anchored:true}]);
+ expect(await metrics()).toMatchObject({orderCount:1,pendingCents:8940});
+ expect((await service.orders(seller.memberId,{id:order.id})).items).toEqual([]);
+ expect((await service.orders(seller.memberId,{id:ownPurchase.id})).items).toHaveLength(1);
+ const inspected=await expectOk(app.inject({url:'/v1/management/users/'+ids.buyerId+'/sections/sharing',headers:auth(manager)}));
+ expect(inspected.data).toMatchObject({relation:{referral_code:recipient.code},assignedReferrerName:'直推接收人',linkSourceName:'退款推荐人'});
+ expect(await payments.processOne(payment)).toBe('applied');
+ await reconcilePaidCustomers(pool);
+ const future=await seedOrder(customer,false,true);await pay(future);
+ expect((await pool.query('SELECT referrer_member_id FROM commission_order_snapshot WHERE order_id=$1',[future.id])).rows).toEqual([{referrer_member_id:recipient.memberId}]);
+ await refund(order,10000,payment);await ship(order,true);await releaseSharingCommissions(pool);
+ expect((await pool.query(`SELECT referrer_member_id,kind,amount_cents FROM effective_commission_ledger_entry WHERE order_id=$1 ORDER BY kind`,[order.id])).rows)
+  .toEqual([{referrer_member_id:recipient.memberId,kind:'accrual',amount_cents:'8940'},
+    {referrer_member_id:recipient.memberId,kind:'refund_reversal',amount_cents:'-3000'},
+    {referrer_member_id:recipient.memberId,kind:'release',amount_cents:'5940'}]);
+ expect(await ownership()).toMatchObject({officer_id:recipient.memberId});
+ expect(await metrics()).toMatchObject({orderCount:1,pendingCents:8940});
+ expect((await service.mine(recipient.memberId)).metrics).toMatchObject({orderCount:3,pendingCents:8940,availableCents:8280});
+});
+
+it('refuses disputed, reserved and in-flight sources atomically and leaves settled and fully reversed orders with their original payee',async()=>{
+ const {customer,seller,recipient,ids,order,payment,preview,apply,ownership}=await transferFixture();
+ const stillOpen=await seedOrder(customer);await pay(stillOpen);
+ const returned=await seedOrder(customer,false,true);
+ await refund(returned,29800,await pay(returned));
+ expect(await preview()).toMatchObject({transferCount:2,transferCents:11580,paidCount:0});
+ const blocked=async(reason:string)=>{
+  const p=await preview();
+  expect(p.blockedReason).toBeTruthy();
+  expect((await apply(p)).json().code).toBe('SHARING_TRANSFER_BLOCKED');
+  expect((await pool.query('SELECT state,blocked_reason FROM sharing_transfer_order_status WHERE order_id=$1',[order.id])).rows)
+   .toEqual([{state:'blocked',blocked_reason:reason}]);
+  expect(await ownership()).toMatchObject({officer_id:seller.memberId});
+  expect((await pool.query('SELECT 1 FROM sharing_order_transfer WHERE order_id=ANY($1::uuid[])',[[order.id,stillOpen.id]])).rowCount).toBe(0);
+ };
+ await refund(order,1000,payment,{beforeApply:()=>blocked('dispute')});
+ await ship(order,true);await releaseSharingCommissions(pool);
+ await service.memberCommand(seller.memberId,randomUUID(),'payee',{legalName:'合成推荐人',channel:'合成渠道',account:'SYNTHETIC-TRANSFER',expectedVersion:0});
+ const batch=(await pool.query("INSERT INTO sharing_settlement_batch(period,cutoff_at,created_by) VALUES('2001-01',now(),$1) RETURNING id",[manager.memberId])).rows[0];
+ const entry=(await pool.query(`WITH line AS (
+   INSERT INTO sharing_settlement_line(batch_id,member_id,gross_cents) VALUES($1,$2,8640) RETURNING id)
+  INSERT INTO sharing_settlement_allocation(line_id,order_id,amount_cents) SELECT id,$3,8640 FROM line RETURNING line_id`,[batch.id,ids.memberId,order.id])).rows[0];
+ await blocked('reserved');
+ const lineId=entry.line_id;
+ const reviewed=await expectOk(command(manager,'review_line',{lineId,expectedVersion:1,taxCents:0,taxNote:'合成审核'},true));
+ const locked=await expectOk(command(manager,'begin_payment',{lineId,expectedVersion:reviewed.version,netCents:8640,confirmed:true},true));
+ await blocked('reserved');
+ const paidAt=(await pool.query('SELECT clock_timestamp() AS at')).rows[0].at.toISOString();
+ await expectOk(command(manager,'record_payment',{lineId,expectedVersion:locked.version,netCents:8640,paidConfirmed:true,
+  paymentNote:'合成月结登记',paymentReference:'SYNTHETIC-TRANSFER-'+lineId,paidAt},true));
+ const p=await preview();
+ expect(p).toMatchObject({transferCount:1,transferCents:2640,paidCount:1});
+ expect(await expectOk(apply(p))).toMatchObject({transferred:true,transferCount:1,paidCount:1,transferCents:2640});
+ expect((await pool.query(`SELECT state,officer_id FROM sharing_transfer_order_status WHERE buyer_id=$1 ORDER BY state`,[ids.buyerId])).rows)
+  .toEqual([{state:'paid',officer_id:ids.memberId},{state:'refunded',officer_id:ids.memberId},{state:'transferable',officer_id:recipient.memberId}]);
+ expect((await service.mine(seller.memberId)).metrics).toMatchObject({settledCents:8640,pendingCents:0});
+ expect((await service.mine(recipient.memberId)).metrics).toMatchObject({orderCount:1,pendingCents:2640});
+ await refund(order,1000,payment);
+ expect((await service.mine(seller.memberId)).metrics).toMatchObject({outstandingRecoveryCents:300});
+ expect((await service.mine(recipient.memberId)).metrics).toMatchObject({outstandingRecoveryCents:0,pendingCents:2640});
+});
+
+it('protects a pending choice and prevents a cycle through a customer who is also an officer',async()=>{
+ const {ids,recipient,customer,seller,preview,apply,ownership}=await transferFixture();
+ const alternative=await transferOfficer('本人新选择',undefined,true);
+ const old=await preview();
+ await service.memberCommand(customer.memberId,randomUUID(),'change_referrer',{code:alternative.code,confirmed:true,expectedVersion:1});
+ expect((await customerOptions(manager,{section:'preview',...ids})).json().code).toBe('SHARING_CUSTOMER_REPLACEMENT_PENDING');
+ expect((await apply(old)).json().code).toBe('SHARING_CUSTOMER_REPLACEMENT_PENDING');
+ const prior=await service.mine(customer.memberId);
+ expect(prior.pendingReferrer?.code).toBe(alternative.code);
+ await service.memberCommand(customer.memberId,randomUUID(),'change_referrer',{code:prior.relation!.code,confirmed:true,
+  expectedVersion:1,expectedPendingId:prior.pendingReferrer!.id});
+ const open=await preview();
+ const buyerOfficer=await transferOfficer('客户兼分享官',customer.memberId);
+ await service.memberCommand(recipient.memberId,randomUUID(),'change_referrer',{code:buyerOfficer.code,confirmed:true,expectedVersion:0});
+ expect((await customerOptions(manager,{section:'preview',...ids})).json().code).toBe('SHARING_REFERRAL_CYCLE');
+ expect((await apply(open)).json().code).toBe('SHARING_REFERRAL_CYCLE');
+ expect(await ownership()).toMatchObject({officer_id:seller.memberId});
+ expect((await service.mine(recipient.memberId)).relation).toMatchObject({code:buyerOfficer.code});
+});
+
+it('lets the root align a no-order customer with their pending choice without a finance grant or synthetic earnings',async()=>{
+ const {seller,recipient}=await transferFixture();
+ const {rows:[client]}=await pool.query("INSERT INTO member(display_name,registration_completed_at) VALUES('未购客户',now()) RETURNING id");
+ const source=(await service.mine(seller.memberId)).officer!;
+ await service.memberCommand(client.id,randomUUID(),'change_referrer',{code:source.referralCode,confirmed:true,expectedVersion:0});
+ await service.memberCommand(client.id,randomUUID(),'change_referrer',{code:recipient.code,confirmed:true,expectedVersion:1});
+ const pending=(await service.mine(client.id)).pendingReferrer!;
+ const ids={memberId:seller.memberId,buyerId:client.id,recipientId:recipient.memberId};
+ const targets=await expectOk(customerOptions(manager,{section:'targets',memberId:ids.memberId,buyerId:ids.buyerId}));
+ expect(targets.items.map((r:any)=>r.id)).toEqual([recipient.memberId]);
+ await pool.query(`UPDATE authority_grant SET revoked_at=now(),revoked_by='fixture',revoke_reason='合成无佣金转归'
+   WHERE member_id=$1 AND capability='commission.settlement.approve' AND revoked_at IS NULL`,[manager.memberId]);
+ try{
+  const {preview,scope}=await expectOk(customerOptions(manager,{section:'preview',...ids}));
+  expect(scope).toMatchObject({adjustCustomers:true,finance:false});
+  expect(preview).toMatchObject({transferCount:0,transferCents:0,paidCount:0,blockedReason:''});
+  const input={...ids,expectedVersion:1,expectedControlVersion:1,expectedOfficerVersion:source.version,
+   expectedRecipientVersion:2,previewToken:preview.token,reason:'合成未购客户转归',confirmed:true};
+  const requests=await Promise.all([command(manager,'transfer_customer',input,true),command(manager,'transfer_customer',input,true)]);
+  expect(requests.map(r=>r.statusCode).sort()).toEqual([200,409]);
+  expect(requests.find(r=>r.statusCode===409)?.json().code).toBe('VERSION_CONFLICT');
+  expect(await service.mine(client.id)).toMatchObject({relation:{code:recipient.code,version:2},pendingReferrer:null});
+  expect((await pool.query('SELECT state FROM sharing_v2_referral_intent WHERE id=$1',[pending.id])).rows).toEqual([{state:'bound'}]);
+  expect((await pool.query('SELECT 1 FROM sharing_order_transfer WHERE to_officer_id=$1',[recipient.memberId])).rowCount).toBe(0);
+  expect((await service.mine(recipient.memberId)).metrics).toMatchObject({pendingCents:0,orderCount:0});
+ }finally{await grantTransferAccess(manager.memberId);}
+});
+
+it('allows a direct chain and refuses member choices that would close an active or pending loop',async()=>{
+ const parent=await transferOfficer('上级推荐人'),child=await transferOfficer('中间推荐人'),leaf=await transferOfficer('下级推荐人');
+ const pending=await transferOfficer('待生效推荐人',undefined,true);
+ const choose=(buyerId:string,code:string)=>service.memberCommand(buyerId,randomUUID(),'change_referrer',{code,confirmed:true,expectedVersion:0});
+ await choose(child.memberId,parent.code);
+ await choose(leaf.memberId,child.code);
+ await expect(service.previewReferrer(parent.memberId,leaf.code)).rejects.toMatchObject({code:'SHARING_REFERRAL_CYCLE'});
+ await expect(choose(parent.memberId,leaf.code)).rejects.toMatchObject({code:'SHARING_REFERRAL_CYCLE'});
+ await choose(parent.memberId,pending.code);
+ await expect(choose(pending.memberId,leaf.code)).rejects.toMatchObject({code:'SHARING_REFERRAL_CYCLE'});
+ expect(await service.mine(parent.memberId)).toMatchObject({relation:null,pendingReferrer:{code:pending.code}});
+ expect(await service.mine(child.memberId)).toMatchObject({relation:{code:parent.code}});
+ expect(await service.mine(leaf.memberId)).toMatchObject({relation:{code:child.code}});
+ const x=await transferOfficer('互选甲'),y=await transferOfficer('互选乙');
+ const outcomes=await Promise.allSettled([choose(x.memberId,y.code),choose(y.memberId,x.code)]);
+ expect(outcomes.filter(r=>r.status==='fulfilled')).toHaveLength(1);
+ expect(outcomes.find(r=>r.status==='rejected')).toMatchObject({reason:{code:'SHARING_REFERRAL_CYCLE'}});
 });

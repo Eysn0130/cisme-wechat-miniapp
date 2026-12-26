@@ -33,6 +33,11 @@ BEGIN
    RAISE EXCEPTION 'SHARING_REASSIGNMENT_ALREADY_RECORDED';
  END IF;
 
+ -- Only the first correction may use this maintenance path. Later transfers
+ -- must follow the effective owner and the current net ledger.
+ IF EXISTS(SELECT 1 FROM sharing_order_transfer WHERE order_id=order_key)
+ THEN RAISE EXCEPTION 'SHARING_ORDER_ALREADY_TRANSFERRED'; END IF;
+
  SELECT s.sharing_policy_id INTO STRICT policy FROM commission_order_snapshot s
   JOIN commission_ledger_entry l ON l.order_id=s.order_id AND l.id=accrual AND l.kind='accrual'
   WHERE s.order_id=order_key AND s.buyer_member_id=buyer AND s.referrer_member_id=original

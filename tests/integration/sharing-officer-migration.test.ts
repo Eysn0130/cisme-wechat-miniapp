@@ -14,8 +14,21 @@ beforeAll(async()=>{
 afterAll(async()=>{await pool.end();});
 it('removes only the unused bootstrap and reapplies while preserving prior tables',async()=>{
  const c=await pool.connect();try{await c.query('BEGIN');
+  const [transferUp,transferDown]=(await readFile('db/migrations/202612260002_sharing_transfer.sql','utf8')).split('-- migrate:down') as [string,string];
+  const views=async()=> (await c.query(`SELECT relname,pg_get_viewdef(oid) AS definition FROM pg_class
+   WHERE relname IN ('effective_commission_order_snapshot','effective_commission_ledger_entry') ORDER BY relname`)).rows;
+  const current=await views();
+  await c.query(transferDown);
+  expect((await c.query("SELECT to_regclass('public.sharing_order_transfer') AS name")).rows[0].name).toBeNull();
+  const original=await views();
+  await c.query(transferUp);
+  expect(await views()).toEqual(current);
+  await c.query(transferDown);
+  expect(await views()).toEqual(original);
   const [reassignUp,reassignDown]=(await readFile('db/migrations/202612260001_sharing_order_reassignment.sql','utf8')).split('-- migrate:down') as [string,string];
-  await c.query(reassignDown);await c.query(reassignUp);await c.query(reassignDown);
+  await c.query(reassignDown);await c.query(reassignUp);
+  expect(await views()).toEqual(original);
+  await c.query(reassignDown);
   const [offsetUp,offsetDown]=(await readFile('db/migrations/202612150002_sharing_offsets.sql','utf8')).split('-- migrate:down') as [string,string];
   await c.query(offsetDown);await c.query(offsetUp);await c.query(offsetDown);
   const [refundUp,refundDown]=(await readFile('db/migrations/202612150001_sharing_refund_rules.sql','utf8')).split('-- migrate:down') as [string,string];
@@ -42,6 +55,16 @@ it('removes only the unused bootstrap and reapplies while preserving prior table
   await c.query(approvalUp);
   expect((await c.query("SELECT to_regclass('public.sharing_v2_agreement_document') AS name")).rows[0].name).toBe('sharing_v2_agreement_document');
  }finally{await c.query('ROLLBACK');c.release();}
+});
+it('rejects an unverified transfer actor before considering order data',async()=>{
+ await expect(pool.query(`INSERT INTO sharing_order_transfer(order_id,relation_event_id,actor_id)
+   VALUES(gen_random_uuid(),gen_random_uuid(),gen_random_uuid())`)).rejects.toThrow('SHARING_TRANSFER_ACTOR_REQUIRED');
+});
+it('checks the full historical attribution audit against the migrated schema without writing data',async()=>{
+ const sql=(await readFile('scripts/audit-sharing-order-attribution.sql','utf8')).replace(/^\\set ON_ERROR_STOP on$/m,'');
+ const results=await pool.query(sql);
+ expect(Array.isArray(results)&&results.filter(r=>r.command==='SELECT').map(r=>r.rows)).toContainEqual([
+   {transfers:'0',transferred_orders:'0',transfer_gaps:'0'}]);
 });
 it('keeps the original approval instant for historical verification and protects a recorded new agreement',async()=>{
  const c=await pool.connect();

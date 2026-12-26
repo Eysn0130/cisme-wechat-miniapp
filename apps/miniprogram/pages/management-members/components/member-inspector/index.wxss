@@ -28,3 +28,6 @@
 .inspector-fact-value,.inspector-answer {overflow-wrap:anywhere;}
 @media(max-width:350px){.inspector-panel{padding-left:13px;padding-right:13px;}.inspector-links{column-gap:12px;}.inspector-metrics{display:grid;grid-template-columns:1fr 1fr;}}
 .inspector-metric--center {align-items:center;text-align:center;}
+
+.relation-value{min-width:0;flex:1;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--cisme-plum)}
+.inspector-heading-actions{flex-wrap:wrap}

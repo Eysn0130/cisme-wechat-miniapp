@@ -4,6 +4,7 @@ import type {Capability} from '@cisme/contracts';
 import {createHash,randomUUID} from 'node:crypto';
 import {AuthorityService,memberAdministrationCapabilities,matchesMemberAdministrationRoot,requireActiveMemberWithClient} from './authority.js';
 import {transaction,type DbClient} from './db.js';
+import {hasFirstMemberCard} from './sharingOfficerCustomerAdmin.js';
 import {userProjectionSql,userCountSql} from './memberAdministrationSql.js';
 import {userInput,userQuery,userQueryAccess,userId,userPhoneHash,userCursorScope,userCursor,userNext,userNumber,userReason,userFail,type UserScope,type UserQuery} from './memberAdministrationPolicy.js';
 import {DeliveryAddressService} from './deliveryAddress.js';
@@ -33,7 +34,7 @@ export class MemberAdministration{
   const isRoot=caps.includes('member.manage')&&await matchesMemberAdministrationRoot(c,this.config,actor);
   const has=(cap:Capability)=>caps.includes(cap),scope:UserScope={profile:true,contact:has('member.contact.read'),care:has('member.care.read'),orders:has('commerce.order.read'),points:has('commerce.money.reconcile'),rewards:has('commerce.fulfillment.manage')||has('commerce.product.manage')&&has('member.manage'),issueRewards:has('commerce.product.manage')&&has('member.manage'),administrators:isRoot,sharing:has('commission.read')||has('member.manage')||has('commission.settlement.approve'),commission:has('commission.read')||has('commission.settlement.approve'),finance:has('commission.settlement.approve'),support:has('support.read'),privacy:has('privacy.request.manage'),moderate:has('community.moderate')||has('editorial.manage'),manage:has('member.manage'),export:has('member.export')};
   // All currently granted scopes remain locked until projection and audit commit.
-  return {actor,scope,caps};
+  return {actor,scope:{...scope,adjustCustomers:isRoot&&await hasFirstMemberCard(c,actor)},caps};
  }
  async audit(c:DbClient,actor:string,target:string|null,action:string,details:Row={}){await c.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,after_state,trace_id)
  VALUES($1,$2,'member',$3,'MEMBER_ADMINISTRATION',$4,$5)`,[`member:${actor}`,action,target,details,randomUUID()]);}
@@ -109,9 +110,8 @@ export class MemberAdministration{
   const care=(await c.query(careProfilePortableQuery,[target])).rows[0];
   const answers=care&&base.erased_at==null?openCareAnswers(this.config,care):null;
   const questions=careQuestions.filter(q=>!q.sensitive||scope.care).map(q=>{const a=answers?.[q.id];return {id:q.id,title:q.title,sensitive:q.sensitive,status:a?.status??'unanswered',values:a?.values.map(v=>q.options.find(o=>o.value===v)?.label??v)??[]};});
-  const agreements=(await c.query(`SELECT DISTINCT ON(document_type) document_type AS type,document_version AS version,accepted_at AS "acceptedAt" FROM consent_acceptance WHERE member_id=$1 AND document_type IN ('terms','privacy') ORDER BY document_type,accepted_at DESC,id DESC`,[target])).rows;
   const grants=scope.manage?(await c.query("SELECT capability FROM authority_grant WHERE member_id=$1 AND environment=$2 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>clock_timestamp()) ORDER BY capability",[target,this.config.env])).rows.map(r=>r.capability):undefined;
-  return {agreements,...(grants?{capabilities:grants}:{}),birthday:base.birthday_month_day??null,wechatHandle:scope.contact?base.wechat_handle??null:null,profileVersion:base.profile_revision??0,updatedAt:base.updated_at??null,phoneBoundAt:base.bound_at??null,
+  return {...(grants?{capabilities:grants}:{}),birthday:base.birthday_month_day??null,wechatHandle:scope.contact?base.wechat_handle??null:null,profileVersion:base.profile_revision??0,updatedAt:base.updated_at??null,phoneBoundAt:base.bound_at??null,
    questionnaire:{version:care?.version??null,completedAt:care?.completed_at??null,erasedAt:base.erased_at??null,
     healthChoice:scope.care?care?.health_choice??null:undefined,questions:base.erased_at?[]:questions}};
  }

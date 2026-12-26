@@ -132,6 +132,15 @@ psql -X -f scripts/audit-sharing-order-attribution.sql
 2. 先部署含更正视图的 API 与 Worker，核实应用角色对更正表只有读取权。数据库迁移本身不转账或分配订单。经授权的维护连接加载 `scripts/reassign-sharing-order.sql`，在同一 SERIALIZABLE 事务按买家稳定顺序调用会话内的 `pg_temp.reassign_sharing_order`。按原始快照核对输入摘要、命中数、金额、其他客户、独立积分和审计，任一不符整批回滚。相同输入重放返回 false。
 3. 提交后以 `effective_commission_order_snapshot` 与 `effective_commission_ledger_entry` 读回两边客户、订单、唯一有效计提和税前余额。比对原始表未改、后续冲回与解冻受益人一致。检查用户管理、推广明细及全量对账。更正生效前可在同库回退应用。生效后不得切回只识别原始快照的旧应用，如遇异常先暂停相关结算，保全证据，在隔离库核对后通过兼容更正记录的版本前进修复。不得删除更正、覆盖流水或整库回滚。恢复时保留 ACL 并复核运行角色权限。
 
+## 小程序更改分享官客户归属
+
+按 PRD UM-04、SO-ATTR-DIRECT-01、SO-CUSTOMER-CONTROL-01 和 SO-CUSTOMER-TRANSFER-01 执行。部署前保留可恢复备份并在隔离库演练。先应用 `202612260002_sharing_transfer.sql`，核实 API 有新增转归和读取有效视图的权限，Worker 可读，运行角色不可改写已记转归。更新 API 与 Worker 后再交付小程序。迁移不调整任何现有关系。已转归订单不得再用上节单笔维护脚本重新分配。
+
+1. 管理员从「用户管理 → 用户详情 → 名下客户」或客户「当前归属」进入，也可从分享官审核详情进入名下客户。按昵称或编号核对人员。仅 No.00001 与环境配置的最高管理员身份一致且具备用户管理和资料读取权时可修改。涉及未完结佣金还要有结算审批权。不能经办本人相关的归属，不能形成循环。
+2. 换人直接点「更改」，勿先移除。核对原、新分享官以及未发放笔数与净额、已发放笔数，填写核实依据并再次确认。预占或付款中的记录交财务按原结算流程核对，退款、争议或支付待核清时先处理原单。未解除阻断前不变更客户或佣金。若资料变化，重新读取预览。超时先核对同一请求结果，避免重复提交。
+3. 「移除」保留会员和历史订单。误移除可在「已移除」逐条恢复仍有效且未被会员新选择取代的归属。仅希望更换推荐人时，会员自己的操作仍只影响新建订单。
+4. 核对双方客户数、推广订单、净佣金、后续退款和月结。只读运行 `scripts/audit-sharing-order-attribution.sql`，复核 `transfers`、`transferred_orders` 和 `transfer_gaps`。差异应为零。查证时按关系事件关联 `sharing.customer.transfer` 审计和 `sharing_order_transfer`，不得公开人员、原始单号或操作原因。发现差异暂停相关结算，保全证据并在隔离库复现。有转归记录后只使用能读取新视图和转归表的版本，禁止删流水或回退该迁移。
+
 ## Shutdown
 
 `docker compose -f infra/compose.yaml stop` preserves volumes. `down -v` destroys local database/object data and is allowed only for an explicitly disposable environment.

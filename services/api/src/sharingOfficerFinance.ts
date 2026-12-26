@@ -44,7 +44,8 @@ export class SharingOfficerFinance {
    const target=query.memberId?id(query.memberId).toLowerCase():null;
    const profile=capabilities.capabilities.includes('member.profile.read'),canReadPoints=profile&&capabilities.capabilities.includes('commerce.money.reconcile');
    const authority=this.service.authority;
-   const p=(await client.query(currentSharingPolicySql)).rows[0],result={memberId:actor,scope:{manage:canManage,customers:canManage&&profile,configure:canConfigure,read:canRead,finance:canFinance},policy:officerPolicyView(p)};
+   const adjustCustomers=canManage&&profile&&(await this.service.customerAccess(client,actor)).adjustCustomers;
+   const p=(await client.query(currentSharingPolicySql)).rows[0],result={memberId:actor,scope:{manage:canManage,customers:canManage&&profile,adjustCustomers,configure:canConfigure,read:canRead,finance:canFinance},policy:officerPolicyView(p)};
    if(section==='customers'){
     await authority.requireWithClient(client,actor,'member.manage');
     await authority.requireWithClient(client,actor,'member.profile.read');
