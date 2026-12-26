@@ -12,7 +12,7 @@ import {pageLimit,pageScope,readPageCursor,finishPage} from './keysetPage.js';
 import {sharingRefundCashSql,sharingV2Cutoff,sharingV2PaymentWindow} from './sharingOfficerV2.js';
 type Row=Record<string,any>;
 const v2AllocationSql=`EXISTS(SELECT 1 FROM sharing_settlement_allocation sa
- JOIN commission_order_snapshot cs ON cs.order_id=sa.order_id WHERE sa.line_id=l.id AND cs.sharing_v2_application_version IS NOT NULL)`;
+ JOIN effective_commission_order_snapshot cs ON cs.order_id=sa.order_id WHERE sa.line_id=l.id AND cs.sharing_v2_application_version IS NOT NULL)`;
 
 function lineView(r:Row){return {id:r.id,batchId:r.batch_id,period:r.period,state:payoutState(r),version:r.version,
  offsetCents:Number(r.offset_cents),offsets:r.offset_plan,carryCents:Number(r.carry_cents),payoutStartedAt:r.payout_started_at,
@@ -199,7 +199,7 @@ export class SharingOfficerFinance {
   const batch=(await client.query(`INSERT INTO sharing_settlement_batch(period,cutoff_at,created_by) VALUES($1,$2,$3)
    ON CONFLICT(period) DO UPDATE SET period=EXCLUDED.period RETURNING *`,[period,cutoff,actor])).rows[0];
   // Work in bounded officer pages. Repeating prepare only picks unprepared officers.
-  const owners=(await client.query(`SELECT DISTINCT s.referrer_member_id AS member_id FROM commission_order_snapshot s
+  const owners=(await client.query(`SELECT DISTINCT s.referrer_member_id AS member_id FROM effective_commission_order_snapshot s
    WHERE s.program='sharing_officer' AND s.source_kind='verified_commerce' AND s.created_at<$2
     AND NOT EXISTS(SELECT 1 FROM sharing_settlement_line l WHERE l.batch_id=$1 AND l.member_id=s.referrer_member_id AND l.state<>'voided')
     AND EXISTS(SELECT 1 FROM commission_ledger_entry e WHERE e.order_id=s.order_id AND e.kind='release'
@@ -234,7 +234,7 @@ export class SharingOfficerFinance {
   const orderId=id(input.orderId);await client.query('SELECT id FROM commerce_order WHERE id=$1 FOR UPDATE',[orderId]);
   const row=(await client.query(`${sharingOrderProjection} WHERE s.order_id=$1 AND s.program='sharing_officer'`,[orderId])).rows[0];
   if(!row)fail('SHARING_ORDER_NOT_FOUND','推广订单不存在',404);
-  const snapshot=(await client.query('SELECT referrer_member_id FROM commission_order_snapshot WHERE order_id=$1',[orderId])).rows[0];
+  const snapshot=(await client.query('SELECT referrer_member_id FROM effective_commission_order_snapshot WHERE order_id=$1',[orderId])).rows[0];
   if(!snapshot||snapshot.referrer_member_id===actor)fail('SHARING_BENEFICIARY_REVIEW_FORBIDDEN','不能登记自己的佣金回收',403);
   if(input.receivedConfirmed!==true)fail('SHARING_RECOVERY_CONFIRM_REQUIRED','请核对实收和税务凭证');
   if(input.combine===true)return allocateReceipt(client,actor,snapshot.referrer_member_id,orderId,input);

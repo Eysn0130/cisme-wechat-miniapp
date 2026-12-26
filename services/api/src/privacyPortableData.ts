@@ -202,7 +202,7 @@ export async function collectMemberPortableData(client:DbClient,config:AppConfig
       shares:(await client.query(`SELECT id,share_id,target_type,target_ref,state,created_at,expires_at
         FROM share_link WHERE member_id=$1 ORDER BY created_at,id`,[memberId])).rows,
       commission:(await client.query(`SELECT id,kind,amount_cents,occurred_at
-        FROM commission_ledger_entry WHERE referrer_member_id=$1 ORDER BY occurred_at,id`,[memberId])).rows,
+        FROM effective_commission_ledger_entry WHERE referrer_member_id=$1 ORDER BY occurred_at,id`,[memberId])).rows,
       settlementRequests:(await client.query(`SELECT id,amount_cents,state,created_at,decided_at,finalized_at
         FROM commission_settlement_request WHERE member_id=$1 ORDER BY created_at,id`,[memberId])).rows,
       creditConversions:(await client.query(`SELECT id,gross_cents,withholding_cents,credit_cents,

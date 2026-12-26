@@ -102,7 +102,7 @@ export class CommercialMembershipService {
     const [status,balance,referralRate] = await Promise.all([this.pool.query(`SELECT m.state,m.effective_at,m.expires_at,m.version,c.code,c.state AS code_state,a.status AS account_status,
       (a.status='active' AND m.state='active' AND m.effective_at<=now() AND (m.expires_at IS NULL OR m.expires_at>now())) AS eligible_now,
       (SELECT count(*)::int FROM commercial_referral_relation r WHERE r.referrer_member_id=$1) AS direct_referral_count,
-      (SELECT count(*)::int FROM commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
+      (SELECT count(*)::int FROM effective_commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
         WHERE s.referrer_member_id=$1 AND s.source_kind='verified_commerce' AND o.status='paid'
           AND EXISTS(SELECT 1 FROM commission_payment_inbox p WHERE p.order_id=o.id AND p.state='applied')) AS verified_order_count
       FROM commercial_membership m JOIN member a ON a.id=m.member_id LEFT JOIN commercial_referral_code c ON c.member_id=m.member_id WHERE m.member_id=$1`, [owner]),
@@ -354,7 +354,7 @@ export class CommercialMembershipService {
         count(s.order_id) FILTER(WHERE s.source_kind='verified_commerce' AND o.status='paid'
           AND EXISTS(SELECT 1 FROM commission_payment_inbox pay WHERE pay.order_id=o.id AND pay.state='applied'))::int AS verified_order_count
         FROM commercial_referral_relation r JOIN member a ON a.id=r.referred_member_id
-        LEFT JOIN commission_order_snapshot s ON s.buyer_member_id=r.referred_member_id AND s.referrer_member_id=$1
+        LEFT JOIN effective_commission_order_snapshot s ON s.buyer_member_id=r.referred_member_id AND s.referrer_member_id=$1
         LEFT JOIN commerce_order o ON o.id=s.order_id
         WHERE r.referrer_member_id=$1 AND ($2::timestamptz IS NULL OR (r.confirmed_at,r.referred_member_id)<($2::timestamptz,$3::uuid))
         GROUP BY r.referred_member_id,a.display_name,r.confirmed_at ORDER BY r.confirmed_at DESC,r.referred_member_id DESC LIMIT $4`,
@@ -378,7 +378,7 @@ export class CommercialMembershipService {
         s.cash_merchandise_cents-COALESCE(v.discount_cents,0) AS cash_merchandise_cents,
         (SELECT COALESCE(sum(e.amount_cents),0)::bigint FROM commission_ledger_entry e WHERE e.order_id=o.id) AS commission_net_cents
         FROM commerce_order o LEFT JOIN commerce_order_line l ON l.order_id=o.id AND l.line_number=1
-        LEFT JOIN commission_order_snapshot s ON s.order_id=o.id
+        LEFT JOIN effective_commission_order_snapshot s ON s.order_id=o.id
         LEFT JOIN commission_payment_inbox p ON p.order_id=o.id AND p.state='applied'
         LEFT JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=p.id
         WHERE ${attributed?"s.referrer_member_id":"o.member_id"}=$1
@@ -391,7 +391,7 @@ export class CommercialMembershipService {
         cashMerchandiseCents:attributed?Number(row.cash_merchandise_cents):null,
         commissionNetCents:attributed?Number(row.commission_net_cents):null}));
       matchingTotal=(await this.pool.query(attributed
-        ?`SELECT count(*)::int AS n FROM commission_order_snapshot WHERE referrer_member_id=$1`
+        ?`SELECT count(*)::int AS n FROM effective_commission_order_snapshot WHERE referrer_member_id=$1`
         :`SELECT count(*)::int AS n FROM commerce_order WHERE member_id=$1`,[id])).rows[0]?.n??0;
     }
     const page=finishPage(rows as Array<{cursorAt:string;id:string}>,limit,scope);

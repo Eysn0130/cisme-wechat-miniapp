@@ -172,7 +172,7 @@ export const portableQuerySpecs = [
   {section:'membership',collection:'shares',single:false,sql:`SELECT id,share_id,target_type,target_ref,state,created_at,expires_at
         FROM share_link WHERE member_id=$1 ORDER BY created_at,id`},
   {section:'membership',collection:'commission',single:false,sql:`SELECT id,kind,amount_cents,occurred_at
-        FROM commission_ledger_entry WHERE referrer_member_id=$1 ORDER BY occurred_at,id`},
+        FROM effective_commission_ledger_entry WHERE referrer_member_id=$1 ORDER BY occurred_at,id`},
   {section:'membership',collection:'settlementRequests',single:false,sql:`SELECT id,amount_cents,state,created_at,decided_at,finalized_at
         FROM commission_settlement_request WHERE member_id=$1 ORDER BY created_at,id`},
   {section:'membership',collection:'creditConversions',single:false,sql:`SELECT id,gross_cents,withholding_cents,credit_cents,

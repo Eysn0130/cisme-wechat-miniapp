@@ -58,7 +58,7 @@ const remainingPurchaseSql=`s.program='sharing_officer' AND s.source_kind='verif
  AND s.buyer_member_id=o.member_id AND s.referrer_member_id<>s.buyer_member_id
  AND ${paidReferralSql} AND ${retainedCashSql}>0`;
 
-const paymentJoin=`FROM commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
+const paymentJoin=`FROM effective_commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
  JOIN commission_payment_inbox payment ON payment.order_id=o.id
  JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id`;
 
@@ -167,13 +167,13 @@ export async function protectPaidRepeat(client:DbClient,buyer:string,orderId:str
 }
 
 export async function bindReleasedSharingCustomer(client:DbClient,orderId:string){
- const source=(await client.query(`SELECT s.buyer_member_id FROM commission_order_snapshot s
+ const source=(await client.query(`SELECT s.buyer_member_id FROM effective_commission_order_snapshot s
     WHERE s.order_id=$1 AND s.program='sharing_officer'`,[orderId])).rows[0];
  if(!source)return;
  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-relation:${source.buyer_member_id}`]);
  const promoted=await client.query(`UPDATE sharing_customer_relation r SET paid_protection=false,
    expires_at=CASE WHEN s.sharing_v2_application_version IS NULL THEN clock_timestamp()+make_interval(days=>p.attribution_days) END
-   FROM commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id,sharing_policy p,sharing_relation_event e
+   FROM effective_commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id,sharing_policy p,sharing_relation_event e
    WHERE s.order_id=$1 AND r.buyer_id=s.buyer_member_id AND r.officer_id=s.referrer_member_id
     AND e.buyer_id=r.buyer_id AND e.version=r.version AND p.id=r.policy_id AND r.paid_protection
     AND (s.sharing_relation_event_id=e.id OR (s.sharing_relation_event_id IS NULL AND o.paid_at>=r.effective_at))`,[orderId]);
@@ -183,7 +183,7 @@ export async function bindReleasedSharingCustomer(client:DbClient,orderId:string
 async function bindSharingCustomer(client:DbClient,orderId:string,protect:boolean){
  const snapshot=(await client.query(`SELECT buyer_member_id,referrer_member_id,sharing_v2_intent_id,(SELECT paid_at::text FROM commerce_order WHERE id=$1) AS paid_at,
    sharing_visit_id,sharing_policy_id,sharing_v2_application_version
-   FROM commission_order_snapshot WHERE order_id=$1 AND program='sharing_officer'
+   FROM effective_commission_order_snapshot WHERE order_id=$1 AND program='sharing_officer'
      AND NOT EXISTS(SELECT 1 FROM sharing_order_attribution_repair WHERE order_id=$1)
      AND (sharing_v2_intent_id IS NOT NULL OR (sharing_relation_event_id IS NULL AND sharing_visit_id IS NOT NULL))`,[orderId])).rows[0];
  if(!snapshot)return;
@@ -285,7 +285,7 @@ export const sharingPerformanceSql=`WITH active AS (
      AND NOT ${sharingDisputeSql('s')}
    THEN ship.receipt_confirmed_at+make_interval(days=>p.release_days)
   END AS valid_at,${sharingDisputeSql('s')} AS disputed
- FROM active a JOIN commission_order_snapshot s ON s.referrer_member_id=a.member_id
+ FROM active a JOIN effective_commission_order_snapshot s ON s.referrer_member_id=a.member_id
  JOIN commerce_order o ON o.id=s.order_id
  JOIN commission_payment_inbox payment ON payment.order_id=o.id
  JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
