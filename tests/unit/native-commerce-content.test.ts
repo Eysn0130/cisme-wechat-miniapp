@@ -14,12 +14,12 @@ const live=(patch:Partial<CatalogProduct>={}):CatalogProduct=>({
 });
 describe('approved commerce content and server authority',()=>{
   it.each([
-    ['aigerong-moisture-shampoo-280',1,['bottle','lather']],
-    ['aigerong-scalp-repair-essence-100',2,['tube','comb']]
-  ] as const)('packages distinct square product galleries and matching 5:4 share cards for %s',async(code,index,secondary)=>{
+    ['aigerong-moisture-shampoo-280',1,'campaign-v2',['bottle','lather']],
+    ['aigerong-scalp-repair-essence-100',2,'campaign-v1',['tube','comb']]
+  ] as const)('packages distinct square product galleries and matching 5:4 share cards for %s',async(code,index,campaign,secondary)=>{
     const materials=commerceContent.find(product=>product.code===code)!;
     const cover=materials.gallery[0]!;
-    expect(cover).toMatchObject({src:`/pages/product/assets/product${index}-campaign-v1.jpg`,width:1120,height:1120});
+    expect(cover).toMatchObject({src:`/pages/product/assets/product${index}-${campaign}.jpg`,width:1120,height:1120});
     expect(materials.gallery.slice(1).map(photo=>photo.src)).toEqual(secondary.map(name=>`/pages/product/assets/product${index}-${name}-v1.jpg`));
     for(const photo of materials.gallery){
       expect(photo.width).toBe(photo.height);
@@ -35,6 +35,13 @@ describe('approved commerce content and server authority',()=>{
     const items=commerceShopItems([]);expect(items).toHaveLength(2);
     expect(items.map(p=>p.displayPrice)).toEqual(['198','298']);
     for(const p of items){expect(p.catalogBound).toBe(false);expect(p.purchaseEnabled).toBe(false);expect(p.variants).toEqual([]);}
+  });
+  it('shows the 600 mL shampoo offer on the shop and detail pages even with an older catalog subtitle',()=>{
+    const shampoo=commerceContent[0]!;
+    const catalog=live({subtitle:'买 280 mL，享 620 mL'});
+    for(const item of [commerceShopItems([])[0],commerceShopItems([catalog])[0],commercePresentation(catalog,shampoo)]){
+      expect(item?.subtitle).toBe('买 280 mL，享 600 mL');
+    }
   });
   it('binds the exact admin product and preserves server stock and quote identifiers',()=>{
     const p=commerceShopItems([live()])[0]!;expect(p.catalogBound).toBe(true);expect(p.purchaseEnabled).toBe(true);
@@ -81,20 +88,22 @@ describe('approved commerce content and server authority',()=>{
     }
   });
 
-  it('makes packaged gallery photos readable by native preview without downloading public URLs',async()=>{
-    const files=new Set<string>();
+  it('copies the new shampoo cover once even if the old full-screen preview is cached',async()=>{
+    const old='wxfile://usr/cisme-product-preview-product1-campaign-v1.jpg';
+    const files=new Set([old]);
     const copyFile=vi.fn((args:{srcPath:string;destPath:string;success:()=>void})=>{
-      expect(args.srcPath).toMatch(/^pages\/product\/assets\/product2-/);
+      expect(args.srcPath).toMatch(/^pages\/product\/assets\/product[12]-/);
       files.add(args.destPath);
       args.success();
     });
     const access=(args:{path:string;success:()=>void;fail:()=>void})=>files.has(args.path)?args.success():args.fail();
     vi.stubGlobal('wx',{env:{USER_DATA_PATH:'wxfile://usr'},getFileSystemManager:()=>({access,copyFile})});
     try{
-      const local=commerceContent[1]!.gallery.map(photo=>photo.src);
+      const local=commerceContent.flatMap(item=>item.gallery.map(photo=>photo.src));
       const remote='https://example.test/other-product.jpg';
       const sources=[...local,remote];
       const expected=local.map(path=>'wxfile://usr/cisme-product-preview-'+path.split('/').pop());
+      expect(expected).not.toContain(old);
       expect(await productGalleryPreviewUrls(sources)).toEqual([...expected,remote]);
       expect(await productGalleryPreviewUrls(sources)).toEqual([...expected,remote]);
       expect(copyFile).toHaveBeenCalledTimes(local.length);
