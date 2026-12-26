@@ -32,6 +32,7 @@ const special:Record<string,string>={
  privacy_request_operator_reply:'privacy_request_id identifies the owner. The response body is private to that member and authorized privacy operators; actor_principal_id identifies a separate operator. Historical snapshots carry only the last response known before this migration. Immutable evidence requires an object-specific retention and backup rule.',
  ugc_author_follow:'follower and followed are different subjects; each relationship must not imply exporting the other member profile.',
  commercial_referral_relation:'referred and referrer are different subjects; only approved own projection, never both member profiles.',
+ sharing_order_transfer:'Restricted customer reassignment evidence. Project only the effective recipient’s own order and commission. Retain the actor, approval event and frozen ledger references for dispute resolution and transaction retention. Never expose other members, audit keys or internal identifiers.',
  sharing_order_reassignment:'Restricted correction evidence. Project only the effective officer’s own order and commission. Keep the checkout and payment facts, original ledger and approval reference for transaction retention and legal holds. Never export an internal approval reference or another member identity.',
  commission_order_snapshot:'buyer and referrer are distinct; financial retention and each subject projection are independent.',
  sharing_order_attribution_repair:'Resolve the buyer via the paid order, the separate sharing officer via the frozen visit and link, and the independent approver via approved_by. Restricted transaction evidence. Never raw-export the reason, visit, IDs, or approval actor. Transaction retention and legal holds apply.',
@@ -41,6 +42,12 @@ const special:Record<string,string>={
 function paths(name:string,seen=new Set<string>()):string[][]{
  // Only these direct parties own correction data. Following every order FK
  // through coupons and catalog administration can hide the actual recipient.
+ if(name==='sharing_order_transfer')return [
+  ['sharing_order_transfer.order_id -> commission_order_snapshot.order_id','commission_order_snapshot.buyer_member_id -> member.id','member.id'],
+  ['sharing_order_transfer.actor_id -> member.id','member.id'],
+  ['sharing_order_transfer.from_officer_id -> sharing_officer.member_id','sharing_officer.member_id -> member.id','member.id'],
+  ['sharing_order_transfer.to_officer_id -> sharing_officer.member_id','sharing_officer.member_id -> member.id','member.id']
+ ];
  if(name==='sharing_order_reassignment')return [
   ['sharing_order_reassignment.order_id -> commission_order_snapshot.order_id','commission_order_snapshot.buyer_member_id -> member.id','member.id'],
   ['sharing_order_reassignment.accrual_id -> commission_ledger_entry.id','commission_ledger_entry.referrer_member_id -> member.id','member.id'],
@@ -75,7 +82,7 @@ const result={schemaVersion:1,migrationSetSha256:schema.migrationSetSha256,scope
   fullSubjectResolverStatus:special[t.table]?'TYPED_RESOLVER_REQUIRED':'RELATIONSHIPS_MAPPED_NOT_EXPORT_AUTHORIZATION'}))};
 // New or changed tables are reviewed above. Keep unrelated approved
 // projections/typed ownership and retain new unknown columns as excluded.
-const changed=new Set(['daily_care_record','daily_care_record_revision','sharing_order_reassignment']);
+const changed=new Set(['daily_care_record','daily_care_record_revision','sharing_order_reassignment','sharing_order_transfer']);
 result.tables=result.tables.map(row=>{
  const prior=existing.get(row.table);if(!prior||changed.has(row.table))return row;
  const columns=new Set(tables.get(row.table)!.columns.map(c=>c.name));

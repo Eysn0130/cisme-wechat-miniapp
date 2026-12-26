@@ -1,0 +1,5 @@
+.officer-person-card{display:flex;align-items:center;gap:10px;width:100%;min-height:64px;padding:10px 12px;margin:0 0 9px;box-sizing:border-box;border:1rpx solid var(--cisme-line);border-radius:var(--cisme-radius-card);background:var(--cisme-card);color:var(--cisme-ink);text-align:left;line-height:1.35}
+.officer-review-person{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+.officer-person-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600}
+.officer-review-caption{color:var(--cisme-muted);font-size:var(--cisme-text-small);font-variant-numeric:tabular-nums;line-height:1.4;overflow-wrap:anywhere}
+.officer-review-caret{flex:none;width:14px;height:14px}

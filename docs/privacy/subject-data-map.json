@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "3aa52257d1e141f4a3fa17fbb875832723e20e2bec3f4878b7d446725af4eb5b",
+  "migrationSetSha256": "17fece9ee8c0f1b169fcc630f44c0759861c3d1775bb66f4b872388733cb84d6",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -10138,6 +10138,49 @@
         "relation_event_id",
         "application_version",
         "approval_ref",
+        "recorded_at"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
+      "fullSubjectResolverStatus": "TYPED_RESOLVER_REQUIRED"
+    },
+    {
+      "table": "sharing_order_transfer",
+      "subjectPaths": [
+        [
+          "sharing_order_transfer.order_id -> commission_order_snapshot.order_id",
+          "commission_order_snapshot.buyer_member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_order_transfer.actor_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_order_transfer.from_officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_order_transfer.to_officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "Restricted customer reassignment evidence. Project only the effective recipient’s own order and commission. Retain the actor, approval event and frozen ledger references for dispute resolution and transaction retention. Never expose other members, audit keys or internal identifiers.",
+      "exportFields": [],
+      "excludedFields": [
+        "order_id",
+        "relation_event_id",
+        "actor_id",
+        "application_version",
+        "relation_version",
+        "from_officer_id",
+        "to_officer_id",
+        "amount_cents",
+        "ledger_ids",
         "recorded_at"
       ],
       "syntheticErasureFields": [],

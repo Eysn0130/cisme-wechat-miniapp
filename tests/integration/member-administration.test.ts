@@ -33,8 +33,9 @@ it('reads the compact list without granting unrelated fields to a profile reader
 it.each(['profile','addresses','care','points','vouchers','orders','aftersales','sharing','sharing-orders','settlements','posts','comments','support','privacy','logs'])('reads owned %s including the empty state',async section=>{const r=await app.inject({method:'GET',url:`/v1/management/users/${member.memberId}/sections/${section}`,headers:auth(manager)});expect(r.statusCode,section+' '+r.body).toBe(200);expect(r.json().section).toBe(section);});
 it('shows unanswered profile fields and keeps administrative sharing actions out of personal logs',async()=>{
  const profile:any=await service.section(manager.memberId,reader.memberId,'profile');
+ expect(profile.data).not.toHaveProperty('agreements');
  expect(profile.data.questionnaire.questions).toEqual(expect.arrayContaining([expect.objectContaining({id:'source',status:'unanswered',values:[]})]));
- for(const action of ['sharing.apply','sharing.customer_relation','sharing.payee_read','sharing.approve_order_attribution','sharing.admin.customers.read'])
+ for(const action of ['sharing.apply','sharing.customer_relation','sharing.transfer_customer','sharing.customer.transfer','sharing.customer.remove','sharing.customer.restore','sharing.payee_read','sharing.approve_order_attribution','sharing.admin.customers.read'])
   await pool.query("INSERT INTO audit_log(principal_id,action,object_type,object_id,trace_id) VALUES($1,$2,'sharing_officer',$3,$4)",
    ['member:'+reader.memberId,action,reader.memberId,'synthetic-'+action]);
  const logs:any=await service.section(manager.memberId,reader.memberId,'logs');

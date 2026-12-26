@@ -29,7 +29,7 @@ async function mount(kind:'consumer'|'admin',query:Record<string,string>={}){
 beforeEach(()=>{vi.resetModules();vi.clearAllMocks();m.token='owner-session';m.context=0;m.pending=null;m.reducedMotion=false;
  m.catalog.mockResolvedValue({items:[],nextCursor:null});
  (globalThis as any).getApp=()=>({globalData:{sessionToken:m.token,apiBaseUrl:'https://staging-api.cisme.cn'}});
- (globalThis as any).wx={hideShareMenu:vi.fn(),showShareMenu:vi.fn(),stopPullDownRefresh:vi.fn(),getStorageSync:()=>'',showToast:vi.fn(),showModal:vi.fn(),nextTick:vi.fn(),env:{USER_DATA_PATH:'/synthetic'},getFileSystemManager:()=>({unlinkSync:vi.fn(),writeFileSync:vi.fn()}),navigateBack:vi.fn(),navigateTo:vi.fn()};
+ (globalThis as any).wx={hideShareMenu:vi.fn(),showShareMenu:vi.fn(),stopPullDownRefresh:vi.fn(),getStorageSync:()=>'',setStorageSync:vi.fn(),showToast:vi.fn(),showModal:vi.fn(),nextTick:vi.fn(),env:{USER_DATA_PATH:'/synthetic'},getFileSystemManager:()=>({unlinkSync:vi.fn(),writeFileSync:vi.fn()}),navigateBack:vi.fn(),navigateTo:vi.fn()};
  m.authority.mockResolvedValue({capabilities:['member.manage','commission.rate.manage','commission.read','commission.settlement.approve']});
 });
 afterEach(()=>{page?.stopAgreementTimers?.();page?.stopReviewPolling?.();page?.stopReviewApproval?.();vi.useRealTimers();});
@@ -270,23 +270,32 @@ it.each([['', 'V2.0'], ['条件已达成', 'V2.0.1']])('approves from the shared
  expect(p.data.items).toEqual([]);
  expect(wx.showToast).toHaveBeenCalledWith({title:'分享官已开通',icon:'none'});
 });
+const customerTap=(id:string,action='')=>({currentTarget:{dataset:{id,action}}});
+async function customerManager(officerId:string,buyerId=''){
+ let panel:any;
+ (globalThis as any).Component=(d:any)=>{panel={...d.methods,properties:{officerId,buyerId},data:structuredClone(d.data),
+   setData(v:any){Object.assign(this.data,v);},triggerEvent:vi.fn(),...d.lifetimes};};
+ await import('../../apps/miniprogram/pages/management-sharing/components/customer-manager/index');
+ panel.attached();await flush();
+ return panel;
+}
 it('filters by review event and requires a second confirmation to remove or restore a customer',async()=>{
  const applicant='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',buyer='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
  const row={memberId:applicant,displayName:'合成申请人',state:'suspended',version:3,reviewedAt:'2026-11-23T17:00:00Z',applicationAt:'2026-11-20T09:00:00Z',availablePoints:0};
- const scope={manage:true,customers:true},projection={memberId:owner,scope,items:[row]};
+ const scope={manage:true,customers:true,adjustCustomers:true},projection={memberId:owner,scope,items:[row]};
  let removed=false;
  const customer={id:buyer,displayName:'合成会员',cardNumber:'No. 00042',displayIdentity:'sharing-officer',availablePoints:0,version:1,restorable:true};
  m.read.mockImplementation((_page,path)=>{
-  if(path.includes('section=officer-detail'))return Promise.resolve({memberId:owner,detail:{officer:row,accountState:'active'}});
-  if(path.includes('section=customers')){
-   const showingRemoved=path.includes('customerFilter=removed');
-   return Promise.resolve({...projection,officerState:'suspended',officerVersion:3,
+  if(path?.includes('section=officer-detail'))return Promise.resolve({memberId:owner,detail:{officer:row,accountState:'active'}});
+  if(_page?.data?.section==='customers'){
+   const showingRemoved=_page.data.customerFilter==='removed';
+   return Promise.resolve({...projection,officer:{...row,id:applicant},
     items:showingRemoved===removed?[{...customer,controlVersion:removed?2:1,removedAt:removed?'2026-11-24':null}]:[]});
   }
   return Promise.resolve(projection);
  });
  m.command.mockImplementation(async(_owner,_action,input)=>{removed=input.remove;return {removed};});
- const p=await mount('admin');
+ let p=await mount('admin');
  p.onShow();await flush();
  p.filterChange({detail:{value:'2'}});await flush();
  expect(m.read.mock.calls.at(-1)?.[1]).toContain('&filter=reviewed');
@@ -294,23 +303,25 @@ it('filters by review event and requires a second confirmation to remove or rest
  const rowTap=(id:string)=>({currentTarget:{dataset:{id}}});
  p.selectOfficer(rowTap(applicant));await flush();
  p.openCustomers();await flush();
- expect(p.data.customers[0]).toMatchObject({cardNumber:'No. 00042',points:'0',badge:'sharing-officer',avatar:'/assets/icons/user-circle-plum.svg'});
- p.chooseCustomer(rowTap(buyer));
+ expect(p.data).toMatchObject({customerPanel:true,customerOfficerId:applicant,sheet:''});
+ p=await customerManager(applicant);
+ expect(p.data.items[0]).toMatchObject({cardNumber:'No. 00042',points:'0',badge:'sharing-officer',avatar:'/assets/icons/user-circle-plum.svg'});
+ p.choose(customerTap(buyer,'remove'));
  p.setData({reason:'确认测试'});
  vi.mocked(wx.showModal).mockResolvedValueOnce({confirm:false,cancel:true});
- await p.confirmCustomer();
+ await p.submit();
  expect(m.command).not.toHaveBeenCalled();
- expect(p.data.sheet).toBe('customer-decision');
+ expect(p.data.mode).toBe('remove');
  vi.mocked(wx.showModal).mockResolvedValue({confirm:true,cancel:false});
- await p.confirmCustomer();await flush();
+ await p.submit();await flush();
  expect(m.command).toHaveBeenLastCalledWith(owner,'customer_relation',expect.objectContaining({
   memberId:applicant,buyerId:buyer,remove:true,expectedVersion:1,expectedControlVersion:1,expectedOfficerVersion:3,confirmed:true
  }),true);
- expect(p.data.customers).toEqual([]);
- p.changeCustomerFilter({detail:{value:'1'}});await flush();
- p.chooseCustomer(rowTap(buyer));
+ expect(p.data.items).toEqual([]);
+ p.changeFilter({detail:{value:'removed'}});await flush();
+ p.choose(customerTap(buyer,'restore'));
  p.setData({reason:'恢复测试'});
- await p.confirmCustomer();
+ await p.submit();
  expect(m.command).toHaveBeenLastCalledWith(owner,'customer_relation',expect.objectContaining({remove:false,expectedControlVersion:2}),true);
  expect(wx.showModal).toHaveBeenLastCalledWith(expect.objectContaining({content:expect.stringContaining('资格恢复后的新订单才计佣')}));
 });
@@ -476,4 +487,88 @@ it('opens compact bills with optional details closed and resets finance forms on
  expect(p.data.lineEdit).toBe('void');
  choose();
  expect(p.data).toMatchObject({offsetOpen:false,lineEdit:'',wireAmount:'',reason:''});
+});
+const officer={id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',displayName:'原分享官',version:8,state:'active'};
+const customer={id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',displayName:'客户',version:3,controlVersion:4,restorable:true};
+const recipient={id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',displayName:'新分享官',version:5,cardNumber:'No.00027'};
+const preview={transferCount:2,transferCents:1400,paidCount:1,blockedReason:'',token:'a'.repeat(64)};
+const response={memberId:owner,scope:{customers:true,adjustCustomers:true,finance:true},officer,customer,recipient,preview,items:[recipient]};
+async function openTransfer(blockedReason=''){
+ m.read.mockImplementation(async({data:q})=>({...response,preview:q.section==='preview'?{...preview,blockedReason}:undefined}));
+ const panel=await customerManager('',customer.id);
+ expect(m.read).toHaveBeenCalledWith(expect.objectContaining({method:'POST',path:'/v1/management/sharing-officer/customer-options',data:{section:'current',buyerId:customer.id}}));
+ panel.choose(customerTap('','targets'));await flush();
+ expect(panel.data.mode).toBe('targets');
+ panel.choose(customerTap(recipient.id));await flush();
+ panel.reasonInput({detail:{value:'  已核实  '}});
+ expect(panel.data).toMatchObject({ready:true,mode:'preview',preview:{amount:'14.00',paidCount:1,transferCount:2}});
+ expect(m.read.mock.calls.at(-1)?.[0].data).toEqual({section:'preview',buyerId:customer.id,memberId:officer.id,recipientId:recipient.id});
+ return panel;
+}
+it('routes both user-detail deep links into the same customer component and clears them on hide',async()=>{
+ const p=await mount('admin',{tab:'current',buyerId:customer.id});p.onShow();
+ expect(p.data).toMatchObject({customerPanel:true,customerOfficerId:'',customerBuyerId:customer.id});
+ p.onHide();expect(p.data).toMatchObject({customerPanel:false,customerBuyerId:''});
+ p.onLoad({tab:'customers',memberId:officer.id});p.onShow();
+ expect(p.data).toMatchObject({customerPanel:true,customerOfficerId:officer.id,customerBuyerId:''});
+ p.exitCustomers();expect(wx.navigateBack).toHaveBeenCalledOnce();
+ expect(m.read).not.toHaveBeenCalled();
+});
+it('transfers the server-approved open balance without submitting member amounts or order selections',async()=>{
+ const panel=await openTransfer();
+ const result=deferred();m.command.mockReturnValueOnce(result.promise);
+ vi.mocked(wx.showModal).mockResolvedValue({confirm:true,cancel:false});
+ const first=panel.submit();await flush();await panel.submit();
+ expect(wx.showModal).toHaveBeenCalledWith(expect.objectContaining({content:expect.stringContaining('已发放佣金保留原账')}));
+ expect(m.command).toHaveBeenCalledOnce();
+ expect(m.command).toHaveBeenCalledWith(owner,'transfer_customer',{memberId:officer.id,buyerId:customer.id,recipientId:recipient.id,
+  expectedVersion:3,expectedControlVersion:4,expectedOfficerVersion:8,expectedRecipientVersion:5,previewToken:preview.token,reason:'已核实',confirmed:true},true);
+ result.resolve({transferred:true});await first;
+ expect(panel.triggerEvent).toHaveBeenCalledWith('exit');
+});
+it('blocks a reserved commission and refuses a confirmation from a different session',async()=>{
+ const panel=await openTransfer('打款中');await panel.submit();
+ expect(wx.showModal).not.toHaveBeenCalled();
+ m.read.mockResolvedValueOnce(response);await panel.load();
+ const confirm=deferred();vi.mocked(wx.showModal).mockReturnValueOnce(confirm.promise);
+ const submit=panel.submit();m.token='someone-else';confirm.resolve({confirm:true});await submit;
+ expect(m.command).not.toHaveBeenCalled();
+});
+it('rechecks a failed transfer without retaining a stale token or silently repeating a command',async()=>{
+ const panel=await openTransfer();vi.mocked(wx.showModal).mockResolvedValue({confirm:true,cancel:false});
+ m.command.mockRejectedValueOnce({status:409,title:'归属已变化'});
+ await panel.submit();
+ expect(panel.data).toMatchObject({mode:'current',error:'归属已变化',preview:null,customer:null,reason:'',readFailed:true});
+ await panel.submit();expect(m.command).toHaveBeenCalledOnce();
+ panel.retry();await flush();expect(panel.data.customer.id).toBe(customer.id);
+});
+it('restricts customer actions to server-granted adjustments and ignores stale searches or a detached panel',async()=>{
+ vi.useFakeTimers();
+ const list={...response,scope:{customers:true,adjustCustomers:false},items:[customer],customer:undefined};
+ m.read.mockResolvedValueOnce(list);
+ const panel=await customerManager(officer.id);
+ panel.choose(customerTap(customer.id,'targets'));panel.choose(customerTap(customer.id,'remove'));
+ expect(panel.data.mode).toBe('customers');expect(m.read).toHaveBeenCalledOnce();
+ const previous=deferred(),abort=vi.fn();
+ m.read.mockImplementationOnce(({registerAbort})=>{registerAbort(abort);return previous.promise;});
+ panel.searchInput({detail:{value:'旧'}});await vi.advanceTimersByTimeAsync(300);
+ m.read.mockResolvedValueOnce({...list,items:[]});
+ panel.searchInput({detail:{value:'新'}});await vi.advanceTimersByTimeAsync(300);
+ expect(abort).toHaveBeenCalledOnce();
+ expect(m.read.mock.calls.at(-1)?.[0].data).toMatchObject({memberId:officer.id,search:'新',customerFilter:'retained'});
+ previous.resolve(list);await flush();expect(panel.data.items).toEqual([]);
+ panel.searchInput({detail:{value:'取消'}});panel.detached();await vi.advanceTimersByTimeAsync(500);
+ expect(m.read).toHaveBeenCalledTimes(3);expect(m.command).not.toHaveBeenCalled();
+});
+it('retains an ambiguous result until it is reconciled, then rereads the current relationship',async()=>{
+ const panel=await openTransfer();vi.mocked(wx.showModal).mockResolvedValue({confirm:true,cancel:false});
+ m.command.mockImplementationOnce(async()=>{m.pending={key:'synthetic-recovery'};throw {status:503,title:'连接中断'};});
+ await panel.submit();expect(panel.data.pending).toBe(true);
+ await panel.submit();expect(m.command).toHaveBeenCalledOnce();
+ m.read.mockResolvedValueOnce({state:'not_found'});
+ await panel.recover(customerTap(''));expect(panel.data.notFound).toBe(true);
+ m.read.mockImplementationOnce(async()=>{m.pending=null;return {state:'completed'};});
+ m.read.mockResolvedValueOnce({...response,customer:null,officer:null});
+ await panel.recover(customerTap(''));await flush();
+ expect(panel.data).toMatchObject({mode:'current',pending:false,customer:null,officer:null,notFound:false});
 });

@@ -9,7 +9,8 @@ import {commissionBuckets,roundedCommissionCents} from './commissionPolicy.js';
 import {sharingFail as fail,sharingText as text,sharingId as id,sharingInt as int,sharingPolicyInput} from './sharingOfficerPolicy.js';
 import {pageLimit,pageScope,readPageCursor,finishPage} from './keysetPage.js';
 import {retainedCashSql,sharingRefundTotalSql,sharingDisputeSql,queuedReferralSql,protectPaidCustomer,restorePerformanceCustomers,bindReleasedSharingCustomer,clearSharingV2Referrals,setSharingV2Intent,sharingV2BasisPoints} from './sharingOfficerV2.js';
-import {changeSharingCustomer} from './sharingOfficerCustomerAdmin.js';
+import {changeSharingCustomer,customerAccess,lockOfficerHierarchy,preventCustomerCycle} from './sharingOfficerCustomerAdmin.js';
+import {sharingCustomerOptions,transferSharingCustomer} from './sharingOfficerTransfer.js';
 import {dashboardCustomerCount,dashboardCustomers,dashboardOrderFilters,dashboardProfiles,dashboardPurchases} from './sharingOfficerDashboard.js';
 
 type Row=Record<string,any>;
@@ -17,7 +18,7 @@ export type CheckoutSharingSource={shareId:string;visitKey:string};
 type OfficerVisitLink={officer_id:string;product_code:string;state:string;publication_status:string|null;
  qualification_status:string|null;member_status:string};
 function commandCapability(action:string):Capability|null{
- if(action==='officer_state'||action==='customer_relation')return 'member.manage';if(action==='policy')return 'commission.rate.manage';
+ if(action==='officer_state'||action==='customer_relation'||action==='transfer_customer')return 'member.manage';if(action==='policy')return 'commission.rate.manage';
  return ['prepare_month','review_line','void_line','begin_payment','mark_unknown','confirm_failure','record_payment','record_recovery','approve_order_attribution'].includes(action)?'commission.settlement.approve':null;
 }
 export const sharingHash=(input:unknown)=>createHash('sha256').update(JSON.stringify(input)).digest('hex');
@@ -170,15 +171,32 @@ export class SharingOfficerService {
  unseal(value:string,scope:string):Row{return openSharingPayload(this.config,value,scope);}
  async command(actorId:string|undefined,keyInput:string,action:string,input:Row,operation:(client:DbClient,actor:string)=>Promise<unknown>){
   const key=text(keyInput,'请求编号',8,160);
+  // Relationship and monthly preparation commands use explicit buyer,
+  // hierarchy or finance locks. Their checks need a fresh snapshot after any wait.
+  const freshAfterLock=['transfer_customer','prepare_month','customer_relation','change_referrer'].includes(action);
   return transaction(this.pool,async client=>{
    const actor=await requireActiveMemberWithClient(client,actorId);
    const required=commandCapability(action);if(required)await this.require(client,actor,required);
-   if(action==='customer_relation')await this.require(client,actor,'member.profile.read');
    const fingerprint=sharingCommandDigest(this.config,{action,input});
    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-command:${actor}:${key}`]);
+   const customer=action==='customer_relation'||action==='transfer_customer'?await customerAccess(client,this.config,actor):null;
+   if(customer&&!customer.adjustCustomers)fail('CAPABILITY_REQUIRED','仅最高管理员可调整客户归属',403);
    const prior=(await client.query('SELECT request_hash,response FROM sharing_command WHERE actor_id=$1 AND request_key=$2',[actor,key])).rows[0];
-   if(prior){if(prior.request_hash!==fingerprint)fail('IDEMPOTENCY_CONFLICT','同一请求编号对应了不同内容');return prior.response;}
+   if(prior){
+    if(prior.request_hash!==fingerprint)fail('IDEMPOTENCY_CONFLICT','同一请求编号对应了不同内容');
+    if(customer&&!customer.finance&&(prior.response?.transferCount||prior.response?.paidCount))
+     fail('CAPABILITY_REQUIRED','查看佣金调整结果需要结算审批权限',403);
+    return prior.response;
+   }
    const result=await operation(client,actor);
+   // Row locks prevent revocations while a write is in flight, but a grant
+   // can also expire during an order or relation lock wait.
+   if(customer){
+    await this.require(client,actor,'member.manage');
+    await this.require(client,actor,'member.profile.read');
+    const receipt=result as Row;
+    if(receipt.transferCount||receipt.paidCount)await this.require(client,actor,'commission.settlement.approve');
+   }
    await client.query('INSERT INTO sharing_command(actor_id,request_key,request_hash,response,required_capability) VALUES($1,$2,$3,$4,$5)',[actor,key,fingerprint,JSON.stringify(result),required]);
    const application=action==='apply' ? result as {version:number;agreement?:AgreementAcceptance;rootException?:boolean} : undefined;
    const evidence={requestHash:fingerprint,...(application?.agreement?{applicationVersion:application.version-(application.rootException?1:0),agreement:application.agreement}:{}),
@@ -186,7 +204,14 @@ export class SharingOfficerService {
    await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
     VALUES($1,$2,'sharing_officer',$3,$4,$5)`,[`member:${actor}`,`sharing.${action}`,actor,evidence,key]);
    return result;
-  },'SERIALIZABLE');
+  },freshAfterLock?'READ COMMITTED':'SERIALIZABLE');
+ }
+ customerAccess(client:DbClient,actor:string){return customerAccess(client,this.config,actor);}
+ async customerOptions(actorId:string|undefined,input:Row){
+  return transaction(this.pool,async client=>{
+   const actor=await requireActiveMemberWithClient(client,actorId);
+   return sharingCustomerOptions(client,this.config,actor,input);
+  },'REPEATABLE READ');
  }
  async require(client:DbClient,actor:string,cap:Capability){await this.authority.requireWithClient(client,actor,cap);}
  canPromote(client:DbClient,actor:string,state:string|undefined){return canPromoteSharingOfficer(client,this.config,actor,state);}
@@ -221,7 +246,14 @@ export class SharingOfficerService {
    const actor=await requireActiveMemberWithClient(client,actorId);
    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-command:${actor}:${key}`]);
    const prior=(await client.query('SELECT request_hash,response,required_capability FROM sharing_command WHERE actor_id=$1 AND request_key=$2',[actor,key])).rows[0];
-   if(prior){const allowed=!prior.required_capability||await this.authority.has(actor,prior.required_capability);return {state:prior.request_hash==='abandoned'?'abandoned':'completed',...(allowed?{result:prior.response}:{redacted:true})};}
+   if(prior){
+    let allowed=!prior.required_capability||await this.authority.has(actor,prior.required_capability,client);
+    if(prior.response?.transferred===true||typeof prior.response?.removed==='boolean'){
+     const access=await customerAccess(client,this.config,actor);
+     allowed=access.adjustCustomers&&(access.finance||!(prior.response.transferCount||prior.response.paidCount));
+    }
+    return {state:prior.request_hash==='abandoned'?'abandoned':'completed',...(allowed?{result:prior.response}:{redacted:true})};
+   }
    if(abandon){await client.query(`INSERT INTO sharing_command(actor_id,request_key,request_hash,response) VALUES($1,$2,'abandoned','{"abandoned":true}')`,[actor,key]);return {state:'abandoned'};}
    return {state:'not_found'};
   });
@@ -386,6 +418,7 @@ export class SharingOfficerService {
    const current=await this.relationWithClient(client,actor);
   const pending=await pendingSharingReferrer(client,actor,p?.enabled===true);
   const unchanged=current?.code===row.user_code;
+  if(!unchanged&&row.state==='active')await preventCustomerCycle(client,actor,row.member_id);
   return {code:row.user_code,label:row.display_name,displayName:row.display_name,
     eligible:row.state==='active'&&row.approved===true&&p?.enabled===true,unchanged,
     onFirstValidOrder:!unchanged&&(!!row.v2_application_version||!!current?.agreementVersion||!!pending),current};
@@ -393,9 +426,11 @@ export class SharingOfficerService {
  }
  private async changeReferrer(client:DbClient,actor:string,input:Row){
   if(input.confirmed!==true)fail('SHARING_REFERRER_CONFIRM_REQUIRED','请确认更换后的推荐人',422);
-  const code=text(input.code,'用户编号',12,12).toUpperCase(),p=(await client.query(currentSharingPolicySql)).rows[0];
-  if(!p?.enabled)fail('SHARING_UNAVAILABLE','当前暂不可更换推荐人',503);
+  const code=text(input.code,'用户编号',12,12).toUpperCase();
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-relation:${actor}`]);
+  await lockOfficerHierarchy(client,actor);
+  const p=(await client.query(currentSharingPolicySql)).rows[0];
+  if(!p?.enabled)fail('SHARING_UNAVAILABLE','当前暂不可更换推荐人',503);
   const prior=(await client.query(`SELECT r.*,o.v2_application_version,
     r.removed_at IS NULL AND r.effective_at<=clock_timestamp()
       AND (r.expires_at IS NULL OR r.expires_at>clock_timestamp()) AS is_current
@@ -415,6 +450,7 @@ export class SharingOfficerService {
    await client.query("UPDATE sharing_v2_referral_intent SET state='superseded' WHERE buyer_id=$1 AND state='pending' AND source='member_choice'",[actor]);
    return this.relationWithClient(client,actor);
   }
+  await preventCustomerCycle(client,actor,officer.member_id);
   if(officer.v2_application_version||current?.v2_application_version||pending){
    await setSharingV2Intent(client,actor,officer.member_id);
    return {pendingReferrer:await pendingSharingReferrer(client,actor,true),current:await this.relationWithClient(client,actor)};
@@ -518,6 +554,7 @@ export class SharingOfficerService {
  async adminCommand(actorId:string|undefined,key:string,action:string,input:Row){
   return this.command(actorId,key,action,input,async(client,actor)=>{
    if(action==='customer_relation')return changeSharingCustomer(client,actor,input);
+   if(action==='transfer_customer')return transferSharingCustomer(client,this.config,actor,input);
    if(action==='policy'){
     await this.require(client,actor,'commission.rate.manage');const p=sharingPolicyInput(input);
     const current=(await client.query(currentSharingPolicySql)).rows[0];if((current?.version??0)!==int(input.expectedVersion,'规则版本',0,2_000_000_000))fail('VERSION_CONFLICT','规则已更新，请重新加载');

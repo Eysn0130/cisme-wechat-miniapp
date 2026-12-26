@@ -233,8 +233,12 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
    sharingFail('SHARING_INPUT_INVALID','请求内容无效',422);
   return officers.readOwnPayee(r.memberId,r.body.reveal);
  });
- app.get<{Params:{key:string}}>('/v1/me/sharing-officer/commands/:key',r=>officers.commandStatus(r.memberId,r.params.key));
- app.post<{Params:{key:string}}>('/v1/me/sharing-officer/commands/:key/abandon',{bodyLimit:1000},r=>officers.commandStatus(r.memberId,r.params.key,true));
+ app.get<{Params:{key:string}}>('/v1/me/sharing-officer/commands/:key',(r,reply)=>{
+  reply.header('Cache-Control','private, no-store');return officers.commandStatus(r.memberId,r.params.key);
+ });
+ app.post<{Params:{key:string}}>('/v1/me/sharing-officer/commands/:key/abandon',{bodyLimit:1000},(r,reply)=>{
+  reply.header('Cache-Control','private, no-store');return officers.commandStatus(r.memberId,r.params.key,true);
+ });
  app.get<{Querystring:{limit?:string;cursor?:string;id?:string;lineId?:string;view?:string;month?:string;fulfillment?:string}}>('/v1/me/sharing-officer/orders',(r,reply)=>{reply.header('Cache-Control','private, no-store');return officers.orders(r.memberId,r.query);});
  app.get<{Querystring:{limit?:string;cursor?:string}}>('/v1/me/sharing-officer/customers',(r,reply)=>{
   reply.header('Cache-Control','private, no-store');
@@ -261,8 +265,12 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
  app.get<{Querystring:{section?:string;cursor?:string;limit?:string;filter?:string;batchId?:string;lineId?:string;memberId?:string;version?:string;customerFilter?:string;orderId?:string}}>('/v1/management/sharing-officer',(r,reply)=>{
   reply.header('Cache-Control','private, no-store');return officerFinance.management(r.memberId,r.query);
  });
+ app.post<{Body:Record<string,unknown>}>('/v1/management/sharing-officer/customer-options',{bodyLimit:4000},(r,reply)=>{
+  reply.header('Cache-Control','private, no-store');return officers.customerOptions(r.memberId,r.body);
+ });
  app.get<{Params:{id:string};Querystring:{cursor?:string;limit?:string}}>('/v1/management/sharing-officer/orders/:id',r=>officerFinance.orderDetail(r.memberId,r.params.id,true,r.query));
- app.post<{Body:{action:string;input:Record<string,unknown>}}>('/v1/management/sharing-officer/commands',{bodyLimit:12_000},r=>{
+ app.post<{Body:{action:string;input:Record<string,unknown>}}>('/v1/management/sharing-officer/commands',{bodyLimit:12_000},(r,reply)=>{
+  reply.header('Cache-Control','private, no-store');
   if(!r.body||typeof r.body.action!=='string'||!r.body.input||Array.isArray(r.body.input)||typeof r.body.input!=='object')sharingFail('SHARING_INPUT_INVALID','请求内容无效',422);
   return officerFinance.command(r.memberId,String(r.headers['idempotency-key']??''),r.body.action,r.body.input);
  });

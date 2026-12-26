@@ -26,13 +26,12 @@ Component({
     ...(m.activity?.recentAt?[{label:'最近记录',value:date(m.activity.recentAt)}]:[]),
     ...(s.orders&&m.commerce?[{label:'已付订单',value:number(m.commerce.paidOrderCount)+' 笔'}]:[]),
     ...(s.rewards&&m.rewards?.unclaimedRewards?[{label:'待领取奖励',value:number(m.rewards.unclaimedRewards)+' 份'}]:[]),
-    ...(s.sharing&&m.sharing?[{label:'当前归属',value:m.sharing.referrerName||'暂无'}]:[])
    ];
    const section=sections.some(v=>v.id===this.data.section)?this.data.section:sections[0]?.id||'posts';this.setData({member:m,scope:s,phoneText:s.contact?r.contact?.phone??'':'',sections,metrics,wideMetrics:metrics.some(v=>v.value.length>8),section,sectionLabel:sections.find(v=>v.id===section)?.label||'',memberStatus:labels[m.accountStatus]||m.accountStatus,onboardingLabel:labels[m.onboarding]||m.onboarding,registeredLabel:date(m.createdAt),facts,shortcuts,loading:false});if(this.properties.administratorMode&&s.administrators&&!runtime(this).administratorOpened){runtime(this).administratorOpened=true;void this.openAdministrator();}else if(this.data.tab!=='overview')await this.loadTab();
   }catch(e){if(this.current(epoch)){if([401,403,404].includes((e as {status?:number}).status??0))this.setData({...clean,metrics:[],facts:[],profileRows:[]});this.setData({error:userError(e)});}}finally{if(this.current(epoch))this.setData({loading:false});}},
   async loadTab(more=false):Promise<void>{if(!this.current()||!this.data.member||more&&!this.data.nextCursor)return;cancelPageReads(this);const epoch=++runtime(this).epoch,tab=this.data.tab,section=tab==='profile'?'profile':tab==='logs'?'logs':this.data.section,target=this.properties.memberId,day=section==='care'?this.data.day:'',key=tab+'/'+section+'/'+day,retain=runtime(this).loaded===key;this.setData({...(more?{moreLoading:true}:retain?{loading:true}:{loading:true,records:[],profile:null,sectionData:null,profileRows:[],sharingRows:[],nextCursor:null,emptyLabel:''}),error:''});try{const path='/v1/management/users/'+target+'/sections/'+section+'?limit=20'+(more?'&cursor='+encodeURIComponent(this.data.nextCursor!):'')+(day?'&day='+encodeURIComponent(day):''),r=await userRead<any>(this,path);if(!this.current(epoch))return;
    if(section==='profile'){const p=r.data;const questionLabels:Record<string,string>={source:'了解来源',age_group:'年龄段',gender:'性别',concerns:'护理关注',dye_perm:'近期染烫',shedding:'掉发情况',dandruff:'头屑情况',purchase_factors:'选购偏好',buying_habit:'购买习惯',preference:'体验偏好'};const profileRows:Array<{label:string;value:string;copy?:boolean;group?:string}>=[{group:'会员资料',label:'生日',value:p.birthday||'未填写'},...(this.data.scope?.contact?[{label:'微信号',value:p.wechatHandle||'未填写',copy:Boolean(p.wechatHandle)}]:[]),...(p.questionnaire?.erasedAt?[{label:'护理档案',value:'已撤回'}]:(p.questionnaire?.questions??[]).map((v:any)=>({label:questionLabels[v.id]||v.title.replace(/[？?]$/,''),value:v.status==='answered'?v.values.join('、'):v.status==='undisclosed'||v.status==='declined'?'不愿透露':v.status==='not_authorized'?'未授权':'未填写'})))];if(profileRows[this.data.scope?.contact?2:1])profileRows[this.data.scope?.contact?2:1]!.group='护理档案';
-    for(const a of p.agreements??[])profileRows.push({group:a===p.agreements[0]?'协议记录':'',label:a.type==='terms'?'用户协议':'隐私指引',value:a.version+' · '+date(a.acceptedAt)});if(p.capabilities){const groups:Record<string,string>={'member':'用户管理','commerce':'商城与交易','support':'客服','commission':'推广财务','community':'社区管理','editorial':'官方内容','privacy':'隐私受理'};const roles=[...new Set(p.capabilities.map((v:string)=>groups[v.split('.')[0]!]||'其他'))];profileRows.push({group:'权限',label:'管理职责',value:roles.length?roles.join('、'):'普通会员'});}this.setData({profile:p,profileRows});}
+    if(p.capabilities){const groups:Record<string,string>={'member':'用户管理','commerce':'商城与交易','support':'客服','commission':'推广财务','community':'社区管理','editorial':'官方内容','privacy':'隐私受理'};const roles=[...new Set(p.capabilities.map((v:string)=>groups[v.split('.')[0]!]||'其他'))];profileRows.push({group:'权限',label:'管理职责',value:roles.length?roles.join('、'):'普通会员'});}this.setData({profile:true,profileRows});}
    else if(section==='sharing'){
     const p=r.data,o=p.officer,c=p.commission;
     const assignedName=p.assignedReferrerName===undefined?(p.pendingReferrer?.label||p.relation?.referrer_name):p.assignedReferrerName;
@@ -88,6 +87,14 @@ Component({
    finally{if(this.current(epoch))this.setData({copyBusy:false});}
   },
   close(){this.deactivate();this.triggerEvent('close');},stop(){},
+  openRelation(e:WechatMiniprogram.TouchEvent){
+   const {scope,member}=this.data;
+   if(!this.current()||!scope?.manage||!scope.sharing||!member?.sharing||member.accountStatus!=='active')return;
+   const list=e.currentTarget.dataset.mode==='customers';
+   if(list?!['active','suspended'].includes(member.sharing.state):!scope.adjustCustomers||!member.sharing.referrerName)return;
+   wx.navigateTo({url:'/pages/management-sharing/index?tab='+(list?'customers&memberId=':'current&buyerId=')+encodeURIComponent(member.id),
+    fail:()=>{if(this.current())wx.showToast({title:'暂未打开，请重试',icon:'none'});}});
+  },
   expand(){if(this.current())wx.navigateTo({url:'/pages/management-members/detail/index?id='+encodeURIComponent(this.properties.memberId)+'&tab='+encodeURIComponent(this.data.tab)+'&section='+encodeURIComponent(this.data.section)+'&day='+encodeURIComponent(this.data.day)});},
   async openAdministrator(){
    if(!this.current()||!this.data.scope?.administrators||this.data.roleBusy)return;

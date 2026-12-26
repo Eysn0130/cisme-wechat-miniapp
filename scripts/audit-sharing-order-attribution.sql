@@ -9,16 +9,20 @@ WITH evidence AS (
   c.order_id IS NOT NULL AS staged,c.approved_at,registered.estimate_cents,quote_proof.count AS quote_count,
   accrual.count AS accrual_count,accrual.cents AS accrued_cents,accrual.correct_owner,
   (s.buyer_member_id=o.member_id AND s.referrer_member_id<>o.member_id
-   AND CASE WHEN s.sharing_v2_application_version IS NULL THEN policy.basis_points=s.basis_points
-    ELSE s.basis_points=3000 AND sharing_v2_approval_at(s.referrer_member_id,s.sharing_v2_application_version) IS NOT NULL END
-   AND (s.sharing_visit_id IS NULL OR bound_visit.visitor_id=o.member_id AND bound_link.officer_id=s.referrer_member_id
+   -- The original rate is immutable even when a later recipient uses another agreement.
+   AND s.basis_points=frozen.basis_points AND s.cash_merchandise_cents=frozen.cash_merchandise_cents
+   AND CASE WHEN frozen.sharing_v2_application_version IS NULL THEN policy.basis_points=frozen.basis_points
+    ELSE frozen.basis_points=3000 AND sharing_v2_approval_at(frozen.referrer_member_id,frozen.sharing_v2_application_version) IS NOT NULL END
+   AND (s.sharing_v2_application_version IS NULL
+     OR sharing_v2_approval_at(s.referrer_member_id,s.sharing_v2_application_version) IS NOT NULL)
+   AND (frozen.sharing_visit_id IS NULL OR bound_visit.visitor_id=o.member_id AND bound_link.officer_id=frozen.referrer_member_id
         AND bound_visit.bound_at IS NOT NULL)
-   AND CASE WHEN s.sharing_relation_event_id IS NOT NULL THEN
-    relation.buyer_id=o.member_id AND relation.to_officer_id=s.referrer_member_id
-      AND relation.visit_id IS NOT DISTINCT FROM s.sharing_visit_id
-   WHEN s.sharing_v2_intent_id IS NOT NULL THEN
-    intent.buyer_id=o.member_id AND intent.officer_id=s.referrer_member_id
-      AND intent.visit_id IS NOT DISTINCT FROM s.sharing_visit_id
+   AND CASE WHEN frozen.sharing_relation_event_id IS NOT NULL THEN
+    relation.buyer_id=o.member_id AND relation.to_officer_id=frozen.referrer_member_id
+      AND relation.visit_id IS NOT DISTINCT FROM frozen.sharing_visit_id
+   WHEN frozen.sharing_v2_intent_id IS NOT NULL THEN
+    intent.buyer_id=o.member_id AND intent.officer_id=frozen.referrer_member_id
+      AND intent.visit_id IS NOT DISTINCT FROM frozen.sharing_visit_id
    ELSE q.member_id=o.member_id AND bound_visit.share_id=q.sharing_source->>'shareId'
      AND bound_visit.visit_key=q.sharing_source->>'visitKey' AND EXISTS(
        SELECT 1 FROM commerce_order_line line WHERE line.order_id=o.id AND line.product_id=q.product_id
@@ -34,10 +38,11 @@ WITH evidence AS (
  FROM commerce_order o
  LEFT JOIN commerce_checkout_quote q ON q.id=o.source_quote_id
  LEFT JOIN effective_commission_order_snapshot s ON s.order_id=o.id
+ LEFT JOIN commission_order_snapshot frozen ON frozen.order_id=s.order_id
  LEFT JOIN sharing_policy policy ON policy.id=s.sharing_policy_id
- LEFT JOIN sharing_relation_event relation ON relation.id=s.sharing_relation_event_id
- LEFT JOIN sharing_v2_referral_intent intent ON intent.id=s.sharing_v2_intent_id
- LEFT JOIN sharing_visit bound_visit ON bound_visit.id=s.sharing_visit_id
+ LEFT JOIN sharing_relation_event relation ON relation.id=frozen.sharing_relation_event_id
+ LEFT JOIN sharing_v2_referral_intent intent ON intent.id=frozen.sharing_v2_intent_id
+ LEFT JOIN sharing_visit bound_visit ON bound_visit.id=frozen.sharing_visit_id
  LEFT JOIN sharing_link bound_link ON bound_link.share_id=bound_visit.share_id
  LEFT JOIN sharing_confirmed_order c ON c.order_id=o.id
  LEFT JOIN sharing_relation_event related ON related.id=c.relation_event_id
@@ -131,11 +136,11 @@ SELECT count(*) AS corrected_orders, count(*) FILTER (WHERE
   OR original.buyer_member_id IS DISTINCT FROM decision.buyer_id
   OR a.order_id IS DISTINCT FROM x.order_id OR a.kind IS DISTINCT FROM 'accrual'
   OR a.referrer_member_id IS DISTINCT FROM decision.from_officer_id
-  OR current_owner.referrer_member_id IS DISTINCT FROM decision.to_officer_id
-  OR current_owner.sharing_relation_event_id IS DISTINCT FROM decision.id
+  OR current_owner.referrer_member_id IS DISTINCT FROM COALESCE(latest.to_officer_id,decision.to_officer_id)
+  OR current_owner.sharing_relation_event_id IS DISTINCT FROM COALESCE(latest.relation_event_id,decision.id)
   OR decision.source IS DISTINCT FROM 'operations_confirmed'
   OR EXISTS (SELECT 1 FROM effective_commission_ledger_entry l WHERE l.order_id=x.order_id
-       AND l.referrer_member_id IS DISTINCT FROM decision.to_officer_id)
+       AND l.referrer_member_id IS DISTINCT FROM current_owner.referrer_member_id)
   OR NOT EXISTS (SELECT 1 FROM audit_log log WHERE log.object_id=x.order_id AND log.object_type='commerce_order'
        AND log.action='sharing.order_attribution.reassigned' AND log.after_state->>'approvalRef'=x.approval_ref
        AND log.after_state->>'relationEventId'=decision.id::text)
@@ -144,6 +149,53 @@ FROM sharing_order_reassignment x
  JOIN commission_order_snapshot original ON original.order_id=x.order_id
  JOIN commission_ledger_entry a ON a.id=x.accrual_id
  JOIN sharing_relation_event decision ON decision.id=x.relation_event_id
- JOIN effective_commission_order_snapshot current_owner ON current_owner.order_id=x.order_id;
+ JOIN effective_commission_order_snapshot current_owner ON current_owner.order_id=x.order_id
+ LEFT JOIN sharing_latest_order_transfer latest ON latest.order_id=x.order_id;
+
+-- Rebuild the ownership chain from the original snapshot, any one-time
+-- correction, then each admin decision. Later refunds never change the
+-- amount recorded at transfer time. Check them independently under the last owner.
+WITH chain AS (
+ SELECT t.*,lag(t.to_officer_id) OVER history AS previous_owner,
+  lag(t.ledger_ids) OVER history AS previous_entries,
+  lag(t.recorded_at) OVER history AS previous_at,
+  count(*) OVER (PARTITION BY t.relation_event_id) AS event_count,
+  sum(t.amount_cents) OVER (PARTITION BY t.relation_event_id) AS event_cents
+ FROM sharing_order_transfer t
+ WINDOW history AS (PARTITION BY t.order_id ORDER BY t.relation_version)
+)
+SELECT count(*) AS transfers,count(DISTINCT t.order_id) AS transferred_orders,
+ count(*) FILTER (WHERE
+  t.from_officer_id IS DISTINCT FROM COALESCE(t.previous_owner,correction.to_officer_id,original.referrer_member_id)
+  OR t.previous_at>t.recorded_at OR NOT (t.ledger_ids @> t.previous_entries)
+  OR decision.source<>'operations_confirmed' OR decision.visit_id IS NOT NULL
+  OR decision.occurred_at>t.recorded_at OR decision.version<>t.relation_version
+  OR decision.buyer_id<>original.buyer_member_id OR decision.from_officer_id IS DISTINCT FROM t.from_officer_id
+  OR decision.to_officer_id<>t.to_officer_id
+  OR (t.application_version IS NOT NULL AND
+     (sharing_v2_approval_at(t.to_officer_id,t.application_version)<=decision.occurred_at) IS NOT TRUE)
+  OR NOT EXISTS(SELECT 1 FROM audit_log log WHERE log.object_id=decision.buyer_id AND log.object_type='member'
+       AND log.action='sharing.customer.transfer' AND log.principal_id='member:'||t.actor_id::text
+       AND log.after_state->>'relationEventId'=decision.id::text
+       AND log.after_state->>'officerId'=t.to_officer_id::text
+       AND log.after_state->>'transferCount'=t.event_count::text AND log.after_state->>'transferCents'=t.event_cents::text)
+  OR captured.entries<>cardinality(t.ledger_ids) OR captured.net IS DISTINCT FROM t.amount_cents
+  OR current_owner.referrer_member_id<>latest.to_officer_id
+  OR current_owner.sharing_relation_event_id IS DISTINCT FROM latest.relation_event_id
+  OR current_owner.sharing_v2_application_version IS DISTINCT FROM latest.application_version
+  OR EXISTS (SELECT 1 FROM effective_commission_ledger_entry l WHERE l.order_id=t.order_id
+       AND l.referrer_member_id<>latest.to_officer_id)
+ ) AS transfer_gaps
+FROM chain t
+ JOIN commission_order_snapshot original ON original.order_id=t.order_id
+ LEFT JOIN sharing_order_reassignment x ON x.order_id=t.order_id
+ LEFT JOIN sharing_relation_event correction ON correction.id=x.relation_event_id
+ JOIN sharing_relation_event decision ON decision.id=t.relation_event_id
+ JOIN sharing_latest_order_transfer latest ON latest.order_id=t.order_id
+ JOIN effective_commission_order_snapshot current_owner ON current_owner.order_id=t.order_id
+ CROSS JOIN LATERAL (
+  SELECT count(*) AS entries,sum(l.amount_cents) FILTER(WHERE l.kind IN ('accrual','refund_reversal')) AS net
+  FROM commission_ledger_entry l WHERE l.order_id=t.order_id AND l.id=ANY(t.ledger_ids)
+ ) captured;
 
 ROLLBACK;

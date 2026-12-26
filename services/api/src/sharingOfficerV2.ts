@@ -291,8 +291,9 @@ export const sharingPerformanceSql=`WITH active AS (
  JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
  JOIN sharing_policy p ON p.id=s.sharing_policy_id
  LEFT JOIN commerce_shipment ship ON ship.order_id=o.id
- LEFT JOIN commission_ledger_entry l ON l.order_id=o.id AND l.kind='release' AND l.referrer_member_id=a.member_id
- WHERE ${remainingPurchaseSql} AND s.created_at>=a.approved_at
+ LEFT JOIN effective_commission_ledger_entry l ON l.order_id=o.id AND l.kind='release' AND l.referrer_member_id=a.member_id
+ LEFT JOIN sharing_order_transfer t ON t.order_id=s.order_id AND t.relation_event_id=s.sharing_relation_event_id
+ WHERE ${remainingPurchaseSql} AND COALESCE(t.recorded_at,s.created_at)>=a.approved_at
   AND s.sharing_v2_application_version IS NOT DISTINCT FROM a.v2_application_version
  UNION ALL
  -- A proven historical referral awaiting independent financial review can

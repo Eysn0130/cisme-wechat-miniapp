@@ -181,3 +181,19 @@ it('shows point reasons and balance deltas without repeating storage event names
  const entry=recordView({kind:'points',state:'grant_available',title:'care_day',changes:{available:5}});
  expect(entry).toMatchObject({title:'今日护理',stateLabel:'',amount:'+5',details:['可用 +5']});
 });
+it('keeps consent evidence out of the profile and distinguishes the parent from the officer’s customers',async()=>{
+ await inspector();
+ const member={...row,sharing:{state:'active',directCount:5,referrerName:'原分享官',linkSourceName:'访问来源'}};
+ component.setData({member,scope:{...scope,adjustCustomers:false}});
+ const tap=(mode:string)=>component.openRelation({currentTarget:{dataset:{mode}}});
+ tap('current');expect(wx.navigateTo).not.toHaveBeenCalled();
+ tap('customers');expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:'/pages/management-sharing/index?tab=customers&memberId='+id}));
+ component.setData({scope:{...scope,adjustCustomers:true}});
+ tap('current');expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:'/pages/management-sharing/index?tab=current&buyerId='+id}));
+ component.setData({tab:'profile',member:{...member,sharing:{state:'none',linkSourceName:'初次访问',assignedReferrerName:'待生效'}}});
+ tap('current');tap('customers');expect(wx.navigateTo).toHaveBeenCalledTimes(2);
+ m.read.mockResolvedValueOnce({data:{agreements:[{type:'terms',version:'test-agreement',acceptedAt:'2026-10-01'}],capabilities:['member.manage']}});
+ await component.loadTab();
+ expect(component.data.profileRows.map((r:any)=>r.label)).toEqual(['生日','微信号','管理职责']);
+ expect(JSON.stringify(component.data)).not.toContain('test-agreement');
+});

@@ -7,11 +7,8 @@ import {cancelPageReads} from '../../services/page-requests';
 import {commerceContextRevision} from '../../services/commerce-command-store';
 import {sectionTabValue} from '../../services/section-tabs';
 import {officerRead,officerCommand,officerPending,resolveOfficerPending,officerMoney,officerDate,officerError,officerLabels,officerHistoryRow,officerOrderStatus,type OfficerPending} from '../../services/sharing-officer';
-import {groupOfficerRows,officerFilters,officerReviewView,prepareCustomerRow,prepareOfficerRow,type CustomerRecord,type CustomerRow,type OfficerDay} from './review';
-const customerFilters=[{id:'retained',label:'当前归属'},{id:'removed',label:'已移除'},{id:'pending',label:'待生效'}];
-const customerEmpty={customers:[] as CustomerRow[],customerFilterIndex:0,customerCursor:null as string|null,customerMore:false,customerLoading:false,
- customerError:'',customerOfficerVersion:0,customerOfficerState:'',customerSelected:null as CustomerRow|null};
-const reviewEmpty={...customerEmpty,review:null as ReturnType<typeof officerReviewView>|null,reviewLoading:false,reviewError:'',reviewStale:false,reviewOpen:'',qualificationActions:false};
+import {groupOfficerRows,officerFilters,officerReviewView,prepareOfficerRow,type OfficerDay} from './review';
+const reviewEmpty={customerPanel:false,customerOfficerId:'',customerBuyerId:'',review:null as ReturnType<typeof officerReviewView>|null,reviewLoading:false,reviewError:'',reviewStale:false,reviewOpen:'',qualificationActions:false};
 const qualificationConfirmation:Record<string,string>={
  suspended:'暂停期间新订单不计佣，保留现有推荐归属和历史订单。',
  active:'仍保留归属的会员，从恢复后的新订单起计佣。暂停期间的订单不补计。',
@@ -22,13 +19,18 @@ function moneyInput(value:string){const m=/^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(val
 function viewRow(r:any){return {...r,...officerSettlement(r),...(r.orderStatus?{label:officerOrderStatus(r)}:{}),date:officerDate((r.state==='pending'?r.updatedAt:null)||r.paidAt||r.appliedAt||r.createdAt),gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),cash:officerMoney(r.cashMerchandiseCents),recovery:officerMoney(r.outstandingRecoveryCents)};}
 Page({
   dismissNativeKeyboardOnTap,
- alive:false,visible:false,epoch:0,reviewAttempt:0,customerAttempt:0,session:'',context:0,target:{memberId:'',batchId:'',lineId:'',orderId:'',tab:''},openedTarget:false,files:[] as Array<()=>void>,
- data:{...empty,targetMemberId:'',chromeStyle:currentChromeStyle(),loading:true,busy:false,tab:'officers',batchId:'',batchPeriod:'',filter:'all',filterIndex:0,filters:officerFilters.map(filter=>filter.label),customerFilters:customerFilters.map(filter=>filter.label),period:'',afterMemberId:'',continuePrepare:false,decisionState:'',decisionLabel:'',durations:['永久','按天'],priorities:['首次推荐','最近一次推荐']},
- onLoad(q:Record<string,string|undefined>={}){this.alive=true;this.target={memberId:q.memberId||'',batchId:q.batchId||'',lineId:q.lineId||'',orderId:q.orderId||'',tab:q.tab||''};
+ alive:false,visible:false,epoch:0,reviewAttempt:0,session:'',context:0,target:{buyerId:'',memberId:'',batchId:'',lineId:'',orderId:'',tab:''},openedTarget:false,files:[] as Array<()=>void>,
+ data:{...empty,targetMemberId:'',chromeStyle:currentChromeStyle(),loading:true,busy:false,tab:'officers',batchId:'',batchPeriod:'',filter:'all',filterIndex:0,filters:officerFilters.map(filter=>filter.label),period:'',afterMemberId:'',continuePrepare:false,decisionState:'',decisionLabel:'',durations:['永久','按天'],priorities:['首次推荐','最近一次推荐']},
+ onLoad(q:Record<string,string|undefined>={}){this.alive=true;this.target={buyerId:q.buyerId||'',memberId:q.memberId||'',batchId:q.batchId||'',lineId:q.lineId||'',orderId:q.orderId||'',tab:q.tab||''};
   const filterIndex=this.target.memberId?0:Math.max(0,officerFilters.findIndex(filter=>filter.id===q.filter));
   const now=new Date(Date.now()+8*3600_000);now.setUTCDate(0);
   this.setData({targetMemberId:this.target.memberId,period:now.toISOString().slice(0,7),filter:officerFilters[filterIndex]!.id,filterIndex});},
- onShow(){this.visible=true;this.epoch++;this.cleanup();const s=getApp<IAppOption>().globalData.sessionToken,c=commerceContextRevision();if(s!==this.session||c!==this.context)this.setData({...empty,batchId:'',batchPeriod:'',tab:'officers'});this.session=s;this.context=c;if(!this.openedTarget&&this.target.memberId)this.setData({tab:this.target.tab||'officers',batchId:this.target.batchId});if(requireMemberAccess())void this.load();},
+ onShow(){this.visible=true;this.epoch++;this.cleanup();const s=getApp<IAppOption>().globalData.sessionToken,c=commerceContextRevision();if(s!==this.session||c!==this.context)this.setData({...empty,batchId:'',batchPeriod:'',tab:'officers'});this.session=s;this.context=c;
+  if(this.target.tab==='customers'||this.target.tab==='current'){
+   if(requireMemberAccess())this.setData({loading:false,customerPanel:true,customerOfficerId:this.target.tab==='customers'?this.target.memberId:'',customerBuyerId:this.target.tab==='current'?this.target.buyerId:''});
+   return;
+  }
+  if(!this.openedTarget&&this.target.memberId)this.setData({tab:this.target.tab||'officers',batchId:this.target.batchId});if(requireMemberAccess())void this.load();},
  onHide(){this.visible=false;this.epoch++;cancelPageReads(this);this.setData({...empty,busy:false});},
  onUnload(){this.onHide();this.cleanup();this.alive=false;this.setData({...empty});},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
@@ -65,7 +67,7 @@ Page({
    else this.setData({error:officerError(e)});
   }}finally{if(this.current(epoch))this.setData({loading:false,busy:false});wx.stopPullDownRefresh();}},
  retry(){if(!this.data.busy)void this.load();},
- onPullDownRefresh(){if(!this.data.busy)void this.load();else wx.stopPullDownRefresh();},
+ onPullDownRefresh(){if(this.data.customerPanel){this.selectComponent('#customerManager')?.refresh();return;}if(!this.data.busy)void this.load();else wx.stopPullDownRefresh();},
  more(){if(!this.data.loading&&!this.data.busy&&this.data.hasMore)void this.load(true);},
  changeTab(e:unknown){const tab=sectionTabValue(e);if(this.data.busy||this.data.pending||!this.data.tabs.some(t=>t.id===tab)||tab===this.data.tab)return;cancelPageReads(this);this.epoch++;this.setData({tab,batchId:'',batchPeriod:'',items:[],officerGroups:[],nextCursor:null,hasMore:false});void this.load();},
  filterChange(e:WechatMiniprogram.CustomEvent){
@@ -115,74 +117,13 @@ Page({
   const selected=this.data.selected;
   if(!this.current()||this.data.sheet!=='officer'||!this.data.scope?.customers||this.data.busy||this.data.pending
     ||!this.data.review?.accountActive||!selected||selected.memberId===this.data.memberId||!['active','suspended'].includes(selected.state))return;
-  this.setData({...customerEmpty,sheet:'customers',error:''});
-  void this.readCustomers();
+  this.setData({customerPanel:true,customerOfficerId:selected.memberId,customerBuyerId:'',sheet:'',error:''});
  },
- async readCustomers(more=false){
-  const selected=this.data.selected,filter=customerFilters[this.data.customerFilterIndex];
-  if(!this.current()||this.data.sheet!=='customers'||!selected||!filter||this.data.customerLoading)return;
-  const epoch=this.epoch,attempt=++this.customerAttempt;
-  const current=()=>this.current(epoch)&&this.customerAttempt===attempt&&this.data.sheet==='customers'&&this.data.selected?.memberId===selected.memberId;
-  this.setData({customerLoading:true,customerError:''});
-  try{
-   const page=this.data.customerCursor&&more?'&cursor='+encodeURIComponent(this.data.customerCursor):'';
-   const result=await officerRead(this,`/v1/management/sharing-officer?section=customers&memberId=${encodeURIComponent(selected.memberId)}&customerFilter=${filter.id}&limit=20${page}`);
-   if(!current())return;
-   if(result.memberId!==this.data.memberId||!result.scope?.customers){
-    this.closeAll();void this.load();return;
-   }
-   const records:CustomerRecord[]=result.items??[];
-   const items=await Promise.all(records.map(prepareCustomerRow));
-   if(!current())return;
-   const customers=more?[...new Map([...this.data.customers,...items].map(row=>[row.id,row])).values()]:items;
-   this.setData({customers,customerCursor:result.nextCursor??null,customerMore:Boolean(result.hasMore),
-    customerOfficerVersion:result.officerVersion,customerOfficerState:result.officerState});
-  }catch(error){if(current()){
-   if((error as {code?:string}).code==='CAPABILITY_REQUIRED'){this.closeAll();void this.load();return;}
-   this.setData({customerError:officerError(error)});
-  }}finally{if(current())this.setData({customerLoading:false});}
- },
- changeCustomerFilter(e:WechatMiniprogram.CustomEvent){
-  const index=Number(e.detail.value);
-  if(this.data.busy||this.data.pending||!customerFilters[index]||index===this.data.customerFilterIndex)return;
-  this.customerAttempt++;
-  this.setData({...customerEmpty,customerFilterIndex:index});
-  void this.readCustomers();
- },
- retryCustomers(){void this.readCustomers();},
- moreCustomers(){if(this.data.customerMore)void this.readCustomers(true);},
- chooseCustomer(e:WechatMiniprogram.TouchEvent){
-  if(!this.current()||this.data.sheet!=='customers'||!this.data.scope?.customers||this.data.busy||this.data.pending||this.data.customerLoading||this.data.customerError)return;
-  const row=this.data.customers.find(item=>item.id===e.currentTarget.dataset.id);
-  if(!row||row.pending||row.id===this.data.memberId||row.expired||(row.removedAt&&!row.restorable))return;
-  this.setData({sheet:'customer-decision',customerSelected:row,reason:'',error:''});
- },
- async confirmCustomer(){
-  const row=this.data.customerSelected,selected=this.data.selected,reason=this.data.reason.trim();
-  if(!this.current()||this.data.sheet!=='customer-decision'||!this.data.scope?.customers||!row||row.pending||!selected||this.data.pending||this.data.busy||reason.length<2)return;
-  const epoch=this.epoch,remove=!row.removedAt,action=remove?'移除归属':'恢复归属';
-  const content=remove?'移除后，这名会员的新订单不计入此分享官名下。':
-   this.data.customerOfficerState==='suspended'?'归属将恢复。分享官资格恢复后的新订单才计佣。':'恢复后的新订单计入此分享官名下。';
-  const input={memberId:selected.memberId,buyerId:row.id,expectedVersion:row.version,expectedControlVersion:row.controlVersion,
-   expectedOfficerVersion:this.data.customerOfficerVersion,reason,remove,confirmed:true};
-  this.setData({busy:true,error:''});
-  try{
-   const confirmation=await wx.showModal({title:action,content:content+'历史订单按原归属处理。',confirmText:remove?'确认移除':'确认恢复'});
-   if(!confirmation.confirm||!this.current(epoch))return;
-   await officerCommand(this.data.memberId,'customer_relation',input,true);
-   if(!this.current(epoch))return;
-   wx.showToast({title:remove?'已移除归属':'已恢复归属',icon:'none'});
-   this.setData({sheet:'customers',customerSelected:null,customers:[],customerMore:false,customerCursor:null,reason:''});
-   void this.readCustomers();
-  }catch(error){if(this.current(epoch)){
-   const code=(error as {code?:string}).code;
-   if(code==='CAPABILITY_REQUIRED'){this.closeAll();void this.load();return;}
-   if(['VERSION_CONFLICT','SHARING_CUSTOMER_EXPIRED','SHARING_CUSTOMER_REPLACEMENT_PENDING'].includes(code??'')){
-    this.setData({sheet:'customers',customerSelected:null,reason:''});
-    wx.showToast({title:officerError(error),icon:'none'});
-    void this.readCustomers();
-   }else this.setData({error:officerError(error),pending:officerPending(this.data.memberId)});
-  }}finally{if(this.current(epoch))this.setData({busy:false});}
+ exitCustomers(){
+  if(!this.current())return;
+  if(!this.data.selected){this.back();return;}
+  this.setData({...reviewEmpty,sheet:'officer',reason:'',error:'',pending:officerPending(this.data.memberId)});
+  void this.readOfficerReview();
  },
  chooseDecision(e:WechatMiniprogram.TouchEvent){
   if(!this.current()||!this.data.scope?.manage||this.data.busy||this.data.pending||this.data.sheet!=='officer'||!this.data.selected||this.data.selected.memberId===this.data.memberId)return;
@@ -222,10 +163,8 @@ Page({
  close(){
   if(this.data.busy)return;
   const sheet=this.data.sheet;
-  if(sheet==='customer-decision'){this.setData({sheet:'customers',customerSelected:null,reason:'',error:''});return;}
-  if(sheet==='customers'||sheet==='decision'){
-   this.customerAttempt++;
-   this.setData({...customerEmpty,sheet:'officer',reason:'',approving:false,error:''});
+  if(sheet==='decision'){
+   this.setData({sheet:'officer',reason:'',approving:false,error:''});
    void this.readOfficerReview();
    return;
   }
@@ -233,7 +172,6 @@ Page({
  },
  closeAll(){
   this.reviewAttempt++;
-  this.customerAttempt++;
   this.setData({...reviewEmpty,sheet:'',selected:null,payee:null,orderDetail:null,history:[],historyCursor:null,historyMore:false,historyLoading:false,reason:'',approving:false,taxNote:'',reference:'',paymentNote:'',error:''});
  },
  stop(){},
