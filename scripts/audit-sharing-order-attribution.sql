@@ -33,7 +33,7 @@ WITH evidence AS (
   visits.has_visit,visits.same_product
  FROM commerce_order o
  LEFT JOIN commerce_checkout_quote q ON q.id=o.source_quote_id
- LEFT JOIN commission_order_snapshot s ON s.order_id=o.id
+ LEFT JOIN effective_commission_order_snapshot s ON s.order_id=o.id
  LEFT JOIN sharing_policy policy ON policy.id=s.sharing_policy_id
  LEFT JOIN sharing_relation_event relation ON relation.id=s.sharing_relation_event_id
  LEFT JOIN sharing_v2_referral_intent intent ON intent.id=s.sharing_v2_intent_id
@@ -49,7 +49,7 @@ WITH evidence AS (
  CROSS JOIN LATERAL (
   SELECT count(*) AS count,COALESCE(sum(e.amount_cents),0) AS cents,
    COALESCE(bool_and(e.referrer_member_id=s.referrer_member_id),false) AS correct_owner
-  FROM commission_ledger_entry e WHERE e.order_id=o.id AND e.kind='accrual'
+  FROM effective_commission_ledger_entry e WHERE e.order_id=o.id AND e.kind='accrual'
  ) accrual
  CROSS JOIN LATERAL (
   SELECT CASE WHEN count(*)=1 THEN
@@ -113,7 +113,7 @@ WITH customers AS (
  GROUP BY r.officer_id
 ), paid AS (
  SELECT s.referrer_member_id,count(*) AS attributed_paid_orders
- FROM commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
+ FROM effective_commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
  WHERE s.program='sharing_officer' AND o.status='paid' AND o.transaction_source_kind='verified_commerce'
  GROUP BY s.referrer_member_id
 )
@@ -123,5 +123,27 @@ SELECT so.state,count(*) AS officers,sum(COALESCE(c.effective_direct_customers,0
 FROM sharing_officer so
 LEFT JOIN customers c ON c.officer_id=so.member_id LEFT JOIN paid p ON p.referrer_member_id=so.member_id
 GROUP BY so.state ORDER BY so.state;
+
+-- An ordinary change of referrer never moves past sales. Verify any
+-- exceptional effective owner against both original facts and the decision.
+SELECT count(*) AS corrected_orders, count(*) FILTER (WHERE
+  original.referrer_member_id IS DISTINCT FROM decision.from_officer_id
+  OR original.buyer_member_id IS DISTINCT FROM decision.buyer_id
+  OR a.order_id IS DISTINCT FROM x.order_id OR a.kind IS DISTINCT FROM 'accrual'
+  OR a.referrer_member_id IS DISTINCT FROM decision.from_officer_id
+  OR current_owner.referrer_member_id IS DISTINCT FROM decision.to_officer_id
+  OR current_owner.sharing_relation_event_id IS DISTINCT FROM decision.id
+  OR decision.source IS DISTINCT FROM 'operations_confirmed'
+  OR EXISTS (SELECT 1 FROM effective_commission_ledger_entry l WHERE l.order_id=x.order_id
+       AND l.referrer_member_id IS DISTINCT FROM decision.to_officer_id)
+  OR NOT EXISTS (SELECT 1 FROM audit_log log WHERE log.object_id=x.order_id AND log.object_type='commerce_order'
+       AND log.action='sharing.order_attribution.reassigned' AND log.after_state->>'approvalRef'=x.approval_ref
+       AND log.after_state->>'relationEventId'=decision.id::text)
+ ) AS correction_gaps
+FROM sharing_order_reassignment x
+ JOIN commission_order_snapshot original ON original.order_id=x.order_id
+ JOIN commission_ledger_entry a ON a.id=x.accrual_id
+ JOIN sharing_relation_event decision ON decision.id=x.relation_event_id
+ JOIN effective_commission_order_snapshot current_owner ON current_owner.order_id=x.order_id;
 
 ROLLBACK;

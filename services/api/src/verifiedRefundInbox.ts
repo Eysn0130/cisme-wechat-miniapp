@@ -127,7 +127,7 @@ export class VerifiedRefundInbox{
       const lines=(await client.query(`SELECT id,line_total_cents,credit_tender_cents FROM commerce_order_line
         WHERE order_id=$1 ORDER BY line_number FOR UPDATE`,[orderId])).rows;
       const shipping=cents(order.shipping_cents),merchandise=lines.reduce((n,line)=>n+cents(line.line_total_cents),0);
-      const snapshot=(await client.query(`SELECT * FROM commission_order_snapshot WHERE order_id=$1`,[orderId])).rows[0];
+      const snapshot=(await client.query(`SELECT * FROM effective_commission_order_snapshot WHERE order_id=$1`,[orderId])).rows[0];
       let eligible=cents(snapshot?.cash_merchandise_cents??0);
       if(!lines.length||lines.some(line=>cents(line.credit_tender_cents)!==0)||merchandise+shipping!==total||
         eligible>merchandise||snapshot&&snapshot.source_kind!=='verified_commerce')
@@ -288,7 +288,7 @@ export class VerifiedRefundInbox{
       if(expectedCredit<0||expectedCredit>creditTotal||
         creditAllocations.reduce((n,row)=>n+cents(row.amount_cents),0)!==expectedCredit)
         return except("REFUND_CREDIT_ALLOCATION_MISMATCH");
-      const snapshot=(await client.query(`SELECT * FROM commission_order_snapshot WHERE order_id=$1`,[order.id])).rows[0];
+      const snapshot=(await client.query(`SELECT * FROM effective_commission_order_snapshot WHERE order_id=$1`,[order.id])).rows[0];
       if(snapshot&&snapshot.source_kind!=="verified_commerce")return except("REFUND_COMMISSION_SNAPSHOT_MISMATCH");
       if(!snapshot&&cents(intent.eligible_merchandise_refund_cents)>0)
         return except("REFUND_ELIGIBLE_WITHOUT_SNAPSHOT");

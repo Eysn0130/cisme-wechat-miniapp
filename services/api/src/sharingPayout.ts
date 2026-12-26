@@ -11,7 +11,7 @@ export function payoutState(r:Row){
 // The finance advisory lock serializes commands across admins. Order locks
 // additionally serialize refund notifications with the pre-transfer check.
 export async function lockOfficerOrders(client:DbClient,member:string){
- await client.query(`SELECT o.id FROM commerce_order o JOIN commission_order_snapshot s ON s.order_id=o.id
+ await client.query(`SELECT o.id FROM commerce_order o JOIN effective_commission_order_snapshot s ON s.order_id=o.id
   WHERE s.referrer_member_id=$1 AND s.program='sharing_officer' ORDER BY o.id FOR UPDATE OF o`,[member]);
 }
 export async function offsetPlan(client:DbClient,member:string,budget:number){

@@ -161,7 +161,7 @@ export class RefundCommandService{
       if(!order||order.status!=="paid"||order.transaction_source_kind!=="verified_commerce")
         throw new DomainError("REFUND_ORDER_CHANGED","订单支付状态已变化",409);
       const beneficiary=(await client.query<{referrer_member_id:string}>(
-        `SELECT referrer_member_id FROM commission_order_snapshot WHERE order_id=$1`,[order.id])).rows[0];
+        `SELECT referrer_member_id FROM effective_commission_order_snapshot WHERE order_id=$1`,[order.id])).rows[0];
       if(beneficiary?.referrer_member_id===approver)
         throw new DomainError("REFUND_BENEFICIARY_DECISION_FORBIDDEN","佣金受益人不能审批关联订单退款",403);
       const amount=cents(request.amount_cents);
@@ -180,7 +180,7 @@ export class RefundCommandService{
           creditTotal=Number(order.credit_tender_cents);
         if(!payment||!Number.isSafeInteger(cashTotal)||cashTotal!==grossTotal-creditTotal)
           throw new DomainError("REFUND_PAYMENT_FACT_MISMATCH","原支付金额不一致",409);
-        const snapshot=(await client.query(`SELECT * FROM commission_order_snapshot WHERE order_id=$1`,[order.id])).rows[0];
+        const snapshot=(await client.query(`SELECT * FROM effective_commission_order_snapshot WHERE order_id=$1`,[order.id])).rows[0];
         const prior=(await client.query(`SELECT i.line_allocation,i.payer_refund_cents,i.eligible_merchandise_refund_cents,
           i.shipping_cash_refund_cents,r.amount_cents AS gross_refund_cents FROM commission_refund_intent i
           LEFT JOIN commerce_refund_request r ON r.id=i.request_id

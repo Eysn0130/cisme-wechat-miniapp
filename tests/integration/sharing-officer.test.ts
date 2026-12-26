@@ -1354,3 +1354,74 @@ it('falls back to the previous valid recommendation if the latest released purch
  expect(await metrics()).toMatchObject({pendingCents:0,availableCents:8940,refundedMerchandiseCents:29800});
  expect(await ownership()).toMatchObject({paid_protection:false});
 });
+
+it('moves an unreleased direct sale exactly once, keeps the recipient’s own referrer and posts later money only to the recipient',async()=>{
+ const {seller,customer,order,payment,metrics,ownership}=await paidReferralFixture();
+ const original=seller.memberId,buyerId=customer.memberId;
+ const {rows:[recipient]}=await pool.query("INSERT INTO member(display_name,registration_completed_at) VALUES('更正后的直推分享官',now()-interval '2 days') RETURNING id");
+ const parent=(await service.mine(original)).officer!.referralCode;
+ await service.memberCommand(recipient.id,randomUUID(),'change_referrer',{code:parent,confirmed:true,expectedVersion:0});
+ const before=(await service.mine(recipient.id)).relation;
+ expect(before).toMatchObject({code:parent,version:1});
+ const {rows:[officer]}=await pool.query(`INSERT INTO sharing_officer(member_id,referral_code,state,version)
+  SELECT member_id,user_code,'active',2 FROM member_card_number WHERE member_id=$1 RETURNING referral_code`,[recipient.id]);
+ await pool.query(`WITH doc AS (
+   INSERT INTO sharing_v2_agreement_document(agreement_version,agreement_digest,effective_on,body_snapshot)
+   SELECT 'V2.0.3',encode(digest(body,'sha256'),'hex'),'2026-12-15',body::json
+   FROM (SELECT '{"version":"V2.0.3","effectiveOn":"2026-12-15","title":"Synthetic direct assignment"}' AS body) fixture RETURNING *)
+  INSERT INTO sharing_v2_application(member_id,application_version,agreement_version,agreement_digest,effective_on,accepted_at)
+  SELECT $1,1,agreement_version,agreement_digest,effective_on,now()-interval '2 hours' FROM doc`,[recipient.id]);
+ await pool.query('UPDATE sharing_officer SET v2_application_version=1 WHERE member_id=$1',[recipient.id]);
+ await pool.query(`INSERT INTO sharing_officer_event(member_id,version,from_state,to_state,actor_id,reason,occurred_at)
+  VALUES($1,2,'pending','active',$2,'isolated-fixture',now()-interval '1 hour')`,[recipient.id,manager.memberId]);
+ const own=await seedOrder({memberId:recipient.id},false,true);
+ await pay(own);
+ await service.memberCommand(buyerId,randomUUID(),'change_referrer',{code:officer.referral_code,confirmed:true,expectedVersion:1});
+ const pending=(await service.mine(buyerId)).pendingReferrer!;
+ const originalFacts=async()=> (await pool.query(`SELECT s.*,a.id AS accrual,a.referrer_member_id AS owner,a.amount_cents,a.source_fact_id
+  FROM commission_order_snapshot s JOIN commission_ledger_entry a ON a.order_id=s.order_id AND a.kind='accrual' WHERE s.order_id=$1`,[order.id])).rows[0];
+ const frozen=await originalFacts();
+ expect(frozen).toMatchObject({owner:original,referrer_member_id:original,amount_cents:'8940',source_fact_id:payment});
+ expect(await metrics()).toMatchObject({orderCount:2,pendingCents:17880});
+ const c=await pool.connect();
+ try{
+  await c.query(await readFile('scripts/reassign-sharing-order.sql','utf8'));
+  await c.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+  const {rows:[event]}=await c.query('SELECT id FROM sharing_relation_event WHERE buyer_id=$1 AND version=1',[buyerId]);
+  const apply=(amount:number)=>c.query(`SELECT pg_temp.reassign_sharing_order($1,$2,$3,$4,$5,$6,$7,$8,'synthetic-approval') AS changed`,
+   [order.id,buyerId,original,recipient.id,event.id,pending.id,frozen.accrual,amount]);
+  await c.query('SAVEPOINT mismatch');
+  await expect(apply(8939)).rejects.toMatchObject({code:'P0002'});
+  await c.query('ROLLBACK TO mismatch');
+  expect((await apply(8940)).rows).toEqual([{changed:true}]);
+  expect((await apply(8940)).rows).toEqual([{changed:false}]);
+  await c.query('COMMIT');
+ }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
+ expect(await payments.processOne(payment)).toBe('applied');
+ await reconcilePaidCustomers(pool);
+ expect(await originalFacts()).toEqual(frozen);
+ expect(await service.mine(recipient.id)).toMatchObject({relation:before,customerCount:1,metrics:{orderCount:1,pendingCents:8940}});
+ expect(await metrics()).toMatchObject({orderCount:1,pendingCents:8940});
+ expect((await service.orders(original,{id:order.id})).items).toEqual([]);
+ expect((await service.orders(original,{id:own.id})).items).toHaveLength(1);
+ expect(await ownership()).toEqual({officer_id:recipient.id,paid_protection:true});
+ expect((await pool.query('SELECT state FROM sharing_v2_referral_intent WHERE id=$1',[pending.id])).rows).toEqual([{state:'bound'}]);
+ expect((await pool.query("SELECT 1 FROM audit_log WHERE object_id=$1 AND action='sharing.order_attribution.reassigned'",[order.id])).rowCount).toBe(1);
+ const repeat=await seedOrder(customer);
+ expect((await pool.query('SELECT referrer_member_id FROM commission_order_snapshot WHERE order_id=$1',[repeat.id])).rows).toEqual([{referrer_member_id:recipient.id}]);
+ await refund(order,10000,payment);
+ await ship(order,true);await releaseSharingCommissions(pool);
+ expect(await ownership()).toEqual({officer_id:recipient.id,paid_protection:false});
+ expect((await service.orders(recipient.id,{id:order.id})).items[0]).toMatchObject({availableCents:5940,refundedMerchandiseCents:10000});
+ expect((await pool.query(`SELECT referrer_member_id,kind,amount_cents FROM effective_commission_ledger_entry
+  WHERE order_id=$1 ORDER BY kind`,[order.id])).rows).toEqual([
+  {referrer_member_id:recipient.id,kind:'accrual',amount_cents:'8940'},
+  {referrer_member_id:recipient.id,kind:'refund_reversal',amount_cents:'-3000'},
+  {referrer_member_id:recipient.id,kind:'release',amount_cents:'5940'}]);
+ const {rows:[batch]}=await pool.query("INSERT INTO sharing_settlement_batch(period,cutoff_at,created_by) VALUES('2000-01',now(),$1) RETURNING id",[manager.memberId]);
+ const allocate=(memberId:string)=>pool.query(`WITH line AS (
+   INSERT INTO sharing_settlement_line(batch_id,member_id,gross_cents) VALUES($1,$2,5940) RETURNING id)
+  INSERT INTO sharing_settlement_allocation(line_id,order_id,amount_cents) SELECT id,$3,5940 FROM line`,[batch.id,memberId,order.id]);
+ await expect(allocate(original)).rejects.toThrow('SHARING_ALLOCATION_OWNER_MISMATCH');
+ expect((await allocate(recipient.id)).rowCount).toBe(1);
+});

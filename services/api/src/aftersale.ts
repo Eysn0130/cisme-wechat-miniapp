@@ -162,7 +162,7 @@ export class AftersaleService{
         FROM commerce_order_line l WHERE l.order_id=o.id) AS product_images,
       (EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id) OR
        EXISTS(SELECT 1 FROM commerce_shipping_sync s WHERE s.order_id=o.id)) AS has_shipment,
-      EXISTS(SELECT 1 FROM commission_order_snapshot p WHERE p.order_id=o.id AND p.referrer_member_id=$2) AS refund_beneficiary
+      EXISTS(SELECT 1 FROM effective_commission_order_snapshot p WHERE p.order_id=o.id AND p.referrer_member_id=$2) AS refund_beneficiary
       FROM commerce_order o WHERE o.id=$1`,[row.order_id,operator??null])).rows[0];
     const partialBeforeDispatch=Boolean(operator&&this.wholeRefundBeforeDispatch&&unshippedRefundEligible(row,order)
       &&Number(row.amount_cents)!==await this.wholeRefundAmount(client,row.order_id));
@@ -285,7 +285,7 @@ export class AftersaleService{
         line.eligibleCashRefundCents,line.otherCashRefundCents].some(value=>value===undefined)))
         fail('AFTERSALE_PRIOR_COMPONENT_MISSING','历史退款组成缺失，请联系售后核对',409);
       const eligible=Number((await client.query<{cash_merchandise_cents:string}>(
-        'SELECT cash_merchandise_cents FROM commission_order_snapshot WHERE order_id=$1',[orderId])).rows[0]?.cash_merchandise_cents??0);
+        'SELECT cash_merchandise_cents FROM effective_commission_order_snapshot WHERE order_id=$1',[orderId])).rows[0]?.cash_merchandise_cents??0);
       const allocation=allocateAftersaleClaim({lines,shippingCents:Number(order.shipping_cents),eligibleCashCents:eligible,
         prior:prior.map(line=>({lineId:line.lineId,quantity:Number(line.quantity),amountCents:line.amountCents,
           cashRefundCents:line.cashRefundCents,creditRefundCents:line.creditRefundCents,

@@ -113,7 +113,7 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  balance.cash_due,balance.tax_due,${sharingDisputeSql('s')} AS disputed
  FROM (
   SELECT order_id,buyer_member_id,referrer_member_id,created_at,basis_points,cash_merchandise_cents,sharing_v2_application_version,sharing_policy_id,program,source_kind,
-    false AS attribution_review_pending,NULL::bigint AS attribution_review_cash_cents FROM commission_order_snapshot WHERE program='sharing_officer'
+    false AS attribution_review_pending,NULL::bigint AS attribution_review_cash_cents FROM effective_commission_order_snapshot WHERE program='sharing_officer'
   UNION ALL
   SELECT c.order_id,e.buyer_id,e.to_officer_id,c.created_at,c.basis_points,c.cash_merchandise_cents,c.application_version,c.policy_id,
     'sharing_officer','verified_commerce',true,
@@ -593,7 +593,7 @@ export async function snapshotSharingOfficer(client:DbClient,orderId:string,buye
 /** Immutable release based on recorded receipt and the order's locked company policy. */
 export async function releaseSharingCommissions(pool:pg.Pool,limit=50){
  return transaction(pool,async client=>{
-  const candidates=(await client.query(`SELECT s.order_id,balance.net FROM commission_order_snapshot s
+  const candidates=(await client.query(`SELECT s.order_id,balance.net FROM effective_commission_order_snapshot s
    JOIN sharing_policy p ON p.id=s.sharing_policy_id JOIN commerce_order o ON o.id=s.order_id
    JOIN commerce_shipment ship ON ship.order_id=s.order_id
    JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
@@ -619,7 +619,7 @@ export async function releaseSharingCommissions(pool:pg.Pool,limit=50){
    // A retained cent can complete a purchase without creating a money entry.
    if(amount===0){await bindReleasedSharingCustomer(client,row.order_id);continue;}
    const release=await client.query(`INSERT INTO commission_ledger_entry(order_id,referrer_member_id,event_key,kind,amount_cents,source_fact_id,actor_principal_id)
-    SELECT order_id,referrer_member_id,$2,'release',$3,sharing_policy_id,'worker:sharing-release' FROM commission_order_snapshot WHERE order_id=$1
+    SELECT order_id,referrer_member_id,$2,'release',$3,sharing_policy_id,'worker:sharing-release' FROM effective_commission_order_snapshot WHERE order_id=$1
     ON CONFLICT(event_key) DO NOTHING`,[row.order_id,`sharing-release:${row.order_id}`,amount]);
    if(release.rowCount){await bindReleasedSharingCustomer(client,row.order_id);released++;}
   }return released;

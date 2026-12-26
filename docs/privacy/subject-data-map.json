@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "a365029c964d83217b7a82ceee46c2f7a15a5f14284fc45fc2c119fdfb3a6bc8",
+  "migrationSetSha256": "3aa52257d1e141f4a3fa17fbb875832723e20e2bec3f4878b7d446725af4eb5b",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -10103,6 +10103,42 @@
         "approved_by",
         "approved_at",
         "reason"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
+      "fullSubjectResolverStatus": "TYPED_RESOLVER_REQUIRED"
+    },
+    {
+      "table": "sharing_order_reassignment",
+      "subjectPaths": [
+        [
+          "sharing_order_reassignment.order_id -> commission_order_snapshot.order_id",
+          "commission_order_snapshot.buyer_member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_order_reassignment.accrual_id -> commission_ledger_entry.id",
+          "commission_ledger_entry.referrer_member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_order_reassignment.relation_event_id -> sharing_relation_event.id",
+          "sharing_relation_event.to_officer_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "Restricted correction evidence. Project only the effective officer’s own order and commission. Keep the checkout and payment facts, original ledger and approval reference for transaction retention and legal holds. Never export an internal approval reference or another member identity.",
+      "exportFields": [],
+      "excludedFields": [
+        "order_id",
+        "accrual_id",
+        "relation_event_id",
+        "application_version",
+        "approval_ref",
+        "recorded_at"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",

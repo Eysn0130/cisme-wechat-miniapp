@@ -89,7 +89,7 @@ export class FulfillmentReleaseService{
       if(!order||order.status!=="paid"||order.transaction_source_kind!=="verified_commerce")
         throw new DomainError("FULFILLMENT_ORDER_CHANGED","订单支付状态已变化",409);
       const beneficiary=(await client.query<{referrer_member_id:string}>(
-        `SELECT referrer_member_id FROM commission_order_snapshot WHERE order_id=$1`,[order.id])).rows[0];
+        `SELECT referrer_member_id FROM effective_commission_order_snapshot WHERE order_id=$1`,[order.id])).rows[0];
       if(decision==="verify"&&beneficiary?.referrer_member_id===actor)
         throw new DomainError("FULFILLMENT_BENEFICIARY_REVIEW_FORBIDDEN","佣金受益人不能核验自己的释放依据",403);
       let releasedCents=0;
@@ -104,7 +104,7 @@ export class FulfillmentReleaseService{
           [order.id])).rows[0]?.n??0;
         if(unresolved)throw new DomainError("FULFILLMENT_REFUND_UNRESOLVED",
           "仍有待决或在途退款，不能释放佣金",409);
-        const snapshot=(await client.query(`SELECT * FROM commission_order_snapshot WHERE order_id=$1`,
+        const snapshot=(await client.query(`SELECT * FROM effective_commission_order_snapshot WHERE order_id=$1`,
           [order.id])).rows[0];
         if(snapshot?.program==="legacy"){
           const ledger=(await client.query(`SELECT kind,amount_cents FROM commission_ledger_entry
@@ -123,7 +123,7 @@ export class FulfillmentReleaseService{
         version=version+1,decided_at=clock_timestamp() WHERE id=$1 RETURNING *`,
         [row.id,decision==="verify"?"verified":"rejected",actor,decisionKey,fingerprint,reason])).rows[0]!;
       if(releasedCents>0){
-        const snapshot=(await client.query(`SELECT referrer_member_id FROM commission_order_snapshot
+        const snapshot=(await client.query(`SELECT referrer_member_id FROM effective_commission_order_snapshot
           WHERE order_id=$1`,[order.id])).rows[0]!;
         await client.query(`INSERT INTO commission_ledger_entry(order_id,referrer_member_id,event_key,kind,
           amount_cents,source_fact_id,actor_principal_id) VALUES($1,$2,$3,'release',$4,$5,$6)`,
