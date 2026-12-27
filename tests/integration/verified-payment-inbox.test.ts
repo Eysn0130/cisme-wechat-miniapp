@@ -1509,6 +1509,87 @@ it("reconciles a historical WeChat discount with the original signed query and n
     .toEqual([{net:"0"}]);
 });
 
+it('binds a verified WeChat coupon to first shipping and receipt queries without changing buyer cash',async()=>{
+  const {loadConfig}=await import('@cisme/config');
+  const {TEST_DATABASE_URL}=await import('@cisme/testkit');
+  const {DeliveryAddressService}=await import('../../services/api/src/deliveryAddress.js');
+  const {ShippingSyncService}=await import('../../services/api/src/shippingSync.js');
+  const {OrderFulfillmentService}=await import('../../services/api/src/orderFulfillment.js');
+  const {WechatOrderShippingClient}=await import('../../services/api/src/wechatOrderShipping.js');
+  const {WechatReceiptService}=await import('../../services/api/src/wechatReceipt.js');
+  const {WechatReceiptWatch}=await import('../../services/api/src/wechatReceiptWatch.js');
+  const actor=(await pool.query("INSERT INTO member(display_name) VALUES('Synthetic discounted shipping') RETURNING id")).rows[0].id;
+  await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+    VALUES($1,'commerce.fulfillment.manage','fixture','Discounted shipping','test','integration_fixture')`,[actor]);
+  const addresses=new DeliveryAddressService(pool,loadConfig({APP_ENV:'test',DATABASE_URL:TEST_DATABASE_URL,
+    APP_SESSION_SECRET:'discount-shipping',UPLOAD_TOKEN_SECRET:'discount-upload',CONTACT_ENCRYPTION_KEY:'31'.repeat(32),CONTACT_HASH_KEY:'32'.repeat(32)}));
+  const authority=new AuthorityService(pool,'test');
+  await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+1 WHERE sku_id=$1',[sku]);
+  const order=await seedOrder('991503',null),transactionId='4200000000000000991503',trackingNumber='SF123456789103';
+  const paidAt=new Date().toISOString();
+  const event=notification(order.number,transactionId,'EV-COUPON-SHIPPING',paidAt,9990,
+    [{coupon_id:'fixture-shipping-coupon',scope:'GLOBAL',amount:10,wechatpay_contribute:10}]);
+  const authorize=vi.fn();
+  let paidAmount=9999,platformState=1,uploads=0;
+  const channel=new WechatOrderShippingClient(async()=>'fixture',authorize,async url=>{
+    if(new URL(String(url)).pathname.endsWith('/upload_shipping_info')){
+      uploads++;platformState=2;return Response.json({errcode:0});
+    }
+    return Response.json({errcode:0,order:{transaction_id:transactionId,merchant_id:merchantId,merchant_trade_no:order.number,
+      openid:'verified-buyer-openid',paid_amount:paidAmount,order_state:platformState,in_complaint:false,
+      ...(platformState===1?{}:{shipping:{delivery_mode:1,logistics_type:1,finish_shipping:true,finish_shipping_count:1,
+        shipping_list:[{tracking_no:trackingNumber,express_company:'SF'}]}})}});
+  });
+  const sync=new ShippingSyncService(pool,authority,{enabled:true,appId,merchantId,encryptionKey:'41'.repeat(32),
+    hashKey:'42'.repeat(32),keyVersion:'discount-shipping'},channel);
+  const service=new OrderFulfillmentService(pool,authority,addresses,sync,true);
+  const input={carrierCode:'SF',carrierName:'顺丰速运',trackingNumber,evidenceReference:'coupon-handoff'};
+  await expect(processor.receive(event.rawBody,{...event.headers,'Wechatpay-Signature':''})).rejects.toMatchObject({code:'WECHAT_PAY_FACT_INVALID'});
+  await expect(service.dispatch(actor,order.id,'coupon-before-verified',{...input,expectedOrderVersion:1}))
+    .rejects.toMatchObject({code:'SHIPMENT_PAID_ORDER_REQUIRED'});
+  expect(authorize).not.toHaveBeenCalled();
+  const payment=await processor.receive(event.rawBody,event.headers);
+  expect(await processor.processOne(payment.inboxId)).toBe('applied');
+  const snapshot=addresses.sealOrderSnapshot(buyer,order.id,{recipientName:'合成收件人',phone:'13800000000',province:'上海市',city:'上海市',district:'浦东新区',detail:'测试地址1号',postalCode:'200000',nationalCode:'310115',provinceCode:'310000',cityCode:'310100',districtCode:'310115'});
+  await pool.query(`INSERT INTO commerce_order_address(order_id,encrypted_payload,payload_hmac,key_version,source_address_id,source_address_version)
+    VALUES($1,$2,$3,$4,$5,1)`,[order.id,snapshot.encryptedPayload,snapshot.payloadHmac,snapshot.keyVersion,addressId]);
+  const shipment=await service.dispatch(actor,order.id,'coupon-shipment-001',{...input,expectedOrderVersion:2});
+  const job=(await pool.query('SELECT shipping_sync_id FROM commerce_shipment WHERE id=$1',[shipment.id])).rows[0].shipping_sync_id;
+  const due=()=>pool.query("UPDATE commerce_shipping_sync SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE id=$1",[job]);
+  const expected={merchantId,merchantOrderNumber:order.number,transactionId,payerOpenid:'verified-buyer-openid',payerTotalCents:9990,
+    verifiedDiscount:{paymentTotalCents:10000,discountCents:10}};
+  expect(await sync.processOne(job)).toBe('prepared');
+  expect(uploads).toBe(0);
+  paidAmount=10000;await due();
+  expect(await sync.processOne(job)).toBe('verifying');
+  expect(authorize).toHaveBeenCalledWith('shipping.upload',expected);
+  await due();expect(await sync.processOne(job)).toBe('synced');
+  const reader=new WechatReceiptService(pool,appId,merchantId,channel);
+  platformState=3;paidAmount=9999;
+  await expect(reader.queryMine(buyer,order.id)).rejects.toMatchObject({code:'WECHAT_RECEIPT_ORDER_BINDING_MISMATCH'});
+  expect((await pool.query('SELECT receipt_confirmed_at FROM commerce_shipment WHERE id=$1',[shipment.id])).rows[0].receipt_confirmed_at).toBeNull();
+  paidAmount=10000;platformState=2;authorize.mockClear();
+  expect(await reader.queryMine(buyer,order.id)).toMatchObject({status:'shipped'});
+  expect(authorize).toHaveBeenCalledWith('shipping.query',expected);
+  const {WechatTradeEvents}=await import('../../services/api/src/wechatTradeEvents.js');
+  const notices=new WechatTradeEvents(pool,appId,merchantId,channel),now=Math.floor(Date.now()/1000);
+  platformState=6;authorize.mockClear();
+  await notices.receive({MsgType:'event',Event:'trade_manage_order_settlement',CreateTime:now,merchant_id:merchantId,
+    transaction_id:transactionId,merchant_trade_no:order.number,settlement_time:now});
+  expect(await notices.runCycle()).toMatchObject({processed:1});
+  expect(authorize).toHaveBeenCalledWith('shipping.query',expected);
+  platformState=3;authorize.mockClear();
+  expect(await new WechatReceiptWatch(pool,appId,merchantId,channel).runCycle(1)).toMatchObject({processed:1});
+  expect(authorize).toHaveBeenCalledWith('shipping.query',expected);
+  expect(await service.detailMine(buyer,order.id)).toMatchObject({receiptConfirmedAt:expect.any(String),wechatReceipt:{status:'confirmed'}});
+  expect(uploads).toBe(1);
+  const conflict=notification(order.number,transactionId,'EV-COUPON-SHIPPING-CONFLICT',paidAt,10000);
+  await processor.receive(conflict.rawBody,conflict.headers);
+  authorize.mockClear();
+  await expect(reader.queryMine(buyer,order.id)).rejects.toMatchObject({code:'WECHAT_RECEIPT_PAYMENT_BINDING_REQUIRED'});
+  expect(authorize).not.toHaveBeenCalled();
+});
+
 it("applies a complete coupon payment and accepts a signed full coupon refund with zero cash",async()=>{
   await pool.query("UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+2 WHERE sku_id=$1",[sku]);
   const order=await seedOrder("991502"),transactionId="4200000000000000991502";

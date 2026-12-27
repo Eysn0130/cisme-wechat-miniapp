@@ -49,6 +49,28 @@ describe('WeChat shipping protocol: PRD §8.2 / WX-PAY-MAKE-01', () => {
         .toThrow('发货信息需核对');
     });
 
+  it('accepts only exact cash or the independently verified coupon-inclusive payment total', () => {
+    const discounted={...binding,payerTotalCents:58100,verifiedDiscount:{paymentTotalCents:59800,discountCents:1700}};
+    for (const paid_amount of [58100,59800]) {
+      const order=observed({paid_amount,order_state:1,shipping:undefined});
+      expect(shippingObservation(order,discounted,parcel).decision).toBe('not_uploaded');
+      expect(receiptObservation(order,discounted)).toEqual({platformOrderState:1,inComplaint:false});
+      expect(shippingObservation(observed({paid_amount,in_complaint:true}),discounted,parcel).decision).toBe('conflict');
+    }
+    expect(unifiedShippingPayload(discounted,parcel,uploadTime)).toEqual(unifiedShippingPayload(binding,parcel,uploadTime));
+    const refuse=(source:ShippingBinding,raw:unknown)=>{
+      expect(()=>shippingObservation(raw,source,parcel)).toThrow();
+      expect(()=>receiptObservation(raw,source)).toThrow();
+    };
+    for (const paid_amount of [0,58099,58101,59799,59801,'59800',null,undefined])refuse(discounted,observed({paid_amount}));
+    for (const key of ['transaction_id','merchant_trade_no','merchant_id','openid','sub_merchant_id'])
+      refuse(discounted,observed({[key]:'other'}));
+    refuse({...binding,payerTotalCents:58100},observed());
+    for (const discountCents of [0,-1,1699,1701,1700.1,Number.NaN])
+      refuse({...discounted,verifiedDiscount:{paymentTotalCents:59800,discountCents}},observed());
+    refuse({...discounted,verifiedDiscount:{paymentTotalCents:Number.MAX_SAFE_INTEGER+1,discountCents:1700}},observed());
+  });
+
   it('does not confuse shipping synchronization with receipt, settlement, complaint or refund', () => {
     expect(shippingObservation(observed(), binding, parcel)).toEqual({ decision: 'matched', platformOrderState: 2, inComplaint: false });
     expect(shippingObservation(observed({ order_state: 5 }), binding, parcel).decision).toBe('conflict');

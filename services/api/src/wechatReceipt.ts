@@ -1,10 +1,11 @@
+import {shippingPayment} from './shippingPayment.js';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { DomainError } from '@cisme/domain';
 import { requireActiveMemberWithClient } from './authority.js';
 import { transaction, type DbClient } from './db.js';
 import { applyVerifiedCourierReceipt,courierReceiptHold } from './shipmentReceipt.js';
-import { validateShippingBinding, type ReceiptObservation, type ShippingBinding,
+import { type ReceiptObservation, type ShippingBinding,
   type WechatOrderShippingClient } from './wechatOrderShipping.js';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -38,23 +39,11 @@ export class WechatReceiptService {
       WHERE o.id=$1 AND o.member_id=$2`,[orderId,owner])).rows[0];
     if(!order)fail('ORDER_NOT_FOUND',404);
     if(order.status!=='paid'||order.transaction_source_kind!=='verified_commerce')fail('WECHAT_RECEIPT_NOT_APPLICABLE');
-    const payments=(await client.query(`SELECT p.member_id,p.app_id,p.merchant_id,p.payer_openid,p.out_trade_no,p.amount_cents,i.amount_cents AS channel_total_cents,
-      i.id AS payment_inbox_id,i.provider_transaction_id,v.payer_total_cents
-      FROM commerce_payment_attempt p JOIN commission_payment_inbox i
-        ON i.order_id=p.order_id AND i.app_id=p.app_id AND i.merchant_id=p.merchant_id
-      JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=i.id
-      WHERE p.order_id=$1 AND p.state='paid' AND i.state='applied'`,[orderId])).rows;
-    if(payments.length!==1)fail('WECHAT_RECEIPT_PAYMENT_BINDING_REQUIRED');
-    const paid=payments[0];
-    if(paid.member_id!==owner||paid.app_id!==this.appId||paid.merchant_id!==this.merchantId
-      ||paid.out_trade_no!==order.order_number||Number(paid.amount_cents)!==Number(paid.channel_total_cents))
-      fail('WECHAT_RECEIPT_PAYMENT_BINDING_REQUIRED');
-    const binding:ShippingBinding={merchantId:paid.merchant_id,merchantOrderNumber:paid.out_trade_no,
-      transactionId:paid.provider_transaction_id,payerOpenid:paid.payer_openid,
-      payerTotalCents:Number(paid.payer_total_cents)};
-    validateShippingBinding(binding);
+    const paid=await shippingPayment(client,{orderId},this.appId,this.merchantId);
+    if(!paid||paid.owner!==owner)return fail('WECHAT_RECEIPT_PAYMENT_BINDING_REQUIRED');
+    const {binding,paymentInboxId}=paid;
     return {owner,receiptHeld:order.receipt_held,orderVersion:order.order_version,shipmentId:order.shipment_id,
-      shipmentVersion:order.shipment_version,paymentInboxId:paid.payment_inbox_id,binding};
+      shipmentVersion:order.shipment_version,paymentInboxId,binding};
   }
 
   async queryMine(actor:string|undefined,orderId:string){

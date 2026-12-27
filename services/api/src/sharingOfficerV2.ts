@@ -256,8 +256,20 @@ export async function restorePerformanceCustomers(client:DbClient,officer:string
   [`member:${actor}`,officer,{terminationVersion:prior.version,version,restored,skipped:candidates.length-restored},`sharing-restore:${officer}:${version}`]);
 }
 
+// A refund seen by get_order (including a later trade notice after receipt
+// polling stopped) blocks payout until verified refunds cover the original.
+// Only the refund inbox may reverse the ledger.
+export const unverifiedWechatRefundSql=(alias:string)=>`((EXISTS(SELECT 1 FROM commerce_wechat_receipt_observation w WHERE w.order_id=${alias}.order_id AND w.platform_order_state=5)
+     OR ${alias}.order_id IN (SELECT n.order_id FROM wechat_trade_notice n WHERE n.state='observed'
+       AND n.order_id IS NOT NULL AND n.observation->>'platformOrderState'='5'))
+   AND NOT EXISTS(SELECT 1 FROM commission_payment_inbox paid WHERE paid.order_id=${alias}.order_id
+     AND paid.state='applied' AND paid.amount_cents=(
+       SELECT sum(r.refund_cents) FROM commission_refund_intent r
+       WHERE r.order_id=paid.order_id AND r.payment_inbox_id=paid.id AND r.state='succeeded')))`;
+
 export const sharingDisputeSql=(alias:string)=>`(EXISTS(SELECT 1 FROM commission_payment_composition_observation x WHERE x.order_id=${alias}.order_id)
  OR EXISTS(SELECT 1 FROM commerce_wechat_receipt_observation w WHERE w.order_id=${alias}.order_id AND w.in_complaint=true)
+ OR ${unverifiedWechatRefundSql(alias)}
  OR EXISTS(SELECT 1 FROM commerce_aftersale_case c LEFT JOIN commission_refund_intent ci ON ci.request_id=c.refund_request_id
  WHERE c.order_id=${alias}.order_id AND c.state NOT IN ('cancelled','rejected') AND NOT(c.state='refund_pending' AND COALESCE(ci.state='succeeded',false)))
  OR EXISTS(SELECT 1 FROM commission_refund_intent pending WHERE pending.order_id=${alias}.order_id

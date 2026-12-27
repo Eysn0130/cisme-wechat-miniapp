@@ -1,3 +1,5 @@
+import {shipmentRefundHold,shipmentAftersaleHold} from './fulfillmentPolicy.js';
+import {shippingPayment} from './shippingPayment.js';
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { DomainError } from '@cisme/domain';
@@ -52,21 +54,14 @@ export class ShippingSyncService {
     const order = (await client.query(`SELECT id,status,transaction_source_kind,order_number FROM commerce_order
       WHERE id=$1 FOR UPDATE`, [orderId])).rows[0];
     if (!order || order.status !== 'paid' || order.transaction_source_kind !== 'verified_commerce') fail('SHIPPING_SETTLED_ORDER_REQUIRED');
-    const row = (await client.query(`SELECT p.app_id,p.merchant_id,p.payer_openid,p.out_trade_no,
-      i.provider_transaction_id,v.payer_total_cents FROM commerce_payment_attempt p
-      JOIN commission_payment_inbox i ON i.order_id=p.order_id AND i.app_id=p.app_id AND i.merchant_id=p.merchant_id
-      JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=i.id
-      WHERE p.order_id=$1 AND p.state='paid' AND i.state='applied'`, [orderId])).rows;
-    if (row.length !== 1 || row[0].app_id !== this.options.appId || row[0].merchant_id !== this.options.merchantId
-      || row[0].out_trade_no !== order.order_number) fail('SHIPPING_PAYMENT_BINDING_REQUIRED');
     // Any unresolved/approved refund or composition conflict requires manual review.
     const blocked = (await client.query(`SELECT
       EXISTS(SELECT 1 FROM commerce_refund_request WHERE order_id=$1 AND state IN ('requested','approved')) OR
       EXISTS(SELECT 1 FROM commission_payment_composition_observation WHERE order_id=$1) AS blocked`, [orderId])).rows[0].blocked;
     if (blocked) fail('SHIPPING_FINANCIAL_REVIEW_REQUIRED');
-    return { merchantId: row[0].merchant_id, merchantOrderNumber: row[0].out_trade_no,
-      transactionId: row[0].provider_transaction_id, payerOpenid: row[0].payer_openid,
-      payerTotalCents: Number(row[0].payer_total_cents) };
+    const paid=await shippingPayment(client,{orderId},this.options.appId,this.options.merchantId);
+    if(!paid||paid.binding.merchantOrderNumber!==order.order_number)fail('SHIPPING_PAYMENT_BINDING_REQUIRED');
+    return paid.binding;
   }
 
   async prepare(actor: string | undefined, orderId: string, requestKey: string, parcel: UnifiedParcel, evidenceReference: string) {
@@ -268,7 +263,11 @@ export class ShippingSyncService {
         ?? (()=>this.channel.uploadOnce(binding,parcel,uploadTime));
       const dispatch = await transaction(this.pool, async client => {
         await this.authority.requireWithClient(client, claim.created_by_member_id, 'commerce.fulfillment.manage');
-        await this.binding(client, claim.order_id); // Refund/order recheck immediately before dispatch.
+        const current=await this.binding(client,claim.order_id); // Locks the order through the dispatch decision.
+        if(JSON.stringify(current)!==JSON.stringify(binding))fail('SHIPPING_RECOVERY_BINDING_CHANGED');
+        const held=await client.query(`SELECT 1 FROM commerce_order o WHERE o.id=$1
+          AND ( ( ${shipmentRefundHold} ) OR ${shipmentAftersaleHold} )`,[claim.order_id]);
+        if(held.rowCount)fail('SHIPPING_FINANCIAL_REVIEW_REQUIRED');
         return client.query(`UPDATE commerce_shipping_sync SET state='dispatching',dispatched_at=clock_timestamp(),
           updated_at=clock_timestamp() WHERE id=$1 AND claim_token=$2 AND state='prepared'
           AND lease_until>clock_timestamp() RETURNING id`, [id, claim.claim_token]);

@@ -105,7 +105,14 @@ SELECT count(*) AS pending_attribution_orders FROM sharing_confirmed_order c
 WITH facts AS (
  SELECT s.order_id,s.basis_points,o.status,o.total_cents-o.credit_tender_cents AS checkout,
   ship.shipped_at,ship.receipt_confirmed_at,policy.release_days,
-  t.state AS source_state,t.blocked_reason,ledger.*,reservation.*,
+  t.state AS source_state,
+  CASE WHEN ((EXISTS(SELECT 1 FROM commerce_wechat_receipt_observation w WHERE w.order_id=s.order_id AND w.platform_order_state=5)
+     OR s.order_id IN (SELECT n.order_id FROM wechat_trade_notice n WHERE n.state='observed'
+       AND n.order_id IS NOT NULL AND n.observation->>'platformOrderState'='5'))
+   AND NOT EXISTS(SELECT 1 FROM commission_payment_inbox paid WHERE paid.order_id=s.order_id
+     AND paid.state='applied' AND paid.amount_cents=(
+       SELECT sum(r.refund_cents) FROM commission_refund_intent r
+       WHERE r.order_id=paid.order_id AND r.payment_inbox_id=paid.id AND r.state='succeeded'))) THEN 'dispute' ELSE t.blocked_reason END AS blocked_reason,ledger.*,reservation.*,
   w.state AS merchant_state,w.transfer_state,w.query_only,
   reservation.monthly_held+CASE WHEN w.state='processing' THEN w.gross_cents ELSE 0 END AS held,
   s.cash_merchandise_cents-v.discount_cents-COALESCE(refund.cash,0) AS retained,
