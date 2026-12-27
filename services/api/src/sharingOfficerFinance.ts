@@ -141,7 +141,9 @@ export class SharingOfficerFinance {
    ) SELECT id,at,at::text AS cursor_at,payload FROM records
     WHERE ($2::timestamptz IS NULL OR (at,id)<($2,$3::uuid)) ORDER BY at DESC,id DESC LIMIT $4`,[orderId,cursor?.at??null,cursor?.id??null,limit+1])).rows;
    const page=finishPage(records.map(r=>({id:r.id,cursorAt:r.cursor_at,at:r.at,...r.payload})),limit,scope);
-   const view=sharingOrderView(raw,this.service.bankPayoutRetired,!management);
+   const owner=!management&&(raw.profit_channel!=='merchant_transfer'||!raw.transfer_confirmable||
+    await this.service.ownsTransferConfirmation(client,actor,orderId,principalId));
+   const view=sharingOrderView(raw,this.service.bankPayoutRetired,owner);
    if(!management&&view.profitSharing?.channel==='profit_sharing'){
     const requestDeadline=!view.profitSharing.requested&&view.profitSharing.state==='waiting'
      ?await this.service.profitRequestDeadline(client,actor,orderId,principalId):null;

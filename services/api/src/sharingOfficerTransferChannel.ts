@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import type {AppConfig} from '@cisme/config';
+import {hasOfficerSupplement,type AppConfig} from '@cisme/config';
 import {DomainError} from '@cisme/domain';
 import type pg from 'pg';
 import {transaction,type DbClient} from './db.js';
@@ -17,7 +17,7 @@ type Reserved={id:string;out_order_no:string|null;receiver_sealed:string|null;ne
  provider_order_id:string|null;transfer_notify_url:string|null};
 
 function unavailable():never{
- throw new DomainError('SHARING_TRANSFER_UNAVAILABLE','当前没有可确认的收款，请刷新订单',409);
+ throw new DomainError('SHARING_TRANSFER_UNAVAILABLE','当前没有待确认收款',409);
 }
 export function transferBinding(config:AppConfig,profile:Profile,w:Reserved):OfficerTransferBinding{
  if(!w.out_order_no||!officerBillNumber.test(w.out_order_no)||!w.receiver_sealed||!w.transfer_notify_url)unavailable();
@@ -27,18 +27,93 @@ export function transferBinding(config:AppConfig,profile:Profile,w:Reserved):Off
   payeeOpenid,amountCents:Number(w.net_cents),notifyUrl:w.transfer_notify_url,providerBillNo:w.provider_order_id};
 }
 
-// Match the original, unmarked prepayment. Late callbacks for a pre-cutover
-// prepayment remain eligible. Neither a failed split nor a failed wire can
-// silently turn into a second payment channel.
+// Bind the original payment and the beneficiary who was actually reviewed.
+// Refunds are intentionally excluded. They must reduce the payable amount in
+// the live ledger, not invalidate the immutable payment proof.
+export const supplementFingerprintSql=`encode(sha256(convert_to(jsonb_build_array(
+ 'officer-supplement-v1',o.id,o.order_number,o.member_id,
+ payment.id,payment.provider_transaction_id,payment.app_id,payment.merchant_id,
+ payment.amount_cents,amounts.payer_total_cents,amounts.discount_cents,
+ a.id,a.out_trade_no,a.prepay_id,a.payer_openid,
+ s.referrer_member_id,s.sharing_relation_event_id,s.sharing_visit_id,
+ s.sharing_v2_application_version,s.sharing_v2_intent_id,s.sharing_policy_id,
+ s.basis_points,s.cash_merchandise_cents,
+ (SELECT min(i.id::text)||':'||min(i.openid) FROM wechat_identity i
+   WHERE i.member_id=s.referrer_member_id AND i.app_id=payment.app_id
+    AND i.provider='wechat_miniprogram' AND i.adapter='wechat'
+   HAVING count(*)=1 AND min(i.openid)<>a.payer_openid)
+ )::text,'UTF8')),'hex')`;
+
+type Rules=NonNullable<AppConfig['wechatOfficerTransfer']>;
+function checkedCohort(rules:Rules){
+ if(!hasOfficerSupplement(rules))
+   throw new DomainError('SHARING_SUPPLEMENT_UNVERIFIED','补发清单未通过核验',409);
+ return rules.cohort;
+}
+export async function verifySupplementOrder(c:DbClient,config:AppConfig,orderId:string):Promise<boolean>{
+ const rules=config.wechatOfficerTransfer;
+ if(!rules)return false;
+ const cohort=checkedCohort(rules);
+ const result=await c.query(`SELECT 1 FROM sharing_profit_order w
+   JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id
+   JOIN commerce_order o ON o.id=s.order_id
+   JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
+   JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
+   JOIN commerce_payment_attempt a ON a.order_id=o.id AND a.member_id=o.member_id AND a.state='paid'
+   JOIN sharing_profit_event e ON e.order_id=w.order_id AND e.event='HISTORICAL_TRANSFER_ROUTED'
+   WHERE w.order_id=$1 AND w.channel='merchant_transfer' AND w.agreement_version='V2.0.5'
+    AND w.effective_on=$2::date AND w.transfer_cutoff=$3 AND o.created_at<$3 AND a.first_dispatch_started_at<$3
+    AND payment.verified_paid_at<$3 AND a.prepay_id IS NOT NULL AND a.out_trade_no=o.order_number
+    AND a.app_id=payment.app_id AND a.merchant_id=payment.merchant_id AND a.amount_cents=payment.amount_cents
+    AND s.basis_points=3000 AND s.buyer_member_id<>s.referrer_member_id AND ${verifiedSharingOrderSql}
+    AND (w.member_id IS NULL OR w.member_id=s.referrer_member_id)
+    AND (SELECT count(*)=1 AND bool_and(pin.evidence_sha256=$5)
+      FROM sharing_profit_event pin WHERE pin.order_id=w.order_id AND pin.event='SUPPLEMENT_COHORT_PINNED')
+    AND e.evidence_sha256=ANY($4::text[]) AND e.evidence_sha256=${supplementFingerprintSql}`,
+    [orderId,rules.effectiveOn,rules.cutoff,cohort,rules.cohortSha256]);
+ return result.rowCount===1;
+}
 export async function stageHistoricalTransfers(pool:pg.Pool,config:AppConfig,profile:Profile,gateway:TransferGateway){
  const rules=config.wechatOfficerTransfer;
  if(!rules?.enabled||!config.wechatProfitSharing)return 0;
- const date=config.wechatProfitSharing.effectiveOn;
+ const cohort=config.env==='test'&&!rules.cohortSha256&&!rules.cohort?null:checkedCohort(rules);
+ const date=cohort?rules.effectiveOn!:config.wechatProfitSharing.effectiveOn;
  gateway.authorize();
  return transaction(pool,async c=>{
   await c.query("SELECT pg_advisory_xact_lock(hashtextextended('sharing-finance',0))");
+  // The time window never selects the cohort. Check the complete reviewed
+  // set before registering anything, even if just one row is still unpaid.
+  if(cohort){
+   // First successful enrollment pins the entire set in append-only
+   // evidence. A replacement configuration cannot grow the cohort after restart.
+   if((await c.query(`SELECT 1 FROM sharing_profit_event e JOIN sharing_profit_order w USING(order_id)
+      WHERE e.event='SUPPLEMENT_COHORT_PINNED' AND
+       (e.evidence_sha256 IS DISTINCT FROM $1 OR w.transfer_cutoff IS DISTINCT FROM $2
+        OR w.effective_on IS DISTINCT FROM $3 OR w.transfer_notify_url IS DISTINCT FROM $4) LIMIT 1`,
+       [rules.cohortSha256,rules.cutoff,date,gateway.notifyUrl])).rowCount)
+    throw new DomainError('SHARING_SUPPLEMENT_SCOPE_CHANGED','补发范围已锁定',409);
+   const source=await c.query(`SELECT ${supplementFingerprintSql} AS fingerprint
+    FROM effective_commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
+    JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
+    JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
+    JOIN commerce_payment_attempt a ON a.order_id=o.id AND a.member_id=o.member_id AND a.state='paid'
+    LEFT JOIN sharing_profit_order w ON w.order_id=o.id
+    WHERE ${verifiedSharingOrderSql} AND s.basis_points=3000 AND s.buyer_member_id<>s.referrer_member_id
+     AND a.app_id=payment.app_id AND a.merchant_id=payment.merchant_id AND a.amount_cents=payment.amount_cents
+     AND a.prepay_id IS NOT NULL AND a.out_trade_no=o.order_number
+     AND payment.app_id=$1 AND payment.merchant_id=$2 AND o.created_at<$3
+     AND a.first_dispatch_started_at<$3 AND payment.verified_paid_at<$3
+     AND (w.order_id IS NULL OR (w.channel='merchant_transfer' AND w.effective_on=$5::date
+       AND w.transfer_cutoff=$3 AND w.agreement_version='V2.0.5'
+       AND EXISTS(SELECT FROM sharing_profit_event e WHERE e.order_id=o.id AND e.event='HISTORICAL_TRANSFER_ROUTED'
+         AND e.evidence_sha256=${supplementFingerprintSql})))
+     AND ${supplementFingerprintSql}=ANY($4::text[])
+     ORDER BY o.id FOR UPDATE OF o,a`,[profile.appId,profile.merchantId,rules.cutoff,cohort,date]);
+   if(source.rowCount!==cohort.length||new Set(source.rows.map(r=>r.fingerprint)).size!==cohort.length)
+    throw new DomainError('SHARING_SUPPLEMENT_SCOPE_CHANGED','原单或收款身份已变化',409);
+  }
   const inserted=await c.query(`WITH source AS (
-   SELECT s.order_id FROM effective_commission_order_snapshot s
+   SELECT s.order_id,CASE WHEN $6::text[] IS NOT NULL THEN ${supplementFingerprintSql} END AS proof FROM effective_commission_order_snapshot s
     JOIN commerce_order o ON o.id=s.order_id
     JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
     JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
@@ -47,6 +122,7 @@ export async function stageHistoricalTransfers(pool:pg.Pool,config:AppConfig,pro
     AND payment.app_id=$1 AND payment.merchant_id=$2 AND a.out_trade_no=o.order_number
     AND a.app_id=payment.app_id AND a.merchant_id=payment.merchant_id AND a.amount_cents=payment.amount_cents
     AND a.prepay_id IS NOT NULL AND a.first_dispatch_started_at<$3 AND o.created_at<$3
+    AND ($6::text[] IS NULL OR (payment.verified_paid_at<$3 AND ${supplementFingerprintSql}=ANY($6)))
     AND s.cash_merchandise_cents=payment.amount_cents-o.shipping_cents AND ${retainedCashSql}>0
     AND NOT EXISTS(SELECT FROM sharing_profit_order w WHERE w.order_id=s.order_id)
     AND NOT EXISTS(SELECT FROM sharing_settlement_allocation x JOIN sharing_settlement_line l ON x.line_id=l.id
@@ -58,8 +134,12 @@ export async function stageHistoricalTransfers(pool:pg.Pool,config:AppConfig,pro
   ), added AS (
    INSERT INTO sharing_profit_order(order_id,channel,agreement_version,effective_on,transfer_cutoff,transfer_notify_url)
    SELECT order_id,'merchant_transfer','V2.0.5',$4,$3,$5 FROM source ON CONFLICT(order_id) DO NOTHING RETURNING order_id
-  ) INSERT INTO sharing_profit_event(order_id,event) SELECT order_id,'HISTORICAL_TRANSFER_ROUTED' FROM added`,
-   [profile.appId,profile.merchantId,rules.cutoff,date,gateway.notifyUrl]);
+  ), pinned AS (
+    INSERT INTO sharing_profit_event(order_id,event,evidence_sha256)
+    SELECT order_id,'SUPPLEMENT_COHORT_PINNED',$7 FROM added WHERE $7::text IS NOT NULL
+  ) INSERT INTO sharing_profit_event(order_id,event,evidence_sha256)
+     SELECT order_id,'HISTORICAL_TRANSFER_ROUTED',proof FROM added JOIN source USING(order_id)`,
+   [profile.appId,profile.merchantId,rules.cutoff,date,gateway.notifyUrl,cohort,cohort?rules.cohortSha256:null]);
   return inserted.rowCount??0;
  });
 }
@@ -115,6 +195,7 @@ export class OfficerTransferInbox{
      AND NOT EXISTS(SELECT FROM sharing_officer_transfer_notice n WHERE n.order_id=w.order_id)
      AND ${verifiedSharingOrderSql} AND w.basis_cents=${retainedCashSql} AND NOT ${sharingDisputeSql('s')}
      FOR SHARE OF w,o,i,m`,[id,member,principal,this.profile.appId,this.profile.merchantId])).rows[0];
+   if(this.config.wechatOfficerTransfer?.cohortSha256&&!await verifySupplementOrder(c,this.config,id))unavailable();
    if(!w||w.openid!==transferBinding(this.config,this.profile,w).payeeOpenid)unavailable();
    return w;
   };

@@ -1,4 +1,4 @@
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ import { formalPaymentProtocol } from "../../services/api/src/formalPaymentProto
 
 const roots:string[]=[];
 afterAll(async()=>{await Promise.all(roots.map(root=>rm(root,{recursive:true,force:true})));});
-afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();vi.useRealTimers();});
+afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();vi.restoreAllMocks();vi.useRealTimers();});
 
 async function fixture(){
   const root=await mkdtemp(join(tmpdir(),"cisme-formal-protocol-"));roots.push(root);
@@ -134,7 +134,7 @@ it('permits production command configuration only with both explicit grant paths
   expect(()=>formalPaymentProtocol(experience,{} as pg.Pool)!.authorizeCommerce!('order.create')).toThrow();
 });
 
-it('loads, authorizes and dispatches the ordinary-merchant command with a bound certificate; missing, revoked and expired inputs fail closed',async()=>{
+async function approvedFixture(){
   // Synthetic identities and a stubbed external network. The production
   // protocol itself receives no testTransport or runtime bypass.
   const {execFileSync}=await import('node:child_process');
@@ -152,10 +152,16 @@ it('loads, authorizes and dispatches the ordinary-merchant command with a bound 
   await writeFile(commerce,JSON.stringify(commandGrant),{mode:0o600});
   await writeFile(recovery,JSON.stringify({...common,mode:'ordinary-merchant-recovery-only',
     capabilities:['payment.query','payment.callback','refund.query','refund.callback','bill.read']}),{mode:0o600});
-  const config=loadConfig({...f.environment,APP_ENV:'production',WECHAT_APP_SECRET:'synthetic-config-only',
+  const environment={...f.environment,APP_ENV:'production',WECHAT_APP_SECRET:'synthetic-config-only',
     OBJECT_STORAGE_PROFILE:'production-reviewed',COMMERCE_ORDER_FLOW_ENABLED:'true',
     COMMERCE_FORMAL_COMMERCE_AUTHORIZATION_FILE:commerce,COMMERCE_FORMAL_RECOVERY_AUTHORIZATION_FILE:recovery,
-    COMMERCE_FORMAL_MERCHANT_CERTIFICATE_FILE:certificate});
+    COMMERCE_FORMAL_MERCHANT_CERTIFICATE_FILE:certificate};
+  return {f,root,commandGrant,common,environment,commerce};
+}
+
+it('loads, authorizes and dispatches the ordinary-merchant command with a bound certificate; missing, revoked and expired inputs fail closed',async()=>{
+  const {f,common,environment,commandGrant,commerce}=await approvedFixture();
+  const config=loadConfig(environment);
   const publicId='PUB_KEY_ID_SYNTHETIC_R5';
   await writeFile(f.paths.manifest,JSON.stringify({schemaVersion:1,activePublicKeyId:publicId,
     keys:[{id:publicId,publicKeyFile:f.paths.platform}]}));
@@ -194,4 +200,82 @@ it('loads, authorizes and dispatches the ordinary-merchant command with a bound 
   await expect(protocol.channel.createJsapiPrepay(input)).rejects.toThrow('MERCHANT_CERTIFICATE_REQUIRED');
   expect(()=>formalPaymentProtocol(config,{} as pg.Pool)).toThrow('MERCHANT_CERTIFICATE_BINDING');
   expect(outbound).toHaveBeenCalledTimes(2);
+});
+
+
+it('runs the named cohort separately, fences enrollment on revocation and keeps query-only reconciliation alive',async()=>{
+  const transfers=await import('../../services/api/src/sharingOfficerTransferChannel');
+  const {SharingProfitWorker}=await import('../../services/api/src/sharingProfit');
+  const {SharingProfitBills,SharingOfficerTransferBills}=await import('../../services/api/src/sharingProfitBill');
+  const {startSharingPayments}=await import('../../services/worker/src/main');
+  const network=vi.fn();vi.stubGlobal('fetch',network);vi.stubEnv('CISME_MIGRATION_READ_ONLY','false');
+  const {environment,commandGrant,commerce,root}=await approvedFixture();
+  const cohort=Array.from({length:33},(_,index)=>index.toString(16).padStart(64,'0'));
+  const cohortSha256=createHash('sha256').update(cohort.join('\n')).digest('hex'),file=join(root,'cohort.json');
+  await writeFile(file,JSON.stringify(cohort),{mode:0o600});
+  const pool={} as pg.Pool;
+  const base={...environment,CONTACT_ENCRYPTION_KEY:'a'.repeat(64),WECHAT_PROFIT_SHARING_ENABLED:'true',
+    WECHAT_PROFIT_SHARING_EFFECTIVE_ON:'2025-01-01',WECHAT_PROFIT_SHARING_RELATION:'PARTNER',
+    WECHAT_PROFIT_SHARING_FREEZE_DAYS:'30',WECHAT_PROFIT_SHARING_MAX_BPS:'3000',
+    COMMERCE_FORMAL_TRANSFER_SCENE_ID:'1005',COMMERCE_FORMAL_TRANSFER_NOTIFY_URL:'https://api.example.test/v1/payments/wechat/transfer-callback'};
+  const plain=loadConfig(base);
+  expect(formalPaymentProtocol(plain,pool)?.supplementGateway).toBeUndefined();
+  const env={...base,WECHAT_OFFICER_SUPPLEMENT_ENABLED:'true',WECHAT_OFFICER_SUPPLEMENT_EFFECTIVE_ON:'2025-01-02',
+    WECHAT_OFFICER_SUPPLEMENT_COHORT_SHA256:cohortSha256,WECHAT_OFFICER_SUPPLEMENT_COHORT_FILE:file,
+    WECHAT_OFFICER_SUPPLEMENT_CUTOFF:'2025-01-01T23:00:00.000Z',WECHAT_OFFICER_SUPPLEMENT_PER_BILL_CENTS:'20000',
+    WECHAT_OFFICER_SUPPLEMENT_PER_USER_DAILY_CENTS:'200000',WECHAT_OFFICER_SUPPLEMENT_DAILY_CENTS:'5000000'};
+  const enabled=loadConfig(env),protocol=formalPaymentProtocol(enabled,pool)!;
+  const {enabled:_,cohort:__,...terms}=enabled.wechatOfficerTransfer!;
+  const query={...commandGrant,capabilities:['officer.transfer.query'],officerTransfer:{...terms,sceneId:'1005'}};
+  expect(protocol.officerTransferInbox).toBeDefined();
+  expect(()=>protocol.supplementGateway!.authorize()).toThrow();
+  await writeFile(commerce,JSON.stringify({...query,capabilities:[...query.capabilities,'officer.transfer.submit']}));
+  expect(()=>protocol.supplementGateway!.authorize()).not.toThrow();
+  const stage=vi.spyOn(transfers,'stageHistoricalTransfers').mockResolvedValue(0);
+  const jobs=vi.spyOn(SharingProfitWorker.prototype,'runOne').mockResolvedValue(false);
+  const conflicts=vi.spyOn(SharingProfitWorker.prototype,'recheckTransferConflict').mockResolvedValueOnce(true).mockResolvedValue(false);
+  const splits=vi.spyOn(SharingProfitBills.prototype,'runOne').mockResolvedValue(false);
+  const bills=vi.spyOn(SharingOfficerTransferBills.prototype,'runOne').mockResolvedValue(false);
+  const errors=vi.spyOn(console,'error').mockImplementation(()=>{});
+  vi.useFakeTimers();
+  const loop=startSharingPayments(enabled,pool,protocol)!;
+  await vi.advanceTimersByTimeAsync(1);
+  expect(stage).toHaveBeenCalledExactlyOnceWith(pool,enabled,enabled.commerce.formalProtocol,protocol.supplementGateway);
+  expect(jobs).toHaveBeenCalledTimes(1);expect(splits).toHaveBeenCalledTimes(1);expect(bills).toHaveBeenCalledTimes(1);
+  expect(conflicts).toHaveBeenCalledTimes(1);
+  expect(errors).not.toHaveBeenCalled();
+  await writeFile(commerce,JSON.stringify(query));
+  await vi.advanceTimersByTimeAsync(5*60_000);
+  expect(stage).toHaveBeenCalledTimes(1);expect(conflicts).toHaveBeenCalledTimes(2);
+  expect(errors).toHaveBeenCalledWith('CISME_OFFICER_SUPPLEMENT_ENROLLMENT_FAILED',expect.any(Object));
+  await loop.stop();
+  const paused=loadConfig({...env,WECHAT_OFFICER_SUPPLEMENT_ENABLED:'false'});
+  const readOnly=formalPaymentProtocol(paused,pool)!;
+  expect(readOnly.officerTransferInbox).toBeDefined();
+  expect(()=>readOnly.supplementGateway!.authorize()).toThrow();
+  expect(readOnly.authorizeCommerce!('officer.transfer.query')).toBe(query.approvalReference);
+  const recovery=startSharingPayments(paused,pool,readOnly)!;
+  await vi.advanceTimersByTimeAsync(15*60_000);
+  expect(stage).toHaveBeenCalledTimes(1);expect(bills).toHaveBeenCalledTimes(3);expect(splits).toHaveBeenCalledTimes(3);
+  expect(conflicts).toHaveBeenCalledTimes(6);
+  await writeFile(commerce,JSON.stringify(commandGrant));
+  await vi.advanceTimersByTimeAsync(5*60_000);
+  expect(conflicts).toHaveBeenCalledTimes(6);
+  expect(errors).toHaveBeenCalledWith('CISME_OFFICER_SUPPLEMENT_CONFLICT_FAILED',expect.any(Object));
+  await writeFile(commerce,JSON.stringify(query));
+  let complete!:(found:boolean)=>void;
+  conflicts.mockImplementationOnce(()=>new Promise<boolean>(resolve=>{complete=resolve;}));
+  await vi.advanceTimersByTimeAsync(10*60_000);
+  expect(conflicts).toHaveBeenCalledTimes(7);
+  let drained=false;
+  const stopping=recovery.stop().then(()=>{drained=true;});
+  await vi.advanceTimersByTimeAsync(5*60_000);
+  expect(drained).toBe(false);
+  complete(true);await stopping;
+  expect(drained).toBe(true);
+  const ordinary=startSharingPayments(plain,pool,formalPaymentProtocol(plain,pool))!;
+  await vi.advanceTimersByTimeAsync(5*60_000);
+  await ordinary.stop();
+  expect(conflicts).toHaveBeenCalledTimes(7);expect(stage).toHaveBeenCalledTimes(1);
+  expect(vi.getTimerCount()).toBe(0);expect(network).not.toHaveBeenCalled();
 });

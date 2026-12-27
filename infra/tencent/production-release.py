@@ -40,7 +40,7 @@ CLOSED={'APP_ENV':'production','ALLOW_DEV_ADAPTERS':'false','COMMERCE_ORDER_FLOW
 PRIVATE_FILE_KEYS=('COMMERCE_FORMAL_MERCHANT_PRIVATE_KEY_FILE','COMMERCE_FORMAL_MERCHANT_CERTIFICATE_FILE',
                    'COMMERCE_FORMAL_API_V3_KEY_FILE','COMMERCE_FORMAL_PLATFORM_TRUST_FILE',
                    'COMMERCE_FORMAL_COMMERCE_AUTHORIZATION_FILE','COMMERCE_FORMAL_RECOVERY_AUTHORIZATION_FILE',
-                   'COMMERCE_FULFILLMENT_AUTHORIZATION_FILE')
+                   'COMMERCE_FULFILLMENT_AUTHORIZATION_FILE','WECHAT_OFFICER_SUPPLEMENT_COHORT_FILE')
 
 
 def sha(data):return hashlib.sha256(data).hexdigest()
@@ -76,6 +76,10 @@ def private_file(path,service_uid):
 
 
 def private_inputs(config):
+    # A paused supplement also needs its original protected roster for recovery.
+    if any(v and k.startswith('WECHAT_OFFICER_SUPPLEMENT_') and
+           (k!='WECHAT_OFFICER_SUPPLEMENT_ENABLED' or v!='false') for k,v in config.items()):
+        require(bool(config.get('WECHAT_OFFICER_SUPPLEMENT_COHORT_FILE')),'PRIVATE_INPUT_SUPPLEMENT_COHORT_REQUIRED')
     configured=[key for key in PRIVATE_FILE_KEYS if config.get(key)]
     if not configured:return []
     uid=pwd.getpwnam('cisme').pw_uid
@@ -83,6 +87,14 @@ def private_inputs(config):
     for key in configured:
         data,descriptor=private_file(config[key],uid)
         result.append({'key':key,**descriptor})
+        if key=='WECHAT_OFFICER_SUPPLEMENT_COHORT_FILE':
+            try:rows=json.loads(data.decode('utf-8'))
+            except (ValueError,RecursionError):raise observe.target.Refused('PRIVATE_INPUT_SUPPLEMENT_COHORT_INVALID') from None
+            require(isinstance(rows,list) and len(rows)==33 and
+                    all(isinstance(row,str) and re.fullmatch('[0-9a-f]{64}',row) for row in rows)
+                    and rows==sorted(set(rows))
+                    and sha('\n'.join(rows).encode('ascii'))==config.get('WECHAT_OFFICER_SUPPLEMENT_COHORT_SHA256'),
+                    'PRIVATE_INPUT_SUPPLEMENT_COHORT_INVALID')
         if key=='COMMERCE_FORMAL_PLATFORM_TRUST_FILE':
             manifest=json.loads(data,object_pairs_hook=observe.target.unique_keys)
             anchors=manifest.get('keys')

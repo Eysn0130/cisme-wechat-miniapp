@@ -4,28 +4,40 @@ import {clientOperationKey} from './orders';
 import {commerceUuid} from './commerce-command-store';
 export const officerLabels:Record<string,string>={pending:'待审核',rejected:'未通过',active:'已开通',promotion_only:'已开通推广',suspended:'已暂停',terminated:'已终止',prepared:'未审核',reviewed:'已审核',paying:'已锁款待核对',unknown:'结果待查',paid:'已付款',voided:'已撤销'};
 export const officerMoney=(value:number|null|undefined)=>value==null?'—':(value/100).toFixed(2);
+export function officerSupplement(s:any){
+ if(!s||typeof s.consentRequired!=='boolean')return null;
+ const {orderCount,claimableCount:n,consentRequired,agreement,awaitingOrderId:id}=s;
+ if(!Number.isInteger(orderCount)||orderCount<1||orderCount>33)return null;
+ return {orderCount,consentRequired,claimableCount:!consentRequired&&Number.isInteger(n)&&n>0&&n<=orderCount?n:0,
+  agreement:consentRequired&&agreement?.version==='V2.0.5'?agreement:null,
+  awaitingOrderId:!consentRequired&&commerceUuid.test(id)?id:null};
+}
 type ProfitSharing={
  state:'waiting'|'processing'|'paid'|'closed'|'review'|'expired'|'awaiting_confirmation';
- channel?:'merchant_transfer'|'profit_sharing';requested?:boolean;
+ channel?:'merchant_transfer'|'profit_sharing';requested?:boolean;transferDeadline?:string|null;
  grossCents:number;taxCents:number;netCents:number;offsetCents?:number;paidAt?:string|null;
 };
 export function officerProfit(profit?:ProfitSharing|null){
  if(!profit)return null;
  const {state,grossCents:gross,taxCents:tax,netCents:net,offsetCents:offset=0}=profit;
- const valid=(profit.channel==null||profit.channel==='profit_sharing')&&[gross,tax,net,offset].every(n=>Number.isSafeInteger(n)&&n>=0)
+ const transfer=profit.channel==='merchant_transfer';
+ const valid=(transfer||profit.channel==null||profit.channel==='profit_sharing')&&[gross,tax,net,offset].every(n=>Number.isSafeInteger(n)&&n>=0)
   &&gross===tax+net+offset;
  const paidAt=state==='paid'&&valid&&net>0?officerDate(profit.paidAt):'';
  const closed=state==='closed'&&valid&&net===0;
  const processing=state==='processing'&&valid;
  const waiting=state==='waiting'&&valid;
- const review=!paidAt&&!closed&&!processing&&!waiting;
- const label=paidAt?'零钱已到账':closed?(offset?'已全额抵扣':'无需分账'):
-  review?(state==='expired'?'分账已超时':'分账待核对'):
+ const deadline=transfer&&state==='awaiting_confirmation'?officerDate(profit.transferDeadline):'';
+ const awaiting=!!deadline&&valid&&net>0&&!profit.paidAt&&Date.parse(profit.transferDeadline!)>Date.now();
+ const review=!paidAt&&!closed&&!processing&&!waiting&&!awaiting;
+ const label=paidAt?(transfer?'补发已到账':'零钱已到账'):closed?(offset?'已全额抵扣':transfer?'无需补发':'无需分账'):
+  review?(transfer?(state==='expired'?'补发已超时':'补发待核对'):state==='expired'?'分账已超时':'分账待核对'):
   !net?(offset?(waiting?'待抵扣':'抵扣中'):(waiting?'待处理':'处理中')):
+  transfer?(awaiting?'补发待收款':processing?'补发中':profit.requested?'补发已申请':'补发待申请'):
   processing?'微信分账中':profit.requested===true?'已申请':'待分账';
  const amountLabel=paidAt||closed?'实收':review?'待核对金额':offset?'抵扣后收益':
   !net?'净收益':waiting?'抵扣前收益':'预计到账';
- return {label,review,paidAt,waiting,closed,amountLabel,gross:valid?officerMoney(gross):'',
+ return {label,review,transfer,awaiting,deadline,paidAt,waiting,closed,amountLabel,gross:valid?officerMoney(gross):'',
   tax:valid?officerMoney(tax):'',offset:valid&&offset?officerMoney(offset):'',net:valid?officerMoney(net):''};
 }
 export function legacyGross(r:any){

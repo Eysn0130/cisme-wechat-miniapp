@@ -32,7 +32,7 @@ import type {LogisticsQueryChannel} from './wechatLogisticsQuery.js';
 import {parseFulfillmentWorkbook} from './fulfillmentImport.js';
 import rateLimit from "@fastify/rate-limit";
 import type pg from "pg";
-import { loadConfig, migrationReadOnly, type AppConfig } from "@cisme/config";
+import { hasOfficerSupplement, loadConfig, migrationReadOnly, type AppConfig } from "@cisme/config";
 import { DomainError } from "@cisme/domain";
 import type { CareMilestoneCommandInput, CareVersionCommandInput, EmergencySwitchKey, WorkerQueue } from "@cisme/contracts";
 import { bearer, issueSessionToken, verifySessionToken } from "./auth.js";
@@ -225,13 +225,22 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   const memberPointsTasks=new MemberPointsTasks(pool,config,authority);
   const pointsGifts=new PointsGiftService(pool,authority,deliveryAddresses,config.env,parcelTracking(config));
   const activityRewards=new ActivityRewardService(pool,config,authority,deliveryAddresses);
- const officers=new SharingOfficerService(pool,authority,config,()=>authorizeSharingPayment()),officerFinance=new SharingOfficerFinance(officers),officerAssets=new SharingOfficerAssets(officers,
+ const authorizeSupplement=(submit:boolean)=>{
+  const terms=config.wechatOfficerTransfer,protocol=dependencies.paymentProtocol;
+  if(!submit&&config.env==='test'&&config.commerce.simulatedPayment&&protocol?.officerTransferInbox)return;
+  if(!hasOfficerSupplement(terms)||!protocol?.formalRecovery||!protocol.authorizeCommerce||
+    !protocol.officerTransferInbox||(submit&&!terms.enabled))
+   throw new DomainError('SHARING_TRANSFER_UNAVAILABLE','微信收款服务暂不可用',503);
+  protocol.authorizeCommerce(submit?'officer.transfer.submit':'officer.transfer.query');
+ };
+ const officers=new SharingOfficerService(pool,authority,config,()=>authorizeSharingPayment(),()=>authorizeSupplement(true)),officerFinance=new SharingOfficerFinance(officers),officerAssets=new SharingOfficerAssets(officers,
   {appId:config.wechat.appId,appSecret:config.wechat.appSecret,environment:config.wechat.sharingEnvironment},config.env==="test"?dependencies.sharingFetcher:undefined);
  app.get<{Params:{id:string}}>('/v1/me/sharing-officer/orders/:id/transfer-confirmation',
   {config:{rateLimit:{max:20,timeWindow:'1 minute'}}},(r,reply)=>{
    reply.header('Cache-Control','private, no-store');
    const inbox=dependencies.paymentProtocol?.officerTransferInbox;
    if(!r.memberId||!config.wechatOfficerTransfer||!inbox)throw new DomainError('SHARING_TRANSFER_UNAVAILABLE','微信收款服务暂不可用',503);
+   authorizeSupplement(false);
    return inbox.confirmation(r.memberId,r.principalId,r.params.id);
   });
  app.get('/v1/me/sharing-officer',(r,reply)=>{
@@ -324,7 +333,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     sharing:officers,
     requireSharingRoute:config.env==='production'||config.env==='staging',
     ...(config.wechatProfitSharing?{profitSharing:{
-      ...config.wechatProfitSharing,agreementVersion:config.wechatOfficerTransfer?'V2.0.5':'V2.0.4',authorize:authorizeSharingPayment
+      ...config.wechatProfitSharing,agreementVersion:'V2.0.4',authorize:authorizeSharingPayment
     }}:{}),
     ...(config.wechat.appId?{identityAppId:config.wechat.appId}:{}),
     enabled: config.commerce.orderFlowEnabled,
@@ -1248,7 +1257,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     });
     callbackScope.post("/v1/payments/wechat/transfer-callback",async(request,reply)=>{
       const officerInbox=config.wechatOfficerTransfer?dependencies.paymentProtocol?.officerTransferInbox:undefined;
-      if(!officerInbox)settlementRequired();
+      if(officerInbox)authorizeSupplement(false);else settlementRequired();
       if(!Buffer.isBuffer(request.body))throw new DomainError("TRANSFER_CALLBACK_RAW_REQUIRED",
         "转账通知原文缺失",400);
       await (officerInbox??dependencies.paymentProtocol!.transferInbox!).receive(request.body,

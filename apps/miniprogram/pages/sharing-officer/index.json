@@ -1,1 +1,1 @@
-{"navigationBarTitleText":"分享官","enablePullDownRefresh":true,"usingComponents":{"section-tabs":"/components/section-tabs/index","member-avatar":"/components/member-avatar/index"}}
+{"navigationBarTitleText":"分享官","enablePullDownRefresh":true,"usingComponents":{"section-tabs":"/components/section-tabs/index","member-avatar":"/components/member-avatar/index","officer-supplement":"/pages/commission/components/officer-supplement/index"},"componentPlaceholder":{"officer-supplement":"view"}}

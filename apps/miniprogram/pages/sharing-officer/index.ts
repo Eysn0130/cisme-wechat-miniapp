@@ -1,4 +1,4 @@
-import {legacyGross,officerOrderFacts,officerProfit} from '../../services/sharing-officer';
+import {legacyGross,officerOrderFacts,officerProfit,officerSupplement} from '../../services/sharing-officer';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {officerRewardOffers,prepareOfficerRewardShare,type OfficerRewardOffers} from '../../services/rewards';
 import {prepareRewardDetailImages} from '../../services/reward-images';
@@ -76,7 +76,7 @@ type AgreementDocument=Omit<AgreementIdentity,'effectiveOn'>&{
 type QualificationMotion=''|'entry'|'achieved';
 const reviewCheckIntervalMs=8_000;
 const reviewApprovalMs=760;
-const agreementReset={agreementOpen:false,agreementClosing:false,agreementSeconds:10,agreementAtEnd:false,agreementReady:false,agreementReduced:false};
+const agreementReset={doc:null as AgreementDocument|null,agreementOpen:false,agreementClosing:false,agreementSeconds:10,agreementAtEnd:false,agreementReady:false,agreementReduced:false};
 function sameAgreement(agreement:AgreementDocument|null,confirmation:AgreementIdentity|null) {
  return !!agreement?.effectiveOn&&!!confirmation&&agreement.version===confirmation.version&&agreement.digest===confirmation.digest&&agreement.effectiveOn===confirmation.effectiveOn;
 }
@@ -95,7 +95,7 @@ async function orderRow(r:any,confirming:boolean){
 const profitIntervals=[5_000,10_000,20_000,30_000,60_000];
 function awaitingProfit(row:any){
  return !!row?.profit&&!row.profit.review&&!row.profit.closed&&!row.profit.paidAt&&
-  (row.profit.waiting||row.profitSharing?.state==='processing');
+  (row.profit.waiting||row.profit.awaiting||row.profitSharing?.state==='processing');
 }
 function canRequestProfit(row:any){
  const split=row?.profitSharing;
@@ -114,9 +114,10 @@ function unrequestedLabel(row:any,detail:boolean,confirming:boolean){
  if(!detail&&row.fulfillmentState==='received')return '查看提取条件';
  return '未申请';
 }
-function claimableCount(source:any):number{
- const count=source?.claimableCount;
- return source?.policy?.wechatProfitSharing===true&&Number.isSafeInteger(count)&&count>0?count:0;
+function claims(source:any){
+ const unified='earningsClaimableCount' in source;
+ const n=unified?source.earningsClaimableCount:source.policy?.wechatProfitSharing===true&&source.claimableCount;
+ return {unified,claimableCount:Number.isSafeInteger(n)&&n>0?n:0};
 }
 function walletAmounts(values:Record<string,number>){
  const metrics:Record<string,string>={};
@@ -130,6 +131,7 @@ function orderAmounts(r:any,confirming:boolean,detail=false){
  const label=officerOrderStatus(r),facts=officerOrderFacts(r);
  const split=r.profitSharing;
  const row={...r,...facts,profit,legacyGross:legacyGross(r),cash:officerMoney(facts.retained),
+  receive:detail&&!!profit?.awaiting&&split.canConfirm===true&&!r.disputed,
   requestDeadline:'',
   extra:label!==facts.stage&&label!==profit?.label&&label!=='待核对'&&!r.attributionReviewPending?label:'',
   refund:officerMoney(r.refundedMerchandiseCents),attributionEstimate:officerMoney(r.attributionReviewCents),
@@ -139,37 +141,34 @@ function orderAmounts(r:any,confirming:boolean,detail=false){
   recoveryCash:officerMoney(r.recoveryCashCents),recoveryTax:officerMoney(r.recoveryTaxCents),
   rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label,
   image:orderThumbnail(r.productCode,r.productImage,'/pages/sharing-officer/assets'),variant:catalogSkuLabel(r.productName,r.skuLabel)};
- // An order list has no authority to offer a claim. Only a matching detail can do so.
  if(detail&&canRequestProfit(row)&&typeof split.requestDeadline==='string')row.requestDeadline=officerDate(split.requestDeadline);
- if(profit?.waiting&&!split.requested&&split.netCents>0){
+ if(profit?.waiting&&!profit.transfer&&!split.requested&&split.netCents>0){
   profit.label=unrequestedLabel(row,detail,confirming);
-  // The income line already identifies the buyer's outstanding receipt.
   if(profit.label==='待买家确认收货'&&r.fulfillmentState==='shipped')row.stage='';
  }
  return row;
 }
 function updatedOrder(selected:any,order:any,confirming:boolean){
- // The timeline owns the projected profile and date. The detail owns financial state.
  const {buyer,orderedAt,day,time,group}=selected;
  return {...orderAmounts(order,confirming,true),buyer,orderedAt,day,time,group};
 }
 const giftClear={giftActivities:[] as OfficerRewardOffers['activities'],giftActivityId:'',giftActivityTitle:'',giftActivityIndex:0,giftBundles:[] as any[],giftShare:null as any,giftShareBusy:false,giftError:'',giftAvailable:false,detailBusy:false};
 const noProfitRequest={requestableOrder:'',requestNotice:'',historyOpen:false};
 const emptyRecords={...noProfitRequest,items:[] as any[],nextCursor:null as string|null,hasMore:false,selected:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false};
-const cleared={...giftClear,tab:'overview',tabs,orderMonth:null as string|null,monthOptions:[allOrderMonths],monthIndex:0,fulfillmentIndex:0,memberId:'',wallet:null as any,metrics:{} as Record<string,string>,...emptyRecords,products:[] as any[],productCursor:null as string|null,moreProducts:false,pending:null as OfficerPending|null,preview:null as any,assets:null as any,share:null as any,sheet:'',note:'',code:'',error:'',agreement:null as AgreementDocument|null,confirmingProfit:false,canConfirm:false,agreementChecked:false,qualificationMotion:'' as QualificationMotion,qualificationPurchaseNeeded:false,qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset};
+const cleared={...giftClear,tab:'overview',tabs,orderMonth:null as string|null,monthOptions:[allOrderMonths],monthIndex:0,fulfillmentIndex:0,memberId:'',wallet:null as any,metrics:{} as Record<string,string>,...emptyRecords,products:[] as any[],productCursor:null as string|null,moreProducts:false,pending:null as OfficerPending|null,preview:null as any,assets:null as any,share:null as any,sheet:'',note:'',code:'',error:'',agreement:null as AgreementDocument|null,other:null as AgreementDocument|null,confirmingProfit:false,canConfirm:false,agreementChecked:false,qualificationMotion:'' as QualificationMotion,qualificationPurchaseNeeded:false,qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset};
 Page({
   dismissNativeKeyboardOnTap,
  alive:false,visible:false,epoch:0,session:'',context:0,qrPath:'',
  qualificationKey:'',
  resumePurchases:'',purchaseAttempt:0,
- resumeOrder:'',historyAttempt:0,profitChecks:0,profitCycle:0,
+ resumeOrder:'',receiptCheck:'',historyAttempt:0,profitChecks:0,profitCycle:0,
  profitTimer:null as ReturnType<typeof setTimeout>|null,
  reviewTimer:null as ReturnType<typeof setTimeout>|null,
  reviewApprovalTimer:null as ReturnType<typeof setTimeout>|null,
  reviewFailures:0,
  endCheck:null as ReturnType<typeof setTimeout>|null,
  agreementConsent:null as AgreementIdentity|null,agreementDeadline:0,agreementTick:null as ReturnType<typeof setInterval>|null,agreementExit:null as ReturnType<typeof setTimeout>|null,
- data:{rulesOpen:false,requestingAll:false,...cleared,agreementAttempt:0,chromeStyle:currentChromeStyle(),fulfillmentOptions,referrerOnly:false,loading:true,busy:false,stateLabel:'',releaseDays:0,hasDashboard:false,giftMode:false},
+ data:{rulesOpen:false,requestingAll:false,...cleared,agreementAttempt:0,chromeStyle:currentChromeStyle(),fulfillmentOptions,referrerOnly:false,loading:true,busy:false,stateLabel:'',hasDashboard:false,giftMode:false},
  onLoad(query:Record<string,string>){this.alive=true;this.setData({referrerOnly:query.mode==='referrer',giftMode:query.mode==='gift'});},
  onShow(){
   wx.hideShareMenu();
@@ -184,6 +183,7 @@ Page({
   const session=getApp<IAppOption>().globalData.sessionToken,context=commerceContextRevision();
   if(session!==this.session||context!==this.context){
    this.resumePurchases='';
+   this.receiptCheck='';
    this.resumeOrder='';
    this.stopAgreementTimers();
    this.agreementConsent=null;
@@ -209,7 +209,7 @@ Page({
   this.cleanupQr();
   this.stopAgreementTimers();
   this.agreementConsent=null;
-  this.setData({requestingAll:false,...(this.data.wallet?{wallet:{...this.data.wallet,claimableCount:0}}:{})});
+  this.setData({requestingAll:false,...(this.data.wallet?{wallet:{...this.data.wallet,claimableCount:0,supplement:null}}:{})});
   this.setData({...emptyRecords,sheet:'',busy:false,assets:null,giftShare:null,giftShareBusy:false,detailBusy:false,agreementChecked:false,qualificationMotion:'',qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset});
  },
  onUnload(){this.onHide();this.resumeOrder='';discardQualificationPurchase(this.qualificationKey);this.alive=false;this.setData({...cleared});},
@@ -250,8 +250,8 @@ Page({
     ?{...previous,applicationAgreement:this.data.agreement,profitAgreement:this.data.agreement}
     :await officerRead(this,'/v1/me/sharing-officer');
    if(!this.current(epoch))return;
-   // Only fields used on this page cross the native data bridge.
-   const wallet:any={claimableCount:claimableCount(response)};
+   const wallet:any={...(more&&previous?previous:claims(response)),
+    supplement:this.data.giftMode||this.data.referrerOnly?null:officerSupplement(response.supplement)};
    for(const key of ['memberId','officer','metrics','orderMonths','customerCount','relation','pendingReferrer','linkReferrer',
     'qualification','applicationOpen','canApply','canShare','rootException','profitConsentRequired'])
     if(response[key]!==undefined)wallet[key]=response[key];
@@ -265,10 +265,13 @@ Page({
    const reviewApproved=newlyApproved||(canCelebrate&&sameMember&&this.data.reviewApproved);
    if(!reviewApproved)this.stopReviewApproval();
    const confirmingProfit=wallet.profitConsentRequired===true;
-   const canConfirm=confirmingProfit||wallet.applicationOpen!==false&&wallet.canApply===true;
+   const extra=readableAgreement(wallet.supplement?.agreement,false);
+   const canConfirm=confirmingProfit||!!extra||wallet.applicationOpen!==false&&wallet.canApply===true;
    const effectiveAgreement=confirmingProfit?profitAgreement:applicationAgreement;
-   const agreement=readableAgreement(effectiveAgreement,confirmingProfit||wallet.policy?.wechatProfitSharing===true);
-   // An application and a new profit sharing consent are separate decisions even for the same version.
+   const ordinary=readableAgreement(effectiveAgreement,confirmingProfit||wallet.policy?.wechatProfitSharing===true);
+   const other=confirmingProfit&&ordinary?.effectiveOn?extra:null;
+   const agreement=other?ordinary:extra||ordinary;
+   // Never transfer consent between documents.
    if(!sameMember)this.resumeOrder='';
    if(!canConfirm||!sameMember||confirmingProfit!==this.data.confirmingProfit||!sameAgreement(agreement,this.agreementConsent))this.agreementConsent=null;
    const inQualificationView=!this.data.giftMode&&!this.data.referrerOnly&&(!wallet.officer||wallet.officer.state==='rejected');
@@ -290,10 +293,10 @@ Page({
      :tab.id==='customers'?tab.label+' '+wallet.customerCount:tab.label
    }));
    this.setData({
-    wallet,tab:currentTab,tabs:dashboardTabs,monthOptions,monthIndex,agreement,confirmingProfit,canConfirm,agreementChecked:!!this.agreementConsent,qualificationMotion,qualificationPurchaseNeeded,reviewApproved,
+    wallet,tab:currentTab,tabs:dashboardTabs,monthOptions,monthIndex,agreement,other,confirmingProfit,canConfirm,agreementChecked:!!this.agreementConsent,qualificationMotion,qualificationPurchaseNeeded,reviewApproved,
     memberId:wallet.memberId,metrics,stateLabel:['active','promotion_only'].includes(wallet.officer?.state)&&!wallet.canShare?'推广已暂停':officerLabels[wallet.officer?.state]||'',
     hasDashboard:Boolean(wallet.officer&&(['active','promotion_only','suspended','terminated'].includes(wallet.officer.state)||wallet.metrics.orderCount>0)),
-    releaseDays:wallet.policy?.releaseDays??0,pending:officerPending(wallet.memberId)
+    pending:officerPending(wallet.memberId)
    });
    if(newlyApproved){
     this.stopReviewApproval();
@@ -342,7 +345,7 @@ Page({
    }
   }catch(error){
    if(this.current(epoch)){
-    if(!more&&previous?.claimableCount&&this.data.wallet===previous)this.setData({wallet:{...previous,claimableCount:0}});
+    if(!more&&previous&&this.data.wallet===previous)this.setData({wallet:{...previous,claimableCount:0,supplement:null}});
     if(syncReview&&this.isReviewPending())this.reviewFailures=Math.min(this.reviewFailures+1,2);
     else if([401,403].includes(Number((error as {status?:number})?.status))||(error as {code?:string})?.code==='SHARING_CUSTOMERS_UNAVAILABLE')
      this.setData({...emptyRecords,sheet:'',error:officerError(error)});
@@ -429,13 +432,32 @@ Page({
   this.agreementExit=null;
   this.agreementDeadline=0;
  },
+ switchAgreement(){
+  const {other,agreement,busy,pending,loading,agreementOpen}=this.data;
+  if(!this.current()||!other||busy||pending||loading||agreementOpen)return;
+  this.agreementConsent=null;
+  this.setData({other:agreement,agreement:other,agreementChecked:false});
+ },
+ supplement({detail:{state}}:{detail:{state:string}}){
+  const {wallet,selected,busy}=this.data;
+  if(!this.current()||!wallet?.supplement||this.data.pending||this.data.loading||wallet.memberId!==this.data.memberId)return;
+  if(state==='start'&&!busy&&this.data.sheet==='detail'&&selected?.receive&&!this.data.historyLoading&&!this.data.error)return this.selectComponent('#receipt')?.receive();
+  if(!['next','busy','done','check'].includes(state)||state==='next'&&busy)return;
+  if(state==='check')this.receiptCheck=selected.id;
+  this.stopProfitPolling();
+  if(state==='busy'){this.setData({busy:true});return;}
+  const id=state==='next'?wallet.supplement.awaitingOrderId:selected?.id;
+  if(id){this.resumeOrder=id;this.setData({tab:'orders'});}
+  return this.load();
+ },
  openAgreement(){
   if(!this.current()||this.data.tab!=='overview'||this.data.giftMode||this.data.referrerOnly||this.data.loading||this.data.busy||this.data.pending||this.data.sheet||this.data.agreementOpen)return;
-  if(!this.data.agreement){wx.showToast({title:'协议暂时无法加载',icon:'none'});return;}
+  const doc=this.data.agreement;
+  if(!doc){wx.showToast({title:'协议暂时无法加载',icon:'none'});return;}
   const attempt=this.data.agreementAttempt+1;
-  this.setData({...agreementReset,agreementOpen:true,agreementReduced:shouldReduceMotion(),agreementAttempt:attempt},()=>{
+  this.setData({...agreementReset,doc,agreementOpen:true,agreementReduced:shouldReduceMotion(),agreementAttempt:attempt},()=>{
    if(!this.readingAgreement(attempt))return;
-   if(this.data.agreement?.effectiveOn&&this.data.canConfirm){
+   if(doc.effectiveOn&&this.data.canConfirm){
     this.agreementDeadline=Date.now()+10_000;
     this.agreementTick=setInterval(()=>this.updateAgreementTime(attempt),200);
    }
@@ -493,15 +515,18 @@ Page({
   }else this.openAgreement();
  },
  agree(){
-  const agreement=this.data.agreement;
+  const {doc:agreement}=this.data;
   if(!this.data.canConfirm||!this.readingAgreement(this.data.agreementAttempt)||!agreement?.effectiveOn||!this.data.agreementAtEnd||!this.agreementDeadline||Date.now()<this.agreementDeadline)return;
-  this.agreementConsent={version:agreement.version,digest:agreement.digest,effectiveOn:agreement.effectiveOn};
-  this.setData({agreementChecked:true});
+  const signed={version:agreement.version,digest:agreement.digest,effectiveOn:agreement.effectiveOn};
+  this.agreementConsent=sameAgreement(this.data.agreement,signed)?signed:null;
+  this.setData({agreementChecked:!!this.agreementConsent});
   this.closeAgreement();
  },
  applicationConsent(){
   if(!this.data.canConfirm||!this.current()||this.data.agreementOpen||this.data.loading)return null;
-  if(!this.data.confirmingProfit&&this.data.wallet?.applicationOpen===false)return null;
+  if(this.data.agreement?.version==='V2.0.5'){
+   if(!sameAgreement(this.data.wallet?.supplement?.agreement,this.agreementConsent))return null;
+  }else if(!this.data.confirmingProfit&&this.data.wallet?.applicationOpen===false)return null;
   if(!this.data.agreement?.effectiveOn){wx.showToast({title:this.data.agreement?'合作协议尚未启用':'协议暂时无法加载',icon:'none'});return null;}
   if(!sameAgreement(this.data.agreement,this.agreementConsent)){wx.showToast({title:'请阅读并勾选分享官合作协议',icon:'none'});return null;}
   return this.agreementConsent;
@@ -510,7 +535,7 @@ Page({
   if(this.data.busy||this.data.pending||this.data.agreementOpen)return;
   const sheet=String(e.currentTarget.dataset.sheet);
   if(sheet==='apply'&&this.data.qualificationPurchaseNeeded){this.qualifyPurchase();return;}
-  if(sheet==='apply'&&(this.data.confirmingProfit||!this.applicationConsent()))return;
+  if(sheet==='apply'&&(this.data.confirmingProfit||this.data.agreement?.version==='V2.0.5'||!this.applicationConsent()))return;
   if(!['apply','referrer'].includes(sheet))return;
   this.setData({sheet,preview:null,code:'',note:'',error:''});
  },
@@ -531,9 +556,10 @@ Page({
  },
  stop(){},back(){if(this.data.agreementOpen){this.closeAgreement();return;}if(this.data.busy)return;if(this.data.sheet==='purchases'){this.purchaseBack();return;}if(this.data.sheet){this.close();return;}wx.navigateBack({fail:()=>wx.switchTab({url:'/pages/profile/index'})});},
  async operate(e:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.pending||!this.current())return;const action=String(e.currentTarget.dataset.action);let input:Record<string,unknown>;
-  if(action==='apply'||action==='confirm_profit'){
-   const profit=action==='confirm_profit';
-   if(profit!==this.data.confirmingProfit||this.data.sheet!==(profit?'':'apply'))return;
+  const profit=action==='confirm_profit'||action==='confirm_supplement';
+  if(action==='apply'||profit){
+   const extra=this.data.agreement?.version==='V2.0.5';
+   if((action==='confirm_supplement')!==extra||profit!==(this.data.confirmingProfit||extra)||this.data.sheet!==(profit?'':'apply'))return;
    if(profit&&(this.data.tab!=='overview'||this.data.giftMode||this.data.referrerOnly))return;
    const consent=this.applicationConsent();
    if(!consent)return;
@@ -544,14 +570,14 @@ Page({
   try{
    const result=await officerCommand(this.data.memberId,action,input);
    if(!this.current(epoch))return;
-   if(action==='confirm_profit'||action==='apply')this.agreementConsent=null;
+   if(profit||action==='apply')this.agreementConsent=null;
    this.setData({sheet:'',preview:null,agreementChecked:!!this.agreementConsent,...(action==='confirm_profit'&&this.resumeOrder?{tab:'orders'}:{})});
-   wx.showToast({title:action==='confirm_profit'?'协议已确认':action==='apply'?(result?.state==='active'?'已开通':'申请已提交'):result?.pendingReferrer?'已记录，待首笔有效成交':'推荐人已更新',icon:'success'});
+   wx.showToast({title:profit?'协议已确认':action==='apply'?(result?.state==='active'?'已开通':'申请已提交'):result?.pendingReferrer?'已记录，待首笔有效成交':'推荐人已更新',icon:'success'});
    await this.load();
   }
   catch(error){if(this.current(epoch)){
    const title=officerError(error);
-   if(action==='confirm_profit'||(action==='apply'&&String((error as {code?:string}).code).startsWith('SHARING_AGREEMENT_'))){
+   if(profit||(action==='apply'&&String((error as {code?:string}).code).startsWith('SHARING_AGREEMENT_'))){
     this.agreementConsent=null;this.setData({agreementChecked:false,sheet:''});
     const refresh=this.load(),refreshEpoch=this.epoch;await refresh;
     if(this.current(refreshEpoch))this.setData({error:title,pending:officerPending(this.data.memberId)});
@@ -643,20 +669,27 @@ Page({
   this.setData({sheet:'customer',history:[],historyMore:false,historyCursor:null,historyLoading:false,error:''});
  },
  toggleRules(){this.setData({rulesOpen:!this.data.rulesOpen});},
- async requestAllProfit(){
+ async requestAllProfit(e?:WechatMiniprogram.TouchEvent){
   const {memberId,wallet,tab,sheet,loading,busy,pending,hasDashboard}=this.data;
-  if(!this.current()||!memberId||memberId!==wallet?.memberId||!claimableCount(wallet)||!hasDashboard||
+  if(!this.current()||!memberId||memberId!==wallet?.memberId||!hasDashboard||
     tab!=='overview'||sheet||loading||busy||pending||this.data.giftMode||this.data.referrerOnly||
     this.data.reviewApproved||this.data.agreementOpen)return;
+  if(!wallet.claimableCount||Number(e?.currentTarget.dataset.count)===0){
+   if(wallet.supplement?.awaitingOrderId)await this.supplement({detail:{state:'next'}});
+   return;
+  }
   const epoch=this.epoch;
   const current=()=>this.current(epoch)&&this.data.memberId===memberId;
   this.stopProfitPolling();
   this.setData({busy:true,requestingAll:true,error:''});
   let notice='';
   try{
-   // The server selects all eligible originals, regardless of the last list filter or page.
-   const result=await officerCommand(memberId,'request_all_profit',{});
+   const result=await officerCommand(memberId,wallet.unified?'request_all_earnings':'request_all_profit',{});
    const count=result?.requestedCount;
+   if(result?.requested===true&&current()&&wallet.supplement?.awaitingOrderId){
+    this.resumeOrder=wallet.supplement.awaitingOrderId;
+    this.setData({tab:'orders'});
+   }
    notice=result?.requested===true&&Number.isSafeInteger(count)&&count>0?'已申请 '+count+' 笔':
     result?.requested===false&&count===0?'当前暂无可提订单':'申请结果待核对';
   }catch(error){
@@ -685,7 +718,7 @@ Page({
  confirmFromOrder(){
   const {selected,sheet,busy,pending,loading,historyLoading,confirmingProfit,agreement}=this.data;
   if(!this.current()||sheet!=='detail'||busy||pending||loading||historyLoading||
-    !confirmingProfit||!agreement?.effectiveOn||!selected?.profit?.waiting||selected.profitSharing.requested===true||
+    !confirmingProfit||!agreement?.effectiveOn||!selected?.profit?.waiting||selected.profit.transfer||selected.profitSharing.requested===true||
     !(selected.profitSharing.netCents>0)||this.data.requestableOrder||this.data.requestNotice)return;
   this.resumeOrder=selected.id;
   this.stopProfitPolling();
@@ -737,8 +770,8 @@ Page({
   const {wallet,tab,sheet,selected,items}=this.data;
   if(sheet&&sheet!=='detail')return;
   const detail=sheet==='detail';
-  const summary=tab==='overview'&&wallet?.policy?.wechatProfitSharing&&
-   (wallet.claimableCount>0||wallet.metrics.pendingCents>0||wallet.metrics.availableCents>0||wallet.metrics.paymentHeldCents>0);
+  const summary=tab==='overview'&&(wallet?.supplement||wallet?.policy?.wechatProfitSharing&&
+   (wallet.claimableCount>0||wallet.metrics.pendingCents>0||wallet.metrics.availableCents>0||wallet.metrics.paymentHeldCents>0));
   const waiting=tab==='orders'&&!sheet?items.filter(awaitingProfit):[];
   if(detail&&!awaitingProfit(selected)&&!this.data.error)return;
   if(!detail&&!summary&&!waiting.length)return;
@@ -756,12 +789,13 @@ Page({
      const latest=await officerRead(this,'/v1/me/sharing-officer');
      if(!current()||this.data.busy||this.data.agreementOpen)return;
      if(latest.memberId!==wallet.memberId||!latest.metrics){
-      this.setData({wallet:{...this.data.wallet,claimableCount:0}});
+      this.setData({wallet:{...this.data.wallet,claimableCount:0,supplement:null}});
       return;
      }
-     this.setData({wallet:{...this.data.wallet,claimableCount:claimableCount(latest),metrics:latest.metrics},metrics:walletAmounts(latest.metrics)});
+     const supplement=officerSupplement(latest.supplement);
+     if(supplement?.agreement?.digest!==wallet.supplement?.agreement?.digest)return this.load();
+     this.setData({wallet:{...this.data.wallet,supplement,...claims(latest),metrics:latest.metrics},metrics:walletAmounts(latest.metrics)});
     }else if(waiting.length>1){
-     // Follow the visible timeline scope. Only replace rows already loaded on this tab.
      const {monthOptions,monthIndex,fulfillmentIndex}=this.data;
      const query=timelineQuery(50,monthOptions[monthIndex]?.id,fulfillmentIndex);
      const pending=new Set(waiting.map(row=>row.id));
@@ -792,7 +826,7 @@ Page({
    }catch(error){
     if(current()&&[401,403,404].includes(Number((error as {status?:number})?.status))){
      this.stopProfitPolling();
-     if(summary)this.setData({wallet:{...this.data.wallet,claimableCount:0}});
+     if(summary)this.setData({wallet:{...this.data.wallet,claimableCount:0,supplement:null}});
      this.setData({...emptyRecords,sheet:'',error:officerError(error)});
     }
    }finally{if(current())this.scheduleProfitPolling();}
@@ -809,6 +843,12 @@ Page({
    if(!current())return;
    if(!data.order?.id||data.order.id!==selected.id||!Array.isArray(data.items))throw {title:'订单详情暂不可用'};
    const row=updatedOrder(selected,data.order,this.data.confirmingProfit);
+   if(row.receive&&this.receiptCheck===row.id){row.receive=false;row.profit.label='补发核对中';}
+   if(selected.profit?.transfer&&awaitingProfit(selected)&&!awaitingProfit(row)&&this.data.wallet?.supplement){
+    const latest=await officerRead(this,'/v1/me/sharing-officer');
+    if(!current()||latest.memberId!==this.data.memberId)return;
+    this.setData({wallet:{...this.data.wallet,supplement:officerSupplement(latest.supplement),metrics:latest.metrics},metrics:walletAmounts(latest.metrics)});
+   }
    const rows=data.items.filter((entry:any)=>entry.kind!=='payment_record').map((entry:any)=>officerHistoryRow(entry,!!row.profit));
    const merged=more?[...this.data.history,...rows]:quiet?[...rows,...this.data.history]:rows;
    const seen=new Set<string>();
@@ -825,6 +865,7 @@ Page({
     ...(quiet&&this.data.history.length?{}:{historyCursor:data.nextCursor??null,historyMore:!!data.hasMore})});
   }catch(error){
    if(!current())return;
+   if(selected.receive)this.setData({selected:{...selected,receive:false}});
    if(selected.profit?.label==='可提取'){
     const stale={...selected,requestDeadline:'',profit:{...selected.profit,label:'状态待核对'}};
     this.setData({selected:stale,items:this.data.items.map(row=>row.id===selected.id?stale:row)});

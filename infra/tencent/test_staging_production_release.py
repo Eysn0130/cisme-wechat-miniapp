@@ -575,6 +575,35 @@ class PrivateInputs(unittest.TestCase):
         self.assertNotIn('sha256',json.dumps(m.public_result({'privateInputs':after})))
         self.assertNotIn(str(self.key),json.dumps(m.public_result({'privateInputs':after})))
 
+    def test_officer_cohort_binds_exact_bytes_even_when_paused_without_exposing_fingerprints(self):
+        key='WECHAT_OFFICER_SUPPLEMENT_COHORT_FILE'
+        sha_key='WECHAT_OFFICER_SUPPLEMENT_COHORT_SHA256'
+        self.config={'WECHAT_OFFICER_SUPPLEMENT_ENABLED':'false'}
+        self.assertEqual(self.check(),[])
+        rows=[f'{n:064x}' for n in range(33)]
+        digest=m.sha('\n'.join(rows).encode('ascii'))
+        self.config[sha_key]=digest
+        with self.assertRaisesRegex(m.observe.target.Refused,'COHORT_REQUIRED'):self.check()
+        path=self.root/'supplement.json';path.write_text(json.dumps(rows));path.chmod(0o600)
+        self.config[key]=str(path)
+        first=self.check()
+        self.assertEqual(first[0]['key'],key)
+        self.assertEqual(first[0]['sha256'],m.sha(path.read_bytes()))
+        path.write_text(json.dumps(rows,indent=1))
+        self.assertNotEqual(first,self.check())
+        self.assertEqual(m.public_result({'privateInputs':first}),{'privateInputs':{'boundFileCount':1}})
+        self.config['WECHAT_OFFICER_SUPPLEMENT_ENABLED']='true'
+        self.config[sha_key]='f'*64
+        with self.assertRaisesRegex(m.observe.target.Refused,'COHORT_INVALID'):self.check()
+        for malformed in [rows[::-1],rows[:-1],rows+['f'*64],rows[:-1]+[rows[0]],rows[:-1]+['A'*64]]:
+            path.write_text(json.dumps(malformed))
+            self.config[sha_key]=m.sha('\n'.join(malformed).encode('ascii'))
+            with self.assertRaisesRegex(m.observe.target.Refused,'COHORT_INVALID'):self.check()
+        path.write_text('not json')
+        with self.assertRaisesRegex(m.observe.target.Refused,'COHORT_INVALID'):self.check()
+        path.chmod(0o644)
+        with self.assertRaisesRegex(m.observe.target.Refused,'FILE_UNSAFE'):self.check()
+
     def test_permissions_symlinks_missing_files_and_mutable_parents_are_refused(self):
         self.key.chmod(0o644)
         with self.assertRaisesRegex(m.observe.target.Refused,'FILE_UNSAFE'):self.check()

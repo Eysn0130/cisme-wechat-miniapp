@@ -1,9 +1,14 @@
-import { OfficerTransferInbox } from './sharingOfficerTransferChannel.js';
+import { OfficerTransferInbox, transferBinding, verifySupplementOrder } from './sharingOfficerTransferChannel.js';
+import { officerTransferBody } from './wechatOfficerTransferProtocol.js';
+import { profitRequestJoins, requestedProfitSql } from './sharingProfitRequest.js';
+import { sharingProfitAgreement } from './sharingOfficer.js';
+import { retainedCashSql, sharingDisputeSql } from './sharingOfficerV2.js';
+import { transaction } from './db.js';
 import { commerceAuthorization, commerceTransport, type CommerceCapability } from "./formalCommerceAuthorization.js";
 import { createPrivateKey, createPublicKey, X509Certificate } from "node:crypto";
 import { protectedText, recoveryAuthorization, recoveryTransport } from "./formalPaymentAuthorization.js";
 import type pg from "pg";
-import type { AppConfig } from "@cisme/config";
+import { hasOfficerSupplement, type AppConfig } from "@cisme/config";
 import { VerifiedPaymentInbox } from "./verifiedPaymentInbox.js";
 import { VerifiedRefundInbox } from "./verifiedRefundInbox.js";
 import { TransferCallbackInbox } from "./transferCallbackInbox.js";
@@ -57,6 +62,36 @@ export function loadFormalWechatPayTrust(profile:NonNullable<AppConfig["commerce
   return {privatePem,apiV3Key,platformKeys,merchantCertificate,activePublicKeyId};
 }
 
+// Final outbound guard. A well-formed merchant bill is not an entitlement.
+// Only the worker's live reservation and the original member's exact request
+// can pass. The read transaction has ended before any transport is opened.
+export async function verifySupplementDispatch(pool:pg.Pool,config:AppConfig,billNo:string,body:string){
+  const terms=config.wechatOfficerTransfer,profile=config.commerce.formalProtocol;
+  if(!hasOfficerSupplement(terms)||!terms.enabled||!profile?.transferNotifyUrl)return false;
+  const agreement=sharingProfitAgreement(terms.effectiveOn,'V2.0.5');
+  return transaction(pool,async c=>{
+    const result=await c.query(`SELECT w.*,request_identity.openid FROM sharing_profit_order w
+      JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id AND s.referrer_member_id=w.member_id
+      JOIN commerce_order o ON o.id=w.order_id
+      JOIN commission_payment_inbox payment ON payment.id=w.payment_id AND payment.order_id=w.order_id AND payment.state='applied'
+      JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
+      ${profitRequestJoins('w')}
+      WHERE w.out_order_no=$1 AND w.channel='merchant_transfer' AND w.state='processing'
+        AND payment.app_id=$2 AND payment.merchant_id=$3 AND w.transfer_notify_url=$4
+        AND w.lease IS NOT NULL AND w.next_at>clock_timestamp() AND NOT w.query_only
+        AND w.started_at>clock_timestamp()-interval '24 hours' AND w.submissions BETWEEN 1 AND 3
+        AND w.package_sealed IS NULL AND w.basis_cents=${retainedCashSql}
+        AND request_consent.agreement_digest=$5 AND ${requestedProfitSql}
+        AND NOT ${sharingDisputeSql('s')}
+        AND NOT EXISTS(SELECT FROM sharing_officer_transfer_notice n WHERE n.order_id=w.order_id)`,
+      [billNo,profile.appId,profile.merchantId,profile.transferNotifyUrl,agreement.digest]);
+    const row=result.rows[0];
+    if(result.rowCount!==1||!row||!await verifySupplementOrder(c,config,row.order_id))return false;
+    const binding=transferBinding(config,profile,row);
+    return binding.payeeOpenid===row.openid&&officerTransferBody(binding)===body;
+  },'REPEATABLE READ READ ONLY');
+}
+
 /** Credentials alone never enable commands. Historical recovery and production
  * commerce have separate protected, revocable capability grants. Synthetic
  * transport injection remains test-only and never installs a live grant. */
@@ -83,15 +118,19 @@ export function formalPaymentProtocol(config:AppConfig,pool:pg.Pool,testTranspor
     return approval;
   };
   const channel=new WechatPayV3Client(profile.merchantId,profile.merchantSerial,
-    privatePem,platformKeys,testTransport??(profile.commerceAuthorizationFile?commerceTransport(authorizeCommerce,authorizeRecovery,config):profile.recoveryAuthorizationFile?recoveryTransport(authorizeRecovery):disabledTransport),undefined,activePublicKeyId);
+    privatePem,platformKeys,testTransport??(profile.commerceAuthorizationFile?commerceTransport(authorizeCommerce,authorizeRecovery,config,
+      (number,body)=>verifySupplementDispatch(pool,config,number,body)):profile.recoveryAuthorizationFile?recoveryTransport(authorizeRecovery):disabledTransport),undefined,activePublicKeyId);
   const inbox=new VerifiedPaymentInbox(pool,{appId:profile.appId,
     merchantId:profile.merchantId,apiV3Key,platformKeys});
   const refundInbox=new VerifiedRefundInbox(pool,{merchantId:profile.merchantId,apiV3Key,platformKeys});
   const transferInbox=profile.transferSceneId
     ?new TransferCallbackInbox(pool,{merchantId:profile.merchantId,apiV3Key,platformKeys}):undefined;
-  const officerTransferInbox=config.wechatOfficerTransfer
+  const supplementGateway=hasOfficerSupplement(config.wechatOfficerTransfer)&&profile.transferSceneId==='1005'&&
+    profile.transferNotifyUrl&&profile.commerceAuthorizationFile&&!testTransport
+    ?{channel,notifyUrl:profile.transferNotifyUrl,authorize:()=>{authorizeCommerce('officer.transfer.submit');}}:undefined;
+  const officerTransferInbox=supplementGateway
     ?new OfficerTransferInbox(pool,config,profile,channel,{apiV3Key,publicKeys:platformKeys}):undefined;
-  return {channel,inbox,refundInbox,...(officerTransferInbox?{officerTransferInbox}:{}),...(transferInbox?{transferInbox}:{}),
+  return {channel,inbox,refundInbox,supplementGateway,...(officerTransferInbox?{officerTransferInbox}:{}),...(transferInbox?{transferInbox}:{}),
     paymentNotifyUrl:profile.paymentNotifyUrl,refundNotifyUrl:profile.refundNotifyUrl,
     ...(profile.transferNotifyUrl?{transferNotifyUrl:profile.transferNotifyUrl}:{}),
     networkAuthorized:Boolean(profile.recoveryAuthorizationFile&&merchantCertificate),isolatedSyntheticTransport:Boolean(testTransport),

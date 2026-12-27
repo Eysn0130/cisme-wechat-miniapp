@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto';
+import { protectedText } from './protectedText.js';
+export { protectedText };
+
 export type AppEnvironment = "development" | "test" | "staging" | "production";
 export type TransactionProfile = "MAKE" | "BUY" | null;
 export const implementedTransactionProfiles: ReadonlySet<Exclude<TransactionProfile, null>> = new Set();
@@ -15,7 +19,8 @@ export interface AppConfig {
   env: AppEnvironment;
   memberAdministrationRootId?: string | null;
   sharingAgreementV2EffectiveOn: string | null;
-  wechatOfficerTransfer?: {enabled:boolean;cutoff:string;perBillCents:number;dailyCents:number;perUserDailyCents:number};
+  wechatOfficerTransfer?: {enabled:boolean;cutoff:string;perBillCents:number;dailyCents:number;perUserDailyCents:number;
+    effectiveOn?:string;cohortSha256?:string;cohortCount?:number;cohort?:readonly string[]};
   wechatProfitSharingEnabled: boolean;
   wechatProfitSharingEffectiveOn: string | null;
   wechatProfitSharing?: { effectiveOn:string; relationType:'PARTNER'|'DISTRIBUTOR'|'USER'|'CUSTOM'; maxBps:number; freezeDays:number };
@@ -99,6 +104,63 @@ function integer(name: string, value: string | undefined, fallback: number, mini
   const parsed = Number(value ?? fallback);
   if (!Number.isInteger(parsed) || parsed < minimum || parsed > maximum) throw new Error(`CONFIG_INVALID:${name}`);
   return parsed;
+}
+
+type Supplement = NonNullable<AppConfig['wechatOfficerTransfer']>;
+const supplementCount = 33;
+const digestPattern = /^[0-9a-f]{64}$/;
+function reviewedCohort(rows:unknown, digest:unknown):rows is string[]{
+  return typeof digest==='string' && digestPattern.test(digest) &&
+    Array.isArray(rows) && rows.length===supplementCount &&
+    rows.every((row,i)=>typeof row==='string'&&digestPattern.test(row)&&(!i||rows[i-1]<row)) &&
+    createHash('sha256').update(rows.join('\n')).digest('hex')===digest;
+}
+
+export function hasOfficerSupplement(terms:AppConfig['wechatOfficerTransfer']):terms is Required<Supplement>{
+  return terms?.cohortCount===supplementCount && !!terms.effectiveOn &&
+    reviewedCohort(terms.cohort, terms.cohortSha256);
+}
+
+function loadOfficerSupplement(env:NodeJS.ProcessEnv,profile:AppConfig['commerce']['formalProtocol'],
+  profit:AppConfig['wechatProfitSharing']):Supplement|undefined{
+  const flag=env.WECHAT_OFFICER_SUPPLEMENT_ENABLED;
+  const cutoff=env.WECHAT_OFFICER_SUPPLEMENT_CUTOFF;
+  const effectiveOn=env.WECHAT_OFFICER_SUPPLEMENT_EFFECTIVE_ON;
+  const file=env.WECHAT_OFFICER_SUPPLEMENT_COHORT_FILE;
+  const cohortSha256=env.WECHAT_OFFICER_SUPPLEMENT_COHORT_SHA256;
+  const perBill=env.WECHAT_OFFICER_SUPPLEMENT_PER_BILL_CENTS;
+  const perUser=env.WECHAT_OFFICER_SUPPLEMENT_PER_USER_DAILY_CENTS;
+  const daily=env.WECHAT_OFFICER_SUPPLEMENT_DAILY_CENTS;
+  if((flag===undefined||flag==='false')&&![cutoff,effectiveOn,file,cohortSha256,perBill,perUser,daily].some(Boolean))
+    return undefined;
+  // Query-only mode retains the exact same approved cohort and historical terms.
+  if((flag!=='true'&&flag!=='false')||!cutoff||!effectiveOn||!file||!cohortSha256||!perBill||!perUser||!daily)
+    throw new Error('CONFIG_INVALID:WECHAT_OFFICER_SUPPLEMENT_TERMS');
+  if(!profit||!profile?.commerceAuthorizationFile||!profile.recoveryAuthorizationFile||
+     !profile.merchantCertificateFile||profile.transferSceneId!=='1005'||!profile.transferNotifyUrl||
+     !/^https:\/\/[A-Za-z0-9.-]+\/v1\/payments\/wechat\/transfer-callback$/.test(profile.transferNotifyUrl)||
+     profile.transferNotifyUrl.length>256||
+     profile.transferNotifyUrl!==profile.paymentNotifyUrl.replace(/\/callback$/, '/transfer-callback')||
+     profile.transferNotifyUrl!==profile.refundNotifyUrl.replace(/\/refund-callback$/, '/transfer-callback'))
+    throw new Error('FAIL_CLOSED:WECHAT_OFFICER_SUPPLEMENT_DEPENDENCIES');
+  const shanghaiDay=(time:number)=>new Date(time+28800000).toISOString().slice(0,10);
+  const now=Date.now(),at=Date.parse(cutoff);
+  if(!/^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(cutoff)||!Number.isFinite(at)||
+     new Date(at).toISOString()!==cutoff||at>now||!/^20\d{2}-\d{2}-\d{2}$/.test(effectiveOn)||
+     !Number.isFinite(Date.parse(effectiveOn))||new Date(effectiveOn).toISOString().slice(0,10)!==effectiveOn||
+     effectiveOn<shanghaiDay(at)||effectiveOn<profit.effectiveOn||effectiveOn>shanghaiDay(now))
+    throw new Error('CONFIG_INVALID:WECHAT_OFFICER_SUPPLEMENT_DATES');
+  const perBillCents=Number(perBill),perUserDailyCents=Number(perUser),dailyCents=Number(daily);
+  if(![perBill,perUser,daily].every(v=>/^[1-9]\d*$/.test(v)&&Number.isSafeInteger(Number(v)))||
+     perBillCents<10||perBillCents>20000||perUserDailyCents<perBillCents||perUserDailyCents>200000||
+     dailyCents<perUserDailyCents||dailyCents>5000000)
+    throw new Error('CONFIG_INVALID:WECHAT_OFFICER_SUPPLEMENT_LIMITS');
+  let cohort:unknown;
+  try{cohort=JSON.parse(protectedText(file));}
+  catch{throw new Error('FAIL_CLOSED:WECHAT_OFFICER_SUPPLEMENT_COHORT');}
+  if(!reviewedCohort(cohort,cohortSha256))throw new Error('FAIL_CLOSED:WECHAT_OFFICER_SUPPLEMENT_COHORT');
+  return Object.freeze({enabled:flag==='true',effectiveOn,cutoff,perBillCents,perUserDailyCents,dailyCents,
+    cohortSha256,cohortCount:supplementCount,cohort:Object.freeze(cohort)});
 }
 
 export function assertPointsRedemptionReady(env: NodeJS.ProcessEnv, selectedTransactionProfile: TransactionProfile): void {
@@ -359,6 +421,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error('FAIL_CLOSED:WECHAT_OFFICER_TRANSFER_RETIRED');
   if(![undefined,'false'].includes(env.WECHAT_SHARING_PRE_CUTOVER))
     throw new Error('FAIL_CLOSED:WECHAT_SHARING_PRE_CUTOVER_RETIRED');
+  const wechatOfficerTransfer=loadOfficerSupplement(env,formalProtocol,wechatProfitSharing);
   const fulfillmentEnabled=bool(env.COMMERCE_FULFILLMENT_ENABLED);
   const carrierRecognitionFile=env.COMMERCE_CARRIER_RECOGNITION_FILE?.trim();
   if(carrierRecognitionFile&&(!carrierRecognitionFile.startsWith('/')||carrierRecognitionFile.includes('\0')))
@@ -413,6 +476,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ugcGoLiveGate,
     sharingAgreementV2EffectiveOn,
     wechatProfitSharingEnabled,wechatProfitSharingEffectiveOn,...(wechatProfitSharing?{wechatProfitSharing}:{}),
+    ...(wechatOfficerTransfer?{wechatOfficerTransfer}:{}),
     pointsRulesEnabled,
     pointsRuleIds,
     pointsFinanceApprovalId: env.POINTS_FINANCE_APPROVAL_ID ?? null,
