@@ -1,6 +1,6 @@
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {incomingOfficerShare} from '../../services/officer-attribution';
-import { requireGuestCommunityAccess, resumeAuthentication } from "../../services/api";
+import { isGuestCommunityBrowsing, requireGuestCommunityAccess, resumeAuthentication } from "../../services/api";
 import { needsLoginProfile } from "../../services/member-setup";
 import { careCommandConfirmed, type CareCommand } from "../../services/care-command-state";
 import { pageRead, cancelPageReads } from "../../services/page-requests";
@@ -224,8 +224,10 @@ Page({
     }
   },
   onShow() {
-    if(!requireGuestCommunityAccess("/pages/home/index"))return;
     const sharingToken = getApp<IAppOption>().globalData.sessionToken;
+    // A cold welcome link may show the public prompt. Explicit community-only
+    // browsing and unfinished sign-ins retain the protected route policy.
+    if ((sharingToken || isGuestCommunityBrowsing()) && !requireGuestCommunityAccess("/pages/home/index")) return;
     const sharingContext = commerceContextRevision();
     wx.hideShareMenu?.();
     this.shareOwner = sharingToken;
@@ -304,7 +306,7 @@ Page({
   restoreGuestIfExpired(attempt: number) {
     if (!this.data.pageAlive || this.data.loadAttempt !== attempt || getApp<IAppOption>().globalData.sessionToken) return;
     homeMemberNames.delete(this);homeGiftOwners.delete(this);this.setData({giftOpen:false,giftVoucher:null,giftLoading:false});
-    this.setData({ care: null, snapshotVersion: 0, supportUnread: null, supportState: "unknown", view: visitorView(this.data.selectedProtocolIndex), loading: false, authorityAvailable: false, needsAuthentication: true, error: "",onboardingRequired:false,onboardingOpen:false });
+    this.setData({ memberId: "", care: null, snapshotVersion: 0, supportUnread: null, supportState: "unknown", view: visitorView(this.data.selectedProtocolIndex), loading: false, authorityAvailable: false, needsAuthentication: true, error: "",onboardingRequired:false,onboardingOpen:false });
     this.syncCenteredHome();
     this.getTabBar?.()?.setPresentation?.('care-onboarding',false);
   },

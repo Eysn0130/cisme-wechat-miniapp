@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "94d0d7a4124a2cd76b3fdc8d7dc0427c4916ab53263e77f02a6af23760d485de",
+  "packageSourceSha256": "8bea2ec0eafc2ce5a09f2299953826a943c21b33c6f8590c2887c8b958877620",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,7 +316,7 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-28 会员、交易、分享官和管理端交互修复。按现有标准保留所有待核验状态，模拟器不能替代真机。",
+  "note": "2026-12-28 护理欢迎页、会员、交易、分享官和管理端交互修复。按现有标准保留所有待核验状态，模拟器不能替代真机。",
   "previousSourceRecord": {
     "packageSourceSha256": "2bdbf20f05267d198324f92c398cbd1c2947655a1f5a636471c3d03df8155fca",
     "scope": "体验版 0.1.114 的历史截图与回执仅适用于上一版，不作为本版通过依据。"

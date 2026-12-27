@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ token: "member-a", request: vi.fn(), bootstrap: vi.fn(), resume:vi.fn(),navigate:vi.fn(),gift:vi.fn(),invitation:vi.fn() }));
+const mocks = vi.hoisted(() => ({ token: "member-a", communityOnly: false, request: vi.fn(), bootstrap: vi.fn(), resume:vi.fn(),navigate:vi.fn(),gift:vi.fn(),invitation:vi.fn() }));
 vi.mock("../../apps/miniprogram/services/api", () => ({
-  resumeAuthentication:mocks.resume, navigateAfterAuthentication:mocks.navigate, request: mocks.request, requireGuestCommunityAccess: () => Boolean(mocks.token), requireMemberAccess: () => Boolean(mocks.token), retainMemberSnapshot: () => false
+  resumeAuthentication:mocks.resume, navigateAfterAuthentication:mocks.navigate, request: mocks.request, isGuestCommunityBrowsing: () => mocks.communityOnly, requireGuestCommunityAccess: () => Boolean(mocks.token), requireMemberAccess: () => Boolean(mocks.token), retainMemberSnapshot: () => false
 }));
 vi.mock('../../apps/miniprogram/services/rewards',()=>({acceptRewardInvitation:mocks.gift,rewardInvitation:mocks.invitation,rewardCopy:(e:any)=>e.title||'请重试',rewardExpiry:()=> '2026.12.16 08:00'}));
 vi.mock("../../apps/miniprogram/services/layout", () => ({ currentChromeStyle: () => "", shouldReduceMotion: () => true }));
@@ -21,7 +21,7 @@ const step = (index: number) => ({ currentTarget: { dataset: { index } } });
 
 beforeEach(async () => {
   vi.resetModules(); vi.clearAllMocks(); vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-30T12:00:00Z"));
-  mocks.token = "member-a"; mocks.bootstrap.mockResolvedValue(snapshot());
+  mocks.token = "member-a"; mocks.communityOnly = false; mocks.bootstrap.mockResolvedValue(snapshot());
   mocks.gift.mockResolvedValue({memberId:'11111111-1111-4111-8111-111111111111',voucher:{id:'22222222-2222-4222-8222-222222222222',state:'unused',expiresAt:'2026-12-16T00:00:00Z'}});
   mocks.request.mockImplementation(async ({ path }: { path: string }) => {
     if (path === "/v1/bootstrap/home") return mocks.bootstrap();
@@ -46,6 +46,40 @@ beforeEach(async () => {
   await import("../../apps/miniprogram/pages/home/index");
 });
 afterEach(() => { page?.onUnload(); vi.useRealTimers(); });
+
+describe("Home welcome and membership boundaries", () => {
+  it("keeps a cold visitor on the welcome screen until the explicit login action", async () => {
+    mocks.token = "";
+    page.onShow(); await flush();
+    expect(page.data).toMatchObject({ needsAuthentication: true, centerAction: "授权身份并开始",
+      authorityAvailable: false, loading: false, memberId: "", onboardingOpen: false });
+    expect(mocks.request).not.toHaveBeenCalled();
+    expect(wx.navigateTo).not.toHaveBeenCalled();
+    expect(mocks.resume).not.toHaveBeenCalled();
+    await page.primaryAction(); await page.primaryAction();
+    expect(wx.navigateTo).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({url: "/pages/account/index"}));
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it("clears the previously visible member when the session is removed while hidden", async () => {
+    page.onShow(); await flush();
+    expect(page.data.memberId).toBe("a");
+    page.onHide(); mocks.token = ""; mocks.request.mockClear();
+    page.onShow(); await flush();
+    expect(page.data).toMatchObject({ memberId: "", needsAuthentication: true, usageToday: null,
+      dailyToday: null, authorityAvailable: false, onboardingOpen: false, sessionMounted: false });
+    expect(JSON.stringify(page.data.view)).not.toContain("合成昵称甲");
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it("keeps an explicit community-only guest behind the existing guard", async () => {
+    mocks.token = ""; mocks.communityOnly = true;
+    const read = vi.spyOn(page, "load");
+    page.onShow(); await flush();
+    expect(read).not.toHaveBeenCalled();
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+});
 
 describe("Home canonical nickname continuity", () => {
   it('waits for the full real credit presentation before opening the gift on care, once',async()=>{
