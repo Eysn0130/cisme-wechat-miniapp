@@ -72,6 +72,43 @@ describe("Home welcome and membership boundaries", () => {
     expect(mocks.request).not.toHaveBeenCalled();
   });
 
+  it("drops the open care draft and member data if the support heartbeat expires", async () => {
+    page.onShow(); await flush(); page.openCareSession();
+    expect(page.data.sessionMounted).toBe(true);
+    page.setData({ sessionNote: "本人草稿", sessionDirty: true, dailyToday: { id: "old" },
+      usageToday: { products: ["old"], note: "本人护理" }, supportUnread: 3,
+      giftVoucher: { id: "private" }, shareId: "old", officerShareId: "private" });
+    mocks.request.mockImplementationOnce(async () => { mocks.token = ""; throw { status: 401 }; });
+    page.refreshSupport(); await flush();
+    expect(page.data).toMatchObject({ needsAuthentication: true, authorityAvailable: false, memberId: "",
+      dailyToday: null, usageToday: null, sessionMounted: false, sessionNote: "", sessionDirty: false,
+      supportUnread: null, giftVoucher: null, shareId: "", officerShareId: "", centerAction: "授权身份并开始" });
+    expect(page.data.centerProducts).toHaveLength(page.data.productOptions.length);
+    expect(wx.navigateTo).not.toHaveBeenCalled();
+    expect(mocks.request.mock.calls.some(([call]) => call.method === "POST")).toBe(false);
+  });
+
+  it("does not sign a guest in for a previously opened gift when returning without the link", async () => {
+    mocks.token = "";
+    const intent = await import("../../apps/miniprogram/services/reward-invitation");
+    intent.rememberRewardInvitation("d".repeat(64));
+    page.onLoad({}); page.onShow(); await flush();
+    expect(mocks.invitation).not.toHaveBeenCalled();
+    expect(mocks.resume).not.toHaveBeenCalled();
+    expect(intent.pendingRewardInvitationToken()).toBe("d".repeat(64));
+  });
+
+  it("checks a fresh care gift link once without reopening login after a cancelled visit", async () => {
+    mocks.token = "";
+    mocks.invitation.mockResolvedValueOnce({ bundles: [{ available: true, stockConfirmed: true }] });
+    page.onLoad({gift: "c".repeat(64)}); page.onShow(); await flush();
+    expect(mocks.invitation).toHaveBeenCalledTimes(1);
+    expect(mocks.resume).toHaveBeenCalledExactlyOnceWith("/pages/home/index");
+    page.onHide(); page.onShow(); await flush();
+    expect(mocks.resume).toHaveBeenCalledTimes(1);
+    expect(mocks.gift).not.toHaveBeenCalled();
+  });
+
   it("keeps an explicit community-only guest behind the existing guard", async () => {
     mocks.token = ""; mocks.communityOnly = true;
     const read = vi.spyOn(page, "load");

@@ -142,7 +142,7 @@ Page({
   dismissNativeKeyboardOnTap,
   supportTimer:null as ReturnType<typeof setInterval>|null,
   careReadRetries:0,careReadFailed:false,
-  shareOwner:'',shareContext:-1,shareAttempt:0,
+  shareOwner:'',shareContext:-1,shareAttempt:0,entryGift:'',
   data: {
     shareId:'',officerShareId:'',onboardingRequired:false,onboardingOpen:false,memberId:'',giftOpen:false,giftLoading:false,giftError:'',giftInvite:'',giftVoucher:null as RewardVoucher|null,
     usageReady: false, usageLoading: false, usageToday: null as TodayUsage | null, usageAttempt: 0, usageDay: "",
@@ -156,7 +156,7 @@ Page({
     sessionMounted: false, sessionOpen: false, sessionVisible: false, sessionClosing: false, sessionRecordable: false, sessionLabel: "DAILY CARE", sessionSubmitLabel: "完成本次护理", sessionStage: "usage" as "usage" | "steps" | "assessment", sessionCycleDue: false, sessionProducts: [] as CareProduct[], sessionNote: "", sessionDirty: false, productOptions: careProducts.map(p => ({ ...p, selected: false })), sessionStepIndex: 0, sessionStep: careProtocolSteps[0] as CareProtocolStepView,
     sessionSteps: sessionRail(0, 0), sessionProgressStyle: progressStyle(0), sessionProgressLabel: "0 / 4", sessionCompletedCodes: [] as string[], sessionAssessment: "" as CareSelfAssessmentValue | "", assessments: careSelfAssessments
   },
-  onLoad(query: Record<string, string | undefined>) { this.data.pageAlive = true; const gift=query.gift;if(validRewardInvitation(gift)){rememberRewardInvitation(gift);this.setData({giftInvite:gift});}else if(gift)wx.showToast({title:'领取链接已失效',icon:'none'});void registerIncomingShare(query.share_id, "invite", "home");if(query.officer_share)void incomingOfficerShare(query.officer_share).catch(()=>{}); },
+  onLoad(query: Record<string, string | undefined>) { this.data.pageAlive = true; const gift=query.gift;if(validRewardInvitation(gift)){rememberRewardInvitation(gift);this.entryGift=gift;this.setData({giftInvite:gift});}else if(gift)wx.showToast({title:'领取链接已失效',icon:'none'});void registerIncomingShare(query.share_id, "invite", "home");if(query.officer_share)void incomingOfficerShare(query.officer_share).catch(()=>{}); },
   onResize() { this.setData({ chromeStyle: currentChromeStyle(), reducedMotion: shouldReduceMotion() }); },
   syncCenteredHome() {
     const {care,usageDay,usageToday,usageReady,needsAuthentication,view}=this.data;
@@ -205,6 +205,8 @@ Page({
     } catch {
       if (current()) { this.setData({ usageReady: false, usageLoading: false }); this.syncDailyHomeView(); }
       return null;
+    } finally {
+      if (!current()) this.restoreGuestIfExpired(attempt);
     }
   },
   async loadDailyCare(attempt?: number, token = getApp<IAppOption>().globalData.sessionToken): Promise<DailyCarePage | null> {
@@ -221,10 +223,17 @@ Page({
     } catch {
       if (current()) { this.setData({ dailyReady: false, dailyLoading: false, dailyError: "日常护理记录暂未加载，请重试。" }); this.syncDailyHomeView(); }
       return null;
+    } finally {
+      if (!current()) this.restoreGuestIfExpired(loadAttempt);
     }
   },
   onShow() {
     const sharingToken = getApp<IAppOption>().globalData.sessionToken;
+    const entryGift = this.entryGift;
+    this.entryGift = "";
+    if (snapshotOwners.get(this) && (snapshotOwners.get(this) !== sharingToken || snapshotContexts.get(this) !== commerceContextRevision())) {
+      this.clearPreviousMember();
+    }
     // A cold welcome link may show the public prompt. Explicit community-only
     // browsing and unfinished sign-ins retain the protected route policy.
     if ((sharingToken || isGuestCommunityBrowsing()) && !requireGuestCommunityAccess("/pages/home/index")) return;
@@ -249,7 +258,17 @@ Page({
     this.careReadRetries=0;
     this.stopSupportClock();
     if(sharingToken)this.supportTimer=setInterval(()=>this.refreshSupport(),10_000);
-    void Promise.resolve(this.load(retainMemberSnapshot(this))).then(ready=>{if(pendingRewardInvitationToken()&&(!getApp<IAppOption>().globalData.sessionToken||ready&&!this.data.onboardingRequired))void this.resumeOnboardingDestination();});
+    const loading = this.load(retainMemberSnapshot(this));
+    const epoch = this.data.lifecycleEpoch;
+    void Promise.resolve(loading).then(ready => {
+      const pendingGift = pendingRewardInvitationToken();
+      if (!pendingGift || !this.isCurrentUi(epoch, sharingToken)) return;
+      // A remembered intent can resume for the member after sign-in. A visitor
+      // must have opened this specific gift, not simply returned to Home.
+      if (sharingToken ? ready && !this.data.onboardingRequired : entryGift === pendingGift) {
+        void this.resumeOnboardingDestination();
+      }
+    });
   },
   onHide() {
     cancelPageReads(this);
@@ -280,8 +299,9 @@ Page({
     const token=getApp<IAppOption>().globalData.sessionToken,attempt=this.data.loadAttempt;
     if(!this.data.pageVisible)return;
     if(!token||snapshotOwners.get(this)!==token||this.data.loadContextRevision!==commerceContextRevision()){
-      this.setData({supportUnread:null,supportState:"unknown"});
-      if(!token)this.stopSupportClock();
+      if (!token) this.restoreGuestIfExpired(attempt);
+      else if (snapshotOwners.get(this)) this.clearPreviousMember();
+      this.stopSupportClock();
       return;
     }
     // Only retry the visible snapshot. Never replay an interrupted write.
@@ -303,9 +323,41 @@ Page({
   isCurrentLoad(attempt: number, token: string): boolean {
     return this.data.pageAlive && this.data.loadAttempt === attempt && this.data.loadContextRevision === commerceContextRevision() && getApp<IAppOption>().globalData.sessionToken === token;
   },
+  resetCareOwner() {
+    homeMemberNames.delete(this);
+    this.data.lifecycleEpoch++;
+    writeOwners.delete(this);
+    pendingCareCommands.delete(this);
+    wx.disableAlertBeforeUnload();
+    this.getTabBar?.()?.setPresentation?.("care-sheet", false);
+    this.getTabBar?.()?.setPresentation?.("care-onboarding", false);
+    this.setData({
+      memberId: "", care: null, snapshotVersion: 0, working: false, activationConfirming: false,
+      mutationState: "idle", authorityAvailable: false, onboardingRequired: false, onboardingOpen: false,
+      usageReady: false, usageLoading: false, usageToday: null, usageDay: "", usageStreak: 0,
+      usageRewards: null, rewardLabel: "", dailyReady: false, dailyLoading: false, dailyError: "",
+      serverDay: "", dailyToday: null, productOptions: careProducts.map(p => ({ ...p, selected: false }))
+    });
+    this.finishCareSessionClose();
+  },
+  clearPreviousMember() {
+    cancelPageReads(this);
+    this.stopSupportClock();
+    this.data.loadAttempt++;
+    snapshotOwners.delete(this);
+    snapshotContexts.delete(this);
+    homeGiftOwners.delete(this);
+    this.shareOwner = "";
+    this.shareAttempt++;
+    wx.hideShareMenu?.();
+    this.getTabBar?.()?.setPresentation?.("care-gift", false);
+    this.setData({ giftOpen: false, giftLoading: false, giftVoucher: null, giftError: "", giftInvite: "",
+      shareId: "", officerShareId: "", supportUnread: null, supportState: "unknown", error: "" });
+    this.resetCareOwner();
+  },
   restoreGuestIfExpired(attempt: number) {
     if (!this.data.pageAlive || this.data.loadAttempt !== attempt || getApp<IAppOption>().globalData.sessionToken) return;
-    homeMemberNames.delete(this);homeGiftOwners.delete(this);this.setData({giftOpen:false,giftVoucher:null,giftLoading:false});
+    if (snapshotOwners.get(this)) this.clearPreviousMember();
     this.setData({ memberId: "", care: null, snapshotVersion: 0, supportUnread: null, supportState: "unknown", view: visitorView(this.data.selectedProtocolIndex), loading: false, authorityAvailable: false, needsAuthentication: true, error: "",onboardingRequired:false,onboardingOpen:false });
     this.syncCenteredHome();
     this.getTabBar?.()?.setPresentation?.('care-onboarding',false);
@@ -334,17 +386,7 @@ Page({
     const sameSession = snapshotOwners.get(this) === token && snapshotContexts.get(this) === context;
     snapshotOwners.set(this, token); snapshotContexts.set(this, context);
     this.data.loadContextRevision = context;
-    if (!sameSession) {
-      homeMemberNames.delete(this);
-      this.data.lifecycleEpoch++;
-      writeOwners.delete(this); pendingCareCommands.delete(this); careSessionTargets.delete(this);
-      this.setData({ working: false, activationConfirming: false, mutationState: "idle" });
-      wx.disableAlertBeforeUnload();
-      this.getTabBar?.()?.setPresentation?.("care-sheet", false);
-      this.finishCareSessionClose();
-      this.setData({ snapshotVersion: 0, usageReady: false, usageLoading: false, usageToday: null, usageDay: "", usageStreak:0,usageRewards:null,rewardLabel:"", dailyReady: false, dailyLoading: false, dailyError: "", serverDay: "", dailyToday: null,onboardingRequired:false,onboardingOpen:false });
-      this.getTabBar?.()?.setPresentation?.('care-onboarding',false);
-    }
+    if (!sameSession) this.resetCareOwner();
     if (!preserveSnapshot) this.setData({ usageReady: false, usageToday: null, usageDay: "", dailyReady: false, dailyToday: null, serverDay: "" });
     this.setData(preserveSnapshot && sameSession && this.data.authorityAvailable
       ? { loadAttempt: attempt, loading: true, error: "" }
@@ -489,7 +531,7 @@ Page({
     const invitation=pendingRewardInvitationToken(),token=getApp<IAppOption>().globalData.sessionToken,epoch=this.data.lifecycleEpoch;
     if(!invitation||token||this.data.giftLoading||!this.isCurrentUi(epoch,token))return;
     this.setData({giftLoading:true,giftError:''});
-    try{const offer=await rewardInvitation(this,invitation);if(!this.isCurrentUi(epoch,token))return;
+    try{const offer=await rewardInvitation(this,invitation);if(!this.isCurrentUi(epoch,token)||pendingRewardInvitationToken()!==invitation)return;
       if(!offer.bundles.some(b=>b.available)){
         clearRewardInvitation(invitation);this.giftFailure(offer.bundles.some(b=>!b.stockConfirmed)?'这份礼遇尚未开放，请稍后重试':'这次洗护礼遇已领完',epoch,token,false);return;
       }
