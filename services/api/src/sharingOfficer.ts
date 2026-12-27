@@ -141,7 +141,7 @@ export function sharingOrderView(r:Row,retired=false,owner=false){
   ?Number(roundedCommissionCents(BigInt(r.attribution_review_cash_cents),BigInt(r.basis_points))):0;
  return {id:r.order_id,...(legacyUnpaidGrossCents>0?{legacyWechatPending:true,legacyUnpaidGrossCents}:{}),
   profitSharing:profitView(r,owner),orderNumber:r.order_number,createdAt:r.created_at,paidAt:r.paid_at,orderStatus:r.order_status,
-  officerCode:r.officer_code,productName:r.product_name,skuLabel:r.sku_label,productImage:r.product_image,quantity:r.quantity,
+  officerCode:r.officer_code,productName:r.product_name,productCode:r.product_code,skuLabel:r.sku_label,productImage:r.product_image,quantity:r.quantity,
   fulfillmentState:r.receipt_confirmed_at?'received':r.shipped_at?'shipped':'unshipped',
   basisPoints:r.basis_points,policyVersion:r.policy_version,
   ...(r.attribution_review_pending?{attributionReviewPending:true,attributionReviewCents}:{}),
@@ -156,6 +156,7 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  s.sharing_v2_application_version,agreement.agreement_version,p.version AS policy_version,p.release_days,
  (SELECT string_agg(l.product_name,'、' ORDER BY l.line_number) FROM commerce_order_line l WHERE l.order_id=s.order_id) AS product_name,
  (SELECT sum(l.quantity)::int FROM commerce_order_line l WHERE l.order_id=s.order_id) AS quantity,
+ (SELECT l.product_code FROM commerce_order_line l WHERE l.order_id=s.order_id ORDER BY l.line_number LIMIT 1) AS product_code,
  (SELECT l.sku_label FROM commerce_order_line l WHERE l.order_id=s.order_id ORDER BY l.line_number LIMIT 1) AS sku_label,
  (SELECT l.image_path FROM commerce_order_line l WHERE l.order_id=s.order_id ORDER BY l.line_number LIMIT 1) AS product_image,
  ship.shipped_at,ship.receipt_confirmed_at,
@@ -246,21 +247,16 @@ export class SharingOfficerService {
  private async profitDocument(client:DbClient,actor:string,officer:Row|undefined){
   const date=this.profitEffectiveDate();
   if(!date||!officer)return null;
-  // Keep signed terms intact. Unsigned V2.0.4 profit orders can move to
-  // the newly offered V2.0.5 date, without backdating the officer's consent.
   const unified=Boolean(this.config.wechatOfficerTransfer);
-  const pending=(await client.query<{effective_on:string;version:string}>(`WITH required AS (
-    SELECT CASE WHEN w.agreement_version='V2.0.4' AND $2 THEN 'V2.0.5' ELSE w.agreement_version END AS version,
-     CASE WHEN w.agreement_version='V2.0.4' AND $2 THEN $3::date ELSE w.effective_on END AS effective_on
+  const pending=(await client.query<{effective_on:string;version:string}>(`
+    SELECT to_char(w.effective_on,'YYYY-MM-DD') AS effective_on,w.agreement_version AS version
     FROM sharing_profit_order w JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id
     JOIN commission_payment_inbox p ON p.order_id=w.order_id AND p.state='applied'
-    WHERE s.referrer_member_id=$1 AND w.state='waiting' AND w.effective_on<=$3::date
+    WHERE s.referrer_member_id=$1 AND w.state='waiting' AND w.effective_on<=$2::date
+     AND w.channel='profit_sharing' AND w.agreement_version='V2.0.4'
      AND NOT EXISTS(SELECT 1 FROM sharing_profit_consent c WHERE c.member_id=$1
        AND c.agreement_version=w.agreement_version AND c.effective_on=w.effective_on)
-   ) SELECT to_char(t.effective_on,'YYYY-MM-DD') AS effective_on,t.version FROM required t
-    WHERE NOT EXISTS(SELECT 1 FROM sharing_profit_consent c WHERE c.member_id=$1
-      AND c.agreement_version=t.version AND c.effective_on=t.effective_on)
-    ORDER BY t.effective_on,t.version LIMIT 1`,[actor,unified,date])).rows[0];
+    ORDER BY w.effective_on LIMIT 1`,[actor,date])).rows[0];
   if(pending)return sharingProfitAgreement(pending.effective_on,pending.version);
   return (this.wechatProfitSharingEnabled||this.wechatOfficerTransferEnabled)&&officer.state==='active'
    ?applicationAgreement(date,true,unified):null;
@@ -342,12 +338,19 @@ export class SharingOfficerService {
    const promotionOnly=officer?.state==='promotion_only';
    const offersApplication=Boolean(p?.enabled&&(!officer||['rejected','terminated','promotion_only'].includes(officer.state)));
    const rootException=offersApplication&&await sharingRootException(client,this.config,actor);
-   const canApply=offersApplication&&(rootException||!promotionOnly&&qualification.met);
-   return {memberId:actor,officer:officerView(officer),policy:officerPolicyView(officer?.v2_application_version&&p?{...p,basis_points:sharingV2BasisPoints}:p,this.wechatProfitSharingEnabled,this.bankPayoutRetired,this.wechatOfficerTransferEnabled),relation,
+   const effectiveOn=this.effectiveAgreementDate();
+   const applicationOpen=Boolean(p?.enabled&&(!this.bankPayoutRetired||effectiveOn));
+   const canApply=applicationOpen&&offersApplication&&(rootException||!promotionOnly&&qualification.met);
+   // Older clients infer a purchase CTA from policy.enabled alone. Suppress
+   // it only for prospective applicants; keep active sharing and attribution.
+   const policy=officerPolicyView(officer?.v2_application_version&&p?{...p,basis_points:sharingV2BasisPoints}:p,
+    this.wechatProfitSharingEnabled,this.bankPayoutRetired,this.wechatOfficerTransferEnabled);
+   if(policy&&!applicationOpen&&(!officer||officer.state==='rejected'))policy.enabled=false;
+   return {memberId:actor,officer:officerView(officer),applicationOpen,policy,relation,
     awaitingTransferOrderId,profitConsentRequired,profitAgreement:profitConsentRequired?profitAgreement:null,
     pendingReferrer,linkReferrer,
     qualification,canApply,...(rootException?{rootException:true}:{}),
-    ...(offersApplication?{applicationAgreement:applicationAgreement(this.effectiveAgreementDate(),this.bankPayoutRetired,Boolean(this.config.wechatOfficerTransfer))}:{}),
+    ...(offersApplication?{applicationAgreement:applicationAgreement(effectiveOn,this.bankPayoutRetired,Boolean(this.config.wechatOfficerTransfer))}:{}),
     canShare:Boolean(p?.enabled&&(officer?.state==='active'||promotionOnly&&rootException)),payee:payee?{version:payee.version,updatedAt:payee.updated_at}:null,
     metrics,orderMonths,customerCount};
   },'REPEATABLE READ');
@@ -392,8 +395,9 @@ export class SharingOfficerService {
     if(officer&&!['rejected','terminated','promotion_only'].includes(officer.state))fail('SHARING_APPLICATION_EXISTS','申请已提交，请查看当前状态');
     const rootException=await sharingRootException(client,this.config,actor);
     if(officer?.state==='promotion_only'&&!rootException)fail('SHARING_OFFICER_INACTIVE','分享官资格当前不可推广',403);
-    if(!rootException&&!(await sharingQualification(client,actor)).met)fail('SHARING_PURCHASE_REQUIRED','购买精华套组1组后可申请；退款或售后中的商品暂不计入',409);
     const effectiveOn=this.effectiveAgreementDate();
+    if(this.bankPayoutRetired&&!effectiveOn)fail('SHARING_AGREEMENT_NOT_EFFECTIVE','分享官申请暂未开放',409);
+    if(!rootException&&!(await sharingQualification(client,actor)).met)fail('SHARING_PURCHASE_REQUIRED','购买精华套组1组后可申请；退款或售后中的商品暂不计入',409);
     const document=effectiveOn?applicationAgreement(effectiveOn,this.bankPayoutRetired,Boolean(this.config.wechatOfficerTransfer)):null;
     if(document)requireAcceptance(input,document);
     else if(this.bankPayoutRetired||rootException||input.agreement!==undefined||officer?.v2_application_version)
@@ -680,8 +684,8 @@ export class SharingOfficerService {
    if(action==='transfer_customer')return transferSharingCustomer(client,this.config,actor,input);
    if(action==='policy'){
     await this.require(client,actor,'commission.rate.manage');const p=sharingPolicyInput(input);
-    if(this.wechatProfitSharingEnabled&&p.basisPoints!==sharingV2BasisPoints)
-     fail('SHARING_PROFIT_RATE_LOCKED','微信分账订单的税前佣金比例为30%',422);
+    if(this.bankPayoutRetired&&p.basisPoints!==sharingV2BasisPoints)
+     fail('SHARING_PROFIT_RATE_LOCKED','分享官税前佣金比例固定为30%',422);
     if(this.wechatProfitSharingEnabled&&this.config.wechatProfitSharing&&p.releaseDays>=this.config.wechatProfitSharing.freezeDays)
      fail('SHARING_PROFIT_RELEASE_INVALID','收货后等待天数须短于微信分账期限',422);
     const current=(await client.query(currentSharingPolicySql)).rows[0];if((current?.version??0)!==int(input.expectedVersion,'规则版本',0,2_000_000_000))fail('VERSION_CONFLICT','规则已更新，请重新加载');

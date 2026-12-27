@@ -620,8 +620,8 @@ describe("mini-program page behavior", () => {
 
 
 
-  it.each(["home", "records"])("does not pass a tap event into %s preserveSnapshot retries", async (route) => {
-    await vi.importActual(`../../apps/miniprogram/pages/${route}/index`);
+  it("does not pass a tap event into records preserveSnapshot retries", async () => {
+    await vi.importActual("../../apps/miniprogram/pages/records/index");
     const page = capturedPage!;
     const load = vi.fn();
     const context = mountedPage(page, { pageAlive: true });

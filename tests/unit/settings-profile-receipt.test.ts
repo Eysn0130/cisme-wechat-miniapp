@@ -125,3 +125,21 @@ it('keeps community publication separate from a profile edit and refuses cross-a
  await page.saveProfile();expect(mocks.request.mock.calls[0]![0].data).not.toHaveProperty('communityVisible');
  mocks.token='other-member';await page.saveProfile();expect(mocks.request).toHaveBeenCalledTimes(1);
 });
+
+it.each(['visible','hidden','switched'])('only reads back an uncertain consent revocation for the visible original member (%s)',async(mode)=>{
+ const record={id:'grant',canRevoke:true,purpose:'feed_readonly',purposeLabel:'精选展示'};
+ Object.assign(page.data,{loading:false,consents:[record],sessionStatus:'valid'});
+ wxMock.showModal=vi.fn().mockResolvedValue({confirm:true});
+ const write=deferred<void>();
+ mocks.request.mockReset().mockReturnValueOnce(write.promise).mockResolvedValue([{...record,revoked_at:'2026-12-27'}]);
+ const action=page.revoke({currentTarget:{dataset:{id:'grant'}}});
+ await settle();
+ if(mode==='hidden')page.onHide();
+ if(mode==='switched')mocks.token='another-member';
+ write.reject({status:504});await action;
+ expect(mocks.request.mock.calls.filter(([value])=>value.method==='POST')).toHaveLength(1);
+ if(mode==='visible'){
+  expect(mocks.request).toHaveBeenLastCalledWith(expect.objectContaining({path:'/v1/me/consents'}));
+  expect(page.data.consents[0]).toMatchObject({id:'grant',canRevoke:false,statusLabel:'已撤回'});
+ }else expect(mocks.request).toHaveBeenCalledOnce();
+});

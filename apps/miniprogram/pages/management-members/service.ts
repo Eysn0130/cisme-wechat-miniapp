@@ -39,10 +39,10 @@ export function rowView(r:UserRow,fields:Column[],selected:string[]=[]){
  const referrerName=assignedName||sourceName||'—';
  const values:Record<string,string>={points:number(r.points?.available),frozen:number(r.points?.frozen),reserved:number(r.points?.reserved),debt:number(r.points?.debt),orders:number(r.commerce?.paidOrderCount),paid:money(r.commerce?.paidCents),refunds:money(r.commerce?.refundedCents),net:money(r.commerce?.netCents),aftersales:number(r.commerce?.openAftersales),onboarding:labels[r.onboarding]||r.onboarding,account:labels[r.accountStatus]||r.accountStatus,phone:r.phoneMasked||'未绑定',registered:date(r.createdAt,true),care:number(r.activity.careDays),streak:number(r.activity.streak),posts:number(r.activity.publicPosts),recent:date(r.activity.recentAt,true),coupons:number(r.rewards?.availableCoupons),rewards:number(r.rewards?.unclaimedRewards),officer:r.sharing?.state==='active'?'已开通':labels[r.sharing?.state]||'未申请',assignedOfficer:referrerName,referrer:referrerName,direct:number(r.sharing?.directCount)};
  return {...r,selected:selected.includes(r.id),cells:fields.map(f=>({...f,value:values[f.id]??'—'}))};}
-export const sections=[{id:'orders',label:'订单',scope:'orders'},{id:'aftersales',label:'售后',scope:'orders'},{id:'care',label:'护理记录',scope:'care'},{id:'points',label:'积分明细',scope:'points'},{id:'vouchers',label:'券与兑换',scope:'rewardsOrPoints'},{id:'sharing',label:'分享官与归属',scope:'sharing'},{id:'sharing-orders',label:'推广订单',scope:'commission'},{id:'settlements',label:'历史月结',scope:'commission'},{id:'posts',label:'公开内容',scope:'profile'},{id:'comments',label:'公开评论',scope:'profile'},{id:'support',label:'客服',scope:'support'},{id:'addresses',label:'地址',scope:'contact'},{id:'privacy',label:'隐私请求',scope:'privacy'}];
+export const sections=[{id:'orders',label:'订单',scope:'orders'},{id:'aftersales',label:'售后',scope:'orders'},{id:'care',label:'护理记录',scope:'care'},{id:'points',label:'积分明细',scope:'points'},{id:'vouchers',label:'券与兑换',scope:'rewardsOrPoints'},{id:'sharing',label:'分享官与归属',scope:'sharing'},{id:'sharing-orders',label:'推广订单',scope:'commission'},{id:'posts',label:'公开内容',scope:'profile'},{id:'comments',label:'公开评论',scope:'profile'},{id:'support',label:'客服',scope:'support'},{id:'addresses',label:'地址',scope:'contact'},{id:'privacy',label:'隐私请求',scope:'privacy'}];
 export function allowedSections(s:UserScope){return sections.filter(v=>v.scope==='rewardsOrPoints'?s.rewards||s.points:s[v.scope as keyof UserScope]);}
 const emptySections:Record<string,string>={orders:'暂无本人订单',aftersales:'暂无售后记录',care:'暂无护理记录',points:'暂无积分明细',vouchers:'暂无券与兑换记录',
- 'sharing-orders':'暂无已核验付款的推广订单',settlements:'暂无历史月结',posts:'暂无公开内容',comments:'暂无公开评论',support:'暂无客服会话',
+ 'sharing-orders':'暂无已核验付款的推广订单',posts:'暂无公开内容',comments:'暂无公开评论',support:'暂无客服会话',
  addresses:'暂无收货地址',privacy:'暂无隐私请求',logs:'暂无本人操作记录'};
 export const emptySectionLabel=(section:string,day:string)=>section==='care'&&day?'该日暂无护理记录':emptySections[section]??'暂无记录';
 const pointTitles:Record<string,string>={daily:'今日护理',note:'护理感受',streak7:'连续7天',streak30:'连续30天',grant_available:'获得积分',grant_frozen:'积分冻结',unfreeze:'积分解冻',debt_created:'待抵扣积分',questionnaire:'首次建档',care_day:'今日护理',care_note:'护理感受',care_streak:'连续护理',shopping:'购物奖励',first_order:'首单奖励',signup:'注册奖励',spend:'积分使用',reserve:'订单预占',release:'预占释放',expire:'积分到期',reversal:'积分退回',issue:'获得积分',grant:'获得积分',debt_offset:'抵扣待冲积分'};
@@ -54,7 +54,7 @@ export function recordView(r:any){let title=r.title,amount='',meta=[r.number,dat
  else if(r.kind==='sharing_order'){
   const profit=officerProfit(r.profitSharing),legacy=legacyGross(r);
   amount=money(r.cashMerchandiseCents);
-  details=legacy?[...(officerOrderStatus(r)==='历史待核对'?[]:['历史待核对']),'未付税前佣金 '+legacy,
+  details=legacy?[...(officerOrderStatus(r)==='待核对'?[]:['待核对']),'未付税前佣金 '+legacy,
     ...(r.settledCents?['已结算 '+money(r.settledCents)]:[])]:profit?[profit.label,...(profit.net?['税前 ¥'+profit.gross,'预留税费 ¥'+profit.tax,
    ...(profit.offset?['抵扣 ¥'+profit.offset]:[]),profit.amountLabel+' ¥'+profit.net]:[])]:[
   ...(r.attributionReviewPending?['归属待财务审核']:[]),

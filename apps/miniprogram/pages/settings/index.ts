@@ -5,7 +5,8 @@ import { memberIdentity, publishMemberIdentity } from "../../services/member-ide
 import { defaultMemberAvatar, localMemberAvatar, prepareAvatarUpload } from "../../services/member-avatar";
 import { memberIdentityBadge } from "../../services/display-identity";
 import { requireMemberAccess, retainMemberSnapshot } from "../../services/api";
-import { clearAuthenticationRedirectSuppression, request, resumeAuthentication, setSessionToken } from "../../services/api";
+import { cancelPageReads, pageRead } from "../../services/page-requests";
+import { request, resumeAuthentication, setSessionToken } from "../../services/api";
 import { currentChromeStyle, motionDuration } from "../../services/layout";
 import { authorityProjection, hasCapability } from "../../services/authority";
 import { beijingDateParts } from "../../services/business-time";
@@ -77,6 +78,9 @@ Page({
   },
   onHide() {
     this.profileVisible = false;
+    cancelPageReads(this);
+    this.data.loadAttempt += 1;
+    if(this.data.workingConsentId)this.setData({operationStatus:""});
     this.data.profileAttempt += 1;
     if(this.data.profileBusy)this.setData({profileBusy:false,profileError:"资料保存结果尚未确认，请重新加载后核对。"});
     this.clipboardAttempt = (this.clipboardAttempt ?? 0) + 1;
@@ -112,6 +116,7 @@ Page({
   onUnload() {
     this.data.pageAlive = false;
     this.profileVisible = false;
+    cancelPageReads(this);
     this.data.profileAttempt += 1;
     this.clipboardAttempt = (this.clipboardAttempt ?? 0) + 1;
     this.addressImportAttempt = (this.addressImportAttempt ?? 0) + 1;
@@ -127,7 +132,7 @@ Page({
     let snapshotReceived = false;
     this.setData({ loading: true, phoneLoading: true, profileError: "", phoneError: "", error: "" });
     try {
-      const snapshot = await request<any>({ path: "/v1/bootstrap/settings", cacheTags: ["member"] });
+      const snapshot = await pageRead<any>(this,{ path: "/v1/bootstrap/settings", cacheTags: ["member"] });
       if (!this.data.pageAlive || token !== getApp<IAppOption>().globalData.sessionToken || attempt !== this.data.loadAttempt) return;
       const profile = snapshot.settings.profile;
       this.setData({ authenticated:true,profileIdentity:memberIdentityBadge(profile.displayIdentity),phoneEnabled:snapshot.settings.phone.enabled,phoneBound:snapshot.settings.phone.bound,phoneMasked:snapshot.settings.phone.masked || "",
@@ -289,7 +294,7 @@ Page({
       if(!answer.confirm || !this.data.pageAlive || token!==getApp<IAppOption>().globalData.sessionToken)return;
       await request({path:"/v1/me/phone",method:"DELETE"});
       if(this.data.pageAlive && token===getApp<IAppOption>().globalData.sessionToken){this.setData({phoneBound:false,phoneMasked:""});const identity=memberIdentity();if(identity)publishMemberIdentity({...identity,phone_masked:null});}
-    }catch(error){if(this.data.pageAlive && token===getApp<IAppOption>().globalData.sessionToken)this.setData({phoneError:(error as {title?:string}).title || "解绑未确认，请刷新核对"});}
+    }catch(error){if(this.data.pageAlive && token===getApp<IAppOption>().globalData.sessionToken)this.setData({phoneError:(error as {title?:string}).title || "解绑未确认，请核对当前状态"});}
     finally{if(this.data.pageAlive)this.setData({phoneBusy:false});}
   },
   async confirmProfileLeave():Promise<boolean> {
@@ -470,7 +475,7 @@ Page({
     if(this.data.addressBusy)return;const item=this.data.addresses.find(address=>address.id===String(event.currentTarget.dataset.id||""));if(!item||item.isDefault)return;
     this.setData({addressBusy:true,addressesError:"",operationStatus:"正在更新默认地址…"});this.syncUnloadGuard();
     try{await request({path:`/v1/me/addresses/${item.id}/default`,method:"POST",data:{expectedVersion:item.version}});if(this.data.pageAlive){this.setData({operationStatus:"默认地址已更新"});await this.loadAddresses();}}
-    catch(error){if(this.data.pageAlive){this.setData({addressesError:(error as {title?:string}).title||"默认地址未更新，请刷新后重试。",operationStatus:""});await this.loadAddresses();}}
+    catch(error){if(this.data.pageAlive){this.setData({addressesError:(error as {title?:string}).title||"默认地址未更新，请稍后重试。",operationStatus:""});await this.loadAddresses();}}
     finally{if(this.data.pageAlive){this.setData({addressBusy:false});this.syncUnloadGuard();}}
   },
   async deleteAddress(event:WechatMiniprogram.TouchEvent){
@@ -478,20 +483,21 @@ Page({
     const result=await wx.showModal({title:"删除这个收货地址？",content:"只删除这条收货地址，账号和历史订单不会删除。",confirmText:"删除",confirmColor:"#8b3f5c"}).catch(()=>({confirm:false}));if(!result.confirm)return;
     this.setData({addressBusy:true,addressesError:"",operationStatus:"正在删除收货地址…"});this.syncUnloadGuard();
     try{await request({path:`/v1/me/addresses/${item.id}`,method:"DELETE",data:{expectedVersion:item.version}});if(this.data.pageAlive){this.setData({operationStatus:"收货地址已删除"});await this.loadAddresses();}}
-    catch(error){if(this.data.pageAlive){this.setData({addressesError:(error as {title?:string}).title||"地址删除结果未确认，请刷新核对。",operationStatus:""});await this.loadAddresses();}}
+    catch(error){if(this.data.pageAlive){this.setData({addressesError:(error as {title?:string}).title||"地址删除结果未确认，请核对当前状态。",operationStatus:""});await this.loadAddresses();}}
     finally{if(this.data.pageAlive){this.setData({addressBusy:false});this.syncUnloadGuard();}}
   },
   copyMemberId(){if(/^[A-Z0-9]{12}$/.test(this.data.memberCode))wx.setClipboardData({data:this.data.memberCode});},
-  async load(event?: WechatMiniprogram.TouchEvent) {
-    if (event?.type) clearAuthenticationRedirectSuppression();
+  async load() {
+    if(!this.profileVisible)return;
+    const token=getApp<IAppOption>().globalData.sessionToken;
     const attempt = this.data.loadAttempt + 1;
     this.setData({ loadAttempt: attempt, consents: [], loading: true, sessionStatus: "unknown", errorAction: "load", error: "" });
     try {
-      const consents = await request<ContentGrant[]>({ path: "/v1/me/consents" });
-      if (!this.data.pageAlive || this.data.loadAttempt !== attempt) return;
+      const consents = await pageRead<ContentGrant[]>(this,{ path: "/v1/me/consents" });
+      if (!this.profileVisible || this.data.loadAttempt !== attempt || token!==getApp<IAppOption>().globalData.sessionToken) return;
       this.setData({ consents: consents.map(displayConsent), sessionStatus: "valid", error: "" });
     } catch (error) {
-      if (!this.data.pageAlive || this.data.loadAttempt !== attempt) return;
+      if (!this.profileVisible || this.data.loadAttempt !== attempt || token!==getApp<IAppOption>().globalData.sessionToken) return;
       const invalid = isAuthenticationFailure(error);
       this.setData({ consents: [], sessionStatus: invalid ? "invalid" : "unknown", errorAction: invalid ? "auth" : "load", error: invalid ? "登录已过期，请重新登录。返回本页后可继续查看已有授权。" : "许可记录暂时无法加载，请检查网络后重试。" }, scrollToSettingsError);
     } finally {
@@ -509,20 +515,23 @@ Page({
     try {
       confirmation = await wx.showModal({ title: `撤回「${purpose}」授权？`, content: record.purpose === "feed_readonly" ? "这份投稿将停止在社区精选展示。历史记录仍保留。" : "CISME 将停止按这项授权新增使用。历史记录仍保留。", confirmText: "确认撤回" });
     } catch {
-      if (this.data.pageAlive) this.setData({ errorAction: "revoke", error: `暂时无法确认撤回“${purpose}”，请刷新授权记录后重试。` }, scrollToSettingsError);
+      if (this.data.pageAlive) this.setData({ errorAction: "revoke", error: `暂时无法确认撤回“${purpose}”，请重试。` }, scrollToSettingsError);
       return;
     }
-    if (!confirmation.confirm || !this.data.pageAlive || this.data.workingConsentId || token !== getApp<IAppOption>().globalData.sessionToken || this.data.sessionStatus !== "valid" || this.data.loading || !this.data.consents.some(item => item.id === id && item.canRevoke)) return;
+    if (!confirmation.confirm || !this.profileVisible || !this.data.pageAlive || this.data.workingConsentId || token !== getApp<IAppOption>().globalData.sessionToken || this.data.sessionStatus !== "valid" || this.data.loading || !this.data.consents.some(item => item.id === id && item.canRevoke)) return;
     const attempt = this.data.revokeAttempt + 1;
     this.setData({ revokeAttempt: attempt, workingConsentId: id, operationStatus: "正在提交撤回请求…", error: "" });
     wx.enableAlertBeforeUnload({ message: "正在确认撤回结果，请稍等后再离开。" });
     try {
       await request({ path: `/v1/consents/${id}/revoke`, method: "POST", idempotencyKey: `consent-revoke-${id}`, data: { reason: "MEMBER_REQUEST" } });
-      if (!this.data.pageAlive || this.data.revokeAttempt !== attempt) return;
+      if (!this.profileVisible || this.data.revokeAttempt !== attempt || token!==getApp<IAppOption>().globalData.sessionToken) return;
       await this.load();
       if (this.data.pageAlive && this.data.revokeAttempt === attempt) this.setData({ operationStatus: "撤回申请已受理。" });
     } catch (error) {
-      if (this.data.pageAlive && this.data.revokeAttempt === attempt) this.setData({ operationStatus: "", errorAction: "revoke", error: `“${purpose}”撤回请求尚未确认。请刷新许可状态后再决定是否重试。` }, scrollToSettingsError);
+      if(this.profileVisible && this.data.revokeAttempt === attempt && token===getApp<IAppOption>().globalData.sessionToken){
+        this.setData({operationStatus:"撤回结果尚未确认，请核对许可状态。"});
+        await this.load();
+      }
     } finally {
       if (this.data.pageAlive && this.data.revokeAttempt === attempt) {
         this.setData({ workingConsentId: "" });

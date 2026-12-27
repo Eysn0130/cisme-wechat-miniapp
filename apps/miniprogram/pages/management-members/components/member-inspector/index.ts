@@ -69,7 +69,6 @@ Component({
    else if(source.kind==='points_gift')url='/pages/management-points/index?memberId='+memberId+'&redemptionId='+id;
    else if(source.kind==='privacy')url='/pages/management-privacy/index?memberId='+memberId+'&requestId='+id;
    else if(source.kind==='sharing_order')url='/pages/management-sharing/index?memberId='+memberId+'&tab=orders&orderId='+id;
-   else if(source.kind==='sharing_settlement')url='/pages/management-sharing/index?memberId='+memberId+'&tab=batches&batchId='+encodeURIComponent(source.batchId)+'&lineId='+id;
    if(url)wx.navigateTo({url,fail:()=>{if(this.current())wx.showToast({title:'暂未打开，请重试',icon:'none'});}});
   },
   phone(){void this.copyContact('phone');},

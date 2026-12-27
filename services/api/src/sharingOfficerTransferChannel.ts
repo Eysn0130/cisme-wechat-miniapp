@@ -70,24 +70,34 @@ export class OfficerTransferInbox{
  async receive(rawBody:Buffer,headers:Record<string,string|undefined>){
   const {eventId,transfer}=decodeTransferNotification({rawBody,headers,...this.keys});
   const digest=createHash('sha256').update(rawBody).digest('hex');
-  await transaction(this.pool,async c=>{
+  const conflict=await transaction(this.pool,async c=>{
    const w=(await c.query(`SELECT w.* FROM sharing_profit_order w JOIN commission_payment_inbox p ON p.id=w.payment_id
     WHERE w.channel='merchant_transfer' AND w.out_order_no=$1 AND p.app_id=$2 AND p.merchant_id=$3
      AND w.submissions>0 AND w.state IN ('processing','paid','review') FOR UPDATE OF w`,
     [transfer.out_bill_no,this.profile.appId,this.profile.merchantId])).rows[0];
    if(!w||eventId.length>128)unavailable();
    const fact=assertOfficerTransferNotification(transfer,transferBinding(this.config,this.profile,w));
-   if((w.state!=='processing'&&w.transfer_state!==fact.state)||
-      (w.transfer_deadline&&+w.transfer_deadline!==Date.parse(fact.createdAt)+86400000))unavailable();
+   if(w.transfer_deadline&&+w.transfer_deadline!==Date.parse(fact.createdAt)+86400000)unavailable();
    const result=await c.query(`INSERT INTO sharing_officer_transfer_notice(notification_id,order_id,provider_bill_no,state,raw_sha256)
       VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,[eventId,w.order_id,fact.providerBillNo,fact.state,digest]);
    if(!result.rowCount&&!(await c.query(`SELECT FROM sharing_officer_transfer_notice
      WHERE notification_id=$1 AND order_id=$2 AND provider_bill_no=$3 AND state=$4 AND raw_sha256=$5`,
      [eventId,w.order_id,fact.providerBillNo,fact.state,digest])).rowCount)unavailable();
+   if(w.state!=='processing'){
+    // Keep the original terminal row immutable. Multiple notification IDs for
+    // the same contradiction must not create repeated alerts or bypass backoff.
+    if(!result.rowCount||w.transfer_state===fact.state)return false;
+    const added=await c.query(`INSERT INTO sharing_profit_event(order_id,event,evidence_sha256)
+      SELECT $1,'TRANSFER_NOTICE_CONFLICT',$2 WHERE NOT EXISTS(
+       SELECT 1 FROM sharing_officer_transfer_notice WHERE order_id=$1 AND state=$3 AND notification_id<>$4)`,
+     [w.order_id,digest,fact.state,eventId]);
+    return Boolean(added.rowCount);
+   }
    // A callback is a wake-up, never a receipt. Do not steal an in-flight lease.
    await c.query(`UPDATE sharing_profit_order SET next_at=clock_timestamp()
     WHERE order_id=$1 AND state='processing' AND (lease IS NULL OR next_at<clock_timestamp())`,[w.order_id]);
   });
+  if(conflict)console.error('CISME_SHARING_REVIEW_REQUIRED','TRANSFER_NOTICE_CONFLICT');
  }
  async confirmation(member:string,principal:string|undefined,id:string){
   if(!principal||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))unavailable();

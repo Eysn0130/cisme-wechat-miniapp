@@ -60,5 +60,10 @@ it('requires a meaningful reason in the existing takedown confirmation and sends
  expect(p.data.rows).toEqual([]);
 });
 it('an unknown write outcome remains unconfirmed and is not sent again',async()=>{
- m.change.mockRejectedValueOnce(new Error('network'));await p.act(tap('delete'));expect(m.change).toHaveBeenCalledTimes(1);expect(wxMock.showToast).not.toHaveBeenCalled();expect(p.data.rows).toHaveLength(1);expect(p.data.error).toContain('结果暂未确认');
+ m.read.mockClear().mockResolvedValueOnce(page([row({version:7})]));
+ m.change.mockRejectedValueOnce(new Error('network'));
+ await p.act(tap('delete'));
+ expect(m.change).toHaveBeenCalledTimes(1);expect(wxMock.showToast).not.toHaveBeenCalled();
+ expect(m.read).toHaveBeenCalledOnce();expect(p.data.rows[0].version).toBe(7);
+ expect(p.data.error).toContain('结果暂未确认');
 });

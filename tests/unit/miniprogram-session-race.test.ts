@@ -168,11 +168,14 @@ it('honours an explicit Account return until the member asks to authenticate aga
  expect(wxMock.navigateTo).toHaveBeenCalledTimes(1);
 });
 
-it('retries a standard WeChat request:fail error once for an idempotent read',async()=>{
+it.each(['/v1/catalog','/v1/me/sharing-officer/orders?limit=20',
+ '/v1/management/sharing-officer/orders/aaa11111-1111-4000-8000-111111111111?limit=20',
+ '/v1/management/points/redemptions','/v1/me/privacy-requests?page=1','/v1/management/ugc/posts?limit=20',
+ '/v1/me/commerce/recorded-commands/checkout-order','/v1/me/aftersales'])('retries a transient error once on the approved read %s',async path=>{
  vi.useFakeTimers();
  try {
   const api=await vi.importActual<any>('../../apps/miniprogram/services/api');
-  const result=api.request({path:'/v1/catalog',authMode:'public'});
+  const result=api.request({path,authMode:'public'});
   wxMock.request.mock.calls[0]![0].fail({errMsg:'request:fail timeout'});
   await vi.advanceTimersByTimeAsync(121);
   expect(wxMock.request).toHaveBeenCalledTimes(2);

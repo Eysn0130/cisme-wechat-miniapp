@@ -30,6 +30,19 @@ describe("appeals for a hidden published work",()=>{
     return page;
   }
 
+  it("cancels the scheduled appeal readback on hide and checks once on return",async()=>{
+    vi.useFakeTimers();
+    const page=hiddenPost();page.shown=true;
+    wxMock.showModal.mockResolvedValue({confirm:true,content:"请核对原作的公开事实"});
+    m.request.mockRejectedValueOnce({status:504});await page.submitAppeal();
+    page.onHide();await vi.advanceTimersByTimeAsync(3000);expect(m.request).toHaveBeenCalledOnce();
+    m.request.mockImplementation(async({path})=>path==='/v1/ugc/status'?{publicEnabled:true}:draft({state:'hidden',hiddenPublished:published,appeal:{id:appealId,state:'received'}}));
+    page.onShow();await flush();
+    expect(page.data.appeal?.id).toBe(appealId);
+    expect(m.request.mock.calls.filter(([options])=>options.path===`/v1/me/ugc/posts/${post}`)).toHaveLength(1);
+    expect(m.request.mock.calls.filter(([options])=>options.method==='POST')).toHaveLength(1);
+  });
+
   it("opens one reason prompt and sends one appeal for the displayed version",async()=>{
     const page=hiddenPost(),prompt=deferred();wxMock.showModal.mockReturnValue(prompt.promise);
     m.request.mockResolvedValue({id:appealId,state:"received"});
@@ -42,12 +55,12 @@ describe("appeals for a hidden published work",()=>{
   });
 
   it("requires a readback after an unknown result and shows the existing appeal without writing again",async()=>{
-    const page=hiddenPost();wxMock.showModal.mockResolvedValue({confirm:true,content:"请核对原作的公开事实"});
+    vi.useFakeTimers();const page=hiddenPost();wxMock.showModal.mockResolvedValue({confirm:true,content:"请核对原作的公开事实"});
     m.request.mockRejectedValueOnce({code:"NETWORK_TIMEOUT"});await page.submitAppeal();
     expect(page.data.appealCheckNeeded).toBe(true);expect(page.data.appeal).toBeNull();
     await page.submitAppeal();expect(m.request).toHaveBeenCalledOnce();
     m.request.mockResolvedValueOnce(draft({state:"hidden",version:7,hiddenPublished:published,appeal:{id:appealId,state:"received"}}));
-    page.retryLoad();await flush();
+    await vi.advanceTimersByTimeAsync(1500);
     expect(page.data).toMatchObject({appeal:{id:appealId,state:"received"},appealCheckNeeded:false});
     expect(m.request.mock.calls.filter(([options])=>options.method==="POST")).toHaveLength(1);
   });
@@ -511,12 +524,12 @@ describe('publication completion navigation',()=>{
   await page.submit();await vi.advanceTimersByTimeAsync(2000);
   expect(page.data).toMatchObject({state:'rejected',publicationComplete:false,body:'本次真实感受',reviewNote:'请修改内容'});expect(wxMock.redirectTo).not.toHaveBeenCalled();
  });
- it('bounds automatic reads and lets a manual retry confirm the same publication',async()=>{
+ it('bounds automatic reads and rechecks the same publication on return',async()=>{
   vi.useFakeTimers();const page=editor();page.mediaVisible=true;let done=false;
   m.request.mockImplementation(async({method}:any)=>method==='PUT'?draft({version:2,body:page.data.body}):done?published():pending());
   await page.submit();await vi.advanceTimersByTimeAsync(60000);
   expect(m.request.mock.calls.filter(([r])=>!r.method)).toHaveLength(15);expect(wxMock.redirectTo).not.toHaveBeenCalled();
-  done=true;page.refreshPublication();await flush();expect(wxMock.redirectTo).toHaveBeenCalledOnce();
+  page.onHide();done=true;page.onShow();await flush();expect(wxMock.redirectTo).toHaveBeenCalledOnce();
   expect(m.request.mock.calls.filter(([r])=>r.method==='POST')).toHaveLength(1);
  });
  it('offers navigation retry without making a second publication',async()=>{
@@ -537,8 +550,8 @@ describe('publication completion navigation',()=>{
   vi.useFakeTimers();const page=editor();page.mediaVisible=true;let reads=0;
   m.request.mockImplementation(async({method}:any)=>{if(method==='PUT')return draft({version:2,body:page.data.body});if(method==='POST')return pending();if(++reads===1)throw {code:'NETWORK_TIMEOUT'};return published();});
   await page.submit();await vi.advanceTimersByTimeAsync(2000);
-  expect(page.data).toMatchObject({state:'pending_review',body:'本次真实感受',publicationComplete:false,error:'暂时无法确认发布结果，请刷新状态重试。'});
-  page.refreshPublication();await flush();expect(wxMock.redirectTo).toHaveBeenCalledOnce();
+  expect(page.data).toMatchObject({state:'pending_review',body:'本次真实感受',publicationComplete:false,error:'暂时无法确认发布结果，请稍后查看。'});
+  await vi.advanceTimersByTimeAsync(2000);expect(wxMock.redirectTo).toHaveBeenCalledOnce();
   expect(m.request.mock.calls.filter(([r])=>r.method==='POST')).toHaveLength(1);
  });
 });

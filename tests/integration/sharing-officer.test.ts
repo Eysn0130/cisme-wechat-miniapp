@@ -942,7 +942,7 @@ it('locks a sourced checkout without the visit request or background bind, prese
    await pool.query(`INSERT INTO sharing_policy(enabled,priority,self_purchase,basis_points,release_days,reason,created_principal)
     VALUES(true,'first',false,3000,7,'合成微信分账规则','fixture')`);
    // Exercise deployed routing rules with only the isolated synthetic payment adapter.
-   const priorConfig={...checkoutConfig,env:'staging' as const,wechatSharingPreCutover:true};
+   const priorConfig={...checkoutConfig,env:'staging' as const};
    const before=await createApp({config:priorConfig,pool,storage:createApiGatewayStorage(priorConfig),
     paymentProtocol:{channel,inbox:payments,refundInbox:refunds,paymentNotifyUrl:'https://synthetic.invalid/payment',refundNotifyUrl:'https://synthetic.invalid/refund'}});
    try{
@@ -952,27 +952,23 @@ it('locks a sourced checkout without the visit request or background bind, prese
     };
     const oldPrepay=(id:string)=>before.inject({method:'POST',url:'/v1/me/orders/'+id+'/payment-intent',headers:auth(shopper)});
     expect((await oldPrepay(beforeCutover.id)).json().code).toBe('SHARING_CHECKOUT_CHANGED'); // prior 10% source
-    const held=await expectOk(oldOrder('waiting'));
-    const paid=await expectOk(oldOrder('payment'));
-    await expectOk(oldPrepay(paid.id));
-    await pay({id:paid.id,number:paid.orderNumber,owner:shopper,at:new Date(paid.createdAt),total:paid.totalCents,
-     transactionId:'TX'+randomBytes(12).toString('hex')});
-    expect((await pool.query(`SELECT e.amount_cents FROM commission_ledger_entry e
-      WHERE e.order_id=$1 AND e.kind='accrual' AND NOT EXISTS(SELECT FROM sharing_profit_order w WHERE w.order_id=e.order_id)`,
-      [paid.id])).rows).toEqual([{amount_cents:'8940'}]);
+    expect((await oldOrder('waiting')).json().code).toBe('SHARING_TERMS_UNAVAILABLE');
+    expect(calls).toEqual([]);
+    // Only the isolated pre-upgrade fixture may create this old unmarked JSAPI intent.
+    const cached=await expectOk(checkoutApp.inject({method:'POST',url:'/v1/me/orders/'+beforeCutover.id+'/payment-intent',headers:auth(shopper)}));
+    expect(cached.state).toBe('prepay_ready');
+    expect(calls.splice(0)).toEqual([false]);
+    expect((await oldPrepay(beforeCutover.id)).json().code).toBe('SHARING_CHECKOUT_CHANGED');
     expect((await expectOk(before.inject({method:'GET',url:'/v1/me/sharing-officer',headers:auth(officer)}))).policy)
      .toMatchObject({bankPayoutRetired:true,wechatProfitSharing:false,wechatOfficerTransfer:false});
     const routed=await expectOk(createNew());
-    // A still-running pre-cutover instance cannot create or first-dispatch
-    // another unmarked referral after the first immutable split was recorded.
-    expect((await oldPrepay(held.id)).json().code).toBe('SHARING_CHECKOUT_CHANGED');
     expect((await oldOrder('stale')).json().code).toBe('SHARING_TERMS_UNAVAILABLE');
     const prepay=(who:any,id:string)=>expectOk(active.inject({method:'POST',url:'/v1/me/orders/'+id+'/payment-intent',headers:auth(who)}));
     const stale=await active.inject({method:'POST',url:'/v1/me/orders/'+beforeCutover.id+'/payment-intent',headers:auth(shopper)});
     expect(stale.json().code).toBe('SHARING_CHECKOUT_CHANGED');
     await prepay(otherShopper,foreign.id);
     await prepay(otherShopper,routed.id);await prepay(otherShopper,routed.id);
-    expect(calls).toEqual([false,false,true]);
+    expect(calls).toEqual([false,true]);
     expect((await pool.query('SELECT order_id FROM sharing_profit_order WHERE order_id=ANY($1::uuid[])',[[foreign.id,routed.id]])).rows).toEqual([{order_id:routed.id}]);
    }finally{await before.close();}
   }finally{await active.close();}
@@ -1253,12 +1249,19 @@ it('binds new terms to the owner, rejects stale or substituted consent and retir
   .rejects.toMatchObject({code:'SHARING_PROFIT_RATE_LOCKED'});
  await expect(current.adminCommand(manager.memberId,randomUUID(),'policy',{...policy,basisPoints:3000,releaseDays:30}))
   .rejects.toMatchObject({code:'SHARING_PROFIT_RELEASE_INVALID'});
- await pay(await seedOrder(applicant,false,true));
  const waiting=new SharingOfficerService(pool,authority,{...config,env:'production',sharingAgreementV2EffectiveOn:effectiveOn});
- expect(await waiting.mine(applicant.memberId)).toMatchObject({policy:{bankPayoutRetired:true},applicationAgreement:{version:'V2.0.4',effectiveOn:null}});
+ await expect(waiting.adminCommand(manager.memberId,randomUUID(),'policy',{...policy,basisPoints:2700}))
+  .rejects.toMatchObject({code:'SHARING_PROFIT_RATE_LOCKED'});
+ expect(await waiting.mine(applicant.memberId)).toMatchObject({applicationOpen:false,canApply:false,
+  qualification:{met:false},policy:{enabled:false,bankPayoutRetired:true}});
  await expect(waiting.memberCommand(applicant.memberId,randomUUID(),'apply',{}))
    .rejects.toMatchObject({code:'SHARING_AGREEMENT_NOT_EFFECTIVE'});
- expect(await current.mine(applicant.memberId)).toMatchObject({canApply:true,applicationAgreement:{digest:agreement.digest}});
+ await pay(await seedOrder(applicant,false,true));
+ expect(await waiting.mine(applicant.memberId)).toMatchObject({applicationOpen:false,canApply:false,qualification:{met:true},
+  policy:{enabled:false,bankPayoutRetired:true},applicationAgreement:{version:'V2.0.4',effectiveOn:null}});
+ await expect(waiting.memberCommand(applicant.memberId,randomUUID(),'apply',{}))
+   .rejects.toMatchObject({code:'SHARING_AGREEMENT_NOT_EFFECTIVE'});
+ expect(await current.mine(applicant.memberId)).toMatchObject({applicationOpen:true,canApply:true,applicationAgreement:{digest:agreement.digest}});
  await expect(current.memberCommand(applicant.memberId,randomUUID(),'apply',{agreement:{...agreement,version:'V2.0.3'}}))
   .rejects.toMatchObject({code:'SHARING_AGREEMENT_CHANGED'});
  expect(await current.memberCommand(applicant.memberId,randomUUID(),'apply',{agreement}))
@@ -1993,6 +1996,22 @@ it('profit sharing verifies the next-day file against the actual signed receipt,
   .toMatchObject({state:'matched',local_count:1,provider_count:1,mismatches:0});
  expect(await bill.runOne(tomorrow)).toBe(false);
 });
+it('does not substitute a retired agreement with the same effective date for the order consent',async()=>{
+ const f=await profitFixture();
+ const retired=new SharingOfficerService(pool,authority,{...f.options,wechatOfficerTransfer:{
+  cutoff:new Date().toISOString(),enabled:true,perBillCents:20000,dailyCents:50000,perUserDailyCents:20000}});
+ const d=sharingProfitAgreement(f.terms.effectiveOn,'V2.0.5');
+ await retired.memberCommand(f.member,randomUUID(),'confirm_profit',{agreement:{
+  version:d.version,digest:d.digest,effectiveOn:d.effectiveOn,accepted:true}});
+ await f.bind();
+ const sale=await f.next();
+ expect((await f.service.mine(f.member)).profitAgreement?.version).toBe('V2.0.4');
+ await f.worker.runOne();
+ expect((await sale.read()).issue).toBe('AWAITING_CONSENT');
+ expect(f.submitted).toHaveLength(0);
+ await f.accept();await sale.ready();await f.worker.runOne();
+ expect(f.submitted).toHaveLength(1);
+});
 it('profit sharing locks the actual officer, requires consent, separates 30/3/27 and books a single verified receipt',async()=>{
  const f=await profitFixture(),sale=await f.next(100);
  await f.worker.runOne();expect((await sale.read()).issue).toBe('AWAITING_CONSENT');
@@ -2369,4 +2388,69 @@ it('only retries signed absence using the original number and does not switch ch
  await w.run();await w.run();
  expect(await w.sale.read()).toMatchObject({issue:'ORIGINAL_CHANGED_QUERY_ONLY',query_only:true,state:'processing'});
  expect(w.submitted).toHaveLength(2);expect(w.f.submitted).toHaveLength(0);
+});
+
+it.each(['SUCCESS','CANCELLED'] as const)('audits conflicting late notices after %s and only rechecks the original transfer',async initial=>{
+ const w=await walletFixture();
+ await w.stage();await w.sale.release();await w.accept();await w.run();
+ const b=w.submitted[0]!,fact=w.finish(b,initial);
+ await w.run();
+ const terminal=await w.sale.read();
+ expect(terminal.state).toBe(initial==='SUCCESS'?'paid':'review');
+ w.options.wechatOfficerTransfer.enabled=false;
+ w.gateway.authorize=()=>{throw Error('No submission permission');};
+ const opposite=initial==='SUCCESS'?'FAIL':'SUCCESS';
+ const message={mch_id:merchantId,out_bill_no:b.outBillNo,transfer_bill_no:fact.providerBillNo,
+  transfer_amount:b.amountCents,openid:w.f.openid,create_time:fact.createdAt,update_time:fact.updatedAt,state:opposite};
+ const notice=(payload:unknown,id:string=randomUUID())=>signedFact(payload,'MCHTRANSFER.BILL.FINISHED',id,'mch_payment');
+ const receive=({rawBody,headers}:ReturnType<typeof signedFact>)=>w.inbox.receive(rawBody,headers);
+ await expect(receive(notice({...message,transfer_amount:1}))).rejects.toMatchObject({code:'WECHAT_OFFICER_TRANSFER_INVALID'});
+ await receive(notice({...message,state:initial}));
+ expect(await w.worker.recheckTransferConflict()).toBe(false);
+ const eventId=randomUUID(),late=notice(message,eventId);
+ await Promise.all([receive(late),receive(late),receive(notice(message))]);
+ await expect(receive(notice({...message,state:initial},eventId))).rejects.toMatchObject({code:'SHARING_TRANSFER_UNAVAILABLE'});
+ expect((await pool.query('SELECT FROM sharing_officer_transfer_notice WHERE order_id=$1 AND state=$2',[w.sale.order.id,opposite])).rowCount).toBe(2);
+ const before=w.query.length;
+ w.finish(b,opposite);
+ const claims=await Promise.all([w.worker.recheckTransferConflict(),w.worker.recheckTransferConflict()]);
+ expect(claims.filter(Boolean)).toHaveLength(1);
+ expect(await w.worker.recheckTransferConflict()).toBe(false);
+ expect(w.query.slice(before)).toEqual([{...b,providerBillNo:fact.providerBillNo}]);
+ expect(w.submitted).toHaveLength(1);
+ expect(await w.sale.read()).toEqual(terminal);
+ const events=(await pool.query(`SELECT event,evidence_sha256 FROM sharing_profit_event
+   WHERE order_id=$1 AND starts_with(event,'TRANSFER_') ORDER BY id`,[w.sale.order.id])).rows;
+ expect(events.filter(e=>e.event==='TRANSFER_NOTICE_CONFLICT')).toEqual([{event:'TRANSFER_NOTICE_CONFLICT',evidence_sha256:expect.stringMatching(/^[a-f0-9]{64}$/)}]);
+ expect(events.at(-1)).toEqual({event:'TRANSFER_CONFLICT_RESULT_'+opposite,evidence_sha256:fact.rawSha256});
+ expect((await pool.query("SELECT FROM commission_ledger_entry WHERE order_id=$1 AND kind='settlement'",[w.sale.order.id])).rowCount).toBe(initial==='SUCCESS'?1:0);
+ const audit=await pool.query((await readFile('scripts/audit-sharing-profit.sql','utf8')).replace(/^\\set ON_ERROR_STOP on$/m,''));
+ const row=Array.isArray(audit)&&audit.flatMap(r=>r.rows).find(r=>r.order_suffix===w.sale.order.number.slice(-8)&&r.conflicting_notices);
+ expect(row).toMatchObject({transfer_state:initial,conflicting_notices:opposite,conflict_check:'TRANSFER_CONFLICT_RESULT_'+opposite,query_window_elapsed:false});
+ for(const field of [b.outBillNo,b.payeeOpenid,fact.providerBillNo,w.sale.order.number,late.rawBody.toString()])expect(JSON.stringify(row)).not.toContain(field);
+});
+
+it('keeps a rejected original in review when a late success notice is followed by a failed query',async()=>{
+ const w=await walletFixture();
+ await w.stage();await w.sale.release();await w.accept();
+ const post=w.channel.createOfficerTransfer;
+ w.channel.createOfficerTransfer=async b=>{await post(b);throw new DomainError('WECHAT_OFFICER_TRANSFER_REJECTED','拒绝',409);};
+ await w.run();
+ const b=w.submitted[0]!,fact=w.finish(b);
+ const terminal=await w.sale.read();
+ expect(terminal).toMatchObject({state:'review',provider_order_id:null,transfer_state:null,submissions:1});
+ const notice=signedFact({mch_id:merchantId,out_bill_no:b.outBillNo,transfer_bill_no:fact.providerBillNo,
+  transfer_amount:b.amountCents,openid:w.f.openid,create_time:fact.createdAt,update_time:fact.updatedAt,state:'SUCCESS'},
+  'MCHTRANSFER.BILL.FINISHED',randomUUID(),'mch_payment');
+ await w.inbox.receive(notice.rawBody,notice.headers);
+ w.channel.queryOfficerTransfer=async binding=>{w.query.push(binding);throw Error(binding.payeeOpenid);};
+ await expect(w.worker.recheckTransferConflict()).rejects.toThrow(/^SHARING_TRANSFER_CONFLICT_UNAVAILABLE$/);
+ await w.inbox.receive(notice.rawBody,notice.headers);
+ expect(await w.worker.recheckTransferConflict()).toBe(false);
+ expect(w.query).toEqual([{...b,providerBillNo:fact.providerBillNo}]);
+ expect((await pool.query(`SELECT event,evidence_sha256 FROM sharing_profit_event WHERE order_id=$1
+   ORDER BY id DESC LIMIT 1`,[w.sale.order.id])).rows).toEqual([{event:'TRANSFER_CONFLICT_UNAVAILABLE',evidence_sha256:null}]);
+ expect(w.submitted).toHaveLength(1);
+ expect(await w.sale.read()).toEqual(terminal);
+ expect((await pool.query("SELECT FROM commission_ledger_entry WHERE order_id=$1 AND kind='settlement'",[w.sale.order.id])).rowCount).toBe(0);
 });

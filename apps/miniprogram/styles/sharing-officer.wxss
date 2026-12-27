@@ -29,3 +29,9 @@
 .bill-sources .bill-line{min-height:36px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .bill-sources .bill-line>text+text{flex:none;color:var(--cisme-ink);font-weight:500}
 .bill-window{font-size:12px;line-height:1.5;margin:10px 2px 2px;color:var(--cisme-muted);overflow-wrap:anywhere}
+.referral-product{gap:10px;text-align:left}
+.referral-product .order-product__image{width:60px;height:52px;border-radius:10px}
+.referral-product .order-product__name{font-size:14px;font-weight:600}
+.referral-product .order-product__spec,.referral-fulfillment{font-size:12px;font-weight:400}
+.referral-fulfillment{color:var(--cisme-plum);line-height:1.4}
+.referral-product .order-product__amount{display:flex;flex-direction:column;gap:3px;max-width:35%;text-align:right;line-height:1.4;overflow-wrap:anywhere}

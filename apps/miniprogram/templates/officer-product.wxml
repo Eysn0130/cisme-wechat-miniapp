@@ -1,0 +1,11 @@
+<template name="officer-order-product">
+ <view class="order-product referral-product">
+  <image class="order-product__image" src="{{order.image}}" mode="aspectFill" aria-hidden="true"/>
+  <view class="order-product__content">
+   <text class="order-product__name">{{order.productName}}</text>
+   <text wx:if="{{order.variant||order.quantity}}" class="order-product__spec">{{order.variant}}{{order.quantity?' × '+order.quantity:''}}</text>
+   <text wx:if="{{order.label&&order.label!==order.profit.label&&order.label!=='待核对'&&!order.attributionReviewPending}}" class="referral-fulfillment">{{order.label}}</text>
+  </view>
+  <view class="order-product__amount"><text class="order-product__spec">商品实付</text><text>{{order.cash==='—'?'':'¥'}}{{order.cash}}</text></view>
+ </view>
+</template>

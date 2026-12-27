@@ -1,3 +1,4 @@
+import { cancelPageReads, pageRead } from '../../services/page-requests';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { downloadPrivateMedia, request, resumeAuthentication, setSessionToken } from '../../services/api';
 import { commerceContextRevision } from '../../services/commerce-command-store';
@@ -12,6 +13,7 @@ const statuses:Record<string,string>={received:'已受理',verifying:'正在核�
 const executionStatuses:Record<string,string>={succeeded:'已处理',partially_succeeded:'部分资料已处理',failed:'处理遇到问题',expired:'副本已过期',canceled:'已取消'};
 const deliveryStatuses:Record<string,string>={available:'数据副本可获取',revoked:'资料副本已撤销',expired:'资料副本已过期',removed:'资料副本已清理'};
 const activeExportFiles=new Set<string>();
+function uncertain(error:unknown){const status=(error as {status?:number})?.status;return !status||status>=500||status===408;}
 function shareWasCanceled(error: unknown): boolean {
  return /^shareFileMessage:fail\s+cancel(?:led|ed)?\b/i.test(String((error as {errMsg?:string})?.errMsg??''));
 }
@@ -88,11 +90,11 @@ Page({
     ...(changed?{selected:0,deleteScopeIndex:0,consentGrantIndex:0,message:'',replyFor:'',replyDraft:'',replyKey:'',notice:'',error:'',submitError:'',consentsReady:false,consentsError:''}:{}),
     ...(this.hiddenParts?{notice:'正在核对上次的数据副本位置…'}:{}),
     visibleExport:null,visibleParts:null,recordsLoaded:false,busy:false,replyBusy:false,exportBusy:false,exportRequestId:'',supportOpening:false,historicalBalance:null});void this.load();if((closedRights?closedKinds:kinds)[this.data.selected]==='withdraw')void this.loadConsents();if(closedRights&&token)void this.loadHistoricalBalance(token);},
- onHide(){this.data.alive=false;this.data.loadAttempt+=1;this.data.consentAttempt+=1;this.data.operationAttempt+=1;this.supplementaryDownload?.abort();this.supplementaryDownload=null;
+ onHide(){this.data.alive=false;this.stopTracking();cancelPageReads(this);this.data.loadAttempt+=1;this.data.consentAttempt+=1;this.data.operationAttempt+=1;this.supplementaryDownload?.abort();this.supplementaryDownload=null;
   this.rememberParts();
   this.hiddenRecordToken=this.data.recordToken;this.hiddenRecords=this.data.records;this.hiddenNextCursor=this.data.nextCursor;
   this.setData({visibleExport:null,visibleParts:null,records:[],recordToken:'',nextCursor:null,recordsLoaded:false,consentGrants:[],consentGrantIndex:0,consentsLoading:false,consentsReady:false,consentsError:'',loading:false,loadingMore:false,moreError:'',busy:false,replyBusy:false,exportBusy:false,exportRequestId:'',supportOpening:false,historicalBalance:null});},
- onUnload(){this.data.alive=false;this.data.loadAttempt+=1;this.data.consentAttempt+=1;this.data.operationAttempt+=1;this.supplementaryDownload?.abort();this.supplementaryDownload=null;
+ onUnload(){this.data.alive=false;this.stopTracking();cancelPageReads(this);this.data.loadAttempt+=1;this.data.consentAttempt+=1;this.data.operationAttempt+=1;this.supplementaryDownload?.abort();this.supplementaryDownload=null;
   this.hiddenRecordToken='';this.hiddenRecords=[];this.hiddenNextCursor=null;this.hiddenParts=null;},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
  choose(e:WechatMiniprogram.PickerChange){if(this.actionBusy())return;const selected=Number(e.detail.value);if(!Number.isInteger(selected)||!this.data.labels[selected])return;this.setData({selected,error:'',submitError:'',notice:''});if((this.data.closedRights?closedKinds:kinds)[selected]==='withdraw')void this.loadConsents();},
@@ -133,18 +135,40 @@ Page({
   }catch{if(this.data.alive&&attempt===this.data.consentAttempt&&token===privacyToken()&&revision===commerceContextRevision())this.setData({consentsError:'授权暂未读取，请重试。也可填写说明提交申请。'});}
   finally{if(this.data.alive&&attempt===this.data.consentAttempt)this.setData({consentsLoading:false});}
  },
+ progressTimer:null as ReturnType<typeof setTimeout>|null,
+ stopTracking(){if(this.progressTimer)clearTimeout(this.progressTimer);this.progressTimer=null;},
+ trackProgress(attempt:number,token:string,revision:number,checks=3){
+  this.stopTracking();
+  const current=()=>this.data.alive&&attempt===this.data.loadAttempt&&token===privacyToken()&&revision===commerceContextRevision()&&!this.actionBusy()&&!this.data.visibleParts&&!this.data.visibleExport&&!this.data.replyFor;
+  if(!checks||!this.data.records.some(row=>['received','verifying','reviewing','approved','executing'].includes(row.status)))return;
+  const records=this.data.records;
+  this.progressTimer=setTimeout(async()=>{
+   this.progressTimer=null;
+   if(!current()||records!==this.data.records)return;
+   try{
+    const page=await this.readRecords();
+    if(!current()||records!==this.data.records)return;
+    this.setData({records:page.items.map(row=>displayRecord(row,this.data.closedRights)),nextCursor:page.nextCursor});
+    this.trackProgress(attempt,token,revision,checks-1);
+   }catch(error){if(current()&&[401,403,404].includes((error as {status?:number})?.status??0))this.setData({records:[],nextCursor:null,recordToken:'',recordsLoaded:false,error:'申请记录暂不可用。'});}
+  },10000);
+ },
+ readRecords(){return pageRead<PrivacyPage>(this,{path:'/v1/me/privacy-requests?page=1'});},
  async load(){
+  this.stopTracking();
+  if(!this.data.alive)return;
   if(!this.data.authenticated){this.clearParts();this.setData({records:[],recordToken:'',nextCursor:null,recordsLoaded:false});return;}
   this.rememberParts();
   if(this.hiddenParts)this.setData({visibleParts:null});
   const attempt=++this.data.loadAttempt;
   const token=privacyToken(),revision=commerceContextRevision();
   this.setData({loading:true,error:'',recordsLoaded:false,...(this.data.recordToken!==token?{records:[],nextCursor:null}:{}),recordToken:token,loadingMore:false,moreError:''});
-  try{const page=await request<PrivacyPage>({path:'/v1/me/privacy-requests?page=1'});
+  try{const page=await this.readRecords();
    if(this.data.alive&&attempt===this.data.loadAttempt&&token===privacyToken()&&revision===commerceContextRevision()){
     const rows=page.items.map(r=>displayRecord(r,this.data.closedRights));
     this.setData({records:rows,nextCursor:page.nextCursor,recordsLoaded:true});
     await this.restoreParts(rows,token,attempt);
+    if(this.data.alive&&attempt===this.data.loadAttempt&&!this.hiddenParts&&!this.data.visibleParts)this.trackProgress(attempt,token,revision);
    }}
   catch(e){if(this.data.alive&&attempt===this.data.loadAttempt&&token===privacyToken()&&revision===commerceContextRevision()){
    if([401,403,404].includes((e as {status?:number})?.status??0)){
@@ -175,7 +199,7 @@ Page({
     this.clearParts();this.setData({notice:'副本已更新，请重新打开并发送最新清单。'});return;
    }
    if(!selected&&!this.data.nextCursor){
-    this.clearParts();this.setData({notice:'最新记录中未找到这份副本，请刷新后核对。'});return;
+    this.clearParts();this.setData({notice:'最新记录中未找到这份副本，请稍后核对。'});return;
    }
    const row=selected||{
     id:value.requestId,shortId:value.requestId.slice(-6).toUpperCase(),label:'数据副本',
@@ -192,13 +216,14 @@ Page({
    if(!this.data.alive||attempt!==this.data.loadAttempt||token!==privacyToken()||pending.revision!==commerceContextRevision()||this.hiddenParts!==pending)return;
    if([401,403,404,410].includes((e as {status?:number})?.status??0)){
     this.clearParts();this.setData({notice:'副本访问已失效，请查看最新申请进度。'});
-   }else this.setData({error:'副本暂时无法核对，请刷新记录后继续。',notice:''});
+   }else this.setData({error:'副本暂时无法核对，请稍后核对记录。',notice:''});
   }
  },
  async loadMore(){
   const cursor=this.data.nextCursor;if(!cursor||this.data.loading||this.data.loadingMore||!this.data.authenticated)return;
-  const attempt=this.data.loadAttempt,token=privacyToken(),revision=commerceContextRevision();
-  if(token!==this.data.recordToken||revision!==this.identityRevision){this.clearParts();this.setData({records:[],recordToken:'',nextCursor:null,visibleExport:null,error:'身份已变化，请刷新后查看自己的记录。'});return;}
+  this.stopTracking();
+  const attempt=++this.data.loadAttempt,token=privacyToken(),revision=commerceContextRevision();
+  if(token!==this.data.recordToken||revision!==this.identityRevision){this.clearParts();this.setData({records:[],recordToken:'',nextCursor:null,visibleExport:null,error:'身份已变化，请重新进入查看自己的记录。'});return;}
   this.setData({loadingMore:true,moreError:''});
   try{const page=await request<PrivacyPage>({path:`/v1/me/privacy-requests?page=1&cursor=${encodeURIComponent(cursor)}`});
    if(this.data.alive&&attempt===this.data.loadAttempt&&token===privacyToken()&&revision===commerceContextRevision()){
@@ -212,13 +237,14 @@ Page({
     const missing=Boolean(placeholder&&!page.nextCursor);
     if(missing)this.clearParts(placeholder.id);
     this.setData({records:missing?rows.filter(row=>row!==placeholder):rows,nextCursor:page.nextCursor,
-     ...(missing?{notice:'最新记录中未找到这份副本，请刷新后核对。'}:{})});
+     ...(missing?{notice:'最新记录中未找到这份副本，请稍后核对。'}:{})});
     const selected=this.data.visibleParts;
     const refreshed=selected&&byId.get(selected.requestId);
     if(refreshed&&(!refreshed.execution?.downloadAvailable||refreshed.execution.partCount!==selected.partCount)){
      this.clearParts();this.setData({notice:'副本已不可获取，请查看最新申请进度。'});
     }
     await this.restoreParts(rows,token,attempt);
+    if(this.data.alive&&attempt===this.data.loadAttempt&&!this.hiddenParts&&!this.data.visibleParts)this.trackProgress(attempt,token,revision);
    }}
   catch(e){if(this.data.alive&&attempt===this.data.loadAttempt&&token===privacyToken()&&revision===commerceContextRevision()){
    if([401,403].includes((e as {status?:number})?.status??0)){
@@ -228,7 +254,7 @@ Page({
    this.setData({moreError:(e as {title?:string}).title||'后续记录加载失败，请重试。'});
   }}
   finally{if(this.data.alive&&attempt===this.data.loadAttempt){if(token!==privacyToken()||revision!==commerceContextRevision()){
-   this.clearParts();this.setData({records:[],recordToken:'',nextCursor:null,visibleExport:null,loadingMore:false,error:'身份已变化，请刷新后查看自己的记录。'});
+   this.clearParts();this.setData({records:[],recordToken:'',nextCursor:null,visibleExport:null,loadingMore:false,error:'身份已变化，请重新进入查看自己的记录。'});
   }else this.setData({loadingMore:false});}}
  },
  async submit(){
@@ -256,7 +282,7 @@ Page({
    if(this.data.alive && attempt===this.data.operationAttempt && token===privacyToken()){
     if(result.accountClosed){setSessionToken('');this.identityToken='';this.setData({authenticated:false,closedRights:false,records:[],message:'',busy:false,notice:'账号已注销。交易和售后记录会按必要期限保留；验证微信身份后，仍可申请处理历史资料。'});return;}
     this.setData({message:'',notice:result.status==='completed'?'授权或账号资料已处理，可在下方查看结果。':result.status==='partially_completed'?'授权已撤回，已发布或发送的内容还需核对处理。':'申请已受理，可在下方查看进度。'});await this.load();if(scopedWithdrawal)void this.loadConsents();}}
-  catch(e){if(this.data.alive && attempt===this.data.operationAttempt && token===privacyToken())this.setData({submitError:(e as {title?:string}).title||'尚未确认提交结果，请刷新申请进度后再试。'});}
+  catch(e){if(this.data.alive && attempt===this.data.operationAttempt && token===privacyToken()){this.setData({submitError:(e as {title?:string}).title||'尚未确认提交结果，请先核对申请进度。'});if(uncertain(e))await this.load();}}
   finally{if(this.data.alive && attempt===this.data.operationAttempt && token===privacyToken())this.setData({busy:false});}
  },
  startReply(e:WechatMiniprogram.BaseEvent){
@@ -279,8 +305,10 @@ Page({
     idempotencyKey:key,data:{message,expectedVersion:row.version}});
    if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken()){
     this.setData({replyFor:'',replyDraft:'',replyKey:'',notice:'补充信息已收到，工作人员会继续处理。'});await this.load();}}
-  catch(e){if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())
-    this.setData({error:(e as {title?:string}).title||'结果暂未确认，请刷新记录核对；若仍待补充，可重试原内容。'});}
+  catch(e){if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken()){
+    this.setData({notice:(e as {title?:string}).title||'结果暂未确认，请核对申请记录。若仍待补充，可重试原内容。'});
+    if(uncertain(e))await this.load();
+  }}
   finally{if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())this.setData({replyBusy:false});}
  },
  async viewExport(e:WechatMiniprogram.BaseEvent){
@@ -321,7 +349,7 @@ Page({
    }else if(archive?.scope==='member_profile_only'){
     this.setData({visibleExport:{requestId,displayName:archive.member.displayName,wechatHandle:archive.profile?.wechatHandle||'未填写'}});
    }else throw new Error('EXPORT_SCOPE_UNEXPECTED');
-  }catch(e){if(filePath)clearExportFile(filePath);if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())this.setData(shareWasCanceled(e)?{notice:'已取消发送，副本仍可在有效期内获取。'}:{error:(e as {title?:string}).title||'暂时无法读取资料副本，请刷新记录后重试。'});}
+  }catch(e){if(filePath)clearExportFile(filePath);if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())this.setData(shareWasCanceled(e)?{notice:'已取消发送，副本仍可在有效期内获取。'}:{error:(e as {title?:string}).title||'暂时无法读取资料副本，请稍后重试。'});}
   finally{if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())this.setData({exportBusy:false,exportRequestId:''});}
  },
  changePart(e:WechatMiniprogram.BaseEvent){
@@ -366,7 +394,7 @@ Page({
    if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken()){
     if([401,403,404,410].includes((error as {status?:number})?.status??0))this.clearParts(selected.requestId);
     this.setData(shareWasCanceled(error)?{notice:'已取消发送，可继续获取校验清单。'}:
-      {error:(error as {title?:string}).title||'校验清单暂不可读取，请刷新后重试。'});
+      {error:(error as {title?:string}).title||'校验清单暂不可读取，请稍后重试。'});
    }}
   finally{if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())
     this.setData({exportBusy:false,exportRequestId:''});}
@@ -390,7 +418,7 @@ Page({
     this.setData({notice:`第 ${selected.partNumber} 卷已发送。共 ${selected.partCount} 卷，请逐卷保存。`});
   }catch(error){if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken()){
     if([401,403,404,410].includes((error as {status?:number})?.status??0))this.clearParts(selected.requestId);
-    this.setData(shareWasCanceled(error)?{notice:'已取消发送，可继续获取本卷。'}:{error:(error as {title?:string}).title||'分卷暂不可读取，请刷新记录后重试。'});
+    this.setData(shareWasCanceled(error)?{notice:'已取消发送，可继续获取本卷。'}:{error:(error as {title?:string}).title||'分卷暂不可读取，请稍后重试。'});
    }}
   finally{download.abort();if(this.supplementaryDownload===download)this.supplementaryDownload=null;
    if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())this.setData({exportBusy:false,exportRequestId:''});}
@@ -420,7 +448,7 @@ Page({
    if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())
     this.setData({notice:`补充${label}已交给微信，请在接收会话查看。`});
   }catch(error){if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())
-    this.setData(shareWasCanceled(error)?{notice:'已取消发送，素材仍可在有效期内获取。'}:{error:(error as {title?:string}).title||'补充素材暂不可读取，请刷新记录后重试。'});}
+    this.setData(shareWasCanceled(error)?{notice:'已取消发送，素材仍可在有效期内获取。'}:{error:(error as {title?:string}).title||'补充素材暂不可读取，请稍后重试。'});}
   finally{download.abort();if(this.supplementaryDownload===download)this.supplementaryDownload=null;
    if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())this.setData({exportBusy:false,exportRequestId:''});}
  },
@@ -442,7 +470,8 @@ Page({
    await this.load();
   }catch(e){if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken()){
    this.clearParts(requestId);
-   this.setData({error:(e as {title?:string}).title||'撤销结果尚未确认，请刷新记录后重试。'});
+   this.setData({visibleExport:null,notice:(e as {title?:string}).title||'撤销结果尚未确认，请核对申请记录。'});
+   if(uncertain(e))await this.load();
   }}
   finally{if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())this.setData({exportBusy:false,exportRequestId:''});}
  },
@@ -456,10 +485,12 @@ Page({
   try{
    await request({path:`/v1/me/privacy-requests/${requestId}/export-retry`,method:'POST'});
    if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken()){
-    this.setData({notice:'已重新开始生成副本，请稍后刷新记录。'});await this.load();
+    this.setData({notice:'已重新开始生成副本，请稍后查看进度。'});await this.load();
    }
-  }catch(e){if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())
-    this.setData({error:(e as {title?:string}).title||'重试结果暂未确认，请刷新记录。'});}
+  }catch(e){if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken()){
+    this.setData({notice:(e as {title?:string}).title||'重试结果暂未确认，请核对申请记录。'});
+    if(uncertain(e))await this.load();
+  }}
   finally{if(this.data.alive&&attempt===this.data.operationAttempt&&token===privacyToken())this.setData({exportBusy:false,exportRequestId:''});}
  },
  copyRequestId(e:WechatMiniprogram.BaseEvent){

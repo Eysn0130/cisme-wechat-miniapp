@@ -305,16 +305,18 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   const orders = new CommerceOrderService(pool, authority, deliveryAddresses, commercial, {
     sharing:officers,
     requireSharingRoute:config.env==='production'||config.env==='staging',
-    sharingPreCutover:config.wechatSharingPreCutover===true&&!config.wechatProfitSharingEnabled&&
-      !config.wechatProfitSharingEffectiveOn&&!config.wechatProfitSharing&&!config.wechatOfficerTransfer&&
-      !paymentProfile?.transferSceneId,
     ...(config.wechatProfitSharing?{profitSharing:{
       ...config.wechatProfitSharing,agreementVersion:config.wechatOfficerTransfer?'V2.0.5':'V2.0.4',authorize:()=>{
         if(!config.wechatProfitSharingEnabled)throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
         if(config.env==='test'&&!formalRecoveryProfile)return;
         const grant=dependencies.paymentProtocol?.authorizeCommerce;
         if(!grant)throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
-        grant('profitsharing.query');grant('profitsharing.submit');
+        try{grant('profitsharing.query');grant('profitsharing.submit');}
+        catch(error){
+          if(error instanceof DomainError&&error.code==='FORMAL_COMMERCE_NOT_AUTHORIZED')
+            throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
+          throw error;
+        }
       }
     }}:{}),
     ...(config.wechat.appId?{identityAppId:config.wechat.appId}:{}),

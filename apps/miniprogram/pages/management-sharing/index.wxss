@@ -1,3 +1,4 @@
+@import "../../styles/order-product.wxss";
 @import "./member-card.wxss";
 @import '../../styles/sharing-officer.wxss';
 .officer-review-name{color:var(--cisme-ink);font-size:18px;font-weight:600;line-height:1.4;min-width:0;overflow-wrap:anywhere}
@@ -50,3 +51,38 @@
 .bill-sheet .officer-field input,.bill-sheet .officer-field textarea{min-height:44px;background:#fff;border:1rpx solid #e5dce9;border-radius:10px;padding:10px 12px}
 .bill-sheet .officer-field textarea{height:72px}
 .bill-sheet .primary{margin:16px auto 6px}
+
+/* Shared commission detail, scoped to this subpackage. */
+.pay-lines{padding:8px 0 4px;font-variant-numeric:tabular-nums}
+.pay-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0;color:#65596b;font-size:13px;line-height:1.5}
+.pay-line>text:last-child{color:var(--cisme-ink);text-align:right;overflow-wrap:anywhere;min-width:0}
+.pay-channel{margin-bottom:6px;font-weight:500;color:var(--cisme-ink)}
+.pay-channel>text:last-child,.pay-total>text:last-child{color:var(--cisme-plum)}
+.pay-total{border-top:1rpx solid #e4dce8;margin-top:8px;padding:10px 0 2px;color:var(--cisme-ink);font-weight:600;font-size:15px}
+.pay-total>text:last-child{font-size:22px;line-height:1.35;font-variant-numeric:tabular-nums}
+.pay-time{display:block;text-align:right;color:#685c70;font-size:12px;line-height:1.5;margin:4px 0 8px}
+.pay-lines .officer-warning{margin:12px 0 4px}
+
+.officer-record.managed-order{box-sizing:border-box;margin-top:10px;padding:14px;min-height:var(--cisme-hit-target);border:0;background:var(--cisme-card);border-radius:var(--cisme-radius-card);white-space:normal}
+.managed-title{flex-wrap:wrap;margin-bottom:12px;font-size:13px;font-weight:500;color:var(--cisme-ink)}
+.managed-number{color:var(--cisme-muted);font-size:12px;font-weight:400;word-break:break-all}
+.managed-summary.managed-result{border-top:1rpx solid var(--cisme-line);padding-top:10px;margin-top:12px}
+.managed-result .managed-value{color:var(--cisme-plum);font-size:17px}
+.managed-title,.managed-ids,.managed-summary,.managed-total{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;line-height:1.5;font-variant-numeric:tabular-nums}
+.managed-title .officer-strong{min-width:0;font-weight:600;color:var(--cisme-ink);overflow-wrap:anywhere}
+.managed-status{flex:none;font-size:13px;font-weight:500;color:var(--cisme-plum)}
+.managed-ids,.managed-summary{flex-wrap:wrap;color:var(--cisme-muted)}
+.managed-ids{margin-top:3px;justify-content:flex-start;font-size:var(--cisme-text-small);word-break:break-all}
+.managed-summary{margin-top:8px;font-size:13px}
+.managed-total{margin-left:auto;gap:5px}
+.managed-value{font-size:16px;font-weight:600;color:var(--cisme-ink)}
+.managed-cash{margin:9px 0;font-size:var(--cisme-text-body);color:var(--cisme-ink)}
+.managed-status.officer-danger-text,.managed-cash.officer-danger-text{color:var(--cisme-danger)}
+.bill-sheet .page-read-loading{position:static;padding:22px 0}
+.bill-sheet .officer-warning{display:block;overflow-wrap:anywhere}
+.bill-sheet .officer-note{overflow-wrap:anywhere}
+.bill-sheet .officer-history-record:last-child{border:0}
+.officer-sheet .officer-picker{justify-content:flex-end;gap:6px;min-width:var(--cisme-hit-target)}
+.officer-sheet .officer-detail-row{align-items:center}
+.bill-count-link{display:flex;align-items:center;gap:5px}
+.bill-return{transform:rotate(180deg);margin-right:6px}

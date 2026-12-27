@@ -47,6 +47,9 @@ SELECT count(*) AS discrepancies FROM sharing_profit_order w
     WHERE a.order_id=w.order_id AND l.state<>'voided')
  OR (w.channel='merchant_transfer' AND (w.agreement_version IS DISTINCT FROM 'V2.0.5'
     OR (w.state='paid' AND w.transfer_state IS DISTINCT FROM 'SUCCESS')
+    OR (w.state IN ('paid','review') AND EXISTS(
+      SELECT 1 FROM sharing_officer_transfer_notice n WHERE n.order_id=w.order_id
+       AND n.state IS DISTINCT FROM w.transfer_state))
     OR (w.started_at IS NOT NULL AND w.gross_cents>0 AND NOT EXISTS(
       SELECT 1 FROM sharing_profit_consent c WHERE c.member_id=w.member_id
        AND c.agreement_version=w.agreement_version AND c.effective_on=w.effective_on))))
@@ -55,6 +58,25 @@ SELECT count(*) AS discrepancies FROM sharing_profit_order w
       AND e.referrer_member_id=w.member_id AND e.source_fact_id=w.id AND e.amount_cents=w.gross_cents)
  OR COALESCE((SELECT sum(offset_cents) FROM sharing_recovery r WHERE r.offset_profit_id=w.id),0)
     <>CASE WHEN w.state IN ('paid','closed') THEN w.offset_cents ELSE 0 END;
+
+-- Keep a conflicting signed notice visible even if a later query agrees
+-- with the local ledger. Neither the notice nor this report settles a bill.
+WITH conflicts AS (
+ SELECT w.order_id,w.transfer_state,w.started_at,
+   string_agg(DISTINCT n.state,',' ORDER BY n.state) AS conflicting_notices,
+   min(n.received_at) AS first_conflict_at
+ FROM sharing_profit_order w JOIN sharing_officer_transfer_notice n ON n.order_id=w.order_id
+ WHERE w.channel='merchant_transfer' AND w.state IN ('paid','review') AND n.state IS DISTINCT FROM w.transfer_state
+ GROUP BY w.order_id
+)
+SELECT right(o.order_number,8) AS order_suffix,c.transfer_state,c.conflicting_notices,c.first_conflict_at,
+ last_check.event AS conflict_check,last_check.occurred_at AS conflict_checked_at,
+ c.started_at+interval '30 days'<=now() AS query_window_elapsed
+ FROM conflicts c JOIN commerce_order o ON o.id=c.order_id
+ LEFT JOIN LATERAL (
+   SELECT e.event,e.occurred_at FROM sharing_profit_event e WHERE e.order_id=c.order_id
+     AND starts_with(e.event,'TRANSFER_CONFLICT_') ORDER BY e.id DESC LIMIT 1
+ ) last_check ON true ORDER BY c.first_conflict_at;
 
 -- Distinguish preflight rechecks, uncertain original requests and final
 -- failures. Only the finance app can requeue a never-dispatched preflight.

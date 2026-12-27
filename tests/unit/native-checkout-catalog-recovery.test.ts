@@ -149,6 +149,16 @@ describe('explicit checkout points choice uses only a freshly confirmed server q
   read.resolve(quote(850));await settled(page);m.order.mockResolvedValue({id:orderId,lines:[]});await page.confirmOrder();
   expect(m.order).toHaveBeenCalledExactlyOnceWith(quoteId(850),expect.any(String));page.onUnload();
  });
+ it('releases a rolled-back referral order without replaying the same quote or blocking the next checkout',async()=>{
+  const page=await ready();
+  m.order.mockRejectedValueOnce({status:503,code:'SHARING_TERMS_UNAVAILABLE'});
+  await page.confirmOrder();
+  expect(page.data).toMatchObject({busy:false,quote:null,recoveryQuoteId:'',error:expect.stringContaining('未创建订单')});
+  expect(m.order).toHaveBeenCalledOnce();
+  const {pendingCheckoutQuote}=await import('../../apps/miniprogram/services/commerce-command-recovery');
+  expect(await pendingCheckoutQuote(page,()=>true)).toBeNull();
+  page.onUnload();
+ });
  it('recovers the recorded original order from another checkout after the response is lost',async()=>{
   const first=await ready();
   m.order.mockRejectedValueOnce({code:'NETWORK_TIMEOUT'});

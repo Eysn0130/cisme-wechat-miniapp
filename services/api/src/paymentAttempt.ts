@@ -119,17 +119,12 @@ export class PaymentAttemptService{
       throw new DomainError("PAYMENT_ORDER_NOT_PENDING","订单已不在待支付状态",409);
     if(current.verified_payment)return {orderId,state:"verified_pending" as const,simulation:this.options.simulation??true};
     if(current.expires_at<=new Date())throw new DomainError("PAYMENT_ORDER_EXPIRED","订单支付时间已结束",409);
+    // Never return a cached unmarked JSAPI payment either. Payment recovery
+    // and notifications still reconcile previously dispatched attempts.
+    if(this.options.guardSharingCutover&&current.requires_split&&!current.profit_sharing)
+      throw new DomainError('SHARING_CHECKOUT_CHANGED','推广订单结算规则已更新，请核对支付结果后重新下单',409);
     if(current.state==="prepay_ready")return this.ready(current);
-    // Pending checkout created before activation with no original dispatch
-    // cannot become an ordinary paid order on the wrong side of the cutoff.
-    const guardUnmarked=async(client:DbClient)=>{
-      if(!this.options.guardSharingCutover||!current.requires_split||current.profit_sharing||current.first_dispatch_started_at)return;
-      await this.orders.lockSharingCutover(client);
-      if(!await this.orders.canAccrueBeforeCutover(client,orderId))
-        throw new DomainError('SHARING_CHECKOUT_CHANGED','推广订单结算规则已更新，请取消待支付订单后重新下单',409);
-    };
     const claim=await transaction(this.pool,async client=>{
-      await guardUnmarked(client);
       const prior=(await client.query<{state:Attempt["state"]}>(`SELECT state FROM commerce_payment_attempt
         WHERE id=$1 AND state IN ('prepared','unknown')
           AND (request_lease_until IS NULL OR request_lease_until<clock_timestamp()) FOR UPDATE`,[current.id])).rows[0];
@@ -179,9 +174,6 @@ export class PaymentAttemptService{
       const description=current.product_name?.trim();
       if(!description)throw new DomainError("PAYMENT_PRODUCT_DESCRIPTION_MISSING","订单商品信息不完整，请联系客服核对",409);
       const marked=await transaction(this.pool,async client=>{
-        // A second process may have activated WeChat settlement during the
-        // original-order query. Recheck at the committed dispatch fence.
-        await guardUnmarked(client);
         const active=await client.query("SELECT 1 FROM member WHERE id=$1 AND status='active' FOR SHARE",[memberId]);
         if(!active.rowCount)throw new DomainError('MEMBER_NOT_ACTIVE','账号暂不可发起支付',403);
         // Serialize the dispatch decision with local cancellation. A stale

@@ -97,7 +97,12 @@ Page({
       const status=Number((error as {status?:number})?.status);this.setData({busyId:''});
       if(status===403){await this.load();if(current()&&!this.data.denied)this.setData({error:(error as {title?:string})?.title||'当前操作未获允许'});}
       else if(status===404||status===409){await this.load();if(current())this.setData({error:'帖子已变化，已刷新列表，请重新核对'});}
-      else this.setData({error:(error as {title?:string})?.title||'结果暂未确认，请刷新核对后再操作'});
+      else{
+        // A lost acknowledgement permits a read, never a second moderation command.
+        this.setData({detail:null});
+        await this.load();
+        if(current()&&!this.data.denied&&!this.data.error)this.setData({error:(error as {title?:string})?.title||'结果暂未确认，请核对帖子状态'});
+      }
     }finally{this.discardChangedOwner(identity);if(current())this.setData({busyId:''});}
   },
   back(){wx.navigateBack({fail:()=>wx.switchTab({url:'/pages/profile/index'})});}

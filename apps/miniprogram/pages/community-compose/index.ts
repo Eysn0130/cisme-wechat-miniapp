@@ -135,7 +135,7 @@ Page({
       if(!this.data.requestedNew)void this.refreshPublicGate();
       else if(token&&!this.openingNew&&!this.data.busy&&!this.data.error&&!this.pendingLocalText)void this.openNewIfAvailable();
       if(this.publishedReturn)void this.refreshAfterPublishedReturn();
-      if(this.publicationFlow&&!this.data.publicationComplete)void this.checkPublication(this.publicationFlow);
+      if(this.publicationFlow&&!this.data.publicationComplete){this.publicationFlow.checks=0;void this.checkPublication(this.publicationFlow);}
       if(this.pendingWrite&&this.data.writeRecovery&&!this.data.recoveryBusy)void this.verifyWriteResult();
       if(this.pendingInitialMedia&&this.data.postId&&!this.data.busy&&!this.data.uploadBusy&&!this.data.photoEditorVisible)void this.importInitialMedia();
       if(this.pendingLocalText?.draft&&this.localTextEntryIsCurrent())void this.materializeLocalText(this.pendingLocalText);
@@ -143,7 +143,7 @@ Page({
       if(this.pendingTextImport)void this.importPendingTextCard();
       if(this.resumeTextCard&&!this.data.busy&&!this.data.uploadBusy&&!this.pendingLocalText){const origin=this.resumeTextCard;this.resumeTextCard=null;this.openTextCard(origin);}
       if(this.resumeReads){this.resumeReads=false;if(this.data.listMode)void this.loadList();else if((this.data.postId||this.data.requestedDraftId)&&!this.data.dirty)void this.loadDraft(this.data.postId||this.data.requestedDraftId);}
-      else if(this.shown&&this.data.state==="hidden"&&this.data.postId&&!this.data.dirty)void this.loadDraft(this.data.postId);
+      else if(this.shown&&!this.publicationFlow&&["hidden","pending_review","awaiting_publication"].includes(this.data.state)&&this.data.postId&&!this.data.dirty&&!this.data.busy&&!this.pendingWrite)void this.loadDraft(this.data.postId);
       const readonly=["pending_review","awaiting_publication"].includes(this.data.state);
       const previews=this.data.files.filter(item=>item.state==="uploaded"&&!item.previewUrl&&(readonly||!item.localPath)).map(item=>item.id);
       if(previews.length&&this.data.postId)void this.loadMediaPreviews(previews,this.data.epoch,token,this.data.postId);
@@ -369,14 +369,20 @@ Page({
       if (typeof receipt?.id === "string" && receipt.id && receipt.state === "received") {
         this.setData({appeal:{id:receipt.id,state:receipt.state,reason,decisionReason:null}});
       } else {
-        this.setData({appealCheckNeeded:true,error:"请刷新作品状态，查看申诉结果。"});
+        this.setData({appealCheckNeeded:true,error:"申诉结果暂未确认。"});
       }
     } catch (error) {
       if (!current()) return;
       const needsRead = unknownWrite(error) || (error as {status?:number})?.status === 409;
-      this.setData({appealCheckNeeded:needsRead,error:needsRead ? "申诉结果暂未确认，请刷新作品状态。" : message(error,"申诉暂时无法提交，请重试。")});
+      this.setData({appealCheckNeeded:needsRead,error:needsRead ? "申诉结果暂未确认。" : message(error,"申诉暂时无法提交，请重试。")});
     } finally {
-      if (current()) this.setData({busy:false,operation:"idle"});
+      if (current()) {
+        this.setData({busy:false,operation:"idle"});
+        if(this.data.appealCheckNeeded)this.publicationTimer=setTimeout(()=>{
+          this.publicationTimer=null;
+          if(this.pageAlive&&this.mediaVisible&&epoch===this.data.epoch&&context===commerceContextRevision()&&token===getApp<IAppOption>().globalData.sessionToken&&postId===this.data.postId&&this.data.appealCheckNeeded&&!this.data.dirty&&!this.data.busy)void this.loadDraft(postId);
+        },1500);
+      }
     }
   },
   async loadMediaPreviews(ids: string[], epoch: number, token: string,postId:string) {
@@ -430,7 +436,7 @@ Page({
       const own=await pageRead<Draft>(this,{path:`/v1/me/ugc/posts/${id}`});
       if(!current())return;
       if(own.publicVersionActive){this.setData({busy:false,error:"这篇内容仍有已发布版本，不能按未公开草稿删除。请前往公开详情处理。"});return;}
-      if(own.version!==item.version||!["draft","rejected"].includes(own.state)){this.setData({busy:false,error:"内容状态已有变化，请刷新投稿列表后再操作。"});return;}
+      if(own.version!==item.version||!["draft","rejected"].includes(own.state)){this.setData({busy:false,error:"内容状态已有变化，请重新核对。"});return;}
       await request({path:`/v1/me/ugc/posts/${id}`,method:"DELETE",data:{expectedVersion:item.version}});
       if(current()){clearUgcBackup(own.ownerId,id,item.version);this.setData({busy:false});void this.loadList();}}
     catch(error){if(current()){
@@ -438,7 +444,7 @@ Page({
         if(!current())return;
         if(remote.state==="deleted"){clearUgcBackup(remote.ownerId,id,item.version);this.setData({busy:false,notice:"已核对，这篇未公开内容已删除。"});void this.loadList();return;}
       }catch{/* Keep the exact row until deletion can be confirmed. */}}
-      this.setData({error:message(error,"删除结果暂未确认，请刷新核对。")});}}
+      this.setData({error:message(error,"删除结果暂未确认，请稍后核对。")});}}
     finally{if(current())this.setData({busy:false});}
   },
   retryLoad(){if(this.pendingLocalText)void this.materializeLocalText(this.pendingLocalText);else if(this.pendingWrite)void this.verifyWriteResult();else if(this.data.requestedDraftId)void this.loadDraft(this.data.requestedDraftId);
@@ -1046,6 +1052,9 @@ Page({
       if(draft.state==="rejected")this.setData({notice:"发布未完成，请修改内容后重试。"});
       return;
     }
+    this.schedulePublication(flow);
+  },
+  schedulePublication(flow:PublicationFlow){
     if(flow.checks<15){
       if(this.publicationTimer)clearTimeout(this.publicationTimer);
       this.publicationTimer=setTimeout(()=>{this.publicationTimer=null;void this.checkPublication(flow);},2000);
@@ -1057,7 +1066,11 @@ Page({
     const current=()=>this.publicationRead===read&&this.publicationIsCurrent(flow);
     try{const draft=await pageRead<Draft>(this,{path:`/v1/me/ugc/posts/${flow.postId}`});
       if(current()){this.setData({error:""});this.advancePublication(flow,draft);}
-    }catch(error){if(current())this.setData({error:message(error,"暂时无法确认发布结果，请刷新状态重试。")});}
+    }catch(error){if(current()){
+      this.setData({error:message(error,"暂时无法确认发布结果，请稍后查看。")});
+      const status=Number((error as {status?:number})?.status);
+      if(!status||status>=500||status===408||status===429)this.schedulePublication(flow);
+    }}
     finally{if(this.publicationRead===read)this.publicationRead=null;}
   },
   openPublicationResult(){
@@ -1112,13 +1125,6 @@ Page({
     if(!this.pageAlive||!this.mediaVisible||epoch!==this.data.epoch||token!==getApp<IAppOption>().globalData.sessionToken)return;
     clearUgcBackup(this.data.ownerId,postId,this.data.version);this.setData({dirty:false});this.syncUnloadWarning();
     this.pendingWrite=null;void this.loadDraft(postId,false);
-  },
-  refreshPublication(){
-    if(this.data.busy||this.data.uploadBusy||this.data.mediaDragging||this.data.writeRecovery)return;
-    if(this.publicationFlow){
-      if(this.data.publicationComplete){this.openPublicationResult();return;}
-      this.pausePublicationTracking();this.publicationFlow.checks=0;void this.checkPublication(this.publicationFlow);
-    }else void this.loadDraft(this.data.postId);
   },
   async editPendingPublication(){if(["pending_review","awaiting_publication"].includes(this.data.state))await this.saveDraft(true);},
   async submit() {

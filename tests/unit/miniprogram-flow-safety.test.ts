@@ -121,11 +121,11 @@ describe("mini program submission flow safety", () => {
     expect(records).toContain("await this.load(true, true)");
     expect(home).toMatch(/await request<T>\([\s\S]*?await this\.load\(true\)/);
     expect(records).toMatch(/await request\([\s\S]*?await this\.load\(true, true\)/);
-    const retry=home.slice(home.indexOf("retryLoad()"),home.indexOf("async completeOnboarding()"));
-    expect(retry).toContain("this.load()");expect(retry).not.toContain("this.setData");
-    expect(records).toContain("if (this.data.authorityAvailable) void this.load(true); else void this.load()");
+    expect(home).toContain("this.load(retainMemberSnapshot(this))");
+    expect(homeView).not.toContain('bindtap="retryLoad"');
+    expect(homeView).toContain('bindtap="retryCareMutation"');
+    expect(recordsView).toContain('bindtap="retryLoad"');
     for (const view of [homeView, recordsView]) {
-      expect(view).toContain('bindtap="retryLoad"');
       expect(view).not.toMatch(/<button[^>]*bindtap="load"[^>]*>重试<\/button>/);
     }
     expect(records).toContain("if (this.data.authorityAvailable) void this.load(true); else void this.load()");
@@ -385,6 +385,8 @@ describe("mini program submission flow safety", () => {
 
     expect(account).toContain('selector: "#account-error-summary"');
     expect(accountView).toContain('id="account-error-summary"');
-    expect(settingsView).toContain("刷新许可状态后重新选择撤回");
+    expect(settingsView).toContain('bindtap="reauthenticate"');
+    expect(settingsView).not.toContain('刷新');
+    expect(settingsView).not.toContain('bindtap="load"');
   });
 });

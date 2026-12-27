@@ -179,12 +179,12 @@ describe('operator replies bind an explicit question',()=>{
   await p.retrySend();const sends=m.request.mock.calls.filter(([input])=>input.path.endsWith('/messages'));
   expect(sends).toHaveLength(2);expect(sends[1]![0].data).toEqual(sends[0]![0].data);expect(p.data.sendAttempt).toBeNull();
  });
- it('clears a draft and target on a new human request and requires refresh before rebinding',async()=>{
+ it('clears a draft and target on a new human request and waits for a fresh poll before rebinding',async()=>{
   await loadHuman();p.updateInput({detail:{value:'old issue answer'}});
   const newer=humanPage({humanRequest:{...humanRequest,generation:2,anchorMessageId:'synthetic-3',anchorSequence:3}});m.read.mockResolvedValueOnce(newer);await p.poll();
-  expect(p.data.replyTarget).toBeNull();expect(p.data.input).toBe('');expect(p.data.replyTargetNeedsRefresh).toBe(true);expect(p.data.error).toContain('刷新');
+  expect(p.data.replyTarget).toBeNull();expect(p.data.input).toBe('');expect(p.data.replyTargetNeedsRefresh).toBe(true);expect(p.data.error).toContain('正在核对');
   await select('synthetic-3');expect(p.data.replyTarget).toBeNull();
-  p.onShow=vi.fn(async()=>p.load());m.read.mockResolvedValueOnce(newer);await p.retry();expect(p.data.replyTarget.id).toBe('synthetic-3');expect(p.data.replyTarget.generation).toBe(2);
+  m.read.mockResolvedValueOnce(newer);await p.poll();expect(p.data.replyTarget.id).toBe('synthetic-3');expect(p.data.replyTarget.generation).toBe(2);
  });
  it('keeps the newer request anchor when an older request snapshot arrives late',async()=>{
   await loadHuman();m.read.mockResolvedValueOnce(humanPage({humanRequest:{...humanRequest,generation:0,anchorMessageId:'synthetic-3'}}));await p.poll();
@@ -194,6 +194,21 @@ describe('operator replies bind an explicit question',()=>{
   await loadHuman();p.updateInput({detail:{value:'outdated answer'}});
   m.request.mockImplementation(async input=>input.path.endsWith('/messages')?Promise.reject({status:409,code:'SUPPORT_HUMAN_REQUEST_CHANGED'}):{});
   await p.send();expect(p.data.replyTarget).toBeNull();expect(p.data.sendAttempt).toBeNull();expect(p.data.pendingMessage).toBeNull();expect(p.data.replyTargetNeedsRefresh).toBe(true);expect(p.data.error).toContain('原回复未发送');
+ });
+ it('keeps a draft unbound on a stale poll, then enables explicit target selection without another send',async()=>{
+  await loadHuman();p.updateInput({detail:{value:'draft for the old message'}});
+  const pending=deferred();m.read.mockReturnValueOnce(pending.promise);
+  const late=p.poll();
+  m.request.mockImplementation(async input=>input.path.endsWith('/messages')?Promise.reject({status:409,code:'SUPPORT_REPLY_TARGET_INVALID'}):{});
+  await p.send();pending.resolve(humanPage());await late;
+  expect(p.data.replyTargetNeedsRefresh).toBe(true);
+  m.read.mockResolvedValueOnce(humanPage());await p.poll();
+  expect(p.data).toMatchObject({replyTargetNeedsRefresh:false,replyTarget:null,composerSendEnabled:false,input:'draft for the old message'});
+  m.read.mockResolvedValueOnce(humanPage());await p.poll();
+  expect(p.data.replyTarget).toBeNull();
+  await select('synthetic-3');expect(p.data.replyTarget.id).toBe('synthetic-3');
+  expect(m.request.mock.calls.filter(([input])=>input.path.endsWith('/messages'))).toHaveLength(1);
+  p.onHide();expect(p.pollTimer).toBeNull();
  });
  it('keeps an interrupted send recoverable with its original target after the page is hidden',async()=>{
   await loadHuman();p.updateInput({detail:{value:'original answer'}});const response=deferred();

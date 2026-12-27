@@ -36,7 +36,7 @@ Page({
    if(!this.current(epoch,token))return;
    if(authority.version!==1||!authority.managementAvailable||!hasCapability(authority,"privacy.request.manage"))throw {status:403};
    // Expanded pages retain their rows and draft, but never stop checking
-   // revocable authority. Explicit refresh still reloads the queue from page 1.
+   // revocable authority. Re-entry starts at the first page.
    if(silent&&this.data.items.length>30)return;
    const page=await pageRead<PrivacyPage>(this,{path:'/v1/management/privacy-requests?page=1'+(this.target.requestId?'&requestId='+encodeURIComponent(this.target.requestId)+'&memberId='+encodeURIComponent(this.target.memberId):'')});
    if(!this.current(epoch,token))return;
@@ -46,6 +46,13 @@ Page({
    this.setData({items,nextCursor:page.nextCursor,coreReady:true,error:"",...(this.target.requestId?{selected:items.find(r=>r.id===this.target.requestId)??null,actionError:items.length?'':'受理记录不存在或不属于该用户'}:{}),...(changed?{selected:null,response:"",actionError:"受理记录已变化，请重新选择后查看最新结果。"}:{})});
   }catch(error){if(this.current(epoch,token))this.invalidate([401,403].includes((error as {status?:number})?.status??0)?"当前身份没有隐私受理权限，请返回管理中心或重试。":"受理记录暂时无法同步，请重试。");}
   finally{if(this.visible&&epoch===this.epoch){this.readPending=false;this.setData({loading:false});if(!this.current(epoch,token))this.invalidate("身份已变化，请重新核验权限。");else if(this.data.coreReady)this.startPolling();}}
+ },
+ async verifyUncertainResult(message:string){
+  // The write may have succeeded. Re-read with fresh authority, never replay it.
+  this.setData({busy:false,coreReady:false});
+  const token=this.lastToken,read=this.load(),epoch=this.epoch;
+  await read;
+  if(this.current(epoch,token)&&this.data.coreReady)this.setData({actionError:message});
  },
  async loadMore(){
   const cursor=this.data.nextCursor;if(!cursor||!this.visible||!this.data.coreReady||this.readPending||this.data.moreBusy||this.data.busy)return;
@@ -72,7 +79,7 @@ Page({
   }catch(error){if(!this.current(epoch,token))return;const status=(error as {status?:number})?.status;
    if(status===401||status===403)this.invalidate("权限已失效，回复未获确认。请重新核验。");
    else if(status===409){this.setData({busy:false});await this.load();if(this.visible&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision())this.setData({actionError:"记录已变化或回复已被接收，请查看最新内容后再操作。"});}
-   else this.setData({actionError:"回复结果未确认，请刷新受理记录后核对；不要重复提交。",coreReady:false});
+   else await this.verifyUncertainResult("回复结果待核对，请勿重复提交。");
   }finally{if(this.visible&&epoch===this.epoch){this.setData({busy:false});if(!this.current(epoch,token))this.invalidate("身份已变化，请重新核验权限。");}}
  },
   async executeCorrection(){
@@ -91,10 +98,10 @@ Page({
       if(!this.current(epoch,token))return;
       const status=(error as {status?:number})?.status;
       if(status===401||status===403)this.invalidate("权限已失效，更正结果未获确认。请重新核验。");
-      else if(status===409){this.setData({busy:false});await this.load();if(this.visible&&token===getApp<IAppOption>().globalData.sessionToken)this.setData({actionError:(error as {title?:string}).title||"请求或资料已变化，请刷新后重试。"});}
+      else if(status===409){this.setData({busy:false});await this.load();if(this.visible&&token===getApp<IAppOption>().globalData.sessionToken)this.setData({actionError:(error as {title?:string}).title||"请求或资料已变化，请核对最新记录。"});}
       else if(status===422||status===423)this.setData({actionError:(error as {title?:string}).title||"当前资料不能更正，请核对请求。"});
-      else this.setData({actionError:"更正结果还未确认，请刷新申请记录和最新资料后核对，不要重复提交。",coreReady:false});
-    }finally{if(this.visible&&epoch===this.epoch)this.setData({busy:false});}
+      else await this.verifyUncertainResult("请核对申请记录和最新资料，勿重复提交更正。");
+    }finally{if(this.visible&&epoch===this.epoch){this.setData({busy:false});if(this.data.coreReady)this.startPolling();}}
   },
  retry(){if(this.data.busy)return;if(!getApp<IAppOption>().globalData.sessionToken){resumeAuthentication();return;}void this.load();},
  back(){if(!this.target.requestId&&this.data.selected&&!this.data.busy){this.setData({selected:null,response:"",actionError:""});return;}wx.navigateBack({fail:()=>wx.redirectTo({url:"/pages/management/index"})});}

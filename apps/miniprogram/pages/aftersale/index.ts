@@ -180,8 +180,23 @@ Page({
   if(['requested','need_info','awaiting_instruction','awaiting_return'].includes(row.state)&&row.shippedInstructionVersion==null)out.push('cancel');
   return out.map(action=>({action,label:actions[action]!}));
  },
+ firstPageOnly:true,checking:-1,
+ readCases(cursor:string|null){
+  return pageRead<{items:Row[];nextCursor:string|null;totalCount?:number}>(this,{path:`${this.base()}?limit=20${this.data.orderId?`&orderId=${this.data.orderId}`:''}${this.attention?`&attention=${this.attention}`:''}${this.data.management&&this.data.stage!=='all'?`&stage=${this.data.stage}`:''}${cursor?`&cursor=${encodeURIComponent(cursor)}`:''}`});
+ },
+ applyCases(page:{items:Row[];nextCursor:string|null;totalCount?:number},next:boolean,previous:Row[]){
+  this.firstPageOnly=!next;const seen=new Set(previous.map(row=>row.id));
+    this.setData({items:next?[...previous,...page.items.filter(row=>!seen.has(row.id)).map(row=>this.normalize(row))]:page.items.map(row=>this.normalize(row)),
+      totalCount:page.totalCount??page.items.length,nextCursor:page.nextCursor,selected:null,available:[],
+      hasOpenCase:(next&&this.data.hasOpenCase)||page.items.some(row=>!['cancelled','rejected'].includes(row.state)&&!row.resolved),coreReady:true,reconciliationReady:true});
+ },
  async recheck(){if(!this.visible||this.data.loading||this.data.busy||this.data.pickupSaving)return;if(!this.current()){this.deny();return;}
-  if(!this.data.coreReady)return;const epoch=this.epoch,token=this.token;
+  if(!this.data.coreReady||this.checking===this.epoch)return;
+  if(this.pending||this.data.needsReconcile){
+   if(!this.data.reconciliationReady&&!this.data.error)await this.load();
+   return;
+  }
+  const epoch=this.epoch,token=this.token;this.checking=epoch;
   try{
    if(this.data.management){
     const a=await authorityProjection(this);if(!this.current(epoch,token))return;
@@ -192,7 +207,16 @@ Page({
     if(this.data.actionId&&!this.data.available.some(item=>item.action===this.data.actionId))this.closeAction();
    }
    const selection=this.selection;
-   if(!selection||this.pending||this.data.actionId||this.data.needsReconcile||(!this.data.management&&this.data.selected?.resolved))return;
+   if(this.pending||this.data.busy||this.data.actionId||this.data.needsReconcile||(!this.data.management&&this.data.selected?.resolved))return;
+   if(!selection){
+    if(!this.firstPageOnly||this.data.error)return;
+    const page=await this.readCases(null);
+    if(this.current(epoch,token)&&!this.selection&&!this.pending&&!this.data.busy&&!this.data.needsReconcile){
+     this.applyCases(page,false,[]);
+     if(this.data.notice==='售后进度暂未更新，请稍后重试。')this.setData({notice:''});
+    }
+    return;
+   }
    const selected=await pageRead<Row>(this,{path:`${this.base()}/${selection}`});
    if(!this.current(epoch,token)||selected.id!==this.selection||this.data.busy||this.data.pickupSaving||this.pending||this.data.actionId)return;
    const history=selected.returnInstructionHistory??[],previousVersion=this.data.shipmentInstruction?.version;
@@ -203,7 +227,7 @@ Page({
   }catch(error){if(this.current(epoch,token)){
    if([401,403].includes((error as {status?:number})?.status??0))this.deny();
    else if(!this.data.busy&&!this.pending)this.setData({notice:'售后进度暂未更新，请稍后重试。'});
-  }}
+  }}finally{if(this.checking===epoch)this.checking=-1;}
  },
  async load(next=false){if(!this.visible||this.data.busy)return;if(this.data.management?!historicalCommerceToken()||historicalCommerceClosed():!requireHistoricalCommerceAccess()){this.deny();this.setData({loading:false});return;}
   const cursor=next?this.data.nextCursor:null;if(next&&!cursor)return;
@@ -221,15 +245,12 @@ Page({
     this.setData({selected:this.normalize(selected),available,coreReady:true,reconciliationReady:true,shipmentIndex,
       shipmentOptions:history.map(item=>`第 ${item.version} 版 · ${item.region} ${item.address}`),shipmentInstruction:history[shipmentIndex]??null});
    }else{
-    const page=await pageRead<{items:Row[];nextCursor:string|null;totalCount?:number}>(this,{path:`${this.base()}?limit=20${this.data.orderId?`&orderId=${this.data.orderId}`:''}${this.attention?`&attention=${this.attention}`:''}${this.data.management&&this.data.stage!=='all'?`&stage=${this.data.stage}`:''}${cursor?`&cursor=${encodeURIComponent(cursor)}`:''}`});
-    if(!this.current(epoch,token))return;const seen=new Set(previous.map(row=>row.id));
-    this.setData({items:next?[...previous,...page.items.filter(row=>!seen.has(row.id)).map(row=>this.normalize(row))]:page.items.map(row=>this.normalize(row)),
-      totalCount:page.totalCount??page.items.length,nextCursor:page.nextCursor,selected:null,available:[],
-      hasOpenCase:(next&&this.data.hasOpenCase)||page.items.some(row=>!['cancelled','rejected'].includes(row.state)&&!row.resolved),coreReady:true,reconciliationReady:true});
+    const page=await this.readCases(cursor);
+    if(this.current(epoch,token))this.applyCases(page,next,previous);
    }
   }catch(e){if(this.current(epoch,token)){
    if([401,403].includes((e as any)?.status))this.deny();
-   else if((e as any)?.status===404&&this.selection){this.selection='';this.setData({selected:null,items:[],coreReady:false,error:'这条记录已更新，请刷新'});}
+   else if((e as any)?.status===404&&this.selection){this.selection='';this.setData({selected:null,items:[],coreReady:false,error:'这条记录已更新，请返回列表查看。'});}
    else this.setData({error:'售后记录暂未更新，请重试。',coreReady:preserve});
   }}finally{if(this.visible&&epoch===this.epoch){
    const showBuyerAction=!this.data.management&&Boolean(this.data.selected)&&!this.data.error
@@ -531,11 +552,11 @@ Page({
    else if([400,404,409,422].includes((error as any)?.status)&&(error as any)?.code!=='TRANSACTION_OUTCOME_UNKNOWN'){
     // Even explicit rejection does not erase a previous uncertain attempt.
     this.setData({notice:(error as any)?.title??'请核对原案件后重试。',needsReconcile:true});this.pending=null;this.setData({locked:false});
-   }else this.setData({notice:'提交结果还未确认。请重试上次操作或刷新售后记录，不要重复申请。'});
+   }else this.setData({notice:'提交结果还未确认。请核对售后记录，不要重复申请。'});
   }}finally{if(this.visible&&epoch===this.epoch){this.setData({busy:false});if(!this.current(epoch,token))this.deny();}}
  },
- async reconcile(){if(!this.canAct())return;if(!this.data.reconciliationReady){this.setData({notice:'请先刷新并核对原案件。'});return;}const epoch=this.epoch,token=this.token;this.setData({busy:true});
-  const yes=await new Promise<boolean>(resolve=>wx.showModal({title:'核对原售后记录',content:'请先刷新并查看原售后申请和处理记录。确认后将结束本页重试，不会撤回已提交的操作。',confirmText:'已核对',success:r=>resolve(r.confirm),fail:()=>resolve(false)}));
+ async reconcile(){if(!this.canAct())return;if(!this.data.reconciliationReady){this.setData({notice:'请先核对原案件。'});return;}const epoch=this.epoch,token=this.token;this.setData({busy:true});
+  const yes=await new Promise<boolean>(resolve=>wx.showModal({title:'核对原售后记录',content:'请查看原售后申请和处理记录。确认后将结束本页重试，不会撤回已提交的操作。',confirmText:'已核对',success:r=>resolve(r.confirm),fail:()=>resolve(false)}));
   if(this.current(epoch,token)){if(yes){this.pending=null;this.setData({needsReconcile:false,reconciliationReady:false,locked:false,note:'',...emptyMail,qualityIndex:0,notice:''});}this.setData({busy:false});}
  },
  selectStage(e:WechatMiniprogram.TouchEvent){if(!this.canAct()||this.pending||this.data.actionId)return;const stage=sectionTabValue(e,'stage');if(!stages.some(item=>item.value===stage)||stage===this.data.stage)return;this.attention='';this.selection='';this.setData({stage,attentionLabel:'',items:[],selected:null,nextCursor:null,coreReady:false,notice:''});void this.load();},

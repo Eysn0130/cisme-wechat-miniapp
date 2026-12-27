@@ -259,7 +259,7 @@ Page({
     this.caseSnapshot=null;
     this.resetCaseImages();
     this.setData({...emptyAftersale,canOpenAftersale:!denied,decisionRetry:false,
-     caseError:denied?"当前账号没有售后处理权限。":"售后操作暂时无法核对，请刷新。"});
+     caseError:denied?"当前账号没有售后处理权限。":"暂时无法核对售后进度。"});
    }
   }
  },
@@ -340,7 +340,7 @@ Page({
     const rejection=action==='reject'||action==='reject_pending_refund';
     const refund=action==='request_refund'||action==='approve_pending_refund';
     if(refund&&(!Number.isSafeInteger(row.amountCents)||!row.amountCents||row.amountCents<1)){
-     this.setData({decisionFeedback:"暂时无法确认退款金额，请刷新订单。"});
+     this.setData({decisionFeedback:"暂时无法确认退款金额，请稍后核对订单。"});
      return;
     }
     const direct=refundApprovalAction(row,this.capabilities)===action;
@@ -439,7 +439,7 @@ Page({
    return true;
   }catch(error){if(this.current(epoch,token)){const status=(error as {status?:number}).status;
    const denied=status===401||status===403||status===404;
-   if(!background||denied)this.setData({shipment:null,deliveryAddress:null,canDispatch:false,shipmentError:(error as {title?:string}).title??"履约状态暂时无法核验，请刷新后重试。",...(denied?{canReadShipment:false,order:null,form:emptyForm(),error:"登录状态或履约权限已变化，请返回管理中心重试。"}:{})});}
+   if(!background||denied)this.setData({shipment:null,deliveryAddress:null,canDispatch:false,shipmentError:(error as {title?:string}).title??"暂时无法核验履约状态，请稍后重试。",...(denied?{canReadShipment:false,order:null,form:emptyForm(),error:"登录状态或履约权限已变化，请返回管理中心重试。"}:{})});}
    return false;
   }finally{if(!background&&this.current(epoch,token))this.setData({shipmentLoading:false});}
  },
