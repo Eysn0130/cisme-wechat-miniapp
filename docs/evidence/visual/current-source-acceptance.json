@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "83d1f376e4bd78f1878f32e14b3198c7c993cf30cd65f64345473dae98dddde2",
+  "packageSourceSha256": "a3596161e9b843faf8e9c5ca18146319b8dd55191a653a2d64fd40ef3378ef66",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-27 分享官仅提供微信分账，推广订单与详情复用商品卡片。取消显式刷新按钮并自动读取状态。完整原生视觉矩阵及真实到账未验证。",
+  "note": "2026-12-27 仅调整分享官收益规则的版式与文案。完整原生视觉矩阵、真机及真实到账待验。",
   "previousSourceRecord": {
-    "packageSourceSha256": "3f833908311f81ecfb5a13b60352f2939d1db40a294fda8b1183c4e0feb8f168",
-    "scope": "原双通道截图仅对应上一个小程序包，不能用作当前版本的收款或界面证据。"
+    "packageSourceSha256": "83d1f376e4bd78f1878f32e14b3198c7c993cf30cd65f64345473dae98dddde2",
+    "scope": "上一版商品卡与分账详情截图保留原包归属。"
   },
   "pendingSourceRebind": false
 }
