@@ -2983,3 +2983,45 @@ it('never expands a batch while awaiting the finance lock, and rejects overlappi
  expect(outcomes.filter(result=>result.status==='fulfilled'&&(result.value as {requested:boolean}).requested)).toHaveLength(1);
  expect((await pool.query("SELECT FROM sharing_profit_event WHERE order_id=$1 AND event='MEMBER_REQUESTED'",[pending.id])).rowCount).toBe(1);
 });
+
+it('preserves original checkout and only amends the named unshipped split under an equivalent cutover timing policy',async()=>{
+ const {f,request,detail}=await memberProfitFixture();
+ const policy=async(days:number,rate=3000)=>(await pool.query(`INSERT INTO sharing_policy(
+   enabled,priority,self_purchase,basis_points,release_days,reason,created_principal)
+   VALUES(true,'first',false,$1,$2,'合成收货衔接规则','ops:isolated-timing') RETURNING id,version`,[rate,days])).rows[0];
+ const original=await policy(7);
+ const paid=async(mark:boolean)=>{
+  const order=await seedOrder(f.base.customer,false,true,undefined,true,1,110000);
+  if(mark)await pool.query('INSERT INTO sharing_profit_order(order_id,effective_on,freeze_days) VALUES($1,$2,30)',[order.id,f.terms.effectiveOn]);
+  await pay(order);
+  return order;
+ };
+ const named=await paid(true),other=await paid(true),unmarked=await paid(false);
+ const amendment=(id:string,target:string)=>pool.query(`INSERT INTO sharing_receipt_policy_change
+  (order_id,original_policy_id,receipt_policy_id,approval_reference,created_principal)
+  VALUES($1,$2,$3,'synthetic-owner-approval','ops:isolated-timing')`,[id,original.id,target]);
+ const wrongRate=await policy(0,2700);
+ await expect(amendment(named.id,wrongRate.id)).rejects.toThrow('SHARING_RECEIPT_POLICY_NOT_ELIGIBLE');
+ const target=await policy(0);
+ await expect(amendment(unmarked.id,target.id)).rejects.toThrow('SHARING_RECEIPT_POLICY_NOT_ELIGIBLE');
+ await ship(other,true);
+ await expect(amendment(other.id,target.id)).rejects.toThrow('SHARING_RECEIPT_POLICY_NOT_ELIGIBLE');
+ await amendment(named.id,target.id);
+ expect((await pool.query('SELECT sharing_policy_id FROM commission_order_snapshot WHERE order_id=$1',[named.id])).rows[0].sharing_policy_id).toBe(original.id);
+ expect((await pool.query('SELECT order_id FROM effective_commission_order_snapshot WHERE sharing_policy_id=$1',[target.id])).rows).toEqual([{order_id:named.id}]);
+ await expect(pool.query('DELETE FROM sharing_receipt_policy_change WHERE order_id=$1',[named.id])).rejects.toThrow();
+ await expect(request(named.id)).rejects.toMatchObject({code:'SHARING_PROFIT_REQUEST_UNAVAILABLE'});
+ await ship(named,true);
+ await releaseSharingCommissions(pool);
+ expect((await detail(named.id)).order).toMatchObject({policyVersion:target.version,availableCents:8940,profitSharing:{canRequest:false,requested:false}});
+ expect((await detail(other.id)).order).toMatchObject({policyVersion:original.version,availableCents:0});
+ await f.accept();
+ const ready=()=>pool.query("UPDATE sharing_profit_order SET next_at=now()-interval '6 hours' WHERE order_id=$1",[named.id]);
+ await ready();await f.worker.runOne();expect(f.submitted).toHaveLength(0);
+ expect((await detail(named.id)).order.profitSharing).toMatchObject({canRequest:true});
+ await request(named.id);
+ await ready();await f.worker.runOne();
+ expect(f.submitted).toEqual([expect.objectContaining({amountCents:8046,receiverOpenid:f.openid})]);
+ const down=(await readFile('db/migrations/202612270002_sharing_receipt_policy.sql','utf8')).split('-- migrate:down')[1]!;
+ await expect(pool.query(down)).rejects.toThrow('SHARING_RECEIPT_POLICY_EVIDENCE_REQUIRED');
+});

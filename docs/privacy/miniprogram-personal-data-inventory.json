@@ -1671,6 +1671,7 @@
       "sharing_profit_consent",
       "sharing_profit_order",
       "sharing_profit_event",
+      "sharing_receipt_policy_change",
       "sharing_profit_bill",
       "sharing_officer_transfer_notice",
       "sharing_recovery.offset_profit_id"
