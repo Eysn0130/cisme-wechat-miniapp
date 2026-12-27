@@ -4,8 +4,10 @@
   <view class="order-product__content">
    <text class="order-product__name">{{order.productName}}</text>
    <text wx:if="{{order.variant||order.quantity}}" class="order-product__spec">{{order.variant}}{{order.quantity?' × '+order.quantity:''}}</text>
-   <text wx:if="{{order.label&&order.label!==order.profit.label&&order.label!=='待核对'&&!order.attributionReviewPending}}" class="referral-fulfillment">{{order.label}}</text>
+   <text wx:if="{{order.stage}}" class="referral-fulfillment">{{order.stage}}</text>
+   <text wx:if="{{order.extra}}" class="referral-fulfillment">{{order.extra}}</text>
   </view>
-  <view class="order-product__amount"><text class="order-product__spec">商品实付</text><text>{{order.cash==='—'?'':'¥'}}{{order.cash}}</text></view>
+  <view class="order-product__amount"><text class="order-product__spec">{{order.refundedMerchandiseCents?'退款后实付':'商品实付'}}</text><text>{{order.cash==='—'?'':'¥'}}{{order.cash}}</text></view>
  </view>
+ <view wx:for="{{order.balances}}" wx:key="label" class="officer-detail-row"><text>{{item.label}}</text><text>¥{{item.value}}</text></view>
 </template>

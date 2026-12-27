@@ -48,11 +48,14 @@ it('uses the ordered product artwork, specification, quantity and merchandise ca
  expect(existsSync('apps/miniprogram'+product.image)).toBe(true);
  api.read.mockResolvedValueOnce({order:{...order,refundedMerchandiseCents:1250,disputed:true},items:[]});
  await page.order(tap(order.id));
- expect(page.data.selected).toMatchObject({...product,label:'售后处理中',payment:'待分账',refund:'12.50'});
+ expect(page.data.selected).toMatchObject({...product,cash:'87.50',label:'售后处理中',extra:'售后处理中',payment:'待分账',refund:'12.50'});
  const markup=readFileSync('apps/miniprogram/pages/management-sharing/index.wxml','utf8');
  const template=readFileSync('apps/miniprogram/templates/officer-product.wxml','utf8');
  for(const source of ['item','selected'])expect(markup).toContain(`is="officer-order-product" data="{{order:${source}}}"`);
- for(const field of ['order.image','order.variant','order.quantity','order.cash','商品实付'])expect(template).toContain(field);
+ for(const field of ['order.image','order.variant','order.quantity','order.cash','商品实付','order.stage','order.balances'])expect(template).toContain(field);
+ const facts=readFileSync('apps/miniprogram/templates/officer-profit.wxml','utf8');
+ expect(facts).toContain('selected.receipt');expect(facts).toContain('selected.waitEnd');
+ expect(facts).not.toMatch(/预计到账日|倒计时/);
  expect(markup).not.toMatch(/月结|商家转账|银行卡|收款资料|readPayee|confirmTransfer|prepare_month|begin_payment|record_payment/);
 });
 
@@ -127,14 +130,25 @@ it('ignores a pending silent result after the operator changes',async()=>{
  expect(api.command).not.toHaveBeenCalled();
 });
 
-it('does not replace expanded history, an attribution decision or a recovery form on a timer',async()=>{
+it('keeps expanded history and its cursor when a silent check brings a new payment',async()=>{
  api.read.mockResolvedValueOnce({order,items:[{id:'recent'}],hasMore:true,nextCursor:'page-2'})
-  .mockResolvedValueOnce({order,items:[{id:'older'}]});
+  .mockResolvedValueOnce({order,items:[{id:'older'}],hasMore:true,nextCursor:'page-3'})
+  .mockResolvedValueOnce({order:paid,items:[{id:'new'},{id:'recent'}],hasMore:true,nextCursor:'page-2'})
+  .mockResolvedValueOnce({order:paid,items:[{id:'earliest'}]});
  await page.order(tap(order.id));
  await page.readHistory(true);
- await vi.advanceTimersByTimeAsync(180000);
  expect(api.read).toHaveBeenLastCalledWith(page,detailPath+'&cursor=page-2');
- expect(page.data.history.map((row:any)=>row.id)).toEqual(['recent','older']);
+ await vi.advanceTimersByTimeAsync(180000);
+ expect(page.data.history.map((row:any)=>row.id)).toEqual(['new','recent','older']);
+ expect(page.data).toMatchObject({historyCursor:'page-3',historyMore:true,selected:{payment:'零钱已到账'}});
+ await page.readHistory(true);
+ expect(api.read).toHaveBeenLastCalledWith(page,detailPath+'&cursor=page-3');
+ expect(page.data.history.map((row:any)=>row.id)).toEqual(['new','recent','older','earliest']);
+ expect(api.read).toHaveBeenCalledTimes(4);
+ expect(api.command).not.toHaveBeenCalled();
+});
+
+it('does not replace an attribution decision or a recovery form on a timer',async()=>{
  for(const result of [{order,attributionReview:{reason:'人工核对'}},{order:{...order,outstandingRecoveryCents:100}}]){
   page.close();
   api.read.mockResolvedValueOnce({...result,items:[]});
@@ -143,7 +157,7 @@ it('does not replace expanded history, an attribution decision or a recovery for
   await vi.advanceTimersByTimeAsync(180000);
   expect(page.data.reason).toBe('核对记录');
  }
- expect(api.read).toHaveBeenCalledTimes(4);
+ expect(api.read).toHaveBeenCalledTimes(2);
  expect(api.command).not.toHaveBeenCalled();
 });
 

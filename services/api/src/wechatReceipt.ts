@@ -54,7 +54,7 @@ export class WechatReceiptService {
       await client.query(`INSERT INTO commerce_wechat_receipt_observation
         (order_id,shipment_id,payment_inbox_id,query_id,query_started_at)
         VALUES($1,$2,$3,$4,clock_timestamp()) ON CONFLICT(order_id) DO UPDATE SET
-        query_id=EXCLUDED.query_id,query_started_at=EXCLUDED.query_started_at,
+        query_id=EXCLUDED.query_id,query_started_at=clock_timestamp(),
         watch_lease_token=NULL,watch_lease_until=NULL`,
         [orderId,found.shipmentId,found.paymentInboxId,queryId]);
       return found;
@@ -70,8 +70,8 @@ export class WechatReceiptService {
         ||JSON.stringify(current.binding)!==JSON.stringify(source.binding))fail('WECHAT_RECEIPT_BINDING_CHANGED');
       const row=(await client.query(`UPDATE commerce_wechat_receipt_observation SET
         platform_order_state=$3,in_complaint=$4,observed_at=clock_timestamp(),version=version+1,
-        watch_state=CASE WHEN $3::integer IN (4,5) THEN 'complete' ELSE 'active' END,
-        watch_next_attempt_at=CASE WHEN $3::integer IN (4,5) THEN NULL
+        watch_state=CASE WHEN $3::integer=5 OR ($3::integer=4 AND NOT $4) THEN 'complete' ELSE 'active' END,
+        watch_next_attempt_at=CASE WHEN $3::integer=5 OR ($3::integer=4 AND NOT $4) THEN NULL
           ELSE clock_timestamp()+(CASE WHEN $3::integer=2 THEN 12 ELSE 24 END * interval '1 hour') END,
         watch_failures=0,watch_last_error_code=NULL
         WHERE order_id=$1 AND query_id=$2 AND shipment_id=$5 AND payment_inbox_id=$6

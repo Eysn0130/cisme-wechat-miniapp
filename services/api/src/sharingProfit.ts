@@ -185,6 +185,9 @@ export class SharingProfitWorker{
     await event(c,job,'REFUNDED_EMPTY',available.rawSha256);
     return 'empty' as const;
    }
+   // This verified balance already reflects payment fees. It is only a
+   // reconciliation input, never another amount owed to the receiver.
+   await event(c,job,'UNSPLIT_CENTS:'+available.unsplitCents,available.rawSha256);
    if(receiver)await event(c,job,'RECEIVER_BOUND',receiver.rawSha256);
    await event(c,job,retry?'RESUBMIT_ORIGINAL':'RESERVED',available.rawSha256);
    return {...job,...result.rows[0]} as Job;
@@ -230,6 +233,10 @@ export class SharingProfitWorker{
      paid_at=$5,result_sha256=$6,issue=$7,lease=NULL WHERE order_id=$1`,
     [job.order_id,state,result.providerOrderId,result.detailId,paid?result.finishedAt:null,result.rawSha256,
      success?null:result.failReason??'CLOSED']);
+   if(state==='closed'){
+    const day=new Date(finished+8*3600_000).toISOString().slice(0,10);
+    await event(c,job,'UNFREEZE_DAY:'+day,result.rawSha256);
+   }
    await event(c,job,state.toUpperCase(),result.rawSha256);
    if(!success||!Number(job.gross_cents))return;
    await this.book(c,job);

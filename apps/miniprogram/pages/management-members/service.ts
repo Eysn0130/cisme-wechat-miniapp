@@ -4,7 +4,7 @@ import type {MemberDisplayIdentity} from '../../services/display-identity';
 import {request} from '../../services/api';
 import {cancelPageReads,pageRead} from '../../services/page-requests';
 import {commerceContextRevision} from '../../services/commerce-command-store';
-import {legacyGross,officerOrderStatus,officerProfit,officerLabels} from '../../services/sharing-officer';
+import {legacyGross,officerOrderFacts,officerOrderStatus,officerProfit,officerLabels} from '../../services/sharing-officer';
 export type UserScope={profile:boolean;contact:boolean;care:boolean;orders:boolean;points:boolean;rewards:boolean;issueRewards:boolean;administrators:boolean;sharing:boolean;adjustCustomers?:boolean;commission:boolean;finance:boolean;support:boolean;privacy:boolean;moderate:boolean;manage:boolean;export:boolean};
 export type UserRow={id:string;displayName:string;userCode?:string;cardNumber:string|null;avatar:string|null;avatarRevision?:string|null;displayIdentity?:MemberDisplayIdentity;administrator?:boolean;highestAdministrator?:boolean;accountStatus:string;onboarding:string;createdAt:string;phoneMasked:string|null;points:any;commerce:any;activity:any;rewards:any;sharing:any};
 export type UserQuery={q:string;view:string;account:string;onboarding:string;officer:string;referrer?:string;linkSource?:string;sort:string;direction:string};
@@ -53,13 +53,18 @@ export function recordView(r:any){let title=r.title,amount='',meta=[r.number,dat
  else if(r.kind==='settlement'){amount=r.netCents==null?'':money(r.netCents);details=['税前 '+money(r.grossCents),r.taxCents==null?'税额未核定':'扣税 '+money(r.taxCents),...(r.offsetCents?['抵扣 '+money(r.offsetCents)]:[]),...(r.paidAt?['付款 '+date(r.paidAt)]:[])];}
  else if(r.kind==='sharing_order'){
   const profit=officerProfit(r.profitSharing),legacy=legacyGross(r);
-  amount=money(r.cashMerchandiseCents);
-  details=legacy?[...(officerOrderStatus(r)==='待核对'?[]:['待核对']),'未付税前佣金 '+legacy,
-    ...(r.settledCents?['已结算 '+money(r.settledCents)]:[])]:profit?[profit.label,...(profit.net?['税前 ¥'+profit.gross,'预留税费 ¥'+profit.tax,
+  const facts=officerOrderFacts(r);
+  amount=money(facts.retained);
+  details=legacy?[...(officerOrderStatus(r)==='待核对'?[]:['待核对']),(r.paymentHeldCents?'未预占税前佣金 ':'未付税前佣金 ')+legacy]
+   :profit?[profit.label,...(profit.net?['税前 ¥'+profit.gross,'预留税费 ¥'+profit.tax,
    ...(profit.offset?['抵扣 ¥'+profit.offset]:[]),profit.amountLabel+' ¥'+profit.net]:[])]:[
   ...(r.attributionReviewPending?['归属待财务审核']:[]),
-  '待结算 '+money((r.attributionReviewCents??0)+(r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0)),
-  '可结算 '+money(r.availableCents),'已结算 '+money(r.settledCents)];}
+  ...((r.attributionReviewCents||r.pendingCents)?['待处理税前佣金 '+money((r.attributionReviewCents??0)+(r.pendingCents??0))]:[]),
+  ...(r.availableCents?['已解冻税前佣金 '+money(r.availableCents)]:[])];
+  if(facts.stage&&facts.stage!==officerOrderStatus(r))details.unshift(facts.stage);
+  if(r.refundedMerchandiseCents>0)details.push('已退商品款 '+money(r.refundedMerchandiseCents));
+  for(const part of facts.balances)details.push(part.label+' ¥'+part.value);
+ }
  else if(r.kind==='order'){
   const paymentKnown=r.verifiedPayment??(r.paidCents>0);
   amount=money(paymentKnown?r.paidCents:r.amountCents);
@@ -79,7 +84,7 @@ export function recordView(r:any){let title=r.title,amount='',meta=[r.number,dat
   key:line.lineNumber??index,name:line.productName,photo:orderThumbnail(line.productCode,line.image,'/pages/management-members/assets'),
   spec:[catalogSkuLabel(line.productName,line.skuLabel),line.quantity?'× '+line.quantity:''].filter(Boolean).join(' · ')
  }));
- const amountLabel=r.kind==='aftersale'?'售后金额':r.kind==='sharing_order'?'商品实付':
+ const amountLabel=r.kind==='aftersale'?'售后金额':r.kind==='sharing_order'?(r.refundedMerchandiseCents?'退款后实付':'商品实付'):
    r.kind==='order'?(r.verifiedPayment??(r.paidCents>0))?'实付':r.state==='pending_payment'?'待付':'订单金额':'';
  const linkLabel=r.kind==='address'?'复制':r.kind==='sharing_order'?'推广详情':commerce?'订单详情':'查看来源';
  return {...r,source,title,meta,amount,details,products,commerce,amountLabel,linkLabel,when:date(r.occurredAt),body:r.note??r.body??'',stateLabel,actor:r.actor??'',navigable:Boolean(source)};

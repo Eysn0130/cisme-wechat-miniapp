@@ -878,11 +878,47 @@ it.each(['consumer','admin'] as const)('preserves fulfillment and the exact unpa
   ?{items,memberId:owner,scope:{finance:true}}:kind==='admin'?{items:[],memberId:owner,scope:{finance:true}}:profitWallet);
  const p=await mount(kind);p.onShow();await flush();p.changeTab({detail:{value:'orders'}});await flush();
  expect(p.data.items.map((v:any)=>v.label)).toEqual(['待发货','待收货','待核对']);
- for(const item of p.data.items)expect(item).toMatchObject({legacyGross:'¥20.00',profit:null});
+ expect(p.data.items.map((v:any)=>v.stage)).toEqual(['待发货','待收货','已收货']);
+ for(const item of p.data.items)expect(item).toMatchObject({legacyGross:'¥20.00',profit:null,
+  balances:[{label:'已结清税前佣金',value:'10.00'},{label:'预占税前佣金',value:'5.00'}]});
  const {legacyGross}=await import('../../apps/miniprogram/services/sharing-officer');
  expect(legacyGross({...order,profitSharing:profitExample})).toBe('');
  expect(legacyGross({...order,legacyWechatPending:false})).toBe('');
  expect(legacyGross({...order,legacyUnpaidGrossCents:undefined})).toBe('待核对');
+});
+
+it.each(['consumer','admin'] as const)('shows the original receipt and waiting window independently of the current policy or payout in %s',async kind=>{
+ const receiptAt='2026-11-17T16:11:15Z',eligibleAt='2026-11-20T16:11:15Z';
+ const held={...profitOrder,id:'held',fulfillmentState:'received',receiptAt,eligibleAt,profitSharing:null,
+  pendingCents:0,availableCents:0,paymentHeldCents:3000,reservedRecoveryCents:500,refundedMerchandiseCents:1667};
+ const waiting={...profitOrder,id:'split',fulfillmentState:'received',receiptAt,eligibleAt,disputed:true};
+ const items=[held,waiting];
+ m.read.mockImplementation(async(_page:any,path:string)=>{
+  if(path.includes('/orders?')||path.includes('section=orders'))return {items,memberId:owner,scope:{finance:true}};
+  if(path.includes('/orders/'))return {order:items.find(row=>path.includes('/orders/'+row.id+'?')),items:[]};
+  return kind==='admin'?{items:[],memberId:owner,scope:{finance:true}}:profitWallet;
+ });
+ const p=await mount(kind);p.onShow();await flush();p.changeTab({detail:{value:'orders'}});await flush();
+ const choose=(id:string)=>kind==='admin'?p.order({currentTarget:{dataset:{id}}}):openCommission(p,id);
+ await choose('held');
+ for(const entry of [p.data.items[0],p.data.selected])expect(entry).toMatchObject({
+  stage:'已收货',receipt:'2026-11-18 00:11',waitEnd:'2026-11-21 00:11',refund:'16.67',cash:'281.33',legacyGross:'',
+  balances:[{label:'预占税前佣金',value:'30.00'},{label:'其中退款冲回',value:'5.00'}]
+ });
+ p.close();await choose('split');
+ expect(p.data.selected).toMatchObject({stage:'已收货',receipt:'2026-11-18 00:11',waitEnd:'2026-11-21 00:11',
+  label:'售后处理中',extra:'售后处理中',profit:{label:'待分账',paidAt:''},balances:[]});
+ expect(m.command).not.toHaveBeenCalled();
+ p.onHide();
+});
+
+it('never invents a waiting deadline from a missing, invalid or zero-length order window',async()=>{
+ const {officerOrderFacts}=await import('../../apps/miniprogram/services/sharing-officer');
+ const receiptAt='2026-12-04T10:00:00Z';
+ for(const eligibleAt of [null,'invalid','2026-12-03T10:00:00Z',receiptAt]){
+  expect(officerOrderFacts({receiptAt,eligibleAt}).waitEnd).toBe('');
+ }
+ expect(officerOrderFacts({eligibleAt:receiptAt})).toMatchObject({receipt:'',waitEnd:''});
 });
 
 it.each([{}, {bankPayoutRetired:false,wechatOfficerTransfer:true}, {bankPayoutRetired:true,wechatProfitSharing:true}])('rejects stale bank links and actions even for finance staff with policy %j',async policy=>{

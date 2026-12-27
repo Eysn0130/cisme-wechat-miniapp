@@ -211,7 +211,7 @@
          <text wx:if="{{item.profit.net}}">{{item.profit.amountLabel}} <text class="officer-order-value">¥{{item.profit.net}}</text></text>
         </view>
         <view wx:elif="{{item.legacyGross}}" class="officer-order-income officer-order-income--review">
-         <text>待核对</text><text wx:if="{{item.legacyGross!=='待核对'}}">未付税前佣金 {{item.legacyGross}}</text>
+         <text>待核对</text><text wx:if="{{item.legacyGross!=='待核对'}}">{{item.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}} {{item.legacyGross}}</text>
         </view>
         <view wx:elif="{{item.attributionReviewPending}}" class="officer-order-income">
          <text>归属待审核</text><text wx:if="{{item.attributionReviewCents > 0}}">税前佣金 ¥{{item.attributionEstimate}}</text>
@@ -259,12 +259,11 @@
    <view wx:if="{{selected.refundedMerchandiseCents}}" class="officer-detail-row"><text>已退商品款</text><text>¥{{selected.refund}}</text></view>
    <view aria-live="polite"><include src="/templates/officer-profit.wxml"/></view>
    <block wx:if="{{!selected.profit}}">
-    <view wx:if="{{selected.legacyGross}}" class="officer-detail-row"><text>未付税前佣金</text><text>{{selected.legacyGross==='待核对'?'待核对':selected.legacyGross+' · 待核对'}}</text></view>
+    <view wx:if="{{selected.legacyGross}}" class="officer-detail-row"><text>{{selected.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}}</text><text>{{selected.legacyGross==='待核对'?'待核对':selected.legacyGross+' · 待核对'}}</text></view>
     <view wx:if="{{selected.attributionReviewPending}}" class="officer-detail-row"><text>归属待审核</text><text wx:if="{{selected.attributionReviewCents > 0}}">¥{{selected.attributionEstimate}}</text></view>
     <view wx:if="{{selected.basisPoints}}" class="officer-detail-row"><text>下单时佣金比例</text><text>{{selected.rate}}%</text></view>
     <view wx:if="{{!selected.legacyGross&&!selected.attributionReviewPending&&selected.pendingCents}}" class="officer-detail-row"><text>待处理 · 税前</text><text>¥{{selected.pending}}</text></view>
     <view wx:if="{{!selected.legacyGross&&selected.availableCents}}" class="officer-detail-row"><text>已解冻 · 税前</text><text>¥{{selected.available}}</text></view>
-    <view wx:if="{{selected.settledCents}}" class="officer-detail-row"><text>已结清 · 税前</text><text>¥{{selected.settled}}</text></view>
    </block>
    <view wx:if="{{selected.recoveryCashCents}}" class="officer-detail-row"><text>待抵扣</text><text>¥{{selected.recoveryCash}}</text></view>
    <view wx:if="{{selected.recoveryTaxCents}}" class="officer-detail-row"><text>待核税</text><text>¥{{selected.recoveryTax}}</text></view>

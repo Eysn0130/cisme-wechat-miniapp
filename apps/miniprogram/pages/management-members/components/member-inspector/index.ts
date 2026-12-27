@@ -41,7 +41,18 @@ Component({
      {label:'首次链接来源',value:p.linkSourceName||'—'},
      {label:'当前有效归属',value:p.relation?.referrer_name||'暂无'},
      {label:'有效归属客户',value:number(p.customerCount)},
-     ...(c?[{label:'待结算',value:money((c.pendingCents??0)+(c.attributionReviewCents??0))},...(c.attributionReviewCents?[{label:'其中待财务审核',value:money(c.attributionReviewCents)}]:[]),{label:'已解冻税前',value:money(c.availableCents)},{label:'已结算税前',value:money(c.paidCents??c.settledCents)},{label:'预留或已扣税费',value:money(c.taxCents)},{label:'实付净额',value:money(c.netCents)},{label:'待核对冲回',value:money(c.outstandingRecoveryCents??c.recoveryCents)}]:[])
+     ...(c?[
+      {label:'待处理税前佣金',value:money((c.pendingCents??0)+(c.attributionReviewCents??0))},
+      ...(c.attributionReviewCents?[{label:'其中待财务审核',value:money(c.attributionReviewCents)}]:[]),
+      {label:'已解冻税前佣金',value:money(c.availableCents)},
+      {label:'已结清税前佣金',value:money(c.settledCents??c.paidCents)},
+      {label:'相关税费（含预留）',value:money(c.settledTaxCents??c.taxCents)},
+      {label:'累计到账',value:money(c.settledNetCents??c.netCents)},
+      ...(c.recoveryCashCents?[{label:'待抵扣',value:money(c.recoveryCashCents)}]:[]),
+      ...(c.recoveryTaxCents?[{label:'待核税',value:money(c.recoveryTaxCents)}]:[]),
+      ...(!c.recoveryCashCents&&!c.recoveryTaxCents&&(c.outstandingRecoveryCents??c.recoveryCents)
+       ?[{label:'待核对冲回',value:money(c.outstandingRecoveryCents??c.recoveryCents)}]:[])
+     ]:[])
     ]});
    }
    else {

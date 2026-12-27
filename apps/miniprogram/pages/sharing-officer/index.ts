@@ -1,4 +1,4 @@
-import {legacyGross,officerProfit} from '../../services/sharing-officer';
+import {legacyGross,officerOrderFacts,officerProfit} from '../../services/sharing-officer';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {officerRewardOffers,prepareOfficerRewardShare,type OfficerRewardOffers} from '../../services/rewards';
 import {prepareRewardDetailImages} from '../../services/reward-images';
@@ -98,14 +98,14 @@ function walletAmounts(values:Record<string,number>){
 }
 function orderAmounts(r:any){
  const available=r.availableCents??0;
- const pending=(r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0);
  const profit=officerProfit(r.profitSharing);
- const label=officerOrderStatus(r);
- return {...r,profit,legacyGross:legacyGross(r),cash:officerMoney(r.cashMerchandiseCents),
+ const label=officerOrderStatus(r),facts=officerOrderFacts(r);
+ return {...r,...facts,profit,legacyGross:legacyGross(r),cash:officerMoney(facts.retained),
+  extra:label!==facts.stage&&label!==profit?.label&&label!=='待核对'&&!r.attributionReviewPending?label:'',
   refund:officerMoney(r.refundedMerchandiseCents),attributionEstimate:officerMoney(r.attributionReviewCents),
-  pending:officerMoney(pending+(r.attributionReviewCents??0)),
+  pending:officerMoney((r.pendingCents??0)+(r.attributionReviewCents??0)),
   available:officerMoney(available),
-  settled:officerMoney(r.settledCents),recovery:officerMoney(r.outstandingRecoveryCents),
+  recovery:officerMoney(r.outstandingRecoveryCents),
   recoveryCash:officerMoney(r.recoveryCashCents),recoveryTax:officerMoney(r.recoveryTaxCents),
   rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label,
   image:orderThumbnail(r.productCode,r.productImage,'/pages/sharing-officer/assets'),variant:catalogSkuLabel(r.productName,r.skuLabel)};

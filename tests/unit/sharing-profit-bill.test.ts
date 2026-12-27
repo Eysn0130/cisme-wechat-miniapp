@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest';
-import {parseProfitBill,parseOfficerTransferBill,reconcileOfficerTransferBills} from '../../services/api/src/sharingProfitBill';
+import {parseProfitBill,reconcileProfitBill,parseOfficerTransferBill,reconcileOfficerTransferBills} from '../../services/api/src/sharingProfitBill';
 
 const csv=[
  '分账时间,分账发起方,分账方,微信订单号,微信分账/回退单号,分账明细单号,商户分账/回退单号,订单金额,分账接收方,金额,业务类型,处理状态,分账描述,备注',
@@ -10,14 +10,63 @@ const csv=[
 ].join('\r\n');
 function parse(input=csv){return parseProfitBill(Buffer.from(input),'2026-02-01','m1');}
 it('parses verified WeChat payout records without mistaking the unfreeze for a second receipt',()=>{
- expect([...parse().values()]).toEqual([{transaction:'tx',providerOrder:'wx',detail:'detail',
-  merchantOrder:'PS1',receiver:'openid',cents:2700}]);
+ const {entries,releases}=parse();
+ expect([...entries.values()]).toEqual([{transaction:'tx',providerOrder:'wx',detail:'detail',
+  merchantOrder:'PS1',receiver:'openid',cents:2700,orderCents:10000}]);
+ expect([...releases.values()]).toEqual([{transaction:'tx',providerOrder:'wx',detail:'other',
+  merchantOrder:'PS1',receiver:'m1',cents:7240,orderCents:10000}]);
 });
 it.each([['27.00','27.001'],['2026-02-01','2026-01-31'],['分出','分账回退'],['2.0,','3.0,'],
  ['分账接收方','分账方'],['m1,`tx','m2,`tx'],['成功,','失败,'],['27.00','0.01'],['解冻,','分出,']])(
  'rejects malformed or unreconciled profit statements (%s)',(field,value)=>{
   expect(()=>parse(csv.replace(field,value))).toThrow();
  });
+
+const paidSplit={state:'paid' as const,out_order_no:'PS1',provider_order_id:'wx',detail_id:'detail',
+ provider_transaction_id:'tx',payment_cents:'10000',net_cents:'2700',unsplit_cents:'9940',ledger_ok:true,receiver:'openid'};
+const closedSplit={...paidSplit,state:'closed' as const,out_order_no:'UF1',net_cents:'0',detail_id:'other',
+ receiver:null,unsplit_cents:'7240'};
+const [splitHeader,payout,release,splitSummary]=csv.split('\r\n');
+function reconcile(input:string,locals:Parameters<typeof reconcileProfitBill>[3]=[paidSplit]){
+ return reconcileProfitBill(Buffer.from(input),'2026-02-01','m1',locals);
+}
+const paidOnly=[splitHeader,payout,splitSummary,'1,27.00,0,0,0'].join('\n');
+const releaseOnly=[splitHeader,release!.replace('PS1','UF1'),splitSummary,'1,0,0,72.40,0'].join('\n');
+const noMovements=[splitHeader,splitSummary,'0,0,0,0,0'].join('\n');
+it('counts one wallet receipt whether the statement includes an automatic merchant release or not',()=>{
+ for(const statement of [csv,paidOnly])expect(reconcile(statement)).toEqual({localCount:1,providerCount:1,mismatches:0});
+ expect(reconcile(csv,[{...paidSplit,unsplit_cents:null}]).mismatches).toBe(1);
+ expect(reconcile(csv.replaceAll('72.40','73.00')).mismatches).toBe(1); // gross minus net ignores the fee
+ expect(reconcile(csv.replaceAll('100.00','101.00')).mismatches).toBe(1);
+ expect(reconcile(csv,[{...paidSplit,ledger_ok:false}]).mismatches).toBe(1);
+ expect(reconcile(csv,[{...paidSplit,receiver:null}]).mismatches).toBe(1);
+});
+it('requires a submitted merchant-only unfreeze to match an exact release without any wallet count',()=>{
+ expect(reconcile(releaseOnly,[closedSplit])).toEqual({localCount:0,providerCount:0,mismatches:0});
+ expect(reconcile(noMovements,[])).toEqual({localCount:0,providerCount:0,mismatches:0});
+ expect(reconcile(noMovements,[closedSplit]).mismatches).toBe(1);
+ expect(reconcile(releaseOnly,[]).mismatches).toBe(1);
+ for(const change of [{detail_id:'other2'},{provider_order_id:'wrong'},{provider_transaction_id:'wrong'},
+     {payment_cents:'10001'},{unsplit_cents:null},{unsplit_cents:'7239'},{ledger_ok:false}]){
+  expect(reconcile(releaseOnly,[{...closedSplit,...change}]).mismatches).toBe(1);
+ }
+});
+it('does not let a matching officer receipt hide a changed, duplicated, or orphaned merchant release',()=>{
+ for(const [from,to] of [['`tx','`other-tx'],['`wx','`other-wx'],['`PS1','`unrelated'],['`other','`detail'],['`m1,`72','`m2,`72'],
+    ['`100.00','`101.00'],['`成功','`失败'],['`解冻','`逾期解冻'],['`解冻','`分账回退']] as const){
+  expect(reconcile(csv.replace(release!,release!.replace(from,to))).mismatches).toBeGreaterThan(0);
+ }
+ const repeated=[splitHeader,payout,release,release!.replace('other','new'),splitSummary,'3,27.00,0,144.80,0'].join('\n');
+ expect(reconcile(repeated).mismatches).toBeGreaterThan(0);
+});
+it('reports an inconsistent, incomplete, returned or ambiguous verified daily summary as a discrepancy',()=>{
+ for(const totals of ['2,27,0,72.41,0','2,27,0.01,72.40,0','2,27,0,72.40,0.01','2,27,0,72.40',
+  '2,27,0,72.40,0,0','2,27,0,,0','1,27,0,72.40,0']){
+  expect(reconcile([splitHeader,payout,release,splitSummary,totals].join('\n'))).toEqual({localCount:1,providerCount:null,mismatches:1});
+ }
+ expect(reconcile(csv.replace('解冻资金给分账方','分账成功出资金')).mismatches).toBe(1);
+ expect(reconcile(csv.replace(splitSummary!,'总条数,分账成功出资金')).mismatches).toBe(1);
+});
 
 const first='2026-02-01',second='2026-02-02';
 const provider='1330000071100999991182020050700019480001',outBill='OF0123456789abcd';

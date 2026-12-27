@@ -1,4 +1,4 @@
-import {unverifiedWechatRefundSql} from './sharingOfficerV2.js';
+import {unverifiedWechatRefundSql,wechatComplaintSql} from './sharingOfficerV2.js';
 import {randomUUID} from 'node:crypto';
 import {CANONICAL_WECHAT_MINIPROGRAM_APP_ID,type AppConfig} from '@cisme/config';
 import type {DbClient} from './db.js';
@@ -93,7 +93,7 @@ async function transferPlan(client:DbClient,config:AppConfig,actor:string,financ
    CASE WHEN sp.state IN ('processing','review') THEN 'reserved' WHEN h.unresolved THEN 'dispute' ELSE s.blocked_reason END AS blocked_reason,
    ARRAY(SELECT l.id FROM commission_ledger_entry l WHERE l.order_id=s.order_id ORDER BY l.id) AS ledger_ids
   FROM sharing_transfer_order_status s LEFT JOIN sharing_profit_order sp ON sp.order_id=s.order_id
-  CROSS JOIN LATERAL (SELECT s.state='transferable' AND ${unverifiedWechatRefundSql('s')} AS unresolved) h
+  CROSS JOIN LATERAL (SELECT s.state='transferable' AND (${unverifiedWechatRefundSql('s')} OR ${wechatComplaintSql('s')}) AS unresolved) h
   WHERE s.buyer_id=$1 AND s.officer_id=$2 ORDER BY s.order_id`,[buyer,source.id]);
  const transferable=orders.filter(o=>o.state==='transferable'),blocked=orders.find(o=>o.state==='blocked');
  const needsFinance=Boolean(transferable.length||blocked);

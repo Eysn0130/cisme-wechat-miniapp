@@ -20,6 +20,19 @@ it('stops category reads after permission is revoked instead of exposing an acti
  page.changeView({detail:{value:'commerce'}});expect(m.read).toHaveBeenCalledTimes(count);expect(page.data.query.view).toBe('profile');
 });
 async function inspector(contact?:any){m.read.mockResolvedValue({member:row,scope,...(contact?{contact}:{})});await import('../../apps/miniprogram/pages/management-members/components/member-inspector/index');component.activate();await flush();}
+it('keeps pending gross, settled tax reserves, actual receipts and refund duties distinct in member details',async()=>{
+ await inspector();component.setData({tab:'business',section:'sharing'});
+ const commission={pendingCents:2000,paymentHeldCents:500,attributionReviewCents:300,availableCents:800,
+  settledCents:3000,settledTaxCents:300,settledNetCents:1900,outstandingRecoveryCents:220,recoveryCashCents:200,recoveryTaxCents:20};
+ m.read.mockResolvedValueOnce({data:{commission}});
+ await component.loadTab();
+ expect(component.data.sharingRows.slice(5)).toEqual([
+  {label:'待处理税前佣金',value:'¥23.00'},{label:'其中待财务审核',value:'¥3.00'},
+  {label:'已解冻税前佣金',value:'¥8.00'},{label:'已结清税前佣金',value:'¥30.00'},
+  {label:'相关税费（含预留）',value:'¥3.00'},{label:'累计到账',value:'¥19.00'},
+  {label:'待抵扣',value:'¥2.00'},{label:'待核税',value:'¥0.20'}
+ ]);
+});
 it('shows the confirmed referrer and first link owner in details without an order status',async()=>{
  await inspector();component.setData({tab:'business',section:'sharing'});
  m.read.mockResolvedValueOnce({data:{officer:null,relation:null,assignedReferrerName:'合成推荐人',linkSourceName:'合成链接分享官'}});
@@ -173,7 +186,12 @@ it('separates available coupons and claims and scopes product cards to their sou
   {productCode:'aigerong-scalp-repair-essence-100',image:'/assets/commerce/product1-glass-v4b.jpg',productName:'精华',skuLabel:'精华 100mL',quantity:2}
  ]});
  expect(order).toMatchObject({amountLabel:'待付',products:[{photo:'/pages/management-members/assets/order-product-2.jpg',spec:'100mL · × 2'}]});
- expect(recordView({kind:'sharing_order',attributionReviewPending:true,attributionReviewCents:8940,pendingCents:0}).details).toContain('待结算 ¥89.40');
+ expect(recordView({kind:'sharing_order',attributionReviewPending:true,attributionReviewCents:8940,pendingCents:0}).details).toContain('待处理税前佣金 ¥89.40');
+ const legacy=recordView({kind:'sharing_order',fulfillmentState:'received',orderStatus:'paid',cashMerchandiseCents:29800,
+  refundedMerchandiseCents:3000,legacyWechatPending:true,legacyUnpaidGrossCents:5040,settledCents:2000,paymentHeldCents:1000});
+ expect(legacy).toMatchObject({amountLabel:'退款后实付',amount:'¥268.00',stateLabel:'待核对'});
+ expect(legacy.details).toEqual(['已收货','未预占税前佣金 ¥50.40','已退商品款 ¥30.00','已结清税前佣金 ¥20.00','预占税前佣金 ¥10.00']);
+ expect(recordView({kind:'order',paidCents:29800,refundedCents:3000}).amount).toBe('¥298.00');
 });
 
 it('shows point reasons and balance deltas without repeating storage event names',async()=>{

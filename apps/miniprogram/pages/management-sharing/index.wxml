@@ -56,7 +56,7 @@
    <view class="managed-summary managed-result">
     <text class="managed-status {{item.profit.review||item.legacyGross?'officer-danger-text':''}}">{{item.payment}}</text>
     <view wx:if="{{item.profit.net}}" class="managed-total"><text>{{item.profit.amountLabel}}</text><text class="managed-value">¥{{item.profit.net}}</text></view>
-    <view wx:elif="{{item.legacyGross}}" class="managed-total"><text>未付税前佣金</text><text class="managed-value">{{item.legacyGross}}</text></view>
+    <view wx:elif="{{item.legacyGross}}" class="managed-total"><text>{{item.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}}</text><text class="managed-value">{{item.legacyGross}}</text></view>
    </view>
   </button>
  </block>
@@ -164,7 +164,7 @@
   <view wx:if="{{selected.refundedMerchandiseCents}}" class="managed-summary managed-cash"><text>已退商品款</text><text>¥{{selected.refund}}</text></view>
   <block wx:if="{{historyMore||(!historyLoading&&!historyError)}}">
    <include src="/templates/officer-profit.wxml"/>
-   <view wx:if="{{selected.legacyGross}}" class="officer-detail-row"><text>待核对</text><text>未付税前佣金 {{selected.legacyGross}}</text></view>
+   <view wx:if="{{selected.legacyGross}}" class="officer-detail-row"><text>待核对</text><text>{{selected.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}} {{selected.legacyGross}}</text></view>
    <view wx:if="{{selected.outstandingRecoveryCents}}" class="managed-summary managed-cash officer-danger-text"><text>退款待核销</text><text>¥{{selected.recovery}}</text></view>
    <button wx:if="{{scope.finance&&(selected.profitSharing.channel==='profit_sharing'||!selected.profitSharing.channel)&&selected.profitSharing.state==='review'&&selected.profitSharing.canRetry===true&&selected.profit.net}}" class="primary {{busy||pending||loading||historyLoading||historyError||error?'primary--disabled':''}}"
     data-action="retry_profit" bindtap="operate" disabled="{{busy||pending||loading||historyLoading||historyError||error}}" loading="{{busy}}">重新核验分账</button>

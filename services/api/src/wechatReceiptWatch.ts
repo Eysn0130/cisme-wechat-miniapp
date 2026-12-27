@@ -107,7 +107,9 @@ export class WechatReceiptWatch {
         WHERE order_id=$1 AND query_id=$2 AND watch_lease_token=$3 FOR UPDATE`,
         [source.orderId,queryId,leaseToken])).rows[0];
       if(!previous)return false;
-      const terminal=observed.platformOrderState===4||observed.platformOrderState===5;
+      // A completed trade can still carry an open complaint. Keep checking
+      // even if an earlier observation already established local receipt.
+      const terminal=observed.platformOrderState===5||(observed.platformOrderState===4&&!observed.inComplaint);
       const updated=(await client.query(`UPDATE commerce_wechat_receipt_observation SET
         platform_order_state=$4,in_complaint=$5,observed_at=clock_timestamp(),version=version+1,
         watch_state=$6,watch_next_attempt_at=CASE WHEN $6='complete' THEN NULL

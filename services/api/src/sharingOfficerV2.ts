@@ -267,8 +267,19 @@ export const unverifiedWechatRefundSql=(alias:string)=>`((EXISTS(SELECT 1 FROM c
        SELECT sum(r.refund_cents) FROM commission_refund_intent r
        WHERE r.order_id=paid.order_id AND r.payment_inbox_id=paid.id AND r.state='succeeded')))`;
 
+// Receipt polling can be complete before an order notice triggers another
+// verified get_order. Use the latest confirmed answer, not a sticky complaint.
+export const wechatComplaintSql=(alias:string)=>`COALESCE((SELECT observed.flag FROM (
+     SELECT r.in_complaint AS flag,r.observed_at AS at FROM commerce_wechat_receipt_observation r
+       WHERE r.order_id=${alias}.order_id AND r.observed_at IS NOT NULL AND r.in_complaint IS NOT NULL
+     UNION ALL
+     SELECT n.observation->>'inComplaint'='true',n.processed_at FROM wechat_trade_notice n
+       WHERE n.order_id=${alias}.order_id AND n.state='observed' AND n.processed_at IS NOT NULL
+        AND n.observation->>'inComplaint' IN ('true','false')
+   ) observed ORDER BY observed.at DESC,observed.flag DESC LIMIT 1),false)`;
+
 export const sharingDisputeSql=(alias:string)=>`(EXISTS(SELECT 1 FROM commission_payment_composition_observation x WHERE x.order_id=${alias}.order_id)
- OR EXISTS(SELECT 1 FROM commerce_wechat_receipt_observation w WHERE w.order_id=${alias}.order_id AND w.in_complaint=true)
+ OR ${wechatComplaintSql(alias)}
  OR ${unverifiedWechatRefundSql(alias)}
  OR EXISTS(SELECT 1 FROM commerce_aftersale_case c LEFT JOIN commission_refund_intent ci ON ci.request_id=c.refund_request_id
  WHERE c.order_id=${alias}.order_id AND c.state NOT IN ('cancelled','rejected') AND NOT(c.state='refund_pending' AND COALESCE(ci.state='succeeded',false)))

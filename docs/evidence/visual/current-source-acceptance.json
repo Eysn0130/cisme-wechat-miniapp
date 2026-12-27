@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "d6dd6273300508d5ff68453b886e3a31d329dd1dc52ec825f130c89515bf87e4",
+  "packageSourceSha256": "5de53dc1cd8d7a3de5d580e822b5bf941cb4ee5e3b46376b641671ce4ebf8f87",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-27 仅修正分享官协议末尾的可见性检测。全路由、字号、状态和真机验收仍待完成。",
+  "note": "2026-12-27 分享官、管理和会员资料的实付、收货及佣金核对。全路由、字号、状态和 iOS、Android 真机验收未完成。",
   "previousSourceRecord": {
-    "packageSourceSha256": "a3596161e9b843faf8e9c5ca18146319b8dd55191a653a2d64fd40ef3378ef66",
-    "scope": "上版分账及协议截图归属于 0.1.109。"
+    "packageSourceSha256": "d6dd6273300508d5ff68453b886e3a31d329dd1dc52ec825f130c89515bf87e4",
+    "scope": "协议触底、点击同意的原生证据对应 0.1.110，不能代替当前包的全状态验收。"
   },
   "pendingSourceRebind": false
 }

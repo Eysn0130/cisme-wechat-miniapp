@@ -1,5 +1,5 @@
 import {catalogSkuLabel,orderThumbnail} from '../../services/catalog';
-import {legacyGross,officerProfit} from '../../services/sharing-officer';
+import {legacyGross,officerLabels,officerOrderFacts,officerProfit} from '../../services/sharing-officer';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {requireMemberAccess} from '../../services/api';
 import {authorityProjection} from '../../services/authority';
@@ -18,16 +18,17 @@ const qualificationConfirmation:Record<string,string>={
 const empty={...reviewEmpty,officerGroups:[] as OfficerDay[],memberId:'',scope:null as any,policy:null as any,items:[] as any[],tabs:[] as Array<{id:string;label:string}>,nextCursor:null as string|null,hasMore:false,pending:null as OfficerPending|null,selected:null as any,sheet:'',error:'',reason:'',approving:false,rate:'',days:'',attributionDays:'',durationIndex:0,priorityIndex:0,enabled:false,reference:'',recoveryAmount:'',receivedAmount:'',taxAdjustment:'',orderDetail:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false,historyError:''};
 function moneyInput(value:string){const m=/^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(value.trim());return m?Number(m[1])*100+Number((m[2]??'').padEnd(2,'0')):NaN;}
 function viewRow(r:any){
- const profit=officerProfit(r.profitSharing),legacy=legacyGross(r);
+ const profit=officerProfit(r.profitSharing),legacy=legacyGross(r),facts=officerOrderFacts(r);
  const status=r.orderStatus?officerOrderStatus(r):'';
  const payment=profit?.label||(legacy?'待核对':status);
- return {...r,profit,legacyGross:legacy,label:status,payment,
+ return {...r,...facts,profit,legacyGross:legacy,label:status,payment,
+  extra:status!==payment&&status!==facts.stage&&!r.attributionReviewPending?status:'',
   variant:catalogSkuLabel(r.productName,r.skuLabel),
   image:orderThumbnail(r.productCode,r.productImage,'/pages/management-sharing/assets'),
   date:officerDate((r.state==='pending'?r.updatedAt:null)||r.paidAt||r.appliedAt||r.createdAt),
   gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),
   cashDue:officerMoney(r.recoveryCashCents),taxDue:officerMoney(r.recoveryTaxCents),
-  cash:officerMoney(r.cashMerchandiseCents),refund:officerMoney(r.refundedMerchandiseCents),recovery:officerMoney(r.outstandingRecoveryCents)};
+  cash:officerMoney(facts.retained),refund:officerMoney(r.refundedMerchandiseCents),recovery:officerMoney(r.outstandingRecoveryCents)};
 }
 function fixedCommission(policy:any){
  return policy?.bankPayoutRetired===true||policy?.wechatProfitSharing===true;
@@ -179,17 +180,30 @@ Page({
    const data=await officerRead(this,`/v1/management/sharing-officer/orders/${selected.id}?limit=20${more&&this.data.historyCursor?'&cursor='+encodeURIComponent(this.data.historyCursor):''}`);
    if(!current())return;
    if(data.order?.id!==selected.id||!Array.isArray(data.items))throw {title:'订单详情暂不可用'};
-   const row=viewRow(data.order);
-   this.setData({selected:row,items:this.data.items.map(item=>item.id===row.id?row:item),orderDetail:data.attributionReview??null,
-    history:[...(more?this.data.history:[]),...data.items.map((entry:any)=>officerHistoryRow(entry,!!row.profit))],
-    historyCursor:data.nextCursor??null,historyMore:!!data.hasMore});
+   const row=viewRow(data.order),prior=this.data.history;
+   const entries=data.items.map((entry:any)=>{
+    const movement=officerHistoryRow(entry,!!row.profit);
+    if(entry.kind!=='payment_record')return movement;
+    return {...movement,stateLabel:officerLabels[entry.state]||'',offset:officerMoney(entry.offsetCents),
+     gross:officerMoney(entry.settlementGrossCents),tax:officerMoney(entry.settlementTaxCents),net:officerMoney(entry.settlementNetCents)};
+   });
+   // A new first page can overlap several movements already on screen.
+   const merged=more?[...prior,...entries]:quiet?[...entries,...prior]:entries;
+   const seen=new Set<string>();
+   const history=merged.filter((entry:{id:string})=>{
+    if(seen.has(entry.id))return false;
+    seen.add(entry.id);
+    return true;
+   });
+   this.setData({selected:row,items:this.data.items.map(item=>item.id===row.id?row:item),orderDetail:data.attributionReview??null,history,
+    ...(quiet&&prior.length?{}:{historyCursor:data.nextCursor??null,historyMore:!!data.hasMore})});
   }catch(e){
    if(!current())return;
    if(revoked(e))this.setData({...empty,error:officerError(e)});
    else this.setData({historyError:officerError(e)});
   }finally{if(current()){
    if(!quiet)this.setData({historyLoading:false});
-   if(!more&&!this.data.historyError)this.scheduleSync();
+   if(!this.data.historyError)this.scheduleSync();
   }}
  },
  stopSync(){if(this.syncTimer!==undefined)clearTimeout(this.syncTimer);this.syncTimer=undefined;},
