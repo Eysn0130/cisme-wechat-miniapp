@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "330e8e8f7e41b3dbc15e048c39f2d61c5e7d2795dd1e2beee5b024b1553329cf",
+  "migrationSetSha256": "4401da7f340d92601c147c5fb26a3fa30c392d110f312671c101d24d4c748387",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -10504,6 +10504,46 @@
       "productionErasure": "DISABLED",
       "retention": "NECESSARY_QUALIFICATION_AND_FINANCIAL_EVIDENCE_WITH_LEGAL_HOLD; NO_AUTOMATIC_PURGE_POLICY_INFERRED",
       "fullSubjectResolverStatus": "TYPED_OWNER_PROJECTION_IMPLEMENTED"
+    },
+    {
+      "table": "sharing_receipt_policy_change",
+      "subjectPaths": [
+        [
+          "sharing_receipt_policy_change.order_id -> sharing_profit_order.order_id",
+          "sharing_profit_order.member_id -> sharing_officer.member_id",
+          "sharing_officer.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_receipt_policy_change.order_id -> sharing_profit_order.order_id",
+          "sharing_profit_order.order_id -> commission_order_snapshot.order_id",
+          "commission_order_snapshot.buyer_member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "sharing_receipt_policy_change.order_id -> sharing_profit_order.order_id",
+          "sharing_profit_order.order_id -> commission_order_snapshot.order_id",
+          "commission_order_snapshot.referrer_member_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [
+        "created_principal"
+      ],
+      "specialHandling": "Restricted evidence of an expressly approved shorter wait before shipment. The checkout policy and original payment are immutable. No recipient change or payout authority.",
+      "exportFields": [],
+      "excludedFields": [
+        "order_id",
+        "original_policy_id",
+        "receipt_policy_id",
+        "approval_reference",
+        "created_principal",
+        "created_at"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "NECESSARY_QUALIFICATION_AND_FINANCIAL_EVIDENCE_WITH_LEGAL_HOLD; NO_AUTOMATIC_PURGE_POLICY_INFERRED",
+      "fullSubjectResolverStatus": "RESTRICTED_RECONCILIATION_EVIDENCE"
     },
     {
       "table": "sharing_recovery",

@@ -10,6 +10,8 @@
   border-radius:var(--cisme-radius-card); font-variant-numeric:tabular-nums;
 }
 .officer-income>.officer-between { min-height:44px; }
+.officer-income .officer-request-all { margin-top:16px; }
+.officer-claim-scope { display:block; margin-top:8px; color:var(--cisme-muted); font-size:13px; line-height:1.5; text-align:center; }
 .officer-rules-toggle { margin-right:-4px; gap:8px; font-size:13px; }
 .officer-rules-toggle .officer-filter-chevron--up { margin-top:3px; transform:rotate(225deg); }
 .officer-received { font-size:32px; line-height:1.2; color:var(--cisme-plum); font-weight:600; overflow-wrap:anywhere; }
@@ -518,7 +520,11 @@
 .officer-order-sheet .officer-customer-caption { font-size:12px; }
 .officer-order-number { display:block; margin:10px 0 6px; color:#65596b; font-size:12px; line-height:1.5; word-break:break-all; }
 .officer-order-sheet .officer-detail-row { padding:8px 0; line-height:1.45; }
-.officer-order-sheet .officer-section { padding:14px 0 6px; font-weight:600; }
+.history-toggle { display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:10px 0; background:transparent; color:var(--cisme-ink); font-size:15px; text-align:left; line-height:1.45; }
+.history-toggle .officer-strong { margin-right:auto; flex:none; }
+.history-hint { font-size:12px; text-align:right; color:var(--cisme-muted); }
+.history-toggle .officer-filter-chevron { flex:none; color:var(--cisme-plum); }
+.history-toggle .history-up { margin-top:3px; transform:rotate(225deg); }
 .officer-order-sheet .officer-history-record { padding:10px 0; }
 .officer-order-sheet .officer-history-record .officer-strong { font-size:14px; font-weight:400; }
 @media(max-width:350px){

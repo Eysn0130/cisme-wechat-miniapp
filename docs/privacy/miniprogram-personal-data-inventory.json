@@ -933,7 +933,7 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "32554c6f022edce7125f238f2c6e06716bb814773e3ef108480927f39084d02e",
+  "migrationSetSha256": "2f0f11206da626b15a311dda17c6e49d46cc60b149001e1031159f44f5c7e943",
   "egressSignatureSha256": "930b5b3d863264b1e67d18e6d5329f63a2dd03ccf91275db4689c27b7812f133",
   "performanceRepairReview": {
     "date": "2026-09-20",
@@ -1671,6 +1671,7 @@
       "sharing_profit_consent",
       "sharing_profit_order",
       "sharing_profit_event",
+      "sharing_receipt_policy_change",
       "sharing_profit_bill",
       "sharing_officer_transfer_notice",
       "sharing_recovery.offset_profit_id"

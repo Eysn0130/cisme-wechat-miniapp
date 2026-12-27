@@ -11,6 +11,7 @@ const special:Record<string,string>={
  sharing_officer_transfer_notice:'Restricted WeChat merchant transfer notification evidence for the original officer order. Store the signed event reference, state, receiving time and evidence digest. Only the verified order projection is visible to the beneficiary. No raw notices, confirmation packages, recipient identifiers or other members in exports. Financial retention and legal holds apply.',
  sharing_profit_consent:'Only the officer who confirmed can export the dated acceptance and matching agreement text. This consent is independent of qualification and never inferred from old applications. Preserve immutable evidence and legal holds.',
  sharing_profit_order:'Resolve the officer from the effective commission snapshot, including audited corrections. A locked recipient must match. Project verified order amounts, channel, agreement version, transfer status, confirmation deadline and completion time only to that officer. Query-only processing projects as review. Exclude the buyer, encrypted OpenID, sealed confirmation package, callback URL, cutover configuration, internal IDs, leases, offset plan, provider references and result digests. Financial retention and legal holds apply.',
+ sharing_receipt_policy_change:'Restricted evidence of an expressly approved shorter wait before shipment. The checkout policy and original payment are immutable. No recipient change or payout authority.',
  sharing_profit_event:'Restricted worker events and evidence digests. Resolve subjects via the underlying split order. The member receives the projected result without raw events, provider data or audit metadata. Financial retention and legal holds apply.',
  sharing_profit_bill:'Restricted per-channel daily reconciliation totals, state and evidence digest. Merchant transfer movements retain a joint SHA-256 digest of both bill references, direction and integer cents. The API and member archives exclude these internal checks. No downloaded bill or recipient details are stored. Financial retention and legal holds apply.',
  sharing_payee:'Historical bank profile encrypted for its owner. WeChat settlement needs no bank profile. After cutover the member cannot submit or reveal a bank profile. Finance can reconcile previously locked payments without reopening bank profiles. Owner archives preserve the applicable historical record. Pending or recoverable legacy payments and legal holds can block optional erasure.',
@@ -59,7 +60,7 @@ function paths(name:string,seen=new Set<string>()):string[][]{
   ['sharing_profit_order.order_id -> commission_order_snapshot.order_id','commission_order_snapshot.buyer_member_id -> member.id','member.id'],
   ['sharing_profit_order.order_id -> commission_order_snapshot.order_id','commission_order_snapshot.referrer_member_id -> member.id','member.id']
  ];
- if(name==='sharing_profit_event'||name==='sharing_officer_transfer_notice')
+ if(name==='sharing_receipt_policy_change'||name==='sharing_profit_event'||name==='sharing_officer_transfer_notice')
   return paths('sharing_profit_order').map(path=>[`${name}.order_id -> sharing_profit_order.order_id`,...path]);
  if(name==='sharing_order_transfer')return [
   ['sharing_order_transfer.order_id -> commission_order_snapshot.order_id','commission_order_snapshot.buyer_member_id -> member.id','member.id'],
@@ -101,7 +102,7 @@ const result={schemaVersion:1,migrationSetSha256:schema.migrationSetSha256,scope
   fullSubjectResolverStatus:special[t.table]?'TYPED_RESOLVER_REQUIRED':'RELATIONSHIPS_MAPPED_NOT_EXPORT_AUTHORIZATION'}))};
 // New or changed tables are reviewed above. Keep unrelated approved
 // projections/typed ownership and retain new unknown columns as excluded.
-const profitTables=new Set(['sharing_officer_transfer_notice','sharing_profit_bill','sharing_profit_consent','sharing_profit_order','sharing_profit_event']);
+const profitTables=new Set(['sharing_receipt_policy_change','sharing_officer_transfer_notice','sharing_profit_bill','sharing_profit_consent','sharing_profit_order','sharing_profit_event']);
 const changed=new Set(['daily_care_record','daily_care_record_revision','sharing_order_reassignment','sharing_order_transfer']);
 result.tables=result.tables.map(row=>{
  if(profitTables.has(row.table))return {...row,
