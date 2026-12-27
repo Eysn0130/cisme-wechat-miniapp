@@ -22,7 +22,7 @@ const agreement={title:'产品分享官合作协议',version:'V2.0',digest:'a'.r
 const applyButton={currentTarget:{dataset:{sheet:'apply'}}},applyAction={currentTarget:{dataset:{action:'apply'}}};
 function scrollToEnd(p:any,attempt=p.data.agreementAttempt){p.agreementEnd({currentTarget:{dataset:{attempt}}});}
 async function mount(kind:'consumer'|'admin',query:Record<string,string>={}){
- (globalThis as any).Page=(d:any)=>{page={...d,data:structuredClone(d.data),setData(v:any){Object.assign(this.data,v);}};};
+ (globalThis as any).Page=(d:any)=>{page={...d,data:structuredClone(d.data),setData(v:any,rendered?:()=>void){Object.assign(this.data,v);rendered?.();}};};
  if(kind==='consumer')await import('../../apps/miniprogram/pages/sharing-officer/index');else await import('../../apps/miniprogram/pages/management-sharing/index');
  page.onLoad(query);return page;
 }
@@ -155,6 +155,38 @@ it('lets applicants read a draft but cannot accept it or open the application wi
  p.closeAgreement();await vi.advanceTimersByTimeAsync(160);p.open(applyButton);
  expect(wx.showToast).toHaveBeenCalledWith({title:'合作协议尚未启用',icon:'none'});
  expect(p.data.sheet).toBe('');expect(m.command).not.toHaveBeenCalled();
+});
+it.each([
+ {applicationOpen:false,applicationAgreement:agreement,canApply:true},
+ {applicationOpen:false,applicationAgreement:{...agreement,effectiveOn:null}},
+ {applicationAgreement:{...agreement,effectiveOn:null}},
+ {applicationAgreement:{...agreement,sections:[]}},
+ {applicationAgreement:null}
+])('never routes an applicant to checkout when the agreement is unavailable or the application is closed %j',async attrs=>{
+ vi.useFakeTimers();
+ m.read.mockResolvedValue({...wallet,qualification:{met:false},canApply:false,...attrs});
+ const p=await mount('consumer');p.onShow();await flush();
+ expect(p.data.qualificationPurchaseNeeded).toBe(false);
+ p.openAgreement();scrollToEnd(p);await vi.advanceTimersByTimeAsync(10_000);p.agree();p.closeAgreement();
+ await vi.advanceTimersByTimeAsync(200);p.open(applyButton);await p.operate(applyAction);
+ expect(p.data).toMatchObject({agreementChecked:false,sheet:''});
+ expect(wx.navigateTo).not.toHaveBeenCalled();
+ expect(m.command).not.toHaveBeenCalled();
+});
+
+it('starts the consent clock only after rendering and ignores an earlier render after dismissal',async()=>{
+ vi.useFakeTimers();m.reducedMotion=true;
+ m.read.mockResolvedValue({...wallet,applicationAgreement:agreement});
+ const p=await mount('consumer');p.onShow();await flush();
+ const rendered:(()=>void)[]=[];
+ p.setData=(value:object,done?:()=>void)=>{Object.assign(p.data,value);if(done)rendered.push(done);};
+ p.openAgreement();p.closeAgreement();p.openAgreement();
+ rendered[0]!();scrollToEnd(p);await vi.advanceTimersByTimeAsync(10_000);p.agree();
+ expect(p.data).toMatchObject({agreementChecked:false,agreementSeconds:10,agreementReady:false});
+ rendered[1]!();await vi.advanceTimersByTimeAsync(9_999);p.agree();
+ expect(p.data.agreementChecked).toBe(false);
+ await vi.advanceTimersByTimeAsync(1);p.agree();
+ expect(p.data.agreementChecked).toBe(true);
 });
 it('sends a deliberate referrer change with the displayed relation version',async()=>{
  m.read.mockResolvedValue(wallet);const p=await mount('consumer');p.onShow();await flush();p.setData({sheet:'referrer',preview:{code:'SOBBBBBBBBBB',eligible:true}});m.command.mockResolvedValue({});
@@ -466,11 +498,69 @@ it.each([{appId:'wrong'},{mchId:''},{package:''},{package:' '.repeat(4)}])('refu
  expect(JSON.stringify(p.data)).not.toContain(transferTicket.package);
 });
 
-it.each([{canConfirm:false},{state:'processing'},{transferDeadline:'2001-01-01T01:01:00Z'},{netCents:0}])('will not fetch a credential for ineligible transfer %j',async attrs=>{
+it.each([{canConfirm:false},{state:'processing'},{transferDeadline:'2001-01-01T01:01:00Z'},{transferDeadline:null},{transferDeadline:'invalid'},{netCents:0}])('will not fetch a credential for ineligible transfer %j',async attrs=>{
  const {p}=await transferPage(transferTicket,attrs);await p.confirmTransfer();
  expect(p.data.transferAllowed).toBe(false);
  expect(m.read.mock.calls.some(call=>call[1]===transferPath)).toBe(false);
  expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();
+});
+it('retires an open collection action at the deadline without manufacturing a wallet receipt',async()=>{
+ vi.useFakeTimers();
+ const {p}=await transferPage(transferTicket,{transferDeadline:new Date(Date.now()+1_000).toISOString()});
+ expect(p.data.transferAllowed).toBe(true);
+ await vi.advanceTimersByTimeAsync(1_000);
+ expect(p.data).toMatchObject({transferAllowed:false,selected:{profit:{awaiting:false,label:'已过确认期限',paidAt:''}}});
+ await p.confirmTransfer();
+ expect(m.read.mock.calls.some(call=>call[1]===transferPath)).toBe(false);
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();
+});
+
+it('refuses a credential delivered after the confirmation deadline while the request was in progress',async()=>{
+ vi.useFakeTimers();
+ const ticket=deferred();
+ const {p}=await transferPage(ticket.promise,{transferDeadline:new Date(Date.now()+1_000).toISOString()});
+ const task=p.confirmTransfer();await vi.advanceTimersByTimeAsync(1_000);
+ ticket.resolve(transferTicket);await task;await flush();
+ expect(p.data).toMatchObject({busy:false,transferAllowed:false,selected:{profit:{awaiting:false,paidAt:''}}});
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();
+});
+
+it('drops a late credential after a timeout and never interrupts a newer native attempt',async()=>{
+ vi.useFakeTimers();
+ const ticket=deferred();const {p}=await transferPage(ticket.promise);
+ const first=p.confirmTransfer();await vi.advanceTimersByTimeAsync(15_000);
+ expect(p.data).toMatchObject({busy:false,transferAllowed:true,transferNotice:expect.stringContaining('超时')});
+ m.read.mockResolvedValueOnce(transferTicket);
+ await p.confirmTransfer();
+ ticket.resolve(transferTicket);await first;await flush();
+ expect(wx.requestMerchantTransfer).toHaveBeenCalledTimes(1);
+ expect(p.data.busy).toBe(true);
+ expect(JSON.stringify(p.data)).not.toContain(transferTicket.package);
+});
+
+it('does not let an older detail response re-enable a receipt after closing and reopening the same order',async()=>{
+ const {p,model}=await transferPage();
+ p.close();await flush();p.changeTab({detail:{value:'orders'}});await flush();
+ const first=deferred(),open=()=>p.detail({currentTarget:{dataset:{id:transferId}}});
+ m.read.mockReturnValueOnce(first.promise);
+ const pending=open();p.close();
+ m.read.mockResolvedValueOnce({order:{...model.row,profitSharing:{...model.row.profitSharing,state:'paid',paidAt:profitExample.paidAt}},items:[]});
+ await open();first.resolve({order:model.row,items:[]});await pending;
+ expect(p.data).toMatchObject({historyLoading:false,transferAllowed:false,selected:{profit:{label:'零钱已到账'}}});
+ await p.confirmTransfer();
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();
+});
+
+it('reopens the original transfer on a repeated show, with no second launch or dependency on campaign products',async()=>{
+ vi.useFakeTimers();const {p,model}=await transferPage();
+ await p.confirmTransfer();const first=vi.mocked(wx.requestMerchantTransfer).mock.calls[0]![0];
+ const before=m.catalog.mock.calls.length;
+ Object.assign(model.row.profitSharing,{state:'processing',canConfirm:false});
+ p.onShow();await flush();
+ first.fail?.({errMsg:'cancel'});await vi.advanceTimersByTimeAsync(60_000);
+ expect(p.data).toMatchObject({sheet:'detail',busy:false,transferAllowed:false,transferNotice:'',selected:{profit:{label:'微信转账中'}}});
+ expect(m.catalog).toHaveBeenCalledTimes(before);
+ expect(wx.requestMerchantTransfer).toHaveBeenCalledTimes(1);
 });
 
 it('allows only fresh transfer order data to re-enable the action after a failed confirmation refresh',async()=>{
@@ -554,6 +644,18 @@ it('never reuses an application check for new profit sharing or an old digest af
  await check();m.read.mockResolvedValue({...profitWallet,profitAgreement:{...profitAgreement,digest:'e'.repeat(64)}});
  await p.load();await p.operate(confirmProfit);
  expect(m.command).not.toHaveBeenCalled();expect(p.data.agreementChecked).toBe(false);
+});
+it('keeps the existing officer’s consent separate from closed applications, then invalidates the read on a version error',async()=>{
+ vi.useFakeTimers();m.reducedMotion=true;
+ m.read.mockResolvedValue({...profitWallet,applicationOpen:false});
+ const p=await mount('consumer');p.onShow();await flush();
+ p.openAgreement();scrollToEnd(p);await vi.advanceTimersByTimeAsync(10_000);p.agree();
+ m.command.mockRejectedValueOnce({code:'SHARING_AGREEMENT_CHANGED',title:'协议有更新'});
+ m.read.mockResolvedValueOnce({...profitWallet,applicationOpen:false,profitAgreement:{...profitAgreement,version:'V2.0.5',digest:'b'.repeat(64)}});
+ await p.operate(confirmProfit);
+ expect(p.data).toMatchObject({busy:false,error:'协议有更新',agreementChecked:false,agreement:{version:'V2.0.5'}});
+ await p.operate(confirmProfit);
+ expect(m.command).toHaveBeenCalledTimes(1);
 });
 
 it('shows net after offsets only on a confirmed WeChat receipt and distinguishes unverified outcomes',async()=>{

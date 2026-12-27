@@ -73,6 +73,11 @@ const agreementReset={agreementOpen:false,agreementClosing:false,agreementSecond
 function sameAgreement(agreement:AgreementDocument|null,confirmation:AgreementIdentity|null) {
  return !!agreement?.effectiveOn&&!!confirmation&&agreement.version===confirmation.version&&agreement.digest===confirmation.digest&&agreement.effectiveOn===confirmation.effectiveOn;
 }
+function readableAgreement(value:AgreementDocument|undefined):AgreementDocument|null{
+ return value?.title&&value.version&&value.digest&&Array.isArray(value.sections)&&value.sections.length&&
+  value.sections.every(section=>section?.heading&&Array.isArray(section.paragraphs)&&section.paragraphs.length)
+  ?value:null;
+}
 async function orderRow(r:any){
  const orderedAt=officerDate(r.orderedAt);
  const buyer=await profileRow(r.buyer,r.attributionReviewPending?'归属待核':'会员资料暂不可用');
@@ -82,17 +87,26 @@ function canReceive(row:any){
  const transfer=row?.profitSharing;
  return row?.profit?.awaiting===true&&transfer?.channel==='merchant_transfer'&&transfer.state==='awaiting_confirmation'&&
   transfer.canConfirm===true&&commerceUuid.test(row.id)&&!row.disputed&&
-  (transfer.transferDeadline==null||Date.parse(transfer.transferDeadline)>Date.now());
+  typeof transfer.transferDeadline==='string'&&Date.parse(transfer.transferDeadline)>Date.now();
 }
 function orderAmounts(r:any){
  const available=r.availableCents??0;
  const pending=(r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0);
- return {...r,...officerSettlement(r),profit:officerProfit(r.profitSharing),legacyGross:legacyGross(r),deadline:officerDate(r.profitSharing?.transferDeadline),cash:officerMoney(r.cashMerchandiseCents),
+ const transfer=r.profitSharing;
+ const profit=officerProfit(transfer);
+ let label=officerOrderStatus(r);
+ // The local deadline only disables collection. It cannot establish a payment result.
+ if(profit?.awaiting&&!canReceive({...r,profit})){
+  const expired=Date.parse(transfer.transferDeadline)<=Date.now();
+  if(label===profit.label)label=expired?'已过确认期限':'转账待核对';
+  Object.assign(profit,{awaiting:false,review:true,label:expired?'已过确认期限':'转账待核对',amountLabel:'待核对金额'});
+ }
+ return {...r,...officerSettlement(r),profit,legacyGross:legacyGross(r),deadline:officerDate(transfer?.transferDeadline),cash:officerMoney(r.cashMerchandiseCents),
   refund:officerMoney(r.refundedMerchandiseCents),attributionEstimate:officerMoney(r.attributionReviewCents),
   pending:officerMoney(pending+(r.attributionReviewCents??0)),
   available:officerMoney(available),
   settled:officerMoney(r.settledCents),recovery:officerMoney(r.outstandingRecoveryCents),
-  rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label:officerOrderStatus(r),
+  rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label,
   image:catalogShareCover(nativeCatalogImage(r.productImage),'/pages/sharing-officer/assets'),variant:catalogSkuLabel(r.productName,r.skuLabel)};
 }
 function settlementRow(r:any){return {...r,date:officerDate(r.paidAt||r.createdAt),gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),...officerSettlement(r)};}
@@ -104,15 +118,21 @@ Page({
  alive:false,visible:false,epoch:0,session:'',context:0,qrPath:'',
  qualificationKey:'',
  resumePurchases:'',purchaseAttempt:0,
- resumeTransfer:'',transferTimer:null as ReturnType<typeof setTimeout>|null,
+ resumeTransfer:'',historyAttempt:0,transferTimer:null as ReturnType<typeof setTimeout>|null,
+ deadlineTimer:null as ReturnType<typeof setTimeout>|null,
  reviewTimer:null as ReturnType<typeof setTimeout>|null,
  reviewApprovalTimer:null as ReturnType<typeof setTimeout>|null,
  reviewFailures:0,
  agreementConsent:null as AgreementIdentity|null,agreementDeadline:0,agreementTick:null as ReturnType<typeof setInterval>|null,agreementExit:null as ReturnType<typeof setTimeout>|null,
- data:{offsetOpen:false,...cleared,agreementAttempt:0,chromeStyle:currentChromeStyle(),fulfillmentOptions,referrerOnly:false,loading:true,busy:false,stateLabel:'',rate:'',releaseDays:0,hasDashboard:false,giftMode:false},
+ data:{offsetOpen:false,rulesOpen:false,...cleared,agreementAttempt:0,chromeStyle:currentChromeStyle(),fulfillmentOptions,referrerOnly:false,loading:true,busy:false,stateLabel:'',rate:'',releaseDays:0,hasDashboard:false,giftMode:false},
  onLoad(query:Record<string,string>){this.alive=true;this.setData({referrerOnly:query.mode==='referrer',giftMode:query.mode==='gift'});},
  onShow(){
   wx.hideShareMenu();
+  if(this.visible&&this.data.sheet==='detail'&&this.data.selected?.profit?.transfer){
+   this.resumeTransfer=this.data.selected.id;
+   this.stopTransferTimer();
+   this.setData({...emptyRecords,sheet:'',busy:false});
+  }
   this.visible=true;
   this.epoch++;
   this.reviewFailures=0;
@@ -124,7 +144,7 @@ Page({
    this.agreementConsent=null;
    discardQualificationPurchase(this.qualificationKey);
    this.qualificationKey='';
-   this.setData({...cleared});
+   this.setData({...cleared,rulesOpen:false});
   }
   this.session=session;
   this.context=context;
@@ -188,17 +208,18 @@ Page({
    const reviewApproved=newlyApproved||(canCelebrate&&sameMember&&this.data.reviewApproved);
    if(!reviewApproved)this.stopReviewApproval();
    const confirmingProfit=wallet.profitConsentRequired===true;
-   const canConfirm=confirmingProfit||wallet.canApply===true;
+   const canConfirm=confirmingProfit||wallet.applicationOpen!==false&&wallet.canApply===true;
    const effectiveAgreement=confirmingProfit?profitAgreement:applicationAgreement;
-   const agreement:AgreementDocument|null=effectiveAgreement?.title&&Array.isArray(effectiveAgreement.sections)?effectiveAgreement:null;
+   const agreement=readableAgreement(effectiveAgreement);
    // An application and a new settlement consent are separate decisions even for the same version.
    if(!sameMember)this.resumeTransfer='';
    if(!canConfirm||!sameMember||confirmingProfit!==this.data.confirmingProfit||!sameAgreement(agreement,this.agreementConsent))this.agreementConsent=null;
    const inQualificationView=!this.data.giftMode&&!this.data.referrerOnly&&(!wallet.officer||wallet.officer.state==='rejected');
-   const qualificationPurchaseNeeded=inQualificationView&&!confirmingProfit&&!wallet.rootException&&wallet.policy?.enabled===true&&wallet.qualification?.met===false;
+   const qualificationPurchaseNeeded=inQualificationView&&wallet.applicationOpen!==false&&!!agreement?.effectiveOn&&
+    !confirmingProfit&&!wallet.rootException&&wallet.policy?.enabled===true&&wallet.qualification?.met===false;
    const returnedAfterCelebration=wallet.qualification?.met===true&&consumeQualificationReturn(this,wallet.memberId);
    let qualificationMotion:QualificationMotion='';
-   if(inQualificationView&&wallet.qualification?.met===true&&!shouldReduceMotion()){
+   if(inQualificationView&&wallet.applicationOpen!==false&&wallet.qualification?.met===true&&!shouldReduceMotion()){
     const newlyAchieved=!returnedAfterCelebration&&sameMember&&previous.qualification?.met===false;
     qualificationMotion=newlyAchieved?'achieved':this.data.qualificationMotion||'entry';
    }
@@ -227,6 +248,14 @@ Page({
     },reviewApprovalMs);
    }
    if(this.data.giftMode){await this.loadGiftOffers(epoch);return;}
+   // A catalog failure must never prevent return from WeChat to the original receipt.
+   if(!more&&this.resumeTransfer&&sameMember&&!this.data.referrerOnly){
+    const orderId=this.resumeTransfer;
+    await this.openTransferOrder(orderId,epoch);
+    if(!this.current(epoch))return;
+    this.resumeTransfer='';
+    if(currentTab==='overview'&&this.data.sheet==='detail')return;
+   }
    const showProducts=wallet.officer?.state==='active'||wallet.officer?.state==='promotion_only'&&wallet.canShare;
    if(!this.data.referrerOnly&&showProducts&&this.data.tab==='overview')await this.loadProducts(false,epoch);
    if(!this.data.referrerOnly&&this.data.tab!=='overview'){
@@ -260,11 +289,6 @@ Page({
      this.resumePurchases='';
      if(selected){this.setData({selected,sheet:'customer'});void this.purchases();}
     }
-   }
-   if(!more&&this.current(epoch)&&this.resumeTransfer&&sameMember&&!this.data.giftMode&&!this.data.referrerOnly){
-    const orderId=this.resumeTransfer;
-    this.resumeTransfer='';
-    await this.openTransferOrder(orderId,epoch);
    }
   }catch(error){
    if(this.current(epoch)){
@@ -308,7 +332,8 @@ Page({
   });
   this.setData({products:[...(more?this.data.products:[]),...products],productCursor:page.nextCursor,moreProducts:Boolean(page.nextCursor)});},
  qualifyPurchase(){
-  if(!this.current()||!this.data.qualificationPurchaseNeeded||this.data.loading||this.data.busy||this.data.pending||this.data.qualificationOpening)return;
+  if(!this.current()||!this.data.qualificationPurchaseNeeded||this.data.wallet?.applicationOpen===false||!this.data.agreement?.effectiveOn||
+    this.data.loading||this.data.busy||this.data.pending||this.data.qualificationOpening)return;
   const key=beginQualificationPurchase(this,this.data.memberId);
   if(!key)return;
   this.qualificationKey=key;
@@ -351,14 +376,16 @@ Page({
   this.agreementDeadline=0;
  },
  openAgreement(){
-  if(!this.current()||(!this.data.canConfirm&&!this.data.qualificationPurchaseNeeded)||this.data.loading||this.data.busy||this.data.pending||this.data.sheet||this.data.agreementOpen)return;
+  if(!this.current()||this.data.tab!=='overview'||this.data.giftMode||this.data.referrerOnly||this.data.loading||this.data.busy||this.data.pending||this.data.sheet||this.data.agreementOpen)return;
   if(!this.data.agreement){wx.showToast({title:'协议暂未加载，请下拉刷新',icon:'none'});return;}
   const attempt=this.data.agreementAttempt+1;
-  this.agreementDeadline=this.data.agreement.effectiveOn&&this.data.canConfirm?Date.now()+10_000:0;
-  this.setData({...agreementReset,agreementOpen:true,agreementReduced:shouldReduceMotion(),agreementAttempt:attempt});
-  if(this.agreementDeadline)this.agreementTick=setInterval(()=>this.updateAgreementTime(attempt),200);
-  wx.nextTick(()=>{
+  this.setData({...agreementReset,agreementOpen:true,agreementReduced:shouldReduceMotion(),agreementAttempt:attempt},()=>{
    if(!this.readingAgreement(attempt))return;
+   if(this.data.agreement?.effectiveOn&&this.data.canConfirm){
+    this.agreementDeadline=Date.now()+10_000;
+    this.agreementTick=setInterval(()=>this.updateAgreementTime(attempt),200);
+   }
+   if(!wx.createSelectorQuery)return;
    const query=wx.createSelectorQuery();
    query.select('#officer-agreement-scroll').boundingClientRect();
    query.select('#officer-agreement-body').boundingClientRect();
@@ -407,6 +434,7 @@ Page({
  },
  applicationConsent(){
   if(!this.data.canConfirm||!this.current()||this.data.agreementOpen||this.data.loading)return null;
+  if(!this.data.confirmingProfit&&this.data.wallet?.applicationOpen===false)return null;
   if(!this.data.agreement?.effectiveOn){wx.showToast({title:this.data.agreement?'合作协议尚未启用':'协议暂未加载，请下拉刷新',icon:'none'});return null;}
   if(!sameAgreement(this.data.agreement,this.agreementConsent)){wx.showToast({title:'请阅读并勾选分享官合作协议',icon:'none'});return null;}
   return this.agreementConsent;
@@ -428,6 +456,8 @@ Page({
  close(){
   if(this.data.busy)return;
   const reload=this.data.tab==='overview'&&this.data.selected?.profit?.transfer;
+  this.historyAttempt++;
+  this.stopTransferTimer();
   this.purchaseAttempt++;this.cleanupQr();
   this.setData({sheet:'',selected:null,transferNotice:'',transferAllowed:false,history:[],historyCursor:null,historyMore:false,historyLoading:false,assets:null,preview:null,error:''});
   if(reload)void this.load();
@@ -449,7 +479,7 @@ Page({
    if(!this.current(epoch))return;
    if(action==='confirm_profit'||action==='apply')this.agreementConsent=null;
    this.setData({sheet:'',preview:null,agreementChecked:!!this.agreementConsent});
-   wx.showToast({title:action==='confirm_profit'?'分账协议已确认':action==='apply'?(result?.state==='active'?'已开通':'申请已提交'):result?.pendingReferrer?'已记录，待首笔有效成交':'推荐人已更新',icon:'success'});
+   wx.showToast({title:action==='confirm_profit'?'协议已确认':action==='apply'?(result?.state==='active'?'已开通':'申请已提交'):result?.pendingReferrer?'已记录，待首笔有效成交':'推荐人已更新',icon:'success'});
    await this.load();
   }
   catch(error){if(this.current(epoch)){
@@ -534,13 +564,14 @@ Page({
   this.setData({sheet:'customer',history:[],historyMore:false,historyCursor:null,historyLoading:false,error:''});
  },
  toggleOffsets(){this.setData({offsetOpen:!this.data.offsetOpen});},
+ toggleRules(){this.setData({rulesOpen:!this.data.rulesOpen});},
  async detail(e:WechatMiniprogram.TouchEvent){
-  if(this.data.busy)return;
+  if(!this.current()||this.data.busy||this.data.loading||this.data.sheet)return;
   const selected=this.data.items.find(v=>v.id===e.currentTarget.dataset.id);
   if(selected)await this.showDetail(selected);
  },
  async showDetail(selected:any){
-  this.setData({sheet:'detail',offsetOpen:false,selected,transferAllowed:false,transferNotice:'',history:[],historyCursor:null,historyMore:false});
+  this.setData({sheet:'detail',offsetOpen:false,selected,transferAllowed:false,transferNotice:'',error:'',history:[],historyCursor:null,historyMore:false,historyLoading:false});
   if(this.data.tab==='orders'||selected.profit?.transfer)await this.readHistory();
  },
  async openPendingTransfer(){
@@ -549,7 +580,7 @@ Page({
   if(!commerceUuid.test(id))return;
   this.setData({busy:true,error:''});
   try{await this.openTransferOrder(id,epoch);}
-  catch{if(this.current(epoch))this.setData({error:'收款状态已变更，请刷新订单'});}
+  catch{if(this.current(epoch))this.setData({error:'暂时无法读取收款订单'});}
   finally{if(this.current(epoch))this.setData({busy:false});}
  },
  async openTransferOrder(id:string,epoch:number){
@@ -567,6 +598,24 @@ Page({
  stopTransferTimer(){
   if(this.transferTimer!==null)clearTimeout(this.transferTimer);
   this.transferTimer=null;
+  if(this.deadlineTimer!==null)clearTimeout(this.deadlineTimer);
+  this.deadlineTimer=null;
+ },
+ watchDeadline(){
+  const selected=this.data.selected;
+  if(!canReceive(selected))return;
+  const delay=Date.parse(selected.profitSharing.transferDeadline)-Date.now();
+  // Confirmations last at most 24 hours. Avoid overflowing setTimeout on an inconsistent clock.
+  if(delay>86400_000)return;
+  this.deadlineTimer=setTimeout(()=>{
+   this.deadlineTimer=null;
+   if(!this.current()||this.data.sheet!=='detail'||this.data.selected?.id!==selected.id)return;
+   if(canReceive(this.data.selected)){this.watchDeadline();return;}
+   const row={...this.data.selected,...orderAmounts(this.data.selected)};
+   this.setData({selected:row,transferAllowed:false,transferNotice:'',
+    items:this.data.items.map(item=>item.id===row.id?row:item)});
+   if(!this.data.busy)void this.readHistory();
+  },Math.max(0,delay));
  },
  async confirmTransfer(){
   const selected=this.data.selected;
@@ -574,7 +623,7 @@ Page({
      this.data.historyLoading||this.data.loading||this.data.pending||this.data.memberId!==this.data.wallet?.memberId)return;
   if(!canReceive(selected)){await this.refreshTransfer();return;}
   if(!wx.canIUse?.('requestMerchantTransfer')||typeof wx.requestMerchantTransfer!=='function'){
-   this.setData({transferNotice:'当前微信版本不支持确认收款，请更新微信后重试。'});return;
+   this.setData({transferNotice:'请更新微信后确认收款。'});return;
   }
   const epoch=this.epoch,id=selected.id;
   let handled=false;
@@ -587,6 +636,7 @@ Page({
    void this.readHistory();
   };
   this.setData({busy:true,transferNotice:'',error:''});
+  this.transferTimer=setTimeout(()=>finish('收款页打开超时，请重试。'),15_000);
   try{
    // Only pass these short-lived parameters to WeChat. Never store them in page data or a command.
    const ticket=await officerRead<{mchId:string;appId:string;package:string}>(this,`/v1/me/sharing-officer/orders/${id}/transfer-confirmation`);
@@ -594,37 +644,51 @@ Page({
    if(!canReceive(this.data.selected)||!ticket?.appId||ticket.appId!==wx.getAccountInfoSync().miniProgram.appId||
       typeof ticket.mchId!=='string'||!/^\d{1,32}$/.test(ticket.mchId)||typeof ticket.package!=='string'||
       !ticket.package.trim()||ticket.package.length>1024){
-    finish('收款信息已变化，请刷新核对。');return;
+    finish('收款信息已更新，请刷新。');return;
    }
-   const recheck=()=>finish('已返回订单，到账结果以微信核实状态为准。');
-   this.transferTimer=setTimeout(recheck,60_000);
+   const recheck=()=>finish('微信尚未确认到账，请稍后刷新。');
+   if(this.transferTimer!==null)clearTimeout(this.transferTimer);
+   this.transferTimer=setTimeout(()=>finish('微信未返回结果，请核对收款状态。'),60_000);
    wx.requestMerchantTransfer({
     appId:ticket.appId,mchId:ticket.mchId,package:ticket.package,
-    success:recheck,fail:()=>finish('收款未完成或已取消，请核对状态后重试。'),complete:recheck
+    success:recheck,fail:result=>finish(/cancel/i.test(result?.errMsg)?'已取消收款':'未能确认收款，请重试。'),complete:recheck
    });
-  }catch{finish('暂时无法打开收款页，请刷新状态后重试。');}
+  }catch{finish('收款页暂时无法打开，请重试。');}
  },
  async refreshTransfer(){
-  if(!this.current()||this.data.busy||this.data.loading||this.data.historyLoading||!this.data.selected?.profit?.transfer)return;
+  if(!this.current()||this.data.busy||this.data.loading||this.data.historyLoading||this.data.sheet!=='detail'||!this.data.selected?.profit?.transfer)return;
   this.setData({transferNotice:'',error:''});
   await this.readHistory();
  },
- async readHistory(more=false){const selected=this.data.selected;if(!selected||this.data.sheet!=='detail'||this.data.historyLoading)return;const epoch=this.epoch;this.setData({historyLoading:true,transferAllowed:false});try{
-  const data=await officerRead(this,`/v1/me/sharing-officer/orders/${selected.id}?limit=20${more&&this.data.historyCursor?'&cursor='+encodeURIComponent(this.data.historyCursor):''}`);
-  if(!this.current(epoch)||this.data.sheet!=='detail'||this.data.selected?.id!==selected.id)return;
-  const row=data.order?.id===selected.id
-   ?{...selected,...orderAmounts(data.order),buyer:selected.buyer,orderedAt:selected.orderedAt}:selected;
-  this.setData({selected:row,items:this.data.items.map(item=>item.id===row.id?row:item),
-   transferAllowed:data.order?.id===selected.id&&canReceive(row),
-   transferNotice:row.profit?.awaiting?this.data.transferNotice:'',
-   history:[...(more?this.data.history:[]),...data.items.map((entry:any)=>officerHistoryRow(entry,!!row.profit))],
-   historyCursor:data.nextCursor,historyMore:data.hasMore});
- }catch(e){
-  if(!this.current(epoch)||this.data.sheet!=='detail'||this.data.selected?.id!==selected.id)return;
-  if([401,403,404].includes(Number((e as {status?:number}).status)))this.setData({...emptyRecords,sheet:''});
-  this.setData({error:officerError(e)});
- }finally{if(this.current(epoch)&&this.data.selected?.id===selected.id)this.setData({historyLoading:false});}},
- moreHistory(){void this.readHistory(true);},
+ async readHistory(more=false){
+  const selected=this.data.selected;
+  if(!this.current()||!selected||this.data.sheet!=='detail'||this.data.historyLoading)return;
+  const epoch=this.epoch,attempt=++this.historyAttempt;
+  const current=()=>this.current(epoch)&&this.historyAttempt===attempt&&this.data.sheet==='detail'&&this.data.selected?.id===selected.id;
+  this.stopTransferTimer();
+  this.setData({historyLoading:true,transferAllowed:false,error:''});
+  try{
+   const data=await officerRead(this,`/v1/me/sharing-officer/orders/${selected.id}?limit=20${more&&this.data.historyCursor?'&cursor='+encodeURIComponent(this.data.historyCursor):''}`);
+   if(!current())return;
+   if(selected.profit?.transfer&&(data.order?.id!==selected.id||data.order.profitSharing?.channel!=='merchant_transfer')){
+    this.setData({transferNotice:'',error:'收款状态未更新，请刷新。'});return;
+   }
+   const row=data.order?.id===selected.id
+    ?{...selected,...orderAmounts(data.order),buyer:selected.buyer,orderedAt:selected.orderedAt}:selected;
+   this.setData({selected:row,items:this.data.items.map(item=>item.id===row.id?row:item),
+    transferAllowed:data.order?.id===selected.id&&canReceive(row),
+    transferNotice:row.profit?.awaiting?this.data.transferNotice:'',
+    history:[...(more?this.data.history:[]),...data.items.map((entry:any)=>officerHistoryRow(entry,!!row.profit))],
+    historyCursor:data.nextCursor,historyMore:data.hasMore});
+   this.watchDeadline();
+  }catch(e){
+   if(!current())return;
+   if([401,403,404].includes(Number((e as {status?:number}).status)))this.setData({...emptyRecords,sheet:''});
+   this.setData({transferNotice:'',error:officerError(e)});
+  }finally{if(current())this.setData({historyLoading:false});}
+ },
+ retryHistory(){if(!this.data.busy&&this.data.error)void this.readHistory();},
+ moreHistory(){if(!this.data.busy&&this.data.historyMore)void this.readHistory(true);},
  settlementOrders(){if(!this.data.selected||this.data.busy)return;const selected=this.data.selected;this.setData({tab:'orders',orderLineId:selected.id,sourcePeriod:selected.period,sheet:'',items:[],nextCursor:null,hasMore:false});void this.load();},
  clearSource(){if(this.data.busy)return;this.setData({orderLineId:'',sourcePeriod:'',items:[],nextCursor:null,hasMore:false});void this.load();}
 

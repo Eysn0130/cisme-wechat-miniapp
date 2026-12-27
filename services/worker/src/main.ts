@@ -114,6 +114,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ?new SharingProfitWorker(pool,config,config.commerce.formalProtocol,formalProtocol.channel,transfers):null;
   const profitWorker=profitProcessor?startWorkerLoop(()=>profitProcessor.runOne(),
     error=>console.error('CISME_SHARING_PROFIT_FAILED',safeFailureFields(error)),5000):null;
+  const conflictWorker=transfers&&profitProcessor?startWorkerLoop(async()=>{await profitProcessor.recheckTransferConflict();},
+    error=>console.error('CISME_SHARING_TRANSFER_CONFLICT_FAILED',safeFailureFields(error)),60_000):null;
   const profitBills=formalProtocol&&config.commerce.formalProtocol&&config.wechatProfitSharing
     ?new SharingProfitBills(pool,config,config.commerce.formalProtocol.merchantId,formalProtocol.channel):null;
   const billWorker=profitBills?startWorkerLoop(()=>profitBills.runOne(),
@@ -121,7 +123,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const recoveryWorker=formalProtocol
     ?startFormalRecoveryWorker(config,pool,formalProtocol,error=>console.error("CISME_FORMAL_RECOVERY_FAILED",safeFailureFields(error))):null;
   const stop = async () => {
-    await Promise.all([historicalWorker?.stop(),transferBillWorker?.stop(),billWorker?.stop(),profitWorker?.stop(),pickupWorker?.stop(),shippingWorker?.stop(),receiptWorker?.stop(),giftReceiptWorker?.stop(),logisticsMessageWorker?.stop(),tradeWorker?.stop(),recoveryWorker?.stop(),moneyWorker?.stop(),safetyWorker?.stop(),sharingWorker.stop(),worker.stop()]);
+    await Promise.all([conflictWorker?.stop(),historicalWorker?.stop(),transferBillWorker?.stop(),billWorker?.stop(),profitWorker?.stop(),pickupWorker?.stop(),shippingWorker?.stop(),receiptWorker?.stop(),giftReceiptWorker?.stop(),logisticsMessageWorker?.stop(),tradeWorker?.stop(),recoveryWorker?.stop(),moneyWorker?.stop(),safetyWorker?.stop(),sharingWorker.stop(),worker.stop()]);
     await pool.end();
   };
   process.once("SIGTERM", () => void stop());

@@ -342,12 +342,19 @@ export class SharingOfficerService {
    const promotionOnly=officer?.state==='promotion_only';
    const offersApplication=Boolean(p?.enabled&&(!officer||['rejected','terminated','promotion_only'].includes(officer.state)));
    const rootException=offersApplication&&await sharingRootException(client,this.config,actor);
-   const canApply=offersApplication&&(rootException||!promotionOnly&&qualification.met);
-   return {memberId:actor,officer:officerView(officer),policy:officerPolicyView(officer?.v2_application_version&&p?{...p,basis_points:sharingV2BasisPoints}:p,this.wechatProfitSharingEnabled,this.bankPayoutRetired,this.wechatOfficerTransferEnabled),relation,
+   const effectiveOn=this.effectiveAgreementDate();
+   const applicationOpen=Boolean(p?.enabled&&(!this.bankPayoutRetired||effectiveOn));
+   const canApply=applicationOpen&&offersApplication&&(rootException||!promotionOnly&&qualification.met);
+   // Older clients infer a purchase CTA from policy.enabled alone. Suppress
+   // it only for prospective applicants; keep active sharing and attribution.
+   const policy=officerPolicyView(officer?.v2_application_version&&p?{...p,basis_points:sharingV2BasisPoints}:p,
+    this.wechatProfitSharingEnabled,this.bankPayoutRetired,this.wechatOfficerTransferEnabled);
+   if(policy&&!applicationOpen&&(!officer||officer.state==='rejected'))policy.enabled=false;
+   return {memberId:actor,officer:officerView(officer),applicationOpen,policy,relation,
     awaitingTransferOrderId,profitConsentRequired,profitAgreement:profitConsentRequired?profitAgreement:null,
     pendingReferrer,linkReferrer,
     qualification,canApply,...(rootException?{rootException:true}:{}),
-    ...(offersApplication?{applicationAgreement:applicationAgreement(this.effectiveAgreementDate(),this.bankPayoutRetired,Boolean(this.config.wechatOfficerTransfer))}:{}),
+    ...(offersApplication?{applicationAgreement:applicationAgreement(effectiveOn,this.bankPayoutRetired,Boolean(this.config.wechatOfficerTransfer))}:{}),
     canShare:Boolean(p?.enabled&&(officer?.state==='active'||promotionOnly&&rootException)),payee:payee?{version:payee.version,updatedAt:payee.updated_at}:null,
     metrics,orderMonths,customerCount};
   },'REPEATABLE READ');
@@ -392,8 +399,9 @@ export class SharingOfficerService {
     if(officer&&!['rejected','terminated','promotion_only'].includes(officer.state))fail('SHARING_APPLICATION_EXISTS','申请已提交，请查看当前状态');
     const rootException=await sharingRootException(client,this.config,actor);
     if(officer?.state==='promotion_only'&&!rootException)fail('SHARING_OFFICER_INACTIVE','分享官资格当前不可推广',403);
-    if(!rootException&&!(await sharingQualification(client,actor)).met)fail('SHARING_PURCHASE_REQUIRED','购买精华套组1组后可申请；退款或售后中的商品暂不计入',409);
     const effectiveOn=this.effectiveAgreementDate();
+    if(this.bankPayoutRetired&&!effectiveOn)fail('SHARING_AGREEMENT_NOT_EFFECTIVE','分享官申请暂未开放',409);
+    if(!rootException&&!(await sharingQualification(client,actor)).met)fail('SHARING_PURCHASE_REQUIRED','购买精华套组1组后可申请；退款或售后中的商品暂不计入',409);
     const document=effectiveOn?applicationAgreement(effectiveOn,this.bankPayoutRetired,Boolean(this.config.wechatOfficerTransfer)):null;
     if(document)requireAcceptance(input,document);
     else if(this.bankPayoutRetired||rootException||input.agreement!==undefined||officer?.v2_application_version)
@@ -680,8 +688,8 @@ export class SharingOfficerService {
    if(action==='transfer_customer')return transferSharingCustomer(client,this.config,actor,input);
    if(action==='policy'){
     await this.require(client,actor,'commission.rate.manage');const p=sharingPolicyInput(input);
-    if(this.wechatProfitSharingEnabled&&p.basisPoints!==sharingV2BasisPoints)
-     fail('SHARING_PROFIT_RATE_LOCKED','微信分账订单的税前佣金比例为30%',422);
+    if(this.bankPayoutRetired&&p.basisPoints!==sharingV2BasisPoints)
+     fail('SHARING_PROFIT_RATE_LOCKED','分享官税前佣金比例固定为30%',422);
     if(this.wechatProfitSharingEnabled&&this.config.wechatProfitSharing&&p.releaseDays>=this.config.wechatProfitSharing.freezeDays)
      fail('SHARING_PROFIT_RELEASE_INVALID','收货后等待天数须短于微信分账期限',422);
     const current=(await client.query(currentSharingPolicySql)).rows[0];if((current?.version??0)!==int(input.expectedVersion,'规则版本',0,2_000_000_000))fail('VERSION_CONFLICT','规则已更新，请重新加载');
