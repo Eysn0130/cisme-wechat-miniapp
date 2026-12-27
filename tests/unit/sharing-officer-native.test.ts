@@ -694,6 +694,104 @@ it('offers only promotion, order and customer tabs and rejects stale payout entr
  expect(m.command).not.toHaveBeenCalled();
 });
 
+const incomeWallet=(claimableCount:unknown)=>({...approvedReview,policy:profitWallet.policy,claimableCount,
+ metrics:{...wallet.metrics,availableCents:8940,orderCount:42}});
+async function incomePage(count:unknown=21){
+ vi.useFakeTimers();
+ m.read.mockResolvedValue(incomeWallet(count));
+ const p=await mount('consumer');p.onShow();await flush();return p;
+}
+
+it('requests all eligible originals once, regardless of filters, and never treats the accepted count as actual income',async()=>{
+ const p=await incomePage();
+ p.setData({orderMonth:'2026-11',fulfillmentIndex:3,nextCursor:'only-one-page',items:[{id:'ignore-this-id'}]});
+ expect(p.data.wallet.claimableCount).toBe(21);
+ const submission=deferred();m.command.mockReturnValueOnce(submission.promise);
+ const sending=p.requestAllProfit({currentTarget:{dataset:{amountCents:1,orderId:'wrong',recipient:'other'}}});
+ expect(p.data).toMatchObject({busy:true,requestingAll:true});
+ await p.requestAllProfit();
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'request_all_profit',{});
+ expect(wx.showModal).not.toHaveBeenCalled();
+ m.read.mockResolvedValueOnce(incomeWallet(0));
+ submission.resolve({requested:true,requestedCount:19});await sending;
+ expect(wx.showToast).toHaveBeenCalledWith({title:'已申请 19 笔',icon:'none'});
+ expect(p.data).toMatchObject({busy:false,requestingAll:false,wallet:{claimableCount:0},metrics:{settledNetCents:'0.00'}});
+ await p.requestAllProfit();
+ m.read.mockResolvedValueOnce({...incomeWallet(0),metrics:{...wallet.metrics,settledNetCents:7083}});
+ await vi.advanceTimersByTimeAsync(5000);
+ expect(p.data.metrics.settledNetCents).toBe('70.83');
+ expect(m.read.mock.calls.map(([,path])=>path)).toEqual(Array(3).fill('/v1/me/sharing-officer'));
+ expect(m.command).toHaveBeenCalledOnce();
+});
+
+it('shows one bulk action only for a positive wallet count and keeps the separate single-order entry',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const markup=await readFile('apps/miniprogram/pages/sharing-officer/index.wxml','utf8');
+ expect(markup.match(/bindtap="requestAllProfit"/g)).toHaveLength(1);
+ expect(markup).toContain('wallet.claimableCount>0&&!pending');
+ expect(markup).toContain('全部提取（{{wallet.claimableCount}}笔）');
+ expect(markup).toContain('本次可提订单将逐笔分至本人微信零钱');
+ expect(markup).toContain('bindtap="requestProfit"');
+ expect(markup).toContain('买家付款后 30 天内完成');
+ expect(markup).not.toContain('逐单');
+ const p=await incomePage(0);
+ for(const count of [0,-1,1.2,'3',null,undefined]){
+  m.read.mockResolvedValueOnce(incomeWallet(count));await p.load();
+  expect(p.data.wallet.claimableCount).toBe(0);await p.requestAllProfit();
+ }
+ m.read.mockResolvedValueOnce({...incomeWallet(3),policy:{wechatProfitSharing:false}});
+ await p.load();await p.requestAllProfit();expect(p.data.wallet.claimableCount).toBe(0);
+ expect(m.command).not.toHaveBeenCalled();
+});
+
+it.each(['changed','empty'])('rechecks a stale %s bulk request without assuming any payout',async race=>{
+ const p=await incomePage();
+ if(race==='changed')m.command.mockRejectedValueOnce({code:'SHARING_PROFIT_REQUEST_UNAVAILABLE',status:409});
+ else m.command.mockResolvedValueOnce({requested:false,requestedCount:0});
+ m.read.mockResolvedValueOnce(incomeWallet(0));await p.requestAllProfit();
+ expect(wx.showToast).toHaveBeenCalledWith({title:'当前暂无可提订单',icon:'none'});
+ expect(p.data.wallet.claimableCount).toBe(0);expect(p.data.metrics.settledNetCents).toBe('0.00');
+ expect(m.command).toHaveBeenCalledOnce();
+});
+
+it('recovers a lost bulk response via its original command key without replaying the request',async()=>{
+ const p=await incomePage();
+ m.command.mockImplementationOnce(async()=>{
+  m.pending={owner,key:'original-bulk-key',action:'request_all_profit',management:false,origin:'synthetic'};
+  throw {status:504};
+ });
+ await p.requestAllProfit();await p.requestAllProfit();
+ expect(p.data.pending).toMatchObject({action:'request_all_profit'});
+ m.read.mockImplementationOnce(async()=>{m.pending=null;return {state:'completed'};}).mockResolvedValueOnce(incomeWallet(0));
+ await p.recover({currentTarget:{dataset:{}}});
+ expect(m.read).toHaveBeenCalledWith({path:'/v1/me/sharing-officer/commands/original-bulk-key'});
+ expect(p.data).toMatchObject({pending:null,busy:false,wallet:{claimableCount:0}});
+ expect(m.command).toHaveBeenCalledOnce();
+});
+
+it.each(['hide','switch'])('rejects late all-order results after a %s',async change=>{
+ const p=await incomePage();
+ const submission=deferred();m.command.mockReturnValueOnce(submission.promise);
+ const sending=p.requestAllProfit();const calls=m.read.mock.calls.length;
+ if(change==='hide')p.onHide();else m.token='other-owner';
+ submission.resolve({requested:true,requestedCount:21});await sending;
+ await vi.advanceTimersByTimeAsync(180000);
+ expect(m.read).toHaveBeenCalledTimes(calls);expect(wx.showToast).not.toHaveBeenCalled();
+ expect(p.data.metrics.settledNetCents).toBe('0.00');expect(m.command).toHaveBeenCalledOnce();
+});
+
+it('ignores an older income poll and picks up newly eligible orders without automatically requesting them',async()=>{
+ const p=await incomePage();
+ const slow=deferred();m.read.mockReturnValueOnce(slow.promise);
+ await vi.advanceTimersByTimeAsync(5000);
+ m.command.mockResolvedValueOnce({requested:true,requestedCount:21});
+ m.read.mockResolvedValueOnce(incomeWallet(0));await p.requestAllProfit();
+ slow.resolve(incomeWallet(21));await flush();
+ expect(p.data.wallet.claimableCount).toBe(0);
+ m.read.mockResolvedValueOnce(incomeWallet(2));await vi.advanceTimersByTimeAsync(5000);
+ expect(p.data.wallet.claimableCount).toBe(2);expect(m.command).toHaveBeenCalledOnce();
+});
+
 it('silently updates aggregate income and stops once no more earnings are outstanding',async()=>{
  vi.useFakeTimers();
  const dashboard={...approvedReview,policy:profitWallet.policy,metrics:{...wallet.metrics,pendingCents:8940}};
@@ -1209,4 +1307,32 @@ it('retains an ambiguous result until it is reconciled, then rereads the current
  m.read.mockResolvedValueOnce({...response,customer:null,officer:null});
  await panel.recover(customerTap(''));await flush();
  expect(panel.data).toMatchObject({mode:'current',pending:false,customer:null,officer:null,notFound:false});
+});
+
+it('keeps record disclosure local to the open commission without changing claims or pagination',async()=>{
+ const {p,model}=await autoOrders();
+ model.order={...requestable,refundedMerchandiseCents:3000};
+ await openCommission(p);
+ expect(p.data.historyOpen).toBe(false);
+ expect(p.data.history).toHaveLength(1);
+ const reads=m.read.mock.calls.length;
+ p.toggleHistory();
+ expect(p.data.historyOpen).toBe(true);
+ expect(m.read).toHaveBeenCalledTimes(reads);
+ expect(m.command).not.toHaveBeenCalled();
+ await p.readHistory(false,true);
+ expect(p.data.historyOpen).toBe(true);
+ p.toggleHistory();
+ expect(p.data.historyOpen).toBe(false);
+ expect(p.data.history).toHaveLength(1);
+ p.toggleHistory();p.close();
+ expect(p.data.historyOpen).toBe(false);
+ await openCommission(p);
+ expect(p.data.historyOpen).toBe(false);
+ expect(m.command).not.toHaveBeenCalled();
+ const markup=await (await import('node:fs/promises')).readFile('apps/miniprogram/pages/sharing-officer/index.wxml','utf8');
+ expect(markup).toContain('aria-expanded="{{historyOpen}}"');
+ expect(markup).toContain('微信分账 · {{selected.requestDeadline}} 前提取');
+ expect(markup).toContain('已按退款后实付计算');
+ expect(markup).toMatch(/wx:if="{{historyOpen}}"[\s\S]+wx:for="{{history}}"[\s\S]+bindtap="moreHistory"/);
 });

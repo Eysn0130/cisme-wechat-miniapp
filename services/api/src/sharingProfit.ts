@@ -46,6 +46,13 @@ export class SharingProfitWorker{
       AND ((w.channel='profit_sharing' AND (w.agreement_version='V2.0.4' OR w.state='processing'))
         OR (w.channel='merchant_transfer' AND $3)) AND p.app_id=$1 AND p.merchant_id=$2
       AND (w.state='processing' OR p.verified_paid_at<=clock_timestamp()-interval '1 minute')
+      -- Do not lease and postpone every sibling of an in-flight split. Keep
+      -- its original due time, so the next receipt immediately frees the queue.
+      AND (w.state='processing' OR w.channel<>'profit_sharing' OR NOT EXISTS(
+        SELECT FROM effective_commission_order_snapshot s JOIN sharing_profit_order busy
+          ON busy.member_id=s.referrer_member_id AND busy.channel='profit_sharing'
+           AND busy.state='processing' AND NOT busy.query_only
+        WHERE s.order_id=w.order_id))
       -- A parked positive order does not need to compete with its owner's tap.
       -- Revisit it for a new request, a reversal, a possible full offset or expiry.
       AND (w.state='processing' OR w.channel<>'profit_sharing'
@@ -127,7 +134,7 @@ export class SharingProfitWorker{
   if(terms.effectiveOn<job.effective_date||(historical?
     !rules?.enabled||rules.cutoff!==job.transfer_cutoff?.toISOString()||this.transfer?.notifyUrl!==job.transfer_notify_url
     :!this.config.wechatProfitSharingEnabled))return {issue:'SUBMISSION_PAUSED'};
-  if(row.disputed||row.busy)return {issue:'ON_HOLD'};
+  if(row.disputed||row.busy)return {issue:'ON_HOLD',retrySeconds:!historical&&!row.disputed?5:300};
   const basis=Number(row.retained),amount=sharingProfitAmounts(basis);
   if(amount.gross!==Number(row.earned))return {issue:'LEDGER_MISMATCH'};
   if(amount.gross>Number(row.released)||(!historical&&amount.gross&&!row.matured))
@@ -184,6 +191,7 @@ export class SharingProfitWorker{
   // commit. Afterwards only verified settlement or an explicit failure can win.
   const reserved=await this.locked(job,async c=>{
    const plan=await this.plan(c,job);
+   if('issue' in plan&&plan.issue==='ON_HOLD'&&plan.retrySeconds===5)return 'busy' as const;
    if('issue' in plan||JSON.stringify(plan)!==JSON.stringify(preview))return null;
    const result=retry?
     await c.query(`UPDATE sharing_profit_order SET submissions=submissions+1,issue=NULL,attempts=0 WHERE order_id=$1
@@ -211,6 +219,7 @@ export class SharingProfitWorker{
    return {...job,...result.rows[0]} as Job;
   });
   if(!reserved)return this.postpone(job,'SOURCE_CHANGED',60);
+  if(reserved==='busy')return this.postpone(job,'ON_HOLD',5);
   if(reserved==='empty')return;
   let receipt;
   try{receipt=await this.channel.createProfitSharing(this.binding(reserved));}

@@ -45,6 +45,7 @@ describe("DeepSeek customer support integration", () => {
     ['我的积分怎么用？','cisme.help-points','积分明细'],
     ['我想申请推荐官','cisme.help-sharing-officer','合作协议'],
     ['分享官分账怎么收款','cisme.help-sharing-profit','本人微信零钱'],
+    ['如何一次全部提取佣金','cisme.help-sharing-profit','微信按原单分别处理'],
     ['分享官提取佣金的入口在哪里','cisme.help-sharing-profit','点击「提至微信零钱」'],
     ['佣金提取需要找人吗','cisme.help-sharing-profit','未申请不会出款'],
     ['佣金怎么计算','cisme.help-sharing-profit','预留同一基数的3%作为税费，扣除后为27%'],

@@ -234,7 +234,10 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
    if(!r.memberId||!config.wechatOfficerTransfer||!inbox)throw new DomainError('SHARING_TRANSFER_UNAVAILABLE','微信收款服务暂不可用',503);
    return inbox.confirmation(r.memberId,r.principalId,r.params.id);
   });
- app.get('/v1/me/sharing-officer',r=>officers.mine(r.memberId));
+ app.get('/v1/me/sharing-officer',(r,reply)=>{
+  reply.header('Cache-Control','private, no-store');
+  return officers.mine(r.memberId,r.principalId);
+ });
  app.post<{Body:{reveal?:boolean}}>('/v1/me/sharing-officer/payee/view',{bodyLimit:256,config:{rateLimit:{max:20,timeWindow:'1 minute'}}},(r,reply)=>{
   reply.header('Cache-Control','private, no-store');
   if(!r.body||typeof r.body.reveal!=='boolean'||Object.keys(r.body).some(key=>key!=='reveal'))
