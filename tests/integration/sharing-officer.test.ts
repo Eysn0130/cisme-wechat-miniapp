@@ -112,7 +112,7 @@ beforeAll(async()=>{
  await pool.query("INSERT INTO catalog_inventory_level(sku_id,stock_on_hand,updated_by) VALUES($1,100,'fixture')",[sku]);
  qualProduct=(await pool.query(`INSERT INTO catalog_product(code,name,source_kind,qualification_status,publication_status,created_by,updated_by,published_at) VALUES('aigerong-scalp-repair-essence-100','合成精华套组','synthetic_test','eligible','published','fixture','fixture',now()) RETURNING id`)).rows[0].id;
  qualSku=(await pool.query(`INSERT INTO catalog_sku(product_id,code,label,created_by,updated_by) VALUES($1,'QUALIFYING_ESSENCE','100mL','fixture','fixture') RETURNING id`,[qualProduct])).rows[0].id;
- await pool.query("INSERT INTO catalog_inventory_level(sku_id,stock_on_hand,updated_by) VALUES($1,240,'fixture')",[qualSku]);
+ await pool.query("INSERT INTO catalog_inventory_level(sku_id,stock_on_hand,updated_by) VALUES($1,320,'fixture')",[qualSku]);
  address=randomUUID();await pool.query(`INSERT INTO member_delivery_address(id,member_id,encrypted_payload,payload_hmac,key_version,label,client_request_key) VALUES($1,$2,'synthetic-only',$3,'fixture','home','sharing-fixture-address')`,[address,buyer.memberId,'a'.repeat(64)]);
 });
 afterAll(async()=>{await transferApp?.close();await app?.close();await pool.end();});
@@ -3708,7 +3708,9 @@ it.each(['DAILY_LIMIT','LIMIT_EXCEEDED'])('restores a fully offset supplement be
  await refund(source.order,29800,source.payment);
  rules.perUserDailyCents=200000;rules.perBillCents=20000;
  const split=await f.next();
- await sale.ready();
+ // The previous daily or per-bill delay is still scheduled; a full offset
+ // cannot consume merchant cash and is rechecked under the shared lock.
+ expect(+(await sale.read()).next_at).toBeGreaterThan(Date.now());
  expect((await s.wallet()).earningsClaimableCount).toBe(1);
  expect(await s.command('request_all_earnings')).toEqual({requested:true,requestedCount:1});
  expect(await sale.read()).toMatchObject({state:'waiting',issue:'AWAITING_OFFSET',submissions:0});

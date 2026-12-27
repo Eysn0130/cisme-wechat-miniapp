@@ -504,7 +504,8 @@ export class SharingOfficerService {
           AND (e.event<>'QUERY_ONLY' OR EXISTS(SELECT FROM sharing_profit_event f
             WHERE f.order_id=w.order_id AND f.event='FINANCE_RECHECK' AND f.id>e.id AND f.id<checked.id)))))
      AND request_binding.digest IS NOT NULL
-     AND (NOT ${requestedProfitSql} OR w.next_at<=transaction_timestamp())
+     AND (NOT ${requestedProfitSql} OR w.next_at<=transaction_timestamp()
+       OR (w.channel='merchant_transfer' AND w.issue IN ('DAILY_LIMIT','LIMIT_EXCEEDED')))
      AND ('wechat_miniprogram:'||request_identity.identity_id)=$8 AND request_identity.openid<>a.payer_openid
      AND NOT ${sharingDisputeSql('s')}
      AND NOT EXISTS(SELECT FROM commission_payment_inbox p WHERE p.order_id=o.id AND p.id<>payment.id)
