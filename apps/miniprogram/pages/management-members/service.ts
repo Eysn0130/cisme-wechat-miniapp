@@ -47,6 +47,7 @@ const emptySections:Record<string,string>={orders:'暂无本人订单',aftersale
 export const emptySectionLabel=(section:string,day:string)=>section==='care'&&day?'该日暂无护理记录':emptySections[section]??'暂无记录';
 const pointTitles:Record<string,string>={daily:'今日护理',note:'护理感受',streak7:'连续7天',streak30:'连续30天',grant_available:'获得积分',grant_frozen:'积分冻结',unfreeze:'积分解冻',debt_created:'待抵扣积分',questionnaire:'首次建档',care_day:'今日护理',care_note:'护理感受',care_streak:'连续护理',shopping:'购物奖励',first_order:'首单奖励',signup:'注册奖励',spend:'积分使用',reserve:'订单预占',release:'预占释放',expire:'积分到期',reversal:'积分退回',issue:'获得积分',grant:'获得积分',debt_offset:'抵扣待冲积分'};
 export function recordView(r:any){let title=r.title,amount='',meta=[r.number,date(r.occurredAt)].filter(Boolean).join(' · '),details=[] as string[];
+ const status=r.kind==='sharing_order'?officerOrderStatus(r):'';
  if(r.kind==='audit'){const names:Record<string,string>={'member.profile_updated':'更新个人资料','care.usage.save':'保存护理记录','consent.accept':'同意服务条款','consent.revoke':'撤回授权','care.profile.save':'更新护理档案','care.profile.complete':'完成首次建档','care_profile.save':'更新护理档案','care_profile.complete':'完成首次建档','commerce.quote.create':'确认商品与数量','commerce.order.create':'提交订单','commerce.order.cancel':'取消订单','reward.quote':'选择洗护套','reward.claim':'领取活动奖励','reward.receive':'确认奖励收货','reward.cancel':'取消奖励领取','sharing.apply':'申请分享官','sharing.bind_visit':'记录分享链接访问','sharing.change_referrer':'确认推荐人'};title=names[r.title]||(/^care/.test(r.title)?'更新护理记录':/^sharing/.test(r.title)?'更新分享官资料':/^commerce|^order/.test(r.title)?'订单操作':/^support/.test(r.title)?'联系客服':/^ugc|^editorial|^community/.test(r.title)?'社区互动':/^privacy/.test(r.title)?'资料权利申请':'账号操作');}
  else if(r.kind==='points'){title=pointTitles[r.title]||pointTitles[r.component]||pointTitles[r.state]||'积分变动';const sum=(r.changes.available||0)+(r.changes.frozen||0)+(r.changes.reserved||0);amount=sum?(sum>0?'+':'')+number(sum):'';details=Object.entries(r.changes).filter(([,v])=>Number(v)!==0).map(([k,v])=>({available:'可用',frozen:'冻结',reserved:'预占',debt:'待抵扣',used:'已用',expired:'到期'} as Record<string,string>)[k]+' '+(Number(v)>0?'+':'')+number(v));}
  else if(r.kind==='care'){meta=r.day+' · '+date(r.updatedAt,true);amount=r.rewards?`${Math.max(0,r.rewards.pointsGranted-r.rewards.pointsReversed-r.rewards.debtOffset)} 分`:'';}
@@ -56,12 +57,13 @@ export function recordView(r:any){let title=r.title,amount='',meta=[r.number,dat
   const facts=officerOrderFacts(r);
   amount=money(facts.retained);
   details=legacy?['原单不支持微信分账',(r.paymentHeldCents?'未预占税前佣金 ':'未付税前佣金 ')+legacy]
-   :profit?[profit.label,...(profit.net?['税前 ¥'+profit.gross,'预留税费 ¥'+profit.tax,
-   ...(profit.offset?['抵扣 ¥'+profit.offset]:[]),profit.amountLabel+' ¥'+profit.net]:[])]:[
-  ...(r.attributionReviewPending?['归属待财务审核']:[]),
+   :profit?[...(profit.label===status?[]:[profit.label]),...(profit.net?['税前 ¥'+profit.gross,'预留税费 ¥'+profit.tax,
+   ...(profit.offset?['抵扣 ¥'+profit.offset]:[]),profit.amountLabel+' ¥'+profit.net]:[]),
+   ...(profit.paidAt?['到账 '+profit.paidAt]:[])]:[
   ...((r.attributionReviewCents||r.pendingCents)?['待处理税前佣金 '+money((r.attributionReviewCents??0)+(r.pendingCents??0))]:[]),
   ...(r.availableCents?['已解冻税前佣金 '+money(r.availableCents)]:[])];
-  if(facts.stage&&facts.stage!==officerOrderStatus(r))details.unshift(facts.stage);
+  if(r.attributionReviewPending&&status!=='待归属审核')details.unshift('归属待财务审核');
+  if(facts.stage&&facts.stage!==status)details.unshift(facts.stage);
   if(r.refundedMerchandiseCents>0)details.push('已退商品款 '+money(r.refundedMerchandiseCents));
   for(const part of facts.balances)details.push(part.label+' ¥'+part.value);
  }
@@ -76,7 +78,7 @@ export function recordView(r:any){let title=r.title,amount='',meta=[r.number,dat
  else if(r.kind==='points_gift')amount=number(r.amount)+' 分';
  else if(r.amountCents!=null)amount=money(r.amountCents);
  if(r.expiresAt)details.push('有效至 '+date(r.expiresAt));
- const stateLabel=r.kind==='order'&&r.state==='expired'?'已超时':r.kind==='address'?(r.isDefault?'默认':''):r.kind==='audit'||r.kind==='points'?'':r.kind==='sharing_order'?officerOrderStatus(r):r.kind==='settlement'?officerLabels[r.state]||r.state:labels[r.state]||r.state||'';
+ const stateLabel=r.kind==='order'&&r.state==='expired'?'已超时':r.kind==='address'?(r.isDefault?'默认':''):r.kind==='audit'||r.kind==='points'?'':r.kind==='sharing_order'?status:r.kind==='settlement'?officerLabels[r.state]||r.state:labels[r.state]||r.state||'';
  const source=r.promotionSource??r.source;
  const commerce=['order','sharing_order','aftersale'].includes(r.kind);
  const snapshots=r.lines?.length?r.lines:commerce?[{productName:r.title,skuLabel:r.skuLabel,quantity:r.quantity,image:r.productImage}]:[];

@@ -194,6 +194,22 @@ it('separates available coupons and claims and scopes product cards to their sou
  expect(recordView({kind:'order',paidCents:29800,refundedCents:3000}).amount).toBe('¥298.00');
 });
 
+it('shows a single payment status and a verified receipt time even alongside an aftersale',async()=>{
+ const {recordView}=await import('../../apps/miniprogram/pages/management-members/service');
+ const profitSharing={channel:'profit_sharing',state:'paid',grossCents:8940,taxCents:894,offsetCents:1000,
+  netCents:7046,paidAt:'2026-12-26T20:03:00Z'};
+ const order={kind:'sharing_order',orderStatus:'paid',cashMerchandiseCents:29800,fulfillmentState:'received',profitSharing};
+ const view=recordView(order);
+ expect(view.stateLabel).toBe('零钱已到账');
+ expect(view.details).toEqual(['已收货','税前 ¥89.40','预留税费 ¥8.94','抵扣 ¥10.00','实收 ¥70.46','到账 2026-12-27 04:03']);
+ const disputed=recordView({...order,disputed:true});
+ expect(disputed.stateLabel).toBe('售后处理中');
+ expect(disputed.details).toContain('零钱已到账');
+ const unchecked=recordView({...order,profitSharing:{...profitSharing,paidAt:null}});
+ expect(unchecked.stateLabel).toBe('分账待核对');
+ expect(unchecked.details.join(' ')).not.toMatch(/到账|实收/);
+});
+
 it('shows point reasons and balance deltas without repeating storage event names',async()=>{
  const {recordView}=await import('../../apps/miniprogram/pages/management-members/service');
  const entry=recordView({kind:'points',state:'grant_available',title:'care_day',changes:{available:5}});

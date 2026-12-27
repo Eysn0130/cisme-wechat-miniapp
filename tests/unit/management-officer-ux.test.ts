@@ -70,6 +70,50 @@ it('shows a historical unpaid amount alongside the original fulfillment state',a
  expect(page.syncTimer).toBeUndefined();
 });
 
+it('rechecks the member filter instead of combining two beneficiaries in the same order sheet',async()=>{
+ const first={...order,officerCode:'CM-OLD'};
+ page.target={memberId:'officer',orderId:'one',tab:'orders'};
+ page.openedTarget=true;
+ api.read.mockResolvedValueOnce({...list,items:[first]})
+  .mockResolvedValueOnce({order:first,items:[{id:'old'}]})
+  .mockResolvedValueOnce({order:{...paid,officerCode:'CM-NEW'},items:[{id:'new'}]})
+  .mockResolvedValueOnce({...list,items:[]});
+ await page.load();
+ await page.order(tap(order.id));
+ expect(page.data.history).toMatchObject([{id:'old'}]);
+ await vi.advanceTimersByTimeAsync(5000);
+ expect(api.read).toHaveBeenLastCalledWith(page,expect.stringContaining('&memberId=officer&orderId=one'));
+ expect(page.data).toMatchObject({history:[],items:[],selected:null,sheet:'',loading:false,historyLoading:false});
+ expect(api.command).not.toHaveBeenCalled();
+});
+
+it('keeps historical disputes, gross reserves and signed corrections visible without a new payment route',async()=>{
+ const original={...order,profitSharing:null,legacyWechatPending:true,legacyUnpaidGrossCents:1100,
+  fulfillmentState:'received',disputed:true,settledCents:1000,paymentHeldCents:500,refundedMerchandiseCents:1333};
+ api.read.mockResolvedValueOnce({order:original,items:[
+  {id:'a',kind:'refund_reversal',amountCents:-400},
+  {id:'b',kind:'payment_record',orderGrossCents:1000,state:'paid'},
+  {id:'c',kind:'accrual',amountCents:3000}
+ ]});
+ await page.order(tap(order.id));
+ for(const row of [page.data.items[0],page.data.selected])expect(row).toMatchObject({
+  stage:'已收货',extra:'售后处理中',cash:'86.67',legacyGross:'¥11.00',profit:null,
+  balances:[{label:'已结清税前佣金',value:'10.00'},{label:'预占税前佣金',value:'5.00'}]
+ });
+ expect(page.data.history).toMatchObject([{label:'佣金冲回',amount:'-4.00',displayAmount:'−¥4.00'},{orderGross:'10.00'},{amount:'30.00',displayAmount:'¥30.00'}]);
+ for(const name of ['request_profit','request_all_profit','retry_profit'])await page.operate(action(name));
+ expect(api.command).not.toHaveBeenCalled();expect(wx.showModal).not.toHaveBeenCalled();
+});
+
+it.each(['waiting','processing'])('keeps a fully offset %s order distinct from a cash receipt',async state=>{
+ const offset={...order,profitSharing:{...profit,state,offsetCents:2700,netCents:0},fulfillmentState:'received'};
+ api.read.mockResolvedValueOnce({order:offset,items:[]});
+ await page.order(tap(order.id));
+ for(const row of [page.data.items[0],page.data.selected])expect(row).toMatchObject({
+  payment:state==='waiting'?'待抵扣':'抵扣中',profit:{paidAt:'',net:'0.00',amountLabel:'抵扣后收益'}
+ });
+});
+
 it('mirrors a member request in management without a payout action or a paid status',async()=>{
  const requested={...order,profitSharing:{...profit,requested:true},fulfillmentState:'received'};
  api.read.mockResolvedValueOnce({...list,items:[requested]}).mockResolvedValueOnce({order:requested,items:[]});
@@ -235,6 +279,16 @@ it.each([{state:'processing',channel:'merchant_transfer'},{state:'review',channe
  expect(api.request).not.toHaveBeenCalled();
  expect(wx.showModal).not.toHaveBeenCalled();
  expect(api.command).not.toHaveBeenCalled();
+});
+
+it.each([
+ [270,20,[{label:'待抵扣',value:'2.70'},{label:'待核税',value:'0.20'}]],
+ [0,290,[{label:'待核税',value:'2.90'}]],
+ [0,0,[{label:'待核对冲回',value:'2.90'}]]
+] as const)('separates cash %i from tax %i on both paid order surfaces',async(cash,tax,balances)=>{
+ api.read.mockResolvedValueOnce({order:{...paid,outstandingRecoveryCents:290,recoveryCashCents:cash,recoveryTaxCents:tax},items:[]});
+ await page.order(tap(order.id));
+ for(const row of [page.data.items[0],page.data.selected])expect(row).toMatchObject({payment:'零钱已到账',extra:'',balances});
 });
 
 it('checks each recovery component in cents before displaying a financial confirmation',async()=>{

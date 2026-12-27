@@ -6,7 +6,7 @@ import {DomainError} from '@cisme/domain';
 import type pg from 'pg';
 import {transaction,type DbClient} from './db.js';
 import {sharingProfitAmounts} from './commissionPolicy.js';
-import {sharingProfitAgreement,verifiedSharingOrderSql} from './sharingOfficer.js';
+import {priorityOffsetSql,profitRequestWaits,sharingProfitAgreement,verifiedSharingOrderSql} from './sharingOfficer.js';
 import {retainedCashSql,sharingDisputeSql} from './sharingOfficerV2.js';
 import {lockOfficerOrders,offsetPlan} from './sharingPayout.js';
 import {profitRequestJoins,requestedProfitSql} from './sharingProfitRequest.js';
@@ -56,7 +56,7 @@ export class SharingProfitWorker{
       -- A parked positive order does not need to compete with its owner's tap.
       -- Revisit it for a new request, a reversal, a possible full offset or expiry.
       AND (w.state='processing' OR w.channel<>'profit_sharing'
-        OR w.issue IS NULL OR w.issue NOT IN ('AWAITING_REQUEST','AWAITING_RELEASE')
+        OR w.lease IS NOT NULL OR w.issue IS NULL OR w.issue NOT IN ('AWAITING_REQUEST','AWAITING_RELEASE')
         OR p.verified_paid_at+make_interval(days=>LEAST(w.freeze_days,$4))<=clock_timestamp()+interval '1 minute'
         OR EXISTS(SELECT FROM sharing_profit_event e WHERE e.order_id=w.order_id
           AND e.event='MEMBER_REQUESTED' AND e.evidence_sha256 IS NOT NULL)
@@ -97,6 +97,31 @@ export class SharingProfitWorker{
    }
   });
  }
+ // A lease or remote read can reorder the queue. Follow the bound request
+ // sequence only while a recovery remains. Once reserved, offsetPlan already
+ // excludes the predecessor's cash from every other job.
+ private async pendingOffset(c:DbClient,member:string,orderId:string,available:number,requestId:string|null){
+  const earlier=`(${requestedProfitSql} AND ($5::bigint IS NULL OR latest_request.request_id<$5))`;
+  const {rows}=await c.query(`SELECT ${retainedCashSql} AS retained,${earlier} AS earlier
+    FROM sharing_profit_order w JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id
+    JOIN commerce_order o ON o.id=w.order_id
+    JOIN commerce_shipment ship ON ship.order_id=o.id JOIN sharing_policy policy ON policy.id=s.sharing_policy_id
+    JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
+    JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
+    ${profitRequestJoins('w')}
+    WHERE s.referrer_member_id=$1 AND w.order_id<>$2 AND ${verifiedSharingOrderSql}
+     AND w.state='waiting' AND w.channel='profit_sharing' AND w.submissions=0 AND NOT w.query_only
+     AND payment.verified_paid_at+make_interval(days=>LEAST(w.freeze_days,$3))>clock_timestamp()+interval '1 minute'
+     AND (w.issue IS NULL OR w.issue=ANY($4::text[]))
+     AND ship.receipt_confirmed_at<=clock_timestamp()-make_interval(days=>policy.release_days)
+     AND NOT ${sharingDisputeSql('s')}
+     AND (${priorityOffsetSql} OR ${earlier})`,
+    [member,orderId,this.config.wechatProfitSharing!.freezeDays,profitRequestWaits,requestId]);
+  return rows.some(row=>{
+   const net=sharingProfitAmounts(Math.max(0,Number(row.retained))).net;
+   return net>0&&(row.earlier||net<=available);
+  });
+ }
  private async plan(c:DbClient,job:Job):Promise<Plan|Pending>{
   const terms=this.config.wechatProfitSharing!;
   const historical=job.channel==='merchant_transfer',rules=this.config.wechatOfficerTransfer;
@@ -106,7 +131,7 @@ export class SharingProfitWorker{
      ${retainedCashSql} AS retained,${sharingDisputeSql('s')} AS disputed,
      request_consent.agreement_version=$5 AND request_consent.agreement_digest=$6 AS accepted,
      CASE WHEN request_identity.openid<>attempt.payer_openid THEN request_identity.openid END AS openid,
-     ${requestedProfitSql} AS requested,
+     ${requestedProfitSql} AS requested,${priorityOffsetSql} AS priority,latest_request.request_id,
      EXISTS(SELECT FROM commerce_shipment ship JOIN sharing_policy p ON p.id=s.sharing_policy_id
        WHERE ship.order_id=s.order_id AND ship.receipt_confirmed_at<=clock_timestamp()-make_interval(days=>p.release_days)) AS matured,
      (SELECT COALESCE(sum(amount_cents),0) FROM commission_ledger_entry e
@@ -129,6 +154,8 @@ export class SharingProfitWorker{
      AND NOT EXISTS(SELECT 1 FROM commission_ledger_entry e WHERE e.order_id=w.order_id AND e.kind='settlement')
      AND NOT EXISTS(SELECT 1 FROM commission_payment_inbox p WHERE p.order_id=o.id AND p.id<>payment.id)`,
    [job.order_id,this.profile.appId,this.profile.merchantId,job.transaction_id,agreement.version,agreement.digest,terms.freezeDays])).rows[0];
+  if(!historical&&job.state==='processing'&&Number(job.net_cents)>0&&!row?.requested)
+   return {issue:'ORIGINAL_CHANGED_QUERY_ONLY'};
   if(!row)return {issue:'SOURCE_MISMATCH'};
   if(row.expired)return {issue:'WINDOW_EXPIRED'};
   if(terms.effectiveOn<job.effective_date||(historical?
@@ -142,12 +169,14 @@ export class SharingProfitWorker{
   if(amount.gross&&!row.accepted)return {issue:'AWAITING_CONSENT'};
   if(amount.gross&&!row.openid)return {issue:'IDENTITY_REQUIRED'};
   await lockOfficerOrders(c,row.owner);
-  const {entries,offset}=await offsetPlan(c,row.owner,amount.net,job.order_id);
+  const {entries,offset,carry}=await offsetPlan(c,row.owner,amount.net,job.order_id);
   const net=amount.net-offset;
-  // Both the preflight and the locked reservation require the current owner's
-  // request. A previously submitted order is already bound and can only replay
-  // its original parameters. A zero-cash unfreeze needs no personal request.
+  // The preflight and locked reservation require the current owner's request.
+  // A zero-cash unfreeze needs no personal request.
   if(!historical&&job.state==='waiting'&&net>0&&!row.requested)return {issue:'AWAITING_REQUEST'};
+  if(!historical&&job.state==='waiting'&&offset>0&&(!row.priority||net>0)&&
+     await this.pendingOffset(c,row.owner,job.order_id,offset+carry,row.requested?row.request_id:null))
+   return {issue:'AWAITING_OFFSET',retrySeconds:10};
   if(historical&&net&&rules){
    if(net<10||net>rules.perBillCents)return {issue:'LIMIT_EXCEEDED'};
    // The same advisory lock covers reservation and ledger posting. Carry
@@ -191,6 +220,7 @@ export class SharingProfitWorker{
   // commit. Afterwards only verified settlement or an explicit failure can win.
   const reserved=await this.locked(job,async c=>{
    const plan=await this.plan(c,job);
+   if('issue' in plan&&plan.issue==='ORIGINAL_CHANGED_QUERY_ONLY')return 'query' as const;
    if('issue' in plan&&plan.issue==='ON_HOLD'&&plan.retrySeconds===5)return 'busy' as const;
    if('issue' in plan||JSON.stringify(plan)!==JSON.stringify(preview))return null;
    const result=retry?
@@ -219,6 +249,7 @@ export class SharingProfitWorker{
    return {...job,...result.rows[0]} as Job;
   });
   if(!reserved)return this.postpone(job,'SOURCE_CHANGED',60);
+  if(reserved==='query')return this.postpone(job,'ORIGINAL_CHANGED_QUERY_ONLY',900);
   if(reserved==='busy')return this.postpone(job,'ON_HOLD',5);
   if(reserved==='empty')return;
   let receipt;

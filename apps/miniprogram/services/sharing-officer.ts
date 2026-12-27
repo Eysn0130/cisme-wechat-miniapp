@@ -11,29 +11,32 @@ type ProfitSharing={
 };
 export function officerProfit(profit?:ProfitSharing|null){
  if(!profit)return null;
- const {state,grossCents,taxCents,netCents,offsetCents=0}=profit;
- const valid=(profit.channel==null||profit.channel==='profit_sharing')&&[grossCents,taxCents,netCents,offsetCents].every(n=>Number.isSafeInteger(n)&&n>=0)
-  &&grossCents===taxCents+netCents+offsetCents;
- const paidAt=state==='paid'&&valid&&netCents>0?officerDate(profit.paidAt):'';
- const closed=state==='closed'&&valid&&netCents===0;
+ const {state,grossCents:gross,taxCents:tax,netCents:net,offsetCents:offset=0}=profit;
+ const valid=(profit.channel==null||profit.channel==='profit_sharing')&&[gross,tax,net,offset].every(n=>Number.isSafeInteger(n)&&n>=0)
+  &&gross===tax+net+offset;
+ const paidAt=state==='paid'&&valid&&net>0?officerDate(profit.paidAt):'';
+ const closed=state==='closed'&&valid&&net===0;
  const processing=state==='processing'&&valid;
  const waiting=state==='waiting'&&valid;
  const review=!paidAt&&!closed&&!processing&&!waiting;
- const label=paidAt?'零钱已到账':closed?(offsetCents?'已全额抵扣':'无需分账'):
-  processing?'微信分账中':waiting?(profit.requested===true?'已申请':'待分账'):state==='expired'?'分账已超时':'分账待核对';
- return {label,review,paidAt,waiting,closed,
-  gross:valid?officerMoney(grossCents):'',tax:valid?officerMoney(taxCents):'',
-  offset:valid&&offsetCents?officerMoney(offsetCents):'',
-  net:valid?officerMoney(netCents):'',amountLabel:paidAt||closed?'实收':review?'待核对金额':waiting?'抵扣前收益':'预计到账'};
+ const label=paidAt?'零钱已到账':closed?(offset?'已全额抵扣':'无需分账'):
+  review?(state==='expired'?'分账已超时':'分账待核对'):
+  !net?(offset?(waiting?'待抵扣':'抵扣中'):(waiting?'待处理':'处理中')):
+  processing?'微信分账中':profit.requested===true?'已申请':'待分账';
+ const amountLabel=paidAt||closed?'实收':review?'待核对金额':offset?'抵扣后收益':
+  !net?'净收益':waiting?'抵扣前收益':'预计到账';
+ return {label,review,paidAt,waiting,closed,amountLabel,gross:valid?officerMoney(gross):'',
+  tax:valid?officerMoney(tax):'',offset:valid&&offset?officerMoney(offset):'',net:valid?officerMoney(net):''};
 }
 export function legacyGross(r:any){
  if(r.profitSharing||r.legacyWechatPending!==true)return '';
  const value=r.legacyUnpaidGrossCents;
  return Number.isSafeInteger(value)&&value>0?'¥'+officerMoney(value):'待核对';
 }
+const fulfillment:Record<string,string>={unshipped:'待发货',shipped:'待收货',received:'已收货'};
 export function officerOrderFacts(r:any){
  const receipt=officerDate(r.receiptAt),end=officerDate(r.eligibleAt);
- const stage=({unshipped:'待发货',shipped:'待收货',received:'已收货'} as Record<string,string>)[r.fulfillmentState];
+ const stage=fulfillment[r.fulfillmentState];
  const cash=r.cashMerchandiseCents;
  const retained=cash==null?null:Math.max(0,cash-(r.refundedMerchandiseCents??0));
  const balances:{label:string;value:string}[]=[];
@@ -51,21 +54,23 @@ export function officerOrderStatus(r:any){
  if(r.disputed)return '售后处理中';
  if(r.outstandingRecoveryCents)return r.recoveryCashCents===0?'待核税':'待抵扣';
  if(r.refundedMerchandiseCents>0&&r.refundedMerchandiseCents>=r.cashMerchandiseCents)return '已退款';
- if(legacyGross(r))return r.fulfillmentState==='unshipped'?'待发货':r.fulfillmentState==='shipped'?'待收货':'待核对';
+ const stage=r.fulfillmentState==='received'?'':fulfillment[r.fulfillmentState];
+ if(legacyGross(r))return stage||'待核对';
  const profit=officerProfit(r.profitSharing);
- if(profit&&(!profit.waiting||!['unshipped','shipped'].includes(r.fulfillmentState)))return profit.label;
+ if(profit&&(!profit.waiting||!stage))return profit.label;
  if(r.paymentHeldCents)return '结算中';
  if(r.settledCents)return '已结算';
  if(r.availableCents&&!profit)return '可结算';
- if(r.fulfillmentState==='unshipped')return '待发货';
- if(r.fulfillmentState==='shipped')return '待收货';
+ if(stage)return stage;
  if(r.attributionReviewPending)return '待归属审核';
  return r.pendingCents?'待计酬':r.paidAt?'无可结算佣金':'未计佣';
 }
 export function officerDate(value:string|null|undefined){if(!value)return'';const d=new Date(value);if(!Number.isFinite(d.getTime()))return'';const n=new Date(d.getTime()+8*3600_000);return n.toISOString().slice(0,16).replace('T',' ');}
 export const officerError=(error:unknown)=>String((error as {title?:string})?.title||'暂未完成，请重试');
 export function officerHistoryRow(r:any,wechat=false){const label:Record<string,string>={accrual:'计提佣金',refund_reversal:'佣金冲回',release:'税前佣金解冻',settlement:wechat?'微信结清 · 税前':'财务已结算',refund_record:'已退商品款',payment_record:'付款记录',recovery_record:'冲回已核对',offset_record:'退款抵扣'};
- return {...r,label:label[r.kind]||'佣金记录',date:officerDate(r.at),amount:officerMoney(r.kind==='refund_record'?r.merchandiseCents:r.amountCents),
+ const amount=officerMoney(r.kind==='refund_record'?r.merchandiseCents:r.amountCents);
+ return {...r,label:label[r.kind]||'佣金记录',date:officerDate(r.at),amount,
+  displayAmount:amount[0]==='-'?'−¥'+amount.slice(1):'¥'+amount,
   received:officerMoney(r.receivedCents),taxAdjustment:officerMoney(r.taxAdjustmentCents)};}
 export interface OfficerPending{owner:string;origin:string;key:string;management:boolean;action:string}
 const storage='cisme.sharing-command.v1';

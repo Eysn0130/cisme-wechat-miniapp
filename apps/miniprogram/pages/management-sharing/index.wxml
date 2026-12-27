@@ -49,11 +49,8 @@
     <text>分享官 {{item.officerCode||'—'}}</text><text class="managed-number">{{item.orderNumber}}</text>
    </view>
    <template is="officer-order-product" data="{{order:item}}"/>
-   <view wx:if="{{item.refundedMerchandiseCents||item.outstandingRecoveryCents}}" class="managed-summary">
-    <text wx:if="{{item.refundedMerchandiseCents}}">已退商品款 ¥{{item.refund}}</text>
-    <text wx:if="{{item.outstandingRecoveryCents}}" class="officer-danger-text">待核销 ¥{{item.recovery}}</text>
-   </view>
-   <view class="managed-summary managed-result">
+   <view wx:if="{{item.refundedMerchandiseCents}}" class="managed-summary">已退商品款 ¥{{item.refund}}</view>
+   <view wx:if="{{item.payment}}" class="managed-summary managed-result">
     <text class="managed-status {{item.profit.review||item.legacyGross?'officer-danger-text':''}}">{{item.payment}}</text>
     <view wx:if="{{item.profit.net}}" class="managed-total"><text>{{item.profit.amountLabel}}</text><text class="managed-value">¥{{item.profit.net}}</text></view>
     <view wx:elif="{{item.legacyGross}}" class="managed-total"><text>{{item.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}}</text><text class="managed-value">{{item.legacyGross}}</text></view>
@@ -165,7 +162,7 @@
   <block wx:if="{{historyMore||(!historyLoading&&!historyError)}}">
    <include src="/templates/officer-profit.wxml"/>
    <view wx:if="{{selected.legacyGross}}" class="officer-detail-row"><text>原单不支持微信分账</text><text>{{selected.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}} {{selected.legacyGross}}</text></view>
-   <view wx:if="{{selected.outstandingRecoveryCents}}" class="managed-summary managed-cash officer-danger-text"><text>退款待核销</text><text>¥{{selected.recovery}}</text></view>
+   <text wx:elif="{{!selected.profit&&selected.payment&&selected.payment!=='待归属审核'}}" class="officer-note">{{selected.payment}}</text>
    <button wx:if="{{scope.finance&&(selected.profitSharing.channel==='profit_sharing'||!selected.profitSharing.channel)&&selected.profitSharing.state==='review'&&selected.profitSharing.canRetry===true&&selected.profit.net}}" class="primary {{busy||pending||loading||historyLoading||historyError||error?'primary--disabled':''}}"
     data-action="retry_profit" bindtap="operate" disabled="{{busy||pending||loading||historyLoading||historyError||error}}" loading="{{busy}}">重新核验分账</button>
   <text wx:if="{{selected.attributionReviewPending}}" class="officer-note">归属待财务审核</text>
@@ -175,8 +172,8 @@
    <button class="primary {{busy||pending||!reason ? 'primary--disabled' : ''}}" data-action="approve_order_attribution" bindtap="operate" loading="{{busy}}" disabled="{{busy||pending||!reason}}">确认推广归属</button>
   </block>
   <view wx:if="{{history.length}}" class="officer-section">佣金记录</view>
-<view wx:for="{{history}}" wx:key="id" class="officer-history-record"><view class="officer-between"><text class="officer-strong">{{item.label}}</text><text wx:if="{{item.kind!=='payment_record'}}" class="officer-link">¥{{item.amount}}</text><text wx:else class="officer-link">{{item.stateLabel}}</text></view><text class="officer-muted">{{item.date}}</text>
- <block wx:if="{{item.kind==='payment_record'}}"><text class="officer-note">本单税前佣金 ¥{{item.orderGrossCents/100}} · {{item.period}}</text><text class="officer-note">整笔税前 ¥{{item.gross}}{{item.offsetCents?' · 抵扣 ¥'+item.offset:''}} · 扣税 {{item.settlementTaxCents===null?'未核定':'¥'+item.tax}} · {{item.state==='paid'?'实付':'原核定金额'}} {{item.settlementNetCents===null?'未核定':'¥'+item.net}}</text></block>
+<view wx:for="{{history}}" wx:key="id" class="officer-history-record"><view class="officer-between"><text class="officer-strong">{{item.label}}</text><text wx:if="{{item.kind!=='payment_record'}}" class="officer-link">{{item.displayAmount}}</text><text wx:else class="officer-link">{{item.stateLabel}}</text></view><text class="officer-muted">{{item.date}}</text>
+ <block wx:if="{{item.kind==='payment_record'}}"><text class="officer-note">本单税前佣金 ¥{{item.orderGross}} · {{item.period}}</text><text class="officer-note">整笔税前 ¥{{item.gross}}{{item.offsetCents?' · 抵扣 ¥'+item.offset:''}} · 扣税 {{item.settlementTaxCents===null?'未核定':'¥'+item.tax}} · {{item.state==='paid'?'实付':'原核定金额'}} {{item.settlementNetCents===null?'未核定':'¥'+item.net}}</text></block>
  <text wx:if="{{item.kind==='recovery_record'}}" class="officer-note">实收 ¥{{item.received}} · 财务税务调整 ¥{{item.taxAdjustment}}</text><text wx:if="{{item.reference}}" class="officer-reference" user-select>{{item.reference}}</text>
 </view>
   </block>

@@ -106,7 +106,7 @@ SELECT count(*) AS pending_attribution_orders FROM sharing_confirmed_order c
 -- existing suffix list is a locator only. Neither the transferability view
 -- (which also includes unreleased accruals) nor the estimate authorizes pay.
 WITH facts AS (
- SELECT s.order_id,s.basis_points,o.status,o.total_cents-o.credit_tender_cents AS checkout,
+ SELECT s.order_id,s.referrer_member_id AS beneficiary,s.basis_points,o.status,o.total_cents-o.credit_tender_cents AS checkout,
   ship.shipped_at,ship.receipt_confirmed_at,policy.release_days,
   t.state AS source_state,
   CASE WHEN COALESCE((SELECT observed.flag FROM (
@@ -208,9 +208,16 @@ WITH facts AS (
    AND merchant_state IS NULL AND basis_points=3000 AND retained>=0 AND earned=round(retained*30/100::numeric)
    AND paid=0 AND held=0 THEN round(retained*27/100::numeric) END AS simulated_net
  FROM amounts
+), exposure AS (
+ -- Group only after rounding the retained amount on each original order.
+ -- Never expose an identity or count these estimates as payable cash.
+ SELECT preview.*,
+  sum(simulated_net) OVER(PARTITION BY beneficiary,stage) AS stage_net,
+  sum(simulated_net) OVER(PARTITION BY beneficiary) AS beneficiary_net
+ FROM preview
 )
--- Identity/payee/consent/rate flags overlap. The transfer worker verifies
--- the exact V2.0.5 digest before dispatch. V2.0.4 cannot authorize transfer.
+-- Identity/payee/consent/rate flags overlap. Neither a signed agreement nor
+-- an internal ledger release can add a missing WeChat profit-sharing flag.
 SELECT COALESCE(stage,'all_historical') AS historical_stage,count(*) AS orders,
  COALESCE(sum(checkout) FILTER(WHERE stage='pending_payment'),0) AS pending_checkout_cents,
  COALESCE(sum(owed),0) AS unpaid_gross_cents,
@@ -230,8 +237,13 @@ SELECT COALESCE(stage,'all_historical') AS historical_stage,count(*) AS orders,
  count(simulated_net) AS simulated_orders,
  COALESCE(sum(owed) FILTER(WHERE simulated_net IS NOT NULL),0) AS simulated_gross_cents,
  COALESCE(sum(owed-simulated_net),0) AS simulated_reserve_cents,
- COALESCE(sum(simulated_net),0) AS simulated_net_before_offsets_cents
- FROM preview GROUP BY ROLLUP(stage) ORDER BY stage NULLS LAST;
+ COALESCE(sum(simulated_net),0) AS simulated_net_before_offsets_cents,
+ count(DISTINCT beneficiary) FILTER(WHERE simulated_net>0) AS simulated_beneficiaries,
+ COALESCE(max(simulated_net),0) AS largest_simulated_order_cents,
+ COALESCE(CASE WHEN grouping(stage)=1 THEN max(beneficiary_net) ELSE max(stage_net) END,0) AS largest_simulated_beneficiary_cents,
+ count(*) FILTER(WHERE simulated_net>0 AND identity_ok AND stage='released'
+   AND released_unpaid=owed AND receipt_confirmed_at+make_interval(days=>release_days)<=now()) AS matured_unrouted_orders
+ FROM exposure GROUP BY ROLLUP(stage) ORDER BY stage NULLS LAST;
 
 -- Each monthly line can cover several orders. Count its payment once.
 SELECT CASE WHEN payout_unknown_at IS NOT NULL THEN 'unknown' WHEN payout_by IS NOT NULL THEN 'paying'

@@ -68,16 +68,13 @@
 .managed-number{color:var(--cisme-muted);font-size:12px;font-weight:400;word-break:break-all}
 .managed-summary.managed-result{border-top:1rpx solid var(--cisme-line);padding-top:10px;margin-top:12px}
 .managed-result .managed-value{color:var(--cisme-plum);font-size:17px}
-.managed-title,.managed-ids,.managed-summary,.managed-total{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;line-height:1.5;font-variant-numeric:tabular-nums}
-.managed-title .officer-strong{min-width:0;font-weight:600;color:var(--cisme-ink);overflow-wrap:anywhere}
+.managed-title,.managed-summary,.managed-total{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;line-height:1.5;font-variant-numeric:tabular-nums}
 .managed-status{flex:none;font-size:13px;font-weight:500;color:var(--cisme-plum)}
-.managed-ids,.managed-summary{flex-wrap:wrap;color:var(--cisme-muted)}
-.managed-ids{margin-top:3px;justify-content:flex-start;font-size:var(--cisme-text-small);word-break:break-all}
-.managed-summary{margin-top:8px;font-size:13px}
+.managed-summary{flex-wrap:wrap;color:var(--cisme-muted);margin-top:8px;font-size:13px}
 .managed-total{margin-left:auto;gap:5px}
 .managed-value{font-size:16px;font-weight:600;color:var(--cisme-ink)}
 .managed-cash{margin:9px 0;font-size:var(--cisme-text-body);color:var(--cisme-ink)}
-.managed-status.officer-danger-text,.managed-cash.officer-danger-text{color:var(--cisme-danger)}
+.managed-status.officer-danger-text{color:var(--cisme-danger)}
 .bill-sheet .page-read-loading{position:static;padding:22px 0}
 .bill-sheet .officer-warning{display:block;overflow-wrap:anywhere}
 .bill-sheet .officer-note{overflow-wrap:anywhere}

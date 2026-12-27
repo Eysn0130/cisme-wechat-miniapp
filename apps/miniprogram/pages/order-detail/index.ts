@@ -304,10 +304,10 @@ Page({
         this.setData({qualificationMoment:false});
         if(!delta)return;
         markQualificationCompleted(key,order.id);
-        wx.navigateBack({delta,fail:()=>wx.showToast({title:'任务完成，请返回分享官页',icon:'none'})});
+        wx.navigateBack({delta,fail:()=>wx.showToast({title:'已满足购买条件，请返回分享官页',icon:'none'})});
       },reduced?1500:1820);
     }catch{
-      if(current())this.setData({actionError:'暂时无法确认分享官资格，请刷新订单或返回分享官页查看。'});
+      if(current())this.setData({actionError:'暂未确认购买资格，可返回分享官页查看。'});
     }finally{
       if(this.qualificationAttempt===attempt)this.checkingQualification=false;
     }

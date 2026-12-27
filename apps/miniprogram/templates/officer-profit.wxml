@@ -6,9 +6,9 @@
   <view class="pay-line"><text>税前佣金 · 30%</text><text>¥{{selected.profit.gross}}</text></view>
   <view class="pay-line"><text>预留税费 · 3%</text><text>{{selected.profit.tax==='0.00'?'':'−'}}¥{{selected.profit.tax}}</text></view>
   <view wx:if="{{selected.profit.offset}}" class="pay-line"><text>退款抵扣</text><text>−¥{{selected.profit.offset}}</text></view>
-  <view class="pay-line pay-total"><text>{{selected.profit.amountLabel}}{{!selected.profit.offset&&!selected.profit.closed?' · 27%':''}}</text><text>¥{{selected.profit.net}}</text></view>
+  <view class="pay-line pay-total"><text>{{selected.profit.amountLabel}}{{!selected.profit.offset&&selected.profitSharing.netCents>0?' · 27%':''}}</text><text>¥{{selected.profit.net}}</text></view>
   <text wx:if="{{selected.profit.paidAt}}" class="pay-time">{{selected.profit.paidAt}} 到账</text>
  </block>
  <view wx:if="{{selected.profit.review}}" class="officer-warning">{{scope?'核对微信支付原单，勿重复付款。':'请凭订单号联系客服核对。'}}</view>
- <view wx:elif="{{selected.profit.waiting&&!selected.profitSharing.requested&&confirmingProfit&&!agreement.effectiveOn&&!requestableOrder&&!requestNotice}}" class="officer-warning">请在推广页核对合作协议。</view>
+ <view wx:elif="{{selected.profit.waiting&&selected.profitSharing.netCents>0&&!selected.profitSharing.requested&&confirmingProfit&&!agreement.effectiveOn&&!requestableOrder&&!requestNotice}}" class="officer-warning">请在推广页核对合作协议。</view>
 </view>

@@ -17,6 +17,10 @@ import {profitRequestJoins,requestedProfitSql} from './sharingProfitRequest.js';
 
 type Row=Record<string,any>;
 type ProfitRequest={orderId:string;digest:string;deadline:string;cashless:boolean};
+// Local waits can survive a change in consent or identity. Neither a tap nor
+// offset priority may override a pending channel retry or a dispatched order.
+export const profitRequestWaits=['AWAITING_RELEASE','AWAITING_CONSENT','AWAITING_REQUEST','IDENTITY_REQUIRED',
+ 'ON_HOLD','SUBMISSION_PAUSED','SOURCE_CHANGED','AWAITING_OFFSET'];
 export type CheckoutSharingSource={shareId:string;visitKey:string};
 type OfficerVisitLink={officer_id:string;product_code:string;state:string;publication_status:string|null;
  qualification_status:string|null;member_status:string};
@@ -207,6 +211,11 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  ${profitRequestJoins('profit')}
  LEFT JOIN sharing_recovery_balance balance ON balance.order_id=s.order_id LEFT JOIN sharing_v2_application agreement ON agreement.member_id=s.referrer_member_id AND agreement.application_version=s.sharing_v2_application_version`;
 
+// A zero-cash predecessor has priority over later claims, never permission
+// to send cash. Its marker follows the same identity and attribution as a tap.
+export const priorityOffsetSql=`EXISTS(SELECT FROM sharing_profit_event priority
+ WHERE priority.order_id=w.order_id AND priority.event='OFFSET_PRIORITY'
+   AND priority.evidence_sha256=request_binding.digest)`;
 export const verifiedSharingOrderSql=`s.program='sharing_officer' AND s.source_kind='verified_commerce'
  AND o.transaction_source_kind='verified_commerce' AND o.status='paid' AND o.paid_at IS NOT NULL
  AND o.member_id=s.buyer_member_id AND payment.id IS NOT NULL AND amounts.payment_inbox_id IS NOT NULL
@@ -384,19 +393,16 @@ export class SharingOfficerService {
   });
  }
  async profitRequestDeadline(client:DbClient,actor:string,orderId:string,principalId:string|undefined){
-  const [row]=await this.profitRequestPlan(client,actor,principalId,orderId);
-  return row&&!row.cashless?row.deadline:null;
+  const plan=await this.profitRequestPlan(client,actor,principalId,orderId.toLowerCase());
+  return plan.find(row=>row.orderId===orderId.toLowerCase()&&!row.cashless)?.deadline??null;
  }
  // A receipt permits consent to this order. The scheduled worker separately
  // enforces release, live balance, recovery offsets and the final payee binding.
- private async profitRequestPlan(client:DbClient,actor:string,principalId:string|undefined,orderId:string|null=null,lock=false):Promise<ProfitRequest[]>{
+ private async profitRequestPlan(client:DbClient,actor:string,principalId:string|undefined,target?:string,scope:string[]|null=null):Promise<ProfitRequest[]>{
   const profile=this.config.env==='test'?this.config.commerce.simulatedPayment??this.config.commerce.formalProtocol:this.config.commerce.formalProtocol;
   const terms=this.config.wechatProfitSharing;
   if(!this.wechatProfitSharingEnabled||!profile||!terms||this.profitEffectiveDate()!==terms.effectiveOn||
      profile.appId!==this.config.wechat.appId||!principalId||!this.authorizeProfitRequest)return [];
-  // attempts includes regular polling before receipt or consent. Only those
-  // local waits are eligible. Never bypass an outbound attempt or its backoff.
-  const safeWaits=['AWAITING_RELEASE','AWAITING_CONSENT','AWAITING_REQUEST','IDENTITY_REQUIRED','ON_HOLD','SUBMISSION_PAUSED','SOURCE_CHANGED'];
   const deadlineSql="payment.verified_paid_at+make_interval(days=>LEAST(w.freeze_days,$5))-interval '1 minute'";
   const rows=(await client.query(`SELECT w.order_id,${requestedProfitSql} AS requested,
      to_char(w.effective_on,'YYYY-MM-DD') AS day,request_consent.agreement_digest,
@@ -412,7 +418,7 @@ export class SharingOfficerService {
      AND a.out_trade_no=o.order_number AND a.app_id=payment.app_id AND a.merchant_id=payment.merchant_id
      AND a.amount_cents=payment.amount_cents AND a.currency=payment.currency
     ${profitRequestJoins('w')}
-    WHERE ($1::uuid IS NULL OR w.order_id=$1) AND s.referrer_member_id=$2 AND s.buyer_member_id<>$2 AND s.basis_points=3000
+    WHERE ($1::uuid[] IS NULL OR w.order_id=ANY($1) OR ${requestedProfitSql}) AND s.referrer_member_id=$2 AND s.buyer_member_id<>$2 AND s.basis_points=3000
      AND ${verifiedSharingOrderSql} AND s.cash_merchandise_cents=payment.amount_cents-o.shipping_cents
      AND payment.app_id=$3 AND payment.merchant_id=$4 AND payment.verified_paid_at<=clock_timestamp()
      AND ${deadlineSql}>clock_timestamp()
@@ -421,10 +427,17 @@ export class SharingOfficerService {
      AND w.state='waiting' AND w.lease IS NULL AND NOT w.query_only AND w.submissions=0 AND w.started_at IS NULL
      AND w.out_order_no IS NULL AND w.provider_order_id IS NULL AND w.detail_id IS NULL
      AND ((w.issue IS NULL AND w.attempts=0) OR w.issue=ANY($7::text[]))
+     -- Only pre-reservation failures can be superseded. Respect channel
+     -- backoff, require a later worker check and never waive a finance hold.
      AND NOT EXISTS(SELECT FROM sharing_profit_event e WHERE e.order_id=w.order_id
-       AND e.event<>'MEMBER_REQUESTED' AND e.event<>ALL($7::text[]))
+       AND e.event NOT IN ('MEMBER_REQUESTED','OFFSET_PRIORITY') AND e.event<>ALL($7::text[])
+       AND NOT (e.event IN ('INSUFFICIENT_UNSPLIT','UNKNOWN','QUERY_ONLY','FINANCE_RECHECK') AND EXISTS(
+        SELECT FROM sharing_profit_event checked WHERE checked.order_id=w.order_id
+          AND checked.event='AWAITING_REQUEST' AND checked.id>e.id
+          AND (e.event<>'QUERY_ONLY' OR EXISTS(SELECT FROM sharing_profit_event f
+            WHERE f.order_id=w.order_id AND f.event='FINANCE_RECHECK' AND f.id>e.id AND f.id<checked.id)))))
      AND request_binding.digest IS NOT NULL
-     AND (NOT ${requestedProfitSql} OR ($1::uuid IS NULL AND w.next_at<=transaction_timestamp()))
+     AND (NOT ${requestedProfitSql} OR w.next_at<=transaction_timestamp())
      AND ('wechat_miniprogram:'||request_identity.identity_id)=$8 AND request_identity.openid<>a.payer_openid
      AND NOT ${sharingDisputeSql('s')}
      AND NOT EXISTS(SELECT FROM commission_payment_inbox p WHERE p.order_id=o.id AND p.id<>payment.id)
@@ -432,9 +445,11 @@ export class SharingOfficerService {
      AND NOT EXISTS(SELECT FROM sharing_settlement_line l WHERE l.member_id=$2 AND l.state='reviewed' AND l.payout_by IS NOT NULL)
     ORDER BY (payment.verified_paid_at<=transaction_timestamp()-interval '1 minute' AND
       EXISTS(SELECT FROM commission_ledger_entry e WHERE e.order_id=w.order_id AND e.kind='release')) DESC,
+      (${priorityOffsetSql} AND NOT ${requestedProfitSql}) DESC,
+      CASE WHEN ${requestedProfitSql} THEN latest_request.request_id END NULLS LAST,
       LEAST(w.next_at,transaction_timestamp()),w.order_id
-    ${lock?'FOR UPDATE OF w SKIP LOCKED':''}`,
-    [orderId,actor,profile.appId,profile.merchantId,terms.freezeDays,terms.effectiveOn,safeWaits,principalId])).rows;
+    ${scope?'FOR UPDATE OF w SKIP LOCKED':''}`,
+    [scope,actor,profile.appId,profile.merchantId,terms.freezeDays,terms.effectiveOn,profitRequestWaits,principalId])).rows;
   if(!rows.length)return [];
   try{this.authorizeProfitRequest();}catch{return [];}
   // Only one recovery balance belongs to the member. Exclude in-flight amounts
@@ -448,72 +463,68 @@ export class SharingOfficerService {
    const amount=sharingProfitAmounts(Number(row.retained));
    if(!amount.net||amount.gross!==Number(row.earned))continue;
    const offset=Math.min(carry,amount.net),net=amount.net-offset;
+   // A single tap cannot assume that an unrequested positive sibling will
+   // consume a recovery. A fully offset predecessor needs no payment intent.
+   if(target&&target!==row.order_id&&!row.requested&&net>0)continue;
    if(BigInt(net)*10000n>BigInt(row.amount_cents)*BigInt(terms.maxBps))continue;
    carry-=offset;
-   if(!row.requested)plan.push({orderId:row.order_id,digest:row.digest,deadline:row.deadline.toISOString(),cashless:net===0});
+   if(!row.requested||!net)plan.push({orderId:row.order_id,digest:row.digest,deadline:row.deadline.toISOString(),cashless:net===0});
   }
   return plan;
  }
  // The initial bound set is retained across database retries. After taking the
  // finance/order locks a second read can only remove candidates. Orders that
  // become eligible later need a new tap, including after an empty response.
- private async requestAllProfit(client:DbClient,actor:string,principalId:string|undefined,initial:ProfitRequest[]){
+ private async requestProfits(client:DbClient,actor:string,principalId:string|undefined,initial:ProfitRequest[],target?:string){
   const empty={requested:false,requestedCount:0};
-  if(!initial.some(row=>!row.cashless))return empty;
+  const selected=(row:ProfitRequest)=>!row.cashless&&(!target||target===row.orderId);
+  if(!initial.some(selected))return empty;
   const snapshot=new Map(initial.map(row=>[row.orderId,row]));
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended('sharing-finance',0))");
   await lockOfficerOrders(client,actor);
-  const plan=(await this.profitRequestPlan(client,actor,principalId,null,true)).filter(row=>{
+  const plan=(await this.profitRequestPlan(client,actor,principalId,target,[...snapshot.keys()])).filter(row=>{
    const before=snapshot.get(row.orderId);
-   return before?.digest===row.digest&&(row.cashless||!before.cashless);
+   return before?.digest===row.digest&&(row.cashless||(!before.cashless&&selected(row)));
   });
-  if(!plan.some(row=>!row.cashless))return empty;
+  if(!plan.some(selected))return empty;
   // Wake any fully offset predecessor in the same queue without authorizing
   // a payout for it. Only positive entries get a bound MEMBER_REQUESTED event.
   const result=await client.query(`WITH eligible AS (
-    SELECT * FROM unnest($1::uuid[],$2::text[],$3::timestamptz[]) AS e(order_id,digest,deadline)
+    SELECT * FROM unnest($1::uuid[],$2::text[],$3::timestamptz[],$4::boolean[])
+      WITH ORDINALITY AS e(order_id,digest,deadline,cashless,position)
    ), due AS (
     UPDATE sharing_profit_order w SET next_at=LEAST(w.next_at,transaction_timestamp())
      FROM eligible e WHERE e.order_id=w.order_id AND e.deadline>clock_timestamp()
        AND w.channel='profit_sharing' AND w.state='waiting' AND w.lease IS NULL AND w.submissions=0 AND NOT w.query_only
-     RETURNING w.order_id,e.digest
-   ) INSERT INTO sharing_profit_event(order_id,event,evidence_sha256)
-     SELECT order_id,'MEMBER_REQUESTED',digest FROM due WHERE digest IS NOT NULL`,
-    [plan.map(row=>row.orderId),plan.map(row=>row.cashless?null:row.digest),plan.map(row=>row.deadline)]);
-  const requestedCount=result.rowCount??0;
+     RETURNING w.order_id,e.digest,e.cashless,e.position
+   ), recorded AS (
+    INSERT INTO sharing_profit_event(order_id,event,evidence_sha256)
+     SELECT order_id,CASE WHEN cashless THEN 'OFFSET_PRIORITY' ELSE 'MEMBER_REQUESTED' END,digest
+      FROM due d WHERE NOT cashless OR NOT EXISTS(
+       SELECT FROM sharing_profit_event p WHERE p.order_id=d.order_id AND p.event='OFFSET_PRIORITY' AND p.evidence_sha256=d.digest)
+      ORDER BY d.position
+    RETURNING event
+   ) SELECT count(*)::integer AS count FROM recorded WHERE event='MEMBER_REQUESTED'`,
+    [plan.map(row=>row.orderId),plan.map(row=>row.digest),plan.map(row=>row.deadline),plan.map(row=>row.cashless)]);
+  const requestedCount=Number(result.rows[0].count);
   return {requested:requestedCount>0,requestedCount};
- }
- private async requestProfit(client:DbClient,actor:string,input:Row,principalId:string|undefined){
-  if(Object.keys(input).length!==1||!Object.hasOwn(input,'orderId'))fail('SHARING_INPUT_INVALID','仅可提交本人订单编号',422);
-  const orderId=id(input.orderId).toLowerCase();
-  const unavailable=()=>fail('SHARING_PROFIT_REQUEST_UNAVAILABLE','当前订单暂不可提取，请核对订单状态');
-  // Reject stale taps and unrelated orders before taking the finance lock.
-  if(!principalId||!(await client.query(`SELECT FROM effective_commission_order_snapshot s
-     JOIN sharing_profit_order w ON w.order_id=s.order_id
-     WHERE s.order_id=$1 AND s.referrer_member_id=$2 AND s.program='sharing_officer'
-      AND w.channel='profit_sharing' AND w.state='waiting' AND w.lease IS NULL AND w.submissions=0`,
-    [orderId,actor])).rowCount)return unavailable();
-  await client.query("SELECT pg_advisory_xact_lock(hashtextextended('sharing-finance',0))");
-  await lockOfficerOrders(client,actor);
-  const locked=await client.query(`SELECT FROM sharing_profit_order WHERE order_id=$1 AND state='waiting'
-    AND channel='profit_sharing' AND lease IS NULL FOR UPDATE SKIP LOCKED`,[orderId]);
-  if(!locked.rowCount)return unavailable();
-  const [evidence]=await this.profitRequestPlan(client,actor,principalId,orderId);
-  if(!evidence||evidence.cashless)return unavailable();
-  await client.query('UPDATE sharing_profit_order SET next_at=LEAST(next_at,clock_timestamp()) WHERE order_id=$1',[orderId]);
-  await client.query("INSERT INTO sharing_profit_event(order_id,event,evidence_sha256) VALUES($1,'MEMBER_REQUESTED',$2)",[orderId,evidence.digest]);
-  return {orderId,requested:true};
  }
  async memberCommand(actorId:string|undefined,key:string,action:string,input:Row,principalId?:string){
   if(!['apply','confirm_profit','request_profit','request_all_profit','payee','share','bind_visit','change_referrer'].includes(action))fail('SHARING_ACTION_INVALID','操作无效',422);
   let initial:ProfitRequest[]|undefined;
   return this.command(actorId,key,action,input,async(client,actor)=>{
-   if(action==='request_all_profit'){
-    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length)fail('SHARING_INPUT_INVALID','仅可申请本人当前可提订单',422);
-    initial??=await this.profitRequestPlan(client,actor,principalId);
-    return this.requestAllProfit(client,actor,principalId,initial);
+   if(action==='request_profit'||action==='request_all_profit'){
+    const single=action==='request_profit';
+    if(!input||typeof input!=='object'||Array.isArray(input)||
+       (single?Object.keys(input).length!==1||!Object.hasOwn(input,'orderId'):Object.keys(input).length!==0))
+     fail('SHARING_INPUT_INVALID',single?'仅可提交本人订单编号':'仅可申请本人当前可提订单',422);
+    const orderId=single?id(input.orderId).toLowerCase():undefined;
+    initial??=await this.profitRequestPlan(client,actor,principalId,orderId);
+    const result=await this.requestProfits(client,actor,principalId,initial,orderId);
+    if(!single)return result;
+    if(!result.requested)fail('SHARING_PROFIT_REQUEST_UNAVAILABLE','当前订单暂不可提取，请核对订单状态');
+    return {orderId,requested:true};
    }
-   if(action==='request_profit')return this.requestProfit(client,actor,input,principalId);
    if(action==='bind_visit')return this.bindVisit(client,actor,input);
    if(action==='change_referrer')return this.changeReferrer(client,actor,input);
    const p=(await client.query(currentSharingPolicySql)).rows[0];
