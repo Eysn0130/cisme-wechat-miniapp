@@ -1,5 +1,5 @@
 import {catalogSkuLabel,orderThumbnail} from '../../services/catalog';
-import {legacyGross,officerLabels,officerOrderFacts,officerProfit} from '../../services/sharing-officer';
+import {legacyGross,officerLabels,officerOrderFacts,officerProfit,managedOfficerProfit} from '../../services/sharing-officer';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {requireMemberAccess} from '../../services/api';
 import {authorityProjection} from '../../services/authority';
@@ -18,8 +18,9 @@ const qualificationConfirmation:Record<string,string>={
 const empty={...reviewEmpty,officerGroups:[] as OfficerDay[],memberId:'',scope:null as any,policy:null as any,items:[] as any[],tabs:[] as Array<{id:string;label:string}>,nextCursor:null as string|null,hasMore:false,pending:null as OfficerPending|null,selected:null as any,sheet:'',error:'',reason:'',approving:false,rate:'',days:'',attributionDays:'',durationIndex:0,priorityIndex:0,enabled:false,reference:'',recoveryAmount:'',receivedAmount:'',taxAdjustment:'',orderDetail:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false,historyError:''};
 function moneyInput(value:string){const m=/^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(value.trim());return m?Number(m[1])*100+Number((m[2]??'').padEnd(2,'0')):NaN;}
 function viewRow(r:any){
- const profit=officerProfit(r.profitSharing),legacy=legacyGross(r),facts=officerOrderFacts(r);
+ const profit=managedOfficerProfit(r),legacy=legacyGross(r),facts=officerOrderFacts(r);
  const status=r.orderStatus?officerOrderStatus(r):'';
+ const label=status==='补发待申请'&&profit?profit.label:status;
  const {outstandingRecoveryCents:due,recoveryCashCents:cash,recoveryTaxCents:tax}=r;
  const cashDue=officerMoney(cash),taxDue=officerMoney(tax),recovery=officerMoney(due);
  if(due>0){
@@ -31,8 +32,8 @@ function viewRow(r:any){
  }
  const separate=status!==facts.stage&&!(due&&!r.disputed)&&!(legacy&&status==='待核对');
  const payment=profit?.label||(legacy?'原单不支持分账':separate?status:'');
- return {...r,...facts,profit,legacyGross:legacy,label:status,payment,
-  extra:separate&&status!==payment?status:'',
+ return {...r,...facts,profit,legacyGross:legacy,label,payment,
+  extra:separate&&label!==payment?label:'',
   variant:catalogSkuLabel(r.productName,r.skuLabel),
   image:orderThumbnail(r.productCode,r.productImage,'/pages/management-sharing/assets'),
   date:officerDate((r.state==='pending'?r.updatedAt:null)||r.paidAt||r.appliedAt||r.createdAt),
@@ -82,7 +83,7 @@ Page({
   if(!this.current(epoch))return;
   const items=more?(tab==='officers'?[...new Map([...this.data.items,...rows].map(row=>[row.memberId,row])).values()]:[...this.data.items,...rows]):rows;
   const policy=result.policy?{...result.policy,fixedRate:fixedCommission(result.policy)}:null;
-  this.setData({memberId:result.memberId,scope:result.scope,policy,items,officerGroups:tab==='officers'?groupOfficerRows(items):[],nextCursor:result.nextCursor??null,hasMore:Boolean(result.hasMore),pending:officerPending(result.memberId)});
+  this.setData({loading:false,memberId:result.memberId,scope:result.scope,policy,items,officerGroups:tab==='officers'?groupOfficerRows(items):[],nextCursor:result.nextCursor??null,hasMore:Boolean(result.hasMore),pending:officerPending(result.memberId)});
   if(!this.openedTarget&&this.target.memberId){
    this.openedTarget=true;
    if(this.target.orderId){
@@ -117,7 +118,7 @@ Page({
   if(!p||this.target.memberId||!this.data.scope?.configure||this.data.busy||this.data.pending||this.data.loading)return;
   this.setData({sheet:'policy',rate:fixedCommission(p)?'30':String((p?.basisPoints??0)/100),days:String(p?.releaseDays??0),durationIndex:p?.attributionDays===null?0:1,attributionDays:p?.attributionDays===null?'':String(p?.attributionDays??''),priorityIndex:p?.priority==='last'?1:0,enabled:p?.enabled===true,reason:'',error:''});},
  selectOfficer(e:WechatMiniprogram.TouchEvent){
-  if(!this.data.scope?.manage||this.data.busy||this.data.pending)return;
+  if(!this.current()||this.data.loading||!this.data.scope?.manage||this.data.busy||this.data.pending)return;
   const row=this.data.items.find(v=>v.memberId===e.currentTarget.dataset.id);
   if(!row)return;
   this.setData({...reviewEmpty,selected:row,sheet:'officer',reason:'',error:''});
@@ -138,7 +139,7 @@ Page({
    }
    this.setData({review:officerReviewView(result.detail)});
   }catch(error){if(current()){
-   if((error as {code?:string}).code==='CAPABILITY_REQUIRED'){this.close();void this.load();return;}
+   if(revoked(error)){this.setData({...empty,error:officerError(error)});return;}
    this.setData({reviewError:officerError(error),reviewStale:(error as {code?:string}).code==='VERSION_CONFLICT'});
   }}finally{if(current())this.setData({reviewLoading:false});}
  },
@@ -167,7 +168,7 @@ Page({
   if(!this.data.review?.accountActive||this.data.reviewStale||approving&&!this.data.review.canApprove)return;
   this.setData({decisionState:state,decisionLabel:String(e.currentTarget.dataset.label),sheet:'decision',approving,reason:'',error:''});},
  async order(e:WechatMiniprogram.TouchEvent){
-  if(!this.current()||this.data.busy||this.data.pending||this.data.historyLoading)return;
+  if(!this.current()||this.data.loading||this.data.busy||this.data.pending||this.data.historyLoading)return;
   if(this.data.tab!=='orders')return;
   const rows=this.data.items;
   const selected=rows.find(v=>v.id===e.currentTarget.dataset.id);
@@ -215,7 +216,11 @@ Page({
   }catch(e){
    if(!current())return;
    if(revoked(e))this.setData({...empty,error:officerError(e)});
-   else this.setData({historyError:officerError(e)});
+   else{
+    const issue=e as {status?:number;code?:string};
+    const transient=issue?.code==='NETWORK_ERROR'||issue?.code==='NETWORK_TIMEOUT'||[502,503,504].includes(issue?.status??0);
+    if(!quiet||!transient||this.syncCount>=5)this.setData({historyError:officerError(e)});
+   }
   }finally{if(current()){
    if(!quiet)this.setData({historyLoading:false});
    if(!this.data.historyError)this.scheduleSync();
@@ -272,7 +277,7 @@ Page({
   }
   else if(action==='officer_state'&&selected&&this.data.scope?.manage&&this.data.sheet==='decision'&&selected.memberId!==this.data.memberId){
    const reason=this.data.reason.trim();
-   if(!this.data.approving&&!reason)return;
+   if(!this.data.approving&&reason.length<2){this.setData({error:'请填写处理依据，至少 2 个字'});return;}
    input={memberId:selected.memberId,state:this.data.decisionState,expectedVersion:selected.version,...(reason?{reason}:{})};
   }
   else if(action==='retry_profit'){

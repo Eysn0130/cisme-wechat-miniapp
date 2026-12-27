@@ -395,7 +395,7 @@ Page({
     const intent=this.commentIntent();if(!intent)return null;
     if(!intent.token){resumeAuthentication(this.editorialReturnUrl());return null;}
     if(!this.data.commentAuthenticated||this.commentReadToken!==intent.token)return null;
-    if(requireEnabled&&this.data.commentsEnabled!==true){this.setData({commentsError:"评论设置已变化，请刷新后再试。"});return null;}
+    if(requireEnabled&&this.data.commentsEnabled!==true){this.setData({commentsError:"评论设置已变化，请稍后再试。"});return null;}
     this.interruptReadingRestore();
     cancelPageReads(this);
     this.commentReadEpoch+=1;
@@ -536,7 +536,7 @@ Page({
       if(!this.currentCommentIntent(intent))return;
       const comments=this.data.editorialCommentItems.map(item=>item.id===result.id?{...item,liked:result.liked,likeCount:result.likeCount}:item);
       this.setData({editorialCommentItems:comments,threads:commentThreads(comments,this.data.expandedThreads,0)});
-    }catch(error){this.editorialCommentFailed(intent,error,"点赞结果尚未确认，请刷新评论核对。",true);}
+    }catch(error){this.editorialCommentFailed(intent,error,"点赞结果尚未确认。",true);}
     finally{this.finishEditorialCommentAction(intent);}
   },
   async deleteEditorialComment(event:WechatMiniprogram.TouchEvent) {
@@ -557,7 +557,7 @@ Page({
         ...(this.data.replyToId===comment.id?{replyToId:"",replyToName:"",draftOperation:""}:{})});
       this.showCommentToast("评论已删除");
       this.finishEditorialCommentAction(intent);await this.loadEditorialComments();
-    }catch(error){this.editorialCommentFailed(intent,error,"删除结果尚未确认，请刷新评论核对。");}
+    }catch(error){this.editorialCommentFailed(intent,error,"删除结果尚未确认。");}
     finally{this.finishEditorialCommentAction(intent);}
   },
   async commentMore(event:WechatMiniprogram.TouchEvent) {
@@ -599,7 +599,7 @@ Page({
       if(!this.currentCommentIntent(intent))return;
       this.setData({lastBlockedAuthor:comment.authorId,lastBlockedName:comment.authorName,editorialCommentItems:[],threads:[],commentCount:null,commentsNotice:"已屏蔽这位用户。"});
       this.finishEditorialCommentAction(intent);await this.loadEditorialComments();
-    }catch(error){this.editorialCommentFailed(intent,error,"屏蔽结果尚未确认，请刷新评论核对。");}
+    }catch(error){this.editorialCommentFailed(intent,error,"屏蔽结果尚未确认。");}
     finally{this.finishEditorialCommentAction(intent);}
   },
   async undoEditorialBlock() {
@@ -630,7 +630,7 @@ Page({
       if(!this.currentCommentIntent(intent))return;
       this.setData({...result,composerOpen:enabled&&this.data.composerOpen,composerFocused:false,keyboardHeight:0,commentsNotice:enabled?"评论已开启。":"评论已关闭。"});
       wx.hideKeyboard();this.finishEditorialCommentAction(intent);await this.loadEditorialComments();
-    }catch(error){this.editorialCommentFailed(intent,error,"评论设置尚未确认，请刷新核对。");}
+    }catch(error){this.editorialCommentFailed(intent,error,"评论设置尚未确认。");}
     finally{this.finishEditorialCommentAction(intent);}
   },
   async openCommentManagement() {
@@ -684,7 +684,7 @@ Page({
       this.setData({blocks:this.data.blocks.filter(item=>item.authorId!==authorId),...(this.data.lastBlockedAuthor===authorId?{lastBlockedAuthor:"",lastBlockedName:""}:{}),commentsNotice:"已解除屏蔽。"});
       this.finishEditorialCommentAction(intent);await this.loadEditorialComments();
     }catch(error){
-      if(this.currentCommentIntent(intent)&&this.data.blocksOpen&&epoch===this.blockReadEpoch)this.setData({blocksError:commentFailure(error,"解除结果尚未确认，请刷新列表核对。")});
+      if(this.currentCommentIntent(intent)&&this.data.blocksOpen&&epoch===this.blockReadEpoch)this.setData({blocksError:commentFailure(error,"解除结果尚未确认。")});
       this.recoverExpiredEditorialRead(intent.attempt,intent.token);
     }finally{if(this.currentCommentIntent(intent)&&epoch===this.blockReadEpoch){this.setData({blocksBusy:false});this.finishEditorialCommentAction(intent);}}
   },

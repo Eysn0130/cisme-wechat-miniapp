@@ -1,3 +1,3 @@
 .supplement{display:flex;flex-direction:column;gap:16rpx;margin-top:16rpx}
 .supplement .primary{width:100%;margin:0}
-.supplement-next{margin:0;align-self:flex-start;min-height:40px;padding:0}
+.supplement-next{margin:0;align-self:flex-start;min-height:var(--cisme-hit-target,44px);padding:0}

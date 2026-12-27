@@ -773,8 +773,8 @@ const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_d
           ?'本单已发货，请选择退货退款；未收到或漏发可选择对应问题类型。'
           :errorTitle(error,'请修改申请内容后重试。')});
       else if(code==='AFTERSALE_ACTIVE_CASE'||code==='AFTERSALE_EXISTING_REFUND')
-        this.setData({sheetError:'本单已有售后或退款记录，请先刷新并核对原案件。'});
-      else this.setData({sheetError:'提交结果尚未核实。请用原请求重试，或刷新本单售后记录。'});
+        this.setData({sheetError:'本单已有售后或退款记录，请核对原申请。'});
+      else this.setData({sheetError:'提交结果待核对，可重试原申请。'});
     }}finally{if(this.current(epoch,token))this.setData({sheetSubmitting:false});}
   },
   back(){if(this.data.trackingSheetOpen){this.closeTrackingHistory();return;}

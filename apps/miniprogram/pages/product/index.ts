@@ -188,7 +188,7 @@ Page({
   openSku(){if(!this.data.item||this.data.navigating||this.data.loading)return;this.galleryRotation?.configure({suspended:true});this.setData({sheetOpen:true,draftSku:this.data.selectedSku,draftQuantity:this.data.quantity});},
   closeSku(){this.setData({sheetOpen:false});this.galleryRotation?.configure({suspended:this.previewOpening});},
   stopPropagation(){},
-  selectSku(event:WechatMiniprogram.TouchEvent){if(this.data.loading||this.data.navigating)return;const sku=this.data.item?.variants.find((s:any)=>s.id===String(event.currentTarget.dataset.id));if(!sku||!sku.active)return;this.setData({draftSku:sku,draftQuantity:Math.max(1,Math.min(this.data.draftQuantity,sku.availableQuantity||1))});},
+  selectSku(event:WechatMiniprogram.TouchEvent){if(this.data.loading||this.data.navigating)return;const sku=this.data.item?.variants.find((s:any)=>s.id===String(event.currentTarget.dataset.id));if(!sku?.active||!sku.inStock)return;this.setData({draftSku:sku,draftQuantity:Math.max(1,Math.min(this.data.draftQuantity,sku.availableQuantity||1))});},
   decrease(){if(this.data.draftQuantity>1)this.setData({draftQuantity:this.data.draftQuantity-1});},
   increase(){const maximum=Math.min(99,this.data.draftSku?.availableQuantity??0);if(this.data.draftQuantity<maximum)this.setData({draftQuantity:this.data.draftQuantity+1});},
   confirmSku(){if(!this.data.draftSku?.active||!this.data.draftSku.inStock)return;this.setData({selectedSku:this.data.draftSku,quantity:this.data.draftQuantity,selected:true});this.closeSku();},

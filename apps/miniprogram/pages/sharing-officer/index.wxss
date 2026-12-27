@@ -6,9 +6,9 @@
 .officer-code{font-size:13px;letter-spacing:2rpx;font-variant-numeric:tabular-nums}
 .officer-income{margin:10px 0 0;padding:6px 16px 16px;color:var(--cisme-ink);background:var(--cisme-card);border-radius:var(--cisme-radius-card);font-variant-numeric:tabular-nums}
 .officer-income>.officer-between{min-height:44px}
-.officer-income .officer-request-all{margin-top:16px}
+.officer-income .officer-request-all{margin-top:16px;white-space:normal;overflow-wrap:anywhere}
 .officer-claim-scope{display:block;margin-top:8px;color:var(--cisme-muted);font-size:13px;line-height:1.5;text-align:center}
-.officer-rules-toggle{margin-right:-4px;gap:8px;font-size:13px}
+.officer-rules-toggle{min-height:44px;margin-right:-4px;gap:8px;font-size:13px}
 .officer-rules-toggle .officer-filter-chevron--up{margin-top:3px;transform:rotate(225deg)}
 .officer-received{font-size:32px;line-height:1.2;color:var(--cisme-plum);font-weight:600;overflow-wrap:anywhere}
 .officer-unit{font-size:19px;margin-right:4px}

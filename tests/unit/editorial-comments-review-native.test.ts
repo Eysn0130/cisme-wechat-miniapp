@@ -133,3 +133,19 @@ describe("independent editorial moderation Page",()=>{
   expect((globalThis as any).wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:`/pages/post/index?id=${articleId}&source=editorial`}));expect(writes()).toEqual([]);
  });
 });
+
+it('never authorizes a new moderator against a previous moderator’s loaded queue or cursor',async()=>{
+ cursor="prior";await mount();m.token='next-moderator';const before=m.request.mock.calls.length;
+ await page.reviewEditorial(event());await page.deleteEditorial(event());
+ page.openEditorialArticle({currentTarget:{dataset:{articleId}}});
+ expect((globalThis as any).wx.showModal).not.toHaveBeenCalled();
+ expect((globalThis as any).wx.navigateTo).not.toHaveBeenCalled();
+ expect(m.request).toHaveBeenCalledTimes(before);
+ items=[];cursor=null;await page.loadMoreEditorialQueue();
+ expect(m.request.mock.calls.at(-1)?.[0].path).not.toContain('cursor=prior');
+ expect(page.data.queueItems).toEqual([]);
+});
+it('clears private comments when the session expires on a subsequent page',async()=>{
+ cursor='next';await mount();m.request.mockRejectedValueOnce({status:401});await page.loadMoreEditorialQueue();
+ expect(page.data).toMatchObject({queueItems:[],queueCursor:null,queueHasMore:false,busy:false,permissionDenied:true});
+});

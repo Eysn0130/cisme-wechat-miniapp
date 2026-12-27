@@ -231,3 +231,77 @@ it('keeps consent evidence out of the profile and distinguishes the parent from 
  expect(component.data.profileRows.map((r:any)=>r.label)).toEqual(['生日','微信号','管理职责']);
  expect(JSON.stringify(component.data)).not.toContain('test-agreement');
 });
+
+it('cannot re-project cached rows through field selection while a new filter is loading',async()=>{
+ await list();page.openFields();
+ const pending=deferred();m.read.mockReturnValueOnce(pending.promise);
+ page.apply({...page.data.query,q:'新的筛选'});
+ page.openFields();page.applyFields();page.toggleSelect();
+ expect(page.raw).toEqual([]);
+ expect(page.data).toMatchObject({total:0,sheet:'',items:[],resultReady:false,selecting:false});
+ pending.resolve({scope,items:[],total:0,nextCursor:null});await flush();
+ expect(page.data).toMatchObject({items:[],resultReady:true,total:0});
+});
+
+it('removes the previous query, permissions and count when authority is lost during pagination',async()=>{
+ await list();
+ page.setData({nextCursor:'private-cursor',q:'会员甲',selected:[id],selecting:true,filtered:true,administratorSelecting:true});
+ m.read.mockRejectedValueOnce({status:403,title:'权限已变更'});
+ await page.load(true);
+ expect(page.data).toMatchObject({items:[],scope:null,selected:[],selecting:false,administratorSelecting:false,
+  total:0,q:'',query:{q:''},filtered:false,nextCursor:null,error:'权限已变更',moreError:'',resultReady:false});
+ expect(page.raw).toEqual([]);
+});
+
+it('distinguishes agreement confirmations and withdrawal requests from a credit or profile edit',async()=>{
+ const {recordView}=await import('../../apps/miniprogram/pages/management-members/service');
+ for(const [action,expected] of Object.entries({confirm_profit:'确认分享官合作协议',confirm_supplement:'签署补发确认书',
+    request_profit:'申请提取单笔佣金',request_all_profit:'申请提取分账佣金',request_supplement:'申请提取补发佣金',request_all_earnings:'申请全部提取'}))
+  expect(recordView({kind:'audit',title:'sharing.'+action})).toMatchObject({title:expected,stateLabel:'',amount:''});
+});
+
+it('mutually excludes pagination and export while requests or the export picker are pending',async()=>{
+ await list();
+ page.setData({nextCursor:'cursor',selecting:true,selected:[id]});
+ const read=deferred();m.read.mockReturnValueOnce(read.promise);
+ const loading=page.load(true);
+ await page.exportUsers();
+ expect(wx.showActionSheet).not.toHaveBeenCalled();expect(m.request).not.toHaveBeenCalled();
+ read.resolve({scope,items:[],total:1,nextCursor:'later'});await loading;
+ const picker=deferred();vi.mocked(wx.showActionSheet).mockReturnValueOnce(picker.promise as any);
+ const exporting=page.exportUsers(),before=m.read.mock.calls.length;
+ await page.load(true);expect(m.read.mock.calls).toHaveLength(before);
+ page.setData({scope:{...scope,export:false}});picker.resolve({tapIndex:0});await exporting;
+ expect(m.request).not.toHaveBeenCalled();expect(page.data.exporting).toBe(false);
+});
+
+it('invalidates pending pages on privilege loss even if the late response restores export capability',async()=>{
+ await list();
+ const read=deferred();m.read.mockReturnValueOnce(read.promise);
+ page.setData({nextCursor:'cursor'});
+ const loading=page.load(true),epoch=page.epoch;
+ page.clearOperator();
+ expect(page.epoch).toBeGreaterThan(epoch);
+ read.resolve({scope,items:[row],total:1,nextCursor:'private-cursor'});await loading;
+ expect(page.data).toMatchObject({items:[],scope:null,total:0,resultReady:false,nextCursor:null,exporting:false});
+ expect(page.raw).toEqual([]);
+});
+
+it.each(['scope','operator'])('never writes or shares a stale CSV after losing %s while exporting',async cause=>{
+ await list();
+ const writeFileSync=vi.fn(),shareFileMessage=vi.fn(),response=deferred();
+ Object.assign(wx,{getFileSystemManager:()=>({writeFileSync}),shareFileMessage});
+ vi.mocked(wx.showActionSheet).mockResolvedValueOnce({tapIndex:0} as any);
+ m.request.mockReturnValueOnce(response.promise);
+ const exporting=page.exportUsers();await flush();
+ expect(m.request).toHaveBeenCalledWith(expect.objectContaining({path:'/v1/management/users/export'}));
+ if(cause==='scope')page.setData({scope:{...scope,export:false}});
+ else{
+  page.clearOperator();
+  // A new successful read may already have replaced the scope when the old CSV arrives.
+  page.setData({scope,exporting:true,resultReady:true});
+ }
+ response.resolve({csv:'synthetic',count:1});await exporting;
+ expect(writeFileSync).not.toHaveBeenCalled();expect(shareFileMessage).not.toHaveBeenCalled();
+ expect(page.data.exporting).toBe(cause==='operator');
+});

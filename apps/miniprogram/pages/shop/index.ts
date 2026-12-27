@@ -7,7 +7,6 @@ import {currentChromeStyle} from "../../services/layout";
 
 Page({
   data:{chromeStyle:currentChromeStyle(),items:commerceShopItems([]),catalogLoaded:false,loading:true,navigating:false,loadAttempt: 0,pageAlive:true,error:""},
-  onLoad(){this.data.pageAlive=true;},
   onShow(){
     if(!requireGuestCommunityAccess("/pages/shop/index"))return;
     this.data.pageAlive=true;
@@ -33,18 +32,27 @@ Page({
       this.setData({items,catalogLoaded:true,loading:false,error:""});
     }catch{
       if(this.data.pageAlive&&this.data.loadAttempt===attempt)
-        this.setData({items:commerceShopItems([]),catalogLoaded:false,loading:false,error:"商品开售与库存信息暂未更新，请重试。"});
+        this.setData({items:commerceShopItems([]),catalogLoaded:false,loading:false,error:"商品库存暂未更新，请重试。"});
     }
   },
   openProduct(event:WechatMiniprogram.TouchEvent){
-    if(this.data.navigating)return;
-    const id=String(event.currentTarget.dataset.id??"");if(!id)return;
-    this.setData({navigating:true});this.getTabBar?.()?.setData({externalBusy:true});
-    wx.navigateTo({url:`/pages/product/index?id=${encodeURIComponent(id)}`,fail:()=>{if(this.data.pageAlive)this.setData({navigating:false});this.getTabBar?.()?.setData({externalBusy:false});wx.showToast({title:"商品详情暂时无法打开",icon:"none"});}});
+    const id=String(event.currentTarget.dataset.id??"");
+    if(id)this.open(`/pages/product/index?id=${encodeURIComponent(id)}`,"商品详情");
   },
   openOrders(){
-    if(this.data.navigating||!requireMemberAccess("/pages/orders/index"))return;
-    this.setData({navigating:true});this.getTabBar?.()?.setData({externalBusy:true});
-    wx.navigateTo({url:"/pages/orders/index",fail:()=>{this.setData({navigating:false});this.getTabBar?.()?.setData({externalBusy:false});wx.showToast({title:"订单暂时无法打开",icon:"none"});}});
+    const url="/pages/orders/index";
+    if(!this.data.navigating&&requireMemberAccess(url))this.open(url,"订单");
+  },
+  open(url:string,label:string){
+    if(!this.data.pageAlive)return;
+    if(this.data.navigating)return;
+    this.setData({navigating:true});
+    this.getTabBar?.()?.setData({externalBusy:true});
+    wx.navigateTo({url,fail:()=>{
+      if(!this.data.pageAlive||!this.data.navigating)return;
+      this.setData({navigating:false});
+      this.getTabBar?.()?.setData({externalBusy:false});
+      wx.showToast({title:label+"暂时无法打开",icon:"none"});
+    }});
   }
 });

@@ -4,7 +4,7 @@ import {beijingDateParts as rateDateParts,beijingDateLabel as dateLabel,beijingC
 import { pageRead, cancelPageReads } from "../../../services/page-requests";
 import { commerceContextRevision } from "../../../services/commerce-command-store";
 import { request } from "../../../services/api";
-import { authorityProjection, hasCapability, requireCapability } from "../../../services/authority";
+import { authorityProjection, hasCapability } from "../../../services/authority";
 import { currentChromeStyle } from "../../../services/layout";
 import { localMemberAvatar } from "../../../services/member-avatar";
 
@@ -28,10 +28,29 @@ Page({
     matchingTotal:0,loadedCount:0,nextCursor:null as string|null,loadingMore:false,moreError:"",
     pendingTotal:0,pendingCursor:null as string|null,pendingLoadingMore:false,pendingMoreError:"",
     loading:true,membersLoaded:false,reviewBusy:false,navigating:false,attempt:0,alive:true,error:"",reviewError:""},
+  revokeAccess(error:unknown){
+    const status=(error as {status?:number})?.status;
+    if(status!==401&&status!==403)return false;
+    this.data.attempt++;
+    cancelPageReads(this);
+    this.globalRateCommand=null;this.rateDecisionCommand=null;
+    this.setData({q:"",appliedQuery:"",filter:"all",summary:{all:0,members:0,ordinary:0},items:[],pending:[],
+      canApprove:false,canReadCommission:false,canManageRate:false,globalRate:null,globalRateLabel:"",
+      globalRateError:"",globalRateStatus:"",globalRateFormVisible:false,globalRateForm:{percent:"",date:"",time:"",reason:""},
+      rateOptions:[],rateBasisPoints:[],globalRateFormIndex:0,globalRateBusy:false,pendingVisible:false,matchingTotal:0,
+      loadedCount:0,nextCursor:null,loadingMore:false,moreError:"",pendingTotal:0,pendingCursor:null,pendingLoadingMore:false,
+      pendingMoreError:"",loading:false,membersLoaded:false,reviewBusy:false,navigating:false,reviewError:"",
+      error:"会员管理权限已变化，请重新核验。"});
+    return true;
+  },
   onResize(){this.setData({chromeStyle:currentChromeStyle()});},
   onShow(){this.data.alive=true;
     const token=getApp<IAppOption>().globalData.sessionToken,revision=commerceContextRevision();
-    if(token!==this.lastToken||revision!==this.lastRevision){this.globalRateCommand=null;this.rateDecisionCommand=null;}
+    if(token!==this.lastToken||revision!==this.lastRevision){
+      this.globalRateCommand=null;this.rateDecisionCommand=null;
+      this.setData({q:"",appliedQuery:"",filter:"all",globalRateStatus:"",reviewError:"",
+        globalRateForm:{percent:"",date:"",time:"",reason:""}});
+    }
     this.lastToken=token;this.lastRevision=revision;this.setData({navigating:false,items:[],pending:[],canApprove:false,canReadCommission:false,canManageRate:false,
     globalRate:null,globalRateLabel:"",globalRateError:"",globalRateFormVisible:false,globalRateBusy:false,pendingVisible:false,rateOptions:[],rateBasisPoints:[],
     summary:{all:0,members:0,ordinary:0},matchingTotal:0,loadedCount:0,nextCursor:null,loadingMore:false,moreError:"",
@@ -50,9 +69,16 @@ Page({
       globalRate:null,globalRateLabel:"",globalRateError:"",globalRateStatus:"",globalRateFormVisible:false,
       summary:{all:0,members:0,ordinary:0},matchingTotal:0,loadedCount:0,nextCursor:null,loadingMore:false,moreError:"",
       pendingTotal:0,pendingCursor:null,pendingLoadingMore:false,pendingMoreError:"",loading:true,membersLoaded:false,error:""});
-    const projection=await authorityProjection(this).catch(()=>null);
+    const projection=await authorityProjection(this).catch(error=>{
+      if(this.data.alive&&this.data.attempt===attempt&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision())
+        this.revokeAccess(error);
+      return null;
+    });
     if(!this.data.alive||attempt!==this.data.attempt||(token!==getApp<IAppOption>().globalData.sessionToken||this.lastRevision!==commerceContextRevision()))return;
-    if(!projection||!hasCapability(projection,"member.profile.read")){this.setData({loading:false,error:"当前无法确认会员管理权限，请返回管理中心或重试。"});return;}
+    if(!projection){this.setData({loading:false,error:"当前无法确认会员管理权限，请返回管理中心或重试。"});return;}
+    if(projection.version!==1||!projection.managementAvailable||!hasCapability(projection,"member.profile.read")){
+      this.revokeAccess({status:403});return;
+    }
     const canApprove=hasCapability(projection,"commission.rate.approve"),canReadCommission=hasCapability(projection,"commission.read"),
       canManageRate=hasCapability(projection,"commission.rate.manage");
     this.setData({loading:true,error:"",canApprove,canReadCommission,canManageRate});
@@ -66,21 +92,21 @@ Page({
         loading:false,membersLoaded:true});
       if(canApprove)void this.loadPending(attempt,token);
       if(canReadCommission||canManageRate)void this.loadGlobalRate(attempt,token);
-    }catch(error){if(this.data.alive&&this.data.attempt===attempt&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision())
+    }catch(error){if(this.data.alive&&this.data.attempt===attempt&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision()&&!this.revokeAccess(error))
       this.setData({loading:false,error:(error as {title?:string}).title||"成员资料暂未加载，请重试。"});}
   },
   async loadPending(attempt:number,token:string){try{const rates=await pageRead<{items:RateProposal[];matchingTotal:number;nextCursor:string|null}>(this,{path:"/v1/management/commission-rates/pending?limit=30"});
     if(!this.data.alive||this.data.attempt!==attempt||(token!==getApp<IAppOption>().globalData.sessionToken||this.lastRevision!==commerceContextRevision()))return;
     this.setData({pending:rates.items.map(row=>({...row,rateLabel:row.action==="inherit"?"恢复继承全局":`${((row.basisPoints??0)/100).toFixed(2)}%`})),
       pendingTotal:rates.matchingTotal,pendingCursor:rates.nextCursor});
-  }catch(error){if(this.data.alive&&this.data.attempt===attempt&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision())
+  }catch(error){if(this.data.alive&&this.data.attempt===attempt&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision()&&!this.revokeAccess(error))
     this.setData({pendingMoreError:(error as {title?:string}).title||"待复核费率暂未加载。"});}},
   async loadGlobalRate(attempt:number,token:string){try{const rate=await pageRead<GlobalRate>(this,{path:"/v1/management/commission-rates/current"});
     if(!this.data.alive||this.data.attempt!==attempt||(token!==getApp<IAppOption>().globalData.sessionToken||this.lastRevision!==commerceContextRevision()))return;
     const rateBasisPoints=rate.rateOptions??[];
     this.setData({globalRate:rate,globalRateLabel:rate.basisPoints==null?"尚未设置":`${(rate.basisPoints/100).toFixed(2)}%`,
       rateBasisPoints,rateOptions:rateBasisPoints.map(value=>`${(value/100).toFixed(2)}%`),globalRateError:""});
-  }catch(error){if(this.data.alive&&this.data.attempt===attempt&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision())
+  }catch(error){if(this.data.alive&&this.data.attempt===attempt&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision()&&!this.revokeAccess(error))
     this.setData({globalRateError:(error as {title?:string}).title||"全局费率暂未加载。"});}},
   togglePending(){this.setData({pendingVisible:!this.data.pendingVisible});},
   async loadMore(){
@@ -97,7 +123,7 @@ Page({
         this.lastRevision!==commerceContextRevision()||cursor!==this.data.nextCursor)return;
       const items=[...this.data.items,...appended];
       this.setData({items,loadedCount:items.length,matchingTotal:page.matchingTotal,nextCursor:page.nextCursor,loadingMore:false});
-    }catch(error){if(this.data.alive&&attempt===this.data.attempt&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision())
+    }catch(error){if(this.data.alive&&attempt===this.data.attempt&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision()&&!this.revokeAccess(error))
       this.setData({loadingMore:false,moreError:(error as {title?:string}).title||"更多成员暂未加载，请重试。"});}
   },
   async loadMoreRates(){
@@ -110,7 +136,7 @@ Page({
       const seen=new Set(this.data.pending.map(row=>row.id));
       this.setData({pending:[...this.data.pending,...page.items.filter(row=>!seen.has(row.id)).map(row=>({...row,rateLabel:row.action==="inherit"?"恢复继承全局":`${((row.basisPoints??0)/100).toFixed(2)}%`}))],
         pendingTotal:page.matchingTotal,pendingCursor:page.nextCursor,pendingLoadingMore:false});
-    }catch(error){if(this.data.alive&&attempt===this.data.attempt&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision())
+    }catch(error){if(this.data.alive&&attempt===this.data.attempt&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision()&&!this.revokeAccess(error))
       this.setData({pendingLoadingMore:false,pendingMoreError:(error as {title?:string}).title||"更多费率提议暂未加载，请重试。"});}
   },
   openGlobalRateForm(){if(!this.data.canManageRate||!this.data.globalRate||this.data.globalRateBusy)return;
@@ -164,13 +190,13 @@ Page({
       const result=await request<{id:string}>({path:"/v1/management/commission-rates",method:"POST",idempotencyKey:command.key,
         data:{action:"override",basisPoints:command.basisPoints,effectiveAt:command.effectiveAt,reason:command.reason}});
       if(current()){this.globalRateCommand=null;this.setData({globalRateBusy:false,globalRateFormVisible:false,globalRateStatus:`全局费率提议 ${result.id.slice(0,8)} 已记录，等待独立复核。`});}}
-    catch(error){if(!current())return;
+    catch(error){if(!current()||this.revokeAccess(error))return;
       try{const existing=await pageRead<{id:string}>(this,{path:`/v1/management/commission-rates/by-request/${command.key}`});
         if(current()){this.globalRateCommand=null;this.setData({globalRateBusy:false,globalRateFormVisible:false,globalRateStatus:`原提议 ${existing.id.slice(0,8)} 已记录，等待复核。`});}}
-      catch{if(current())this.setData({globalRateError:(error as {title?:string}).title||"结果还未确认。再次点击会先查询，再重试原提议。"});}}
+      catch(lookup){if(current()&&!this.revokeAccess(lookup))this.setData({globalRateError:(error as {title?:string}).title||"结果还未确认。再次点击会先查询，再重试原提议。"});}}
     finally{if(current())this.setData({globalRateBusy:false});}
   },
-  openMember(event:WechatMiniprogram.TouchEvent){if(this.data.navigating)return;const id=String(event.currentTarget.dataset.id||"");if(!/^[0-9a-f-]{36}$/i.test(id))return;this.setData({navigating:true});wx.navigateTo({url:`/pages/management-member/index?id=${id}`,fail:()=>this.setData({navigating:false})});},
+  openMember(event:WechatMiniprogram.TouchEvent){if(this.data.navigating)return;const id=String(event.currentTarget.dataset.id||"");if(!this.data.alive||!this.data.membersLoaded||!this.data.items.some(row=>row.id===id)||!/^[0-9a-f-]{36}$/i.test(id))return;this.setData({navigating:true});wx.navigateTo({url:`/pages/management-member/index?id=${id}`,fail:()=>this.setData({navigating:false})});},
   async reviewRate(event:WechatMiniprogram.TouchEvent){
     if(!this.data.canApprove||this.data.reviewBusy)return;
     const id=String(event.currentTarget.dataset.id||""),decision=String(event.currentTarget.dataset.decision||"");
@@ -196,7 +222,7 @@ Page({
       await request({path:`/v1/management/commission-rates/${id}/decision`,method:"POST",idempotencyKey:command.key,
         data:{decision:command.decision,expectedVersion:command.expectedVersion,reason:command.reason}});
       if(current()){this.rateDecisionCommand=null;this.setData({reviewBusy:false});await this.load();}}
-    catch(error){if(current())this.setData({reviewError:(error as {title?:string}).title||"结果暂不确定，请重试同一复核编号或刷新核对。"});}
+    catch(error){if(current()&&!this.revokeAccess(error))this.setData({reviewError:(error as {title?:string}).title||"结果暂不确定，请重试同一复核编号或刷新核对。"});}
     finally{if(current())this.setData({reviewBusy:false});}
   },
   async refreshAuthority(){const projection=await authorityProjection(this).catch(()=>null);if(!projection||!hasCapability(projection,"member.profile.read"))return;void this.load();},

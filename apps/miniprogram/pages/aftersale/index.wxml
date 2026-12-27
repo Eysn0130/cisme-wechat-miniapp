@@ -57,7 +57,6 @@
     <view wx:if="{{selected.jdPickup.booking && selected.jdPickup.booking.state!=='rejected'}}" class="case-section">
       <view class="case-card-heading">
         <text class="case-section__title">京东上门取件</text>
-        <button wx:if="{{selected.jdPickup.booking.canRefresh && !selected.terminal}}" class="case-inline {{busy || loading || pickupSaving?'control--disabled':''}}" bindtap="refreshPickup" disabled="{{busy || loading || pickupSaving}}">查单</button>
       </view>
       <view wx:if="{{!selected.pickupActive}}" class="case-key-value"><text class="case-muted">预约状态</text><text class="case-body">{{selected.jdPickup.booking.label}}</text></view>
       <view wx:if="{{selected.jdPickup.booking.state!=='canceled'}}" class="case-key-value"><text class="case-muted">取件时段</text><text class="case-body case-numeric">{{selected.jdPickup.booking.windowLabel}}</text></view>

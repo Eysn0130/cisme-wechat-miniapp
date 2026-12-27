@@ -88,6 +88,15 @@ describe('support order actions keep identity, route and user choice aligned', (
     const pending = page.openOrderPicker(); page.closeOrderPicker(); read.resolve({ items: [order] }); await pending;
     expect(page.data.orderChoices).toEqual([]); expect(page.data.orderPickerLoading).toBe(false);
   });
+  it.each([401,403,404])('removes selectable order history after pagination loses access (%s)',async status=>{
+    const page=await support();
+    m.orders.mockResolvedValueOnce({items:[order],nextCursor:'next'}).mockRejectedValueOnce({status});
+    await page.openOrderPicker();expect(page.data.orderChoices).toHaveLength(1);
+    await page.loadMoreOrders();
+    expect(page.data).toMatchObject({orderChoices:[],orderPickerNextCursor:null,orderPickerMoreBusy:false});
+    expect(page.data.orderPickerError).toContain('确认身份');
+    page.selectOrder({currentTarget:{dataset:{id:order.id}}});expect(page.data.selectedOrder).toBeNull();
+  });
   it('still shows an actionable error for the current picker', async () => {
     const page = await support(); m.orders.mockRejectedValue(new Error('offline')); await page.openOrderPicker();
     expect(page.data.orderPickerLoading).toBe(false); expect(page.data.orderPickerError).toContain('重试');

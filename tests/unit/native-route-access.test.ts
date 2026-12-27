@@ -89,7 +89,7 @@ describe("native route access policy", () => {
     expect(post).not.toContain("requireMemberAccess");
     const shop = await source("apps/miniprogram/pages/shop/index.ts");
     expect(shop).toContain('requireGuestCommunityAccess("/pages/shop/index")');
-    expect(shop).toContain('requireMemberAccess("/pages/orders/index")');
+    expect(shop).toMatch(/openOrders\(\)\s*\{\s*const url="\/pages\/orders\/index";\s*if\(!this\.data\.navigating&&requireMemberAccess\(url\)\)this\.open\(url,"订单"\);\s*\}/);
     const product = await source("apps/miniprogram/pages/product/index.ts");
     expect(product).toContain("catalogDetail(this.data.id,this)");
     expect(product).toContain("openCheckout()");

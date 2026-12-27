@@ -27,7 +27,7 @@
         <button class="primary detail-save {{profileBusy || avatarBusy || phoneBusy || nicknameInvalid ? 'primary--disabled' : ''}}" form-type="submit" loading="{{profileBusy || avatarBusy}}" disabled="{{profileBusy || avatarBusy || phoneBusy || nicknameInvalid}}">保存会员资料</button>
       </form>
       <view wx:if="{{phoneBound}}" class="phone-block"><view><text class="settings-row__title">已绑定的联系电话</text><text class="settings-row__subtitle">{{phoneMasked}}</text></view></view>
-      <button wx:if="{{phoneBound}}" class="text-button phone-remove {{phoneBusy || profileBusy || avatarBusy ? 'text-button--disabled' : ''}}" bindtap="unbindPhone" disabled="{{phoneBusy || profileBusy || avatarBusy}}">解除联系电话绑定</button>
+      <button wx:if="{{phoneBound}}" class="text-button phone-remove {{phoneBusy || phoneLoading || profileBusy || avatarBusy ? 'text-button--disabled' : ''}}" bindtap="unbindPhone" disabled="{{phoneBusy || phoneLoading || profileBusy || avatarBusy}}">解除联系电话绑定</button>
       <view wx:if="{{profileError || phoneError}}" class="state state--error" aria-live="polite">{{profileError || phoneError}}<button wx:if="{{profileError}}" class="text-button" bindtap="reloadProfile">重新加载资料</button></view>
     </view>
     <canvas type="2d" id="member-avatar-canvas" class="account-avatar-canvas" aria-hidden="true"/>
@@ -56,7 +56,7 @@
           </button>
           <view class="address-actions">
             <button wx:if="{{!item.isDefault}}" class="{{addressBusy ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="setDefaultAddress" disabled="{{addressBusy}}" aria-label="将 {{item.recipientName}} 的地址设为默认">设为默认</button>
-            <button class="address-action--delete {{addressBusy ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="deleteAddress" disabled="{{addressBusy}}" aria-label="删除 {{item.recipientName}} 的收货地址">删除</button>
+            <button class="address-action--delete {{addressBusy || addressesLoading || !addressesReady ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="deleteAddress" disabled="{{addressBusy || addressesLoading || !addressesReady}}" aria-label="删除 {{item.recipientName}} 的收货地址">删除</button>
           </view>
         </view>
       </view>

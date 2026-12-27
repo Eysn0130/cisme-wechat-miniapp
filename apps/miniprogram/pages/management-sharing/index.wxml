@@ -11,7 +11,7 @@
   <view class="officer-between officer-section"><text>申请与资格</text><picker range="{{filters}}" value="{{filterIndex}}" bindchange="filterChange" disabled="{{busy||pending||sheet}}" aria-label="申请与资格筛选"><view class="officer-link officer-picker">{{filters[filterIndex]}}⌄</view></picker></view>
   <view wx:for="{{officerGroups}}" wx:for-item="day" wx:key="key" class="officer-review-day">
    <view class="officer-review-day-head"><text>{{day.label}}</text><view class="officer-review-day-rule" aria-hidden="true"/></view>
-   <button wx:for="{{day.items}}" wx:key="memberId" class="officer-person-card {{busy||pending||!scope.manage?'control--disabled':''}}" data-id="{{item.memberId}}" bindtap="selectOfficer" disabled="{{busy||pending||!scope.manage}}" aria-label="{{item.displayName+' '+item.badgeLabel+' '+item.label}}">
+   <button wx:for="{{day.items}}" wx:key="memberId" class="officer-person-card {{busy||pending||loading||!scope.manage?'control--disabled':''}}" data-id="{{item.memberId}}" bindtap="selectOfficer" disabled="{{busy||pending||loading||!scope.manage}}" aria-label="{{item.displayName+' '+item.badgeLabel+' '+item.label}}">
     <member-avatar src="{{item.avatar}}" kind="{{item.badge}}" size="{{40}}" badge-size="{{31}}" decorative="{{!!item.badge}}"/>
     <view class="officer-review-person">
      <text class="officer-person-name">{{item.displayName}}</text>
@@ -44,14 +44,14 @@
   <text class="officer-note">售后处理中暂停结算。新规则仅适用于新订单，已有客户归属不变。</text>
  </block>
  <block wx:elif="{{tab==='orders'&&scope}}">
-  <button wx:for="{{items}}" wx:key="id" class="officer-record managed-order {{busy||pending ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="order" disabled="{{busy||pending}}">
+  <button wx:for="{{items}}" wx:key="id" class="officer-record managed-order {{busy||pending||loading ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="order" disabled="{{busy||pending||loading}}">
    <view class="managed-title">
     <text>分享官 {{item.officerCode||'—'}}</text><text class="managed-number">{{item.orderNumber}}</text>
    </view>
    <template is="officer-order-product" data="{{order:item}}"/>
    <view wx:if="{{item.refundedMerchandiseCents}}" class="managed-summary">已退商品款 ¥{{item.refund}}</view>
    <view wx:if="{{item.payment}}" class="managed-summary managed-result">
-    <text class="managed-status {{item.profit.review||item.legacyGross?'officer-danger-text':''}}">{{item.payment}}</text>
+    <text aria-live="polite" class="managed-status {{item.profit.review||item.legacyGross?'officer-danger-text':''}}">{{item.payment===item.stage&&item.profit.transfer?'佣金补发':item.payment}}</text>
     <view wx:if="{{item.profit.net}}" class="managed-total"><text>{{item.profit.amountLabel}}</text><text class="managed-value">¥{{item.profit.net}}</text></view>
     <view wx:elif="{{item.legacyGross}}" class="managed-total"><text>{{item.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}}</text><text class="managed-value">{{item.legacyGross}}</text></view>
    </view>

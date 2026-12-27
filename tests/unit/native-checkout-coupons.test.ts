@@ -60,4 +60,29 @@ describe('explicit receipt coupon checkout',()=>{
  it('shows points separately from the coupon and submits the exact server-confirmed combination',async()=>{
   const page=await ready();page.setData({couponId,couponState:'ready',pointsInput:850});await page.requestQuote();expect(m.quote).toHaveBeenCalledWith(expect.objectContaining({couponId,points:850}),expect.any(String));expect(page.data).toMatchObject({couponDiscountYuan:'20.00',pointsDiscountYuan:'8.50',totalYuan:'169.50'});page.onHide();
  });
+
+ it('shows only fresh replacement coupons and requires a new quote when the chosen one disappears',async()=>{
+  const page=await ready(),other='66666666-6666-4666-8666-666666666666';
+  page.setData({couponId,quote:serverQuote({couponId})});
+  m.coupons.mockResolvedValueOnce({items:[{...coupon,id:other}]});
+  await page.loadCoupons();
+  expect(page.data).toMatchObject({couponId,couponState:'error',quote:null,eligibleCoupons:[{id:other,expiryLabel:'2026.12.13 20:00'}]});
+  await page.confirmOrder();
+  page.chooseCoupon({currentTarget:{dataset:{id:couponId}}});
+  expect(m.order).not.toHaveBeenCalled();expect(m.quote).not.toHaveBeenCalled();
+  page.chooseCoupon({currentTarget:{dataset:{id:other}}});
+  await vi.waitFor(()=>expect(page.data.quote?.couponId).toBe(other));
+  expect(page.data).toMatchObject({couponId:other,couponState:'ready',couponError:'',totalYuan:'178.00'});page.onHide();
+ });
+ it('blocks stale coupon options on read failure and ignores an old read after explicit opt-out',async()=>{
+  const page=await ready(),read=deferred();
+  page.setData({couponId,quote:serverQuote({couponId})});
+  m.coupons.mockRejectedValueOnce({status:503});await page.loadCoupons();
+  page.chooseCoupon({currentTarget:{dataset:{id:couponId}}});expect(m.quote).not.toHaveBeenCalled();
+  m.coupons.mockReturnValueOnce(read.promise);const inFlight=page.loadCoupons();
+  page.chooseCoupon({currentTarget:{dataset:{id:''}}});
+  await vi.waitFor(()=>expect(page.data.quote?.totalCents).toBe(19800));
+  read.reject({status:503});await inFlight;
+  expect(page.data).toMatchObject({couponId:'',couponState:'ready',couponError:''});page.onHide();
+ });
 });

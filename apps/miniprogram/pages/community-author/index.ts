@@ -30,7 +30,7 @@ Page({
     if(!requireGuestCommunityAccess(this.returnUrl())){this.clearProfile();this.setData({loading:false});return;}
     const token=getApp<IAppOption>().globalData.sessionToken;
     if(token!==this.lastSessionToken||this.readRevision!==commerceContextRevision())this.clearProfile();
-    if(this.data.mine&&!requireMemberAccess("/pages/community-author/index?mine=1")){this.setData({loading:false});return;}
+    if(this.data.mine&&!requireMemberAccess("/pages/community-author/index?mine=1")){this.clearProfile();this.setData({loading:false});return;}
     watchSessionRejection(this,session=>this.recoverExpiredRead(this.data.epoch,session));
     this.setData({loadingMore:false,busy:false,navigating:false});
     void this.load();
@@ -115,7 +115,7 @@ Page({
     }finally{if(this.current(epoch,token))this.setData({loadingMore:false});}
   },
   async toggleFollow(){
-    const author=this.data.author;if(this.data.loading||this.data.error||!author||author.isMine||!author.canFollow||this.data.busy)return;
+    const author=this.data.author;if(!this.current(this.data.epoch,this.lastSessionToken)||this.data.loading||this.data.error||!author||author.isMine||!author.canFollow||this.data.busy)return;
     const token=getApp<IAppOption>().globalData.sessionToken;
     if(!token){resumeAuthentication(this.returnUrl());return;}
     const epoch=this.data.epoch,next=!author.following;this.setData({busy:true});
@@ -134,18 +134,22 @@ Page({
     const author=this.data.author;if(!author||!canEditCommunityBio(author)||this.data.loading||this.data.error||this.data.bioBusy)return;
     this.setData({bioOpen:true,bioDraft:author.bio,bioVersion:author.bioRevision!,bioError:"",bioConflict:false});
   },
-  editBio(event:{detail:{value:string}}){if(!this.data.bioBusy)this.setData({bioDraft:event.detail.value,bioError:""});},
+  editBio(event:{detail:{value:string}}){if(this.data.bioOpen&&!this.data.bioBusy)this.setData({bioDraft:event.detail.value,...(!this.data.bioConflict?{bioError:""}:{})});},
   closeBio(){if(!this.data.bioBusy)this.setData({bioOpen:false,bioDraft:"",bioError:""});},
   async reloadBio(){
-    if(this.data.bioBusy)return;
+    if(!this.data.bioOpen||this.data.bioBusy||this.data.loading||!this.current(this.data.epoch,this.lastSessionToken))return;
+    const replace=this.data.bioConflict,draft=this.data.bioDraft,epoch=this.data.epoch+1,token=this.lastSessionToken;
     await this.load();
-    if(this.readVisible&&this.data.bioOpen&&this.data.author&&canEditCommunityBio(this.data.author)&&!this.data.error){
+    // A connection retry must never replace an unfinished edit. A conflict
+    // reload is explicit and must not clobber text typed while it was in flight.
+    if(replace&&this.current(epoch,token)&&this.data.bioOpen&&this.data.bioConflict&&this.data.bioDraft===draft&&
+      this.data.author&&canEditCommunityBio(this.data.author)&&!this.data.error){
       this.setData({bioDraft:this.data.author.bio,bioVersion:this.data.author.bioRevision!,bioError:"",bioConflict:false});
     }
   },
   holdBio(){},
   async saveBio(){
-    const author=this.data.author;if(!author||!canEditCommunityBio(author)||!this.data.bioOpen||this.data.bioBusy||this.data.loading||this.data.error||this.data.bioConflict)return;
+    const author=this.data.author;if(!this.current(this.data.epoch,this.lastSessionToken)||!author||!canEditCommunityBio(author)||!this.data.bioOpen||this.data.bioBusy||this.data.loading||this.data.error||this.data.bioConflict)return;
     const bio=this.data.bioDraft.trim();if(Array.from(bio).length>120){this.setData({bioError:"简介最多120字。"});return;}
     if(bio===author.bio){this.closeBio();return;}
     const epoch=this.data.epoch,attempt=++this.bioAttempt,token=getApp<IAppOption>().globalData.sessionToken;

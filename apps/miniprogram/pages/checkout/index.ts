@@ -28,8 +28,8 @@ function problemCopy(error: unknown): string {
     QUOTE_EXPIRED: "费用已过期，请重新确认。", DELIVERY_ADDRESS_CHANGED: "收货地址有变化，请重新选择并确认费用。",
     DELIVERY_ADDRESS_NOT_FOUND:"地址已失效，请重新选择。",
     DELIVERY_REGION_UNSUPPORTED:"该地址暂不支持配送，请更换地址。",
-    CATALOG_PRODUCT_NOT_SELLABLE: "商品当前不可售，请返回商品页刷新。", COMMERCE_ORDER_FLOW_DISABLED: "下单暂未开放，可先查看商品。",
-    CREDIT_CHECKOUT_INSUFFICIENT:"可用测试购物权益已变化，请刷新后重新确认费用。",
+    CATALOG_PRODUCT_NOT_SELLABLE: "商品当前不可售，请返回商城选择。", COMMERCE_ORDER_FLOW_DISABLED: "下单暂未开放，可先查看商品。",
+    CREDIT_CHECKOUT_INSUFFICIENT:"可用测试购物权益已变化，请重新确认费用。",
     CREDIT_CASH_COMPONENT_REQUIRED:"测试订单仍需保留至少 ¥0.01 的模拟支付金额。",
     POINTS_AMOUNT_INVALID:"可用积分已变化，请重新确认金额。",
     POINTS_OFFER_CHANGED:"积分抵扣已变化，请重新确认金额。",
@@ -238,7 +238,11 @@ Page({
     }
     if (this.data.authenticationRequired || !currentSessionToken()) {
       const query = `product=${encodeURIComponent(this.data.productCode)}&sku=${encodeURIComponent(this.data.requestedSkuId)}&quantity=${this.data.quantity}`;
-      resumeAuthentication(`/pages/checkout/index?${query}`);
+      // Preserve only the validated link that brought this product to checkout.
+      // Identity and ownership of the visit are rechecked by the server.
+      const source=this.sharingSource;
+      const visit=source?`&officerShare=${encodeURIComponent(source.shareId)}&officerVisit=${encodeURIComponent(source.visitKey)}`:'';
+      resumeAuthentication(`/pages/checkout/index?${query}${visit}`);
       return;
     }
     await this.load();
@@ -317,19 +321,24 @@ Page({
   },
   toggleFulfillment(){this.setData({fulfillmentOpen:!this.data.fulfillmentOpen});},
   async loadCoupons(){const sku=this.data.selectedSku;if(!sku||!this.mounted||!this.visible)return;const attempt=++this.couponAttempt,epoch=this.requestEpoch,token=currentSessionToken(),quantity=this.data.quantity;
-    this.setData({couponState:'loading',couponError:''});
+    this.setData({couponState:'loading',eligibleCoupons:[],couponError:''});
     try{const result=await eligibleCoupons(this,sku.id,quantity);if(!requestStillOwned(this.ownership(),epoch,token)||attempt!==this.couponAttempt)return;
       if(!result||!Array.isArray(result.items)||result.items.some(c=>typeof c.id!=='string'||c.thresholdCents!==19800||c.discountCents!==2000||!Number.isFinite(Date.parse(c.expiresAt))))throw Error('COUPON_RESPONSE_INVALID');
-      if(this.data.couponId&&!result.items.some(c=>c.id===this.data.couponId)){this.invalidateQuote({},true);this.setData({eligibleCoupons:result.items,couponState:'error',couponError:'已选优惠券不可用，请重新选择'});}
-      else this.setData({eligibleCoupons:result.items.map(c=>({...c,expiryLabel:rewardExpiry(c.expiresAt)})),couponState:'ready',couponError:''});
-    }catch{if(requestStillOwned(this.ownership(),epoch,token)&&attempt===this.couponAttempt)this.setData({couponState:'error',couponError:'优惠券暂时无法加载，可重试或选择不用'});}
+      const available=result.items.map(c=>({...c,expiryLabel:rewardExpiry(c.expiresAt)}));
+      if(this.data.couponId&&!available.some(c=>c.id===this.data.couponId)){
+        this.invalidateQuote({},true);
+        this.setData({eligibleCoupons:available,couponState:'error',couponError:'已选优惠券不可用，请重新选择'});
+      }else this.setData({eligibleCoupons:available,couponState:'ready',couponError:''});
+    }catch{if(requestStillOwned(this.ownership(),epoch,token)&&attempt===this.couponAttempt)this.setData({eligibleCoupons:[],couponState:'error',couponError:'优惠券暂时无法加载，可重试或选择不用'});}
   },
   openCoupons(){if(!this.data.busy&&!this.data.loading&&!this.data.navigating)this.setData({couponSheetOpen:true});},
   closeCoupons(){if(!this.data.busy)this.setData({couponSheetOpen:false});},
   stopCouponTap(){},
   chooseCoupon(event:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.loading||this.data.navigating)return;
-    const id=String(event.currentTarget.dataset.id??'');if(id&&(this.data.couponState!=='ready'||!this.data.eligibleCoupons.some(c=>c.id===id)))return;
-    this.invalidateQuote({couponId:id,couponLabel:id?'− ¥20.00':'不使用优惠券',couponSheetOpen:false,couponState:id?this.data.couponState:'ready',couponError:'',...(id?{creditInput:''}:{})});
+    const id=String(event.currentTarget.dataset.id??'');if(id&&(this.data.couponState==='loading'||!this.data.eligibleCoupons.some(c=>c.id===id)))return;
+    if(this.data.recoveryQuoteId||this.data.syncError||!this.visible||!this.mounted)return;
+    ++this.couponAttempt;
+    this.invalidateQuote({couponId:id,couponLabel:id?'− ¥20.00':'不使用优惠券',couponSheetOpen:false,couponState:'ready',couponError:'',...(id?{creditInput:''}:{})});
     void this.requestQuote();
   },
   async confirmOrder() {

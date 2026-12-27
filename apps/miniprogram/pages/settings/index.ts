@@ -1,3 +1,4 @@
+import { commerceContextRevision } from "../../services/commerce-command-store";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {confirmCreditOwner} from '../../services/points-feedback';
 import {birthdayPicker,birthdayMonthColumn,selectedBirthday} from '../../services/member-birthday';
@@ -62,6 +63,7 @@ Page({
   requestedProfileSection: false,
   addressRecoverySnapshot: null as StoredAddressDraft | null,
   clipboardAttempt: 0,
+  deletingAddress:false,
   addressImportAttempt: 0,
   avatarAttempt: 0,
   data: { careProfileOpen:false, profileIdentity:"" as ReturnType<typeof memberIdentityBadge>, avatarUrl: defaultMemberAvatar, avatarPayload: null as string | null, avatarChanged: false, avatarBusy: false, profileVersion: 0, profileCompleted: false, profileDirty: false, profileAttempt: 0, communityVisible: false, publicStatus: "private", publicReviewNote: "", nicknameInvalid: false, displayName: "", wechatHandle: "", memberId: "", memberCode: "",...birthdayPicker(),birthdayDirty:false,birthdaySupported:false, profileBusy: false, profileReady: false, profileError: "", authenticated: false, phoneLoading: false, phoneEnabled: false, phoneBound: false, phoneMasked: "", phoneBusy: false, phoneError: "", leavePromptOpen:false, editingProfile:false, editingAddresses:false, canManageMembers:false, addresses: [] as AddressView[], addressesEnabled:true, addressesReady:false, addressesLoading:false, addressesError:"", addressAttempt:0, addressBusy:false, addressDirty:false, addressEditorOpen:false, addressDraft:emptyAddressDraft(), addressQuickInput:"", addressParsing:false, addressParseStatus:"idle" as "idle"|"success"|"partial"|"failed", addressParseSummary:"", addressParseWarnings:[] as string[], addressFieldErrors:{} as Partial<Record<AddressField,string>>, addressConflict:false, addressRecoveryAvailable:false, addressRecoveryTime:"", chromeStyle: currentChromeStyle(), consents: [] as ReturnType<typeof displayConsent>[], loading: true, confirmingLogout: false, loggingOut: false, sessionStatus: "unknown", workingConsentId: "", loadAttempt: 0, revokeAttempt: 0, pageAlive: true, leaving: false, operationStatus: "", errorAction: "load" as "load" | "revoke" | "auth", error: "" },
@@ -286,12 +288,13 @@ Page({
     finally { if(this.data.pageAlive && token === getApp<IAppOption>().globalData.sessionToken)this.setData({phoneLoading:false}); }
   },
   async unbindPhone() {
-    if(this.data.workingConsentId || this.data.confirmingLogout || this.data.loggingOut || this.data.leavePromptOpen || this.data.phoneBusy || this.data.profileBusy || this.data.avatarBusy || !this.data.phoneBound)return;
-    const token=getApp<IAppOption>().globalData.sessionToken;
+    if(!this.profileVisible||this.data.phoneLoading||this.data.workingConsentId || this.data.confirmingLogout || this.data.loggingOut || this.data.leavePromptOpen || this.data.phoneBusy || this.data.profileBusy || this.data.avatarBusy || !this.data.phoneBound)return;
+    const token=getApp<IAppOption>().globalData.sessionToken,revision=commerceContextRevision(),attempt=this.data.loadAttempt;
+    if(!token)return;
     this.setData({phoneBusy:true,phoneError:""});
     try {
       const answer=await wx.showModal({title:"解除联系电话绑定？",content:"将删除当前会员保存的联系电话；微信会员身份、昵称与护理记录不受影响。",confirmText:"解除绑定"});
-      if(!answer.confirm || !this.data.pageAlive || token!==getApp<IAppOption>().globalData.sessionToken)return;
+      if(!answer.confirm || !this.data.pageAlive || !this.profileVisible || !this.data.phoneBound || attempt!==this.data.loadAttempt || revision!==commerceContextRevision() || token!==getApp<IAppOption>().globalData.sessionToken)return;
       await request({path:"/v1/me/phone",method:"DELETE"});
       if(this.data.pageAlive && token===getApp<IAppOption>().globalData.sessionToken){this.setData({phoneBound:false,phoneMasked:""});const identity=memberIdentity();if(identity)publishMemberIdentity({...identity,phone_masked:null});}
     }catch(error){if(this.data.pageAlive && token===getApp<IAppOption>().globalData.sessionToken)this.setData({phoneError:(error as {title?:string}).title || "解绑未确认，请核对当前状态"});}
@@ -479,12 +482,22 @@ Page({
     finally{if(this.data.pageAlive){this.setData({addressBusy:false});this.syncUnloadGuard();}}
   },
   async deleteAddress(event:WechatMiniprogram.TouchEvent){
-    if(this.data.addressBusy)return;const item=this.data.addresses.find(address=>address.id===String(event.currentTarget.dataset.id||""));if(!item)return;
-    const result=await wx.showModal({title:"删除这个收货地址？",content:"只删除这条收货地址，账号和历史订单不会删除。",confirmText:"删除",confirmColor:"#8b3f5c"}).catch(()=>({confirm:false}));if(!result.confirm)return;
+    if(this.deletingAddress||!this.profileVisible||this.data.addressBusy||this.data.addressesLoading||!this.data.addressesReady)return;
+    const item=this.data.addresses.find(address=>address.id===String(event.currentTarget.dataset.id||""));
+    const token=getApp<IAppOption>().globalData.sessionToken,revision=commerceContextRevision();
+    if(!item||!token)return;
+    const attempt=this.data.addressAttempt,screen=this.data.loadAttempt,version=item.version;
+    const sameMember=()=>this.data.pageAlive&&token===getApp<IAppOption>().globalData.sessionToken&&revision===commerceContextRevision();
+    this.deletingAddress=true;
+    try{
+      const result=await wx.showModal({title:"删除这个收货地址？",content:"只删除这条收货地址，账号和历史订单不会删除。",confirmText:"删除",confirmColor:"#8b3f5c"}).catch(()=>({confirm:false}));
+      if(!result.confirm||!sameMember()||!this.profileVisible||this.data.addressBusy||screen!==this.data.loadAttempt||
+        attempt!==this.data.addressAttempt||!this.data.addresses.some(address=>address.id===item.id&&address.version===version))return;
+    }finally{this.deletingAddress=false;}
     this.setData({addressBusy:true,addressesError:"",operationStatus:"正在删除收货地址…"});this.syncUnloadGuard();
-    try{await request({path:`/v1/me/addresses/${item.id}`,method:"DELETE",data:{expectedVersion:item.version}});if(this.data.pageAlive){this.setData({operationStatus:"收货地址已删除"});await this.loadAddresses();}}
-    catch(error){if(this.data.pageAlive){this.setData({addressesError:(error as {title?:string}).title||"地址删除结果未确认，请核对当前状态。",operationStatus:""});await this.loadAddresses();}}
-    finally{if(this.data.pageAlive){this.setData({addressBusy:false});this.syncUnloadGuard();}}
+    try{await request({path:`/v1/me/addresses/${item.id}`,method:"DELETE",data:{expectedVersion:version}});if(sameMember()){this.setData({operationStatus:"收货地址已删除"});await this.loadAddresses();}}
+    catch(error){if(sameMember()){this.setData({addressesError:(error as {title?:string}).title||"地址删除结果未确认，请核对当前状态。",operationStatus:""});await this.loadAddresses();}}
+    finally{if(sameMember()){this.setData({addressBusy:false});this.syncUnloadGuard();}}
   },
   copyMemberId(){if(/^[A-Z0-9]{12}$/.test(this.data.memberCode))wx.setClipboardData({data:this.data.memberCode});},
   async load() {

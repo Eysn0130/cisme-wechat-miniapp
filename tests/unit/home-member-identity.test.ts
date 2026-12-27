@@ -189,3 +189,20 @@ it('returns an authenticated but unfinished identity to Account before opening t
  mocks.bootstrap.mockResolvedValue({member:{id:'a',display_name:'CISME 会员',profile_revision:0,completed_at:null,avatar_data_url:null},care:null,businessVersion:1,onboardingRequired:true});
  await page.load();expect(mocks.resume).toHaveBeenCalledWith('/pages/home/index');expect(page.data.onboardingOpen).toBe(false);expect(page.data.authorityAvailable).toBe(false);
 });
+
+it('retries a failed care snapshot on the visible read clock only and without resubmitting anything',async()=>{
+ mocks.bootstrap.mockRejectedValueOnce(new Error('offline'));
+ await page.load();expect(page.data.authorityAvailable).toBe(false);
+ page.data.sessionMounted=true;page.refreshSupport();await flush();expect(mocks.bootstrap).toHaveBeenCalledOnce();
+ page.data.sessionMounted=false;page.refreshSupport();await flush();expect(mocks.bootstrap).toHaveBeenCalledTimes(2);
+ expect(page.data.authorityAvailable).toBe(true);expect(page.data.error).toBe('');
+ page.refreshSupport();await flush();expect(mocks.bootstrap).toHaveBeenCalledTimes(2);
+ expect(mocks.request.mock.calls.some(([call])=>call.method==='POST')).toBe(false);
+});
+it('bounds care retries and stops on hide or a change in the signed-in account',async()=>{
+ mocks.bootstrap.mockRejectedValue(new Error('offline'));await page.load();
+ for(let n=0;n<4;n++){page.refreshSupport();await flush();}
+ expect(mocks.bootstrap).toHaveBeenCalledTimes(3);
+ mocks.token='member-b';page.refreshSupport();await flush();expect(mocks.bootstrap).toHaveBeenCalledTimes(3);
+ page.onHide();page.refreshSupport();await flush();expect(mocks.bootstrap).toHaveBeenCalledTimes(3);
+});

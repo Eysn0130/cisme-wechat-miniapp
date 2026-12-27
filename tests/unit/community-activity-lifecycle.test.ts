@@ -280,3 +280,12 @@ describe("community activity request and mutation ownership",()=>{
     assert.equal(f.page.data.busy,true);f.calls[0].resolve({});await operation;assert.equal(f.page.data.busy,false);
   });
 });
+
+it('retries the failed activity page at its cursor and keeps already visible rows',async()=>{
+ const f=fixture('editorial'),first=f.page.load();f.calls[0].resolve(editorialPage([editorialRow],'next',2));await first;
+ const more=f.page.load(false);f.calls[1].reject({status:503});await more;
+ assert.equal(f.page.data.moreFailed,true);assert.equal(f.page.data.items.length,1);
+ f.page.onReachBottom();assert.equal(f.calls.length,2);
+ f.page.retry();assert.match(f.calls[2].path,/cursor=next/);f.calls[2].resolve(editorialPage([{...editorialRow,id:'two'}],null,2));await flush();
+ assert.equal(f.page.data.moreFailed,false);assert.equal(f.page.data.items.length,2);
+});

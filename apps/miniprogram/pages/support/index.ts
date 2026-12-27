@@ -896,7 +896,12 @@ Page({
         itemSummary: order.lines.map(line => `${line.productName} · ${line.skuLabel} × ${line.quantity}`).join("；")
       }));
       this.setData({ orderChoices: [...this.data.orderChoices, ...choices], orderPickerNextCursor: page.nextCursor ?? null });
-    } catch { if (current()) this.setData({ orderPickerError: "后续订单暂时无法加载，请重试。" }); }
+    } catch (error) {
+      if(!current())return;
+      if([401,403,404].includes((error as {status?:number})?.status??0)){
+        this.setData({orderChoices:[],orderPickerNextCursor:null,orderPickerError:"暂时无法查看订单，请确认身份后重试。"});
+      }else this.setData({orderPickerError:"后续订单暂时无法加载，请重试。"});
+    }
     finally { if (current()) this.setData({ orderPickerMoreBusy: false }); }
   },
   closeOrderPicker() {

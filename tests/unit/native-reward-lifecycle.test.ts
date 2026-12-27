@@ -230,3 +230,30 @@ it('restores the same gift after the scanner closes and drops receipts for anoth
  expect(page.data.trackingInput).toBe('');
  expect(services.rewardManagementCommand).not.toHaveBeenCalled();
 });
+
+describe('reward claimant confirmation ownership',()=>{
+ async function mountClaim(state='shipped'){
+  await import('../../apps/miniprogram/pages/rewards/index');
+  page.onLoad({claim:claimId});page.visible=true;page.token='member-A';
+  page.setData({loading:false,claim:{id:claimId,version:1,state,memberId:owner,item:{code:'moisture'}}});
+  wx.showModal=vi.fn();
+ }
+ it.each(['shipped','placed'])('does not reuse a %s prompt after an interruption or claim update',async state=>{
+  await mountClaim(state);const prompt=()=>state==='placed'?page.cancelClaim():page.receive();
+  prompt();prompt();expect(wx.showModal).toHaveBeenCalledTimes(1);expect(page.data.busy).toBe(true);
+  page.setData({claim:{...page.data.claim,version:2}});wx.showModal.mock.calls[0][0].success({confirm:true});
+  expect(page.data.busy).toBe(false);expect(services.operateReward).not.toHaveBeenCalled();
+  prompt();page.onHide();page.visible=true;page.setData({busy:false});
+  wx.showModal.mock.calls[1][0].success({confirm:true});expect(services.operateReward).not.toHaveBeenCalled();
+  prompt();wx.showModal.mock.calls[2][0].fail();expect(page.data.busy).toBe(false);page.onUnload();
+ });
+ it('keeps aftersale validation and service errors in the open sheet and drops revoked claim details',async()=>{
+  await mountClaim();page.openReturn();page.editReturn({detail:{value:'    '}});page.submitReturn();
+  expect(page.data.returnError).toContain('3');expect(services.operateReward).not.toHaveBeenCalled();
+  page.editReturn({detail:{value:'合成售后说明'}});services.operateReward.mockRejectedValueOnce({status:503});
+  await page.claimAction('request_return');
+  expect(page.data).toMatchObject({returnOpen:true,returnError:'请重试',returnReason:'合成售后说明'});
+  services.operateReward.mockRejectedValueOnce({status:403});await page.claimAction('request_return');
+  expect(page.data).toMatchObject({returnOpen:false,returnReason:'',claim:null});page.onUnload();
+ });
+});

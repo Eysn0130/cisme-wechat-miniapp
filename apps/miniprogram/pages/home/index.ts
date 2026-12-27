@@ -141,6 +141,7 @@ function dailyHomeProjection(state: { usageReady: boolean; usageLoading: boolean
 Page({
   dismissNativeKeyboardOnTap,
   supportTimer:null as ReturnType<typeof setInterval>|null,
+  careReadRetries:0,careReadFailed:false,
   shareOwner:'',shareContext:-1,shareAttempt:0,
   data: {
     shareId:'',officerShareId:'',onboardingRequired:false,onboardingOpen:false,memberId:'',giftOpen:false,giftLoading:false,giftError:'',giftInvite:'',giftVoucher:null as RewardVoucher|null,
@@ -243,6 +244,7 @@ Page({
     if (identity) this.setData({ view: homeView(this.data.care, homeDisplayName(this), this.data.selectedProtocolIndex, new Date(), this.data.sessionCompletedCodes) });
     this.syncDailyHomeView();
     this.startDaypartClock();
+    this.careReadRetries=0;
     this.stopSupportClock();
     if(sharingToken)this.supportTimer=setInterval(()=>this.refreshSupport(),10_000);
     void Promise.resolve(this.load(retainMemberSnapshot(this))).then(ready=>{if(pendingRewardInvitationToken()&&(!getApp<IAppOption>().globalData.sessionToken||ready&&!this.data.onboardingRequired))void this.resumeOnboardingDestination();});
@@ -280,6 +282,12 @@ Page({
       if(!token)this.stopSupportClock();
       return;
     }
+    // Only retry the visible snapshot. Never replay an interrupted write.
+    if(this.careReadFailed&&this.careReadRetries<2&&!this.data.loading&&!this.data.working&&
+      !this.data.activationConfirming&&!this.data.sessionMounted&&!this.data.onboardingOpen&&!this.data.giftOpen&&
+      !pendingCareCommands.has(this)&&!writeOwners.has(this)){
+      this.careReadRetries++;void this.load(true);return;
+    }
     void this.loadSupport(attempt,token);
   },
   refreshDaypart() {
@@ -315,6 +323,7 @@ Page({
     }finally{if(supportReads.get(this)===attempt)supportReads.delete(this);}
   },
   async load(preserveSnapshot = false): Promise<boolean> {
+    this.careReadFailed=false;
     cancelPageReads(this);
     const loadStarted = measurementClock();
     const attempt = this.data.loadAttempt + 1;
@@ -394,7 +403,11 @@ Page({
       }
       return true;
     } catch {
-      if (this.isCurrentLoad(attempt, token)) this.setData({ care: null, view: homeView(null, homeDisplayName(this)), authorityAvailable: false, needsAuthentication: false, error: "护理状态暂时无法加载，请检查网络后重试。" });
+      if (this.isCurrentLoad(attempt, token)) {
+        this.careReadFailed=true;
+        this.setData({ care: null, view: homeView(null, homeDisplayName(this)), authorityAvailable: false, needsAuthentication: false,
+          error: this.careReadRetries<2?"网络恢复后会自动重试。":"请检查网络后重新进入护理页。" });
+      }
       else this.restoreGuestIfExpired(attempt);
       return false;
     } finally { if (this.isCurrentLoad(attempt, token)) this.setData({ loading: false }); }

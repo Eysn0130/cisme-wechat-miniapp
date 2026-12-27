@@ -723,23 +723,29 @@
 }
 
 .support-order-choice__tail {
-  color: #75697a;
-  font-size: 20rpx;
+  color: var(--cisme-muted);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--cisme-text-small);
 }
 
 .support-order-choice__name {
   margin-top: 4rpx;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  font-size: 24rpx;
+  overflow-wrap: anywhere;
+  font-size: var(--cisme-text-body);
+  line-height: 1.4;
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .support-order-choice__status {
   margin-top: 4rpx;
-  color: #75697a;
-  font-size: 20rpx;
+  color: var(--cisme-muted);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--cisme-text-small);
 }
 
 .support-order-choice__arrow {

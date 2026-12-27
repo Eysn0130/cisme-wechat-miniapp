@@ -3,7 +3,19 @@
 
   <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在加载商品列表…"><view class="page-read-loading__indicator"/></view>
   <view wx:if="{{error}}" class="state state--error"><text>{{error}}</text><button class="text-button" bindtap="load">重试</button></view>
-  <view class="catalog-list"><button wx:for="{{items}}" wx:key="productId" class="catalog-row {{navigating ? 'control--disabled' : ''}}" data-id="{{item.productId}}" bindtap="open" disabled="{{navigating}}"><image class="catalog-row__image" src="{{item.image || '/assets/icons/spray-bottle-plum.svg'}}" mode="aspectFill"/><view class="catalog-row__body"><strong>{{item.name}}</strong><small>{{item.code}}<text wx:if="{{item.sourceKind === 'synthetic_test'}}"> · 测试商品</text><text wx:elif="{{item.sourceKind === 'legacy_preview'}}"> · 历史预览</text></small><view class="catalog-row__states"><text>{{item.qualificationLabel}}</text><text>{{item.publicationLabel}}</text><text>{{item.priceYuan}}</text><text>库存 {{item.stockOnHand}}</text><text wx:if="{{item.variants[0].reservedQuantity}}">预留 {{item.variants[0].reservedQuantity}}</text></view></view><image class="catalog-row__caret" src="/assets/icons/caret-right-muted.svg"/></button></view>
+  <view class="catalog-list">
+    <button wx:for="{{items}}" wx:key="productId" class="catalog-row {{navigating ? 'control--disabled' : ''}}" data-id="{{item.productId}}" bindtap="open" disabled="{{navigating}}">
+      <image class="catalog-row__image" src="{{item.image || '/assets/icons/spray-bottle-plum.svg'}}" mode="aspectFill" aria-hidden="true"/>
+      <view class="catalog-row__body">
+        <text class="catalog-name">{{item.name}}</text>
+        <text class="catalog-code">{{item.code}}<text wx:if="{{item.sourceKind === 'synthetic_test'}}"> · 测试商品</text><text wx:elif="{{item.sourceKind === 'legacy_preview'}}"> · 历史预览</text></text>
+        <view class="catalog-row__states"><text>{{item.publicationLabel}}</text><text class="{{item.qualificationStatus==='blocked'?'catalog-alert':''}}">{{item.qualificationLabel}}</text></view>
+        <text wx:if="{{item.skuLabel}}" class="catalog-code">{{item.skuLabel}}</text>
+        <view class="catalog-stock"><text class="catalog-price">{{item.priceYuan}}</text><text>库存 {{item.stockOnHand}}</text><text wx:if="{{item.reserved}}">预留 {{item.reserved}}</text></view>
+      </view>
+      <image class="catalog-row__caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+    </button>
+  </view>
   <view wx:if="{{!loading && !error && !items.length}}" class="state">{{canCreate?'暂无商品，可新建草稿。':'当前没有可查看的商品。'}}</view>
   <button wx:if="{{nextCursor}}" class="secondary {{loadingMore ? 'control--disabled' : ''}}" bindtap="loadMore" loading="{{loadingMore}}" disabled="{{loadingMore}}">加载更多</button>
 </view></view>

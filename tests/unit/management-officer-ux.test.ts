@@ -358,3 +358,45 @@ it.each([false,true])('locks the new rule to 30% even while profit sharing is pa
  expect(api.command).toHaveBeenCalledExactlyOnceWith('admin','policy',
   expect.objectContaining({basisPoints:3000,releaseDays:9,expectedVersion:3}),true);
 });
+
+it.each([
+ [{fulfillmentState:'unshipped'},'待发货'],
+ [{fulfillmentState:'shipped'},'待买家确认收货'],
+ [{fulfillmentState:'received',receiptAt:'2026-12-25T12:00:00Z',eligibleAt:'2027-01-01T12:00:00Z',availableCents:0},'等待期内'],
+ [{fulfillmentState:'received',receiptAt:'2026-12-17T12:00:00Z',eligibleAt:'2026-12-24T12:00:00Z',availableCents:0},'待解冻'],
+ [{fulfillmentState:'received',receiptAt:'2026-12-17T12:00:00Z',eligibleAt:'2026-12-24T12:00:00Z',availableCents:3000},'补发待申请'],
+ [{fulfillmentState:'received',disputed:true},'提取暂停']
+] as const)('honors the original supplement stage %j in both management views',async(facts,label)=>{
+ vi.setSystemTime(new Date('2026-12-27T12:00:00Z'));
+ const original={...order,...facts,profitSharing:{...profit,channel:'merchant_transfer',requested:false},releaseDays:7};
+ api.read.mockResolvedValueOnce({...list,items:[original]}).mockResolvedValueOnce({order:original,items:[]});
+ await page.load();await page.order(tap(order.id));
+ for(const item of [page.data.items[0],page.data.selected]){
+  expect(item.payment).toBe(label);
+  expect(item.profit.label).toBe(label);
+  expect(item.extra).not.toBe('补发待申请');
+ }
+ const {recordView}=await import('../../apps/miniprogram/pages/management-members/service');
+ const entry=recordView({...original,kind:'sharing_order'});
+ expect([entry.stateLabel,...entry.details]).toContain(label);
+ if(label!=='补发待申请')expect([entry.stateLabel,...entry.details]).not.toContain('补发待申请');
+ expect(api.command).not.toHaveBeenCalled();
+});
+
+it('retains the verified sheet and resumes its bounded checks after transient connectivity loss',async()=>{
+ api.read.mockResolvedValueOnce({order,items:[{id:'earlier'}]}).mockRejectedValueOnce({code:'NETWORK_TIMEOUT'})
+  .mockResolvedValueOnce({order:paid,items:[{id:'latest'}]});
+ await page.order(tap(order.id));await vi.advanceTimersByTimeAsync(5000);
+ expect(page.data).toMatchObject({historyError:'',history:[{id:'earlier'}],selected:{payment:'待分账'}});
+ await vi.advanceTimersByTimeAsync(10000);
+ expect(page.data).toMatchObject({historyError:'',history:[{id:'latest'},{id:'earlier'}],selected:{payment:'零钱已到账'}});
+ expect(page.syncTimer).toBeUndefined();expect(api.command).not.toHaveBeenCalled();
+});
+
+it('removes the entire applicant context on a revoked review, without resubmission',async()=>{
+ api.read.mockRejectedValueOnce({status:403,title:'审核权限已变化'});
+ page.setData({sheet:'officer',selected:{memberId:'synthetic',version:2},review:{accountActive:true},scope:{manage:true}});
+ await page.readOfficerReview();
+ expect(page.data).toMatchObject({scope:null,items:[],selected:null,sheet:'',review:null,error:'审核权限已变化'});
+ expect(api.command).not.toHaveBeenCalled();
+});

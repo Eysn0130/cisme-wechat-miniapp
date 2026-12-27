@@ -126,3 +126,20 @@ it('preserves a confirmed profile on temporary refresh failure but removes it on
  await page.load();m.read.mockRejectedValueOnce({status:503});await page.load();expect(page.data.author.id).toBe(authorId);page.openBio();expect(page.data.bioOpen).toBe(false);
  m.read.mockRejectedValueOnce({status:404});await page.load();expect(page.data).toMatchObject({author:null,feedColumns:[[],[]],loading:false});
 });
+it('keeps conflict recovery available while typing and ignores a read superseded by a new edit',async()=>{
+ await page.load();page.openBio();page.editBio({detail:{value:'我的草稿'}});
+ m.write.mockRejectedValueOnce({code:'COMMUNITY_BIO_CHANGED',title:'简介已更新'});await page.saveBio();
+ page.editBio({detail:{value:'修改中的简介'}});expect(page.data.bioError).toBe('简介已更新');
+ const pendingRead=pending();m.read.mockReturnValueOnce(pendingRead.promise);
+ const reload=page.reloadBio();page.editBio({detail:{value:'等待时继续编辑'}});
+ pendingRead.resolve({...response(),author:{...response().author,bio:'另一设备的简介',bioRevision:3}});await reload;
+ expect(page.data).toMatchObject({bioOpen:true,bioConflict:true,bioVersion:2,bioDraft:'等待时继续编辑'});
+ await page.saveBio();expect(m.write).toHaveBeenCalledTimes(1);
+});
+it('recovers an interrupted profile read inside the editor without overwriting input or changing owners',async()=>{
+ await page.load();page.openBio();page.editBio({detail:{value:'尚未保存'}});
+ m.read.mockRejectedValueOnce({status:503});await page.load();
+ expect(page.data.error).toBeTruthy();expect(page.data.bioOpen).toBe(true);
+ await page.reloadBio();expect(page.data).toMatchObject({error:'',bioDraft:'尚未保存',bioVersion:2});
+ m.token='other';await page.saveBio();expect(m.write).not.toHaveBeenCalled();
+});

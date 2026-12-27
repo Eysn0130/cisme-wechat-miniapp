@@ -66,3 +66,26 @@ it('cancels an outstanding read on hide and applies only the new result after re
  expect(page.data.offers).toHaveLength(1);
  expect(m.request.mock.calls.filter(([o])=>o.method)).toHaveLength(0);
 });
+
+it.each([401,403])('clears private fulfillment and review data on a denied pagination read (%i)',async status=>{
+ page.onShow();await flush();
+ const privateRow={id:'synthetic',address:{recipientName:'合成用户'},state:'placed'};
+ page.setData({items:[privateRow],selected:privateRow,nextCursor:'private',canFulfill:true,canFeature:true,
+  policyOpen:true,suggestionRows:[{id:'private'}],tracking:'synthetic-waybill',offerSelected:{skuId:'private'}});
+ m.request.mockRejectedValueOnce({status,title:'权限已撤销'});
+ await page.readRedemptions(true);
+ expect(page.data).toMatchObject({authority:null,items:[],nextCursor:null,selected:null,offerSelected:null,tracking:'',
+  error:'权限已撤销',loading:false,policyOpen:false,suggestionRows:[],canFeature:false,canFulfill:false});
+ await page.fulfill();
+ expect(wx.showModal).not.toHaveBeenCalled();
+});
+
+it('does not reapply a pending address read after a concurrent suggestion review permission failure',async()=>{
+ page.onShow();await flush();page.setData({canFeature:true,canFulfill:true});
+ let finish!:(value:unknown)=>void;
+ m.request.mockImplementationOnce(()=>new Promise(r=>finish=r)).mockRejectedValueOnce({status:403});
+ const request=page.readRedemptions();
+ await page.loadSuggestionReview();
+ finish({items:[{id:'private',state:'placed'}]});await request;
+ expect(page.data).toMatchObject({items:[],selected:null,authority:null,loading:false,canFulfill:false,canFeature:false});
+});
