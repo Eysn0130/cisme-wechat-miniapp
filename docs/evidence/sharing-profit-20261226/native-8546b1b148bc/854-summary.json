@@ -1,0 +1,50 @@
+{
+  "sha": "8546b1b148bc9de56df9f9a5cc083d7f69f9490b73b5657ffc2f9a418de392ae",
+  "date": "2026-12-26",
+  "source": "微信开发者工具独立工作树，使用合成 wx.request 响应，未写真实账号或资金。",
+  "viewport": [
+    412,
+    923
+  ],
+  "compile": [
+    "pages/sharing-officer/index.wxml",
+    "pages/management-sharing/index.wxml",
+    "templates/officer-settlement.wxml"
+  ],
+  "scope": "2026-12-26 原银行月结停止新建、审核和锁款，历史未付佣金单列。微信开发者工具 412×923 隔离合成数据核对会员和管理推广订单、履约与历史待核对、不同历史佣金比例、已到账新单对照、历史月结未付撤销和锁款查证入口。未操作真实资金。正式会话、真机与完整状态矩阵仍待验。",
+  "cleanup": "已解除 wx.request 模拟、清空合成内存会话及关闭独立工具窗口。",
+  "screenshots": [
+    {
+      "file": "854-legacy-orders.jpg",
+      "sha256": "899f2b9b5d6f611dfd4f347b1ec14a9319b28ce458b63123c48294963b863a5c"
+    },
+    {
+      "file": "854-legacy-detail.jpg",
+      "sha256": "1527c6c21dccfbd9f9edf5d1050f8f15ebcd04539e1ddfda4e95c7dffbc3195b"
+    },
+    {
+      "file": "854-legacy-lines.jpg",
+      "sha256": "b135660124b3db24e1e5d45f44f70188028eb77d130227c56018e8ffba0f7758"
+    },
+    {
+      "file": "854-admin-orders.jpg",
+      "sha256": "a36f81fdd106b381d60ff130c1f6755dbd28740aca3204a18268747fbbbcb355"
+    },
+    {
+      "file": "854-batches.jpg",
+      "sha256": "18928e482942c66e685a877a7d5265c14f17491d300d3ffc053aa8553e461347"
+    },
+    {
+      "file": "854-reviewed.jpg",
+      "sha256": "2e1a4a13be5202ea7212efc5fc22de402da9523736df35be716a1675a9d5742f"
+    },
+    {
+      "file": "854-locked.jpg",
+      "sha256": "dacca2094eb8f8ba00af9a44cf4315fa533c96672230cfe0aeedae00873ef83a"
+    },
+    {
+      "file": "854-paid.jpg",
+      "sha256": "26c1c8114859745c3e12483c5574508229ec21d8dc7783c916ff604004d7ca12"
+    }
+  ]
+}

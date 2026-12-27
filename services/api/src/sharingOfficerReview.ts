@@ -15,8 +15,7 @@ type Row=Record<string,any>;
 const reviewRows=`SELECT o.*,o.member_id AS id,m.display_name,m.status AS member_status,
   COALESCE(agreement.accepted_at,submission.occurred_at,CASE WHEN o.version=1 AND o.state<>'promotion_only' THEN o.created_at END) AS application_at,
   decision.occurred_at AS reviewed_at,decision.to_state AS reviewed_state,decision.reason AS decision_reason,
-  reviewer.display_name AS reviewer_name,agreement.accepted_at,agreement.agreement_version,
-  EXISTS(SELECT 1 FROM sharing_payee p WHERE p.member_id=o.member_id) AS payee_ready
+  reviewer.display_name AS reviewer_name,agreement.accepted_at,agreement.agreement_version
  FROM sharing_officer o JOIN member m ON m.id=o.member_id
  LEFT JOIN sharing_v2_application agreement ON agreement.member_id=o.member_id AND agreement.application_version=o.v2_application_version
  LEFT JOIN LATERAL(SELECT e.version,e.occurred_at FROM sharing_officer_event e
@@ -46,7 +45,7 @@ export async function sharingMemberCards(client:DbClient,ids:string[],scope:Pick
 }
 
 function reviewView(row:Row){
- return {...officerView(row),id:row.id,memberId:row.member_id,displayName:row.display_name,payeeReady:row.payee_ready,
+ return {...officerView(row),id:row.id,memberId:row.member_id,displayName:row.display_name,
   applicationAt:row.application_at??null,reviewedAt:row.reviewed_at??null,
   ...(row.state==='promotion_only'?{promotionAt:row.created_at}:{})};
 }

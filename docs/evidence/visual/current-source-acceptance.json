@@ -307,19 +307,19 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "e2f6e35f4153dbf684e7f8f4f88fa9fafe5f223ec26ad5778519db1531ffcce6",
+  "packageSourceSha256": "5a8b7127857e50031715c5cd305fea3533f01e83714b3f8012f4bfaca880c26a",
   "findings": [
     {
-      "id": "CURRENT_SOURCE_47_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
+      "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
       "severity": "P1",
       "status": "blocked",
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-26 用户详情与分享官名下客户共用归属管理。微信开发者工具用隔离样例核对详情、客户卡、选择、更改与移除确认及受阻状态。正式会话、真机与全量状态矩阵仍待验。",
+  "note": "2026-12-26 新单分账与历史订单微信商家转账按单区分。微信开发者工具 412×923 隔离合成数据核对 V2.0.5 条款、待确认订单入口、本人确认与中断恢复、模拟取消、版本不支持、服务端回读及管理端只读。真实微信收款、正式会话、真机和完整状态矩阵仍待验。",
   "previousSourceRecord": {
-    "packageSourceSha256": "d7bb76edc6a399fa5d07b2ab5783bd851ca2c98d04b0bfd8f86070270caff690",
-    "scope": "0.1.106 的验收记录仅适用于原包。"
+    "packageSourceSha256": "8546b1b148bc9de56df9f9a5cc083d7f69f9490b73b5657ffc2f9a418de392ae",
+    "scope": "历史未付单与银行月结停用入口上一轮截图仅适用于原包。"
   },
   "pendingSourceRebind": false
 }

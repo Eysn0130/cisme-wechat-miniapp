@@ -32,7 +32,7 @@ beforeEach(()=>{vi.resetModules();vi.clearAllMocks();m.token='owner-session';m.c
  (globalThis as any).wx={hideShareMenu:vi.fn(),showShareMenu:vi.fn(),stopPullDownRefresh:vi.fn(),getStorageSync:()=>'',setStorageSync:vi.fn(),showToast:vi.fn(),showModal:vi.fn(),nextTick:vi.fn(),env:{USER_DATA_PATH:'/synthetic'},getFileSystemManager:()=>({unlinkSync:vi.fn(),writeFileSync:vi.fn()}),navigateBack:vi.fn(),navigateTo:vi.fn()};
  m.authority.mockResolvedValue({capabilities:['member.manage','commission.rate.manage','commission.read','commission.settlement.approve']});
 });
-afterEach(()=>{page?.stopAgreementTimers?.();page?.stopReviewPolling?.();page?.stopReviewApproval?.();vi.useRealTimers();});
+afterEach(()=>{page?.stopTransferTimer?.();page?.stopAgreementTimers?.();page?.stopReviewPolling?.();page?.stopReviewApproval?.();vi.useRealTimers();});
 
 it('shows the agreement before qualification and uses the same main action for the scoped purchase',async()=>{
  vi.useFakeTimers();
@@ -383,25 +383,263 @@ it('shares the displayed promotion image and opens the public product for Timeli
  expect(p.onShareAppMessage()).toEqual({title:'CISME',path:'/pages/shop/index',imageUrl:'/assets/cisme/onboarding-pearl-seal-v1.png'});
 });
 
-it('reveals the saved account only while the touch is held, including a response arriving after release',async()=>{
- const summary={version:1,updatedAt:'2026-12-08T01:00:00Z'};
- const details={...summary,legalName:'合成收款人',channel:'银行转账',account:'synthetic-2864'};
- const reply=deferred();
- m.read.mockImplementation(async(arg:any)=>{
-  if(arg?.path==='/v1/me/sharing-officer/payee/view')return arg.data.reveal?reply.promise:{payee:summary};
-  return {...approvedReview,payee:{version:1,updatedAt:summary.updatedAt}};
+const profitAgreement={...agreement,version:'V2.0.4',digest:'d'.repeat(64),effectiveOn:'2026-12-26'};
+const profitWallet={...approvedReview,profitConsentRequired:true,profitAgreement,
+ policy:{...wallet.policy,wechatProfitSharing:true,basisPoints:3000}};
+const confirmProfit={currentTarget:{dataset:{action:'confirm_profit'}}};
+const profitExample={state:'paid' as const,grossCents:8940,taxCents:894,offsetCents:1000,netCents:7046,paidAt:'2026-12-26T02:03:00Z'};
+
+const transferId='b6f937cf-7716-4473-a410-520faca39caf';
+const transferTicket={mchId:'1230000000',appId:'wx-synthetic-app',package:'opaque-local-only'};
+const transferPath='/v1/me/sharing-officer/orders/'+transferId+'/transfer-confirmation';
+async function transferPage(ticket:any=transferTicket,attrs:Record<string,unknown>={}){
+ const row={id:transferId,orderStatus:'paid',productName:'合成历史订单',basisPoints:3000,cashMerchandiseCents:29800,
+  orderedAt:'2026-11-10T02:00:00Z',profitSharing:{...profitExample,state:'awaiting_confirmation',paidAt:null,
+   transferDeadline:'2099-12-25T13:59:00Z',channel:'merchant_transfer',canConfirm:true,...attrs}};
+ const model={row};
+ m.read.mockImplementation(async(_page:any,path:string)=>{
+  if(path===transferPath)return ticket;
+  if(path.includes('/orders?'))return {items:[model.row]};
+  if(path.includes('/orders/'))return {order:model.row,items:[]};
+  return {...approvedReview,policy:{...wallet.policy,wechatOfficerTransfer:true},awaitingTransferOrderId:transferId};
  });
+ Object.assign(wx,{canIUse:vi.fn(()=>true),getAccountInfoSync:()=>({miniProgram:{appId:transferTicket.appId}}),requestMerchantTransfer:vi.fn()});
+ const p=await mount('consumer');p.onShow();await flush();await p.openPendingTransfer();
+ return {p,model};
+}
+
+it('loads the owner’s next expiring transfer across month filters and trusts only a fresh order result',async()=>{
+ const {p,model}=await transferPage();
+ expect(m.read).toHaveBeenCalledWith(p,'/v1/me/sharing-officer/orders?view=timeline&id='+transferId+'&limit=1');
+ expect(p.data).toMatchObject({transferAllowed:true,sheet:'detail',selected:{deadline:'2099-12-25 21:59',profit:{label:'待确认收款',amountLabel:'待收'}}});
+ await Promise.all([p.confirmTransfer(),p.confirmTransfer()]);
+ expect(wx.requestMerchantTransfer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(transferTicket));
+ expect(m.read.mock.calls.filter(call=>call[1]===transferPath)).toHaveLength(1);
+ expect(JSON.stringify(p.data)).not.toContain(transferTicket.package);
+ expect(wx.setStorageSync).not.toHaveBeenCalled();
+ const args=vi.mocked(wx.requestMerchantTransfer).mock.calls[0]![0];
+ Object.assign(model.row.profitSharing,{state:'processing',canConfirm:false});
+ args.success?.({errMsg:'requestMerchantTransfer:ok'});args.complete?.({errMsg:'requestMerchantTransfer:ok'});await flush();
+ expect(p.data).toMatchObject({busy:false,transferAllowed:false,selected:{profit:{label:'微信转账中',paidAt:''}}});
+ expect(m.command).not.toHaveBeenCalled();
+ Object.assign(model.row.profitSharing,{state:'paid',paidAt:'2026-12-26T02:03:00Z'});
+ await p.refreshTransfer();
+ expect(p.data.selected.profit).toMatchObject({label:'零钱已到账',paidAt:'2026-12-26 10:03'});
+});
+
+it('refreshes on native cancellation and never retries or records a payment on behalf of the user',async()=>{
+ const {p}=await transferPage();await p.confirmTransfer();
+ const args=vi.mocked(wx.requestMerchantTransfer).mock.calls[0]![0];
+ args.fail?.({errMsg:'cancel'});args.complete?.({errMsg:'cancel'});await flush();
+ expect(p.data).toMatchObject({busy:false,transferAllowed:true,transferNotice:expect.stringContaining('取消')});
+ expect(p.data.selected.profit.paidAt).toBe('');
+ expect(wx.requestMerchantTransfer).toHaveBeenCalledTimes(1);expect(m.command).not.toHaveBeenCalled();
+ p.close();await flush();expect(p.data.transferNotice).toBe('');
+});
+
+it('retains only the order ID across native interruption and never relaunches confirmation automatically',async()=>{
+ const {p,model}=await transferPage();await p.confirmTransfer();
+ const args=vi.mocked(wx.requestMerchantTransfer).mock.calls[0]![0];
+ p.onHide();expect(p.data).toMatchObject({selected:null,transferAllowed:false,busy:false});
+ expect(p.resumeTransfer).toBe(transferId);
+ Object.assign(model.row.profitSharing,{state:'review',canConfirm:false});
+ p.onShow();await flush();args.success?.({errMsg:'requestMerchantTransfer:ok'});await flush();
+ expect(p.data).toMatchObject({sheet:'detail',selected:{id:transferId,profit:{label:'转账待核对'}},transferAllowed:false});
+ expect(wx.requestMerchantTransfer).toHaveBeenCalledTimes(1);
+ p.onHide();m.token='another-member';m.read.mockResolvedValue(approvedReview);p.onShow();await flush();
+ expect(p.data.selected).toBeNull();expect(p.resumeTransfer).toBe('');
+});
+
+it('does not call WeChat when the credential arrives after hide, the app differs or the SDK is unavailable',async()=>{
+ const q=deferred();const {p}=await transferPage(q.promise);
+ Object.assign(wx,{canIUse:()=>false});
+ await p.confirmTransfer();
+ expect(p.data.transferNotice).toContain('更新微信');
+ expect(m.read.mock.calls.some(c=>c[1]===transferPath)).toBe(false);
+ Object.assign(wx,{canIUse:()=>true});
+ const task=p.confirmTransfer();p.onHide();q.resolve(transferTicket);await task;
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();
+});
+it.each([{appId:'wrong'},{mchId:''},{package:''},{package:' '.repeat(4)}])('refuses a malformed confirmation ticket %j',async bad=>{
+ const {p}=await transferPage({...transferTicket,...bad});await p.confirmTransfer();await flush();
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();expect(p.data.transferNotice).toContain('刷新');
+ expect(JSON.stringify(p.data)).not.toContain(transferTicket.package);
+});
+
+it.each([{canConfirm:false},{state:'processing'},{transferDeadline:'2001-01-01T01:01:00Z'},{netCents:0}])('will not fetch a credential for ineligible transfer %j',async attrs=>{
+ const {p}=await transferPage(transferTicket,attrs);await p.confirmTransfer();
+ expect(p.data.transferAllowed).toBe(false);
+ expect(m.read.mock.calls.some(call=>call[1]===transferPath)).toBe(false);
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();
+});
+
+it('allows only fresh transfer order data to re-enable the action after a failed confirmation refresh',async()=>{
+ const {p}=await transferPage();await p.confirmTransfer();
+ m.read.mockRejectedValueOnce({status:503});
+ vi.mocked(wx.requestMerchantTransfer).mock.calls[0]![0].complete?.({errMsg:'unknown'});await flush();
+ expect(p.data.transferAllowed).toBe(false);await p.confirmTransfer();
+ expect(wx.requestMerchantTransfer).toHaveBeenCalledTimes(1);
+ await p.refreshTransfer();expect(p.data.transferAllowed).toBe(true);
+});
+
+it('recovers the owner’s action if the native application never returns a callback',async()=>{
+ vi.useFakeTimers();
+ const {p}=await transferPage();await p.confirmTransfer();expect(p.data.busy).toBe(true);
+ await vi.advanceTimersByTimeAsync(60_000);
+ expect(p.data).toMatchObject({busy:false,transferAllowed:true,selected:{profit:{label:'待确认收款'}}});
+ expect(wx.requestMerchantTransfer).toHaveBeenCalledTimes(1);
+ expect(m.read.mock.calls.filter(call=>call[1]===transferPath)).toHaveLength(1);
+});
+
+it('ignores an otherwise valid receipt ticket after the session changes',async()=>{
+ const q=deferred();const {p}=await transferPage(q.promise);
+ const task=p.confirmTransfer();m.token='replacement';q.resolve(transferTicket);await task;
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();
+ expect(JSON.stringify(p.data)).not.toContain(transferTicket.package);
+});
+
+it('does not launch a transfer using a stale list flag if the detail is missing or belongs to another order',async()=>{
+ const {p,model}=await transferPage();m.read.mockResolvedValueOnce({items:[],order:{...model.row,id:owner}});
+ await p.refreshTransfer();await p.confirmTransfer();
+ expect(p.data.transferAllowed).toBe(false);
+ expect(wx.requestMerchantTransfer).not.toHaveBeenCalled();
+});
+
+it('keeps management orders read-only for a transfer awaiting the owner',async()=>{
+ m.read.mockResolvedValue({memberId:owner,scope:{finance:true},items:[]});
+ const p=await mount('admin');p.onShow();await flush();
+ expect(p.confirmTransfer).toBeUndefined();
+ p.setData({sheet:'order',selected:{id:transferId,profit:{transfer:true},profitSharing:{channel:'merchant_transfer',canRetry:true}}});
+ await p.operate({currentTarget:{dataset:{action:'retry_profit'}}});
+ expect(m.command).not.toHaveBeenCalled();expect(wx.showModal).not.toHaveBeenCalled();
+});
+
+it('drops legacy payee metadata and refuses old account actions even with a stale wallet',async()=>{
+ m.read.mockResolvedValue({...approvedReview,payee:{version:1,updatedAt:'2026-12-08T01:00:00Z'}});
+ const p=await mount('consumer');p.onShow();await flush();
+ expect(p.data.wallet).not.toHaveProperty('payee');
+ p.open({currentTarget:{dataset:{sheet:'payee'}}});
+ p.edit({currentTarget:{dataset:{field:'account'}},detail:{value:'synthetic'}});
+ await p.operate({currentTarget:{dataset:{action:'payee'}}});
+ expect(p.data.sheet).toBe('');expect(p.data).not.toHaveProperty('account');
+ expect(m.command).not.toHaveBeenCalled();expect(m.read).toHaveBeenCalledTimes(1);
+});
+
+it.each(['active','suspended','terminated'])('requires a separate agreement for an existing %s officer without applying again',async state=>{
+ vi.useFakeTimers();m.reducedMotion=true;
+ m.read.mockResolvedValue({...profitWallet,canShare:state==='active',officer:{state}});
+ const p=await mount('consumer');p.onShow();await flush();
+ expect(p.data).toMatchObject({confirmingProfit:true,canConfirm:true,agreementChecked:false,agreement:profitAgreement});
+ p.open(applyButton);await p.operate(confirmProfit);
+ expect(m.command).not.toHaveBeenCalled();expect(p.data.sheet).toBe('');
+ p.openAgreement();scrollToEnd(p);await vi.advanceTimersByTimeAsync(9999);p.agree();
+ expect(p.data.agreementChecked).toBe(false);
+ await vi.advanceTimersByTimeAsync(1);p.agree();
+ expect(p.data.agreementChecked).toBe(true);expect(m.command).not.toHaveBeenCalled();
+ m.command.mockResolvedValue({confirmed:true});
+ m.read.mockResolvedValue({...approvedReview,profitConsentRequired:false,profitAgreement:null});
+ await Promise.all([p.operate(confirmProfit),p.operate(confirmProfit)]);
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'confirm_profit',{agreement:{accepted:true,
+  version:profitAgreement.version,digest:profitAgreement.digest,effectiveOn:profitAgreement.effectiveOn}});
+ expect(p.data).toMatchObject({confirmingProfit:false,agreementChecked:false});
+});
+
+it('never reuses an application check for new profit sharing or an old digest after refresh',async()=>{
+ vi.useFakeTimers();m.reducedMotion=true;
  const p=await mount('consumer');
- p.onShow();await flush();
- p.open({currentTarget:{dataset:{sheet:'payee'}}});await flush();
- expect(p.data).toMatchObject({sheet:'payee-saved',payeeSummary:summary,payeeDetails:null,payeeHeld:false});
- const waiting=p.startPayeeTouch();expect(p.data).toMatchObject({payeeHeld:true,payeeDetails:null});
- p.stopPayeeHold();reply.resolve({payee:details});await waiting;
- expect(p.data).toMatchObject({payeeDetails:null,payeeHeld:false});
- await p.startPayeeTouch();
- expect(p.data).toMatchObject({payeeDetails:details,payeeHeld:true});
- p.onHide();
- expect(p.data).toMatchObject({payeeDetails:null,payeeHeld:false,payeeSummary:null});
+ m.read.mockResolvedValue({...wallet,applicationAgreement:profitAgreement});p.onShow();await flush();
+ const check=async()=>{p.toggleAgreement();scrollToEnd(p);await vi.advanceTimersByTimeAsync(10_000);p.agree();expect(p.data.agreementChecked).toBe(true);};
+ await check();m.read.mockResolvedValue(profitWallet);await p.load();
+ expect(p.data.agreementChecked).toBe(false);
+ await check();m.read.mockResolvedValue({...profitWallet,profitAgreement:{...profitAgreement,digest:'e'.repeat(64)}});
+ await p.load();await p.operate(confirmProfit);
+ expect(m.command).not.toHaveBeenCalled();expect(p.data.agreementChecked).toBe(false);
+});
+
+it('shows net after offsets only on a confirmed WeChat receipt and distinguishes unverified outcomes',async()=>{
+ const {officerProfit,officerOrderStatus}=await import('../../apps/miniprogram/services/sharing-officer');
+ expect(officerProfit(null)).toBeNull();
+ expect(officerProfit(profitExample)).toMatchObject({gross:'89.40',tax:'8.94',net:'70.46',offset:'10.00',
+  label:'零钱已到账',paidAt:'2026-12-26 10:03',amountLabel:'实收'});
+ const expected={waiting:'待分账',processing:'微信分账中',review:'分账待核对',expired:'分账已超时'};
+ for(const [state,label] of Object.entries(expected)){
+  expect(officerOrderStatus({profitSharing:{...profitExample,state},settledCents:8940})).toBe(label);
+ }
+ expect(officerOrderStatus({profitSharing:{...profitExample,state:'waiting'},fulfillmentState:'unshipped'})).toBe('待发货');
+ expect(officerProfit({...profitExample,paidAt:null})).toMatchObject({label:'分账待核对',paidAt:''});
+ expect(officerProfit({...profitExample,netCents:7045})).toMatchObject({label:'分账待核对',net:''});
+ expect(officerProfit({...profitExample,state:'closed',offsetCents:8046,netCents:0})).toMatchObject({label:'已全额抵扣',paidAt:''});
+ expect(officerProfit({...profitExample,state:'closed',grossCents:0,taxCents:0,offsetCents:0,netCents:0})).toMatchObject({label:'无需分账'});
+ expect(officerOrderStatus({profitSharing:profitExample,outstandingRecoveryCents:5})).toBe('待抵扣');
+});
+
+it.each(['consumer','admin'] as const)('keeps WeChat payment and legacy bills distinct in the %s order view',async kind=>{
+ const order={id:'one',orderNumber:'CM20261201ABCDEF123456',orderStatus:'paid',basisPoints:3000,
+  cashMerchandiseCents:29800,productName:'合成商品',skuLabel:'100mL'};
+ const items=[{...order,profitSharing:profitExample},{...order,id:'two',settledCents:8940}];
+ m.read.mockImplementation(async(_page:any,path:string)=>path.includes('/orders?')||path.includes('section=orders')
+  ?{items,memberId:owner,scope:{finance:true}}:kind==='admin'?{items:[],memberId:owner,scope:{finance:true}}:profitWallet);
+ const p=await mount(kind);p.onShow();await flush();
+ p.changeTab({detail:{value:'orders'}});await flush();
+ expect(p.data.items[0]).toMatchObject({profit:{net:'70.46',tax:'8.94',amountLabel:'实收'},label:'零钱已到账'});
+ expect(p.data.items[1]).toMatchObject({profit:null,label:'已结算'});
+ expect(p.data.tabs.find((t:any)=>['settlements','batches'].includes(t.id)).label).toBe('历史月结');
+ if(kind==='admin'){
+  p.selectLine({currentTarget:{dataset:{id:'one'}}});expect(p.data.sheet).toBe('');
+  p.setData({selected:p.data.items[0],sheet:'order'});
+  await p.operate({currentTarget:{dataset:{action:'begin_payment'}}});
+  expect(m.command).not.toHaveBeenCalled();expect(wx.showModal).not.toHaveBeenCalled();
+ }
+});
+
+it.each(['consumer','admin'] as const)('refreshes the %s detail from the latest payment and drops revoked records',async kind=>{
+ const order={id:'one',orderStatus:'paid',basisPoints:3000,cashMerchandiseCents:29800,productName:'合成商品',
+  buyer:{nickname:'合成顾客'},orderedAt:'2026-12-26T02:03:00Z'};
+ const items=[{...order,profitSharing:{...profitExample,state:'processing',paidAt:null}}];
+ const result={items,memberId:owner,scope:{finance:true}};
+ m.read.mockImplementation(async(_page:any,path:string)=>path.includes('/orders?')||path.includes('section=orders')?result:
+  path.includes('/orders/one')?{items:[],order:{...order,profitSharing:profitExample}}:
+  kind==='admin'?{...result,items:[]}:profitWallet);
+ const p=await mount(kind);p.onShow();await flush();
+ p.changeTab({detail:{value:'orders'}});await flush();
+ expect(p.data.items[0].profit.label).toBe('微信分账中');
+ const open=()=>p[kind==='consumer'?'detail':'order']({currentTarget:{dataset:{id:'one'}}});
+ await open();expect(p.data.selected.profit.label).toBe('零钱已到账');
+ if(kind==='consumer')expect(p.data.selected).toMatchObject({buyer:{name:'合成顾客'},orderedAt:'2026-12-26 10:03'});
+ p.close();m.read.mockRejectedValueOnce({status:404});await open();
+ expect(p.data).toMatchObject({sheet:'',items:[],selected:null,history:[]});
+});
+
+it('keeps a fixed gross rate when editing a WeChat profit sharing policy',async()=>{
+ const policy={...profitWallet.policy,version:9,priority:'first',attributionDays:null};
+ m.read.mockResolvedValue({policy,items:[],memberId:owner,scope:{configure:true}});
+ const p=await mount('admin');p.onShow();await flush();
+ p.changeTab({detail:{value:'policy'}});await flush();p.openPolicy();
+ expect(p.data.rate).toBe('30');
+ p.setData({rate:'15',reason:'合成测试'});m.command.mockResolvedValue({});
+ await p.operate({currentTarget:{dataset:{action:'policy'}}});
+ expect(m.command).toHaveBeenCalledWith(owner,'policy',expect.objectContaining({basisPoints:3000}),true);
+});
+
+it('gates retry by finance, the current order and explicit confirmation, without submitting twice',async()=>{
+ const selected={id:'one',profitSharing:{state:'review',canRetry:true}};
+ const action={currentTarget:{dataset:{action:'retry_profit'}}};
+ const p=await mount('admin');
+ m.read.mockResolvedValue({items:[],scope:{finance:true},memberId:owner});p.onShow();await flush();
+ p.setData({sheet:'order',selected,scope:{finance:false}});
+ await p.operate(action);
+ p.setData({scope:{finance:true},selected:{id:'one',profitSharing:{state:'review'}}});
+ await p.operate(action);expect(wx.showModal).not.toHaveBeenCalled();
+ p.setData({selected});vi.mocked(wx.showModal).mockResolvedValueOnce({confirm:false,cancel:true});
+ await p.operate(action);expect(m.command).not.toHaveBeenCalled();
+ expect(wx.showModal).toHaveBeenCalledWith(expect.objectContaining({content:expect.stringContaining('符合条件时自动分账')}));
+ const confirm=deferred();vi.mocked(wx.showModal).mockReturnValueOnce(confirm.promise);
+ const stale=p.operate(action);p.setData({selected:{...selected,id:'two'}});confirm.resolve({confirm:true});await stale;
+ expect(m.command).not.toHaveBeenCalled();
+ p.setData({selected});vi.mocked(wx.showModal).mockResolvedValue({confirm:true,cancel:false});
+ m.command.mockResolvedValue({queued:true});await Promise.all([p.operate(action),p.operate(action)]);
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'retry_profit',{orderId:'one',confirmed:true},true);
+ expect(wx.showToast).toHaveBeenCalledWith(expect.objectContaining({title:'已提交核验'}));
 });
 
 it('shows real scoped profiles and purchases and drops stale data',async()=>{
@@ -468,7 +706,57 @@ it('shows cash offsets separately from tax and never labels untouched orders as 
  expect(officerSettlement({state:'unknown'}).label).toBe('结果待查');
  expect(officerOrderStatus({availableCents:2000})).toBe('可结算');
  expect(officerOrderStatus({outstandingRecoveryCents:100,recoveryCashCents:0})).toBe('待核税');
- expect(officerHistoryRow({kind:'offset_record',amountCents:3000})).toMatchObject({label:'月结抵扣',amount:'30.00'});
+ expect(officerHistoryRow({kind:'offset_record',amountCents:3000})).toMatchObject({label:'退款抵扣',amount:'30.00'});
+});
+
+it.each(['consumer','admin'] as const)('preserves fulfillment and the exact unpaid historical gross in the %s order view',async kind=>{
+ const order={id:'old',orderStatus:'paid',basisPoints:1000,netEarnedCents:3500,settledCents:1000,paymentHeldCents:500,
+  legacyWechatPending:true,legacyUnpaidGrossCents:2000,profitSharing:null,productName:'历史商品',cashMerchandiseCents:35000};
+ const items=['unshipped','shipped','received'].map((fulfillmentState,index)=>({...order,id:'old'+index,fulfillmentState}));
+ m.read.mockImplementation(async(_page:any,path:string)=>path.includes('/orders?')||path.includes('section=orders')
+  ?{items,memberId:owner,scope:{finance:true}}:kind==='admin'?{items:[],memberId:owner,scope:{finance:true}}:profitWallet);
+ const p=await mount(kind);p.onShow();await flush();p.changeTab({detail:{value:'orders'}});await flush();
+ expect(p.data.items.map((v:any)=>v.label)).toEqual(['待发货','待收货','历史待核对']);
+ for(const item of p.data.items)expect(item).toMatchObject({legacyGross:'¥20.00',profit:null});
+ const {legacyGross}=await import('../../apps/miniprogram/services/sharing-officer');
+ expect(legacyGross({...order,profitSharing:profitExample})).toBe('');
+ expect(legacyGross({...order,legacyWechatPending:false})).toBe('');
+ expect(legacyGross({...order,legacyUnpaidGrossCents:undefined})).toBe('待核对');
+});
+
+it.each([{}, {bankPayoutRetired:true}, {bankPayoutRetired:true,wechatProfitSharing:true}])('does not start or authorize bank payouts with policy %j',async policy=>{
+ m.read.mockResolvedValue({memberId:owner,items:[],scope:{finance:true},policy});
+ const p=await mount('admin');p.onShow();await flush();
+ expect(p.data.bankActions).toBe(false);
+ p.setData({sheet:'line',selected:{id:'old',state:'reviewed',version:1,netCents:100}});
+ p.editLine({currentTarget:{dataset:{edit:'tax'}}});expect(p.data.lineEdit).toBe('');
+ for(const action of ['prepare_month','review_line','begin_payment','record_payment'])await p.operate({currentTarget:{dataset:{action}}});
+ expect(m.command).not.toHaveBeenCalled();expect(wx.showModal).not.toHaveBeenCalled();
+ p.setData({selected:{id:'old',state:'paying',operator:true,netCents:100}});
+ m.read.mockClear();await p.readPayee();expect(m.read).not.toHaveBeenCalled();
+});
+
+it('allows cancellation of a historical unlocked reservation but never restarts a bank payout',async()=>{
+ const {officerSettlement}=await import('../../apps/miniprogram/services/sharing-officer');
+ const line={id:'old',state:'reviewed',version:2,netCents:100,paymentWindow:{start:'2026-12-10',end:'2026-12-15'}};
+ expect(officerSettlement(line)).not.toHaveProperty('window');
+ m.read.mockResolvedValue({memberId:owner,items:[],scope:{finance:true},policy:{bankPayoutRetired:true}});
+ const p=await mount('admin');p.onShow();await flush();
+ p.setData({sheet:'line',selected:line,reason:'核实未付'});
+ vi.mocked(wx.showModal).mockResolvedValue({confirm:true,cancel:false});m.command.mockResolvedValue({});
+ await p.operate({currentTarget:{dataset:{action:'void_line'}}});
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'void_line',{lineId:'old',expectedVersion:2,reason:'核实未付'},true);
+});
+
+it('retains a locked bank payment as evidence only, and permits verification of an actual completed wire',async()=>{
+ m.read.mockResolvedValue({memberId:owner,items:[],scope:{finance:true},policy:{bankPayoutRetired:true}});
+ const p=await mount('admin');p.onShow();await flush();
+ p.setData({sheet:'line',selected:{id:'old',state:'unknown',version:2,netCents:1100},wireAmount:'11.00',
+  reference:'DEMO-123',paymentNote:'已核实历史凭证',paidAt:'2026-12-14 10:10'});
+ vi.mocked(wx.showModal).mockResolvedValue({confirm:true,cancel:false});m.command.mockResolvedValue({});
+ await p.operate({currentTarget:{dataset:{action:'record_payment'}}});
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'record_payment',expect.objectContaining({
+  lineId:'old',netCents:1100,paidConfirmed:true,paymentReference:'DEMO-123'}),true);
 });
 
 it('opens compact bills with optional details closed and resets finance forms on row changes',async()=>{
@@ -476,7 +764,7 @@ it('opens compact bills with optional details closed and resets finance forms on
  const row={id:'one',state:'reviewed',period:'2026-11',taxCents:0,tax:'0.00',offsetCents:2000,carryCents:1000};
  expect(officerSettlement(row)).toMatchObject({month:'2026年11月结算',offset:'20.00',carry:'10.00'});
  const p=await mount('admin');
- p.setData({items:[row],pending:null,busy:false});
+ p.setData({items:[row],pending:null,busy:false,bankActions:true});
  const choose=()=>p.selectLine({currentTarget:{dataset:{id:row.id}}});
  choose();
  expect(p.data).toMatchObject({offsetOpen:false,lineEdit:'',sheet:'line'});

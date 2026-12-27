@@ -14,6 +14,10 @@ beforeAll(async()=>{
 afterAll(async()=>{await pool.end();});
 it('removes only the unused bootstrap and reapplies while preserving prior tables',async()=>{
  const c=await pool.connect();try{await c.query('BEGIN');
+  const [officerUp,officerDown]=(await readFile('db/migrations/202612270001_officer_wechat_transfer.sql','utf8')).split('-- migrate:down') as [string,string];
+  await c.query(officerDown);await c.query(officerUp);await c.query(officerDown);
+  const [profitUp,profitDown]=(await readFile('db/migrations/202612260003_wechat_profit_sharing.sql','utf8')).split('-- migrate:down') as [string,string];
+  await c.query(profitDown);await c.query(profitUp);await c.query(profitDown);
   const [transferUp,transferDown]=(await readFile('db/migrations/202612260002_sharing_transfer.sql','utf8')).split('-- migrate:down') as [string,string];
   const views=async()=> (await c.query(`SELECT relname,pg_get_viewdef(oid) AS definition FROM pg_class
    WHERE relname IN ('effective_commission_order_snapshot','effective_commission_ledger_entry') ORDER BY relname`)).rows;

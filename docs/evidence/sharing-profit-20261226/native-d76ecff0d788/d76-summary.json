@@ -1,0 +1,57 @@
+{
+  "sha": "d76ecff0d78873f3e58f65502a83efdaf581eea192d1324db52ef9cb26e4569a",
+  "date": "2026-12-26",
+  "source": "微信开发者工具当前分支独立工作树，摄取合成 wx.request 回包，未写真实账号或资金。",
+  "viewport": [
+    412,
+    923
+  ],
+  "compile": [
+    "pages/sharing-officer/index.wxml",
+    "pages/sharing-officer/index.wxss",
+    "pages/management-sharing/index.wxml",
+    "pages/management-sharing/index.wxss",
+    "pages/management-members/components/member-inspector/index.wxml"
+  ],
+  "agreement": "服务端 V2.0.4 协议模板，演示日期。倒计时及滑至末尾，点击同意仅勾选，未发送确认。",
+  "admin": "模拟财务权限，详情下发可重新核验。模拟取消后仍在订单详情，未发出分账命令。",
+  "cleanup": "已解除当前测试窗口 wx.request、wx.showModal 模拟，清空合成会话，关闭独立窗口。",
+  "screenshots": [
+    {
+      "file": "d76-overview.jpg",
+      "sha256": "63c7a396d8d06fd82a4d658cd96cee6835ddef6f1c51f993c1d440653d15a4ec"
+    },
+    {
+      "file": "d76-terms.jpg",
+      "sha256": "139375f8ec364d654ad6e17be47ca3931bbdb1baf126db5b8f16976952845d01"
+    },
+    {
+      "file": "d76-orders.jpg",
+      "sha256": "bcde98652bf31a0302971e248a9e6122f3fe8fda92e54d7355a8f8072997c19c"
+    },
+    {
+      "file": "d76-processing.jpg",
+      "sha256": "730e70daf4bef8dbe31bfec3c2cdadbdde1ecd97f730ef892466dda9a4b0f688"
+    },
+    {
+      "file": "d76-paid.jpg",
+      "sha256": "8b30bf2987b8028a3a79c75cfb6b6f845f20a4b0457df4f9ae882de757fbd74e"
+    },
+    {
+      "file": "d76-admin-orders.jpg",
+      "sha256": "a7394a90501a8ecc4c60b99286ed2db9c1d879d555a971d4ea509a38f92bb042"
+    },
+    {
+      "file": "d76-retry-detail.jpg",
+      "sha256": "9b46916a7afa5d50d5f00eeaa5e074f0f56fe616023f7c71491ecec5d95628b6"
+    },
+    {
+      "file": "d76-policy-complete.jpg",
+      "sha256": "fba3a617472053ebb040151e9e0e644151a75755cde9df77e84a8bf83670fdac"
+    },
+    {
+      "file": "d76-legacy.jpg",
+      "sha256": "cff5853dd36349e56124a3415d04d4b5615379e43da274c2c6707874ccb8716f"
+    }
+  ]
+}

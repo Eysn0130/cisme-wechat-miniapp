@@ -107,6 +107,13 @@ export const supportHelpArticles: readonly SupportHelpArticle[] = [
     action: 'sharing-officer'
   },
   {
+    id: 'cisme.help-sharing-profit', title: '分享官佣金与微信零钱收款', version: '2026-12-26.3',
+    terms: ['分享官佣金', '分享官分账', '佣金到账', '分享官收款', '分享官税费', '推荐官佣金', '佣金怎么', '分账协议', '佣金发放', '佣金税费', '提成到账', '微信分账', '历史佣金', '商家转账', '分享官转账', '确认收款'],
+    content: '符合条件的分享官订单按有效商品实付计提30%佣金，预留同一基数的3%作为税费，扣除后为27%。退款抵扣会减少实付。请在「我的 → 分享官」确认适用协议。收货等待期满且售后核清后，新订单通过微信分账到本人微信零钱。标注商家转账的历史未结订单需确认新版协议，再到「推广订单」逐笔通过微信确认收款。请留意每笔有效期，到账以微信支付核实结果为准。异常可申请人工核对，无需提供银行卡资料。',
+    source: ['apps/miniprogram/pages/sharing-officer/index.wxml', 'services/api/src/sharingOfficer.ts', 'packages/contracts/src/sharingOfficerAgreement.ts'],
+    action: 'sharing-officer'
+  },
+  {
     id: 'cisme.help-community-publish', title: '发布社区内容', version: '2026-11-24.1',
     terms: ['社区发帖', '怎么发帖', '发布帖子', '发布笔记', '发布作品', '去发布', '发布草稿', '发图文', '发布失败'],
     content: '登录后从「社区」发布入口选择相册、相机或写文字，完成内容后可先「存草稿」或主动点「去发布」。草稿仅自己可见；公开发布需通过微信内容安全检查，状态以页面显示为准。',

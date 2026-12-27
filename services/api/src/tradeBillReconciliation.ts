@@ -20,7 +20,7 @@ function cents(raw:string){
 }
 function clean(value:string){return value.trim().replace(/^`/,"");}
 /** CSV quote handling is strict because imported bill columns carry identifiers and money. */
-function csv(raw:string){
+export function parseWechatBillCsv(raw:string){
   if(raw.length>10_000_000||raw.includes("\0"))invalid("交易账单文件过大或格式无效");
   const rows:string[][]=[];let row:string[]=[],field="",quoted=false,closedQuote=false;
   for(let i=0;i<raw.length;i++){
@@ -46,7 +46,7 @@ export function parseTradeBill(bytes:Uint8Array,type:BillType):BillRow[]{
   let decoded:string;
   try{decoded=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}
   catch{invalid("交易账单字符编码无效");}
-  const all=csv(decoded.replace(/^\uFEFF/,""));
+  const all=parseWechatBillCsv(decoded.replace(/^\uFEFF/,""));
   const headerIndex=all.findIndex(row=>row.includes("商户订单号")&&row.includes("商户号"));
   if(headerIndex<0)invalid("交易账单缺少明细表头");
   const header=all[headerIndex]!;

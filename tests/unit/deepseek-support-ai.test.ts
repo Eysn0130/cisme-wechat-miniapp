@@ -44,6 +44,9 @@ describe("DeepSeek customer support integration", () => {
     ['我想修改头像','cisme.help-profile','头像与昵称'],
     ['我的积分怎么用？','cisme.help-points','积分明细'],
     ['我想申请推荐官','cisme.help-sharing-officer','合作协议'],
+    ['分享官分账怎么收款','cisme.help-sharing-profit','本人微信零钱'],
+    ['佣金怎么计算','cisme.help-sharing-profit','预留同一基数的3%作为税费，扣除后为27%'],
+    ['历史佣金怎么确认收款','cisme.help-sharing-profit','逐笔通过微信确认收款'],
     ['作品下架后怎么申诉？','cisme.help-community-appeal','我的社区'],
     ['去哪注销账号？','cisme.help-privacy','数据与账号权利']
   ])('grounds %s in the specific approved article',(body,id,phrase)=>{

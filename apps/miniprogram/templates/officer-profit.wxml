@@ -1,0 +1,14 @@
+<block wx:if="{{selected.profit}}">
+ <view class="officer-detail-row">
+  <text>{{selected.profit.transfer?'历史单 · 微信转账':'微信零钱'}}</text><text class="officer-link">{{selected.profit.label}}</text>
+ </view>
+ <block wx:if="{{selected.profit.net}}">
+  <view class="officer-detail-row"><text>税前佣金 · 30%</text><text>¥{{selected.profit.gross}}</text></view>
+  <view class="officer-detail-row"><text>预留税费 · 3%</text><text>−¥{{selected.profit.tax}}</text></view>
+  <view wx:if="{{selected.profit.offset}}" class="officer-detail-row"><text>历史退款抵扣</text><text>−¥{{selected.profit.offset}}</text></view>
+  <view class="officer-detail-row officer-strong"><text>{{selected.profit.amountLabel}}</text><text>¥{{selected.profit.net}}</text></view>
+  <text wx:if="{{selected.profit.paidAt}}" class="officer-note">到账时间 {{selected.profit.paidAt}}</text>
+ </block>
+ <view wx:if="{{selected.profit.review}}" class="officer-warning">{{scope?'请按订单号核对微信支付结果，勿重复付款。':'请提供订单号，联系客服核对收款结果。'}}</view>
+ <view wx:elif="{{selected.profit.waiting&&confirmingProfit}}" class="officer-warning">请在「推广」页确认新版协议。</view>
+</block>

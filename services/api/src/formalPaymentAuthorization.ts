@@ -59,7 +59,9 @@ export function recoveryTransport(authorize:(capability:RecoveryCapability)=>str
         else if(/^\/v3\/refund\/domestic\/refunds\/[A-Za-z0-9_-]{6,64}$/.test(url.pathname))capability='refund.query';
         else if(url.pathname==='/v3/bill/tradebill')capability='bill.read';
       }
-      if(['api.mch.weixin.qq.com','api2.mch.weixin.qq.com'].includes(url.hostname)&&url.pathname.startsWith('/v3/billdownload/'))capability='bill.read';
+      if(['api.mch.weixin.qq.com','api2.mch.weixin.qq.com'].includes(url.hostname)&&
+         (url.pathname.startsWith('/v3/billdownload/')||
+          url.pathname==='/v3/bill/downloadurl'&&/^\?token=[^&#\s]+$/.test(url.search)))capability='bill.read';
     }
     if(!capability)throw new DomainError('FORMAL_PAYMENT_OUTBOUND_DENIED','正式支付请求不在恢复能力范围',503);
     const approvalReference=authorize(capability); // Re-read on every dispatch; no cached authority.

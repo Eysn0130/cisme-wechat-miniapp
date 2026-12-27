@@ -14,14 +14,20 @@ export async function lockOfficerOrders(client:DbClient,member:string){
  await client.query(`SELECT o.id FROM commerce_order o JOIN effective_commission_order_snapshot s ON s.order_id=o.id
   WHERE s.referrer_member_id=$1 AND s.program='sharing_officer' ORDER BY o.id FOR UPDATE OF o`,[member]);
 }
-export async function offsetPlan(client:DbClient,member:string,budget:number){
- const rows=(await client.query(`SELECT * FROM sharing_recovery_balance WHERE member_id=$1
-  ORDER BY paid_at,order_id`,[member])).rows;
+export async function offsetPlan(client:DbClient,member:string,budget:number,ownOrder:string|null=null){
+ // A long-running investigation retains its exact prior-order offsets, but
+ // cannot consume the same cents twice or freeze unrelated future earnings.
+ const rows=(await client.query(`SELECT b.*,COALESCE((
+    SELECT sum((j->>'amountCents')::bigint) FROM sharing_profit_order p
+    CROSS JOIN LATERAL jsonb_array_elements(p.offset_plan) j
+    WHERE p.state='processing' AND p.member_id=b.member_id AND p.order_id IS DISTINCT FROM $2::uuid
+     AND j->>'orderId'=b.order_id::text),0) AS reserved
+   FROM sharing_recovery_balance b WHERE b.member_id=$1 ORDER BY b.paid_at,b.order_id`,[member,ownOrder])).rows;
  const entries:Offset[]=[];
  let remaining=budget,carry=0,taxDue=0;
  for(const r of rows){
-  const due=Number(r.cash_due),tax=Number(r.tax_due);
-  if(due<0||tax<0||due+tax!==Number(r.outstanding))fail('SHARING_RECOVERY_MISMATCH','原单回收金额异常，请核对');
+  const due=Number(r.cash_due)-Number(r.reserved),tax=Number(r.tax_due);
+  if(due<0||tax<0||due+tax+Number(r.reserved)!==Number(r.outstanding))fail('SHARING_RECOVERY_MISMATCH','原单回收金额异常，请核对');
   const amountCents=Math.min(remaining,due);
   if(amountCents)entries.push({orderId:r.order_id,orderNumber:r.order_number,amountCents});
   remaining-=amountCents;carry+=due-amountCents;taxDue+=tax;
@@ -29,7 +35,7 @@ export async function offsetPlan(client:DbClient,member:string,budget:number){
  return {entries,offset:budget-remaining,carry,taxDue};
 }
 export async function assertNoWire(client:DbClient,member:string){
- const pending=await client.query("SELECT 1 FROM sharing_settlement_line WHERE member_id=$1 AND state='reviewed' AND payout_by IS NOT NULL",[member]);
+ const pending=await client.query("SELECT 1 FROM sharing_settlement_line WHERE member_id=$1 AND state='reviewed' AND payout_by IS NOT NULL UNION ALL SELECT 1 FROM sharing_profit_order WHERE member_id=$1 AND state='processing' AND (NOT query_only OR offset_cents>0)",[member]);
  if(pending.rowCount)fail('SHARING_WIRE_ACTIVE','有付款待核对，请先确认结果');
 }
 
@@ -102,7 +108,7 @@ export async function verifyRecovery(client:DbClient,actor:string,orderId:string
    WHERE a.order_id=$1 AND l.state='paid' AND $2 IN (l.reviewed_by,l.paid_by)`,[orderId,actor]);
   if(same.rowCount)fail('SHARING_SECOND_REVIEW','纯税务调整请由其他财务核对凭证',403);
  }
- if(/^(offset|split):/i.test(reference)||(await client.query('SELECT 1 FROM sharing_recovery WHERE upper(btrim(reference))=upper($1)',[reference])).rowCount)
+ if(/^(offset|split|profit):/i.test(reference)||(await client.query('SELECT 1 FROM sharing_recovery WHERE upper(btrim(reference))=upper($1)',[reference])).rowCount)
   fail('SHARING_RECOVERY_DUPLICATE','该回收流水号已登记');
  return {amount,received,tax,reference,note};
 }

@@ -2599,11 +2599,15 @@ paths:
   /v1/payments/wechat/transfer-callback:
     post:
       tags: [Commerce]
-      operationId: receiveIsolatedWechatTransferNotification
+      operationId: receiveWechatTransferNotification
       security: []
-      description: Test-only raw signed and encrypted terminal transfer callback. Binds merchant bill number, recipient and integer cents before durable 204. A separate signed original-bill query confirms the terminal state before settlement ledger entry.
+      description: >-
+        Signed and encrypted WeChat Pay merchant transfer notification. The authorized officer
+        transfer flow and isolated test settlement flow use independent bill bindings. Verify
+        merchant, recipient, bill and amount before acknowledging. Confirm the original
+        bill by a signed query before recording a settlement.
       requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
-      responses: {'204': {description: Signed, bound and durable transfer notification}, '422': {description: invalid signature or binding}, '503': {description: isolated transfer disabled}}
+      responses: {'204': {description: Signed, bound and durable transfer notification}, '409': {description: Unavailable transfer or conflicting notification}, '422': {description: Invalid signature or binding}, '503': {description: Transfer callback not authorized or unavailable}}
   /v1/management/money/issues:
     get: {tags: [Commerce, Authority], operationId: isolatedMoneyIssues, security: [{session: []}], parameters: [{$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/PageLimit'}], description: Requires commerce.money.reconcile; redacted cursor-paged exception summary and exact count across payment, refund and transfer workers., responses: {'200': {description: Exception queue}, '403': {$ref: '#/components/responses/Problem'}, '503': {description: isolated money operations disabled}}}
   /v1/management/money/inboxes/{kind}/{inboxId}/redrive:
@@ -4327,7 +4331,7 @@ paths:
         '422': {$ref: '#/components/responses/Problem'}
         '503': {$ref: '#/components/responses/Problem'}
   /v1/me/sharing-officer:
-    get: {"tags":["Attribution"],"operationId":"sharingOfficer1","summary":"本人资格、推广和税前税后汇总","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"description":"Potential applicants receive applicationAgreement with the agreement text, version, digest, and effectiveOn. Applicants who have not qualified can read the agreement; approval requires qualification and an effective agreement date. Owners receive their confirmed pending referrer separately from the established relation. A linkReferrer is an optional unconfirmed suggestion and does not assign customers or orders. An unavailable pending choice stays visible with eligible=false."}
+    get: {"tags":["Attribution"],"operationId":"sharingOfficer1","summary":"本人资格、推广和税前税后汇总","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"description":"Potential applicants receive applicationAgreement with the agreement text, version, digest, and effectiveOn. Applicants who have not qualified can read the agreement; approval requires qualification and an effective agreement date. Owners receive their confirmed pending referrer separately from the established relation. A linkReferrer is an optional unconfirmed suggestion and does not assign customers or orders. An unavailable pending choice stays visible with eligible=false. policy.wechatProfitSharing applies to new orders. policy.bankPayoutRetired prohibits new bank payment preparation, review, payee updates and wire locks even during a pause. When profitConsentRequired is true, the officer must read and accept the current profitAgreement before a WeChat payout. A new V2.0.4 or V2.0.5 application records this confirmation atomically. policy.wechatOfficerTransfer enables merchant transfers for qualifying historical orders only with V2.0.5. awaitingTransferOrderId is null or the authenticated officer’s order awaiting receipt confirmation with the nearest deadline. metrics.settledNetCents sums legacy recorded net payments and WeChat-confirmed net receipts. Settled tax includes the reserved amount and does not establish tax filing."}
   /v1/me/sharing-officer/commands/{key}:
     get: {"tags":["Attribution"],"operationId":"sharingOfficer2","summary":"{key}","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"key","in":"path","required":true,"schema":{"type":"string","minLength":8,"maxLength":160}}]}
   /v1/me/sharing-officer/commands/{key}/abandon:
@@ -4337,6 +4341,7 @@ paths:
       tags: [Attribution]
       operationId: sharingOfficer4
       summary: List the authenticated officer's verified paid orders
+      description: Each item includes profitSharing with the frozen route or null. legacyWechatPending and legacyUnpaidGrossCents identify unresolved historical earnings excluding amounts already paid or reserved. They do not establish a WeChat receipt.
       security: [{session: []}]
       parameters:
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 50}}
@@ -4345,7 +4350,24 @@ paths:
         - {name: month, in: query, description: Order creation month in Asia/Shanghai for the timeline view, schema: {type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$'}}
         - {name: fulfillment, in: query, description: Fulfillment filter for the timeline view, schema: {type: string, enum: [unshipped, shipped, received]}}
       responses:
-        '200': {description: Verified paid orders. The timeline view uses order creation time and includes the saved display identity only for verified attribution or an evidence-backed operations case of the active officer. No buyer contact details or member identifiers.}
+        '200':
+          description: Verified paid orders. The timeline view uses order creation time and includes the saved display identity only for verified attribution or an evidence-backed operations case of the active officer. No buyer contact details or member identifiers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [profitSharing]
+                      properties:
+                        profitSharing:
+                          oneOf:
+                            - {$ref: '#/components/schemas/SharingProfitReceipt'}
+                            - {type: 'null'}
         '401': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
   /v1/me/sharing-officer/customers:
@@ -4381,7 +4403,8 @@ paths:
     post:
       tags: [Attribution]
       operationId: sharingOfficerOwnPayee
-      summary: Read the authenticated officer's own saved payee details
+      summary: Legacy owner payee read before WeChat profit sharing
+      deprecated: true
       security: [{session: []}]
       requestBody:
         required: true
@@ -4394,24 +4417,55 @@ paths:
               properties:
                 reveal: {type: boolean}
       responses:
-        '200': {description: Saved status metadata or null. An explicit owner-only reveal returns the full details and is audited. The response is not cacheable.}
+        '200': {description: Returns payee null after the WeChat cutover. Before cutover an explicit owner-only reveal is audited and never cached.}
         '401': {$ref: '#/components/responses/Problem'}
         '409': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
   /v1/me/sharing-officer/orders/{id}:
-    get: {"tags":["Attribution"],"operationId":"sharingOfficer5","summary":"{id}","security":[{"session":[]}],"responses":{"200":{"description":"Verified paid orders attributed to the authenticated officer, with order product and fulfillment status. No buyer contact or profile fields."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}}]}
+    get: {"tags":["Attribution"],"operationId":"sharingOfficer5","summary":"{id}","security":[{"session":[]}],"responses":{"200":{"description":"Verified paid orders attributed to the authenticated officer, with order product, fulfillment status and profitSharing (SharingProfitReceipt). No buyer contact or profile fields."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}}]}
+  /v1/me/sharing-officer/orders/{id}/transfer-confirmation:
+    get:
+      tags: [Attribution]
+      operationId: officerTransferConfirmation
+      summary: Get a short-lived confirmation package for the signed-in officer's original merchant transfer
+      security: [{session: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      description: >-
+        Request only after the original beneficiary chooses to confirm receipt.
+        A successful native confirmation does not establish payment. Refresh the original
+        order to obtain the verified result. Never cache, log, persist or forward the package.
+      responses:
+        '200':
+          description: Owner-only arguments for wx.requestMerchantTransfer
+          headers:
+            Cache-Control: {schema: {type: string}, description: Private and no-store}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [appId, mchId, package]
+                properties:
+                  appId: {type: string, minLength: 1}
+                  mchId: {type: string, minLength: 1}
+                  package: {type: string, minLength: 1}
+        '401': {$ref: '#/components/responses/Problem'}
+        '409': {description: Generic unavailability for unknown orders, owner or identity mismatch, expired or unavailable confirmation}
+        '429': {description: Too many attempts}
+        '503': {description: Confirmation unavailable or unable to verify the transfer}
   /v1/me/sharing-officer/settlements:
     get: {"tags":["Attribution"],"operationId":"sharingOfficer6","summary":"settlements","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}}],"description":"V2.0 lines include the scheduled paymentWindow start and end dates. Existing manual payment evidence determines the actual paid time."}
   /v1/me/sharing-officer/referrer-preview:
     get: {"tags":["Attribution"],"operationId":"sharingOfficer7","summary":"referrer-preview","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"code","in":"query","required":true,"schema":{"type":"string","pattern":"^[A-Z0-9]{12}$"}}]}
   /v1/me/sharing-officer/commands:
-    post: {"tags":["Attribution"],"operationId":"sharingOfficer8","summary":"commands","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SharingMemberCommand"}}}},"parameters":[{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":8,"maxLength":160}}],"description":"Once the cooperation agreement takes effect, apply requires input.agreement with accepted=true, version, digest, and effectiveOn matching the owner projection. The application, evidence and idempotency receipt are recorded together. Missing or superseded confirmation is rejected with HTTP 409. The configured highest administrator may promote with a recorded grant before agreement; referral attribution and commission begin after personal confirmation opens V2 without a purchase or additional reviewer. bind_visit only attaches the visit to the authenticated member. change_referrer requires confirmed=true, the current relation version and, when present, its confirmed expectedPendingId. An eligible V2.0 choice applies to newly created eligible orders and establishes a customer after the first qualifying order. Previous order snapshots are immutable."}
+    post: {"tags":["Attribution"],"operationId":"sharingOfficer8","summary":"commands","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SharingMemberCommand"}}}},"parameters":[{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":8,"maxLength":160}}],"description":"Once the cooperation agreement takes effect, apply requires input.agreement with accepted=true, version, digest, and effectiveOn matching the owner projection. The application, evidence and idempotency receipt are recorded together. Missing or superseded confirmation is rejected with HTTP 409. The configured highest administrator may promote with a recorded grant before agreement; referral attribution and commission begin after personal confirmation opens V2 without a purchase or additional reviewer. bind_visit only attaches the visit to the authenticated member. change_referrer requires confirmed=true, the current relation version and, when present, its confirmed expectedPendingId. An eligible V2.0 choice applies to newly created eligible orders and establishes a customer after the first qualifying order. Previous order snapshots are immutable. confirm_profit accepts only the current owner agreement with accepted=true, version, digest and effectiveOn. The server binds the existing WeChat identity. Recipient account details cannot be supplied. payee is a legacy action rejected with HTTP 409 when WeChat profit sharing is enabled."}
   /v1/officer-shares/{shareId}/visits:
     post: {"tags":["Attribution"],"operationId":"sharingOfficer9","summary":"visits","security":[],"responses":{"200":{"description":"Returns visitToken and productCode. productCode is null for community, care and gift referral links. Eligibility is verified on the server."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["visitKey"],"properties":{"visitKey":{"type":"string","minLength":16,"maxLength":160}}}}}},"parameters":[{"name":"shareId","in":"path","required":true,"schema":{"type":"string","minLength":32,"maxLength":32,"pattern":"^[a-f0-9]{32}$"}}]}
   /v1/me/sharing-officer/share-assets:
     post: {"tags":["Attribution"],"operationId":"sharingOfficer10","summary":"share-assets","security":[{"session":[]}],"responses":{"200":{"description":"Owner-only projection or exact idempotent command result; money is integer CNY cents. Manual payment results are finance attestations, not WeChat verified transfers."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["shareId"],"properties":{"shareId":{"type":"string","pattern":"^[a-f0-9]{32}$"}}}}}}}
   /v1/management/sharing-officer:
-    get: {"tags":["Attribution"],"operationId":"sharingOfficer11","summary":"按权限查看申请、审核详情、推荐归属、规则、订单及月结","security":[{"session":[]}],"responses":{"200":{"description":"Permission-scoped projection or cursor page. Currency values are integer CNY cents."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}},{"name":"section","in":"query","schema":{"type":"string","enum":["officers","officer-detail","customers","policy","orders","batches","lines"]}},{"name":"filter","in":"query","schema":{"type":"string","enum":["all","pending","reviewed","active","promotion_only","rejected","suspended","terminated"]}},{"name":"batchId","in":"query","schema":{"type":"string"}},{"name":"orderId","in":"query","schema":{"type":"string","format":"uuid"}},{"name":"memberId","in":"query","schema":{"type":"string","format":"uuid"},"description":"Required for officer-detail and customers. Optional for exact officer scoping elsewhere."},{"name":"version","in":"query","schema":{"type":"integer","minimum":1},"description":"Application or qualification version required by officer-detail."},{"name":"customerFilter","in":"query","schema":{"type":"string","enum":["retained","removed","pending"],"default":"retained"}},{"name":"lineId","in":"query","schema":{"type":"string","format":"uuid"}}],"description":"officers uses application and review event dates. officer-detail requires member.manage, memberId and version. customers requires both member.manage and member.profile.read. scope.adjustCustomers indicates whether the configured No.00001 administrator can adjust a third party’s relationship. Its buyer cards include member number, avatar and identity. The pending filter shows explicit member choices awaiting a qualifying order and does not support customer-relation changes. Both lists return available points only with commerce.money.reconcile. Private projections are not cacheable."}
+    get: {"tags":["Attribution"],"operationId":"sharingOfficer11","summary":"按权限查看申请、审核详情、推荐归属、规则、分账订单及历史月结","security":[{"session":[]}],"responses":{"200":{"description":"Permission-scoped projection or cursor page. Currency values are integer CNY cents."},"401":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"}},"parameters":[{"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50}},{"name":"cursor","in":"query","schema":{"type":"string","maxLength":600}},{"name":"section","in":"query","schema":{"type":"string","enum":["officers","officer-detail","customers","policy","orders","batches","lines"]}},{"name":"filter","in":"query","schema":{"type":"string","enum":["all","pending","reviewed","active","promotion_only","rejected","suspended","terminated"]}},{"name":"batchId","in":"query","schema":{"type":"string"}},{"name":"orderId","in":"query","schema":{"type":"string","format":"uuid"}},{"name":"memberId","in":"query","schema":{"type":"string","format":"uuid"},"description":"Required for officer-detail and customers. Optional for exact officer scoping elsewhere."},{"name":"version","in":"query","schema":{"type":"integer","minimum":1},"description":"Application or qualification version required by officer-detail."},{"name":"customerFilter","in":"query","schema":{"type":"string","enum":["retained","removed","pending"],"default":"retained"}},{"name":"lineId","in":"query","schema":{"type":"string","format":"uuid"}}],"description":"officers uses application and review event dates. officer-detail requires member.manage, memberId and version. customers requires both member.manage and member.profile.read. scope.adjustCustomers indicates whether the configured No.00001 administrator can adjust a third party’s relationship. Its buyer cards include member number, avatar and identity. The pending filter shows explicit member choices awaiting a qualifying order and does not support customer-relation changes. Both lists return available points only with commerce.money.reconcile. Private projections are not cacheable."}
   /v1/management/sharing-officer/customer-options:
     post:
       tags: [Attribution]
@@ -4644,7 +4698,56 @@ components:
           capture: {type: object, required: [stream, order], properties: {stream: {type: string, minLength: 16, maxLength: 64}, order: {type: integer, minimum: 1, maximum: 2000000000}}}
           productCode: {type: string, maxLength: 100}
           target: {type: object, required: [type, ref], properties: {type: {type: string, enum: [invite, product, post]}, ref: {type: string, maxLength: 200}}}
-    SharingMemberCommand: {"type":"object","additionalProperties":false,"required":["action","input"],"properties":{"action":{"type":"string","enum":["apply","payee","share","bind_visit","change_referrer"]},"input":{"type":"object","description":"Action-specific fields are validated by the authoritative server. Rates use basisPoints; all currency values use integer CNY cents. Review/paid/void/change-referrer commands require expectedVersion. A payment record requires finance reviewed tax, actual payment attestation, unique bank reference, and payee version unchanged."}}}
+    SharingProfitReceipt:
+      type: object
+      additionalProperties: false
+      description: >-
+        New orders use profit sharing. Eligible historical orders use merchant transfers after
+        explicit V2.0.5 consent. Each transfer requires confirmation by the same officer.
+        Amounts are integer CNY cents.
+        Until locked, estimates use retained merchandise cash after verified refunds. Round 30% gross
+        and 27% net independently per order. The difference is the tax reserve. netCents includes
+        any subsequent offset deduction. Only paid confirms wallet receipt. closed is a zero payout.
+        review and expired require reconciliation.
+      required: [channel, state, grossCents, taxCents, offsetCents, netCents, paidAt]
+      properties:
+        canRetry: {type: boolean, description: Only in eligible independent finance detail responses.}
+        channel: {type: string, enum: [profit_sharing, merchant_transfer]}
+        state: {type: string, enum: [waiting, processing, awaiting_confirmation, paid, closed, review, expired]}
+        canConfirm: {const: true, description: Only on eligible owner reads. The server rechecks live eligibility when reading the package.}
+        transferState: {type: [string, 'null'], description: Merchant transfer state reported by WeChat Pay}
+        transferDeadline: {type: [string, 'null'], format: date-time}
+        grossCents: {type: integer, minimum: 0}
+        taxCents: {type: integer, minimum: 0}
+        offsetCents: {type: integer, minimum: 0}
+        netCents: {type: integer, minimum: 0}
+        paidAt: {type: [string, 'null'], format: date-time}
+    SharingMemberCommand:
+      type: object
+      additionalProperties: false
+      required: [action, input]
+      properties:
+        action: {type: string, enum: [apply, confirm_profit, payee, share, bind_visit, change_referrer]}
+        input: {type: object, description: Action-specific fields. Legacy payee writes are disabled at the WeChat cutover.}
+      if:
+        properties:
+          action: {const: confirm_profit}
+      then:
+        properties:
+          input:
+            type: object
+            additionalProperties: false
+            required: [agreement]
+            properties:
+              agreement:
+                type: object
+                additionalProperties: false
+                required: [accepted, version, digest, effectiveOn]
+                properties:
+                  accepted: {const: true}
+                  version: {type: string, enum: [V2.0.4, V2.0.5]}
+                  digest: {type: string, pattern: '^[0-9a-f]{64}$'}
+                  effectiveOn: {type: string, format: date}
     SharingCustomerCard:
       type: object
       required: [id, displayName]
@@ -4681,7 +4784,7 @@ components:
         previewToken: {type: string, pattern: '^[a-f0-9]{64}$'}
         confirmed: {const: true}
         reason: {type: string, minLength: 2, maxLength: 300}
-    SharingManagementCommand: {"type":"object","additionalProperties":false,"if":{"properties":{"action":{"const":"transfer_customer"}}},"then":{"properties":{"input":{"$ref":"#/components/schemas/SharingCustomerTransfer"}}},"required":["action","input"],"properties":{"action":{"type":"string","enum":["policy","officer_state","customer_relation","transfer_customer","prepare_month","review_line","void_line","begin_payment","mark_unknown","confirm_failure","record_payment","record_recovery","approve_order_attribution"]},"input":{"type":"object","description":"Action-specific fields are validated by the authoritative server. Rates use basisPoints; all currency values use integer CNY cents. Review/paid/void/change-referrer commands require expectedVersion. After review, begin_payment requires confirmed, expectedVersion and netCents. Zero cash closes atomically. Positive cash locks the payee, offsets and amount. record_payment requires the locked netCents, actual payment attestation and unique bank reference. mark_unknown blocks retries. confirm_failure requires a different finance actor and unpaid evidence. record_recovery with combine=true allocates one confirmed cash receipt within one beneficiary. For customer_relation, send memberId, buyerId, expectedVersion, expectedControlVersion, expectedOfficerVersion, remove, confirmed=true, and reason. For approve_order_attribution, send orderId, confirmed=true and reason. Requires commission.settlement.approve, an immutable matched paid-order checkout source, and an approver independent of the buyer and officer. Records the order locally and does not initiate payment or modify the customer relationship."}}}
+    SharingManagementCommand: {"type":"object","additionalProperties":false,"if":{"properties":{"action":{"const":"transfer_customer"}}},"then":{"properties":{"input":{"$ref":"#/components/schemas/SharingCustomerTransfer"}}},"required":["action","input"],"properties":{"action":{"type":"string","enum":["policy","officer_state","customer_relation","transfer_customer","prepare_month","review_line","void_line","begin_payment","mark_unknown","confirm_failure","record_payment","record_recovery","retry_profit","approve_order_attribution"]},"input":{"type":"object","description":"Action-specific fields are validated by the authoritative server. Once bankPayoutRetired, prepare_month, review_line and begin_payment reject new requests with SHARING_BANK_RETIRED. Only pending wire investigation, evidence-backed historical confirmation, cancellation of unused holds and collection remain. Rates use basisPoints; all currency values use integer CNY cents. Review/paid/void/change-referrer commands require expectedVersion. After review, begin_payment requires confirmed, expectedVersion and netCents. Zero cash closes atomically. Positive cash locks the payee, offsets and amount. record_payment requires the locked netCents, actual payment attestation and unique bank reference. mark_unknown blocks retries. confirm_failure requires a different finance actor and unpaid evidence. record_recovery with combine=true allocates one confirmed cash receipt within one beneficiary. For customer_relation, send memberId, buyerId, expectedVersion, expectedControlVersion, expectedOfficerVersion, remove, confirmed=true, and reason. retry_profit requires an independent settlement approver, orderId and confirmed=true, only for an eligible failed preflight with zero submissions. For approve_order_attribution, send orderId, confirmed=true and reason. Requires commission.settlement.approve, an immutable matched paid-order checkout source, and an approver independent of the buyer and officer. Records the order locally and does not initiate payment or modify the customer relationship."}}}
     RewardShare:
       type: object
       required: [id, activityId, title, token, path]

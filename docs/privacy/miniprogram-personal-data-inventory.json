@@ -158,11 +158,11 @@
     },
     {
       "surface": "wx.requestMerchantTransfer",
-      "informationType": "本人微信收款确认页所需原商户转账单参数；客户端回调不代表已入账",
-      "purpose": "由本人在微信原生页面确认隔离测试转账申请；支付事实仅来自可信渠道通知或原单查单",
-      "activation": "仅在隔离 APP_ENV=test 且原单已签名查得 WAIT_USER_CONFIRM 后由本人点击",
-      "serverStorage": "原商户单号、收款人标识与渠道状态持久保存；客户端提示不写入已支付分录",
-      "currentGate": "正式转账与真实收款均关闭，需官方能力和受控真机联调"
+      "informationType": "微信原生收款确认所需的商户号、小程序 AppID 和短期确认参数。客户端提示不作为到账依据。",
+      "purpose": "由分享官在微信原生页面逐笔确认本人历史佣金商家转账。原有隔离测试转账继续使用独立记录和权限。",
+      "activation": "分享官明确确认 V2.0.5 后，在有效期内点击本人待收款订单。按原单和当前小程序真实微信身份重新核验 WAIT_USER_CONFIRM。",
+      "serverStorage": "原商户单号、加密收款标识、加密确认参数、状态和期限保存在服务端。确认参数仅允许本人按需读取，禁止缓存、转发、记录日志或导出。",
+      "currentGate": "历史佣金商家转账单独核对授权、场景、限额、收款人及已核验结果。管理端不能获取领取参数。正式启用与真机验证分别留证。"
     },
     {
       "surface": "wx.chooseAddress",
@@ -796,12 +796,12 @@
     },
     {
       "surface": "sharing_officer_application_and_finance",
-      "informationType": "Canonical applicant identity, reviewed qualification, version and digest of the explicitly accepted cooperation agreement, server acceptance timestamp and application version, company verification outcome, reference and internal reviewer/time, direct referral intents and relation events, period order counts, and immutable commission sources; optional encrypted legal name/payment method/account supplied by the member.",
-      "purpose": "Free promotion applications, explicit referrer replacement, direct-order commission and finance-reviewed monthly manual settlement.",
-      "activation": "Applicant submits voluntarily; company grants are checked server-side; bank data is collected only on explicit Save, not during login.",
-      "serverStorage": "Independent experience/formal PostgreSQL; existing versioned AES-GCM contact key with canonical-owner AAD; minimum necessary immutable transaction/payee snapshot evidence retained.",
-      "authorization": "Member owns application/performance; member.manage reviews; commission.rate.manage configures; commission.read reads company performance; commission.settlement.approve alone reads payee, reviews tax, exports or records manual payments. No automatic money transfer.",
-      "retention": "Owner export supports current bank data and reviewed snapshots, without referred buyer PII. Live optional payee is erasable unless unsettled/recoverable commission or legal holds require it. Close account terminates qualification."
+      "informationType": "Canonical qualification and direct referral history, cooperation agreement version, digest and server confirmation, commission sources, relevant transaction and settlement evidence. WeChat profit sharing and merchant transfers use the beneficiary’s existing mini program OpenID. Legacy bank data is restricted to earlier settlement and retention needs.",
+      "purpose": "Calculate commission for eligible orders, allocate the tax reserve and refund offsets, pay the eligible officer’s WeChat balance and reconcile provider receipts. Eligible unpaid historical orders use an independent merchant transfer after V2.0.5 consent. Existing paid or reserved allocations remain separate.",
+      "activation": "New applications require explicit agreement acceptance. Existing officers confirm the applicable terms separately. Historical merchant transfers require an explicit V2.0.5 acceptance and an individual WeChat confirmation for each cash transfer. The mini program no longer collects, updates or reveals member-entered bank details to applicants.",
+      "serverStorage": "PostgreSQL stores the accepted terms, order amounts, payout state, sealed recipient and receipt-confirmation parameters, provider result identifiers and audit evidence. Historical payee snapshots retain their original encryption and controls.",
+      "authorization": "Server verifies the effective beneficiary and associated WeChat identity. Only owner and authorized roles see related order projections. No new bank details or wire initiation. Legacy payment resolution is restricted to already locked lines and authorized finance roles. Member and management order views do not expose OpenID.",
+      "retention": "Portable copies cover the owner’s agreement, profit orders, recoveries, historical settlement and applicable legacy payee data. Preserve necessary financial evidence and legal holds through termination. No bank details, confirmation package or recipient identifier in client command storage."
     },
     {
       "surface": "member_administration",
@@ -933,7 +933,7 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "e4f8954c2671dd2a779fabf006b32406075ce1e40d62c019ef276782609e16bc",
+  "migrationSetSha256": "32554c6f022edce7125f238f2c6e06716bb814773e3ef108480927f39084d02e",
   "egressSignatureSha256": "930b5b3d863264b1e67d18e6d5329f63a2dd03ccf91275db4689c27b7812f133",
   "performanceRepairReview": {
     "date": "2026-09-20",
@@ -1665,5 +1665,19 @@
   "sharingOffsetReview20261214": {
     "scope": "Original officer order, monthly settlement, net offset, external receipt and verified tax adjustment. No new external data recipient.",
     "access": "Only the beneficiary and authorized staff. Payment lock and failure operators remain internal. Preserve settlement evidence through termination."
+  },
+  "sharingWechatProfitReview20261226": {
+    "tables": [
+      "sharing_profit_consent",
+      "sharing_profit_order",
+      "sharing_profit_event",
+      "sharing_profit_bill",
+      "sharing_officer_transfer_notice",
+      "sharing_recovery.offset_profit_id"
+    ],
+    "recipient": "WeChat Pay receives the relevant merchant and mini program identifiers, verified transaction, profit-sharing or merchant transfer references, recipient OpenID, relationship or approved business purpose, description and amount for the authorized payment and its verification.",
+    "boundary": "No bank account entry or new mini program permission. Confirmation packages are returned to the verified owner only, outside member archives and all management responses. Consent for a new agreement is recorded separately from historical qualification. Do not include identity, bank data or raw provider replies in client diagnostics or operational summaries.",
+    "rollout": "Merchant activation, publication of applicable notices, application of the approved effective date and real device and payment acceptance remain separate from this source review.",
+    "reconciliation": "The worker reconciles WeChat Pay transaction and recipient data in memory. Daily checks retain channel, date, counts, mismatch results, source hash, check time and retry state. Merchant transfer entries retain a joint SHA-256 digest of both bill references, direction and integer cents only. No downloaded bill, receipt package or transfer movement list in the mini program or member exports."
   }
 }
