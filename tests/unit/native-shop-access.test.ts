@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {afterEach,expect,it,vi} from 'vitest';
 
 const access=vi.hoisted(()=>vi.fn());
@@ -32,4 +33,13 @@ it('keeps personal orders behind membership and unlocks the shared tab bar after
  page.onUnload();
  navigateTo.mock.calls[1]![0].fail();
  expect(tab.setData).toHaveBeenCalledTimes(3);
+});
+
+it('wraps long continuous product names and subtitles inside the text half of each shop card',()=>{
+ const css=readFileSync('apps/miniprogram/pages/shop/index.wxss','utf8');
+ const copy=css.match(/\.shop-product__copy\s*\{([^}]+)\}/)?.[1]??'';
+ expect(copy).toContain('width:50%');
+ const texts=css.match(/\.shop-product__name,\.shop-product__subtitle\s*\{([^}]+)\}/)?.[1]??'';
+ for(const rule of ['max-width:100%','white-space:normal','word-break:break-all','overflow-wrap:anywhere'])expect(texts).toContain(rule);
+ expect(texts).not.toContain('line-clamp');
 });
