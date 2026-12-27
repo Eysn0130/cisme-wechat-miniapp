@@ -277,3 +277,37 @@ it("keeps unrelated management roles out of the catalog",async()=>{
   expect(page.data).toMatchObject({loading:false,error:"当前账号没有商品管理权限。"});
   expect(managementCatalogMock).not.toHaveBeenCalled();
 });
+
+it.each(['load','loadMore'])('drops totals and authority-derived actions when %s is denied',async action=>{
+ await vi.importActual("../../apps/miniprogram/pages/management-orders/index");
+ requireCapabilityMock.mockResolvedValue({version:1,managementAvailable:true,capabilities});
+ managementOrdersMock.mockResolvedValueOnce({items:[paid],totalCount:38,nextCursor:'next'}).mockRejectedValueOnce({status:403});
+ const page=mount();
+ await page.onShow();
+ expect(page.data).toMatchObject({totalCount:38,canRewards:true,canAftersale:true});
+ await page[action]();
+ expect(page.data).toMatchObject({totalCount:null,canRewards:false,canAftersale:false,items:[],nextCursor:null,hasSnapshot:false,coreReady:false});
+ page.openAftersale();page.openFulfillment();page.openRewards();
+ expect(wx.navigateTo).not.toHaveBeenCalled();
+});
+
+it('distinguishes unavailable catalog authorization from a denied catalog request',async()=>{
+ await vi.importActual("../../apps/miniprogram/pages/management-catalog/index");
+ requireCapabilityMock.mockRejectedValueOnce({status:503}).mockResolvedValueOnce({version:1,managementAvailable:true,capabilities:['commerce.product.manage']});
+ managementCatalogMock.mockRejectedValueOnce({status:403});
+ const page=mount();
+ await page.onShow();
+ expect(page.data).toMatchObject({canCreate:false,error:'暂时无法确认商品管理权限，请重试。'});
+ expect(managementCatalogMock).not.toHaveBeenCalled();
+ await page.load();
+ expect(page.data).toMatchObject({canCreate:false,error:'商品访问权限已变化，请重新核验。'});
+ page.create();expect(wx.navigateTo).not.toHaveBeenCalled();
+});
+
+it('pairs catalog reservations with the same first active SKU as the displayed inventory',async()=>{
+ await vi.importActual("../../apps/miniprogram/pages/management-catalog/index");
+ const page=mount();
+ const [item]=page.normalize([{price:29800,image:null,stockOnHand:9,variants:[
+  {active:false,reservedQuantity:10,label:'旧规格'},{active:true,reservedQuantity:2,label:'100 mL'}]}]);
+ expect(item).toMatchObject({priceYuan:'¥298.00',reserved:2,skuLabel:'100 mL',stockOnHand:9});
+});

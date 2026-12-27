@@ -9,7 +9,7 @@ const publicationLabels: Record<string,string> = { draft:"草稿", published:"�
 
 Page({
   authorityToken:"", authorityContext:-1,
-  data:{chromeStyle:currentChromeStyle(),items:[] as Array<CatalogProduct & {priceYuan:string;qualificationLabel:string;publicationLabel:string}>,nextCursor:null as string|null,loading:true,loadingMore:false,navigating:false,canCreate:false,error:"",pageAlive:true,epoch:0},
+  data:{chromeStyle:currentChromeStyle(),items:[] as Array<CatalogProduct & {priceYuan:string;reserved:number;skuLabel:string;qualificationLabel:string;publicationLabel:string}>,nextCursor:null as string|null,loading:true,loadingMore:false,navigating:false,canCreate:false,error:"",pageAlive:true,epoch:0},
   onResize(){this.setData({chromeStyle:currentChromeStyle()});},
   async onShow(){this.data.pageAlive=true;this.setData({navigating:false});await this.load();},
   onHide(){this.data.pageAlive=false;this.data.epoch+=1;this.authorityToken="";this.setData({canCreate:false,items:[],nextCursor:null});},
@@ -19,18 +19,35 @@ Page({
   canOpen(){if(this.authorityToken&&(this.authorityToken!==getApp<IAppOption>().globalData.sessionToken||this.authorityContext!==commerceContextRevision())){
     this.authorityToken="";this.setData({canCreate:false,items:[],nextCursor:null,error:"身份已变化，请重新核验商品访问权限。"});return false;}
     return this.current(this.data.epoch,this.authorityToken)&&!!this.authorityToken&&!this.data.loading&&!this.data.navigating&&!this.data.error;},
-  normalize(items:CatalogProduct[]){return items.map((item)=>({...item,image:nativeCatalogImage(item.image),priceYuan:item.price===null?"未定价":`¥${centsToYuan(item.price)}`,qualificationLabel:qualificationLabels[item.qualificationStatus]??item.qualificationStatus,publicationLabel:publicationLabels[item.publicationStatus]??item.publicationStatus}));},
+  normalize(items:CatalogProduct[]){return items.map(item=>{
+    // The catalog projects price and inventory from the first active SKU.
+    const active=item.variants?.find(sku=>sku.active);
+    return {...item,image:nativeCatalogImage(item.image),reserved:active?.reservedQuantity??0,
+      skuLabel:active&&item.variants.length>1?active.label:'',
+      priceYuan:item.price===null?"未定价":`¥${centsToYuan(item.price)}`,
+      qualificationLabel:qualificationLabels[item.qualificationStatus]??'资质待核对',
+      publicationLabel:publicationLabels[item.publicationStatus]??'上架状态待核对'};
+  });},
   async load(){const epoch=++this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
     this.authorityToken="";
     this.authorityContext=commerceContextRevision();
     this.setData({loading:true,loadingMore:false,canCreate:false,error:"",items:[],nextCursor:null});
-    const allowed=await authorityProjection().catch(()=>null);
+    let allowed;
+    try{allowed=await authorityProjection();}
+    catch(error){
+      if(this.current(epoch,token))this.setData({loading:false,error:[401,403].includes((error as {status?:number})?.status??0)?"当前账号没有商品管理权限。":"暂时无法确认商品管理权限，请重试。"});
+      return;
+    }
     if(!this.current(epoch,token))return;
     if(!allowed||allowed.version!==1||!allowed.managementAvailable||!["commerce.product.manage","commerce.qualification.manage","commerce.inventory.manage"].some(capability=>hasCapability(allowed,capability as Capability))){this.setData({loading:false,error:"当前账号没有商品管理权限。"});return;}
     this.authorityToken=token;this.setData({canCreate:hasCapability(allowed,"commerce.product.manage")});
     try{const page=await managementCatalog();if(this.current(epoch,token))
       this.setData({items:this.normalize(page.items),nextCursor:page.nextCursor,loading:false});
-    }catch{if(this.current(epoch,token))this.setData({loading:false,error:"商品列表暂未加载，请重试后查看最新资料。"});}},
+    }catch(error){if(this.current(epoch,token)){
+      const denied=[401,403,404].includes((error as {status?:number})?.status??0);
+      this.authorityToken="";
+      this.setData({loading:false,canCreate:false,error:denied?"商品访问权限已变化，请重新核验。":"商品列表暂未加载，请重试后查看最新资料。"});
+    }}},
   async loadMore(){const cursor=this.data.nextCursor;if(!this.canOpen()||this.data.loadingMore||!cursor)return;
     const epoch=this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
     this.setData({loadingMore:true});try{const page=await managementCatalog(cursor);

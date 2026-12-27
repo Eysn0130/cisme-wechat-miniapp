@@ -27,7 +27,7 @@ const reviewSafetyLabel=(state:string)=>({pending:"检查中",safe:"已通过",r
 const commentReviewConflict=(error:unknown)=>(error as {title?:string})?.title||"评论状态已变化，请刷新核对后再操作。";
 type ReviewRow=EditorialReviewComment&{dateLabel:string;statusLabel:string;safetyLabel:string;avatar:string;initial:string;identityBadge:ReturnType<typeof communityIdentityBadge>};
 Page({
-  reviewVisible:true,editorialQueueEpoch:0,editorialReviewOwner:0,governanceEpoch:0,governanceAction:0,governanceOwner:"",
+  reviewVisible:true,editorialOwner:"",editorialQueueEpoch:0,editorialReviewOwner:0,governanceEpoch:0,governanceAction:0,governanceOwner:"",
   data: { moderationSource:false,governanceTab:"reports" as "reports"|"appeals",governanceItems:[] as any[],governanceCursor:null as string|null,governanceTotal:null as number|null,governancePublicEnabled:false,candidateStateLabels:{draft:'草稿',pending_review:'待审核',published:'已公开',rejected:'已退回',hidden:'已下架',deleted:'已删除'},mediaStateLabels:{authorized:'待上传',uploaded:'已上传',scanning:'检测中',approved:'已通过',rejected:'已退回',deleting:'删除中',deleted:'已删除'},reviewDecisionLabels:{approve:'通过审核',reject:'退回修改',publish:'公开',hide:'下架',restore:'恢复'},editorialSource:false,articleId:"",queueState:"published" as EditorialCommentReviewState,queueItems:[] as ReviewRow[],queueCursor:null as string|null,queueHasMore:false,queueTabs:[{id:"published",label:"已公开"},{id:"reported",label:"被举报"},{id:"pending",label:"历史待审"},{id:"rejected",label:"已退回"},{id:"hidden",label:"已隐藏"}],chromeStyle: currentChromeStyle(), postId: "", candidate: null as Candidate | null,
     media: [] as Array<{ id: string; state: string; scanVerdict: string; src: string; position: number }>,
     loading: true, busy: false, error: "", notice: "", handled: false, permissionDenied: false },
@@ -56,15 +56,18 @@ Page({
   editorialReviewReturnUrl() {return `/pages/community-review/index?source=editorial${this.data.articleId?`&articleId=${encodeURIComponent(this.data.articleId)}`:""}`;},
   currentEditorialQueue(epoch:number,token:string) {
     return this.reviewVisible&&context(this).alive&&this.data.editorialSource&&epoch===this.editorialQueueEpoch
-      &&Boolean(token)&&token===getApp<IAppOption>().globalData.sessionToken;
+      &&Boolean(token)&&token===getApp<IAppOption>().globalData.sessionToken&&this.editorialOwner===this.governanceIdentity();
   },
   async loadEditorialQueue(append=false) {
     if(!this.reviewVisible||!context(this).alive)return;
     if(this.data.articleId&&!editorialIdentifier(this.data.articleId)){this.setData({loading:false,error:"文章链接无效。"});return;}
-    const more=append===true;
+    const identity=this.governanceIdentity();
+    const more=append===true&&identity===this.editorialOwner;
     if(more&&(!this.data.queueHasMore||!this.data.queueCursor||this.data.loading||this.data.busy))return;
     const epoch=++this.editorialQueueEpoch,token=getApp<IAppOption>().globalData.sessionToken;
     this.editorialReviewOwner+=1;context(this).token=token;
+    if(identity!==this.editorialOwner)this.setData({notice:""});
+    this.editorialOwner=identity;
     this.setData({loading:true,busy:false,error:"",permissionDenied:false,...(!more?{queueItems:[],queueCursor:null,queueHasMore:false}: {})});
     if(!token){this.setData({loading:false,error:"请先登录后查看评论管理。"});requireMemberAccess(this.editorialReviewReturnUrl());return;}
     try{
@@ -79,7 +82,7 @@ Page({
       this.setData({queueItems:[...byId.values()],queueCursor:result.nextCursor,queueHasMore:result.hasMore,loading:false});
     }catch(error){
       if(this.currentEditorialQueue(epoch,token)){
-        const denied=Number((error as {status?:number})?.status)===403;
+        const denied=[401,403].includes(Number((error as {status?:number})?.status));
         this.setData({loading:false,busy:false,...(denied?{queueItems:[],queueCursor:null,queueHasMore:false,permissionDenied:true}:{}),error:denied?"当前账号没有这篇文章的评论管理权限。":failure(error,"评论列表暂时无法加载，请重试。")});
       }else if(this.reviewVisible&&epoch===this.editorialQueueEpoch&&token&&getApp<IAppOption>().globalData.sessionToken===""){
         this.editorialQueueEpoch+=1;this.setData({loading:false,busy:false,queueItems:[],queueCursor:null,queueHasMore:false,error:"登录状态已失效，请重新登录后查看。"});
@@ -116,7 +119,7 @@ Page({
     }catch(error){
       if(!current())return;
       const status=Number((error as {status?:number})?.status);
-      if(status===403){this.editorialQueueEpoch+=1;this.setData({busy:false,queueItems:[],queueCursor:null,queueHasMore:false,permissionDenied:true,error:"评论管理权限已变化，请返回文章。"});}
+      if(status===401||status===403){this.editorialQueueEpoch+=1;this.setData({busy:false,queueItems:[],queueCursor:null,queueHasMore:false,permissionDenied:true,error:"评论管理权限已变化，请返回文章。"});}
       else this.setData({error:status===409?commentReviewConflict(error):failure(error)});
     }finally{if(current())this.setData({busy:false});}
   },
@@ -139,12 +142,12 @@ Page({
     }catch(error){
       if(!current())return;
       const status=Number((error as {status?:number})?.status);
-      if(status===403){this.editorialQueueEpoch+=1;this.setData({busy:false,queueItems:[],queueCursor:null,queueHasMore:false,permissionDenied:true,error:"评论管理权限已变化，请返回管理中心。"});}
+      if(status===401||status===403){this.editorialQueueEpoch+=1;this.setData({busy:false,queueItems:[],queueCursor:null,queueHasMore:false,permissionDenied:true,error:"评论管理权限已变化，请返回管理中心。"});}
       else this.setData({error:failure(error,"删除结果尚未确认，请刷新核对。")});
     }finally{if(current())this.setData({busy:false});}
   },
   openEditorialArticle(event:WechatMiniprogram.TouchEvent) {
-    const id=String(event.currentTarget.dataset.articleId||"");if(!this.reviewVisible||!editorialIdentifier(id))return;
+    const id=String(event.currentTarget.dataset.articleId||"");if(!this.reviewVisible||!editorialIdentifier(id)||this.editorialOwner!==this.governanceIdentity()||!this.data.queueItems.some(item=>item.articleId===id))return;
     wx.navigateTo({url:`/pages/post/index?id=${encodeURIComponent(id)}&source=editorial`,fail:()=>{if(this.reviewVisible)wx.showToast({title:"文章暂时无法打开",icon:"none"});}});
   },
   preview(event: WechatMiniprogram.TouchEvent) {
@@ -167,7 +170,7 @@ Page({
       if(!Array.isArray(page.items)||!Number.isSafeInteger(page.matchingTotal))throw Error("INVALID_GOVERNANCE_PAGE");
       const unique=new Map((append?this.data.governanceItems:[]).map(row=>[row.id,row]));for(const row of page.items)unique.set(row.id,row);
       this.setData({governanceItems:[...unique.values()],governanceCursor:page.nextCursor,governanceTotal:page.matchingTotal,governancePublicEnabled:gate.publicEnabled===true,loading:false});
-    }catch(error){if(this.governanceCurrent(epoch,identity)){const denied=Number((error as {status?:number})?.status)===403;
+    }catch(error){if(this.governanceCurrent(epoch,identity)){const denied=[401,403].includes(Number((error as {status?:number})?.status));
       this.setData({loading:false,permissionDenied:denied,error:denied?"当前账号没有社区治理权限":failure(error,"列表暂不可用，请重试"),...(denied?{governanceItems:[],governanceCursor:null,governanceTotal:null}:{})});}
     }finally{if(this.reviewVisible&&this.governanceOwner===identity&&identity!==this.governanceIdentity()){this.clearGovernance();this.setData({error:"登录状态已变化，请重新进入"});}}
   },

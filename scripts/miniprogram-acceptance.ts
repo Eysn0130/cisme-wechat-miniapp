@@ -1,3 +1,7 @@
+import { FormalUgcService } from "../services/api/src/formalUgc.js";
+import { AuthorityService } from "../services/api/src/authority.js";
+import { UgcSafetyService } from "../services/api/src/ugcSafety.js";
+import { safeProvider } from "../tests/integration/ugc-direct-fixture.js";
 import { fulfillmentRuntime } from "../services/api/src/fulfillmentRuntime.js";
 import { nativeFulfillmentFixture } from "./native-fulfillment-fixture.js";
 import { randomBytes } from "node:crypto";
@@ -152,27 +156,35 @@ async function seedFixtures() {
       externalUserId:`cisme-mini-acceptance-${name}`,displayName:`合成${name}`,
       consents:[{documentType:"privacy",version:"local-acceptance-v1"},{documentType:"terms",version:"local-acceptance-v1"}]
     }}),`UGC_ACTOR_${name}`);
-    const author=await actor("作者"),publisher=await actor("复核员");
-    const authorAuth={authorization:`Bearer ${author.sessionToken}`},publisherAuth={authorization:`Bearer ${publisher.sessionToken}`};
-    await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
-      VALUES($1,'community.moderate','local-fixture','Synthetic local acceptance only','test','local_acceptance')`,[publisher.memberId]);
+    const author=await actor("作者");
+    const authorAuth={authorization:`Bearer ${author.sessionToken}`};
+    // Only this disposable text fixture uses a synthetic external provider.
+    // The member's submission and direct publication still run through the real services.
+    if(config.env!=="test"||!config.wechat.appId)fail("SYNTHETIC_UGC_ONLY");
+    const local={...config,wechat:{...config.wechat,appSecret:"synthetic-only"}};
+    const formal=new FormalUgcService(pool,local,storage,new AuthorityService(pool,local.env));
+    const safety=new UgcSafetyService(pool,local,storage,safeProvider);
+    await pool.query(`INSERT INTO wechat_identity(member_id,provider,app_id,openid,adapter)
+      VALUES($1,'wechat_miniprogram',$2,$3,'wechat')`,[author.memberId,local.wechat.appId,'synthetic-'+author.memberId]);
     await pool.query(`INSERT INTO ugc_go_live_approval(approval_reference,signed_by,evidence,signed_at,expires_at)
       VALUES('synthetic-native-acceptance','local fixture',$1,now(),now()+interval '8 hours')`,[{scope:"loopback disposable test only"}]);
     await pool.query("UPDATE emergency_switch SET enabled=true WHERE key='community'");
-    const makePost=async(key:string,publish:boolean)=>{
+    const makePost=async(key:string)=>{
       const draft=body<any>(await app!.inject({method:"POST",url:"/v1/me/ugc/posts",headers:{...authorAuth,"idempotency-key":`native-${key}-0001`},payload:{}}),"UGC_CREATE");
       const saved=body<any>(await app!.inject({method:"PUT",url:`/v1/me/ugc/posts/${draft.id}/draft`,headers:authorAuth,
         payload:{expectedVersion:draft.version,title:`合成护理故事 · ${key}`,body:"仅用于本轮隔离原生验收。记录护理步骤与本人感受，不构成商品功效或医疗承诺。",mediaIds:[],rightsConfirmed:true,publicConsentConfirmed:true}}),"UGC_SAVE");
-      const submitted=body<any>(await app!.inject({method:"POST",url:`/v1/me/ugc/posts/${draft.id}/submit`,headers:authorAuth,payload:{expectedVersion:saved.version}}),"UGC_SUBMIT");
-      if(!publish)return submitted;
-      const reviewed=body<any>(await app!.inject({method:"POST",url:`/v1/management/ugc/posts/${draft.id}/review`,headers:auth,payload:{expectedVersion:submitted.version,decision:"approve",reason:"本地合成文本验收",ruleVersion:"synthetic-native-v1"}}),"UGC_REVIEW");
-      return body<any>(await app!.inject({method:"POST",url:`/v1/management/ugc/posts/${draft.id}/publish`,headers:publisherAuth,payload:{expectedVersion:reviewed.version}}),"UGC_PUBLISH");
+      await formal.submit(author.memberId,draft.id,saved.version);
+      await safety.scanPost(author.memberId,draft.id,"https://scan.synthetic.invalid");
+      const result=await formal.readOwn(author.memberId,draft.id);
+      if(result.state!=="published")fail("SYNTHETIC_UGC_STATE");
+      return result;
     };
-    const published=await makePost("published",true),pending=await makePost("pending",false),deleted=await makePost("deleted",true);
+    const published=await makePost("published"),deleted=await makePost("deleted");
     body(await app.inject({method:"DELETE",url:`/v1/me/ugc/posts/${deleted.id}`,headers:authorAuth,payload:{expectedVersion:deleted.version}}),"UGC_DELETE");
     communityRoutes.communityAuthor={path:"pages/community-author/index",query:`id=${author.memberId}`};
     communityRoutes.communityPost={path:"pages/community-post/index",query:`id=${published.id}`};
-    communityRoutes.communityReview={path:"pages/community-review/index",query:`id=${pending.id}`};
+    communityRoutes.communityReview={path:"pages/community-review/index",query:"source=moderation"};
+    communityRoutes.communityActivity={path:"pages/community-activity/index",query:"source=ugc"};
     communityRoutes.communityDeleted={path:"pages/community-post/index",query:`id=${deleted.id}`};
   }
 
@@ -379,6 +391,7 @@ async function seedFixtures() {
       ...communityRoutes,
       ...(paidFixture?{managementPaidOrder:{path:"pages/management-order-detail/index",query:`id=${paidFixture.id}`}}:{}),
       aftersale: {path:"pages/aftersale/index",query:paidFixture?`orderId=${paidFixture.id}`:""},
+      managementMemberDetail: { path: "pages/management-members/detail/index", query: `id=${identity.memberId}` },
       managementMember: { path: "pages/management-member/index", query: `id=${identity.memberId}` },
       product: { path: "pages/product/index", query: `id=${createdProduct.code}` },
       checkout: { path: "pages/checkout/index", query: `product=${createdProduct.code}&sku=${sku.id}&quantity=1` },

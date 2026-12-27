@@ -14,7 +14,7 @@ beforeEach(()=>{
  (globalThis as any).getApp=()=>({globalData:{sessionToken:mocks.token}});
  (globalThis as any).Page=(definition:any)=>{page={...definition,data:structuredClone(definition.data),setData(update:unknown){patches.push(structuredClone(update));Object.assign(this.data,structuredClone(update));}};};
  (globalThis as any).wx={showModal:vi.fn(),navigateBack:vi.fn(),switchTab:vi.fn()};
- mocks.request.mockImplementation(async(options:any)=>options.method==="POST"?{confirmed:true,alreadyConfirmed:false}:{code,sponsorLabel:"合成推荐人",relationState:"available",attributionLevel:1});
+ mocks.request.mockImplementation(async(options:any)=>options.method==="POST"?{confirmed:true,alreadyConfirmed:false,code}:{code,sponsorLabel:"合成推荐人",relationState:"unbound",attributionLevel:1});
 });
 
 describe("native referral confirmation dialog recovery",()=>{

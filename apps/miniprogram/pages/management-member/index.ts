@@ -2,7 +2,8 @@ import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import{sectionTabValue}from'../../services/section-tabs';
 import {beijingDateParts as rateDateParts,beijingDateLabel as dateLabel,beijingCivilInstant} from "../../services/business-time";
 import { request } from "../../services/api";
-import { authorityProjection, hasCapability, requireCapability } from "../../services/authority";
+import { authorityProjection, hasCapability } from "../../services/authority";
+import { cancelPageReads, pageRead } from "../../services/page-requests";
 import { currentChromeStyle } from "../../services/layout";
 
 type MemberDetail={member:{id:string;displayName:string;accountStatus:string;membershipState:string;commercialEligible:boolean;effectiveAt:string|null;expiresAt:string|null;version:number;referralCode:string|null};rate:{basisPoints:number|null;effectiveAt:string|null;source:"member_override"|"global"|"none"}|null;
@@ -11,6 +12,12 @@ type MemberDetail={member:{id:string;displayName:string;accountStatus:string;mem
 type SectionRow={id:string;displayName?:string;confirmedAt?:string;verifiedOrderCount?:number;orderNumber?:string;status?:string;statusLabel?:string;productName?:string;totalCents?:number;totalLabel?:string;transactionSourceKind?:string;basisPoints?:number|null;rateLabel?:string;commissionNetCents?:number|null;commissionLabel?:string;title?:string};
 type SectionPage={items:SectionRow[];matchingTotal:number;nextCursor:string|null};
 type RateForm={mode:"override"|"inherit";percent:string;date:string;time:string;reason:string};
+const noDetail={
+ detail:null,visibleRows:[],visibleTotal:0,visibleCursor:null,sectionLoading:false,sectionLoadingMore:false,sectionError:"",
+ canManageRate:false,canManageMembership:false,rateFormVisible:false,rateOptions:[],rateBasisPoints:[],
+ effectiveLabel:"",expiresLabel:"",rateLabel:"",legacyCommission:"",expiryDate:"",expiryMinDate:"",
+ rateForm:{mode:"override" as const,percent:"",date:"",time:"",reason:""},busy:false,actionError:"",actionStatus:""
+};
 const money=(value:number)=>`¥${(value/100).toFixed(2)}`;
 const orderStatusLabel=(value:string|undefined)=>({paid:"已支付",pending_payment:"待支付",cancelled:"已取消",expired:"已超时"})[value??""]??"状态待核对";
 
@@ -22,40 +29,45 @@ Page({
     section:"overview",sections:[{id:"overview",label:"概览"},{id:"referrals",label:"推荐"},{id:"orders",label:"订单"},{id:"posts",label:"内容"}],canManageRate:false,canManageMembership:false,
     orderMode:"own-orders",orderModes:[{id:"own-orders",label:"本人购买"},{id:"attributed-orders",label:"推荐成交"}],
     visibleRows:[] as SectionRow[],visibleTotal:0,visibleCursor:null as string|null,sectionLoading:false,sectionLoadingMore:false,sectionError:"",
-    effectiveLabel:"",expiresLabel:"",rateLabel:"",expiryDate:"",expiryMinDate:"",rateFormVisible:false,
+    effectiveLabel:"",expiresLabel:"",rateLabel:"",legacyCommission:"",expiryDate:"",expiryMinDate:"",rateFormVisible:false,
     rateForm:{mode:"override",percent:"",date:"",time:"",reason:""} as RateForm,
     rateOptions:[] as string[],rateBasisPoints:[] as number[],rateFormIndex:0,
     loading:true,busy:false,alive:true,attempt:0,sectionAttempt:0,error:"",actionError:"",actionStatus:""},
-  onLoad(query:Record<string,string|undefined>){this.setData({id:String(query.id||"")});},
+  onLoad(query:Record<string,string|undefined>){this.setData({id:/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(query.id??"")?query.id!.toLowerCase():""});},
   onResize(){this.setData({chromeStyle:currentChromeStyle()});},
-  onShow(){this.data.alive=true;this.sectionCache={};this.rateCommand=null;this.setData({detail:null,visibleRows:[],visibleTotal:0,visibleCursor:null,sectionLoading:false,sectionError:"",
-    canManageRate:false,canManageMembership:false,rateFormVisible:false,rateOptions:[],rateBasisPoints:[],loading:true,error:""});void this.load();},
-  onUnload(){this.data.alive=false;this.rateCommand=null;this.data.attempt+=1;this.data.sectionAttempt+=1;},
+  onShow(){this.data.alive=true;this.setData({...noDetail,loading:true,error:""});return this.load();},
+  onHide(){this.data.alive=false;this.data.attempt++;this.data.sectionAttempt++;cancelPageReads(this);
+    this.sectionCache={};this.rateCommand=null;this.setData({...noDetail,loading:false,error:""});},
+  onUnload(){this.onHide();},
   selectSection(event:WechatMiniprogram.TouchEvent){const section=sectionTabValue(event,'section');if(!this.data.sections.some(item=>item.id===section))return;
     this.setData({section});void this.showSection();},
   selectOrderMode(event:WechatMiniprogram.TouchEvent){const mode=String(event.currentTarget.dataset.mode);
     if(mode!=="own-orders"&&mode!=="attributed-orders")return;
-    if(mode==="attributed-orders"&&!this.data.detail?.scope.orders)return;
+    if(mode==="attributed-orders"?!this.data.detail?.scope.orders:!this.data.detail?.scope.ownOrders)return;
     this.setData({orderMode:mode});void this.showSection();},
   sectionKey(){return this.data.section==="orders"?this.data.orderMode:this.data.section;},
   async showSection(){
     const section=this.sectionKey(),cached=this.sectionCache[section];
     this.data.sectionAttempt+=1;
-    if(section==="overview")return;
+    this.setData({sectionLoadingMore:false});
+    if(section==="overview"){
+      this.setData({sectionLoading:false,sectionError:"",visibleRows:[],visibleTotal:0,visibleCursor:null});
+      return;
+    }
     if(cached){this.setData({visibleRows:cached.items,visibleTotal:cached.matchingTotal,visibleCursor:cached.nextCursor,
       sectionLoading:false,sectionError:""});return;}
     this.setData({visibleRows:[],visibleTotal:0,visibleCursor:null,sectionLoading:true,sectionError:""});
     await this.loadSection(section,null);
   },
   onReachBottom(){void this.loadMoreSection();},
-  async loadMoreSection(){const cursor=this.data.visibleCursor;if(!cursor||this.data.sectionLoading||this.data.sectionLoadingMore)return;
+  async loadMoreSection(){const cursor=this.data.visibleCursor;if(!this.data.alive||this.data.section==="overview"||!cursor||this.data.sectionLoading||this.data.sectionLoadingMore)return;
     this.setData({sectionLoadingMore:true,sectionError:""});await this.loadSection(this.sectionKey(),cursor);},
   async loadSection(section:string,cursor:string|null){
     const attempt=this.data.attempt,sectionAttempt=this.data.sectionAttempt,token=getApp<IAppOption>().globalData.sessionToken,id=this.data.id;
-    try{const page=await request<SectionPage>({path:`/v1/management/members/${id}/sections/${section}?limit=30${cursor?`&cursor=${encodeURIComponent(cursor)}`:""}`});
+    try{const page=await pageRead<SectionPage>(this,{path:`/v1/management/members/${id}/sections/${section}?limit=30${cursor?`&cursor=${encodeURIComponent(cursor)}`:""}`});
       if(!this.data.alive||attempt!==this.data.attempt||sectionAttempt!==this.data.sectionAttempt||
         token!==getApp<IAppOption>().globalData.sessionToken||section!==this.sectionKey()||id!==this.data.id)return;
-      const earlier=cursor?this.sectionCache[section]?.items??[]:[];
+      const earlier:SectionRow[]=cursor?this.sectionCache[section]?.items??[]:[];
       const seen=new Set(earlier.map(item=>item.id));
       const merged=[...earlier,...page.items.filter(item=>!seen.has(item.id)).map(item=>({...item,
         statusLabel:orderStatusLabel(item.status),totalLabel:typeof item.totalCents==="number"?money(item.totalCents):"",
@@ -66,34 +78,50 @@ Page({
       this.setData({visibleRows:merged,visibleTotal:page.matchingTotal,visibleCursor:page.nextCursor,
         sectionLoading:false,sectionLoadingMore:false,sectionError:""});
     }catch(error){if(this.data.alive&&attempt===this.data.attempt&&sectionAttempt===this.data.sectionAttempt&&
-      token===getApp<IAppOption>().globalData.sessionToken)
+      token===getApp<IAppOption>().globalData.sessionToken){
+      if([401,403,404].includes((error as {status?:number})?.status??0)){
+        this.sectionCache={};this.rateCommand=null;this.data.attempt++;this.data.sectionAttempt++;
+        this.setData({...noDetail,loading:false,error:"成员或访问权限已变化，请重新核验。"});return;
+      }
       this.setData({sectionLoading:false,sectionLoadingMore:false,
-        sectionError:(error as {title?:string}).title||"此分类暂未加载，请重试。"});}
+        sectionError:(error as {title?:string}).title||"此分类暂未加载，请重试。"});
+    }}
   },
-  retrySection(){const key=this.sectionKey();void this.loadSection(key,this.data.visibleCursor);},
+  retrySection(){if(!this.data.alive||!this.data.detail||this.data.section==="overview"||this.data.sectionLoading||this.data.sectionLoadingMore)return;
+    if(this.data.visibleCursor)void this.loadMoreSection();else void this.showSection();},
   openRow(event:WechatMiniprogram.TouchEvent){const id=String(event.currentTarget.dataset.id||"");
-    if(!/^[0-9a-f-]{36}$/i.test(id))return;
+    if(!this.data.alive||!this.data.visibleRows.some(row=>row.id===id)||!/^[0-9a-f-]{36}$/i.test(id))return;
     const section=this.sectionKey();
     if(section==="referrals")wx.navigateTo({url:`/pages/management-member/index?id=${id}`});
     else if(section==="posts")wx.navigateTo({url:`/pages/post/index?id=${id}&source=formal`});
     else wx.navigateTo({url:`/pages/management-order-detail/index?id=${id}`});
   },
-  async load(){const attempt=++this.data.attempt,token=getApp<IAppOption>().globalData.sessionToken;
+  async load(){
+    if(!this.data.alive)return;
+    if(!this.data.id){this.setData({...noDetail,loading:false,error:"请从成员列表选择一位成员。"});return;}
+    cancelPageReads(this);
+    const attempt=++this.data.attempt,token=getApp<IAppOption>().globalData.sessionToken;
     this.sectionCache={};this.data.sectionAttempt+=1;
     this.setData({detail:null,visibleRows:[],visibleTotal:0,visibleCursor:null,
     sectionLoading:false,sectionLoadingMore:false,sectionError:"",canManageRate:false,
-    canManageMembership:false,loading:true,busy:false,error:""});const authority=await requireCapability("member.profile.read");
-    if(!authority||!this.data.alive||attempt!==this.data.attempt||token!==getApp<IAppOption>().globalData.sessionToken)return;
-    this.setData({loading:true,error:"",canManageRate:hasCapability(authority,"commission.rate.manage"),canManageMembership:hasCapability(authority,"member.manage")});
-    try{const detail=await request<MemberDetail>({path:`/v1/management/members/${this.data.id}`});
+    canManageMembership:false,loading:true,busy:false,error:""});
+    const authority=await authorityProjection(this).catch(()=>null);
+    if(!this.data.alive||attempt!==this.data.attempt||token!==getApp<IAppOption>().globalData.sessionToken)return;
+    if(!authority||authority.version!==1||!authority.managementAvailable||!hasCapability(authority,"member.profile.read")){
+      this.setData({...noDetail,loading:false,error:authority?"当前账号没有成员查看权限。":"暂时无法确认成员查看权限，请重试。"});return;
+    }
+    try{const detail=await pageRead<MemberDetail>(this,{path:`/v1/management/members/${this.data.id}`});
       if(!this.data.alive||this.data.attempt!==attempt||token!==getApp<IAppOption>().globalData.sessionToken)return;
+      if(detail.member.id!==this.data.id)throw {title:"成员资料不匹配，请重新核验。"};
       const sections=[{id:"overview",label:"概览"},
         ...(detail.scope.referrals?[{id:"referrals",label:"推荐"}]:[]),
         ...((detail.scope.orders||detail.scope.ownOrders)?[{id:"orders",label:"订单"}]:[]),{id:"posts",label:"内容"}];
       const orderMode=detail.scope.ownOrders?"own-orders":"attributed-orders";
       const rateBasisPoints=detail.membershipPolicy.rateOptions??[];
       const expiryMinDate=new Date(Date.parse(detail.membershipPolicy.serverTime)+8*60*60*1000).toISOString().slice(0,10);
-      this.setData({detail,sections,section:sections.some(item=>item.id===this.data.section)?this.data.section:"overview",
+      this.setData({detail,sections,canManageRate:hasCapability(authority,"commission.rate.manage"),
+        canManageMembership:hasCapability(authority,"member.manage"),legacyCommission:detail.commission?money(detail.commission.availableCents):"",
+        section:sections.some(item=>item.id===this.data.section)?this.data.section:"overview",
         orderMode,effectiveLabel:dateLabel(detail.member.effectiveAt),expiresLabel:dateLabel(detail.member.expiresAt),
         expiryDate:"",expiryMinDate,
         rateLabel:detail.rate?.basisPoints==null?"尚未设置":`${(detail.rate.basisPoints/100).toFixed(2)}% · ${detail.rate.source==="member_override"?"单独设置":"继承全局"}`,
@@ -105,6 +133,18 @@ Page({
   },
   chooseExpiryDate(event:WechatMiniprogram.PickerChange){if(!this.data.canManageMembership||this.data.busy)return;
     const value=String(event.detail.value);if(/^\d{4}-\d{2}-\d{2}$/.test(value))this.setData({expiryDate:value,actionError:""});},
+  recheckDeniedWrite(error:unknown){
+    const status=(error as {status?:number})?.status;
+    if(status!==401&&status!==403)return false;
+    this.data.attempt++;this.data.sectionAttempt++;
+    cancelPageReads(this);this.sectionCache={};this.rateCommand=null;
+    this.setData({...noDetail,section:"overview",loading:false,error:"成员管理权限已变化，请重新核验。"});
+    if(status===403&&this.data.id){
+      this.setData({actionError:"操作权限已变化，请核对最新记录。"});
+      void this.load();
+    }
+    return true;
+  },
   async changeMembership(event:WechatMiniprogram.TouchEvent){
     const detail=this.data.detail;if(!detail||this.data.busy||!this.data.canManageMembership)return;
     const engineering=detail.membershipPolicy.kind==="engineering_calendar_v2"&&detail.membershipPolicy.termMonths!==null;
@@ -131,7 +171,7 @@ Page({
     try{if(!current())return;
       await request({path:`/v1/management/members/${id}/membership`,method:"POST",data:{state,...(active&&engineering?{term:"engineering_12_calendar_months"}:{}),...(expiresAt?{expiresAt}:{}),expectedVersion:version,reason}});
       if(current()){this.setData({busy:false,actionStatus:active?"资格已更新，请核对有效期。":"资格已暂停。"});await this.load();}}
-    catch(error){if(current())this.setData({actionError:(error as {title?:string}).title||"资格变更尚未确认，请刷新后核对。"});}
+    catch(error){if(current()&&!this.recheckDeniedWrite(error))this.setData({actionError:(error as {title?:string}).title||"资格变更尚未确认，请刷新后核对。"});}
     finally{if(current())this.setData({busy:false});}
   },
   openRateForm(){const detail=this.data.detail;if(!detail||!this.data.canManageRate||this.data.busy)return;
@@ -184,10 +224,10 @@ Page({
       const answer=await request<{id:string;state:string}>({path:"/v1/management/commission-rates",method:"POST",idempotencyKey:command.key,
         data:{memberId:command.memberId,action:command.action,...(command.action==="override"?{basisPoints:command.basisPoints}:{}),effectiveAt:command.effectiveAt,reason:command.reason}});
       if(current()){this.rateCommand=null;this.setData({busy:false,rateFormVisible:false,actionStatus:`费率提议 ${answer.id.slice(0,8)} 已记录，等待另一名管理者复核。`});}}
-    catch(error){if(!current())return;
+    catch(error){if(!current()||this.recheckDeniedWrite(error))return;
       try{const existing=await request<{id:string}>({path:`/v1/management/commission-rates/by-request/${command.key}`});
         if(current()){this.rateCommand=null;this.setData({busy:false,rateFormVisible:false,actionStatus:`原提议 ${existing.id.slice(0,8)} 已记录，等待复核。`});}}
-      catch{if(current())this.setData({actionError:(error as {title?:string}).title||"结果还未确认。再次点击会先查询，再重试原提议。"});}}
+      catch(lookup){if(current()&&!this.recheckDeniedWrite(lookup))this.setData({actionError:(error as {title?:string}).title||"结果还未确认。再次点击会先查询，再重试原提议。"});}}
     finally{if(current())this.setData({busy:false});}
   },
   async refreshAuthority(){const projection=await authorityProjection().catch(()=>null);if(projection&&hasCapability(projection,"member.profile.read"))void this.load();},

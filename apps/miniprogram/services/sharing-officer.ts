@@ -103,3 +103,14 @@ export async function resolveOfficerPending(p:OfficerPending,abandon=false){
  if(result.state==='completed'||result.state==='abandoned')clearOfficerPending(p);return result;
 }
 export function officerRead<T=any>(page:object,path:string){return pageRead<T>(page,{path});}
+
+export function managedOfficerProfit(r:any){
+ const p=officerProfit(r.profitSharing);
+ if(!p?.transfer||!p.waiting||r.profitSharing.requested||!r.profitSharing.netCents)return p;
+ if(r.disputed||r.attributionReviewPending)p.label='提取暂停';
+ else if(r.fulfillmentState==='unshipped')p.label='待发货';
+ else if(r.fulfillmentState==='shipped')p.label='待买家确认收货';
+ else if(r.receiptAt&&Date.parse(r.eligibleAt)>Date.now())p.label='等待期内';
+ else if(r.fulfillmentState==='received'&&!r.availableCents)p.label='待解冻';
+ return p;
+}

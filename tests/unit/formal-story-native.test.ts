@@ -82,3 +82,10 @@ describe('one shared detail for public normal posts',()=>{
   expect(wxMock.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:`/pages/community-author/index?id=${authorId}&source=formal`}));
  });
 });
+
+it('offers a route back to the community instead of redirecting an invalid story forever',async()=>{
+ wxMock.redirectTo=vi.fn();await import('../../apps/miniprogram/pages/community-post/index');page.onLoad({id:'../private'});
+ expect(page.data.invalid).toBe(true);page.open();
+ expect(wxMock.switchTab).toHaveBeenCalledWith(expect.objectContaining({url:'/pages/community/index'}));
+ expect(wxMock.redirectTo).not.toHaveBeenCalled();expect(m.request).not.toHaveBeenCalled();
+});

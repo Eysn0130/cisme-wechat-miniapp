@@ -2,7 +2,7 @@
 @import "../../styles/management-workbench.wxss";
 .management-shell{min-height:100vh}.management-page{background:#f7f3f8}
 .management-section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:16rpx;margin:34rpx 10rpx 14rpx;font-size:28rpx;font-weight:600;color:var(--cisme-ink)}
-.management-section-heading:first-child{margin-top:8rpx}.management-section-hint{color:var(--cisme-muted);font-size:12px;font-weight:400}
+.management-section-heading:first-child{margin-top:8rpx}
 .management-attention,.management-group{overflow:hidden;border-radius:24rpx;background:#fff}
 .management-attention__row,.management-row{display:flex;align-items:center;gap:18rpx;width:100%;min-height:56px;margin:0;padding:18rpx 24rpx;border:0;border-radius:0;background:transparent;color:var(--cisme-ink);font-size:15px;line-height:1.5;text-align:left;white-space:normal}
 .management-attention__row+.management-attention__row,.management-row+.management-row{border-top:1rpx solid var(--cisme-line)}

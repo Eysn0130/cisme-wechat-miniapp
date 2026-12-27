@@ -36,7 +36,7 @@ const timeLabel=(value:string)=>{
 
 Page({
   data:{activityReady:false,chromeStyle:currentChromeStyle(),reduceMotion:shouldReduceMotion(),sources,source:"editorial" as Source,tabs:editorialTabs,section:"comments" as Section,activeTabIndex:0,items:[] as ActivityRow[],
-    nextCursor:null as string|null,matchingTotal:0,loading:true,loadingMore:false,busy:false,error:"",notice:"",epoch:0},
+    nextCursor:null as string|null,moreFailed:false,matchingTotal:0,loading:true,loadingMore:false,busy:false,error:"",notice:"",epoch:0},
   sessionToken:"",alive:true,visible:true,shown:false,
   contextRevision:commerceContextRevision(),mutationSerial:0,mutationPending:false,
   onLoad(query:Record<string,string|undefined>){
@@ -97,8 +97,8 @@ Page({
     this.setData({section:section as Section,activeTabIndex:this.data.tabs.findIndex(tab=>tab.key===section),items:[],nextCursor:null,matchingTotal:0,notice:""});
     void this.load(true);
   },
-  onReachBottom(){void this.load(false);},
-  retry(){void this.load(true);},
+  onReachBottom(){if(!this.data.error)void this.load(false);},
+  retry(){void this.load(!this.data.moreFailed);},
   loadMore(){void this.load(false);},
   async load(reset=true){
     if(!this.alive||!this.visible)return;
@@ -107,12 +107,13 @@ Page({
       section=this.data.section,source=this.data.source,cursor=reset?null:this.data.nextCursor,revision=commerceContextRevision();
     if(reset)cancelPageReads(this);
     const preserve=retainReadPresentation(this,`${source}:${section}`);
-    if(reset)this.setData({...(!preserve?{items:[],nextCursor:null,matchingTotal:0,activityReady:false}:{}),loading:true,loadingMore:false,error:""});
-    else this.setData({loadingMore:true,error:""});
+    if(reset)this.setData({...(!preserve?{items:[],nextCursor:null,matchingTotal:0,activityReady:false}:{}),loading:true,loadingMore:false,moreFailed:false,error:""});
+    else this.setData({loadingMore:true,moreFailed:false,error:""});
     try{
       const page=await pageRead<PageResult>(this,{path:`/v1/me/${source}/activity/${section}?limit=30${cursor?`&cursor=${encodeURIComponent(cursor)}`:""}`});
       if(!this.isCurrent(epoch,token,revision)||
         source!==this.data.source||section!==this.data.section||(!reset&&cursor!==this.data.nextCursor))return;
+      if(cursor&&page.nextCursor===cursor)throw new Error("ACTIVITY_CURSOR_STALLED");
       if(source==="editorial"&&(!Array.isArray(page.items)||!Number.isSafeInteger(page.matchingTotal)||page.matchingTotal<0
         ||page.loadedCount!==page.items.length||typeof page.hasMore!=="boolean"||page.hasMore!==(page.nextCursor!==null)
         ||(page.nextCursor!==null&&typeof page.nextCursor!=="string")))throw new Error("EDITORIAL_ACTIVITY_RESPONSE_INVALID");
@@ -125,7 +126,7 @@ Page({
         matchingTotal:page.matchingTotal,activityReady:true,loading:false,loadingMore:false,error:""});
     }catch(error){if(this.isCurrent(epoch,token,revision)&&source===this.data.source&&section===this.data.section){
       const denied=[401,403,404].includes((error as {status?:number})?.status??0);
-      this.setData({...denied?{items:[],nextCursor:null,matchingTotal:0,activityReady:false}:{},loading:false,loadingMore:false,error:titleOf(error,"社区记录暂时无法加载，请重试。")});
+      this.setData({...denied?{items:[],nextCursor:null,matchingTotal:0,activityReady:false}:{},loading:false,loadingMore:false,moreFailed:!reset&&!denied,error:titleOf(error,"社区记录暂时无法加载，请重试。")});
     }}
   },
   openPost(event:WechatMiniprogram.TouchEvent){
@@ -148,7 +149,7 @@ Page({
     if(!answer.confirm||this.data.busy||!this.isCurrent(epoch,token,revision)||
       !this.data.items.some(item=>item.postId===id))return;
     const serial=++this.mutationSerial;this.mutationPending=true;let succeeded=false;
-    this.setData({busy:true,error:""});
+    this.setData({busy:true,error:"",moreFailed:false});
     try{if(source==="editorial"){
         const result=await request<{id:string;saved:boolean}>({path:`/v1/me/editorial/saves/${encodeURIComponent(id)}`,method:"DELETE"});
         if(result?.id!==id||result.saved!==false)throw new Error("EDITORIAL_SAVE_REMOVAL_RESPONSE_INVALID");
@@ -156,7 +157,7 @@ Page({
       succeeded=true;
       if(this.isCurrent(epoch,token,revision)){this.setData({notice:"已移除收藏。"});}
     }catch(error){if(this.isCurrent(epoch,token,revision))
-      this.setData({error:titleOf(error,source==="editorial"?"收藏状态尚未确认，请刷新核对。":"收藏未移除，请重试。")});}
+      this.setData({error:titleOf(error,source==="editorial"?"收藏状态尚未确认。":"收藏未移除，请重试。")});}
     finally{this.releaseMutation(serial,token,revision,epoch,source,succeeded);}
   },
   async unblock(event:WechatMiniprogram.TouchEvent){
@@ -167,7 +168,7 @@ Page({
     if(!answer.confirm||this.data.busy||!this.isCurrent(epoch,token,revision)||
       !this.data.items.some(item=>item.memberId===id))return;
     const serial=++this.mutationSerial;this.mutationPending=true;let succeeded=false;
-    this.setData({busy:true,error:""});
+    this.setData({busy:true,error:"",moreFailed:false});
     try{if(source==="editorial")await setEditorialBlock(id,false);
       else await request({path:`/v1/me/ugc/blocks/${id}`,method:"PUT",data:{active:false}});
       succeeded=true;
@@ -184,7 +185,7 @@ Page({
     if(!answer.confirm||this.data.busy||!this.isCurrent(epoch,token,revision)||
       !this.data.items.some(item=>item.id===id))return;
     const serial=++this.mutationSerial;this.mutationPending=true;let succeeded=false;
-    this.setData({busy:true,error:""});
+    this.setData({busy:true,error:"",moreFailed:false});
     try{await request({path:`/v1/ugc/posts/${row.postId}/comments/${id}`,method:"DELETE"});
       succeeded=true;
       if(this.isCurrent(epoch,token,revision)){this.setData({notice:"评论已删除。"});}

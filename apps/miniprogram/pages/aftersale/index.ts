@@ -440,25 +440,22 @@ Page({
    }
   }finally{if(this.current())this.setData({pickupSaving:false});}
  },
- async cancelPickup(){await this.updatePickup(true);},
- async refreshPickup(){await this.updatePickup(false);},
- async updatePickup(cancel:boolean){
+ async cancelPickup(){
   const row=this.data.selected,booking=row?.jdPickup?.booking;
-  if(!this.canAct()||this.data.management||!row||!booking||!(cancel?booking.canCancel:booking.canRefresh))return;
+  if(!this.canAct()||this.data.management||!row||!booking?.canCancel||row.resolved)return;
   const epoch=this.epoch,token=this.token;
   this.setData({pickupSaving:true,pickupError:''});
   try{
-   if(cancel){
-    const yes=await new Promise<boolean>(resolve=>wx.showModal({title:'取消京东上门取件',content:'取消后可重新预约或选择自行寄回。',
+   const yes=await new Promise<boolean>(resolve=>wx.showModal({title:'取消京东上门取件',content:'取消后可重新预约或选择自行寄回。',
       confirmText:'取消取件',cancelText:'保留预约',success:result=>resolve(result.confirm),fail:()=>resolve(false)}));
-    if(!yes||!this.current(epoch,token)||this.data.selected?.id!==row.id)return;
-   }
-   const result=await request<PickupBooking>({path:`/v1/me/aftersales/${row.id}/return-pickup/${cancel?'cancel':'status'}`,
-    method:'POST',data:cancel?{bookingId:booking.id}:{}});
+   if(!yes||!this.current(epoch,token)||this.data.selected?.id!==row.id||
+      this.data.selected.jdPickup?.booking?.id!==booking.id)return;
+   const result=await request<PickupBooking>({path:`/v1/me/aftersales/${row.id}/return-pickup/cancel`,
+    method:'POST',data:{bookingId:booking.id}});
    if(!this.current(epoch,token))return;
    this.setData({pickupSaving:false,pickupOpen:false});
    await this.load();
-   if(this.current()&&cancel&&result.state==='booked')this.setData({pickupError:'暂未取消，可稍后重试。'});
+   if(this.current()&&result.state==='booked')this.setData({pickupError:'暂未取消，可稍后重试。'});
   }catch(error){
    if(this.current(epoch,token)){
     this.setData({pickupSaving:false});

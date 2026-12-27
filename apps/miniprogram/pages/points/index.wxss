@@ -16,7 +16,9 @@
 .club-tasks{margin-top:12px;padding:0 20px;}
 .club-task.club-task--last{border-bottom:0;}
 .club-card{margin-top:16px;padding:20px;border:1px solid #e6dcea;border-radius:22px;background:#fffcff;}
-.club-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;line-height:1.7;}
+.club-card-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;line-height:1.7;}
+.club-card-heading .club-task-title,.club-gift,.club-address,.club-copy{min-width:0;white-space:normal;overflow-wrap:anywhere;}
+.gift-state{flex:none;font-size:.8125rem;color:var(--cisme-plum);font-weight:600;}
 .club-eyebrow{display:block;margin-bottom:8px;color:#87728f;font-size:.6875rem;letter-spacing:2px;}
 .club-title{display:block;color:#352342;font-family:"Songti SC","STSong",serif;font-size:1.25rem;font-weight:600;line-height:1.6;}
 .club-streak{flex:none;color:#6c4a7c;font-size:.8125rem;}

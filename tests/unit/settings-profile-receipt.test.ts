@@ -143,3 +143,23 @@ it.each(['visible','hidden','switched'])('only reads back an uncertain consent r
   expect(page.data.consents[0]).toMatchObject({id:'grant',canRevoke:false,statusLabel:'已撤回'});
  }else expect(mocks.request).toHaveBeenCalledOnce();
 });
+
+it.each(['account','hide','version','cancel','confirm'])('binds address deletion to the visible owner and exact revision on %s',async change=>{
+ const answer=deferred<{confirm:boolean}>();wxMock.showModal=vi.fn(()=>answer.promise);
+ page.setData({addresses:[{id:'one',version:1}],addressesReady:true,addressesLoading:false});
+ const event={currentTarget:{dataset:{id:'one'}}};
+ const pending=page.deleteAddress(event);await page.deleteAddress(event);expect(wxMock.showModal).toHaveBeenCalledTimes(1);
+ if(change==='account')mocks.token='other';
+ if(change==='hide'){page.onHide();page.profileVisible=true;}
+ if(change==='version')page.setData({addresses:[{id:'one',version:2}]});
+ mocks.request.mockResolvedValue({enabled:true,addresses:[]});
+ answer.resolve({confirm:change!=='cancel'});await pending;
+ expect(mocks.request.mock.calls.filter(([opt])=>opt.method==='DELETE')).toHaveLength(change==='confirm'?1:0);
+ expect(page.deletingAddress).toBe(false);
+});
+it('ignores phone unbind confirmation after going into the background',async()=>{
+ const answer=deferred<{confirm:boolean}>();wxMock.showModal=vi.fn(()=>answer.promise);
+ page.setData({phoneBound:true,phoneLoading:false});const pending=page.unbindPhone();expect(wxMock.showModal).toHaveBeenCalledOnce();
+ page.onHide();page.profileVisible=true;answer.resolve({confirm:true});await pending;
+ expect(mocks.request).not.toHaveBeenCalled();expect(page.data.phoneBound).toBe(true);
+});

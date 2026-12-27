@@ -488,7 +488,7 @@ Page({
       this.renderFeed();
     } catch(error) { if(this.recoverExpiredEditorialRead(attempt,token)||!current())return;if(current()){
       if([401,403].includes((error as {status?:number})?.status??0)){model.following=[];model.followingReady=false;this.setData({followingNextCursor:null});}
-      this.setData({feedReady:model.followingReady,error:"关注内容暂时无法更新，请下拉刷新或重试。"});this.renderFeed();
+      this.setData({feedReady:model.followingReady,error:"关注动态暂时无法更新，请重试。"});this.renderFeed();
     }} finally { if(current())this.setData({loading:false}); }
   },
   async loadMoreFollowing(){
@@ -504,7 +504,7 @@ Page({
       if(this.recoverExpiredEditorialRead(attempt,token)||!current())return;
       if([401,403].includes((error as {status?:number})?.status??0)){
         model.following=[];model.followingReady=false;
-        this.renderFeed({feedReady:false,followingNextCursor:null,moreError:"",error:"关注内容暂时无法更新，请下拉刷新或重试。"});
+        this.renderFeed({feedReady:false,followingNextCursor:null,moreError:"",error:"关注动态暂时无法更新，请重试。"});
       }else this.setData({moreError:"更多关注内容暂时无法加载，已显示的故事保留。"});
     }
     finally{if(current())this.setData({formalLoadingMore:false});}
@@ -584,7 +584,7 @@ Page({
       this.setData({reviewNotice:decision==="restore"?"内容已恢复公开，作者可查看申诉结果。":"已维持下架，作者可查看申诉结果。"});
       await this.loadReview();
     }catch(error){if(current())this.setData({teamError:(error as {status?:number}).status===409?
-      "这条申诉或内容状态已变化，请刷新队列。":(error as {title?:string}).title||"申诉未处理，请重试。"});}
+      "申诉状态已变化，请核对最新记录。":(error as {title?:string}).title||"申诉未处理，请重试。"});}
     finally{if(current())this.setData({reviewBusy:false});}
   },
   openReportTarget(event:WechatMiniprogram.TouchEvent){
@@ -617,7 +617,7 @@ Page({
       this.setData({reviewNotice:"举报已处理，结果可由举报人查看。"});
       await this.loadReview();
     }catch(error){if(current())this.setData({teamError:(error as {status?:number}).status===409?
-      "这条举报已被处理，请刷新队列核对。":(error as {title?:string}).title||"举报未处理，请重试。"});}
+      "这条举报已处理。":(error as {title?:string}).title||"举报未处理，请重试。"});}
     finally{if(current())this.setData({reviewBusy:false});}
   },
   async reviewMemberProfile(event:WechatMiniprogram.TouchEvent) {
@@ -632,7 +632,7 @@ Page({
       if(!answer.confirm || token!==getApp<IAppOption>().globalData.sessionToken || attempt!==this.data.feedAttempt)return;
       await request({path:`/v1/team/member-profiles/${item.member_id}/review`,method:"POST",data:{decision,expectedVersion:item.profile_revision,reason:answer.content || ""}});
       if(token===getApp<IAppOption>().globalData.sessionToken && attempt===this.data.feedAttempt)await this.loadReview();
-    }catch(error){if(token===getApp<IAppOption>().globalData.sessionToken && attempt===this.data.feedAttempt)this.setData({teamError:(error as {title?:string}).title || "审核尚未确认，请刷新核对"});}
+    }catch(error){if(token===getApp<IAppOption>().globalData.sessionToken && attempt===this.data.feedAttempt)this.setData({teamError:(error as {title?:string}).title || "审核结果尚未确认。"});}
     finally {if(token===getApp<IAppOption>().globalData.sessionToken && attempt===this.data.feedAttempt)this.setData({reviewBusy:false});}
   },
   stopReconnectListener(){
@@ -860,7 +860,7 @@ Page({
   openPost(event: WechatMiniprogram.TouchEvent) {
     if (this.data.navigating) return;
     const id = String(event.currentTarget.dataset.id ?? "");
-    if (!id) { wx.showToast({ title: "内容链接无效，请刷新后重试", icon: "none" }); return; }
+    if (!id) { wx.showToast({ title: "内容链接已失效", icon: "none" }); return; }
     this.setData({ navigating: true });
     const tab = this.getTabBar?.(); if (tab) tab.setData({ externalBusy: true });
     const item = this.data.feedColumns.flat().find((entry: any) => entry.id === id);

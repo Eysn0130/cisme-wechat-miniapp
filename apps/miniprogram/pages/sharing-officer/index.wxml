@@ -134,7 +134,7 @@
       <view wx:if="{{wallet.metrics.outstandingRecoveryCents}}" class="officer-recovery-sum"><text wx:if="{{wallet.metrics.recoveryCashCents}}">待抵扣 ¥{{metrics.recoveryCashCents}}</text><text wx:if="{{wallet.metrics.recoveryTaxCents}}">待核税 ¥{{metrics.recoveryTaxCents}}</text></view>
       <block wx:if="{{!pending&&(wallet.claimableCount||wallet.supplement.awaitingOrderId)}}">
        <button class="primary officer-request-all {{loading||busy?'primary--disabled':''}}" bindtap="requestAllProfit" data-count="{{wallet.claimableCount}}" loading="{{requestingAll}}" disabled="{{loading||busy}}">{{wallet.claimableCount?'全部提取（'+wallet.claimableCount+'笔）':'确认收款'}}</button>
-       <text class="officer-claim-scope">{{wallet.supplement.awaitingOrderId?'请在微信转账发起后 24 小时内确认收款':'逐笔转入本人微信零钱'}}</text>
+       <text class="officer-claim-scope" aria-live="polite">{{wallet.supplement.awaitingOrderId?'请在微信转账发起后 24 小时内确认收款':'逐笔转入本人微信零钱'}}</text>
       </block>
      </view>
      <view wx:if="{{(confirmingProfit||wallet.policy.wechatProfitSharing||wallet.supplement)&&(hasDashboard?rulesOpen:(canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-profit-rule">

@@ -58,3 +58,81 @@ it('displays bucket transfers correctly and refuses negative or unconfirmed bala
 });
 
 it('makes the balance and earning rules available while optional address reads remain pending',async()=>{m.addresses.mockReturnValue(new Promise(()=>{}));page.onShow();await flush();expect(page.data.points.projection.available).toBe(900);expect(page.data.club.enabled).toBe(true);expect(page.data.addressesState).toBe('loading');});
+
+it('keeps the redemption cursor on retry, deduplicates rows and drops old account cursors',async()=>{
+ const {readFileSync}=await import('node:fs');
+ expect(readFileSync('apps/miniprogram/pages/points/index.wxml','utf8')).toContain('bindtap="moreRedemptions"');
+ page.onShow();await flush();
+ page.setData({redemptions:[{id:'one',state:'placed'}],redemptionsCursor:'next?1'});
+ m.request.mockRejectedValueOnce(new Error('offline'));await page.moreRedemptions();
+ expect(page.data).toMatchObject({redemptionsCursor:'next?1',redemptionsLoading:false,redemptionsError:'更多兑换记录暂时无法加载。'});
+ const next={id:'two',state:'shipped',signedAt:'2026-12-21'};
+ m.request.mockResolvedValueOnce({items:[{id:'one'},next,next],nextCursor:null});
+ await Promise.all([page.moreRedemptions(),page.moreRedemptions()]);
+ expect(m.request.mock.calls.filter(([call])=>call.path.endsWith('cursor=next%3F1'))).toHaveLength(2);
+ expect(page.data.redemptions.map((r:any)=>r.id)).toEqual(['one','two']);
+ expect(page.data.redemptions[1].stateLabel).toBe('已签收');
+ expect(page.data).toMatchObject({redemptionsCursor:null,redemptionsError:''});
+ page.setData({redemptionsCursor:'other',redemptionsError:'old'});m.token='';page.onShow();
+ expect(page.data).toMatchObject({redemptions:[],redemptionsCursor:null,redemptionsError:''});
+});
+it('invalidates the delivery choice on an address edit and a resumed checkout on an offer change',async()=>{
+ const gift={skuId:'gift',policyVersion:'club-test-v1',points:500,version:1,availableQuantity:2};
+ const address={id:'address',version:1,isDefault:true};
+ m.addresses.mockImplementation(async()=>({addresses:[{...address}]}));
+ m.request.mockImplementation(async({path}:any)=>path.startsWith('/v1/me/points?')?wallet():path.endsWith('/club')?club():path.endsWith('/gifts')?{enabled:true,items:[{...gift}]}:{items:[],nextCursor:null});
+ page.onShow();await flush();page.chooseGift({currentTarget:{dataset:{id:'gift'}}});
+ expect(page.data.selectedAddressId).toBe('address');
+ page.changeGiftQuantity({currentTarget:{dataset:{delta:1}}});await page.redeemGift();
+ expect(page.data.giftTotal).toBe(1000);expect(storage.size).toBe(0);
+ page.onHide();address.version++;page.onShow();await flush();
+ expect(page.data).toMatchObject({selectedAddressId:'',giftSelected:gift});
+ page.onHide();gift.version++;page.onShow();await flush();
+ expect(page.data).toMatchObject({giftSelected:null,actionError:'礼品或库存已变化，请重新选择。'});
+ expect(m.request.mock.calls.some(([call])=>call.method==='POST')).toBe(false);
+});
+it('serializes gift receipt prompts and never writes after a cancelled or superseded prompt',async()=>{
+ page.onShow();await flush();const gift={id:'gift',version:1,state:'shipped'};
+ page.setData({redemptions:[gift]});
+ const event={currentTarget:{dataset:{id:'gift',action:'receive'}}};
+ let done!:(v:any)=>void;
+ const prompt=vi.fn(()=>new Promise(resolve=>{done=resolve;}));
+ (globalThis as any).wx.showModal=prompt;
+ const first=page.giftAction(event);await page.giftAction(event);
+ expect(prompt).toHaveBeenCalledOnce();expect(page.data.busy).toBe(true);
+ page.setData({redemptions:[{...gift,version:2,state:'received'}]});done({confirm:true});await first;
+ expect(page.data.busy).toBe(false);await page.giftAction(event);expect(prompt).toHaveBeenCalledOnce();
+ page.setData({redemptions:[gift]});const second=page.giftAction(event);done({confirm:false});await second;
+ expect(page.data.busy).toBe(false);expect(m.request.mock.calls.some(([call])=>call.method==='POST')).toBe(false);
+});
+
+it.each(['confirm','cancel','posted','failed'] as const)('does not let an obsolete tracking reply strand a gift action (%s)',async stage=>{
+ page.onShow();await flush();
+ const row={id:'gift',version:3,state:'shipped',trackingNumber:'synthetic-number'};
+ page.setData({section:'gifts',redemptions:[row]});
+ let changed!:(reason:unknown)=>void,answer!:(v:any)=>void,finish!:(value:any)=>void,fail!:(reason:unknown)=>void;
+ const tracking=new Promise((_,reject)=>{changed=reject;});
+ const writing=new Promise((resolve,reject)=>{finish=resolve;fail=reject;});
+ const reads=m.request.getMockImplementation()!;
+ m.request.mockImplementation((call:any)=>{
+  if(call.path.includes('/tracking?'))return tracking;
+  if(call.method==='POST')return writing;
+  if(call.path==='/v1/me/points/redemptions')return Promise.resolve({items:[{...row,state:'received',version:4}],nextCursor:null});
+  return reads(call);
+ });
+ (globalThis as any).wx.showModal=()=>new Promise(resolve=>{answer=resolve;});
+ const attempt=page.data.loadAttempt;
+ const read=page.refreshGiftTracking(row.id);
+ const event={currentTarget:{dataset:{id:row.id,action:stage==='posted'?'request_return':'receive'}}};
+ const operation=page.giftAction(event),submitted=stage==='posted'||stage==='failed';
+ if(submitted){answer({confirm:true});await flush();}
+ changed({code:'POINTS_GIFT_CHANGED'});await read;
+ expect(page.data).toMatchObject({loadAttempt:attempt,busy:true,giftTracking:null});
+ expect(page.data.redemptions).toEqual([]);
+ if(stage==='posted')finish({});else if(stage==='failed')fail({status:409});else answer({confirm:stage==='confirm'});
+ await operation;
+ expect(page.data).toMatchObject({busy:false,loading:false,redemptions:[{id:'gift',version:4,state:'received'}]});
+ expect(page.giftRecheckPending).toBe(false);
+ expect(m.request.mock.calls.filter(([call])=>call.method==='POST')).toHaveLength(submitted?1:0);
+ expect(m.request.mock.calls.filter(([call])=>call.path==='/v1/me/points/redemptions')).toHaveLength(2);
+});

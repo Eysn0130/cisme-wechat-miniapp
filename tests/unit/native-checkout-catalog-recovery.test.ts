@@ -88,6 +88,20 @@ describe('checkout distinguishes incomplete navigation from member authenticatio
   expect(api.consumeAuthReturnUrl(query.get('authFlow')!)).toBe('/pages/checkout/index?product=serum&sku=sku&quantity=2');
   expect(api.consumeAuthReturnUrl(query.get('authFlow')!)).toBe('/pages/home/index');
  });
+ it('returns only a valid product visit on explicit re-login, without a prior member coupon or address',async()=>{
+  const officerShare='a'.repeat(32),officerVisit='B-2026_abcdefghijklmn';
+  for(const valid of [true,false]){
+   app.globalData.sessionToken='member-a';
+   const page=await checkout({product:'serum',sku:'sku',quantity:'2',coupon:orderId,officerShare,officerVisit:valid?officerVisit:officerVisit+'&x'});
+   page.setData({couponId:orderId,addresses:[{id:'prior-address'}]});
+   app.globalData.sessionToken='';page.showLoginRequired();await page.retryLoad();
+   const api=await import('../../apps/miniprogram/services/api');
+   const q=new URL('https://synthetic.invalid'+wxMock.navigateTo.mock.calls.at(-1)[0].url).searchParams;
+   expect(api.consumeAuthReturnUrl(q.get('authFlow')!)).toBe('/pages/checkout/index?product=serum&sku=sku&quantity=2'+
+    (valid?'&officerShare='+officerShare+'&officerVisit='+officerVisit:''));
+   api.cancelAuthentication();page.onHide();
+  }
+ });
  it('honours cancellation on return, then permits an explicit fresh login',async()=>{
   const page=await checkout();app.globalData.sessionToken='';page.showLoginRequired();await page.retryLoad();
   const api=await import('../../apps/miniprogram/services/api');

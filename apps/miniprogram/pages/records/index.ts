@@ -857,7 +857,7 @@ Page({
       if (!current()) return;
       if (!this.data.visible) {
         this.data.refreshOnShow = true;
-        this.setData({ writeReady: false, operationStatus: "原周期操作结果待核对，请返回后刷新。" }); return;
+        this.setData({ writeReady: false, operationStatus: "原周期操作结果待核对。" }); return;
       }
       const refreshed = await this.load(true, true);
       if (!current() || !this.data.visible) return;
@@ -865,8 +865,8 @@ Page({
       const verified = refreshed && this.data.care?.id === care.id && this.data.care.phase === target &&
         Number.isSafeInteger(this.data.care.version) && this.data.care.version > care.version;
       this.setData({ operationStatus: verified ? successCopy : "", writeReady: Boolean(refreshed),
-        error: verified ? "" : acknowledged ? "操作已提交，结果还需核对。请刷新当前周期后再操作。" :
-          "上次操作的结果还未确认，请先刷新核对，避免重复操作。" }, verified ? undefined : scrollToRecordsError);
+        error: verified ? "" : acknowledged ? "操作已提交，结果待核对。请勿重复操作。" :
+          "上次操作的结果还未确认，请勿重复操作。" }, verified ? undefined : scrollToRecordsError);
     } finally {
       if (current()) {
         this.setData({ working: false, workingAction: "" });

@@ -4,7 +4,7 @@ import type {MemberDisplayIdentity} from '../../services/display-identity';
 import {request} from '../../services/api';
 import {cancelPageReads,pageRead} from '../../services/page-requests';
 import {commerceContextRevision} from '../../services/commerce-command-store';
-import {legacyGross,officerOrderFacts,officerOrderStatus,officerProfit,officerLabels} from '../../services/sharing-officer';
+import {legacyGross,officerOrderFacts,officerOrderStatus,managedOfficerProfit,officerLabels} from '../../services/sharing-officer';
 export type UserScope={profile:boolean;contact:boolean;care:boolean;orders:boolean;points:boolean;rewards:boolean;issueRewards:boolean;administrators:boolean;sharing:boolean;adjustCustomers?:boolean;commission:boolean;finance:boolean;support:boolean;privacy:boolean;moderate:boolean;manage:boolean;export:boolean};
 export type UserRow={id:string;displayName:string;userCode?:string;cardNumber:string|null;avatar:string|null;avatarRevision?:string|null;displayIdentity?:MemberDisplayIdentity;administrator?:boolean;highestAdministrator?:boolean;accountStatus:string;onboarding:string;createdAt:string;phoneMasked:string|null;points:any;commerce:any;activity:any;rewards:any;sharing:any};
 export type UserQuery={q:string;view:string;account:string;onboarding:string;officer:string;referrer?:string;linkSource?:string;sort:string;direction:string};
@@ -47,13 +47,17 @@ const emptySections:Record<string,string>={orders:'暂无本人订单',aftersale
 export const emptySectionLabel=(section:string,day:string)=>section==='care'&&day?'该日暂无护理记录':emptySections[section]??'暂无记录';
 const pointTitles:Record<string,string>={daily:'今日护理',note:'护理感受',streak7:'连续7天',streak30:'连续30天',grant_available:'获得积分',grant_frozen:'积分冻结',unfreeze:'积分解冻',debt_created:'待抵扣积分',questionnaire:'首次建档',care_day:'今日护理',care_note:'护理感受',care_streak:'连续护理',shopping:'购物奖励',first_order:'首单奖励',signup:'注册奖励',spend:'积分使用',reserve:'订单预占',release:'预占释放',expire:'积分到期',reversal:'积分退回',issue:'获得积分',grant:'获得积分',debt_offset:'抵扣待冲积分'};
 export function recordView(r:any){let title=r.title,amount='',meta=[r.number,date(r.occurredAt)].filter(Boolean).join(' · '),details=[] as string[];
- const status=r.kind==='sharing_order'?officerOrderStatus(r):'';
- if(r.kind==='audit'){const names:Record<string,string>={'member.profile_updated':'更新个人资料','care.usage.save':'保存护理记录','consent.accept':'同意服务条款','consent.revoke':'撤回授权','care.profile.save':'更新护理档案','care.profile.complete':'完成首次建档','care_profile.save':'更新护理档案','care_profile.complete':'完成首次建档','commerce.quote.create':'确认商品与数量','commerce.order.create':'提交订单','commerce.order.cancel':'取消订单','reward.quote':'选择洗护套','reward.claim':'领取活动奖励','reward.receive':'确认奖励收货','reward.cancel':'取消奖励领取','sharing.apply':'申请分享官','sharing.bind_visit':'记录分享链接访问','sharing.change_referrer':'确认推荐人'};title=names[r.title]||(/^care/.test(r.title)?'更新护理记录':/^sharing/.test(r.title)?'更新分享官资料':/^commerce|^order/.test(r.title)?'订单操作':/^support/.test(r.title)?'联系客服':/^ugc|^editorial|^community/.test(r.title)?'社区互动':/^privacy/.test(r.title)?'资料权利申请':'账号操作');}
+ let status=r.kind==='sharing_order'?officerOrderStatus(r):'';
+ if(r.kind==='audit'){const names:Record<string,string>={'member.profile_updated':'更新个人资料','care.usage.save':'保存护理记录','consent.accept':'同意服务条款','consent.revoke':'撤回授权','care.profile.save':'更新护理档案','care.profile.complete':'完成首次建档','care_profile.save':'更新护理档案','care_profile.complete':'完成首次建档','commerce.quote.create':'确认商品与数量','commerce.order.create':'提交订单','commerce.order.cancel':'取消订单','reward.quote':'选择洗护套','reward.claim':'领取活动奖励','reward.receive':'确认奖励收货','reward.cancel':'取消奖励领取','sharing.apply':'申请分享官','sharing.bind_visit':'记录分享链接访问','sharing.change_referrer':'确认推荐人',
+   'sharing.confirm_profit':'确认分享官合作协议','sharing.confirm_supplement':'签署补发确认书',
+   'sharing.request_profit':'申请提取单笔佣金','sharing.request_all_profit':'申请提取分账佣金',
+   'sharing.request_supplement':'申请提取补发佣金','sharing.request_all_earnings':'申请全部提取'};title=names[r.title]||(/^care/.test(r.title)?'更新护理记录':/^sharing/.test(r.title)?'更新分享官资料':/^commerce|^order/.test(r.title)?'订单操作':/^support/.test(r.title)?'联系客服':/^ugc|^editorial|^community/.test(r.title)?'社区互动':/^privacy/.test(r.title)?'资料权利申请':'账号操作');}
  else if(r.kind==='points'){title=pointTitles[r.title]||pointTitles[r.component]||pointTitles[r.state]||'积分变动';const sum=(r.changes.available||0)+(r.changes.frozen||0)+(r.changes.reserved||0);amount=sum?(sum>0?'+':'')+number(sum):'';details=Object.entries(r.changes).filter(([,v])=>Number(v)!==0).map(([k,v])=>({available:'可用',frozen:'冻结',reserved:'预占',debt:'待抵扣',used:'已用',expired:'到期'} as Record<string,string>)[k]+' '+(Number(v)>0?'+':'')+number(v));}
  else if(r.kind==='care'){meta=r.day+' · '+date(r.updatedAt,true);amount=r.rewards?`${Math.max(0,r.rewards.pointsGranted-r.rewards.pointsReversed-r.rewards.debtOffset)} 分`:'';}
  else if(r.kind==='settlement'){amount=r.netCents==null?'':money(r.netCents);details=['税前 '+money(r.grossCents),r.taxCents==null?'税额未核定':'扣税 '+money(r.taxCents),...(r.offsetCents?['抵扣 '+money(r.offsetCents)]:[]),...(r.paidAt?['付款 '+date(r.paidAt)]:[])];}
  else if(r.kind==='sharing_order'){
-  const profit=officerProfit(r.profitSharing),legacy=legacyGross(r);
+  const profit=managedOfficerProfit(r),legacy=legacyGross(r);
+  if(status==='补发待申请'&&profit)status=profit.label;
   const facts=officerOrderFacts(r);
   amount=money(facts.retained);
   details=legacy?['原单不支持微信分账',(r.paymentHeldCents?'未预占税前佣金 ':'未付税前佣金 ')+legacy]

@@ -157,3 +157,103 @@ describe('management fallback states describe verified facts',()=>{
   expect(template).toMatch(/<view\s+wx:if="\{\{membersLoaded && !loading && !error\}\}"\s+class="members-summary"/);
  });
 });
+
+describe('commercial member detail stays bound to the active operator and member',()=>{
+ const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ const detail={member:{id,displayName:'合成成员',effectiveAt:null,expiresAt:null},
+  scope:{orders:true,ownOrders:true,referrals:false},commission:{availableCents:1200,settlementAvailable:false},
+  membershipPolicy:{serverTime:'2026-12-27T02:00:00Z',rateOptions:[]}};
+ async function detailPage(){
+  await import('../../apps/miniprogram/pages/management-member/index');
+  const p=mount();p.onLoad({id});return p;
+ }
+ it('keeps a late permission denial from navigating a different foreground screen',async()=>{
+  const p=await detailPage(),pending=deferred();requestMock.mockReturnValueOnce(pending.promise);
+  const checking=p.onShow();p.onHide();pending.resolve(noAuthority);await checking;
+  expect(wx.navigateBack).not.toHaveBeenCalled();
+  expect(p.data).toMatchObject({detail:null,loading:false,error:'',visibleRows:[]});
+ });
+ it('never opens the record returned for a different member',async()=>{
+  const p=await detailPage();requestMock.mockResolvedValueOnce(memberAuthority).mockResolvedValueOnce({...detail,member:{...detail.member,id:'other'}});
+  await p.onShow();
+  expect(p.data).toMatchObject({detail:null,loading:false,error:'成员资料不匹配，请重新核验。'});
+ });
+ it('clears sensitive section data, cached rows and rate access on a revoked pagination read',async()=>{
+  const p=await detailPage();requestMock.mockResolvedValueOnce({...memberAuthority,capabilities:['member.profile.read','commission.rate.manage']}).mockResolvedValueOnce(detail);
+  await p.onShow();
+  expect(p.data).toMatchObject({legacyCommission:'¥12.00',canManageRate:true});
+  p.setData({section:'orders'});
+  requestMock.mockResolvedValueOnce({items:[{id:'private'}],matchingTotal:2,nextCursor:'cursor'});
+  await p.showSection();
+  expect(p.data.visibleRows).toHaveLength(1);
+  requestMock.mockRejectedValueOnce({status:403});
+  await p.loadMoreSection();
+  expect(p.data).toMatchObject({visibleRows:[],visibleTotal:0,visibleCursor:null,detail:null,legacyCommission:'',canManageRate:false});
+  expect(p.sectionCache).toEqual({});
+ });
+ it('does not request an orders cursor against overview after a tab switch',async()=>{
+  const p=await detailPage();requestMock.mockResolvedValueOnce(memberAuthority).mockResolvedValueOnce(detail);
+  await p.onShow();
+  p.setData({section:'orders'});
+  requestMock.mockResolvedValueOnce({items:[{id:'private'}],matchingTotal:2,nextCursor:'cursor'});
+  await p.showSection();
+  p.setData({section:'overview'});await p.showSection();
+  await p.loadMoreSection();expect(requestMock).toHaveBeenCalledTimes(3);
+  expect(p.data).toMatchObject({visibleCursor:null,sectionLoadingMore:false,visibleRows:[]});
+ });
+});
+
+describe('commercial permission loss discards private rows and write intents',()=>{
+ const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ it.each([['loadMore',401],['loadMore',403],['loadMoreRates',401],['loadMoreRates',403]] as const)(
+  'invalidates both paged lists on %s %i and ignores the outstanding sibling',async (method,status)=>{
+   const p=await members({
+    items:[{id}],pending:[{id}],membersLoaded:true,globalRate:{basisPoints:3000},globalRateFormVisible:true,
+    q:'previous',appliedQuery:'previous',loading:false,canManageRate:true,canApprove:true,canReadCommission:true,
+    matchingTotal:99,pendingTotal:19,nextCursor:'member-cursor',pendingCursor:'rate-cursor'
+   });
+   Object.assign(p,{globalRateCommand:{key:'private-command'},rateDecisionCommand:{key:'private-review'}});
+   const delayed=deferred();
+   requestMock.mockReturnValueOnce(delayed.promise).mockRejectedValueOnce({status});
+   const pending=method==='loadMore'?p.loadMoreRates():p.loadMore();
+   const attempt=p.data.attempt;
+   await p[method]();
+   expect(p.data.attempt).toBeGreaterThan(attempt);
+   delayed.resolve({items:[{id:'late',displayName:'late member'}],matchingTotal:3,nextCursor:'late-cursor'});
+   await pending;
+   expect(p.data).toMatchObject({q:'',appliedQuery:'',items:[],pending:[],membersLoaded:false,canManageRate:false,
+     canApprove:false,canReadCommission:false,globalRate:null,globalRateFormVisible:false,matchingTotal:0,pendingTotal:0,
+     nextCursor:null,pendingCursor:null,loadingMore:false,pendingLoadingMore:false});
+   expect(p.data.error).toContain('权限');expect(p.globalRateCommand).toBeNull();expect(p.rateDecisionCommand).toBeNull();
+   p.openMember({currentTarget:{dataset:{id}}});expect(wx.navigateTo).not.toHaveBeenCalled();
+  });
+
+ it.each(['membership','rate','rate-lookup'])('rechecks authority without resubmitting on a denied %s',async action=>{
+  await import('../../apps/miniprogram/pages/management-member/index');
+  const p=mount({id,detail:{member:{id,displayName:'合成会员',membershipState:'active',version:2,expiresAt:null},
+   membershipPolicy:{kind:'operator_explicit'}},canManageMembership:true,canManageRate:true,
+   rateFormVisible:action!=='membership',visibleRows:[{id}],legacyCommission:'¥88.00',loading:false});
+  Object.assign(wx,{showModal:vi.fn().mockResolvedValue({confirm:true,content:'合成变更依据'})});
+  const read=deferred();
+  requestMock.mockImplementation(({path,method}:any)=>{
+   if(path==='/v1/me/authority')return read.promise;
+   if(method==='POST'&&action==='rate-lookup')return Promise.reject({status:504});
+   return Promise.reject({status:403});
+  });
+  if(action==='membership')await p.changeMembership({currentTarget:{dataset:{state:'suspended'}}});
+  else{
+   p.rateCommand={memberId:id,key:'synthetic',basisPoints:3000,action:'override',reason:'合成费率依据'};
+   await p.sendRateCommand();
+  }
+  expect(p.rateCommand).toBeNull();
+  expect(p.data).toMatchObject({detail:null,visibleRows:[],rateFormVisible:false,canManageMembership:false,
+   canManageRate:false,busy:false,legacyCommission:''});
+  expect(requestMock.mock.calls.filter(([v])=>v.path.includes('/by-request/'))).toHaveLength(action==='rate-lookup'?1:0);
+  expect(requestMock.mock.calls.at(-1)?.[0].path).toBe('/v1/me/authority');
+  await p.sendRateCommand();
+  read.resolve(noAuthority);
+  await vi.waitFor(()=>expect(p.data.loading).toBe(false));
+  expect(p.data.error).toContain('权限');
+  expect(requestMock.mock.calls.filter(([v])=>v.method==='POST')).toHaveLength(1);
+ });
+});

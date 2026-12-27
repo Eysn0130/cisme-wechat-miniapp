@@ -18,7 +18,7 @@
       <view wx:if="{{usageReady && !needsAuthentication}}" class="centered-continuity" aria-live="polite"><text wx:if="{{rewardLabel}}" class="centered-reward">{{rewardLabel}}</text><text>已连续记录 <text class="centered-continuity__number">{{usageStreak}}</text> 天</text></view>
     </block>
     <view wx:elif="{{loading}}" class="home-care-skeleton" aria-role="status" aria-label="正在读取今日护理"><view class="home-care-skeleton__date"/><view class="centered-title">今日护理</view><view class="home-care-skeleton__products"><view/><view/><view/></view><view class="home-care-skeleton__action"/></view>
-    <view wx:else class="home-authority-state" aria-live="assertive">护理状态暂不可用，请重试。</view>
+    <view wx:else class="home-authority-state" aria-live="assertive">护理状态暂不可用。</view>
   </view>
   </view>
   </scroll-view>

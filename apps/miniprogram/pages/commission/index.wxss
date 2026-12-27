@@ -1,8 +1,9 @@
 .commission-page{padding-bottom:calc(60rpx + env(safe-area-inset-bottom))}
 .commission-hero{display:flex;flex-direction:column;gap:12rpx;padding:32rpx;border-radius:28rpx;background:linear-gradient(145deg,#69477a,#382346);color:#fff}
-.commission-hero text{font-size:25rpx;opacity:.82}.commission-hero strong{font:400 56rpx/1.2 "Songti SC","STSong",serif;font-variant-numeric:tabular-nums}.commission-hero small{font-size:22rpx;line-height:1.5;opacity:.82}
-.commission-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rpx;margin-top:18rpx;overflow:hidden;border:1rpx solid var(--cisme-line);border-radius:24rpx;background:var(--cisme-line)}
-.commission-grid view{display:flex;flex-direction:column;gap:9rpx;padding:22rpx;background:#fff}.commission-grid text{font-size:23rpx;color:var(--cisme-muted)}.commission-grid strong{font-size:30rpx;color:var(--cisme-ink);font-variant-numeric:tabular-nums}
+.commission-hero text{font-size:var(--cisme-text-small);opacity:.9}
+.commission-hero .commission-amount{font-size:32px;line-height:1.25;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;opacity:1}
+.commission-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rpx;margin-top:18rpx;overflow:hidden;border:1rpx solid var(--cisme-line);border-radius:24rpx;background:var(--cisme-line)}
+.commission-grid view{display:flex;flex-direction:column;gap:9rpx;padding:22rpx;background:#fff}.commission-grid text{font-size:23rpx;color:var(--cisme-muted)}.commission-grid strong{overflow-wrap:anywhere;font-weight:600;font-size:var(--cisme-text-body);color:var(--cisme-ink);font-variant-numeric:tabular-nums}
 .commission-facts{display:flex;flex-direction:column;gap:8rpx;margin-top:18rpx;font-size:24rpx;color:var(--cisme-muted)}
 .commission-note{margin-top:22rpx;padding:20rpx;border-radius:20rpx;background:#f2eaf4;color:#685b70;font-size:23rpx;line-height:1.55}
 .commission-section{margin-top:24rpx;padding:24rpx;border:1rpx solid var(--cisme-line);border-radius:24rpx;background:#fff}

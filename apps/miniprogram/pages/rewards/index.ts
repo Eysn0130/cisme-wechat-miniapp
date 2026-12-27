@@ -26,7 +26,7 @@ const trackingReset = {
  trackingEvents: [] as Array<TrackingEvent & {key: string; date: string}>
 };
 const empty={wallet:null as PresentedWallet|null,selection:null as RewardSelection|null,claim:null as PresentedClaim|null,memberId:'',selectedBundle:'' as RewardBundleCode|'',
- addresses:[] as CheckoutAddress[],selectedAddressId:'',selectedAddress:null as CheckoutAddress|null,surveyOpen:false,rulesOpen:false,returnOpen:false,returnReason:'',
+ addresses:[] as CheckoutAddress[],selectedAddressId:'',selectedAddress:null as CheckoutAddress|null,surveyOpen:false,rulesOpen:false,returnOpen:false,returnReason:'',returnError:'',
  pending:null as RewardPending|null,unknown:false,newCoupon:false,error:'',productsOpen:false,couponProducts:[] as CouponProduct[],usingCouponId:'',
  selectionOpen:false,redemptionId:'',redemptionImage:'',redemptionName:'',redemptionBundle:'',...trackingReset};
 Page({
@@ -59,7 +59,8 @@ Page({
    }else{
     if(!uuid.test(this.data.claimId))throw {title:'领取订单链接无效'};
     const claim=await rewardClaim(this,this.data.claimId);if(!this.current(epoch))return;
-    this.setData({claim:presentRewardClaim(claim),memberId:claim.memberId,stateLabel:presentRewardClaim(claim).label??'状态待更新',claimDate:rewardDate(claim.createdAt),
+    this.setData({claim:presentRewardClaim(claim),memberId:claim.memberId,
+      ...(!['placed','shipped','received'].includes(claim.state)?{returnOpen:false,returnReason:'',returnError:''}:{}),stateLabel:presentRewardClaim(claim).label??'状态待更新',claimDate:rewardDate(claim.createdAt),
       shippedDate:claim.shippedAt ? rewardExpiry(claim.shippedAt) : '', receivedDate:claim.receivedAt ? rewardExpiry(claim.receivedAt) : ''});
    }
    const pending=pendingReward(this.data.memberId);if(!this.current(epoch))return;this.setData({pending,unknown:Boolean(pending)});
@@ -69,7 +70,7 @@ Page({
    }
   }catch(error){if(this.current(epoch)){
    if([401,403,404].includes((error as {status?:number})?.status??0)){
-     this.setData({claim:null,...trackingReset});stopWatchingParcel(this);
+     this.setData({...empty});stopWatchingParcel(this);
    }else retryVisibleRead(this,error);
    if((error as {code?:string})?.code==='REWARD_ONBOARDING_REQUIRED'&&this.data.inviteToken){const app=getApp<IAppOption>();app.globalData.onboardingReturnUrl=`/pages/rewards/index?invite=${this.data.inviteToken}`;app.globalData.onboardingReturnToken=this.token;await navigateAfterAuthentication('/pages/home/index');}
    else{if(['REWARD_LINK_UNAVAILABLE','REWARD_ALL_SOLD_OUT'].includes((error as {code?:string})?.code??''))clearRewardInvitation(this.data.inviteToken);this.setData({error:rewardCopy(error)});}
@@ -95,15 +96,36 @@ Page({
    if(receipt.status==='found'&&receipt.action==='reward.claim'&&receipt.record?.id){forgetReward(p);this.setData({pending:null,unknown:false});this.navigate(`/pages/rewards/index?claim=${receipt.record.id}`,true);}
    else if(receipt.status==='abandoned'||receipt.status==='found'){forgetReward(p);this.setData({pending:null,unknown:false});}
   }catch(error){if(this.current(epoch))this.setData({error:rewardCopy(error)});}finally{if(this.current(epoch)){this.setData({busy:false});if(!this.data.navigating)void this.load();}}},
- async claimAction(action:string){const c=this.data.claim;if(!c||this.data.busy)return;const epoch=this.epoch;this.setData({busy:true,error:''});
+ async claimAction(action:string){const c=this.data.claim;
+  if(!c||!this.current()||this.data.busy||this.data.loading||c.id!==this.data.claimId)return;
+  if(!(action==='receive'&&c.state==='shipped'||action==='cancel'&&c.state==='placed'||
+   action==='request_return'&&this.data.returnOpen&&['placed','shipped','received'].includes(c.state)))return;
+  const epoch=this.epoch;this.setData({busy:true,error:'',returnError:''});
   try{await operateReward(c.id,action,{expectedVersion:c.version,...(action==='request_return'?{reason:this.data.returnReason.trim()}:{})},clientOperationKey(`reward-${action}`));if(!this.current(epoch))return;
-   this.setData({returnOpen:false,newCoupon:action==='receive',busy:false});await this.load();
-  }catch(error){if(this.current(epoch))this.setData({error:rewardCopy(error)});}finally{if(this.current(epoch))this.setData({busy:false});}},
- receive(){wx.showModal({title:'已收到这份洗护了吗？',content:'确认后，体验正装券将到账',confirmText:'确认收货',success:r=>{if(r.confirm&&this.current())void this.claimAction('receive');}});},
- cancelClaim(){wx.showModal({title:'取消这次领取？',content:'兑换券将返还至我的奖励',confirmText:'取消领取',success:r=>{if(r.confirm&&this.current())void this.claimAction('cancel');}});},
- openReturn(){if(!this.data.busy)this.setData({returnOpen:true,returnReason:''});},closeReturn(){if(!this.data.busy)this.setData({returnOpen:false});},
- editReturn(event:WechatMiniprogram.Input){if(!this.data.busy)this.setData({returnReason:event.detail.value});},
- submitReturn(){if(this.data.returnReason.trim().length<3){this.setData({error:'请简单说明遇到的问题'});return;}void this.claimAction('request_return');},
+   this.setData({returnOpen:false,returnReason:'',newCoupon:action==='receive',busy:false});await this.load();
+  }catch(error){if(this.current(epoch)){
+   const denied=[401,403,404].includes((error as {status?:number})?.status??0);
+   this.setData(denied?{...empty,error:rewardCopy(error)}:this.data.returnOpen?{returnError:rewardCopy(error)}:{error:rewardCopy(error)});
+  }}finally{if(this.current(epoch))this.setData({busy:false});}},
+ receive(){this.confirmClaim('receive');},
+ cancelClaim(){this.confirmClaim('cancel');},
+ confirmClaim(action:'receive'|'cancel'){
+  const claim=this.data.claim,epoch=this.epoch;
+  if(!this.current()||this.data.loading||this.data.busy||!claim||claim.state!==(action==='receive'?'shipped':'placed'))return;
+  this.setData({busy:true});
+  const done=(confirmed:boolean)=>{
+   if(!this.current(epoch))return;
+   this.setData({busy:false});
+   if(confirmed&&this.data.claim?.id===claim.id&&this.data.claim.version===claim.version)void this.claimAction(action);
+  };
+  wx.showModal({...(action==='receive'
+   ?{title:'已收到这份洗护了吗？',content:'确认后，体验正装券将到账',confirmText:'确认收货'}
+   :{title:'取消这次领取？',content:'兑换券将返还至我的奖励',confirmText:'取消领取'}),
+   success:r=>done(r.confirm),fail:()=>done(false)});
+ },
+ openReturn(){if(this.current()&&!this.data.loading&&!this.data.busy&&this.data.claim)this.setData({returnOpen:true,returnReason:'',returnError:''});},closeReturn(){if(!this.data.busy)this.setData({returnOpen:false});},
+ editReturn(event:WechatMiniprogram.Input){if(!this.data.busy)this.setData({returnReason:event.detail.value,returnError:''});},
+ submitReturn(){if(this.data.returnReason.trim().length<3){this.setData({returnError:'请至少填写 3 个字'});return;}void this.claimAction('request_return');},
  copyTracking(){if(this.data.claim?.trackingNumber)wx.setClipboardData({data:this.data.claim.trackingNumber});},
  async loadClaimTracking(recoverBinding:unknown=true){
   const claim=this.data.claim;

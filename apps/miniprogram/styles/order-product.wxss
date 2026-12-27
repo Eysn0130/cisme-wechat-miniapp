@@ -1,6 +1,7 @@
 .order-product {
   display: flex;
   align-items: center;
+  min-width: 0;
   gap: 18rpx;
 }
 .order-product__image {
@@ -31,6 +32,9 @@
 }
 .order-product__amount {
   flex: none;
+  max-width: 38%;
+  text-align: right;
+  overflow-wrap: anywhere;
   color: var(--cisme-ink);
   font-size: .875rem;
   font-weight: 600;

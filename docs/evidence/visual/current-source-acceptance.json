@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "2bdbf20f05267d198324f92c398cbd1c2947655a1f5a636471c3d03df8155fca",
+  "packageSourceSha256": "45d6ad943790c24434c9a6ea4bd2a02ac971bf7c4e28db7162d5ef5e4b9113e5",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-27 收货核验、原单等待期和统一提取状态。全路由、字号、状态和 iOS、Android 真机验收未完成。",
+  "note": "2026-12-28 护理欢迎页、会员、交易、分享官和管理端交互修复。按现有标准保留所有待核验状态，模拟器不能替代真机。",
   "previousSourceRecord": {
-    "packageSourceSha256": "68c6286d1426ffc61e3a7de15676f29565166c19300305531960418bd415564e",
-    "scope": "0.1.113 已由经营者确认选用，不能覆盖本轮原单等待期、收货核验与跨日对账变更。"
+    "packageSourceSha256": "2bdbf20f05267d198324f92c398cbd1c2947655a1f5a636471c3d03df8155fca",
+    "scope": "体验版 0.1.114 的历史截图与回执仅适用于上一版，不作为本版通过依据。"
   },
   "pendingSourceRebind": false
 }

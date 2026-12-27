@@ -5,7 +5,6 @@
     <view wx:if="{{error}}" class="state state--error" aria-live="assertive"><text>{{error}}</text><button wx:if="{{!id}}" class="text-button" bindtap="back">返回</button><button wx:else class="text-button" bindtap="load">重新加载</button></view>
     <block wx:if="{{detail && !loading}}">
       <view class="member-hero">
-        <text class="eyebrow">{{detail.member.commercialEligible?'CISME MEMBER':'成员资料'}}</text>
         <text class="ux-strong">{{detail.member.displayName}}</text>
         <text class="ux-small">{{detail.member.commercialEligible?'商业会员':detail.member.membershipState==='active'?'资格暂不可用':detail.member.membershipState==='suspended'?'资格暂停':detail.member.membershipState==='expired'?'资格到期':'普通用户'}} · {{detail.member.accountStatus==='active'?'账号正常':'账号受限'}}</text>
       </view>
@@ -17,11 +16,11 @@
         <view wx:if="{{detail.scope.referrals}}" class="member-fact"><text>推荐码</text><text class="ux-strong">{{detail.member.referralCode||'尚未生成'}}</text></view>
         <view wx:if="{{detail.rate}}" class="member-fact"><text>当前费率</text><text class="ux-strong">{{rateLabel}}</text></view>
         <text wx:if="{{detail.rate}}" class="member-caveat">调整仅影响生效后的新订单，已有订单保留原费率。</text>
-        <view wx:if="{{detail.commission}}" class="member-fact"><text>可用佣金</text><text class="ux-strong">{{detail.commission.availableCents}} 分 · 当前不可结算</text></view>
+        <view wx:if="{{detail.commission}}" class="member-fact"><text>商业会员佣金</text><text class="ux-strong">{{legacyCommission}}{{detail.commission.settlementAvailable?'':' · 暂不可结算'}}</text></view>
         <view wx:if="{{canManageMembership || canManageRate}}" class="member-actions">
           <picker wx:if="{{canManageMembership && detail.membershipPolicy.kind==='operator_explicit' && (detail.member.membershipState==='none' || detail.member.expiresAt)}}" mode="date" start="{{expiryMinDate}}" value="{{expiryDate||expiryMinDate}}" bindchange="chooseExpiryDate" disabled="{{busy}}" aria-label="选择资格截止日"><view class="rate-form-input">{{expiryDate?'有效至 '+expiryDate:'选择资格截止日'}}</view></picker>
-          <button wx:if="{{canManageMembership}}" data-state="active" class="{{busy ? 'control--disabled' : ''}}" bindtap="changeMembership" disabled="{{busy}}">变更／续期资格</button>
-          <button wx:if="{{canManageMembership}}" data-state="suspended" class="{{busy || detail.member.membershipState!=='active' ? 'control--disabled' : ''}}" bindtap="changeMembership" disabled="{{busy || detail.member.membershipState!=='active'}}">暂停资格</button>
+          <button wx:if="{{canManageMembership}}" data-state="active" class="member-activate {{busy ? 'control--disabled' : ''}}" bindtap="changeMembership" disabled="{{busy}}">{{detail.member.membershipState==='none'?'开通资格':detail.member.membershipState==='suspended'?'恢复资格':'变更或续期'}}</button>
+          <button wx:if="{{canManageMembership && detail.member.membershipState==='active'}}" data-state="suspended" class="member-suspend {{busy || detail.member.membershipState!=='active' ? 'control--disabled' : ''}}" bindtap="changeMembership" disabled="{{busy || detail.member.membershipState!=='active'}}">暂停资格</button>
           <button wx:if="{{canManageRate}}" class="{{busy ? 'control--disabled' : ''}}" bindtap="openRateForm" disabled="{{busy}}">设置会员费率</button>
         </view>
       </view>
@@ -39,8 +38,8 @@
           <text class="ux-small">{{section==='referrals'?'已确认直接关系 · 已核实付款 '+item.verifiedOrderCount+' 笔':section==='posts'?'查看公开内容':item.orderNumber+' · '+item.statusLabel+(item.transactionSourceKind==='synthetic_nonproduction'?' · 合成测试':'')}}</text>
           <text wx:if="{{section==='orders'}}" class="ux-small">{{item.totalLabel}}{{orderMode==='attributed-orders'&&item.rateLabel?' · 订单费率 '+item.rateLabel:''}}{{orderMode==='attributed-orders'&&item.commissionLabel?' · 佣金净流水 '+item.commissionLabel:''}}</text>
         </button>
-        <button wx:if="{{visibleCursor}}" class="text-button {{sectionLoadingMore?'control--disabled':''}}" bindtap="loadMoreSection" disabled="{{sectionLoadingMore}}" loading="{{sectionLoadingMore}}">加载更多</button>
-        <text wx:if="{{sectionError}}" class="state state--error">{{sectionError}}</text><button wx:if="{{sectionError}}" class="text-button" bindtap="retrySection">重试</button>
+        <button wx:if="{{visibleCursor&&!sectionError}}" class="text-button {{sectionLoadingMore?'control--disabled':''}}" bindtap="loadMoreSection" disabled="{{sectionLoadingMore}}" loading="{{sectionLoadingMore}}">加载更多</button>
+        <text wx:if="{{sectionError}}" class="state state--error" aria-live="assertive">{{sectionError}}</text><button wx:if="{{sectionError}}" class="text-button" bindtap="retrySection">重试</button>
       </view>
       <view wx:if="{{actionStatus}}" class="state" aria-live="polite">{{actionStatus}}</view><view wx:if="{{actionError}}" class="state state--error" aria-live="assertive">{{actionError}}</view>
     </block>
