@@ -20,7 +20,7 @@ it('uses only server capabilities for management and keeps customer reads owner-
 it('does not confuse returned stock, channel acceptance and verified refund success',async()=>{const p=await page(true);expect(p.normalize({...record,state:'refund_pending',refund:{submissionState:'accepted'},resolved:false}).label).toBe('退款处理中');expect(p.normalize({...record,resolved:true}).label).toBe('已退款');expect(p.selectActions({...record,state:'return_received',kind:'return_refund'})).toEqual([]);p.data.capabilities=['commerce.return.inspect'];expect(p.selectActions({...record,state:'return_received'})).toEqual([{action:'inspect_return',label:'提交质检',primary:true}]);});
 it('uses the same key/payload after uncertainty and blocks duplicate submission',async()=>{const p=await page();p.selection=record.id;p.data.selected=record;p.data.available=[{action:'cancel',label:'撤回申请'}];p.data.note='原始合成说明';let reject!:(e:any)=>void;m.request.mockImplementationOnce(()=>new Promise((_,r)=>reject=r));const event={currentTarget:{dataset:{action:'cancel'}}};const write=p.submit(event);await Promise.resolve();await p.submit(event);reject({status:504});await write;const original=structuredClone(p.pending);p.data.note='不能替换原请求';m.request.mockResolvedValueOnce(record).mockResolvedValueOnce({items:[record],nextCursor:null}).mockResolvedValueOnce(record);await p.submit(event);const writes=m.request.mock.calls.map(([x])=>x).filter(x=>x.method==='POST');expect(writes).toHaveLength(2);for(const w of writes){expect(w.idempotencyKey).toBe(original.key);expect(w.data.note).toBe('原始合成说明');}});
 it('clears private data and ignores late responses on hide',async()=>{const p=await page();let resolve!:(e:any)=>void;m.request.mockImplementationOnce(()=>new Promise(r=>resolve=r));p.data.note='合成私密说明';const load=p.load();p.onHide();resolve({items:[record],nextCursor:null});await load;expect(p.data.items).toEqual([]);expect(p.data.note).toBe('');expect(p.data.coreReady).toBe(false);});
-it('requires fresh facts and explicit reconciliation after an interrupted request',async()=>{const p=await page();p.selection=record.id;p.data.selected=record;p.data.available=[{action:'cancel',label:'撤回申请'}];p.data.note='合成未确认操作';m.request.mockRejectedValueOnce({status:504});const event={currentTarget:{dataset:{action:'cancel'}}};await p.submit(event);await p.reconcile();expect(p.pending).not.toBeNull();expect(p.data.notice).toContain('刷新');p.onHide();expect(p.pending).toBeNull();expect(p.data.needsReconcile).toBe(true);await p.onShow();p.data.note='新的申请';await p.submit(event);expect(m.request.mock.calls.filter(([x])=>x.method==='POST')).toHaveLength(1);await p.reconcile();expect(p.data.needsReconcile).toBe(false);expect(p.data.note).toBe('');});
+it('requires fresh facts and explicit reconciliation after an interrupted request',async()=>{const p=await page();p.selection=record.id;p.data.selected=record;p.data.available=[{action:'cancel',label:'撤回申请'}];p.data.note='合成未确认操作';m.request.mockRejectedValueOnce({status:504});const event={currentTarget:{dataset:{action:'cancel'}}};await p.submit(event);await p.reconcile();expect(p.pending).not.toBeNull();expect(p.data.notice).toContain('核对');m.request.mockResolvedValueOnce(record);await vi.advanceTimersByTimeAsync(6000);expect(p.data.reconciliationReady).toBe(true);expect(p.pending).not.toBeNull();p.onHide();expect(p.pending).toBeNull();expect(p.data.needsReconcile).toBe(true);await p.onShow();p.data.note='新的申请';await p.submit(event);expect(m.request.mock.calls.filter(([x])=>x.method==='POST')).toHaveLength(1);await p.reconcile();expect(p.data.needsReconcile).toBe(false);expect(p.data.note).toBe('');});
 it('revocation and session change erase case contacts and pending text',async()=>{const p=await page(true);p.data.selected={...record,returnDestination:{phone:'synthetic'}};p.data.note='private';m.authority.mockResolvedValueOnce({version:1,managementAvailable:false,capabilities:[]});await p.recheck();expect(p.data.selected).toBeNull();expect(p.data.note).toBe('');expect(p.data.coreReady).toBe(false);const q=await page();token='changed';await q.recheck();expect(q.data.items).toEqual([]);expect(q.data.coreReady).toBe(false);});
 it('does not write after a modal returns to a different account',async()=>{const p=await page();p.selection=record.id;p.data.selected=record;p.data.available=[{action:'cancel',label:'撤回申请'}];p.data.note='合成审批说明';(globalThis as any).wx.showModal=(o:any)=>{token='another';o.success({confirm:true});};await p.submit({currentTarget:{dataset:{action:'cancel'}}});expect(m.request.mock.calls.some(([x])=>x.method==='POST')).toBe(false);});
 it('offers remaining-item application only after the current case closes',async()=>{
@@ -217,4 +217,19 @@ it('rehydrates an authorized return after the camera hides it and ignores a stal
   p.onUnload();
  }
  expect(m.request.mock.calls.filter(([input])=>input.method==='POST')).toHaveLength(0);
+});
+
+it('updates a visible case list without replacing paged results or reading while hidden',async()=>{
+ const p=await page();
+ m.request.mockResolvedValueOnce({items:[{...record,state:'need_info'}],nextCursor:'more'});
+ await vi.advanceTimersByTimeAsync(6000);
+ expect(p.data.items[0].state).toBe('need_info');
+ m.request.mockResolvedValueOnce({items:[{...record,id:'older'}],nextCursor:null});
+ await p.load(true);
+ await vi.advanceTimersByTimeAsync(12000);
+ expect(p.data.items.map((row:any)=>row.id)).toEqual([record.id,'older']);
+ expect(m.request).toHaveBeenCalledTimes(3);
+ p.onHide();
+ await vi.advanceTimersByTimeAsync(12000);
+ expect(m.request).toHaveBeenCalledTimes(3);
 });

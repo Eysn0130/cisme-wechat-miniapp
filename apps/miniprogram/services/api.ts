@@ -250,11 +250,18 @@ function requestId(): string { return `wx-${Date.now().toString(36)}-${Math.rand
 const approvedRetryReads = new Set([
   "/v1/bootstrap/home", "/v1/bootstrap/profile", "/v1/bootstrap/settings",
   "/v1/me", "/v1/community/featured", "/v1/capabilities", "/v1/identity/capabilities", "/v1/legal", "/v1/catalog",
-  "/v1/me/support/summary", "/v1/me/authority"
+  "/v1/me/support/summary", "/v1/me/authority", "/v1/me/consents", "/v1/me/privacy-requests",
+  "/v1/ugc/status", "/v1/management/attention", "/v1/management/privacy-requests",
+  "/v1/management/ugc/posts", "/v1/management/ugc/reports", "/v1/management/ugc/appeals",
+  "/v1/management/points", "/v1/management/points/redemptions", "/v1/management/points/suggestions"
 ]);
 function retryDelayMs(error: unknown, options: RequestOptions): number | null {
   const path = options.path.split("?")[0] ?? "";
-  const approved = approvedRetryReads.has(path) || /^\/v1\/catalog\/[a-z0-9][a-z0-9-]{2,63}$/.test(path);
+  const approved = approvedRetryReads.has(path) ||
+    /^\/v1\/(?:me|management)\/sharing-officer(?:\/orders(?:\/[0-9a-f-]{36})?)?$/i.test(path) ||
+    /^\/v1\/(?:me|management(?:\/commerce)?)\/aftersales(?:\/[0-9a-f-]{36})?$/i.test(path) ||
+    /^\/v1\/(?:me\/ugc\/posts\/[0-9a-f-]{36}|management\/support\/conversations\/[0-9a-f-]{36}\/messages|me\/commerce\/recorded-commands\/[a-z-]+)$/i.test(path) ||
+    /^\/v1\/catalog\/[a-z0-9][a-z0-9-]{2,63}$/.test(path);
   if ((options.method ?? "GET") !== "GET" || !approved) return null;
   const problem = error as { status?: number; code?: string; retryAfterSeconds?: number } | null;
   if (problem?.status === 429) {
@@ -308,7 +315,7 @@ function performRequest<T>(options: RequestOptions): { promise: Promise<T>; abor
       throw { code: "REQUEST_SESSION_CHANGED", title: "登录状态已变化，请重新加载" };
     }
     if (requestEnvironment() !== environment)
-      throw { code: "REQUEST_ENVIRONMENT_CHANGED", title: "连接已变化，请刷新后核对操作结果" };
+      throw { code: "REQUEST_ENVIRONMENT_CHANGED", title: "连接已变化，请核对操作结果" };
     if (token === rightsSession && rightsSession && app.globalData.privacyRightsToken !== rightsSession)
       throw { code: "REQUEST_SESSION_CHANGED", title: "身份验证状态已变化，请重新加载" };
     const left = Math.ceil(deadline - measurementClock());

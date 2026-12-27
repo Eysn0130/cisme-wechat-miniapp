@@ -161,6 +161,7 @@ Page({
     cancelPageReads(this);const epoch=++this.governanceEpoch,identity=this.governanceIdentity();this.governanceOwner=identity;
     this.setData({loading:true,error:"",permissionDenied:false,...(!append?{governanceItems:[],governanceCursor:null,governanceTotal:null}:{})});
     try{const page=await pageRead<{items:any[];nextCursor:string|null;matchingTotal:number}>(this,{path:`/v1/management/ugc/${this.data.governanceTab}?limit=30${cursor?`&cursor=${encodeURIComponent(cursor)}`:""}`});
+      if(!this.governanceCurrent(epoch,identity))return;
       const gate=this.data.governanceTab==="appeals"?await pageRead<{publicEnabled:boolean}>(this,{path:"/v1/ugc/status",authMode:"public"}).catch(()=>({publicEnabled:false})):{publicEnabled:false};
       if(!this.governanceCurrent(epoch,identity))return;
       if(!Array.isArray(page.items)||!Number.isSafeInteger(page.matchingTotal))throw Error("INVALID_GOVERNANCE_PAGE");
@@ -187,7 +188,10 @@ Page({
       if(!current())return;this.setData({busy:false});wx.showToast({title:"已处理",icon:"success"});await this.loadGovernance();
     }catch(error){if(current()){
       if([401,403].includes(Number((error as {status?:number})?.status)))this.setData({governanceItems:[],governanceCursor:null,governanceTotal:0,permissionDenied:true,error:"当前账号没有举报与申诉处理权限"});
-      else this.setData({error:Number((error as {status?:number})?.status)===409?"记录已变化，请刷新核对":failure(error,"结果暂未确认，请刷新核对")});
+      else{
+        this.setData({busy:false,notice:Number((error as {status?:number})?.status)===409?"记录已变化，请核对最新状态":failure(error,"结果暂未确认，请核对最新状态")});
+        await this.loadGovernance();
+      }
     }}
     finally{if(current())this.setData({busy:false});else if(this.reviewVisible&&identity!==this.governanceIdentity())this.clearGovernance();}
   },

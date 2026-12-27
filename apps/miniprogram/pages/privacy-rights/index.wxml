@@ -57,7 +57,7 @@
 </view>
 <view class="rights-records-head">
 <view class="rights-title">申请进度</view>
-<button class="text-button rights-refresh {{loading||busy||replyBusy||exportBusy ? 'text-button--disabled' : ''}}" bindtap="load" disabled="{{loading||busy||replyBusy||exportBusy}}">{{loading ? '正在加载…' : '刷新'}}</button>
+
 </view>
 <view wx:if="{{loading}}" class="rights-loading" aria-role="status" aria-live="polite">正在读取申请记录…</view>
 <view wx:if="{{recordsLoaded && !records.length}}" class="state">还没有申请记录</view>
@@ -123,7 +123,7 @@
 <button class="text-button rights-copy-id" data-id="{{item.id}}" bindtap="copyRequestId" aria-label="复制申请编号">申请编号 · {{item.shortId}}</button>
 </view>
 <view wx:if="{{moreError}}" class="state state--error" aria-live="polite">{{moreError}}</view>
-<button wx:if="{{nextCursor}}" class="text-button rights-refresh {{loadingMore || loading || busy || replyBusy || exportBusy ? 'text-button--disabled' : ''}}" bindtap="loadMore" loading="{{loadingMore}}" disabled="{{loadingMore || loading || busy || replyBusy || exportBusy}}">{{loadingMore ? '正在加载后续记录…' : '加载更多记录'}}</button>
+<button wx:if="{{nextCursor}}" class="text-button rights-more {{loadingMore || loading || busy || replyBusy || exportBusy ? 'text-button--disabled' : ''}}" bindtap="loadMore" loading="{{loadingMore}}" disabled="{{loadingMore || loading || busy || replyBusy || exportBusy}}">{{loadingMore ? '正在加载后续记录…' : '加载更多记录'}}</button>
 </block>
 <block wx:else>
 <view class="state">登录后可提交申请</view>

@@ -1,4 +1,5 @@
 <page-meta page-style="{{agreementOpen || sheet ? 'overflow: hidden;' : ''}}"/>
+<import src="/templates/officer-product.wxml"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root officer-root {{giftMode?'officer-root--gift':''}}" style="{{chromeStyle}}">
  <view class="topbar" aria-hidden="{{agreementOpen||!!sheet}}"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">{{giftMode?'体验装分享':referrerOnly?'我的推荐人':'分享官'}}</text></view>
  <view class="page page--stack officer-page" aria-hidden="{{agreementOpen||!!sheet}}">
@@ -38,7 +39,7 @@
    <block wx:else>
      <view wx:if="{{hasDashboard&&!reviewApproved}}" class="officer-navigation">
       <section-tabs items="{{tabs}}" value="{{tab}}" bindchange="changeTab" disabled="{{busy||pending}}" label="分享官分类" fill="{{true}}"/>
-      <view wx:if="{{tab==='orders'&&!orderLineId}}" class="officer-order-filters">
+      <view wx:if="{{tab==='orders'}}" class="officer-order-filters">
        <picker range="{{monthOptions}}" range-key="label" value="{{monthIndex}}" bindchange="selectOrderFilter" data-filter="month" disabled="{{loading||busy||pending}}" aria-label="按下单月份筛选">
         <view class="officer-filter"><image class="officer-calendar" src="/pages/sharing-officer/assets/order-calendar.svg" aria-hidden="true"/><text>{{monthOptions[monthIndex].label}}</text><view class="officer-filter-chevron" aria-hidden="true"/></view>
        </picker>
@@ -114,38 +115,33 @@
      <text wx:if="{{wallet.officer.reviewReason&&(wallet.officer.state==='rejected'||wallet.officer.state==='suspended'||wallet.officer.state==='terminated')}}" class="officer-copy">{{wallet.officer.reviewReason}}</text>
     </view>
     <block wx:if="{{tab==='overview'&&!reviewApproved}}">
-     <button wx:if="{{wallet.awaitingTransferOrderId}}" class="officer-transfer-entry {{busy||pending||loading?'control--disabled':''}}"
-      bindtap="openPendingTransfer" disabled="{{busy||pending||loading}}" hover-class="officer-pressed">
-      <view><text>历史订单待确认收款</text><text class="officer-transfer-limit">转账后 24 小时内有效</text></view>
-      <view class="officer-entry-action"><text>查看订单</text><view class="officer-arrow" aria-hidden="true"/></view>
-     </button>
      <view wx:if="{{hasDashboard}}" class="officer-income">
       <view class="officer-between">
        <text class="officer-strong">累计到账</text>
-       <button wx:if="{{confirmingProfit||wallet.policy.wechatProfitSharing||wallet.policy.wechatOfficerTransfer}}"
+       <button wx:if="{{confirmingProfit||wallet.policy.wechatProfitSharing}}"
         class="action-text officer-rules-toggle" bindtap="toggleRules" aria-expanded="{{rulesOpen}}" hover-class="officer-pressed">
         <text>收益规则</text><view class="officer-filter-chevron {{rulesOpen?'officer-filter-chevron--up':''}}" aria-hidden="true"/>
        </button>
       </view>
-      <view class="officer-received"><text class="officer-unit">¥</text>{{metrics.settledNetCents}}</view>
+      <view class="officer-received" aria-live="polite"><text wx:if="{{metrics.settledNetCents&&metrics.settledNetCents!=='—'}}" class="officer-unit">¥</text>{{metrics.settledNetCents||'—'}}</view>
       <view class="officer-metrics">
        <view>
-        <text>待结算 · 税前</text><text class="officer-money">¥{{metrics.pendingDisplay}}</text>
+        <text>待处理 · 税前</text><text class="officer-money">{{metrics.pendingDisplay==='—'?'—':'¥'+metrics.pendingDisplay}}</text>
         <text wx:if="{{wallet.metrics.attributionReviewCents > 0}}" class="officer-metrics__review">{{wallet.metrics.pendingCents > 0 ? '含待审核 ¥'+metrics.attributionReviewCents : '归属待财务审核'}}</text>
        </view>
-       <view><text>已解冻 · 税前</text><text class="officer-money">¥{{metrics.availableCents}}</text></view>
+       <view><text>已解冻 · 税前</text><text class="officer-money">{{metrics.availableCents&&metrics.availableCents!=='—'?'¥'+metrics.availableCents:'—'}}</text></view>
       </view>
       <view wx:if="{{wallet.metrics.outstandingRecoveryCents}}" class="officer-recovery-sum"><text wx:if="{{wallet.metrics.recoveryCashCents}}">待抵扣 ¥{{metrics.recoveryCashCents}}</text><text wx:if="{{wallet.metrics.recoveryTaxCents}}">待核税 ¥{{metrics.recoveryTaxCents}}</text></view>
      </view>
-     <view wx:if="{{(confirmingProfit||wallet.policy.wechatProfitSharing||wallet.policy.wechatOfficerTransfer)&&(hasDashboard?rulesOpen:(canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-profit-rule">
-      <text class="officer-strong">微信零钱收款</text>
-      <text>按退款后的商品实付计算，佣金 30%，预留税费 3%，收益 27%。历史退款另行抵扣。</text>
-      <text wx:if="{{wallet.policy.wechatProfitSharing}}">新订单收货满 {{releaseDays}} 天且无售后争议后分账。</text>
-      <text wx:if="{{wallet.policy.wechatOfficerTransfer}}">符合条件的历史订单通过商家转账发放，须在 24 小时内逐笔确认。</text>
+     <view wx:if="{{(confirmingProfit||wallet.policy.wechatProfitSharing)&&(hasDashboard?rulesOpen:(canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-profit-rule">
+      <text class="officer-strong">微信分账</text>
+      <text>按扣除退款后的商品实付计算，佣金 30%，预留税费 3%，收益 27%。</text>
+      <text wx:if="{{wallet.policy.wechatProfitSharing}}">确认收货满 {{releaseDays}} 天且无售后争议后，符合条件的收益自动分至微信零钱。</text>
+      <text>已到账订单发生退款时，从后续收益中抵扣。</text>
      </view>
      <view wx:if="{{confirmingProfit||((canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-application">
       <view wx:if="{{confirmingProfit&&agreement}}" class="officer-between">
-       <text class="officer-strong">收款前请确认新版协议</text><text class="officer-muted">{{agreement.version}}</text>
+       <text class="officer-strong">分账前请确认合作协议</text><text class="officer-muted">{{agreement.version}}</text>
       </view>
       <view wx:if="{{agreement}}" class="officer-agreement-row">
        <button wx:if="{{canConfirm&&agreement.effectiveOn}}" class="officer-agreement-check {{loading||busy||pending?'control--disabled':''}}" bindtap="toggleAgreement" disabled="{{loading||busy||pending}}" aria-role="checkbox" aria-checked="{{agreementChecked}}" aria-label="{{'我已阅读并同意'+agreement.title}}"><view class="officer-agreement-check__mark {{agreementChecked ? 'officer-agreement-check__mark--on' : ''}}"><image wx:if="{{agreementChecked}}" src="/assets/icons/check-white.svg" aria-hidden="true"/></view><text>我已阅读并同意</text></button>
@@ -160,7 +156,9 @@
      </view>
     </block>
     <block wx:if="{{hasDashboard&&!reviewApproved}}">
-     <block wx:if="{{tab==='overview'}}"><button wx:if="{{wallet.canShare}}" class="officer-gift-entry {{busy||pending?'control--disabled':''}}" bindtap="openGiftSharing" disabled="{{busy||pending}}"><image src="/assets/cisme/travel-reward-share-v2.jpg" mode="aspectFill"/><view><text class="officer-strong">旅行洗护礼遇</text><text class="officer-muted">分享体验装</text></view><image class="officer-gift-chevron" src="/assets/icons/caret-right-muted.svg"/></button><view class="officer-between officer-section officer-promotion-section"><text>推广商品</text><text wx:if="{{wallet.officer.state!=='promotion_only'&&!wallet.policy.wechatProfitSharing&&wallet.policy.bankPayoutRetired===false}}" class="officer-muted">佣金 {{rate}}%</text></view>
+     <block wx:if="{{tab==='overview'}}">
+      <block wx:if="{{wallet.canShare}}">
+      <button class="officer-gift-entry {{busy||pending?'control--disabled':''}}" bindtap="openGiftSharing" disabled="{{busy||pending}}"><image src="/assets/cisme/travel-reward-share-v2.jpg" mode="aspectFill"/><view><text class="officer-strong">旅行洗护礼遇</text><text class="officer-muted">分享体验装</text></view><image class="officer-gift-chevron" src="/assets/icons/caret-right-muted.svg"/></button><view class="officer-between officer-section officer-promotion-section"><text>推广商品</text></view>
       <button wx:for="{{products}}" wx:key="code" class="officer-product {{busy||pending||!wallet.canShare ? 'control--disabled' : ''}}" data-code="{{item.code}}" bindtap="promote" disabled="{{busy||pending||!wallet.canShare}}">
        <view class="officer-product__thumb">
         <image class="officer-product__image" src="{{item.displayImage}}" mode="aspectFill"/>
@@ -168,8 +166,8 @@
        <view><text class="officer-strong">{{item.name}}</text><text class="officer-muted">{{item.price?'¥'+item.price:''}}</text></view>
        <text class="officer-link">分享</text>
       </button>
-      <view wx:if="{{!products.length&&!loading}}" class="officer-empty">暂无可推广商品</view><button wx:if="{{moreProducts}}" class="action-text officer-more {{loading||busy ? 'control--disabled' : ''}}" bindtap="moreProducts" disabled="{{loading||busy}}">加载更多</button>
-      <text wx:if="{{wallet.officer.state!=='promotion_only'&&!wallet.policy.wechatProfitSharing&&wallet.policy.bankPayoutRetired===false}}" class="officer-note">收货满 {{releaseDays}} 天且无进行中售后时可结算。</text>
+      <view wx:if="{{!products.length&&!loading&&!error}}" class="officer-empty">暂无可推广商品</view><button wx:if="{{moreProducts}}" class="action-text officer-more {{loading||busy ? 'control--disabled' : ''}}" bindtap="moreProducts" disabled="{{loading||busy}}">加载更多</button>
+      </block>
      </block>
      <block wx:elif="{{tab==='customers'}}">
       <view wx:if="{{items.length}}" class="officer-customer-list" aria-label="当前归属客户">
@@ -190,45 +188,29 @@
       <view wx:elif="{{!loading&&!error}}" class="officer-empty">暂无当前归属客户</view>
       <button wx:if="{{hasMore}}" class="action-text officer-more {{loading||busy ? 'control--disabled' : ''}}" bindtap="more" disabled="{{loading||busy}}">加载更多</button>
      </block>
-     <block wx:else><view wx:if="{{orderLineId}}" class="officer-between officer-section"><text>{{sourcePeriod}} 月结来源</text><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="clearSource" disabled="{{busy}}">查看全部</button></view><view wx:if="{{!items.length&&!loading&&!error}}" class="officer-empty">{{tab==='orders'?(wallet.metrics.orderCount?'暂无符合条件的订单':'还没有推广订单'):'暂无历史月结'}}</view>
+     <block wx:elif="{{tab==='orders'}}">
+      <view wx:if="{{!items.length&&!loading&&!error}}" class="officer-empty">{{wallet.metrics.orderCount?'暂无符合条件的订单':'还没有推广订单'}}</view>
       <block wx:for="{{items}}" wx:key="id">
-      <view wx:if="{{tab==='orders'&&item.group}}" class="officer-order-day" aria-role="heading">{{item.group}}</view>
-      <button class="officer-record {{tab==='orders'?'officer-record--order':''}} {{busy||loading ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="detail" disabled="{{busy||loading}}" hover-class="officer-pressed">
-       <block wx:if="{{tab==='orders'}}">
+       <view wx:if="{{item.group}}" class="officer-order-day" aria-role="heading">{{item.group}}</view>
+       <button class="officer-record officer-record--order {{busy||loading ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="detail" disabled="{{busy||loading}}" hover-class="officer-pressed">
         <view class="officer-buyer">
          <member-avatar src="{{item.buyer.avatar}}" kind="{{item.buyer.badge}}" size="{{32}}" badge-size="{{25}}" label="{{item.buyer.badgeLabel}}" decorative="{{!item.buyer.badge}}"/>
          <text class="officer-buyer-name officer-buyer-name--flex">{{item.buyer.name}}</text>
          <text wx:if="{{item.time}}" class="officer-order-time" aria-label="{{item.orderedAt+' 下单'}}">{{item.time}}</text>
         </view>
-        <view class="order-product">
-         <view class="officer-order-thumb">
-          <image class="order-product__image" src="{{item.image}}" mode="aspectFill" aria-hidden="true"/>
-          <text wx:if="{{item.label==='待发货'||item.label==='待收货'}}" class="officer-order-mask">{{item.label}}</text>
-         </view>
-         <view class="order-product__content">
-          <text class="order-product__name">{{item.productName}}</text>
-          <text class="order-product__spec">{{item.variant ? item.variant+' · ' : ''}}× {{item.quantity}}</text>
-          <text wx:if="{{item.label!=='待发货'&&item.label!=='待收货'&&item.label!==item.profit.label&&item.label!=='历史待核对'}}" class="officer-link">{{item.label}}</text>
-         </view>
-         <view class="order-product__amount"><text wx:if="{{item.profit||item.legacyGross}}" class="officer-paid-label">商品实付</text>¥{{item.cash}}</view>
+        <template is="officer-order-product" data="{{order:item}}"/>
+        <text wx:if="{{item.refundedMerchandiseCents}}" class="officer-refunded">已退商品款 ¥{{item.refund}}</text>
+        <view wx:if="{{item.profit}}" class="officer-order-income {{item.profit.review?'officer-order-income--review':''}}">
+         <text>{{item.profit.label}}</text>
+         <text wx:if="{{item.profit.net}}">{{item.profit.amountLabel}} <text class="officer-order-value">¥{{item.profit.net}}</text></text>
         </view>
-        <view wx:if="{{item.legacyGross}}" class="officer-order-income"><text>历史待核对</text><text>未付税前佣金 {{item.legacyGross}}</text></view>
-        <view wx:if="{{item.profit}}" class="officer-order-income {{item.profit.awaiting?'officer-order-income--due':''}}">
-         <text>{{item.profit.transfer?'历史单':'新单'}} · {{item.profit.label}}</text>
-         <text wx:if="{{item.profit.net}}">{{item.profit.amountLabel}} ¥{{item.profit.net}}</text>
+        <view wx:elif="{{item.legacyGross}}" class="officer-order-income officer-order-income--review">
+         <text>待核对</text><text wx:if="{{item.legacyGross!=='待核对'}}">未付税前佣金 {{item.legacyGross}}</text>
         </view>
-        <text wx:if="{{item.profit.awaiting}}" class="officer-order-limit">{{item.deadline}} 前确认</text>
-        <view wx:if="{{item.attributionReviewPending}}" class="officer-between officer-muted officer-attribution-status">
-         <text>归属待财务审核</text><text wx:if="{{item.attributionReviewCents > 0}}">待结算 ¥{{item.attributionEstimate}}</text>
+        <view wx:elif="{{item.attributionReviewPending}}" class="officer-order-income">
+         <text>归属待审核</text><text wx:if="{{item.attributionReviewCents > 0}}">税前佣金 ¥{{item.attributionEstimate}}</text>
         </view>
-        <view wx:if="{{item.refundedMerchandiseCents}}" class="officer-muted">已退商品款 ¥{{item.refund}}</view>
-       </block>
-       <block wx:else>
-        <view class="officer-between"><text class="officer-strong">{{item.period}} 月结</text><text class="officer-link">{{item.label}}</text></view>
-        <view class="officer-between officer-muted"><text>{{item.date}}</text><text>税前 ¥{{item.gross}}</text></view>
-        <view wx:if="{{item.offsetCents}}" class="officer-between officer-muted"><text>历史抵扣</text><text>−¥{{item.offset}}</text></view><view wx:if="{{item.taxCents!==null}}" class="officer-between officer-muted"><text>扣税 ¥{{item.tax}}</text><text>{{item.state==='paid'?'实付':'原核定金额'}} ¥{{item.net}}</text></view>
-       </block>
-      </button>
+       </button>
       </block>
       <button wx:if="{{hasMore}}" class="action-text officer-more {{loading||busy ? 'control--disabled' : ''}}" bindtap="more" disabled="{{loading||busy}}">加载更多</button>
      </block>
@@ -238,10 +220,10 @@
  </view>
  <view wx:if="{{giftMode&&wallet.canShare&&giftActivities.length}}" class="officer-gift-footer"><text wx:if="{{giftError}}" class="officer-error">{{giftError}}</text><button wx:if="{{giftShare}}" class="primary {{loading||!giftAvailable?'primary--disabled':''}}" open-type="share" disabled="{{loading||!giftAvailable}}">分享这份礼遇</button><button wx:else class="primary {{loading||giftShareBusy||!giftAvailable?'primary--disabled':''}}" bindtap="retryGiftShare" loading="{{giftShareBusy}}" disabled="{{loading||giftShareBusy||!giftAvailable}}">{{!giftAvailable?'礼遇已领完':giftError?'重试分享':'准备分享'}}</button></view>
  <view wx:if="{{sheet&&sheet!=='purchases'}}" class="officer-mask" bindtap="close">
-  <view class="officer-sheet {{sheet==='detail'?(tab==='settlements'?'bill-sheet':'officer-order-sheet'):''}}" catchtap="stop" aria-role="dialog" aria-modal="true">
+  <view class="officer-sheet {{sheet==='detail'?'officer-order-sheet':''}}" catchtap="stop" aria-role="dialog" aria-modal="true">
    <view wx:if="{{sheet==='detail'}}" class="officer-sheet-grip" aria-hidden="true"/>
    <view class="officer-sheet-head">
-    <text>{{sheet==='customer'?'客户详情':sheet==='apply'?'申请分享官':sheet==='referrer'?'查找推荐人':sheet==='share'?'专属分享':sheet==='detail'&&tab==='settlements'?selected.month:'佣金明细'}}</text>
+    <text>{{sheet==='customer'?'客户详情':sheet==='apply'?'申请分享官':sheet==='referrer'?'查找推荐人':sheet==='share'?'专属分享':'佣金明细'}}</text>
     <button class="action-text {{sheet==='detail'?'bill-close':''}} {{busy ? 'control--disabled' : ''}}" bindtap="close" aria-label="关闭" disabled="{{busy}}"><image wx:if="{{sheet==='detail'}}" src="/assets/icons/close-plum.svg" aria-hidden="true"/><text wx:else>关闭</text></button>
    </view>
    <scroll-view scroll-y class="officer-sheet-scroll" enhanced show-scrollbar="{{false}}">
@@ -261,47 +243,37 @@
     <view wx:if="{{selected.refunded}}" class="officer-detail-row"><text>已退款</text><text>¥{{selected.refunded}}</text></view>
     <button class="customer-purchases" bindtap="purchases"><text>购置商品</text><text>{{selected.quantity}} 件</text><image class="officer-entry-caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></button>
   </block>
-  <block wx:elif="{{sheet==='detail'&&selected}}"><block wx:if="{{tab==='orders'||tab==='overview'}}">
+  <block wx:elif="{{sheet==='detail'&&selected}}">
    <view class="officer-buyer">
     <member-avatar src="{{selected.buyer.avatar}}" kind="{{selected.buyer.badge}}" size="{{32}}" badge-size="{{25}}" label="{{selected.buyer.badgeLabel}}" decorative="{{!selected.buyer.badge}}"/>
     <view class="officer-buyer-meta"><text class="officer-buyer-name">{{selected.buyer.name}}{{selected.buyer.card?' · '+selected.buyer.card:''}}</text><text wx:if="{{selected.orderedAt}}" class="officer-customer-caption">{{selected.orderedAt}} 下单</text></view>
    </view>
-   <text class="officer-strong">{{selected.productName}}</text>
+   <template is="officer-order-product" data="{{order:selected}}"/>
    <text class="officer-order-number" user-select="{{true}}">{{selected.orderNumber}}</text>
-   <view class="officer-detail-row"><text>商品实付</text><text>¥{{selected.cash}}</text></view>
    <view wx:if="{{selected.refundedMerchandiseCents}}" class="officer-detail-row"><text>已退商品款</text><text>¥{{selected.refund}}</text></view>
-   <include src="/templates/officer-profit.wxml"/>
-   <view wx:if="{{selected.profit.transfer&&!selected.profit.paidAt&&!selected.profit.closed}}" class="officer-receipt">
-    <view class="officer-between">
-     <text wx:if="{{selected.profit.awaiting}}" class="officer-receipt-limit">确认截止 {{selected.deadline}}（北京时间）</text>
-     <button class="action-text officer-refresh {{busy||historyLoading||loading?'control--disabled':''}}" bindtap="refreshTransfer" aria-label="刷新收款状态"
-      disabled="{{busy||historyLoading||loading}}">{{historyLoading?'刷新中':selected.profit.awaiting?'刷新':'刷新收款状态'}}</button>
-    </view>
-    <text wx:if="{{transferNotice}}" class="officer-receipt-notice" aria-live="polite">{{transferNotice}}</text>
-    <button wx:if="{{transferAllowed}}" class="primary {{busy||historyLoading||loading||pending?'primary--disabled':''}}" bindtap="confirmTransfer"
-     disabled="{{busy||historyLoading||loading||pending}}" loading="{{busy}}">确认收款</button>
-   </view>
-   <view wx:if="{{error}}" class="officer-error" aria-live="polite">
-    <text>{{error}}</text>
-    <button wx:if="{{!selected.profit.transfer||selected.profit.paidAt||selected.profit.closed}}" class="action-text" bindtap="retryHistory">重试</button>
-   </view>
-  <view wx:if="{{selected.legacyGross}}" class="officer-detail-row"><text>历史待核对</text><text>未付税前佣金 {{selected.legacyGross}}</text></view>
-  <block wx:if="{{!selected.profit}}"><view class="officer-detail-row"><text>下单时佣金比例</text><text>{{selected.rate}}%</text></view><view wx:if="{{!selected.legacyGross}}" class="officer-detail-row">
-   <view><text>待结算 · 税前</text><text wx:if="{{selected.attributionReviewPending}}" class="officer-muted">归属待财务审核</text></view>
-   <text>¥{{selected.pending}}</text>
-  </view><view wx:if="{{!selected.legacyGross}}" class="officer-detail-row"><text>已解冻 · 税前</text><text>¥{{selected.available}}</text></view><view class="officer-detail-row"><text>已结算 · 税前</text><text>¥{{selected.settled}}</text></view></block><view wx:if="{{selected.outstandingRecoveryCents}}" class="officer-detail-row"><text>待核销</text><text>¥{{selected.recovery}}</text></view><view wx:if="{{history.length}}" class="officer-section">佣金记录</view><view wx:if="{{historyLoading&&(!selected.profit.transfer||selected.profit.paidAt||selected.profit.closed)}}" class="officer-note" aria-role="status">正在加载</view>
-<view wx:for="{{history}}" wx:key="id" class="officer-history-record"><view class="officer-between"><text class="officer-strong">{{item.label}}</text><text wx:if="{{item.kind!=='payment_record'}}" class="officer-link">¥{{item.amount}}</text><text wx:else class="officer-link">{{item.stateLabel}}</text></view><text class="officer-muted">{{item.date}}</text>
- <block wx:if="{{item.kind==='payment_record'}}"><text class="officer-note">本单税前佣金 ¥{{item.orderGrossCents/100}} · {{item.period}} 月结</text><text class="officer-note">整笔月结税前 ¥{{item.gross}}{{item.offsetCents?' · 抵扣 ¥'+item.offset:''}} · 扣税 {{item.settlementTaxCents===null?'未核定':'¥'+item.tax}} · {{item.state==='paid'?'实付':'原核定金额'}} {{item.settlementNetCents===null?'未核定':'¥'+item.net}}</text></block>
- <text wx:if="{{item.kind==='recovery_record'}}" class="officer-note">实收 ¥{{item.received}} · 财务税务调整 ¥{{item.taxAdjustment}}</text><text wx:if="{{item.reference}}" class="officer-reference" user-select>{{item.reference}}</text>
-</view><button wx:if="{{historyMore}}" class="action-text officer-more {{historyLoading||busy ? 'control--disabled' : ''}}" bindtap="moreHistory" disabled="{{historyLoading||busy}}">更早的记录</button>
-</block>
-   <block wx:else>
-    <include src="/templates/officer-settlement.wxml"/>
-    <button class="bill-link action-text {{busy ? 'control--disabled' : ''}}" bindtap="settlementOrders" disabled="{{busy}}"><text>推广订单</text><image class="bill-arrow" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></button>
-    <text wx:if="{{selected.paymentReference}}" class="bill-window" user-select>付款流水 {{selected.paymentReference}}</text>
+   <view aria-live="polite"><include src="/templates/officer-profit.wxml"/></view>
+   <block wx:if="{{!selected.profit}}">
+    <view wx:if="{{selected.legacyGross}}" class="officer-detail-row"><text>未付税前佣金</text><text>{{selected.legacyGross==='待核对'?'待核对':selected.legacyGross+' · 待核对'}}</text></view>
+    <view wx:if="{{selected.attributionReviewPending}}" class="officer-detail-row"><text>归属待审核</text><text wx:if="{{selected.attributionReviewCents > 0}}">¥{{selected.attributionEstimate}}</text></view>
+    <view wx:if="{{selected.basisPoints}}" class="officer-detail-row"><text>下单时佣金比例</text><text>{{selected.rate}}%</text></view>
+    <view wx:if="{{!selected.legacyGross&&!selected.attributionReviewPending&&selected.pendingCents}}" class="officer-detail-row"><text>待处理 · 税前</text><text>¥{{selected.pending}}</text></view>
+    <view wx:if="{{!selected.legacyGross&&selected.availableCents}}" class="officer-detail-row"><text>已解冻 · 税前</text><text>¥{{selected.available}}</text></view>
+    <view wx:if="{{selected.settledCents}}" class="officer-detail-row"><text>已结清 · 税前</text><text>¥{{selected.settled}}</text></view>
    </block>
+   <view wx:if="{{selected.recoveryCashCents}}" class="officer-detail-row"><text>待抵扣</text><text>¥{{selected.recoveryCash}}</text></view>
+   <view wx:if="{{selected.recoveryTaxCents}}" class="officer-detail-row"><text>待核税</text><text>¥{{selected.recoveryTax}}</text></view>
+   <view wx:if="{{selected.outstandingRecoveryCents&&!selected.recoveryCashCents&&!selected.recoveryTaxCents}}" class="officer-detail-row"><text>待核对</text><text>¥{{selected.recovery}}</text></view>
+   <text wx:if="{{error}}" class="officer-error" aria-live="polite">{{error}}</text>
+   <view wx:if="{{history.length}}" class="officer-section">佣金记录</view>
+   <view wx:for="{{history}}" wx:key="id" class="officer-history-record">
+    <view class="officer-between"><text class="officer-strong">{{item.label}}</text><text class="officer-link">¥{{item.amount}}</text></view>
+    <text class="officer-muted">{{item.date}}</text>
+    <text wx:if="{{item.kind==='recovery_record'}}" class="officer-note">实收 ¥{{item.received}} · 税务调整 ¥{{item.taxAdjustment}}</text>
+   </view>
+   <view wx:if="{{historyLoading}}" class="officer-note" aria-role="status">正在加载</view>
+   <button wx:elif="{{historyMore}}" class="action-text officer-more {{busy ? 'control--disabled' : ''}}" bindtap="moreHistory" disabled="{{busy}}">更早的记录</button>
   </block>
-  <text wx:if="{{error&&(sheet!=='detail'||tab==='settlements')}}" class="officer-error">{{error}}</text><view wx:if="{{pending}}" class="officer-actions"><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="recover" disabled="{{busy}}">查询上次操作</button><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="recover" data-abandon="{{true}}" disabled="{{busy}}">结束这次请求</button></view>
+  <text wx:if="{{error&&sheet!=='detail'}}" class="officer-error">{{error}}</text><view wx:if="{{pending}}" class="officer-actions"><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="recover" disabled="{{busy}}">查询上次操作</button><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="recover" data-abandon="{{true}}" disabled="{{busy}}">结束这次请求</button></view>
  </scroll-view></view></view>
  <view wx:if="{{sheet==='purchases'&&selected}}" class="purchase-panel" aria-role="dialog" aria-modal="true" aria-label="购置商品">
   <view class="topbar"><button class="topbar__back customer-back" bindtap="purchaseBack" aria-label="返回客户详情"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">购置商品</text></view>

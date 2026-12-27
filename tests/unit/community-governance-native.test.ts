@@ -28,3 +28,11 @@ it('denies restoration when the public gate is unavailable and clears revoked ev
  p.data.governanceTab='appeals';p.data.governancePublicEnabled=false;await p.decideGovernance(tap('restore'));expect(m.modal).not.toHaveBeenCalled();
  m.write.mockRejectedValueOnce({status:403});p.data.governanceTab='reports';await p.decideGovernance(tap('dismiss'));expect(p.data.permissionDenied).toBe(true);expect(p.data.governanceItems).toEqual([]);
 });
+
+it('rechecks the queue once after an uncertain decision without resending that decision',async()=>{
+ m.read.mockClear();m.write.mockRejectedValueOnce({status:504});
+ await p.decideGovernance(tap('dismiss'));
+ expect(m.write).toHaveBeenCalledOnce();
+ expect(m.read).toHaveBeenCalledOnce();
+ expect(p.data.notice).toContain('核对最新状态');
+});

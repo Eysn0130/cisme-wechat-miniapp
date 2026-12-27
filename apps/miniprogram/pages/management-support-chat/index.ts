@@ -188,7 +188,7 @@ Page({
       if (!this.rejectRead(error, epoch, ownerToken) && this.owns(epoch, ownerToken)) {
         this.clearSensitiveThread();
         this.data.visible = false;
-        this.setData({ loading:false, error:"客服权限或会话暂时无法核验，请重试。" });
+        this.setData({ loading:false, error:"客服权限或会话暂时无法核验，请重试或返回列表。" });
       }
     }
   },
@@ -289,7 +289,7 @@ Page({
     takeSupportRecovery(token, this.readRevision, this.recoveryKey());
     this.clearSensitiveThread();
     this.data.visible = false;
-    this.setData({ loading: false, accessDenied: true, error: status === 403 ? "当前账号没有客服访问权限，请返回管理中心或重试。" : "客服访问权限或会话已变化，请返回或重试。" });
+    this.setData({ loading: false, accessDenied: true, error: status === 403 ? "当前账号没有客服访问权限，请返回管理中心。" : "客服访问权限或会话已变化，请返回列表。" });
     return true;
   },
   restoreRecovery() {
@@ -303,7 +303,7 @@ Page({
     this.setData({input:saved.input,sendAttempt:saved.attempt,replyTarget:changed?null:saved.replyTarget,
       replyTargetNeedsRefresh:changed&&!saved.attempt,composerSendEnabled:!saved.attempt&&!changed&&this.data.canReply&&this.data.assignedToMe&&Boolean(saved.input.trim()&&saved.replyTarget),
       ...(saved.attempt?{pendingMessage:this.pendingFrom(saved.attempt,'unknown'),error:"回复是否发送成功还未确认，请核对原回复。"}
-        :changed?{error:"人工事项已变化，原草稿已保留，请刷新后核对回复对象。"}:{})});
+        :changed?{error:"人工事项已变化，草稿已保留，正在核对回复对象。"}:{})});
   },
   identityPage(page: any) {
     const epoch = this.lifecycleEpoch, token = sessionToken();
@@ -384,7 +384,7 @@ Page({
       newMessagesBelow: this.data.atBottom ? false : this.data.newMessagesBelow || freshCount > 0 });
     if (incoming.length) this.downloadMedia(incoming);
   },
-  replyContextPatch(page: { humanRequest?: unknown }, messages: readonly RawMessage[], contextVersion: number, topicChanged = false): Record<string, unknown> {
+  replyContextPatch(page: { humanRequest?: unknown }, messages: readonly RawMessage[], contextVersion: number, topicChanged = false, verifiesTarget = false): Record<string, unknown> {
     const humanRequest = this.humanRequestFrom(page), generation = humanRequest?.generation ?? 0;
     const original = humanRequest?.anchorMessageId ? messages.find(item => item.id === humanRequest.anchorMessageId && item.senderType === "user") : undefined;
     const humanIssueSummary = humanRequest?.anchorSummary || (original ? this.questionSummary(original) : "");
@@ -393,14 +393,22 @@ Page({
     if (changed) {
       this.inputRevision += 1;
       return { humanRequest, humanIssueSummary, replyTarget: null, replyTargetNeedsRefresh: true, input: "", sendAttempt: null, pendingMessage: null,
-        composerCapped: false, composerLineCount: 1, composerSendEnabled: false, error: "人工事项已变化，请刷新后确认要回复的问题。" };
+        composerCapped: false, composerLineCount: 1, composerSendEnabled: false, error: "人工事项已变化，正在核对回复对象。" };
     }
-    if (this.data.replyTargetNeedsRefresh) return { humanRequest, humanIssueSummary, replyTarget: null, composerSendEnabled: false };
+    // Only a current read started after the conflict may unlock the composer.
+    // Older history or an unrelated sale-case response cannot establish a reply target.
+    const checking = this.data.replyTargetNeedsRefresh;
+    if (checking && !verifiesTarget) return { humanRequest, humanIssueSummary, replyTarget: null, composerSendEnabled: false };
+    const verified = checking ? {replyTargetNeedsRefresh:false,error:""} : {};
+    if (!this.contactCaseId && !this.data.replyTarget && this.data.input.trim() && !this.data.sendAttempt) {
+      return {...verified,humanRequest,humanIssueSummary,replyTarget:null,composerSendEnabled:false,
+        ...(checking?{error:"草稿已保留，请重新选择回复对象。"}:{})};
+    }
     if(this.contactCaseId){
       const row=this.contactCase;
       const replyTarget:ReplyTarget|null=row?{id:row.id,sequence:null,summary:`订单尾号 ${row.orderNumber!.slice(-4)}`,
         generation,contextVersion,aftersale:true}:null;
-      return {humanRequest,humanIssueSummary,replyTarget,composerSendEnabled:Boolean(this.data.input.trim()&&replyTarget)};
+      return {...verified,humanRequest,humanIssueSummary,replyTarget,composerSendEnabled:Boolean(this.data.input.trim()&&replyTarget)};
     }
     let replyTarget = this.data.replyTarget;
     if (!replyTarget && humanRequest?.anchorKnown && humanRequest.anchorMessageId) {
@@ -412,11 +420,11 @@ Page({
       if (question) replyTarget = { ...replyTarget, summary: this.questionSummary(question) };
       else if (replyTarget.id === humanRequest?.anchorMessageId && humanRequest.anchorSummary) replyTarget = { ...replyTarget, summary: humanRequest.anchorSummary };
     }
-    return { humanRequest, humanIssueSummary, replyTarget, composerSendEnabled: Boolean(this.data.input.trim() && replyTarget) };
+    return { ...verified, humanRequest, humanIssueSummary, replyTarget, composerSendEnabled: Boolean(this.data.input.trim() && replyTarget) };
   },
   async selectReplyTarget(event: WechatMiniprogram.TouchEvent) {
     if (this.contactCaseId || !this.data.canReply || !this.data.assignedToMe || this.data.busy || this.data.sendAttempt || this.data.conversation?.status !== "human_active") return;
-    if (this.data.replyTargetNeedsRefresh) { wx.showToast({ title: "请先刷新人工事项", icon: "none" }); return; }
+    if (this.data.replyTargetNeedsRefresh) { wx.showToast({ title: "正在核对回复对象", icon: "none" }); return; }
     const id = String(event.currentTarget.dataset.id ?? "");
     const message = this.data.messages.find(item => item.id === id && item.senderType === "user" && item.sequence > this.data.contextStartSequence);
     if (!message || this.data.replyTarget?.id === id) return;
@@ -513,7 +521,7 @@ Page({
   },
   schedulePoll() {
     this.stopPolling();
-    if (!this.data.pageAlive || !this.data.visible || this.data.accessDenied) return;
+    if (!this.data.pageAlive || !this.data.visible || this.data.accessDenied || !this.data.conversation) return;
     this.pollTimer = setTimeout(() => void this.poll(), supportPollDelay(this.pollFailures, this.activePolling()));
   },
   stopPolling() {
@@ -539,6 +547,7 @@ Page({
     }
     const epoch = this.lifecycleEpoch;
     const ownerToken = sessionToken();
+    const verifiesTarget = this.data.replyTargetNeedsRefresh;
     this.setData({ loading: true, error: "",
       ...(!this.data.conversation ? { statusLabel: "正在加载", statusTone: "neutral" } : {}) });
     try {
@@ -571,14 +580,14 @@ Page({
         newMessagesBelow: false,
         newMessagesBelowCount: 0,
         anchor: messages.length ? `operator-${messages[messages.length - 1]!.sequence}` : "",
-        ...this.replyContextPatch(page, messages, topic.contextVersion, topic.changed),
+        ...this.replyContextPatch(page, messages, topic.contextVersion, topic.changed, verifiesTarget),
         ...this.headerPatch(conversation, presence, assignedToMe)
       });
       this.downloadMedia(raw);
       await this.markRead();
       if (assignedToMe && conversation.status === "human_active") void this.publishPresence(true, Boolean(this.data.input.trim()), true);
     } catch (error) {
-      if (!this.rejectRead(error, epoch, ownerToken) && this.owns(epoch, ownerToken)) this.setData({ loading: false, statusLabel: "", statusTone: "neutral", error: "会话暂时无法同步，请重试。" });
+      if (!this.rejectRead(error, epoch, ownerToken) && this.owns(epoch, ownerToken)) this.setData({ loading: false, statusLabel: "", statusTone: "neutral", error: "会话暂时无法同步，请返回列表重试。" });
     }
   },
   async loadAftersales(){
@@ -598,7 +607,7 @@ Page({
         aftersaleExpanded:Boolean(aftersalePreview&&this.data.aftersalePreview?.id===aftersalePreview.id&&this.data.aftersaleExpanded)});
     }catch(error){if(this.owns(epoch,token)){
       if([401,403].includes((error as {status?:number})?.status??0))this.setData({canManageAftersale:false,aftersaleCases:[],aftersalePreview:null,aftersaleExpanded:false,aftersaleOpen:false,returnFormCaseId:"",returnAttempt:null});
-      else this.setData({aftersaleError:"售后记录暂时无法核对，请稍后刷新。"});
+      else this.setData({aftersaleError:"暂时无法核对售后记录。"});
     }}
   },
   async loadContactCase(epoch:number,token:string){
@@ -708,7 +717,7 @@ Page({
       this.setData({returnAttempt:null,returnFormCaseId:'',returnForm:{recipientName:'',phone:'',region:'',address:'',freightPayer:'',instructions:''}});
       await Promise.all([this.loadAftersales(),this.load()]);
     }catch(error){if(this.owns(epoch,token))this.setData({aftersaleError:[401,403,409,422].includes((error as {status?:number})?.status??0)
-      ?'本案或权限已变化。请先刷新核对，原请求记录会保留。':'提交结果未核实；可用原请求重试，避免重复发送。'});
+      ?'售后记录或权限已变化，请核对原请求。':'提交结果未核实；可用原请求重试，避免重复发送。'});
     }finally{if(this.owns(epoch,token))this.setData({busy:false});}
   },
   async poll(revalidating = false) {
@@ -719,6 +728,7 @@ Page({
     const epoch = this.lifecycleEpoch;
     const ownerToken = sessionToken();
     const after = this.data.syncCursor;
+    const verifiesTarget = this.data.replyTargetNeedsRefresh;
     this.pollInFlight = true;
     try {
       const page = await pageRead<any>(this,{ path: `/v1/management/support/conversations/${this.data.id}/messages?after=${after}&limit=50`, cacheTags: ["support"] });
@@ -752,7 +762,7 @@ Page({
         ...(topic.changed ? { olderCursor: page.olderCursor ?? null, atBottom: true } : {}),
         assignedToMe,
         canReturnToQueue: page.canReturnToQueue === true,
-        ...this.replyContextPatch(page, state.messages, topic.contextVersion, topic.changed),
+        ...this.replyContextPatch(page, state.messages, topic.contextVersion, topic.changed, verifiesTarget),
         ...(lostAssignment ? { composerSendEnabled: false } : {}),
         ...this.headerPatch(conversation, presence, assignedToMe),
         anchor: topic.changed ? newest ? `operator-${newest.sequence}` : "" : freshCount && shouldFollow && newest ? `operator-${newest.sequence}` : this.data.anchor,
@@ -762,14 +772,14 @@ Page({
       if (incoming.length) this.downloadMedia(incoming);
       if (freshCount&&incoming.some(item=>item.aftersaleCard||item.aftersaleDecision||item.returnInstruction))void this.loadAftersales();
       this.pollFailures = 0;
-      if (this.data.error === "消息暂时无法更新，请检查网络后刷新。") this.setData({ error: "" });
+      if (this.data.error === "消息同步中断，请检查网络。") this.setData({ error: "" });
       await this.markRead();
       if (assignedToMe && conversation.status === "human_active") void this.publishPresence(true, Boolean(this.data.input.trim()));
     } catch (error) {
       if (!this.rejectRead(error, epoch, ownerToken)) {
         this.pollFailures += 1;
         if (this.owns(epoch, ownerToken) && (revalidating || this.pollFailures >= 2) && !this.data.error)
-          this.setData({ error: "消息暂时无法更新，请检查网络后刷新。" });
+          this.setData({ error: "消息同步中断，请检查网络。" });
       }
     } finally {
       this.pollInFlight = false;
@@ -872,7 +882,7 @@ Page({
       claimed = true;
       this.setData({ conversation, assignedToMe: true, ...this.headerPatch(conversation, this.data.presence, true) });
     } catch {
-      if (this.owns(epoch, ownerToken)) this.setData({ error: "接管失败，会话可能已被其他客服处理，请刷新。" });
+      if (this.owns(epoch, ownerToken)) this.setData({ error: "未能接管，请核对当前接待人。" });
     } finally {
       if (this.owns(epoch, ownerToken)) this.setData({ busy: false });
     }
@@ -893,7 +903,7 @@ Page({
       if (!result.confirm || !this.owns(epoch, token)) return;
       if (this.data.busy || this.data.sendAttempt || !this.data.canReturnToQueue || this.data.conversation?.id !== id
         || this.data.conversation.version !== expectedVersion || this.data.contextVersion !== contextVersion || this.inputRevision !== revision) {
-        this.setData({ error: "会话已变化，请刷新后再交回。" }); return;
+        this.setData({ error: "会话已变化，请核对后再交回。" }); return;
       }
       this.setData({ busy: true, error: "" }); submitted = true;
       const conversation = await request<Conversation>({ path: `/v1/management/support/conversations/${id}/return-to-queue`, method: "POST", data: { expectedVersion }, cacheTags: ["support"] });
@@ -954,7 +964,7 @@ Page({
       || !previous && (!this.data.assignedToMe || this.data.conversation.status !== "human_active")) return;
     const target = this.data.replyTarget;
     if (!previous && (!target || this.data.replyTargetNeedsRefresh || target.contextVersion !== this.data.contextVersion || target.generation !== (this.data.humanRequest?.generation ?? 0))) {
-      this.setData({ composerSendEnabled: false, error: this.data.replyTargetNeedsRefresh ? "人工事项已变化，请刷新后确认要回复的问题。" : "请先点选要回复的用户消息。" }); return;
+      this.setData({ composerSendEnabled: false, error: this.data.replyTargetNeedsRefresh ? "人工事项已变化，正在核对回复对象。" : "请先点选要回复的用户消息。" }); return;
     }
     const draftRevision = this.inputRevision;
     const epoch = this.lifecycleEpoch;
@@ -999,13 +1009,13 @@ Page({
           this.setData({ sendAttempt: null, pendingMessage: null, composerSendEnabled: false, error: "当前接待人已变化，原回复未发送，草稿已保留。" });
         } else if (["SUPPORT_HUMAN_REQUEST_CHANGED", "SUPPORT_REPLY_TARGET_INVALID"].includes(String((error as {code?:string})?.code))) {
           this.setData({sendAttempt:null,pendingMessage:null,replyTarget:null,replyTargetNeedsRefresh:true,composerSendEnabled:false,
-            error:"人工事项已变化，原回复未发送，草稿已保留。请刷新后确认回复对象。"});
+            error:"人工事项已变化，原回复未发送，草稿已保留。"});
         } else if ((error as {code?:string})?.code === "SUPPORT_CONTEXT_CHANGED") {
-          this.clearRetiredTopic(); this.setData({ replyTargetNeedsRefresh: true, error: "人工事项已变化，原回复未发送。请刷新后确认要回复的问题。" });
+          this.clearRetiredTopic(); this.setData({ replyTargetNeedsRefresh: true, error: "人工事项已变化，原回复未发送。" });
         } else {
           const status = (error as {status?:number})?.status;
           if (status && status >= 400 && status < 500 && status !== 408 && status !== 429)
-            this.setData({ sendAttempt: null, pendingMessage: null, error: "回复未发送，请核对问题或刷新后重试。" });
+            this.setData({ sendAttempt: null, pendingMessage: null, error: "回复未发送，请核对问题后重试。" });
           else this.setData({ error: "回复是否发送成功还未确认，文字和回复对象已保留，请重试核对。", pendingMessage: this.pendingFrom(sendAttempt, "unknown") });
         }
       }
@@ -1029,7 +1039,7 @@ Page({
       if (this.data.busy || this.data.sendAttempt || !this.data.canReply || !this.data.assignedToMe || this.data.conversation?.status !== "human_active"
         || this.data.conversation.id !== conversationId || this.data.conversation.version !== expectedVersion
         || this.data.contextVersion !== contextVersion || (this.data.humanRequest?.generation ?? 0) !== humanGeneration) {
-        this.setData({ error: "会话已变化，请刷新后再确认解决。" }); return;
+        this.setData({ error: "会话已变化，请核对后再确认解决。" }); return;
       }
       this.setData({ busy: true, error: "" }); submitted = true;
       const conversation = await request<Conversation>({ path: `/v1/management/support/conversations/${conversationId}/resolve`, method: "POST", data: { expectedVersion }, cacheTags: ["support"] });
@@ -1048,7 +1058,7 @@ Page({
       if (this.owns(epoch, ownerToken)) this.setData({ error: !submitted ? "确认窗口暂时无法打开，人工接待和草稿已保留，请重试。"
         : (error as {code?:string})?.code === "AFTERSALE_CASE_ACTIVE"
           ? this.data.canManageAftersale ? "本会话有待处理售后，请先处理售后记录。" : "本会话有待处理售后，请联系有售后权限的同事处理。"
-          : "结束结果或会话状态待确认，请刷新后核对。" });
+          : "结束结果待确认，请核对会话状态。" });
     } finally {
       if (submitted && this.owns(epoch, ownerToken)) this.setData({ busy: false });
     }
@@ -1105,7 +1115,7 @@ Page({
     const id = String(event.currentTarget.dataset.id ?? "");
     if (id) wx.navigateTo({ url: `/pages/management-order-detail/index?id=${encodeURIComponent(id)}` });
   },
-  retry() { this.setData({ replyTargetNeedsRefresh: false }); return this.onShow(); },
+  retry() { if(!this.data.busy&&!this.data.loading)return this.onShow(); },
   back() {
     wx.navigateBack({ fail: () => wx.redirectTo({ url: "/pages/management-support/index" }) });
   }

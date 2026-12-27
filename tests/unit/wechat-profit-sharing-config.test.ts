@@ -73,15 +73,9 @@ it('retains reconciliation while ordering and new profit sharing are suspended',
  expect(config.wechatProfitSharingEnabled).toBe(false);
 });
 
-it('permits explicitly requested pre-cutover accrual only before split or transfer profile activation',()=>{
- const pre={...deployed,WECHAT_SHARING_PRE_CUTOVER:'true'};
- expect(loadConfig(deployed).wechatSharingPreCutover).toBe(false);
- expect(loadConfig(pre)).toMatchObject({wechatSharingPreCutover:true,wechatProfitSharingEnabled:false});
- expect(loadConfig({...pre,COMMERCE_ORDER_FLOW_ENABLED:'false'}).wechatSharingPreCutover).toBe(true);
- for(const flag of ['yes','1','True',' true ',''])
-  expect(()=>loadConfig({...deployed,WECHAT_SHARING_PRE_CUTOVER:flag})).toThrow('CONFIG_INVALID:WECHAT_SHARING_PRE_CUTOVER');
- for(const changed of [sharing,{...sharing,WECHAT_PROFIT_SHARING_ENABLED:'false'},
-   {COMMERCE_FORMAL_TRANSFER_SCENE_ID:'1005',COMMERCE_FORMAL_TRANSFER_NOTIFY_URL:'https://example.invalid/v1/payments/wechat/transfer-callback'}])
-   expect(()=>loadConfig({...pre,...changed})).toThrow('WECHAT_SHARING_PRE_CUTOVER_CONFLICT');
- expect(()=>loadConfig({...base,WECHAT_SHARING_PRE_CUTOVER:'true'})).toThrow('WECHAT_SHARING_PRE_CUTOVER_CONFLICT');
+it('does not admit unmarked referral checkouts even before activation',()=>{
+ for(const flag of ['true','yes','1','True',' true ',''])
+  for(const profile of [deployed,{...deployed,...sharing}])
+   expect(()=>loadConfig({...profile,WECHAT_SHARING_PRE_CUTOVER:flag})).toThrow('WECHAT_SHARING_PRE_CUTOVER_RETIRED');
+ expect(loadConfig({...deployed,WECHAT_SHARING_PRE_CUTOVER:'false'}).wechatProfitSharingEnabled).toBe(false);
 });

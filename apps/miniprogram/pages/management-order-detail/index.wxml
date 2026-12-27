@@ -79,7 +79,6 @@
       </view>
     </view>
     <text wx:if="{{caseError}}" class="order-aftersale__hint" aria-live="polite">{{caseError}}</text>
-    <button wx:if="{{caseError}}" class="text-button {{navigating || dispatchBusy || decisionBusy ? 'control--disabled' : ''}}" bindtap="load" disabled="{{navigating || dispatchBusy || decisionBusy}}">刷新</button>
   </view>
 </view>
 <view wx:if="{{canReadShipment && (!order.aftersale || shipment.id)}}" class="admin-detail-card shipment-card">

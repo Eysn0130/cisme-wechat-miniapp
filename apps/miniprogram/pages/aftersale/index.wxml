@@ -162,7 +162,6 @@
           </block>
           <view wx:else class="buyer-case-feedback">
             <text>退货地址暂不可用</text>
-            <button class="text-button {{busy || loading ? 'control--disabled' : ''}}" bindtap="retry" disabled="{{busy || loading}}">刷新</button>
           </view>
         </view>
       </block>
@@ -210,7 +209,7 @@
 </view>
 <view wx:if="{{management}}" class="aftersale-workbench">
  <view wx:if="{{!selected}}" class="case-tabs"><section-tabs items="{{stages}}" item-key="value" value="{{stage}}" label="售后状态" disabled="{{loading||busy||locked}}" bindchange="selectStage"/></view>
- <view wx:if="{{!selected}}" class="case-toolbar"><text wx:if="{{attentionLabel}}">{{attentionLabel}}</text><text wx:elif="{{coreReady}}">共 {{totalCount}} 单</text><view wx:elif="{{loading}}" class="loading-bone case-skeleton case-skeleton--count"/><view class="case-toolbar__actions"><button wx:if="{{attentionLabel&&!selected}}" class="text-button {{loading||busy||locked?'control--disabled':''}}" bindtap="clearAttention" disabled="{{loading||busy||locked}}">全部</button><button class="text-button {{loading||busy?'control--disabled':''}}" bindtap="retry" disabled="{{loading||busy}}">刷新</button></view></view>
+ <view wx:if="{{!selected}}" class="case-toolbar"><text wx:if="{{attentionLabel}}">{{attentionLabel}}</text><text wx:elif="{{coreReady}}">共 {{totalCount}} 单</text><view wx:elif="{{loading}}" class="loading-bone case-skeleton case-skeleton--count"/><view class="case-toolbar__actions" wx:if="{{attentionLabel}}"><button class="text-button {{loading||busy||locked?'control--disabled':''}}" bindtap="clearAttention" disabled="{{loading||busy||locked}}">全部</button></view></view>
  <view wx:if="{{error}}" class="state state--error"><text>{{error}}</text><button class="text-button {{loading||busy?'control--disabled':''}}" bindtap="retry" disabled="{{loading||busy}}">重试</button></view>
  <view wx:if="{{notice&&!actionId}}" class="case-notice" aria-live="polite">{{notice}}</view>
  <view wx:if="{{needsReconcile||locked}}" class="case-recovery"><text>上次操作待核对</text><view class="case-recovery__actions"><button wx:if="{{locked}}" class="text-button {{!coreReady||busy||loading?'control--disabled':''}}" bindtap="submit" disabled="{{!coreReady||busy||loading}}">重试原操作</button><button class="text-button {{!coreReady||busy||loading?'control--disabled':''}}" bindtap="reconcile" disabled="{{!coreReady||busy||loading}}">核对记录</button></view></view>

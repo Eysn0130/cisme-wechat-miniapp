@@ -10,6 +10,5 @@
       <text wx:elif="{{!group.rows.length}}">暂无记录。</text>
       <button wx:if="{{group.nextCursor}}" class="text-button" data-kind="{{group.kind}}" bindtap="moreRecordedCommands" disabled="{{group.loading}}">继续查看{{group.title}}</button>
     </view>
-    <button class="text-button" bindtap="refreshRecordedCommands">刷新历史记录</button>
   </view>
 </template>

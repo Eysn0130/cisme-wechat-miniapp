@@ -24,29 +24,6 @@
 .officer-referrer{padding:30rpx 0}
 .officer-referrer>text{display:block;line-height:1.8}
 .officer-intro .primary{margin-top:34rpx}
-.officer-order-thumb {
-  flex: none;
-  position: relative;
-  width: 112rpx;
-  height: 112rpx;
-  overflow: hidden;
-  border-radius: var(--cisme-radius-control);
-}
-.officer-order-thumb .order-product__image {
-  display: block;
-}
-.officer-order-mask {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 3rpx 1rpx;
-  background: rgba(37, 26, 44, .88);
-  color: #fff;
-  font-size: .6875rem;
-  line-height: 1.2;
-  text-align: center;
-}
 .officer-summary {
   display:flex;
   flex-wrap:wrap;
@@ -500,63 +477,47 @@
   transform: rotate(45deg);
 }
 .officer-order-day {
-  margin: 12px 0 0;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: #eee5f3;
+  margin: 15px 2px 0;
   color: var(--cisme-plum);
   font-size: 15px;
   font-weight: 600;
   line-height: 1.45;
 }
-.officer-record--order { padding: 15px 4px; font-variant-numeric:tabular-nums; }
-.officer-record--order .officer-buyer { padding: 0 0 10px; }
-.officer-record--order .officer-order-thumb { width: 56px; height: 52px; }
-.officer-record--order .order-product__name { font-size: 14px; }
-.officer-record--order .order-product__amount { max-width:38%; text-align:right; overflow-wrap:anywhere; }
-.officer-paid-label { display:block; margin-bottom:3px; color:var(--cisme-muted); font-size:12px; font-weight:400; }
-.officer-order-income { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:3px 8px;
-  margin:10px 0 0; font-size:13px; line-height:1.5; color:#65596b; }
-.officer-order-income>text:last-child { color:var(--cisme-ink); font-weight:500; }
-.officer-order-income--due,.officer-order-income--due>text:last-child { color:var(--cisme-plum); font-size:14px; font-weight:600; }
-.officer-order-limit { display:block; margin-top:4px; font-size:12px; color:var(--cisme-plum); }
+.officer-record--order {
+  display:block; padding:14px; margin:10px 0 0;
+  border:0; background:var(--cisme-card); border-radius:var(--cisme-radius-card);
+  font-variant-numeric:tabular-nums;
+}
+.officer-record--order .officer-buyer { padding:0 0 12px; }
+.officer-refunded { display:block; margin-top:8px; color:var(--cisme-muted); font-size:13px; line-height:1.45; }
+.officer-order-income {
+  display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap;
+  gap:4px 8px; margin-top:12px; padding-top:10px; border-top:1rpx solid var(--cisme-line);
+  font-size:13px; line-height:1.5; color:var(--cisme-muted);
+}
+.officer-order-income>text:first-child { color:var(--cisme-plum); font-weight:500; }
+.officer-order-income--review>text:first-child { color:var(--cisme-danger); }
+.officer-order-value { margin-left:2px; color:var(--cisme-plum); font-size:17px; font-weight:600; }
 .officer-buyer-name--flex { flex: 1; min-width: 0; }
 .officer-order-time { flex: none; color: var(--cisme-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .officer-sheet-grip { width: 34px; height: 4px; margin: 0 auto 4px; border-radius: 999px; background: #d8cce1; }
 .officer-profit-rule { display:flex; flex-direction:column; gap:6px; padding:14px 2px 4px; color:#65596b; font-size:13px; line-height:1.6; }
 .officer-profit-rule .officer-strong { color:var(--cisme-ink); }
 .officer-pressed { opacity:.72; }
-.officer-root .officer-transfer-entry {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
-  gap: 4px 12px; width: 100%; padding: 14px 16px; margin-top: 10px; text-align:left;
-  color: #fff; background: var(--cisme-plum); border-radius: var(--cisme-radius-card);
-  font-size: 16px; font-weight: 600; line-height:1.4;
-}
-.officer-transfer-limit { display:block; margin-top:3px; font-size:13px; font-weight:400; color:#f0e5f6; }
-.officer-entry-action { display:flex; align-items:center; gap:6px; font-size:14px; font-weight:500; }
-.officer-arrow { width:7px; height:7px; border:solid currentColor; border-width:1.5px 1.5px 0 0; transform:rotate(45deg); }
 .officer-order-sheet { display:flex; flex-direction:column; padding:10px 18px calc(12px + env(safe-area-inset-bottom)); }
 .officer-order-sheet .officer-sheet-head { flex:none; min-height:44px; margin-bottom:10px; font-weight:600; }
 .officer-order-sheet .bill-close { margin-right:-9px; padding:0; width:44px; }
 .officer-order-sheet .officer-sheet-scroll { min-height:0; max-height:calc(86vh - 96px - env(safe-area-inset-bottom)); }
 .officer-order-sheet .officer-buyer { padding-bottom:12px; }
 .officer-order-sheet .officer-customer-caption { font-size:12px; }
-.officer-order-number { display:block; margin:2px 0 6px; color:#65596b; font-size:12px; line-height:1.5; word-break:break-all; }
+.officer-order-number { display:block; margin:10px 0 6px; color:#65596b; font-size:12px; line-height:1.5; word-break:break-all; }
 .officer-order-sheet .officer-detail-row { padding:8px 0; line-height:1.45; }
-.officer-receipt { margin:0 0 8px; font-size:13px; line-height:1.5; font-variant-numeric:tabular-nums; }
-.officer-receipt .officer-between { gap:4px; }
-.officer-receipt-limit { color:#65596b; font-size:12px; }
-.officer-refresh { flex:none; padding:0; }
-.officer-receipt-notice { display:block; margin:4px 0 8px; color:var(--cisme-plum); }
-.officer-receipt .primary { margin:4px 0 14px; }
 .officer-order-sheet .officer-section { padding:14px 0 6px; font-weight:600; }
 .officer-order-sheet .officer-history-record { padding:10px 0; }
 .officer-order-sheet .officer-history-record .officer-strong { font-size:14px; font-weight:400; }
 @media(max-width:350px){
-  .officer-income,.officer-root .officer-transfer-entry { padding-left:12px; padding-right:12px; }
-  .officer-root .officer-transfer-entry { font-size:15px; }
+  .officer-income,.officer-record--order { padding-left:12px; padding-right:12px; }
   .officer-money { font-size:16px; }
-  .officer-receipt .officer-between { flex-wrap:wrap; }
 }
 
 /* Shared commission detail, scoped to this subpackage. */

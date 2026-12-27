@@ -51,3 +51,18 @@ it('does not hide an active write behind a concurrent refresh',async()=>{
  page.onShow();await flush();let finish!:(v:any)=>void;m.request.mockImplementation((o:any)=>o.method?new Promise(r=>finish=r):Promise.resolve(result()));
  const work=page.command('/synthetic',{reason:'合成刷新竞争'});const epoch=page.epoch;await page.load();expect(page.epoch).toBe(epoch);expect(page.data.busy).toBe(true);finish({});await work;expect(page.data.busy).toBe(false);
 });
+
+it('cancels an outstanding read on hide and applies only the new result after resume',async()=>{
+ let finish!:(r:unknown)=>void;
+ const abort=vi.fn();
+ m.request.mockImplementationOnce((options:any)=>{
+  options.registerAbort(abort);
+  return new Promise(resolve=>finish=resolve);
+ });
+ page.onShow();await flush();page.onHide();
+ expect(abort).toHaveBeenCalledOnce();
+ page.onShow();await flush();
+ finish({...result(),offers:[]});await flush();
+ expect(page.data.offers).toHaveLength(1);
+ expect(m.request.mock.calls.filter(([o])=>o.method)).toHaveLength(0);
+});

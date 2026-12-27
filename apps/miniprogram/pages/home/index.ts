@@ -441,7 +441,6 @@ Page({
   homeShareQuery(){const own=this.shareOwner===getApp<IAppOption>().globalData.sessionToken&&this.shareContext===commerceContextRevision();return [validRewardInvitation(this.data.giftInvite)?`gift=${this.data.giftInvite}`:'',own&&this.data.shareId?`share_id=${this.data.shareId}`:'',own&&this.data.officerShareId?`officer_share=${this.data.officerShareId}`:''].filter(Boolean).join('&');},
   onShareAppMessage(){const query=this.homeShareQuery();return {title:validRewardInvitation(this.data.giftInvite)?'领取你的旅行洗护礼遇':'CISME · 今日护理',path:`/pages/home/index${query?'?'+query:''}`,...(validRewardInvitation(this.data.giftInvite)?{imageUrl:'/assets/cisme/travel-reward-share-v2.jpg'}:{})};},
   onShareTimeline(){return {title:'CISME · 今日护理',query:this.homeShareQuery()};},
-  retryLoad() { void Promise.resolve(this.load()).then(ready=>{if(ready&&!this.data.onboardingRequired&&pendingRewardInvitationToken())void this.resumeOnboardingDestination();}); },
   async completeOnboarding(){
     const token=getApp<IAppOption>().globalData.sessionToken,epoch=this.data.lifecycleEpoch;
     const confirmed=await this.load(true);
@@ -541,7 +540,7 @@ Page({
     try {
       const result = await wx.showModal({ title: "从今天开始护理周期？", content: "今天将作为 D1。完成四步护理并记录感受后，即可保存本次记录。", confirmText: "确认开始" });
       if (!this.isCurrentUi(epoch, token) || !result.confirm) return;
-      if (!this.data.care || this.data.care.id !== care.id || this.data.care.version !== care.version) { this.setData({ error: "护理周期状态已变化，请刷新后重新确认。" }); return; }
+      if (!this.data.care || this.data.care.id !== care.id || this.data.care.version !== care.version) { this.setData({ error: "护理周期状态已变化，请重新确认。" }); return; }
       await this.act(`/v1/care-cycles/${care.id}/activate`, `care-activate-${care.id}-v${care.version}`, { expectedVersion: care.version });
     } catch {
       if (this.isCurrentUi(epoch, token)) this.setData({ error: "开始确认窗口暂时无法打开，请重试。" });
@@ -697,7 +696,7 @@ Page({
       this.setData({ mutationState: "confirmed" });
       const refreshed = await this.load(true);
       if (!current()) return null;
-      if (!refreshed) this.setData({ error: path.endsWith("/activate") ? "护理周期已开始，最新安排暂时无法加载，请稍后刷新。" : "护理已保存，最新进度暂时无法加载。请刷新或查看护理记录。" });
+      if (!refreshed) this.setData({ error: path.endsWith("/activate") ? "护理周期已开始，最新安排暂时无法加载，请稍后查看。" : "护理已保存，最新进度暂时无法加载。请查看护理记录。" });
       return response;
     } catch (error) {
       if (!current()) return null;

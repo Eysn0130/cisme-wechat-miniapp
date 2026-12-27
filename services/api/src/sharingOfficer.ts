@@ -141,7 +141,7 @@ export function sharingOrderView(r:Row,retired=false,owner=false){
   ?Number(roundedCommissionCents(BigInt(r.attribution_review_cash_cents),BigInt(r.basis_points))):0;
  return {id:r.order_id,...(legacyUnpaidGrossCents>0?{legacyWechatPending:true,legacyUnpaidGrossCents}:{}),
   profitSharing:profitView(r,owner),orderNumber:r.order_number,createdAt:r.created_at,paidAt:r.paid_at,orderStatus:r.order_status,
-  officerCode:r.officer_code,productName:r.product_name,skuLabel:r.sku_label,productImage:r.product_image,quantity:r.quantity,
+  officerCode:r.officer_code,productName:r.product_name,productCode:r.product_code,skuLabel:r.sku_label,productImage:r.product_image,quantity:r.quantity,
   fulfillmentState:r.receipt_confirmed_at?'received':r.shipped_at?'shipped':'unshipped',
   basisPoints:r.basis_points,policyVersion:r.policy_version,
   ...(r.attribution_review_pending?{attributionReviewPending:true,attributionReviewCents}:{}),
@@ -156,6 +156,7 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  s.sharing_v2_application_version,agreement.agreement_version,p.version AS policy_version,p.release_days,
  (SELECT string_agg(l.product_name,'、' ORDER BY l.line_number) FROM commerce_order_line l WHERE l.order_id=s.order_id) AS product_name,
  (SELECT sum(l.quantity)::int FROM commerce_order_line l WHERE l.order_id=s.order_id) AS quantity,
+ (SELECT l.product_code FROM commerce_order_line l WHERE l.order_id=s.order_id ORDER BY l.line_number LIMIT 1) AS product_code,
  (SELECT l.sku_label FROM commerce_order_line l WHERE l.order_id=s.order_id ORDER BY l.line_number LIMIT 1) AS sku_label,
  (SELECT l.image_path FROM commerce_order_line l WHERE l.order_id=s.order_id ORDER BY l.line_number LIMIT 1) AS product_image,
  ship.shipped_at,ship.receipt_confirmed_at,
@@ -246,21 +247,16 @@ export class SharingOfficerService {
  private async profitDocument(client:DbClient,actor:string,officer:Row|undefined){
   const date=this.profitEffectiveDate();
   if(!date||!officer)return null;
-  // Keep signed terms intact. Unsigned V2.0.4 profit orders can move to
-  // the newly offered V2.0.5 date, without backdating the officer's consent.
   const unified=Boolean(this.config.wechatOfficerTransfer);
-  const pending=(await client.query<{effective_on:string;version:string}>(`WITH required AS (
-    SELECT CASE WHEN w.agreement_version='V2.0.4' AND $2 THEN 'V2.0.5' ELSE w.agreement_version END AS version,
-     CASE WHEN w.agreement_version='V2.0.4' AND $2 THEN $3::date ELSE w.effective_on END AS effective_on
+  const pending=(await client.query<{effective_on:string;version:string}>(`
+    SELECT to_char(w.effective_on,'YYYY-MM-DD') AS effective_on,w.agreement_version AS version
     FROM sharing_profit_order w JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id
     JOIN commission_payment_inbox p ON p.order_id=w.order_id AND p.state='applied'
-    WHERE s.referrer_member_id=$1 AND w.state='waiting' AND w.effective_on<=$3::date
+    WHERE s.referrer_member_id=$1 AND w.state='waiting' AND w.effective_on<=$2::date
+     AND w.channel='profit_sharing' AND w.agreement_version='V2.0.4'
      AND NOT EXISTS(SELECT 1 FROM sharing_profit_consent c WHERE c.member_id=$1
        AND c.agreement_version=w.agreement_version AND c.effective_on=w.effective_on)
-   ) SELECT to_char(t.effective_on,'YYYY-MM-DD') AS effective_on,t.version FROM required t
-    WHERE NOT EXISTS(SELECT 1 FROM sharing_profit_consent c WHERE c.member_id=$1
-      AND c.agreement_version=t.version AND c.effective_on=t.effective_on)
-    ORDER BY t.effective_on,t.version LIMIT 1`,[actor,unified,date])).rows[0];
+    ORDER BY w.effective_on LIMIT 1`,[actor,date])).rows[0];
   if(pending)return sharingProfitAgreement(pending.effective_on,pending.version);
   return (this.wechatProfitSharingEnabled||this.wechatOfficerTransferEnabled)&&officer.state==='active'
    ?applicationAgreement(date,true,unified):null;

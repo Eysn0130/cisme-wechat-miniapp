@@ -22,6 +22,7 @@ function problemCopy(error: unknown): string {
   const problem = error as { code?: string; title?: string };
   const known: Record<string, string> = {
     AUTH_REQUIRED: "登录已过期，请重新登录后继续。", AUTHENTICATION_REQUIRED: "请先登录，再继续确认订单。",
+    SHARING_TERMS_UNAVAILABLE: "推广订单暂时无法结算，未创建订单，请稍后再试。",
     CATALOG_READ_UNAVAILABLE: "商品资料暂时无法加载，请稍后重试。",
     INVENTORY_NOT_AVAILABLE: "库存不足，请调整数量后重新确认。", QUOTE_STALE: "商品或价格有变化，请重新确认。",
     QUOTE_EXPIRED: "费用已过期，请重新确认。", DELIVERY_ADDRESS_CHANGED: "收货地址有变化，请重新选择并确认费用。",
@@ -362,7 +363,7 @@ Page({
         this.setData({busy:false,recoveryQuoteId:""});
         this.invalidateQuote({}, true);
         this.setData({ error: errorCopy });
-        void this.load();
+        if((error as {code?:string})?.code!=='SHARING_TERMS_UNAVAILABLE')void this.load();
       }else this.setData({busy:false,error:"尚未确认是否已建单。请先核对原订单。"});
     }
   },

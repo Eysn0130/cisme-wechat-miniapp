@@ -1,3 +1,4 @@
+@import "../../styles/order-product.wxss";
 @import "./member-card.wxss";
 @import '../../styles/sharing-officer.wxss';
 .officer-review-name{color:var(--cisme-ink);font-size:18px;font-weight:600;line-height:1.4;min-width:0;overflow-wrap:anywhere}
@@ -62,7 +63,11 @@
 .pay-time{display:block;text-align:right;color:#685c70;font-size:12px;line-height:1.5;margin:4px 0 8px}
 .pay-lines .officer-warning{margin:12px 0 4px}
 
-.managed-order{padding:16px 0;min-height:var(--cisme-hit-target);border-color:var(--cisme-line)}
+.officer-record.managed-order{box-sizing:border-box;margin-top:10px;padding:14px;min-height:var(--cisme-hit-target);border:0;background:var(--cisme-card);border-radius:var(--cisme-radius-card);white-space:normal}
+.managed-title{flex-wrap:wrap;margin-bottom:12px;font-size:13px;font-weight:500;color:var(--cisme-ink)}
+.managed-number{color:var(--cisme-muted);font-size:12px;font-weight:400;word-break:break-all}
+.managed-summary.managed-result{border-top:1rpx solid var(--cisme-line);padding-top:10px;margin-top:12px}
+.managed-result .managed-value{color:var(--cisme-plum);font-size:17px}
 .managed-title,.managed-ids,.managed-summary,.managed-total{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;line-height:1.5;font-variant-numeric:tabular-nums}
 .managed-title .officer-strong{min-width:0;font-weight:600;color:var(--cisme-ink);overflow-wrap:anywhere}
 .managed-status{flex:none;font-size:13px;font-weight:500;color:var(--cisme-plum)}

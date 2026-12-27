@@ -69,7 +69,7 @@ Page({
   finishAction(epoch:number,token:string,refreshCore=false){if(!this.current(epoch,token))return;
     this.setData({busy:false});if(this.data.visible&&(refreshCore||this.data.refreshOnShow)){this.data.refreshOnShow=false;void this.load();}else if(this.data.visible)void this.loadRecovery();},
 
-  refreshRecordedCommands(){
+  loadRecordedHistory(){
     if(!this.data.visible||!this.data.coreReady)return;
     const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=getApp<IAppOption>().globalData.sessionToken;
     void loadRecordedCommands(this,this.recoveryScope(),()=>this.readCurrent(epoch,token,readEpoch));
@@ -119,7 +119,7 @@ Page({
         availableLabel:centsToYuan(amounts.availableCents),pendingLabel:centsToYuan(amounts.pendingCents),
         heldLabel:centsToYuan(amounts.paymentHeldCents),settledLabel:centsToYuan(amounts.settledCents),
         recoveryLabel:centsToYuan(amounts.recoveryCents+amounts.reservedRecoveryCents)});
-      this.applyRuntime();void this.loadRequests(epoch,token);void this.loadCredits(epoch,token);void this.loadRecovery();this.refreshRecordedCommands();
+      this.applyRuntime();void this.loadRequests(epoch,token);void this.loadCredits(epoch,token);void this.loadRecovery();this.loadRecordedHistory();
     }catch(error){if(this.readCurrent(epoch,token,readEpoch))this.setData({status:[401,403,404].includes((error as {status?:number})?.status??0)?null:this.data.status,coreReady:false,loading:false,error:problem(error,"商业会员资格与佣金记录暂时无法加载，请重试。")});}
   },
   applyRuntime(){const actions=runtimeActions(this.data.runtimeStatus),ready=this.canAct()&&this.data.runtimeState==="ready";
@@ -166,7 +166,7 @@ Page({
         creditTotal:page.totalCount,creditCursor:page.nextCursor,creditAvailableCents:page.availableCents,
         creditAvailableLabel:centsToYuan(page.availableCents),creditLoading:false,creditMoreLoading:false});
     }catch(error){if(this.readCurrent(epoch,token,readEpoch))this.setData({creditLoading:false,creditMoreLoading:false,
-      creditError:problem(error,"测试购物权益暂时无法核对，请稍后刷新。")});}
+      creditError:problem(error,"测试购物权益暂时无法核对，请稍后查看。")});}
   },
   moreCredits(){const cursor=this.data.creditCursor;
     if(cursor&&!this.data.creditMoreLoading)void this.loadCredits(this.data.epoch,getApp<IAppOption>().globalData.sessionToken,cursor);},
@@ -225,16 +225,16 @@ Page({
       const confirmation=await request<TransferConfirmation>({path:`/v1/me/commission/settlement-requests/${id}/confirmation`});
       if(!this.current(epoch,token))return;
       if(confirmation.state!=="WAIT_USER_CONFIRM"||confirmation.appId!==wx.getAccountInfoSync().miniProgram.appId){
-        this.setData({actionError:"收款确认的原单或小程序身份不匹配，请刷新后联系管理员核对。"});return;
+        this.setData({actionError:"收款确认的原单或小程序身份不匹配，请联系管理员核对。"});return;
       }
       if(!this.data.visible){this.setData({actionStatus:"请返回此页后核对原申请，再主动打开确认收款。"});return;}
       launched=true;
       wx.requestMerchantTransfer({mchId:confirmation.mchId,appId:confirmation.appId,
         package:confirmation.package,
-        success:()=>{if(this.current(epoch,token))this.setData({actionStatus:"已打开收款确认页，到账结果请刷新原申请查看。"});},
-        fail:()=>{if(this.current(epoch,token))this.setData({actionError:"确认页未完成或已取消，可刷新原单后重试。"});},
+        success:()=>{if(this.current(epoch,token))this.setData({actionStatus:"已打开收款确认页，请在原申请查看到账结果。"});},
+        fail:()=>{if(this.current(epoch,token))this.setData({actionError:"确认页未完成或已取消，可核对原单后重试。"});},
         complete:()=>{if(this.current(epoch,token)){this.finishAction(epoch,token);void this.loadRequests(epoch,token);}}});
-    }catch(error){launched=false;if(this.current(epoch,token))this.setData({actionError:problem(error,"原转账单暂不可确认，请稍后刷新。")});}
+    }catch(error){launched=false;if(this.current(epoch,token))this.setData({actionError:problem(error,"原转账单暂不可确认，请稍后查看。")});}
     finally{if(!launched)this.finishAction(epoch,token);}
   },
   showForm(){if(this.data.isolatedTransfer&&this.data.status?.commission.availableCents&&

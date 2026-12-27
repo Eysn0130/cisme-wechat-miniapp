@@ -942,7 +942,7 @@ it('locks a sourced checkout without the visit request or background bind, prese
    await pool.query(`INSERT INTO sharing_policy(enabled,priority,self_purchase,basis_points,release_days,reason,created_principal)
     VALUES(true,'first',false,3000,7,'合成微信分账规则','fixture')`);
    // Exercise deployed routing rules with only the isolated synthetic payment adapter.
-   const priorConfig={...checkoutConfig,env:'staging' as const,wechatSharingPreCutover:true};
+   const priorConfig={...checkoutConfig,env:'staging' as const};
    const before=await createApp({config:priorConfig,pool,storage:createApiGatewayStorage(priorConfig),
     paymentProtocol:{channel,inbox:payments,refundInbox:refunds,paymentNotifyUrl:'https://synthetic.invalid/payment',refundNotifyUrl:'https://synthetic.invalid/refund'}});
    try{
@@ -952,27 +952,23 @@ it('locks a sourced checkout without the visit request or background bind, prese
     };
     const oldPrepay=(id:string)=>before.inject({method:'POST',url:'/v1/me/orders/'+id+'/payment-intent',headers:auth(shopper)});
     expect((await oldPrepay(beforeCutover.id)).json().code).toBe('SHARING_CHECKOUT_CHANGED'); // prior 10% source
-    const held=await expectOk(oldOrder('waiting'));
-    const paid=await expectOk(oldOrder('payment'));
-    await expectOk(oldPrepay(paid.id));
-    await pay({id:paid.id,number:paid.orderNumber,owner:shopper,at:new Date(paid.createdAt),total:paid.totalCents,
-     transactionId:'TX'+randomBytes(12).toString('hex')});
-    expect((await pool.query(`SELECT e.amount_cents FROM commission_ledger_entry e
-      WHERE e.order_id=$1 AND e.kind='accrual' AND NOT EXISTS(SELECT FROM sharing_profit_order w WHERE w.order_id=e.order_id)`,
-      [paid.id])).rows).toEqual([{amount_cents:'8940'}]);
+    expect((await oldOrder('waiting')).json().code).toBe('SHARING_TERMS_UNAVAILABLE');
+    expect(calls).toEqual([]);
+    // Only the isolated pre-upgrade fixture may create this old unmarked JSAPI intent.
+    const cached=await expectOk(checkoutApp.inject({method:'POST',url:'/v1/me/orders/'+beforeCutover.id+'/payment-intent',headers:auth(shopper)}));
+    expect(cached.state).toBe('prepay_ready');
+    expect(calls.splice(0)).toEqual([false]);
+    expect((await oldPrepay(beforeCutover.id)).json().code).toBe('SHARING_CHECKOUT_CHANGED');
     expect((await expectOk(before.inject({method:'GET',url:'/v1/me/sharing-officer',headers:auth(officer)}))).policy)
      .toMatchObject({bankPayoutRetired:true,wechatProfitSharing:false,wechatOfficerTransfer:false});
     const routed=await expectOk(createNew());
-    // A still-running pre-cutover instance cannot create or first-dispatch
-    // another unmarked referral after the first immutable split was recorded.
-    expect((await oldPrepay(held.id)).json().code).toBe('SHARING_CHECKOUT_CHANGED');
     expect((await oldOrder('stale')).json().code).toBe('SHARING_TERMS_UNAVAILABLE');
     const prepay=(who:any,id:string)=>expectOk(active.inject({method:'POST',url:'/v1/me/orders/'+id+'/payment-intent',headers:auth(who)}));
     const stale=await active.inject({method:'POST',url:'/v1/me/orders/'+beforeCutover.id+'/payment-intent',headers:auth(shopper)});
     expect(stale.json().code).toBe('SHARING_CHECKOUT_CHANGED');
     await prepay(otherShopper,foreign.id);
     await prepay(otherShopper,routed.id);await prepay(otherShopper,routed.id);
-    expect(calls).toEqual([false,false,true]);
+    expect(calls).toEqual([false,true]);
     expect((await pool.query('SELECT order_id FROM sharing_profit_order WHERE order_id=ANY($1::uuid[])',[[foreign.id,routed.id]])).rows).toEqual([{order_id:routed.id}]);
    }finally{await before.close();}
   }finally{await active.close();}
@@ -1999,6 +1995,22 @@ it('profit sharing verifies the next-day file against the actual signed receipt,
  expect((await pool.query('SELECT * FROM sharing_profit_bill WHERE bill_date=$1',[when])).rows[0])
   .toMatchObject({state:'matched',local_count:1,provider_count:1,mismatches:0});
  expect(await bill.runOne(tomorrow)).toBe(false);
+});
+it('does not substitute a retired agreement with the same effective date for the order consent',async()=>{
+ const f=await profitFixture();
+ const retired=new SharingOfficerService(pool,authority,{...f.options,wechatOfficerTransfer:{
+  cutoff:new Date().toISOString(),enabled:true,perBillCents:20000,dailyCents:50000,perUserDailyCents:20000}});
+ const d=sharingProfitAgreement(f.terms.effectiveOn,'V2.0.5');
+ await retired.memberCommand(f.member,randomUUID(),'confirm_profit',{agreement:{
+  version:d.version,digest:d.digest,effectiveOn:d.effectiveOn,accepted:true}});
+ await f.bind();
+ const sale=await f.next();
+ expect((await f.service.mine(f.member)).profitAgreement?.version).toBe('V2.0.4');
+ await f.worker.runOne();
+ expect((await sale.read()).issue).toBe('AWAITING_CONSENT');
+ expect(f.submitted).toHaveLength(0);
+ await f.accept();await sale.ready();await f.worker.runOne();
+ expect(f.submitted).toHaveLength(1);
 });
 it('profit sharing locks the actual officer, requires consent, separates 30/3/27 and books a single verified receipt',async()=>{
  const f=await profitFixture(),sale=await f.next(100);

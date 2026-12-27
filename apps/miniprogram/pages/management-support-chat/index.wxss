@@ -511,10 +511,6 @@
 }
 
 .operator-error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
   margin: 24rpx 8rpx;
   padding: 16rpx 18rpx 16rpx 22rpx;
   border: 1rpx solid rgba(141, 49, 80, .12);
@@ -523,19 +519,6 @@
   background: #f8e8ed;
   font-size: 22rpx;
   line-height: 1.5;
-}
-
-.operator-error text {
-  flex: 1;
-}
-
-.operator-error button {
-  flex: none;
-  min-height: 44px;
-  padding: 0 16rpx;
-  color: #8d3150;
-  background: transparent;
-  font-size: 22rpx;
 }
 
 .operator-new-message {

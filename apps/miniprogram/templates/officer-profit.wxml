@@ -1,5 +1,5 @@
 <view wx:if="{{selected.profit}}" class="pay-lines">
- <view class="pay-line pay-channel"><text>{{selected.profit.transfer?'商家转账 · 历史订单':'微信分账'}}</text><text>{{selected.profit.label}}</text></view>
+ <view class="pay-line pay-channel"><text>微信分账</text><text>{{selected.profit.label==='微信分账中'?'处理中':selected.profit.label}}</text></view>
  <block wx:if="{{selected.profit.net}}">
   <view class="pay-line"><text>税前佣金 · 30%</text><text>¥{{selected.profit.gross}}</text></view>
   <view class="pay-line"><text>预留税费 · 3%</text><text>{{selected.profit.tax==='0.00'?'':'−'}}¥{{selected.profit.tax}}</text></view>

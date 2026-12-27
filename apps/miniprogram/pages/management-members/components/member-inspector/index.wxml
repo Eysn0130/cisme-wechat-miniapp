@@ -25,7 +25,7 @@
    <block wx:if="{{section==='sharing'&&tab==='business'&&sectionData}}"><view wx:for="{{sharingRows}}" wx:key="label" class="inspector-profile-row"><text class="inspector-label inspector-profile-label">{{item.label}}</text><text class="inspector-answer">{{item.value}}</text></view><view class="inspector-heading-actions">
     <button wx:if="{{scope.adjustCustomers&&member.sharing.referrerName&&member.accountStatus==='active'}}" class="action-text" bindtap="openRelation" data-mode="current">调整归属</button>
     <button wx:if="{{scope.manage&&member.accountStatus==='active'&&(member.sharing.state==='active'||member.sharing.state==='suspended')}}" class="action-text" bindtap="openRelation" data-mode="customers">名下客户</button>
-    <button wx:if="{{scope.commission}}" class="action-text" data-section="sharing-orders" bindtap="selectSection">推广订单</button><button wx:if="{{scope.commission}}" class="action-text" data-section="settlements" bindtap="selectSection">历史月结</button><button wx:if="{{scope.manage}}" class="action-text" bindtap="management">管理</button></view></block>
+    <button wx:if="{{scope.commission}}" class="action-text" data-section="sharing-orders" bindtap="selectSection">推广订单</button><button wx:if="{{scope.manage}}" class="action-text" bindtap="management">管理</button></view></block>
    <block wx:else>
     <block wx:for="{{records}}" wx:key="id">
      <button wx:if="{{item.commerce}}" class="inspector-order" bindtap="openRecord" data-id="{{item.id}}" hover-class="inspector-order--pressed">

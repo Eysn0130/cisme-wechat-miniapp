@@ -42,13 +42,14 @@ export class SharingProfitWorker{
     SELECT w.order_id,p.provider_transaction_id,p.verified_paid_at FROM sharing_profit_order w
     JOIN commission_payment_inbox p ON p.order_id=w.order_id AND p.state='applied'
     WHERE w.state IN ('waiting','processing') AND w.next_at<=clock_timestamp()
-      AND (w.channel='profit_sharing' OR $3) AND p.app_id=$1 AND p.merchant_id=$2
+      AND ((w.channel='profit_sharing' AND (w.agreement_version='V2.0.4' OR w.state='processing'))
+        OR (w.channel='merchant_transfer' AND $3)) AND p.app_id=$1 AND p.merchant_id=$2
       AND (w.state='processing' OR p.verified_paid_at<=clock_timestamp()-interval '1 minute')
     ORDER BY w.next_at,w.order_id LIMIT 1 FOR UPDATE OF w SKIP LOCKED
    ) UPDATE sharing_profit_order w SET lease=gen_random_uuid(),next_at=clock_timestamp()+interval '90 seconds',
       attempts=attempts+1 FROM next WHERE w.order_id=next.order_id
    RETURNING w.*,w.effective_on::text AS effective_date,next.verified_paid_at,next.provider_transaction_id AS transaction_id`,
-   [this.profile.appId,this.profile.merchantId,Boolean(this.transfer)])).rows[0];
+   [this.profile.appId,this.profile.merchantId,this.config.env==='test'&&Boolean(this.transfer)])).rows[0];
  }
  private async locked<T>(job:Job,work:(c:DbClient)=>Promise<T>){
   return transaction(this.pool,async c=>{
@@ -80,14 +81,11 @@ export class SharingProfitWorker{
   const terms=this.config.wechatProfitSharing!;
   const historical=job.channel==='merchant_transfer',rules=this.config.wechatOfficerTransfer;
   const agreement=sharingProfitAgreement(job.effective_date,job.agreement_version);
-  const current=sharingProfitAgreement(terms.effectiveOn,'V2.0.5');
   const row=(await c.query(`SELECT s.referrer_member_id AS owner,payment.id AS payment, payment.amount_cents,
      w.channel='profit_sharing' AND payment.verified_paid_at + make_interval(days=>LEAST(w.freeze_days,$7)) <= clock_timestamp()+interval '1 minute' AS expired,
      ${retainedCashSql} AS retained,${sharingDisputeSql('s')} AS disputed,
-     EXISTS(SELECT 1 FROM sharing_profit_consent a WHERE a.member_id=s.referrer_member_id AND (
-       (a.effective_on=w.effective_on AND a.agreement_version=$5 AND a.agreement_digest=$6) OR
-       (w.agreement_version='V2.0.4' AND a.agreement_version='V2.0.5' AND a.effective_on=$8 AND a.agreement_digest=$9)
-     )) AS accepted,
+     EXISTS(SELECT 1 FROM sharing_profit_consent a WHERE a.member_id=s.referrer_member_id
+       AND a.effective_on=w.effective_on AND a.agreement_version=$5 AND a.agreement_digest=$6) AS accepted,
      (SELECT i.openid FROM wechat_identity i JOIN member m ON m.id=i.member_id
        WHERE i.member_id=s.referrer_member_id AND m.status='active' AND m.registration_completed_at IS NOT NULL
          AND i.adapter='wechat' AND i.provider='wechat_miniprogram' AND i.app_id=payment.app_id
@@ -110,7 +108,7 @@ export class SharingProfitWorker{
      AND s.cash_merchandise_cents=payment.amount_cents-o.shipping_cents
      AND NOT EXISTS(SELECT 1 FROM commission_ledger_entry e WHERE e.order_id=w.order_id AND e.kind='settlement')
      AND NOT EXISTS(SELECT 1 FROM commission_payment_inbox p WHERE p.order_id=o.id AND p.id<>payment.id)`,
-   [job.order_id,this.profile.appId,this.profile.merchantId,job.transaction_id,agreement.version,agreement.digest,terms.freezeDays,terms.effectiveOn,current.digest])).rows[0];
+   [job.order_id,this.profile.appId,this.profile.merchantId,job.transaction_id,agreement.version,agreement.digest,terms.freezeDays])).rows[0];
   if(!row)return {issue:'SOURCE_MISMATCH'};
   if(row.expired)return {issue:'WINDOW_EXPIRED'};
   if(terms.effectiveOn<job.effective_date||(historical?
@@ -423,7 +421,7 @@ export class SharingProfitWorker{
     catch(error){
      // Only a signed order-not-found allows another attempt. Never generate a
      // replacement number, change recipients, or repeat a known rejection.
-     if(error instanceof DomainError&&error.code==='WECHAT_PROFIT_SHARING_NOT_FOUND'&&
+     if(job.agreement_version==='V2.0.4'&&error instanceof DomainError&&error.code==='WECHAT_PROFIT_SHARING_NOT_FOUND'&&
        !job.query_only&&!job.provider_order_id&&job.submissions<3&&job.attempts>=2&&job.issue==='NOT_FOUND'){
       await this.submit(job);
       return true;

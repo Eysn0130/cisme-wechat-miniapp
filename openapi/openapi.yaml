@@ -4364,6 +4364,7 @@ paths:
                       type: object
                       required: [profitSharing]
                       properties:
+                        productCode: {type: [string, "null"], description: First line product code for the shared order thumbnail}
                         profitSharing:
                           oneOf:
                             - {$ref: '#/components/schemas/SharingProfitReceipt'}

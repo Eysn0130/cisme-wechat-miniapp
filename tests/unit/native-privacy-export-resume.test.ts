@@ -178,9 +178,11 @@ it('removes active controls immediately after a confirmed revocation',async()=>{
 });
 
 it('hides the selected copy while an uncertain revocation is reconciled',async()=>{
- const view=await page();api.request.mockRejectedValue({status:504});
+ const view=await page();api.request.mockRejectedValueOnce({status:504});
  await view.revokeExport(event());
- expect(view.data.visibleParts).toBeNull();expect(view.data.error).toContain('刷新记录');
+ expect(view.data.visibleParts).toBeNull();expect(view.data.notice).toContain('撤销结果尚未确认');
+ expect(api.request.mock.calls.filter(([input])=>input.method==='POST')).toHaveLength(1);
+ expect(api.request).toHaveBeenLastCalledWith(expect.objectContaining({path:'/v1/me/privacy-requests?page=1'}));view.onHide();
 });
 
 it('does not revive a stale export result after an account change',async()=>{
@@ -195,4 +197,30 @@ it('does not revive a stale export result after an account change',async()=>{
  app.globalData.sessionToken='other';view.onHide();view.onShow();
  resolve(manifest);await flush();
  expect(view.data.visibleParts).toBeNull();expect(view.hiddenParts).toBeNull();
+});
+
+it('checks pending applications only while visible, with a bounded read budget',async()=>{
+ vi.useFakeTimers();
+ try{
+  const view=await page();view.data.visibleParts=null;
+  await view.load();await vi.advanceTimersByTimeAsync(60000);
+  expect(api.request).toHaveBeenCalledTimes(4);
+  await view.load();view.onHide();
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(api.request).toHaveBeenCalledTimes(5);
+  expect(view.data.records).toEqual([]);
+ }finally{vi.useRealTimers();}
+});
+
+it('keeps appended privacy records when an older background read finishes later',async()=>{
+ vi.useFakeTimers();
+ try{
+  const view=await page();view.data.visibleParts=null;await view.load();
+  let resolve!:(value:any)=>void;
+  api.request.mockImplementationOnce(()=>new Promise(done=>{resolve=done;}));
+  await vi.advanceTimersByTimeAsync(10000);
+  await view.loadMore();resolve(firstPage);await flush();
+  expect(view.data.records.map((row:any)=>row.id)).toEqual(['recent','copy-101']);
+  expect(view.data.nextCursor).toBeNull();view.onHide();
+ }finally{vi.useRealTimers();}
 });

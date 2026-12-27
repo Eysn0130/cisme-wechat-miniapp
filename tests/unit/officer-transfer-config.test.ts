@@ -29,48 +29,14 @@ const transfer={
 };
 const enabled={...profile,...profit,...transfer};
 
-describe('historical officer transfer configuration',()=>{
- it('keeps an ordinary merchant profile, scene or profit-sharing approval separate from historical transfers',()=>{
+describe('profit sharing is the sole officer payout channel',()=>{
+ it('never derives a merchant transfer from checkout, transfer scene or split grants',()=>{
   for(const env of [profile,{...profile,...profit},{...profile,...profit,WECHAT_OFFICER_TRANSFER_ENABLED:'false'}])
    expect(loadConfig(env).wechatOfficerTransfer).toBeUndefined();
-  expect(()=>loadConfig({...profile,...transfer})).toThrow('WECHAT_OFFICER_TRANSFER_DEPENDENCIES');
  });
- it('preserves the exact UTC cutoff and integer limits while submissions are paused',()=>{
-  const expected={enabled:true,cutoff:transfer.WECHAT_OFFICER_TRANSFER_CUTOFF,perBillCents:20000,perUserDailyCents:200000,dailyCents:5000000};
-  expect(loadConfig(enabled).wechatOfficerTransfer).toEqual(expected);
-  for(const flag of ['false',undefined]){
-   const paused=loadConfig({...enabled,WECHAT_OFFICER_TRANSFER_ENABLED:flag,WECHAT_PROFIT_SHARING_ENABLED:'false',COMMERCE_ORDER_FLOW_ENABLED:'false'});
-   expect(paused.wechatOfficerTransfer).toEqual({...expected,enabled:false});
-  }
-  expect(loadConfig({...enabled,WECHAT_OFFICER_TRANSFER_PER_BILL_CENTS:'10',WECHAT_OFFICER_TRANSFER_PER_USER_DAILY_CENTS:'10',
-   WECHAT_OFFICER_TRANSFER_DAILY_CENTS:'10'}).wechatOfficerTransfer).toMatchObject({perBillCents:10,perUserDailyCents:10,dailyCents:10});
- });
- it('refuses unknown flags and malformed, ambiguous or future cutoffs',()=>{
-  for(const flag of ['TRUE','1','yes',' true ',''])
-   expect(()=>loadConfig({...enabled,WECHAT_OFFICER_TRANSFER_ENABLED:flag})).toThrow('CONFIG_INVALID:WECHAT_OFFICER_TRANSFER_ENABLED');
-  for(const cutoff of [undefined,'','2025-01-01','2025-01-01T00:00:00Z','2025-01-01T00:00:00.000+08:00',
-   '2025-02-29T00:00:00.000Z','2025-02-30T12:45:00.000Z',new Date(Date.now()+86400000).toISOString()])
-   expect(()=>loadConfig({...enabled,WECHAT_OFFICER_TRANSFER_CUTOFF:cutoff})).toThrow('CONFIG_INVALID:WECHAT_OFFICER_TRANSFER_TERMS');
- });
- it('validates the single, per-user and merchant caps together, including during recovery',()=>{
-  for(const [variable,invalid] of [
-   ['WECHAT_OFFICER_TRANSFER_PER_BILL_CENTS',[undefined,'','-1','9','10.5','20001']],
-   ['WECHAT_OFFICER_TRANSFER_PER_USER_DAILY_CENTS',[undefined,'NaN','19999','200001']],
-   ['WECHAT_OFFICER_TRANSFER_DAILY_CENTS',[undefined,'199999','5000001','Infinity','200000.1']]
-  ] as const)for(const value of invalid)for(const flag of ['true','false'])
-   expect(()=>loadConfig({...enabled,[variable]:value,WECHAT_OFFICER_TRANSFER_ENABLED:flag})).toThrow('CONFIG_INVALID:WECHAT_OFFICER_TRANSFER_TERMS');
- });
- it('requires the individual officer scene and the exact payment host and callback path',()=>{
-  for(const scene of [undefined,'1006','1005x'])
-   expect(()=>loadConfig({...enabled,COMMERCE_FORMAL_TRANSFER_SCENE_ID:scene})).toThrow('WECHAT_OFFICER_TRANSFER_DEPENDENCIES');
-  for(const url of [undefined,'http://example.invalid/v1/payments/wechat/transfer-callback',
-   'https://different.invalid/v1/payments/wechat/transfer-callback','https://example.invalid/v1/payments/wechat/callback',
-   'https://example.invalid/v1/payments/wechat/transfer-callback?x=1','https://user@example.invalid/v1/payments/wechat/transfer-callback'])
-   expect(()=>loadConfig({...enabled,COMMERCE_FORMAL_TRANSFER_NOTIFY_URL:url})).toThrow(/TRANSFER_NOTIFY_URL|OFFICER_TRANSFER_DEPENDENCIES/);
- });
- it('keeps the live trust, encryption and recovery dependencies mandatory',()=>{
-  for(const variable of ['CONTACT_ENCRYPTION_KEY','COMMERCE_FORMAL_RECOVERY_AUTHORIZATION_FILE',
-   'COMMERCE_FORMAL_COMMERCE_AUTHORIZATION_FILE','COMMERCE_FORMAL_MERCHANT_CERTIFICATE_FILE'])
-   expect(()=>loadConfig({...enabled,[variable]:undefined})).toThrow(/FAIL_CLOSED/);
+ it('rejects a leftover enabled, paused or partially configured payout channel',()=>{
+  for(const env of [enabled,{...profile,...transfer},{...enabled,WECHAT_OFFICER_TRANSFER_ENABLED:'false'},
+   {...profile,WECHAT_OFFICER_TRANSFER_ENABLED:'true'},{...profile,WECHAT_OFFICER_TRANSFER_CUTOFF:transfer.WECHAT_OFFICER_TRANSFER_CUTOFF}])
+   expect(()=>loadConfig(env)).toThrow('WECHAT_OFFICER_TRANSFER_RETIRED');
  });
 });
