@@ -1,9 +1,10 @@
+import {shippingPayment} from './shippingPayment.js';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { transaction, type DbClient } from './db.js';
 import { receiptView } from './wechatReceipt.js';
 import { applyVerifiedCourierReceipt } from './shipmentReceipt.js';
-import { validateShippingBinding, type ReceiptObservation, type ShippingBinding,
+import { type ReceiptObservation, type ShippingBinding,
   type WechatOrderShippingClient } from './wechatOrderShipping.js';
 
 type Source = {orderId:string;owner:string;orderVersion:number;shipmentId:string;shipmentVersion:number;
@@ -25,23 +26,12 @@ export class WechatReceiptWatch {
       JOIN commerce_shipping_sync y ON y.id=s.shipping_sync_id AND y.order_id=o.id
       WHERE o.id=$1`,[orderId])).rows[0];
     if(!order||order.status!=='paid'||order.transaction_source_kind!=='verified_commerce')return {status:'invalid'};
-    const payments=(await client.query(`SELECT p.member_id,p.app_id,p.merchant_id,p.payer_openid,p.out_trade_no,p.amount_cents,i.amount_cents AS channel_total_cents,
-      i.id AS payment_inbox_id,i.provider_transaction_id,v.payer_total_cents
-      FROM commerce_payment_attempt p JOIN commission_payment_inbox i
-        ON i.order_id=p.order_id AND i.app_id=p.app_id AND i.merchant_id=p.merchant_id
-      JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=i.id
-      WHERE p.order_id=$1 AND p.state='paid' AND i.state='applied'`,[orderId])).rows;
-    if(payments.length!==1)return {status:'invalid'};
-    const paid=payments[0];
-    if(paid.member_id!==order.member_id||paid.app_id!==this.appId||paid.merchant_id!==this.merchantId
-      ||paid.out_trade_no!==order.order_number||Number(paid.amount_cents)!==Number(paid.channel_total_cents))return {status:'invalid'};
-    const binding:ShippingBinding={merchantId:paid.merchant_id,merchantOrderNumber:paid.out_trade_no,
-      transactionId:paid.provider_transaction_id,payerOpenid:paid.payer_openid,
-      payerTotalCents:Number(paid.payer_total_cents)};
-    try{validateShippingBinding(binding);}catch{return {status:'invalid'};}
+    const paid=await shippingPayment(client,{orderId},this.appId,this.merchantId);
+    if(!paid||paid.owner!==order.member_id)return {status:'invalid'};
+    const {binding,paymentInboxId}=paid;
     if(!['prepared','dispatching','verifying','synced'].includes(order.sync_state))return {status:'invalid'};
     const source={orderId,owner:order.member_id,orderVersion:order.order_version,shipmentId:order.shipment_id,
-      shipmentVersion:order.shipment_version,paymentInboxId:paid.payment_inbox_id,binding};
+      shipmentVersion:order.shipment_version,paymentInboxId,binding};
     return {status:order.sync_state==='synced'?'ready':'waiting',source};
   }
 

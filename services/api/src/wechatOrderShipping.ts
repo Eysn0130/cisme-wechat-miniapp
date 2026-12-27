@@ -7,6 +7,7 @@ import { dependencySignal } from './operationBudget.js';
 export type ShippingBinding = Readonly<{
   merchantId: string; merchantOrderNumber: string; transactionId: string;
   payerOpenid: string; payerTotalCents: number;
+  verifiedDiscount?: Readonly<{paymentTotalCents:number;discountCents:number}>;
 }>;
 export type NoCourierDelivery = 'local_delivery' | 'pickup';
 export type UnifiedParcel = Readonly<{
@@ -42,6 +43,18 @@ export function validateShippingBinding(binding: ShippingBinding): void {
     || !text(binding.transactionId, 64) || !text(binding.payerOpenid, 128)
     || !Number.isSafeInteger(binding.payerTotalCents) || binding.payerTotalCents < 0)
     fail('WECHAT_SHIPPING_BINDING_INVALID');
+  const proof=binding.verifiedDiscount;
+  if(proof!==undefined&&(!proof||!Number.isSafeInteger(proof.paymentTotalCents)||
+    !Number.isSafeInteger(proof.discountCents)||proof.discountCents<=0||
+    proof.paymentTotalCents-binding.payerTotalCents!==proof.discountCents))
+    fail('WECHAT_SHIPPING_BINDING_INVALID');
+}
+
+// For a verified coupon, get_order can echo the original payment total.
+// Never use this observation as the customer's cash, refund or commission basis.
+function matchesShippingAmount(amount:unknown,binding:ShippingBinding):boolean {
+  return amount===binding.payerTotalCents||
+    (binding.verifiedDiscount!==undefined&&amount===binding.verifiedDiscount.paymentTotalCents);
 }
 function validateParcel(parcel: UnifiedParcel): void {
   if (!text(parcel.description, 480) || Array.from(parcel.description).length > 120)
@@ -81,7 +94,7 @@ export function shippingObservation(raw: unknown, binding: ShippingBinding, parc
   const order = object(raw);
   if (order.transaction_id !== binding.transactionId || order.merchant_id !== binding.merchantId
     || order.merchant_trade_no !== binding.merchantOrderNumber || order.openid !== binding.payerOpenid
-    || order.paid_amount !== binding.payerTotalCents || (order.sub_merchant_id !== undefined && order.sub_merchant_id !== '')
+    || !matchesShippingAmount(order.paid_amount,binding) || (order.sub_merchant_id !== undefined && order.sub_merchant_id !== '')
     || ![1, 2, 3, 4, 5, 6].includes(Number(order.order_state)) || typeof order.order_state !== 'number'
     || typeof order.in_complaint !== 'boolean') fail('WECHAT_SHIPPING_ORDER_BINDING_MISMATCH', 502);
   const result = { platformOrderState: order.order_state, inComplaint: order.in_complaint };
@@ -120,7 +133,7 @@ export function receiptObservation(raw: unknown, binding: ShippingBinding): Rece
   const order = object(raw);
   if (order.transaction_id !== binding.transactionId || order.merchant_id !== binding.merchantId
     || order.merchant_trade_no !== binding.merchantOrderNumber || order.openid !== binding.payerOpenid
-    || order.paid_amount !== binding.payerTotalCents
+    || !matchesShippingAmount(order.paid_amount,binding)
     || (order.sub_merchant_id !== undefined && order.sub_merchant_id !== '')
     || typeof order.order_state !== 'number' || !Number.isSafeInteger(order.order_state)
     || order.order_state < 1 || order.order_state > 2147483647

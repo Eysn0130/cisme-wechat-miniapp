@@ -1691,6 +1691,17 @@ async function transferFixture(){
  return {...sale,recipient,ids,preview,input,apply};
 }
 
+it('excludes a platform refund awaiting reconciliation from a fresh and a previously approved transfer preview',async()=>{
+ const {order,preview,apply}=await transferFixture();
+ const original=await preview();
+ expect(original.transferCount).toBe(1);
+ await pool.query(`INSERT INTO wechat_trade_notice(notice_key,app_id,event_type,event_created_at,payload,order_id,state,observation,processed_at)
+   VALUES($1,$2,'trade_manage_order_settlement',now(),'{}',$3,'observed','{"platformOrderState":5,"inComplaint":false}',now())`,
+   [randomBytes(32).toString('hex'),appId,order.id]);
+ expect(await preview()).toMatchObject({transferCount:0,transferCents:0,blockedReason:expect.stringContaining('退款')});
+ expect((await apply(original)).json().code).toBe('SHARING_TRANSFER_BLOCKED');
+});
+
 it('restricts adjustment to the configured first card, scopes searches and rechecks financial authority on submit',async()=>{
  const {seller,customer,ids,preview,input,apply,ownership}=await transferFixture();
  const staff=await expectOk(app.inject({method:'POST',remoteAddress:'192.0.2.55',url:'/v1/identity/dev',payload:{
@@ -2090,7 +2101,25 @@ it('profit sharing blocks low balances, reprices after refunds before dispatch a
 it('profit sharing closes a fully reversed empty source without inventing a provider receipt and escalates expired or rejected orders',async()=>{
  const f=await profitFixture();await f.bind();await f.accept();
  const sale=await f.next();
- await refund(sale.order,29800,sale.payment);
+ // A shipping observation is a hold, never a replacement for a verified refund.
+ await pool.query(`INSERT INTO commerce_wechat_receipt_observation(order_id,shipment_id,payment_inbox_id,query_id,query_started_at,
+   platform_order_state,in_complaint,observed_at,version)
+   SELECT order_id,id,$2,gen_random_uuid(),now(),5,false,now(),1 FROM commerce_shipment WHERE order_id=$1`,[sale.order.id,sale.payment]);
+ await sale.ready();await f.worker.runOne();
+ expect(await sale.read()).toMatchObject({state:'waiting',issue:'ON_HOLD',submissions:0});
+ expect((await sale.detail()).order).toMatchObject({disputed:true,refundedMerchandiseCents:0});
+ // A completed watch can still receive a later, separately verified trade observation.
+ await pool.query('UPDATE commerce_wechat_receipt_observation SET platform_order_state=4,version=version+1 WHERE order_id=$1',[sale.order.id]);
+ expect((await sale.detail()).order.disputed).toBe(false);
+ await pool.query(`INSERT INTO wechat_trade_notice(notice_key,app_id,event_type,event_created_at,payload,order_id,state,observation,processed_at)
+   VALUES($1,$2,'trade_manage_order_settlement',now(),'{}',$3,'observed','{"platformOrderState":5,"inComplaint":false}',now())`,
+   [randomBytes(32).toString('hex'),appId,sale.order.id]);
+ expect((await sale.detail()).order.disputed).toBe(true);
+ await refund(sale.order,10000,sale.payment);
+ await sale.ready();await f.worker.runOne();
+ expect(await sale.read()).toMatchObject({state:'waiting',issue:'ON_HOLD',submissions:0});
+ await refund(sale.order,19800,sale.payment);
+ await sale.ready();
  f.channel.queryProfitSharingAmount=async()=>({unsplitCents:0,rawSha256:'a'.repeat(64)});
  await f.worker.runOne();
  expect(await sale.read()).toMatchObject({state:'closed',provider_order_id:null,paid_at:null,submissions:0});

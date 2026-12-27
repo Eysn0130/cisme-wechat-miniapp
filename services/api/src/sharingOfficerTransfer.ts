@@ -1,3 +1,4 @@
+import {unverifiedWechatRefundSql} from './sharingOfficerV2.js';
 import {randomUUID} from 'node:crypto';
 import {CANONICAL_WECHAT_MINIPROGRAM_APP_ID,type AppConfig} from '@cisme/config';
 import type {DbClient} from './db.js';
@@ -88,10 +89,12 @@ async function transferPlan(client:DbClient,config:AppConfig,actor:string,financ
  const policy=(await client.query('SELECT id,enabled,attribution_days FROM sharing_policy ORDER BY version DESC LIMIT 1')).rows[0];
  if(!policy?.enabled)fail('SHARING_UNAVAILABLE','当前暂不可更换推荐人',503);
  const {rows:orders}=await client.query<Order>(`SELECT s.order_id,s.amount_cents::text,
-   CASE WHEN sp.state IN ('processing','review') THEN 'blocked' ELSE s.state END AS state,
-   CASE WHEN sp.state IN ('processing','review') THEN 'reserved' ELSE s.blocked_reason END AS blocked_reason,
+   CASE WHEN sp.state IN ('processing','review') OR h.unresolved THEN 'blocked' ELSE s.state END AS state,
+   CASE WHEN sp.state IN ('processing','review') THEN 'reserved' WHEN h.unresolved THEN 'dispute' ELSE s.blocked_reason END AS blocked_reason,
    ARRAY(SELECT l.id FROM commission_ledger_entry l WHERE l.order_id=s.order_id ORDER BY l.id) AS ledger_ids
-  FROM sharing_transfer_order_status s LEFT JOIN sharing_profit_order sp ON sp.order_id=s.order_id WHERE s.buyer_id=$1 AND s.officer_id=$2 ORDER BY s.order_id`,[buyer,source.id]);
+  FROM sharing_transfer_order_status s LEFT JOIN sharing_profit_order sp ON sp.order_id=s.order_id
+  CROSS JOIN LATERAL (SELECT s.state='transferable' AND ${unverifiedWechatRefundSql('s')} AS unresolved) h
+  WHERE s.buyer_id=$1 AND s.officer_id=$2 ORDER BY s.order_id`,[buyer,source.id]);
  const transferable=orders.filter(o=>o.state==='transferable'),blocked=orders.find(o=>o.state==='blocked');
  const needsFinance=Boolean(transferable.length||blocked);
  const blockedReason=needsFinance&&!finance?'有未完结佣金，需要结算审批权限':blocked?blockedMessage(blocked.blocked_reason):'';
