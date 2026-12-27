@@ -14,6 +14,7 @@ import {readTrackingSnapshot,saveTrackingSnapshot,type TrackingObservation,type 
 import { receiptView } from './wechatReceipt.js';
 import { recordShipmentReceipt,courierReceiptHold } from './shipmentReceipt.js';
 import {deliveryParcel} from './deliveryCarrier.js';
+import {unverifiedWechatRefundSql,wechatComplaintSql} from './sharingOfficerV2.js';
 import {shipmentRefundHold,shipmentAftersaleHold} from './fulfillmentPolicy.js';
 
 type DispatchEvidence = { evidenceReference: string; expectedOrderVersion: number };
@@ -393,14 +394,17 @@ export class OrderFulfillmentService {
   }
   async confirmDueNoCourierReceipts(){
     this.gate();
+    // A verified partial refund after delivery can settle. Keep dispatch
+    // stricter and check both verified WeChat observation sources under lock.
     const eligible=`s.order_id=o.id AND y.id=s.shipping_sync_id AND y.order_id=o.id AND y.state='synced'
       AND o.status='paid' AND o.transaction_source_kind='verified_commerce'
       AND s.delivery_method IN ('local_delivery','pickup') AND s.logistics_state='shipped'
       AND s.receipt_confirmed_at IS NULL AND s.shipped_at<=statement_timestamp()-make_interval(hours=>$1::int)
-      AND NOT (${shipmentRefundHold}) AND NOT (${shipmentAftersaleHold})
+      AND NOT (${courierReceiptHold})
+      AND NOT ${wechatComplaintSql('s')} AND NOT ${unverifiedWechatRefundSql('s')}
       AND NOT EXISTS(SELECT 1 FROM commission_payment_composition_observation WHERE order_id=o.id)
       AND NOT EXISTS(SELECT 1 FROM commerce_wechat_receipt_observation w WHERE w.order_id=o.id
-        AND (w.in_complaint OR w.platform_order_state IN (1,5)))`;
+        AND w.platform_order_state IN (1,5))`;
     return transaction(this.pool,async client=>{
       const {rows}=await client.query<{id:string}>(`SELECT o.id FROM commerce_shipment s,commerce_order o,commerce_shipping_sync y
         WHERE ${eligible} ORDER BY s.shipped_at,s.id LIMIT 10 FOR UPDATE OF o SKIP LOCKED`,[autoReceiptHours]);

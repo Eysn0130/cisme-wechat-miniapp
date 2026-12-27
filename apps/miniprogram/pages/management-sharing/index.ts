@@ -20,9 +20,9 @@ function moneyInput(value:string){const m=/^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(val
 function viewRow(r:any){
  const profit=officerProfit(r.profitSharing),legacy=legacyGross(r),facts=officerOrderFacts(r);
  const status=r.orderStatus?officerOrderStatus(r):'';
- const payment=profit?.label||(legacy?'待核对':status);
+ const payment=profit?.label||(legacy?'原单不支持分账':status);
  return {...r,...facts,profit,legacyGross:legacy,label:status,payment,
-  extra:status!==payment&&status!==facts.stage&&!r.attributionReviewPending?status:'',
+  extra:!(legacy&&status==='待核对')&&status!==payment&&status!==facts.stage&&!r.attributionReviewPending?status:'',
   variant:catalogSkuLabel(r.productName,r.skuLabel),
   image:orderThumbnail(r.productCode,r.productImage,'/pages/management-sharing/assets'),
   date:officerDate((r.state==='pending'?r.updatedAt:null)||r.paidAt||r.appliedAt||r.createdAt),
@@ -297,7 +297,7 @@ Page({
   const epoch=this.epoch;this.setData({busy:true,error:''});try{
    if(action==='retry_profit'){
     const decision=await wx.showModal({title:'重新核验分账',confirmText:'确认核验',
-     content:'请核对收款资格和商户配置。本单符合条件时自动分账。'});
+     content:'仅重新核验原单，不会替分享官申请提取。'});
     if(!decision.confirm||!this.current(epoch)||this.data.sheet!=='order'||this.data.pending||!this.data.scope?.finance||
        this.data.selected?.id!==selected.id||!retryable(this.data.selected)||this.data.historyLoading||this.data.historyError)return;
    }

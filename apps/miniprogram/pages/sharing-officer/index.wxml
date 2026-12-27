@@ -132,6 +132,7 @@
        <view><text>已解冻 · 税前</text><text class="officer-money">{{metrics.availableCents&&metrics.availableCents!=='—'?'¥'+metrics.availableCents:'—'}}</text></view>
       </view>
       <view wx:if="{{wallet.metrics.outstandingRecoveryCents}}" class="officer-recovery-sum"><text wx:if="{{wallet.metrics.recoveryCashCents}}">待抵扣 ¥{{metrics.recoveryCashCents}}</text><text wx:if="{{wallet.metrics.recoveryTaxCents}}">待核税 ¥{{metrics.recoveryTaxCents}}</text></view>
+      <text wx:if="{{wallet.policy.wechatProfitSharing&&wallet.metrics.availableCents>0&&!rulesOpen}}" class="officer-request-note">请在推广订单中逐单申请提取，未申请不会到账。</text>
      </view>
      <view wx:if="{{(confirmingProfit||wallet.policy.wechatProfitSharing)&&(hasDashboard?rulesOpen:(canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-profit-rule">
       <view class="rule-heading"><text class="officer-strong">微信分账</text><text>按扣除退款后的商品实付计算</text></view>
@@ -142,7 +143,10 @@
        <text class="rule-operator" aria-hidden="true">=</text>
        <view class="rule-net"><text class="rule-rate">27%</text><text>净收益</text></view>
       </view>
-      <text wx:if="{{wallet.policy.wechatProfitSharing}}">确认收货{{releaseDays?'满 '+releaseDays+' 天':''}}且无售后争议后，可在佣金明细提至微信零钱。未主动提取的收益会自动分账。</text>
+      <block wx:if="{{wallet.policy.wechatProfitSharing}}">
+       <text>买家确认收货{{releaseDays?'满 '+releaseDays+' 天':''}}且无售后争议后，请在推广订单中逐单提至微信零钱。未申请不会到账。</text>
+       <text>微信分账须在付款后 30 天内完成，请尽早提取。</text>
+      </block>
       <text>到账后退款，对应佣金从后续收益中抵扣</text>
      </view>
      <view wx:if="{{confirmingProfit||((canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-application">
@@ -211,7 +215,7 @@
          <text wx:if="{{item.profit.net}}">{{item.profit.amountLabel}} <text class="officer-order-value">¥{{item.profit.net}}</text></text>
         </view>
         <view wx:elif="{{item.legacyGross}}" class="officer-order-income officer-order-income--review">
-         <text>待核对</text><text wx:if="{{item.legacyGross!=='待核对'}}">{{item.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}} {{item.legacyGross}}</text>
+         <text>原单不支持微信分账</text><text wx:if="{{item.legacyGross!=='待核对'}}">{{item.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}} {{item.legacyGross}}</text>
         </view>
         <view wx:elif="{{item.attributionReviewPending}}" class="officer-order-income">
          <text>归属待审核</text><text wx:if="{{item.attributionReviewCents > 0}}">税前佣金 ¥{{item.attributionEstimate}}</text>
@@ -258,13 +262,17 @@
    <text class="officer-order-number" user-select="{{true}}">{{selected.orderNumber}}</text>
    <view wx:if="{{selected.refundedMerchandiseCents}}" class="officer-detail-row"><text>已退商品款</text><text>¥{{selected.refund}}</text></view>
    <view aria-live="polite"><include src="/templates/officer-profit.wxml"/></view>
-   <block wx:if="{{selected.profit.waiting}}">
+   <block wx:if="{{selected.profit.waiting&&!selected.profitSharing.requested}}">
+    <text wx:if="{{selected.requestDeadline&&!requestNotice}}" class="officer-request-note">{{requestableOrder?'请在 '+selected.requestDeadline+' 前提取':'提取截止时间 '+selected.requestDeadline}}</text>
     <text wx:if="{{requestNotice}}" class="officer-request-note" aria-live="polite">{{requestNotice}}</text>
     <button wx:elif="{{requestableOrder&&requestableOrder===selected.id&&!pending&&!error}}" class="primary officer-request {{busy||loading||historyLoading?'primary--disabled':''}}" disabled="{{busy||loading||historyLoading}}" data-id="{{selected.id}}" bindtap="requestProfit" loading="{{busy}}">提至微信零钱</button>
     <button wx:elif="{{confirmingProfit&&agreement.effectiveOn&&!pending&&!error}}" class="primary officer-request {{busy||loading||historyLoading?'primary--disabled':''}}" disabled="{{busy||loading||historyLoading}}" bindtap="confirmFromOrder">去确认协议</button>
    </block>
    <block wx:if="{{!selected.profit}}">
-    <view wx:if="{{selected.legacyGross}}" class="officer-detail-row"><text>{{selected.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}}</text><text>{{selected.legacyGross==='待核对'?'待核对':selected.legacyGross+' · 待核对'}}</text></view>
+    <block wx:if="{{selected.legacyGross}}">
+     <text class="officer-request-note">原单不支持微信分账</text>
+     <view class="officer-detail-row"><text>{{selected.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}}</text><text>{{selected.legacyGross}}</text></view>
+    </block>
     <view wx:if="{{selected.attributionReviewPending}}" class="officer-detail-row"><text>归属待审核</text><text wx:if="{{selected.attributionReviewCents > 0}}">¥{{selected.attributionEstimate}}</text></view>
     <view wx:if="{{selected.basisPoints}}" class="officer-detail-row"><text>下单时佣金比例</text><text>{{selected.rate}}%</text></view>
     <view wx:if="{{!selected.legacyGross&&!selected.attributionReviewPending&&selected.pendingCents}}" class="officer-detail-row"><text>待处理 · 税前</text><text>¥{{selected.pending}}</text></view>

@@ -1,3 +1,4 @@
+import {unverifiedWechatRefundSql} from './sharingOfficerV2.js';
 import type {DbClient} from './db.js';
 
 type ConfirmedShipment={id:string;version:number;receipt_confirmed_at:Date|null};
@@ -25,7 +26,12 @@ export const courierReceiptHold=`EXISTS(SELECT 1 FROM commission_refund_intent i
 export async function applyVerifiedCourierReceipt(client:DbClient,orderId:string,queryId:string){
   const row=(await client.query<ConfirmedShipment>(`UPDATE commerce_shipment s SET receipt_confirmed_at=w.observed_at,version=s.version+1
     FROM commerce_wechat_receipt_observation w,commerce_shipping_sync y,commerce_order o
-    WHERE s.order_id=$1 AND s.delivery_method='express' AND s.logistics_state<>'exception' AND s.receipt_confirmed_at IS NULL
+    WHERE s.order_id=$1 AND s.logistics_state<>'exception' AND s.receipt_confirmed_at IS NULL
+      -- A buyer can confirm a handoff in WeChat before the local 168h fallback.
+      -- Settlement alone never shortens that separate timer for pickup or delivery.
+      AND (s.delivery_method='express' OR (s.delivery_method IN ('local_delivery','pickup') AND w.platform_order_state=3))
+      AND NOT ${unverifiedWechatRefundSql('s')}
+      AND NOT EXISTS(SELECT 1 FROM commission_payment_composition_observation WHERE order_id=o.id)
       AND w.order_id=s.order_id AND w.shipment_id=s.id AND w.query_id=$2
       AND w.platform_order_state IN (3,4) AND w.in_complaint=false AND w.observed_at>=s.shipped_at
       AND y.id=s.shipping_sync_id AND y.order_id=s.order_id AND y.state='synced'

@@ -1945,8 +1945,9 @@ async function profitFixture(){
  const base=await paidReferralFixture();
  await ship(base.order,true);await releaseSharingCommissions(pool);
  const terms={effectiveOn:'2026-01-01',relationType:'PARTNER' as const,maxBps:3000,freezeDays:30};
- const options={...config,wechatProfitSharingEnabled:true,wechatProfitSharingEffectiveOn:terms.effectiveOn,wechatProfitSharing:terms};
- const service=new SharingOfficerService(pool,authority,options),finance=new SharingOfficerFinance(service);
+ const options={...config,wechatProfitSharingEnabled:true,wechatProfitSharingEffectiveOn:terms.effectiveOn,wechatProfitSharing:terms,
+  wechat:{...config.wechat,appId},commerce:{...config.commerce,simulatedPayment:{appId,merchantId,channelUrl:'http://127.0.0.1:39123'}}};
+ const service=new SharingOfficerService(pool,authority,options,()=>{}),finance=new SharingOfficerFinance(service);
  const member=base.seller.memberId,openid='profit-'+randomUUID();
  const bind=()=>pool.query(`INSERT INTO wechat_identity(member_id,provider,app_id,openid,adapter)
   VALUES($1,'wechat_miniprogram',$2,$3,'wechat')`,[member,appId,openid]);
@@ -1960,8 +1961,11 @@ async function profitFixture(){
   await ship(order,true);await releaseSharingCommissions(pool);
   const read=async()=> (await pool.query('SELECT * FROM sharing_profit_order WHERE order_id=$1',[order.id])).rows[0];
   const ready=()=>pool.query("UPDATE sharing_profit_order SET next_at=now()-interval '1 hour' WHERE order_id=$1",[order.id]);
-  const detail=()=>finance.orderDetail(member,order.id);
-  return {order,payment,read,ready,detail};
+  const principal=async()=> 'wechat_miniprogram:'+(await pool.query(`SELECT id FROM wechat_identity
+    WHERE member_id=$1 AND app_id=$2 AND adapter='wechat' AND provider='wechat_miniprogram'`,[member,appId])).rows[0]?.id;
+  const detail=async()=>finance.orderDetail(member,order.id,false,{},await principal());
+  const request=async()=>service.memberCommand(member,randomUUID(),'request_profit',{orderId:order.id},await principal());
+  return {order,payment,read,ready,detail,request};
  };
  const submitted:ProfitSharingBinding[]=[],queried:ProfitSharingBinding[]=[];
  const digest='d'.repeat(64);
@@ -1994,7 +1998,7 @@ it('retains the effective unpaid entitlement without a bank wire or a fabricated
 });
 it('profit sharing verifies the next-day file against the actual signed receipt, local ledger and sealed payee',async()=>{
  const f=await profitFixture();await f.bind();await f.accept();
- const sale=await f.next();
+ const sale=await f.next();await sale.request();
  const when=new Date(Date.now()+28800000).toISOString().slice(0,10),tomorrow=new Date(when+'T12:00:00Z');
  tomorrow.setUTCDate(tomorrow.getUTCDate()+1);
  const query=f.channel.queryProfitSharing;
@@ -2032,11 +2036,14 @@ it('checks a full seven-day receipt wait and one signed personal payout after a 
    VALUES(true,'first',false,3000,7,'合成七天等待期','fixture')`);
  const day=86400000;
  const recent=await f.next(0,6*day);
+ expect((await recent.detail()).order.profitSharing).toMatchObject({requested:false,canRequest:true});
+ await recent.request();
+ expect((await recent.detail()).order.profitSharing).toMatchObject({requested:true,canRequest:false});
  await recent.ready();await f.worker.runOne();
  expect(await recent.read()).toMatchObject({issue:'AWAITING_RELEASE',submissions:0});
  expect(f.submitted).toHaveLength(0);
  // A separate fixture already beyond the waiting period. Never age live receipts.
- const sale=await f.next(100,8*day);
+ const sale=await f.next(100,8*day);await sale.request();
  const transaction_id=sale.order.transactionId,order_id='synthetic_'+randomBytes(8).toString('hex');
  const actions:string[]=[];
  let out_order_no='';
@@ -2092,12 +2099,12 @@ it('does not substitute a retired agreement with the same effective date for the
  await f.worker.runOne();
  expect((await sale.read()).issue).toBe('AWAITING_CONSENT');
  expect(f.submitted).toHaveLength(0);
- await f.accept();await sale.ready();await f.worker.runOne();
+ await f.accept();await sale.request();await sale.ready();await f.worker.runOne();
  expect(f.submitted).toHaveLength(1);
 });
 it('holds a released order on a late complaint until a later verified observation clears it',async()=>{
  const f=await profitFixture();await f.bind();await f.accept();
- const sale=await f.next();
+ const sale=await f.next();await sale.request();
  const notice=(seconds:number,observation:object)=>pool.query(`INSERT INTO wechat_trade_notice(
    notice_key,app_id,event_type,event_created_at,payload,order_id,state,observation,processed_at)
    VALUES($1,$2,'trade_manage_order_settlement',now(),'{}',$3,'observed',$4,now()-$5*interval '1 second')`,
@@ -2123,7 +2130,7 @@ it('profit sharing locks the actual officer, requires consent, separates 30/3/27
  const f=await profitFixture(),sale=await f.next(100);
  await f.worker.runOne();expect((await sale.read()).issue).toBe('AWAITING_CONSENT');
  await f.accept();await sale.ready();await f.worker.runOne();expect((await sale.read()).issue).toBe('IDENTITY_REQUIRED');
- await f.bind();await sale.ready();
+ await f.bind();await sale.request();await sale.ready();
  await Promise.all([f.worker.runOne(),f.worker.runOne()]);
  expect(f.submitted).toHaveLength(1);
  expect(f.submitted[0]).toMatchObject({receiverOpenid:f.openid,transactionId:sale.order.transactionId,amountCents:8019});
@@ -2154,7 +2161,7 @@ it('profit sharing locks the actual officer, requires consent, separates 30/3/27
 });
 it('profit sharing reconciles a lost response even across a refund, offsets only the cash and unfreezes a zero payout',async()=>{
  const f=await profitFixture();await f.bind();await f.accept();
- const sale=await f.next(),submit=f.channel.createProfitSharing;
+ const sale=await f.next(),submit=f.channel.createProfitSharing;await sale.request();
  f.channel.createProfitSharing=async b=>{await submit(b);throw Error('lost');};
  await expect(f.worker.runOne()).rejects.toThrow('SHARING_PROFIT_UNKNOWN');
  expect((await sale.read()).state).toBe('processing');
@@ -2178,7 +2185,7 @@ it('profit sharing reconciles a lost response even across a refund, offsets only
 });
 it('profit sharing blocks low balances, reprices after refunds before dispatch and reuses the original number only after verified absence',async()=>{
  const f=await profitFixture();await f.bind();await f.accept();
- const sale=await f.next();
+ const sale=await f.next();await sale.request();
  const balance=f.channel.queryProfitSharingAmount;
  f.channel.queryProfitSharingAmount=async()=>({unsplitCents:100,rawSha256:'a'.repeat(64)});
  await f.worker.runOne();expect((await sale.read()).issue).toBe('INSUFFICIENT_UNSPLIT');
@@ -2227,7 +2234,7 @@ it('profit sharing closes a fully reversed empty source without inventing a prov
  const expired=await f.next(0,31*86400000);
  await expired.ready();await f.worker.runOne();
  expect(await expired.read()).toMatchObject({state:'expired',issue:'WINDOW_EXPIRED',submissions:0});
- const rejected=await f.next();
+ const rejected=await f.next();await rejected.request();
  f.channel.queryProfitSharingAmount=async()=>({unsplitCents:28000,rawSha256:'a'.repeat(64)});
  f.channel.addProfitSharingReceiver=async()=>{throw new DomainError('WECHAT_PROFIT_SHARING_REJECTED','invalid',409);};
  await rejected.ready();await expect(f.worker.runOne()).rejects.toThrow('SHARING_PROFIT_QUERY_ONLY');
@@ -2247,7 +2254,7 @@ it('profit sharing closes a fully reversed empty source without inventing a prov
 
 });
 it('profit sharing retains the original consent date and reconciles successive sub-yuan refunds to the 27% entitlement',async()=>{
- const f=await profitFixture();await f.bind();await f.accept();const sale=await f.next();
+ const f=await profitFixture();await f.bind();await f.accept();const sale=await f.next();await sale.request();
  f.options.wechatProfitSharing.effectiveOn='2026-02-01';
  await sale.ready();await f.worker.runOne();await sale.ready();await f.worker.runOne();
  expect((await sale.read()).state).toBe('paid');
@@ -2258,9 +2265,9 @@ it('profit sharing retains the original consent date and reconciles successive s
 });
 it('profit sharing isolates uncertain offsets across subsequent orders, queried receipts and independent finance commands',async()=>{
  const f=await profitFixture();await f.bind();await f.accept();
- const first=await f.next();await first.ready();await f.worker.runOne();await first.ready();await f.worker.runOne();
+ const first=await f.next();await first.request();await first.ready();await f.worker.runOne();await first.ready();await f.worker.runOne();
  await refund(first.order,10000,first.payment);
- const second=await f.next();await second.ready();await f.worker.runOne();
+ const second=await f.next();await second.request();await second.ready();await f.worker.runOne();
  expect(await second.read()).toMatchObject({state:'processing',net_cents:'5346',offset_cents:'2700'});
  const query=f.channel.queryProfitSharing;
  f.channel.queryProfitSharing=async()=>{throw new DomainError('WECHAT_PROFIT_SHARING_INVALID','mismatch',422);};
@@ -2268,7 +2275,7 @@ it('profit sharing isolates uncertain offsets across subsequent orders, queried 
  expect(await second.read()).toMatchObject({state:'processing',query_only:true});
  await expect(f.finance.command(manager.memberId,randomUUID(),'record_recovery',{orderId:first.order.id,amountCents:2700,
    receivedCents:2700,taxAdjustmentCents:0,receivedConfirmed:true,note:'合成外部已收',reference:randomUUID()})).rejects.toMatchObject({code:'SHARING_WIRE_ACTIVE'});
- const third=await f.next();await third.ready();await f.worker.runOne();
+ const third=await f.next();await third.request();await third.ready();await f.worker.runOne();
  expect(await third.read()).toMatchObject({state:'processing',net_cents:'8046',offset_cents:'0'});
  f.channel.queryProfitSharing=query;
  await second.ready();await f.worker.runOne();await third.ready();await f.worker.runOne();
@@ -2617,7 +2624,8 @@ it('only lets the signed-in beneficiary wake a released split once, without any 
   expect((await expectOk(detail())).order.profitSharing.canRequest).toBe(false);
   expect((await send()).json().code).toBe('SHARING_PROFIT_REQUEST_UNAVAILABLE');
   await f.accept();
-  expect((await expectOk(detail())).order.profitSharing.canRequest).toBe(true);
+  const expectedDeadline=(await pool.query("SELECT verified_paid_at+interval '30 days'-interval '1 minute' AS deadline FROM commission_payment_inbox WHERE id=$1",[sale.payment])).rows[0].deadline.toISOString();
+  expect((await expectOk(detail())).order.profitSharing).toMatchObject({canRequest:true,requested:false,requestDeadline:expectedDeadline});
   expect((await expectOk(detail(manager,'management'))).order.profitSharing).not.toHaveProperty('canRequest');
   expect((await detail(manager)).statusCode).toBe(404);
   expect((await send(randomUUID(),{orderId},manager,'management')).statusCode).toBe(403);
@@ -2635,7 +2643,15 @@ it('only lets the signed-in beneficiary wake a released split once, without any 
   expect(after).toEqual({...before,next_at:after.next_at});
   expect((await pool.query('SELECT next_at<=clock_timestamp() AS due FROM sharing_profit_order WHERE order_id=$1',[orderId])).rows[0].due).toBe(true);
   expect(f.submitted).toHaveLength(0);
-  expect((await expectOk(detail())).order.profitSharing.canRequest).toBe(false);
+  const requested=(await expectOk(detail())).order.profitSharing;
+  expect(requested).toMatchObject({canRequest:false,requested:true});
+  expect(requested).not.toHaveProperty('requestDeadline');
+  const management=(await expectOk(detail(manager,'management'))).order.profitSharing;
+  expect(management).toMatchObject({requested:true});
+  expect(management).not.toHaveProperty('requestDeadline');
+  const list=(await service.orders(f.member,{id:orderId})).items[0]?.profitSharing;
+  expect(list).toMatchObject({requested:true});
+  expect(list).not.toHaveProperty('canRequest');
   expect((await send()).statusCode).toBe(409);
   expect((await send(key,{orderId:f.base.order.id})).json().code).toBe('IDEMPOTENCY_CONFLICT');
   expect((await pool.query("SELECT FROM sharing_profit_event WHERE order_id=$1 AND event='MEMBER_REQUESTED'",[orderId])).rowCount).toBe(1);
@@ -2681,7 +2697,7 @@ it('rechecks live release, refund, lease, authority and channel holds before adv
  await fullOffset.ready();await f.worker.runOne();
  expect(f.submitted[1]).toMatchObject({amountCents:0,receiverOpenid:null});
  await fullOffset.ready();await f.worker.runOne();
- const another=await f.next();
+ const another=await f.next();await another.request();
  f.channel.queryProfitSharingAmount=async()=>({unsplitCents:2,rawSha256:'d'.repeat(64)});
  await another.ready();await f.worker.runOne();
  const held=await another.read();expect(held.issue).toBe('INSUFFICIENT_UNSPLIT');
@@ -2689,7 +2705,7 @@ it('rechecks live release, refund, lease, authority and channel holds before adv
  expect(await another.read()).toEqual(held);
 });
 
-it('requires a real release and an unambiguous payment-app identity even for a one-cent member request',async()=>{
+it('requires a real receipt and an unambiguous payment-app identity even for a one-cent member request',async()=>{
  const {f,principal,options,request,detail}=await memberProfitFixture();
  await f.accept();
  const order=await seedOrder(f.base.customer,false,true,undefined,true,1,95000);
@@ -2701,7 +2717,7 @@ it('requires a real release and an unambiguous payment-app identity even for a o
  };
  await unavailable();
  await ship(order,true);
- await unavailable();
+ expect(await detail(order.id)).toMatchObject({order:{profitSharing:{canRequest:true,requested:false,netCents:1}}});
  await releaseSharingCommissions(pool);
  expect(await detail(order.id)).toMatchObject({order:{profitSharing:{canRequest:true,netCents:1}}});
  const invalid=new SharingOfficerService(pool,authority,options);
@@ -2711,8 +2727,133 @@ it('requires a real release and an unambiguous payment-app identity even for a o
  options.commerce.simulatedPayment.merchantId=merchantId;
  const expired=await f.next(0,31*86400_000);
  await expect(request(expired.order.id)).rejects.toMatchObject({code:'SHARING_PROFIT_REQUEST_UNAVAILABLE'});
+ await expired.ready();await f.worker.runOne();
+ expect(await expired.read()).toMatchObject({state:'expired',submissions:0});
  await pool.query(`INSERT INTO wechat_identity(member_id,provider,app_id,openid,adapter)
    VALUES($1,'wechat_miniprogram',$2,$3,'wechat')`,[f.member,appId,'other-'+randomUUID()]);
  await unavailable();
  expect(f.submitted).toHaveLength(0);
+});
+
+
+it('accepts a verified same-day receipt before ledger release and promptly requeues after the real release',async()=>{
+ const {f,request,detail}=await memberProfitFixture();
+ await f.accept();
+ const order=await seedOrder(f.base.customer,false,true,undefined,true,1,95000);
+ await pool.query('INSERT INTO sharing_profit_order(order_id,effective_on,freeze_days) VALUES($1,$2,30)',[order.id,f.terms.effectiveOn]);
+ const payment=await pay(order);
+ const read=async()=>(await pool.query('SELECT *,next_at<=clock_timestamp() AS due FROM sharing_profit_order WHERE order_id=$1',[order.id])).rows[0];
+ expect((await detail(order.id)).order.profitSharing).toMatchObject({canRequest:false,requested:false});
+ await ship(order,true);
+ f.terms.freezeDays=28;
+ const deadline=(await pool.query("SELECT verified_paid_at+interval '28 days'-interval '1 minute' AS deadline FROM commission_payment_inbox WHERE id=$1",[payment])).rows[0].deadline;
+ expect((await detail(order.id)).order.profitSharing).toMatchObject({canRequest:true,requested:false,requestDeadline:deadline.toISOString()});
+ expect(await request(order.id)).toEqual({orderId:order.id,requested:true});
+ await pool.query("UPDATE sharing_profit_order SET next_at=now()-interval '2 hours' WHERE order_id=$1",[order.id]);
+ await f.worker.runOne();
+ expect(await read()).toMatchObject({state:'waiting',issue:'AWAITING_RELEASE',submissions:0,lease:null,due:false});
+ expect(f.submitted).toHaveLength(0);
+ await releaseSharingCommissions(pool);
+ expect(await read()).toMatchObject({state:'waiting',due:true,lease:null});
+ // Give this already-due row priority over other tests' shared queue entries.
+ await pool.query("UPDATE sharing_profit_order SET next_at=now()-interval '2 hours' WHERE order_id=$1 AND next_at<=clock_timestamp()",[order.id]);
+ await f.worker.runOne();
+ expect(f.submitted).toEqual([expect.objectContaining({amountCents:8046,receiverOpenid:f.openid})]);
+});
+
+it('parks positive orders without bound requests and rechecks a changed payment-app identity before reservation',async()=>{
+ const {f,request,detail}=await memberProfitFixture();
+ await f.accept();
+ const sale=await f.next(),orderId=sale.order.id;
+ let reads=0;
+ const balance=f.channel.queryProfitSharingAmount;
+ f.channel.queryProfitSharingAmount=async input=>{reads++;return balance(input);};
+ // Legacy schedule-only taps never authorized a transfer.
+ await pool.query("INSERT INTO sharing_profit_event(order_id,event) VALUES($1,'MEMBER_REQUESTED')",[orderId]);
+ await sale.ready();await f.worker.runOne();
+ expect(await sale.read()).toMatchObject({state:'waiting',issue:'AWAITING_REQUEST',submissions:0,lease:null});
+ await sale.ready();
+ const parked=await sale.read();
+ await f.worker.runOne();
+ expect(await sale.read()).toEqual(parked);
+ expect(reads).toBe(0);
+ expect((await detail(orderId)).order.profitSharing).toMatchObject({requested:false,canRequest:true});
+ await request(orderId);
+ const changed='changed-'+randomUUID();
+ const add=f.channel.addProfitSharingReceiver;
+ f.channel.addProfitSharingReceiver=async input=>{
+  await pool.query("UPDATE wechat_identity SET openid=$1 WHERE member_id=$2 AND openid=$3",[changed,f.member,f.openid]);
+  return add(input);
+ };
+ await sale.ready();await f.worker.runOne();
+ expect(f.submitted).toEqual([]);
+ expect(await sale.read()).toMatchObject({state:'waiting',submissions:0,lease:null});
+ expect((await detail(orderId)).order.profitSharing).toMatchObject({requested:false,canRequest:true});
+ await sale.ready();await f.worker.runOne();
+ expect(reads).toBe(1);
+ expect(f.submitted).toEqual([]);
+ await request(orderId);
+ f.channel.addProfitSharingReceiver=async input=>{
+  expect(input.receiverOpenid).toBe(changed);
+  return {rawSha256:'a'.repeat(64)};
+ };
+ await sale.ready();await f.worker.runOne();
+ expect(f.submitted).toEqual([expect.objectContaining({receiverOpenid:changed,amountCents:8046})]);
+});
+
+it('unfreezes a parked order after a full refund without requesting or paying personal cash',async()=>{
+ const {f,request,detail}=await memberProfitFixture();
+ await f.accept();
+ const sale=await f.next(),orderId=sale.order.id;
+ await sale.ready();await f.worker.runOne();
+ expect(await sale.read()).toMatchObject({state:'waiting',issue:'AWAITING_REQUEST',submissions:0});
+ await refund(sale.order,29800,sale.payment);
+ await expect(request(orderId)).rejects.toMatchObject({code:'SHARING_PROFIT_REQUEST_UNAVAILABLE'});
+ expect((await detail(orderId)).order.profitSharing).toMatchObject({canRequest:false,requested:false});
+ f.channel.queryProfitSharingAmount=async()=>({unsplitCents:0,rawSha256:'e'.repeat(64)});
+ await sale.ready();await f.worker.runOne();
+ expect(await sale.read()).toMatchObject({state:'closed',provider_order_id:null,submissions:0,paid_at:null});
+ expect(f.submitted).toHaveLength(0);
+});
+
+it('requires a new personal request after an effective transfer even if the order returns to the original officer',async()=>{
+ const {f,request,detail,service}=await memberProfitFixture();
+ await f.accept();await grantTransferAccess(manager.memberId);
+ const sale=await f.next(),orderId=sale.order.id,originalKey=randomUUID();
+ await request(orderId,originalKey);
+ const recipient=await transferOfficer('分账转归接收',undefined,true);
+ const identity=(await pool.query(`INSERT INTO wechat_identity(member_id,provider,app_id,openid,adapter)
+  VALUES($1,'wechat_miniprogram',$2,$3,'wechat') RETURNING id`,[recipient.memberId,appId,'moved-'+randomUUID()])).rows[0];
+ const document=sharingProfitAgreement(f.terms.effectiveOn);
+ await service.memberCommand(recipient.memberId,randomUUID(),'confirm_profit',{agreement:{
+  version:document.version,digest:document.digest,effectiveOn:document.effectiveOn,accepted:true}});
+ const move=async(memberId:string,recipientId:string)=>{
+  const ids={memberId,buyerId:f.base.customer.memberId,recipientId};
+  const current=await expectOk(customerOptions(manager,{section:'current',buyerId:ids.buyerId}));
+  const {preview}=await expectOk(customerOptions(manager,{section:'preview',...ids}));
+  expect(preview.transferCount).toBe(2);
+  await expectOk(command(manager,'transfer_customer',{...ids,expectedVersion:current.customer.version,
+   expectedControlVersion:current.customer.controlVersion,expectedOfficerVersion:2,expectedRecipientVersion:2,
+   previewToken:preview.token,reason:'合成分账归属纠正',confirmed:true},true));
+ };
+ await move(f.member,recipient.memberId);
+ await expect(request(orderId)).rejects.toMatchObject({code:'SHARING_PROFIT_REQUEST_UNAVAILABLE'});
+ const moved=await f.finance.orderDetail(recipient.memberId,orderId,false,{},'wechat_miniprogram:'+identity.id);
+ expect(moved.order.profitSharing).toMatchObject({requested:false,canRequest:true});
+ await sale.ready();await f.worker.runOne();
+ expect(await sale.read()).toMatchObject({state:'waiting',issue:'AWAITING_REQUEST',submissions:0});
+ await move(recipient.memberId,f.member);
+ expect(await request(orderId,originalKey)).toEqual({orderId,requested:true});
+ expect((await detail(orderId)).order.profitSharing).toMatchObject({requested:false,canRequest:true});
+ await sale.ready();await f.worker.runOne();
+ expect(f.submitted).toEqual([]);
+ await request(orderId);
+ const evidence=(await pool.query("SELECT evidence_sha256 AS digest FROM sharing_profit_event WHERE order_id=$1 AND event='MEMBER_REQUESTED'",[orderId])).rows;
+ expect(evidence).toHaveLength(2);
+ expect(evidence[0].digest).toMatch(/^[a-f0-9]{64}$/);
+ expect(evidence[0].digest).not.toBe(evidence[1].digest);
+ const projection=JSON.stringify(await detail(orderId));
+ for(const forbidden of [f.openid,f.member,identity.id,evidence[0].digest,evidence[1].digest])expect(projection).not.toContain(forbidden);
+ await sale.ready();await f.worker.runOne();
+ expect(f.submitted).toEqual([expect.objectContaining({amountCents:8046,receiverOpenid:f.openid})]);
 });

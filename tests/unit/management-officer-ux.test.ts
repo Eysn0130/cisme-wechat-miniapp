@@ -65,9 +65,22 @@ it('shows a historical unpaid amount alongside the original fulfillment state',a
  await page.load();
  await page.order(tap(order.id));
  for(const row of [page.data.items[0],page.data.selected])expect(row).toMatchObject({
-  payment:'待核对',label:'待收货',legacyGross:'¥17.00',profit:null
+  payment:'原单不支持分账',label:'待收货',legacyGross:'¥17.00',profit:null
  });
  expect(page.syncTimer).toBeUndefined();
+});
+
+it('mirrors a member request in management without a payout action or a paid status',async()=>{
+ const requested={...order,profitSharing:{...profit,requested:true},fulfillmentState:'received'};
+ api.read.mockResolvedValueOnce({...list,items:[requested]}).mockResolvedValueOnce({order:requested,items:[]});
+ await page.load();
+ await page.order(tap(order.id));
+ for(const row of [page.data.items[0],page.data.selected])expect(row).toMatchObject({payment:'已申请',profit:{waiting:true,paidAt:''}});
+ await page.operate(action('request_profit'));
+ expect(api.command).not.toHaveBeenCalled();
+ const xml=readFileSync('apps/miniprogram/pages/management-sharing/index.wxml','utf8');
+ expect(xml).toContain('原单不支持微信分账');
+ expect(xml).not.toMatch(/提至微信零钱|request_profit/);
 });
 
 it('checks only the open waiting order, at most five times with increasing delays',async()=>{

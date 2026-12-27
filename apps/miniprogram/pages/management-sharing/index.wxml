@@ -30,7 +30,7 @@
   <view class="officer-between officer-section"><text>当前规则</text><button class="action-text {{busy||pending||loading ? 'control--disabled' : ''}}" bindtap="openPolicy" disabled="{{busy||pending||loading}}">修改</button></view>
   <view class="officer-detail-row"><text>{{policy.bankPayoutRetired&&!policy.wechatProfitSharing?'推广':'申请与推广'}}</text><text>{{policy.enabled?'已开启':'已关闭'}}</text></view>
   <block wx:if="{{policy.fixedRate}}">
-   <view class="officer-detail-row"><text>佣金发放</text><text>{{policy.wechatProfitSharing?'微信分账':'分账暂未开放'}}</text></view>
+   <view class="officer-detail-row"><text>佣金发放</text><text>{{policy.wechatProfitSharing?'微信分账 · 本人提取':'分账暂未开放'}}</text></view>
    <view class="officer-detail-row"><text>{{policy.basisPoints!=null&&policy.basisPoints!==3000?'V2 税前佣金':'税前佣金'}}</text><text>30% · 商品实付扣除退款</text></view>
    <view wx:if="{{policy.wechatProfitSharing}}" class="officer-detail-row"><text>微信收款</text><text>预留税费 3% · 收益 27%</text></view>
    <view wx:if="{{policy.basisPoints!=null&&policy.basisPoints!==3000}}" class="officer-detail-row"><text>原规则佣金</text><text>{{policy.basisPoints/100}}%</text></view>
@@ -39,7 +39,7 @@
   <view class="officer-detail-row"><text>客户归属</text><text>{{policy.attributionDays===null?'永久':policy.attributionDays+' 天'}}</text></view>
   <view class="officer-detail-row"><text>多人推荐</text><text>{{policy.priority==='first'?'首次推荐':'最近一次推荐'}}</text></view>
   <view class="officer-detail-row"><text>自购</text><text>不计佣</text></view>
-  <view class="officer-detail-row"><text>收货后等待期</text><text>{{policy.releaseDays}} 天</text></view>
+  <view class="officer-detail-row"><text>提取时间</text><text>{{policy.releaseDays?'收货满 '+policy.releaseDays+' 天':'确认收货后'}}</text></view>
   <text wx:if="{{policy.enabled&&policy.bankPayoutRetired&&!policy.wechatProfitSharing}}" class="officer-note">新申请暂未开放。</text>
   <text class="officer-note">售后处理中暂停结算。新规则仅适用于新订单，已有客户归属不变。</text>
  </block>
@@ -164,7 +164,7 @@
   <view wx:if="{{selected.refundedMerchandiseCents}}" class="managed-summary managed-cash"><text>已退商品款</text><text>¥{{selected.refund}}</text></view>
   <block wx:if="{{historyMore||(!historyLoading&&!historyError)}}">
    <include src="/templates/officer-profit.wxml"/>
-   <view wx:if="{{selected.legacyGross}}" class="officer-detail-row"><text>待核对</text><text>{{selected.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}} {{selected.legacyGross}}</text></view>
+   <view wx:if="{{selected.legacyGross}}" class="officer-detail-row"><text>原单不支持微信分账</text><text>{{selected.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}} {{selected.legacyGross}}</text></view>
    <view wx:if="{{selected.outstandingRecoveryCents}}" class="managed-summary managed-cash officer-danger-text"><text>退款待核销</text><text>¥{{selected.recovery}}</text></view>
    <button wx:if="{{scope.finance&&(selected.profitSharing.channel==='profit_sharing'||!selected.profitSharing.channel)&&selected.profitSharing.state==='review'&&selected.profitSharing.canRetry===true&&selected.profit.net}}" class="primary {{busy||pending||loading||historyLoading||historyError||error?'primary--disabled':''}}"
     data-action="retry_profit" bindtap="operate" disabled="{{busy||pending||loading||historyLoading||historyError||error}}" loading="{{busy}}">重新核验分账</button>

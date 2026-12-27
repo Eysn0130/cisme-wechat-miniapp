@@ -6,7 +6,7 @@ export const officerLabels:Record<string,string>={pending:'待审核',rejected:'
 export const officerMoney=(value:number|null|undefined)=>value==null?'—':(value/100).toFixed(2);
 type ProfitSharing={
  state:'waiting'|'processing'|'paid'|'closed'|'review'|'expired'|'awaiting_confirmation';
- channel?:'merchant_transfer'|'profit_sharing';
+ channel?:'merchant_transfer'|'profit_sharing';requested?:boolean;
  grossCents:number;taxCents:number;netCents:number;offsetCents?:number;paidAt?:string|null;
 };
 export function officerProfit(profit?:ProfitSharing|null){
@@ -20,7 +20,7 @@ export function officerProfit(profit?:ProfitSharing|null){
  const waiting=state==='waiting'&&valid;
  const review=!paidAt&&!closed&&!processing&&!waiting;
  const label=paidAt?'零钱已到账':closed?(offsetCents?'已全额抵扣':'无需分账'):
-  processing?'微信分账中':waiting?'待分账':state==='expired'?'分账已超时':'分账待核对';
+  processing?'微信分账中':waiting?(profit.requested===true?'已申请':'待分账'):state==='expired'?'分账已超时':'分账待核对';
  return {label,review,paidAt,waiting,closed,
   gross:valid?officerMoney(grossCents):'',tax:valid?officerMoney(taxCents):'',
   offset:valid&&offsetCents?officerMoney(offsetCents):'',

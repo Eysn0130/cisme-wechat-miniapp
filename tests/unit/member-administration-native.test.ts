@@ -190,7 +190,7 @@ it('separates available coupons and claims and scopes product cards to their sou
  const legacy=recordView({kind:'sharing_order',fulfillmentState:'received',orderStatus:'paid',cashMerchandiseCents:29800,
   refundedMerchandiseCents:3000,legacyWechatPending:true,legacyUnpaidGrossCents:5040,settledCents:2000,paymentHeldCents:1000});
  expect(legacy).toMatchObject({amountLabel:'退款后实付',amount:'¥268.00',stateLabel:'待核对'});
- expect(legacy.details).toEqual(['已收货','未预占税前佣金 ¥50.40','已退商品款 ¥30.00','已结清税前佣金 ¥20.00','预占税前佣金 ¥10.00']);
+ expect(legacy.details).toEqual(['已收货','原单不支持微信分账','未预占税前佣金 ¥50.40','已退商品款 ¥30.00','已结清税前佣金 ¥20.00','预占税前佣金 ¥10.00']);
  expect(recordView({kind:'order',paidCents:29800,refundedCents:3000}).amount).toBe('¥298.00');
 });
 
