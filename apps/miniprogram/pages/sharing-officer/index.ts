@@ -128,6 +128,7 @@ Page({
  reviewTimer:null as ReturnType<typeof setTimeout>|null,
  reviewApprovalTimer:null as ReturnType<typeof setTimeout>|null,
  reviewFailures:0,
+ endCheck:null as ReturnType<typeof setTimeout>|null,
  agreementConsent:null as AgreementIdentity|null,agreementDeadline:0,agreementTick:null as ReturnType<typeof setInterval>|null,agreementExit:null as ReturnType<typeof setTimeout>|null,
  data:{rulesOpen:false,...cleared,agreementAttempt:0,chromeStyle:currentChromeStyle(),fulfillmentOptions,referrerOnly:false,loading:true,busy:false,stateLabel:'',releaseDays:0,hasDashboard:false,giftMode:false},
  onLoad(query:Record<string,string>){this.alive=true;this.setData({referrerOnly:query.mode==='referrer',giftMode:query.mode==='gift'});},
@@ -172,7 +173,10 @@ Page({
   this.setData({...emptyRecords,sheet:'',busy:false,assets:null,giftShare:null,giftShareBusy:false,detailBusy:false,agreementChecked:false,qualificationMotion:'',qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset});
  },
  onUnload(){this.onHide();this.resumeOrder='';discardQualificationPurchase(this.qualificationKey);this.alive=false;this.setData({...cleared});},
- onResize(){this.setData({chromeStyle:currentChromeStyle()});},
+ onResize(){
+  const attempt=this.data.agreementAttempt;
+  this.setData({chromeStyle:currentChromeStyle()},()=>this.measureAgreementEnd(attempt));
+ },
  current(epoch?:number){return this.alive&&this.visible&&(epoch===undefined||epoch===this.epoch)&&this.session===getApp<IAppOption>().globalData.sessionToken&&this.context===commerceContextRevision();},
  isReviewPending(){return !this.data.giftMode&&!this.data.referrerOnly&&this.data.wallet?.officer?.state==='pending';},
  stopReviewPolling(){
@@ -383,6 +387,8 @@ Page({
  changeTab(e:unknown){const tab=sectionTabValue(e);if(this.data.busy||this.data.pending||!this.data.tabs.some(t=>t.id===tab)||tab===this.data.tab)return;cancelPageReads(this);this.epoch++;this.setData({tab,items:[],nextCursor:null,hasMore:false});wx.pageScrollTo?.({scrollTop:0,duration:0});void this.load();},
  edit(e:WechatMiniprogram.CustomEvent){const field=String(e.currentTarget.dataset.field);if(['note','code'].includes(field)&&!this.data.busy)this.setData({[field]:String(e.detail.value),...(field==='code'?{preview:null}:{})});},
  stopAgreementTimers(){
+  if(this.endCheck!==null)clearTimeout(this.endCheck);
+  this.endCheck=null;
   if(this.agreementTick!==null)clearInterval(this.agreementTick);
   if(this.agreementExit!==null)clearTimeout(this.agreementExit);
   this.agreementTick=null;
@@ -399,14 +405,23 @@ Page({
     this.agreementDeadline=Date.now()+10_000;
     this.agreementTick=setInterval(()=>this.updateAgreementTime(attempt),200);
    }
-   if(!wx.createSelectorQuery)return;
-   const query=wx.createSelectorQuery();
-   query.select('#officer-agreement-scroll').boundingClientRect();
-   query.select('#officer-agreement-body').boundingClientRect();
-   query.exec(([frame,body])=>{
-    if(frame?.height>0&&body?.height>0&&body.height<=frame.height&&this.readingAgreement(attempt))this.reachAgreementEnd(attempt);
-   });
+   this.measureAgreementEnd(attempt);
   });
+ },
+ measureAgreementEnd(attempt:number){
+  if(!this.readingAgreement(attempt)||this.data.agreementAtEnd||!wx.createSelectorQuery)return;
+  const q=wx.createSelectorQuery();
+  q.select('#officer-agreement-scroll').boundingClientRect();
+  q.select('.officer-agreement-end').boundingClientRect();
+  q.exec(([frame,end])=>{
+   if(frame?.height>0&&end?.height>0&&end.bottom>frame.top&&end.bottom<=frame.bottom+1)this.reachAgreementEnd(attempt);
+  });
+ },
+ agreementScroll(e:WechatMiniprogram.CustomEvent){
+  const attempt=Number(e.currentTarget.dataset.attempt);
+  if(this.data.agreementAtEnd||!this.readingAgreement(attempt))return;
+  if(this.endCheck!==null)clearTimeout(this.endCheck);
+  this.endCheck=setTimeout(()=>{this.endCheck=null;this.measureAgreementEnd(attempt);},90);
  },
  readingAgreement(attempt:number){
   return this.current()&&this.data.agreementOpen&&!this.data.agreementClosing&&this.data.agreementAttempt===attempt;
@@ -415,7 +430,11 @@ Page({
   if(!this.readingAgreement(attempt)||!this.agreementDeadline)return;
   const seconds=Math.max(0,Math.ceil((this.agreementDeadline-Date.now())/1000));
   if(seconds!==this.data.agreementSeconds)this.setData({agreementSeconds:seconds,agreementReady:seconds===0&&this.data.agreementAtEnd});
-  if(seconds===0&&this.agreementTick!==null){clearInterval(this.agreementTick);this.agreementTick=null;}
+  if(seconds===0&&this.agreementTick!==null){
+   clearInterval(this.agreementTick);
+   this.agreementTick=null;
+   this.measureAgreementEnd(attempt);
+  }
  },
  reachAgreementEnd(attempt:number){
   if(!this.readingAgreement(attempt)||this.data.agreementAtEnd)return;

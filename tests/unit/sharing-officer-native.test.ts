@@ -147,6 +147,60 @@ it('keeps the button locked when the countdown finishes before scrolling, then r
  p.open(applyButton);expect(p.data.sheet).toBe('');expect(m.command).not.toHaveBeenCalled();
 });
 
+it.each(['before','after','silent'])('detects the visible final line %s the timer without scrolltolower',async order=>{
+ vi.useFakeTimers();
+ m.read.mockResolvedValue({...approvedReview,profitConsentRequired:true,profitAgreement:{...agreement,version:'V2.0.4'}});
+ const p=await mount('consumer');p.onShow();await flush();
+ let bottom=2500;
+ const measure=vi.fn((fn:Function)=>fn([{top:120,bottom:620,height:500},{height:92,bottom}]));
+ const query={select:vi.fn().mockReturnThis(),boundingClientRect:vi.fn(),exec:measure};
+ (wx as any).createSelectorQuery=()=>query;
+ p.openAgreement();
+ const scroll=()=>p.agreementScroll({currentTarget:{dataset:{attempt:p.data.agreementAttempt}}});
+ expect(p.data.agreementAtEnd).toBe(false);
+ if(order==='after'){
+  bottom=645;scroll();await vi.advanceTimersByTimeAsync(10000);
+  expect(p.data).toMatchObject({agreementSeconds:0,agreementAtEnd:false,agreementReady:false});
+ }
+ bottom=620.25;
+ if(order!=='silent'){
+  measure.mockClear();
+  scroll();scroll();scroll();await vi.advanceTimersByTimeAsync(100);
+  expect(measure).toHaveBeenCalledTimes(1);
+  expect(query.select).toHaveBeenCalledWith('.officer-agreement-end');
+  expect(p.data.agreementAtEnd).toBe(true);
+ }
+ if(order!=='after'){
+  await vi.advanceTimersByTimeAsync(order==='before'?9899:9999);
+  expect(p.data.agreementReady).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+ }
+ expect(p.data).toMatchObject({agreementSeconds:0,agreementAtEnd:true,agreementReady:true,agreementChecked:false});
+ p.agree();
+ expect(p.data.agreementChecked).toBe(true);
+ expect(m.command).not.toHaveBeenCalled();
+});
+
+it('drops pending scroll measurements when an agreement is dismissed and reopened',async()=>{
+ vi.useFakeTimers();m.read.mockResolvedValue({...wallet,applicationAgreement:agreement});
+ const p=await mount('consumer');p.onShow();await flush();
+ const callbacks:Function[]=[];
+ (wx as any).createSelectorQuery=()=>({select:vi.fn().mockReturnThis(),boundingClientRect:vi.fn(),exec:(done:Function)=>callbacks.push(done)});
+ p.openAgreement();const attempt=p.data.agreementAttempt;
+ p.agreementScroll({currentTarget:{dataset:{attempt}}});
+ p.closeAgreement();await vi.advanceTimersByTimeAsync(170);p.openAgreement();
+ expect(callbacks).toHaveLength(2);
+ callbacks[0]!([{height:500,top:100,bottom:600},{height:52,bottom:590}]);
+ callbacks[1]!([null,null]);
+ await vi.advanceTimersByTimeAsync(10000);
+ p.agreementScroll({currentTarget:{dataset:{attempt}}});await vi.advanceTimersByTimeAsync(150);
+ expect(callbacks).toHaveLength(3);
+ expect(p.data).toMatchObject({agreementReady:false,agreementAtEnd:false});
+ p.onHide();
+ callbacks[2]!([{height:500,top:100,bottom:600},{height:52,bottom:590}]);
+ expect(p.data).toMatchObject({agreementOpen:false,agreementChecked:false,agreementAtEnd:false});
+});
+
 it('lets applicants read a draft but cannot accept it or open the application with it',async()=>{
  vi.useFakeTimers();m.read.mockResolvedValue({...wallet,applicationAgreement:{...agreement,effectiveOn:null}});
  const p=await mount('consumer');p.onShow();await flush();
