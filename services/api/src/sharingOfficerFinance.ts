@@ -109,7 +109,7 @@ export class SharingOfficerFinance {
    fail('SHARING_SECTION_INVALID','分类无效',422);
   },'REPEATABLE READ');
  }
- async orderDetail(actorId:string|undefined,orderInput:string,management=false,query:{cursor?:unknown;limit?:unknown}={}){
+ async orderDetail(actorId:string|undefined,orderInput:string,management=false,query:{cursor?:unknown;limit?:unknown}={},principalId?:string){
   return transaction(this.service.pool,async client=>{
    const actor=await requireActiveMemberWithClient(client,actorId),orderId=id(orderInput);
    const finance=management&&await this.service.authority.has(actor,'commission.settlement.approve');
@@ -142,6 +142,11 @@ export class SharingOfficerFinance {
     WHERE ($2::timestamptz IS NULL OR (at,id)<($2,$3::uuid)) ORDER BY at DESC,id DESC LIMIT $4`,[orderId,cursor?.at??null,cursor?.id??null,limit+1])).rows;
    const page=finishPage(records.map(r=>({id:r.id,cursorAt:r.cursor_at,at:r.at,...r.payload})),limit,scope);
    const view=sharingOrderView(raw,this.service.bankPayoutRetired,!management);
+   if(!management&&view.profitSharing?.channel==='profit_sharing'){
+    const canRequest=view.profitSharing.state==='waiting'&&await this.service.canRequestProfit(client,actor,orderId,principalId);
+    return {order:{...view,profitSharing:{...view.profitSharing,canRequest}},...page,
+     items:page.items.map(({cursorAt:_,...r})=>r)};
+   }
    const retry=finance&&this.service.wechatProfitSharingEnabled&&view.profitSharing&&raw.profit_can_retry&&
     actor!==raw.buyer_member_id&&!(await client.query('SELECT 1 FROM effective_commission_order_snapshot WHERE order_id=$1 AND referrer_member_id=$2',[orderId,actor])).rowCount;
    return {order:retry?{...view,profitSharing:{...view.profitSharing,canRetry:true}}:view,...page,items:page.items.map(({cursorAt:_,...r})=>r),...(attributionReview?{attributionReview}:{})};

@@ -3,6 +3,9 @@
 \set ON_ERROR_STOP on
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SET LOCAL statement_timeout='15s';
+-- This one-shot report expands several eligibility views. Avoid compiling
+-- their expressions on every snapshot. Keep the setting local to the audit.
+SET LOCAL jit = off;
 
 SELECT version,enabled,basis_points,release_days FROM sharing_policy ORDER BY version DESC LIMIT 1;
 

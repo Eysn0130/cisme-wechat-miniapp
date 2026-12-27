@@ -79,6 +79,46 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("account consent freshness during legal refresh", () => {
+  it("refreshes a rejected login and sends only the newly checked versions on a fresh WeChat login", async () => {
+    const page=await mount(), pending=deferred<ReturnType<typeof legalResponse>>();
+    mocks.request.mockRejectedValueOnce({status:409,code:"LEGAL_VERSION_REQUIRED"}).mockReturnValueOnce(pending.promise);
+    const first=page.login();
+    await vi.waitFor(()=>expect(mocks.request).toHaveBeenCalledTimes(2));
+    expect(mocks.request.mock.calls.map(([input])=>input.path)).toEqual(["/v1/identity/wechat","/v1/legal"]);
+    expect(page.data).toMatchObject({agreementAccepted:false,legalLoading:true,identityCommitStarted:false});
+    expect(mocks.runtime.globalData.sessionToken).toBe("");
+    await page.login();expect(mocks.login).toHaveBeenCalledOnce();
+    const latest=legalResponse("v2");
+    latest.documents[1]!.version="v1";
+    pending.resolve(latest);await first;
+    expect(page.data).toMatchObject({agreementAccepted:false,legalTextsReady:true,loading:false,
+      serverLegalDocuments:{terms:"v1",privacy:"v2"}});
+    expect(page.data.error).toContain("协议版本已更新");
+    await page.login();expect(identityRequests()).toHaveLength(1);expect(mocks.navigate).not.toHaveBeenCalled();
+    mocks.login.mockResolvedValueOnce({code:"new-code"});
+    mocks.request.mockResolvedValueOnce({sessionToken:"new-session"}).mockResolvedValue({id:"member-1",avatar_data_url:"avatar"});
+    page.toggleAgreement({detail:{value:["accepted"]}});await page.login();
+    expect(identityRequests()).toHaveLength(2);
+    expect(identityRequests()[1]![0].data).toMatchObject({code:"new-code",consents:[
+      {documentType:"privacy",version:"v2"},{documentType:"terms",version:"v1"}
+    ]});
+    expect(mocks.runtime.globalData.sessionToken).toBe("new-session");
+  });
+  it("keeps stale consent unchecked if the login version refresh cannot load",async()=>{
+    const page=await mount();
+    mocks.request.mockRejectedValueOnce({status:409,code:"LEGAL_VERSION_REQUIRED"}).mockRejectedValueOnce(new Error("offline"));
+    await page.login();await page.login();
+    expect(page.data).toMatchObject({agreementAccepted:false,serverLegalDocuments:null,legalLoadError:"unreachable",legalTextsReady:false});
+    expect(identityRequests()).toHaveLength(1);
+    expect(mocks.runtime.globalData.sessionToken).toBe("");
+  });
+  it("does not reset consent for an unrelated login conflict",async()=>{
+    const page=await mount();
+    mocks.request.mockRejectedValueOnce({status:409,code:"OTHER_CONFLICT"});
+    await page.login();
+    expect(page.data.agreementAccepted).toBe(true);
+    expect(mocks.request).toHaveBeenCalledOnce();
+  });
   it("removes cached readiness and blocks a fresh login during the read", async () => {
     const page = await mount(), pending = deferred<ReturnType<typeof legalResponse>>();
     mocks.request.mockReturnValueOnce(pending.promise);

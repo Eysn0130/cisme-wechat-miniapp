@@ -536,3 +536,5 @@
 .pay-total>text:last-child{font-size:22px;line-height:1.35;font-variant-numeric:tabular-nums}
 .pay-time{display:block;text-align:right;color:#685c70;font-size:12px;line-height:1.5;margin:4px 0 8px}
 .pay-lines .officer-warning{margin:12px 0 4px}
+.officer-order-sheet .officer-request { margin:12px 0; }
+.officer-request-note { display:block; margin:8px 0; color:var(--cisme-plum); font-size:13px; line-height:1.5; }

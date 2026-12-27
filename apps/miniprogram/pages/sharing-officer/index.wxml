@@ -142,7 +142,7 @@
        <text class="rule-operator" aria-hidden="true">=</text>
        <view class="rule-net"><text class="rule-rate">27%</text><text>净收益</text></view>
       </view>
-      <text wx:if="{{wallet.policy.wechatProfitSharing}}">确认收货{{releaseDays?'满 '+releaseDays+' 天':''}}且无售后争议，自动分至微信零钱</text>
+      <text wx:if="{{wallet.policy.wechatProfitSharing}}">确认收货{{releaseDays?'满 '+releaseDays+' 天':''}}且无售后争议后，可在佣金明细提至微信零钱。未主动提取的收益会自动分账。</text>
       <text>到账后退款，对应佣金从后续收益中抵扣</text>
      </view>
      <view wx:if="{{confirmingProfit||((canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-application">
@@ -258,6 +258,11 @@
    <text class="officer-order-number" user-select="{{true}}">{{selected.orderNumber}}</text>
    <view wx:if="{{selected.refundedMerchandiseCents}}" class="officer-detail-row"><text>已退商品款</text><text>¥{{selected.refund}}</text></view>
    <view aria-live="polite"><include src="/templates/officer-profit.wxml"/></view>
+   <block wx:if="{{selected.profit.waiting}}">
+    <text wx:if="{{requestNotice}}" class="officer-request-note" aria-live="polite">{{requestNotice}}</text>
+    <button wx:elif="{{requestableOrder&&requestableOrder===selected.id&&!pending&&!error}}" class="primary officer-request {{busy||loading||historyLoading?'primary--disabled':''}}" disabled="{{busy||loading||historyLoading}}" data-id="{{selected.id}}" bindtap="requestProfit" loading="{{busy}}">提至微信零钱</button>
+    <button wx:elif="{{confirmingProfit&&agreement.effectiveOn&&!pending&&!error}}" class="primary officer-request {{busy||loading||historyLoading?'primary--disabled':''}}" disabled="{{busy||loading||historyLoading}}" bindtap="confirmFromOrder">去确认协议</button>
+   </block>
    <block wx:if="{{!selected.profit}}">
     <view wx:if="{{selected.legacyGross}}" class="officer-detail-row"><text>{{selected.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}}</text><text>{{selected.legacyGross==='待核对'?'待核对':selected.legacyGross+' · 待核对'}}</text></view>
     <view wx:if="{{selected.attributionReviewPending}}" class="officer-detail-row"><text>归属待审核</text><text wx:if="{{selected.attributionReviewCents > 0}}">¥{{selected.attributionEstimate}}</text></view>

@@ -496,6 +496,108 @@ async function autoOrders(){
  return {p,model};
 }
 
+const requestEvent={currentTarget:{dataset:{id:'one',amountCents:1,recipient:'ignored'}}};
+const requestable={...profitOrder,fulfillmentState:'received',disputed:false,profitSharing:{...profitOrder.profitSharing,canRequest:true}};
+
+it('enables an owner request only after a matching detail, queues once and never treats submission as payment',async()=>{
+ const {p,model}=await autoOrders();
+ model.order=requestable;
+ const reading=deferred();m.read.mockReturnValueOnce(reading.promise);
+ p.data.items[0].profitSharing.canRequest=true;
+ const opening=openCommission(p);
+ await p.requestProfit(requestEvent);expect(m.command).not.toHaveBeenCalled();
+ reading.resolve({order:requestable,items:model.movements});await opening;
+ expect(p.data.requestableOrder).toBe('one');
+ await p.requestProfit({currentTarget:{dataset:{id:'another'}}});expect(m.command).not.toHaveBeenCalled();
+ const sent=deferred();m.command.mockReturnValueOnce(sent.promise);
+ const action=p.requestProfit(requestEvent);
+ await p.requestProfit(requestEvent);expect(p.data.busy).toBe(true);
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'request_profit',{orderId:'one'});
+ expect(wx.showModal).not.toHaveBeenCalled();
+ sent.resolve({orderId:'one',requested:true});await action;
+ expect(p.data).toMatchObject({busy:false,sheet:'detail',requestableOrder:'',requestNotice:'申请已提交，正在核对状态',
+  selected:{id:'one',profit:{label:'待分账',paidAt:''}}});
+ await p.requestProfit(requestEvent);expect(m.command).toHaveBeenCalledOnce();
+ model.order={...requestable,profitSharing:{...requestable.profitSharing,canRequest:false,state:'processing'}};
+ await vi.advanceTimersByTimeAsync(5000);
+ expect(p.data).toMatchObject({requestNotice:'',selected:{profit:{label:'微信分账中',paidAt:''}}});
+ model.order={...requestable,profitSharing:profitExample};
+ await vi.advanceTimersByTimeAsync(10000);
+ expect(p.data.selected.profit).toMatchObject({label:'零钱已到账',net:'70.46'});
+ expect(p.data.items[0].profit).toEqual(p.data.selected.profit);
+ expect(m.command).toHaveBeenCalledOnce();
+});
+
+it.each([
+ {canRequest:false},{canRequest:undefined},{canRequest:'true'},{state:'processing'},{state:'paid'},
+ {state:'review'},{state:'closed'},{state:'expired'},{channel:'merchant_transfer'},{paidAt:'2026-12-26T02:03:00Z'},
+ {netCents:0,offsetCents:8046},{netCents:1}
+])('does not request a payout for an unavailable or contradictory detail %j',async patch=>{
+ const {p,model}=await autoOrders();
+ model.order={...requestable,profitSharing:{...requestable.profitSharing,...patch}};
+ await openCommission(p);await p.requestProfit(requestEvent);
+ expect(p.data.requestableOrder).toBe('');expect(m.command).not.toHaveBeenCalled();
+});
+
+it.each([{disputed:true},{attributionReviewPending:true},{orderStatus:'pending_payment'},{profitSharing:null}])(
+ 'keeps disputed, unverified and historical orders out of the owner command %j',async patch=>{
+ const {p,model}=await autoOrders();model.order={...requestable,...patch};
+ await openCommission(p);await p.requestProfit(requestEvent);
+ expect(p.data.requestableOrder).toBe('');expect(m.command).not.toHaveBeenCalled();
+});
+
+it('drops an expired offer on a failed read and ignores the pre-command poll returning late',async()=>{
+ const {p,model}=await autoOrders();model.order=requestable;await openCommission(p);
+ m.read.mockRejectedValueOnce({status:503});await vi.advanceTimersByTimeAsync(5000);
+ await p.requestProfit(requestEvent);expect(m.command).not.toHaveBeenCalled();
+ await vi.advanceTimersByTimeAsync(10000);expect(p.data.requestableOrder).toBe('one');
+ const earlier=deferred();m.read.mockReturnValueOnce(earlier.promise);await vi.advanceTimersByTimeAsync(20000);
+ m.command.mockResolvedValueOnce({orderId:'one',requested:true});
+ model.order={...requestable,profitSharing:profitExample};await p.requestProfit(requestEvent);
+ earlier.resolve({order:requestable,items:[]});await flush();
+ expect(p.data).toMatchObject({requestableOrder:'',selected:{profit:{label:'零钱已到账'}}});
+ expect(m.command).toHaveBeenCalledOnce();
+});
+
+it('reconciles an interrupted owner request by its old key and reopens the same order without a second write',async()=>{
+ const {p,model}=await autoOrders();model.order=requestable;await openCommission(p);
+ const pending={owner,key:'original-request-key',action:'request_profit',management:false,origin:'synthetic'};
+ m.command.mockImplementationOnce(async()=>{m.pending=pending;throw {status:504};});
+ await p.requestProfit(requestEvent);await p.requestProfit(requestEvent);
+ expect(p.data).toMatchObject({requestableOrder:'',requestNotice:'提交结果待核对',pending});
+ m.read.mockImplementationOnce(async()=>{m.pending=null;return {state:'completed'};});
+ model.order={...requestable,profitSharing:{...requestable.profitSharing,state:'processing',canRequest:false}};
+ await p.recover({currentTarget:{dataset:{}}});
+ expect(m.read).toHaveBeenCalledWith({path:'/v1/me/sharing-officer/commands/original-request-key'});
+ expect(p.data).toMatchObject({sheet:'detail',pending:null,selected:{id:'one',profit:{label:'微信分账中'}}});
+ expect(m.command).toHaveBeenCalledOnce();
+});
+
+it.each(['hide','switch'])('does not update or query after a %s during an owner request',async mode=>{
+ const {p,model}=await autoOrders();model.order=requestable;await openCommission(p);
+ const sent=deferred();m.command.mockReturnValueOnce(sent.promise);
+ const action=p.requestProfit(requestEvent),count=m.read.mock.calls.length;
+ if(mode==='hide')p.onHide();else m.token='other-owner';
+ sent.resolve({orderId:'one',requested:true});await action;await vi.advanceTimersByTimeAsync(180000);
+ expect(m.read).toHaveBeenCalledTimes(count);expect(p.data.requestNotice).toBe('');
+ expect(m.command).toHaveBeenCalledOnce();
+});
+
+it('opens the original agreement from an order, keeps its reading gates and returns without requesting funds',async()=>{
+ const {p,model}=await autoOrders();m.reducedMotion=true;
+ m.read.mockResolvedValueOnce(profitWallet).mockResolvedValueOnce({items:[model.order]});
+ await p.load();await openCommission(p);p.confirmFromOrder();
+ expect(p.data).toMatchObject({agreementOpen:true,agreementChecked:false,tab:'overview',sheet:''});
+ scrollToEnd(p);await vi.advanceTimersByTimeAsync(9999);p.agree();
+ expect(p.data.agreementChecked).toBe(false);
+ await vi.advanceTimersByTimeAsync(1);p.agree();
+ expect(p.data.agreementChecked).toBe(true);expect(m.command).not.toHaveBeenCalled();
+ model.order=requestable;m.command.mockResolvedValueOnce({confirmed:true});await p.operate(confirmProfit);
+ expect(p.data).toMatchObject({tab:'orders',sheet:'detail',confirmingProfit:false,requestableOrder:'one',selected:{id:'one'}});
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'confirm_profit',{agreement:{accepted:true,
+  version:profitAgreement.version,digest:profitAgreement.digest,effectiveOn:profitAgreement.effectiveOn}});
+});
+
 it('offers only promotion, order and customer tabs and rejects stale payout entry points',async()=>{
  const {p}=await autoOrders();
  expect(p.data.tabs.map((tab:any)=>tab.id)).toEqual(['overview','orders']);
