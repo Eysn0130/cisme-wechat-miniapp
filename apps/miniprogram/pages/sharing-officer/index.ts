@@ -24,6 +24,13 @@ function orderMonths(walletMonths:unknown){
  const months=Array.isArray(walletMonths)?walletMonths.filter((month):month is string=>typeof month==='string'&&/^20\d\d-(0[1-9]|1[0-2])$/.test(month)):[];
  return [allOrderMonths,...months.map(id=>({id,label:id.slice(0,4)+'年'+Number(id.slice(5))+'月'}))];
 }
+function timelineQuery(limit:number,month:string|undefined,fulfillmentIndex:number){
+ const query=['limit='+limit,'view=timeline'];
+ const fulfillment=fulfillmentOptions[fulfillmentIndex]?.id;
+ if(month)query.push('month='+month);
+ if(fulfillment)query.push('fulfillment='+fulfillment);
+ return query;
+}
 function orderDay(date:string,withYear:boolean){
  if(!date)return '';
  const [year,month,day]=date.split('-');
@@ -296,14 +303,7 @@ Page({
    const showProducts=wallet.canShare&&['active','promotion_only'].includes(wallet.officer?.state);
    if(!this.data.referrerOnly&&showProducts&&this.data.tab==='overview')await this.loadProducts(false,epoch);
    if(!this.data.referrerOnly&&['customers','orders'].includes(currentTab)){
-    const query=['limit=20'];
-    if(currentTab==='orders'){
-     query.push('view=timeline');
-     const month=monthOptions[monthIndex]?.id;
-     const fulfillment=fulfillmentOptions[this.data.fulfillmentIndex]?.id;
-     if(month)query.push('month='+month);
-     if(fulfillment)query.push('fulfillment='+fulfillment);
-    }
+    const query=currentTab==='orders'?timelineQuery(20,monthOptions[monthIndex]?.id,this.data.fulfillmentIndex):['limit=20'];
     const append=more&&currentTab===previousTab&&(currentTab!=='orders'||previousMonth===monthOptions[monthIndex]?.id);
     if(append&&this.data.nextCursor)query.push('cursor='+encodeURIComponent(this.data.nextCursor));
     const page=await officerRead(this,`/v1/me/sharing-officer/${currentTab}?${query.join('&')}`);
@@ -743,7 +743,7 @@ Page({
   this.profitTimer=setTimeout(async()=>{
    this.profitTimer=null;
    if(!current())return;
-   const step=this.profitChecks++;
+   this.profitChecks++;
    try{
     if(this.data.busy||this.data.agreementOpen||this.data.historyLoading)return;
     if(detail){
@@ -756,9 +756,31 @@ Page({
       return;
      }
      this.setData({wallet:{...this.data.wallet,claimableCount:claimableCount(latest),metrics:latest.metrics},metrics:walletAmounts(latest.metrics)});
+    }else if(waiting.length>1){
+     // Follow the visible timeline scope. Only replace rows already loaded on this tab.
+     const {monthOptions,monthIndex,fulfillmentIndex}=this.data;
+     const query=timelineQuery(50,monthOptions[monthIndex]?.id,fulfillmentIndex);
+     const pending=new Set(waiting.map(row=>row.id));
+     const updates=new Map<string,any>();
+     let cursor='';
+     // Bound reads by loaded pages, allowing one shifted page for concurrent orders.
+     for(let i=0;i<=Math.ceil(items.length/50)&&pending.size;i++){
+      const page=await officerRead(this,'/v1/me/sharing-officer/orders?'+query.join('&')+
+       (cursor?'&cursor='+encodeURIComponent(cursor):''));
+      if(!current()||this.data.busy)return;
+      for(const row of page.items)if(pending.delete(row.id))updates.set(row.id,row);
+      if(!page.hasMore||!page.nextCursor||cursor===page.nextCursor)break;
+      cursor=page.nextCursor;
+     }
+     if(!updates.size)return;
+     const next=await Promise.all(items.map(async item=>{
+      const row=updates.get(item.id);
+      if(!row)return item;
+      return {...await orderRow(row),group:item.group};
+     }));
+     if(current()&&!this.data.busy)this.setData({items:next});
     }else{
-     // Limit each pass to one outstanding order, including orders on later pages.
-     const row=waiting[step%waiting.length];
+     const row=waiting[0];
      const data=await officerRead(this,'/v1/me/sharing-officer/orders/'+encodeURIComponent(row.id)+'?limit=1');
      if(!current()||data.order?.id!==row.id)return;
      this.setData({items:this.data.items.map(item=>item.id===row.id?updatedOrder(item,data.order):item)});

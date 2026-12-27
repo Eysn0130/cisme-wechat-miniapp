@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "051c096455053ee0c8c34ff4808bcbcf5f6e32af4ff504d166c333964fd4da47",
+  "packageSourceSha256": "74671f19e0fab082d80653370f2525075f02a378f6e7b0dae7af70126ed61bf5",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-27 分享官全部提取，佣金记录按需展开。全路由、字号、状态和 iOS、Android 真机验收未完成。",
+  "note": "2026-12-27 分享官全部提取、列表自动核对与按需展开佣金记录。全路由、字号、状态和 iOS、Android 真机验收未完成。",
   "previousSourceRecord": {
-    "packageSourceSha256": "eba7586bc9f44e2ef54f743b1e962eda57874d199a5f5d580411bbea192722ab",
-    "scope": "仅单笔提取的原生回放未覆盖本次全部提取和佣金记录折叠，不能作为本包真机验收依据。"
+    "packageSourceSha256": "051c096455053ee0c8c34ff4808bcbcf5f6e32af4ff504d166c333964fd4da47",
+    "scope": "上次开发者工具回放使用逐单轮询，不能作为本包批量更新或真机验收依据。"
   },
   "pendingSourceRebind": false
 }

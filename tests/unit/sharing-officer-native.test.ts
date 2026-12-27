@@ -805,6 +805,48 @@ it('silently updates aggregate income and stops once no more earnings are outsta
  expect(m.command).not.toHaveBeenCalled();
 });
 
+it('reconciles a whole loaded claim batch across filtered pages without pulling in other orders',async()=>{
+ vi.useFakeTimers();
+ const build=(id:string,paid:boolean)=>({...profitOrder,id,fulfillmentState:'received',
+  profitSharing:{...(paid?profitExample:profitOrder.profitSharing),channel:'profit_sharing',requested:true}});
+ const rows=Array.from({length:60},(_,i)=>build(String(i),false));
+ let settling=false;
+ const reads:string[]=[];
+ m.read.mockImplementation(async(_p:any,path:string)=>{
+  if(!path.includes('/orders?'))return {...approvedReview,policy:profitWallet.policy,orderMonths:['2026-11']};
+  const params=new URLSearchParams(path.split('?')[1]);
+  if(settling)reads.push(path);
+  const start=Number(params.get('cursor')||0),end=start+Number(params.get('limit'));
+  const data=settling?[build('later',true),...rows.map(o=>build(o.id,true))]:rows;
+  return {items:data.slice(start,end),nextCursor:end<data.length?String(end):null,hasMore:end<data.length};
+ });
+ const p=await mount('consumer');p.onShow();await flush();
+ p.data.fulfillmentIndex=3;
+ p.changeTab({detail:{value:'orders'}});await flush();
+ await p.load(true);await p.load(true);
+ expect(p.data.items).toHaveLength(60);
+ const before=p.data.items.map((r:any)=>[r.id,r.group]);
+ settling=true;
+ await vi.advanceTimersByTimeAsync(5_000);
+ expect(p.data.items.filter((r:any)=>r.profit?.paidAt)).toHaveLength(60);
+ expect(p.data.items.map((r:any)=>[r.id,r.group])).toEqual(before);
+ expect(reads).toHaveLength(2);
+ expect(reads.every(path=>path.includes('view=timeline')&&path.includes('month=2026-11')&&path.includes('fulfillment=received'))).toBe(true);
+ expect(m.command).not.toHaveBeenCalled();
+});
+
+it('ignores a delayed batch update after leaving the order tab',async()=>{
+ const {p}=await autoOrders();
+ const first=p.data.items[0];p.data.items=[first,{...first,id:'second'}];
+ const slow=deferred();m.read.mockReturnValueOnce(slow.promise);
+ await vi.advanceTimersByTimeAsync(5000);
+ p.changeTab({detail:{value:'overview'}});await flush();
+ const before=structuredClone(p.data.items);
+ slow.resolve({items:[{...profitOrder,profitSharing:profitExample}]});await flush();
+ expect(p.data.tab).toBe('overview');expect(p.data.items).toEqual(before);
+ expect(m.command).not.toHaveBeenCalled();
+});
+
 it('polls open orders in place without reissuing a command or replacing a different order',async()=>{
  const {p,model}=await autoOrders();
  m.read.mockResolvedValueOnce({order:{...profitOrder,id:'other',profitSharing:profitExample},items:[]});
