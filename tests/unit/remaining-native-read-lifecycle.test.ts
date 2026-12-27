@@ -4,7 +4,7 @@ vi.mock('../../apps/miniprogram/services/api',()=>({request:mocks.request,requir
   historicalCommerceToken:()=>mocks.token,historicalCommerceClosed:()=>false,requireHistoricalCommerceAccess:()=>true,
   retainMemberSnapshot:()=>true,resumeAuthentication:vi.fn(),uploadAuthorized:vi.fn(),downloadPrivateMedia:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/layout',()=>({shouldReduceMotion:()=>false,currentChromeStyle:()=>''}));
-vi.mock('../../apps/miniprogram/services/authority',()=>({authorityProjection:async()=>({capabilities:['member.profile.read','support.read']}),
+vi.mock('../../apps/miniprogram/services/authority',()=>({authorityProjection:async()=>({version:1,managementAvailable:true,capabilities:['member.profile.read','support.read']}),
   hasCapability:(projection:any,capability:string)=>projection.capabilities.includes(capability),requireCapability:async()=>({capabilities:['support.read']})}));
 import { commerceContextRevision, invalidateCommerceRecoveryContext } from '../../apps/miniprogram/services/commerce-command-store';
 let definition:any;
