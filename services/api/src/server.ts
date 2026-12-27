@@ -225,7 +225,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   const memberPointsTasks=new MemberPointsTasks(pool,config,authority);
   const pointsGifts=new PointsGiftService(pool,authority,deliveryAddresses,config.env,parcelTracking(config));
   const activityRewards=new ActivityRewardService(pool,config,authority,deliveryAddresses);
- const officers=new SharingOfficerService(pool,authority,config),officerFinance=new SharingOfficerFinance(officers),officerAssets=new SharingOfficerAssets(officers,
+ const officers=new SharingOfficerService(pool,authority,config,()=>authorizeSharingPayment()),officerFinance=new SharingOfficerFinance(officers),officerAssets=new SharingOfficerAssets(officers,
   {appId:config.wechat.appId,appSecret:config.wechat.appSecret,environment:config.wechat.sharingEnvironment},config.env==="test"?dependencies.sharingFetcher:undefined);
  app.get<{Params:{id:string}}>('/v1/me/sharing-officer/orders/:id/transfer-confirmation',
   {config:{rateLimit:{max:20,timeWindow:'1 minute'}}},(r,reply)=>{
@@ -256,12 +256,15 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   reply.header('Cache-Control','private, no-store');
   return officers.customerPurchases(r.memberId,r.params.customerId,r.query);
  });
- app.get<{Params:{id:string};Querystring:{cursor?:string;limit?:string}}>('/v1/me/sharing-officer/orders/:id',r=>officerFinance.orderDetail(r.memberId,r.params.id,false,r.query));
+ app.get<{Params:{id:string};Querystring:{cursor?:string;limit?:string}}>('/v1/me/sharing-officer/orders/:id',(r,reply)=>{
+  reply.header('Cache-Control','private, no-store');
+  return officerFinance.orderDetail(r.memberId,r.params.id,false,r.query,r.principalId);
+ });
  app.get<{Querystring:{limit?:string;cursor?:string;id?:string}}>('/v1/me/sharing-officer/settlements',r=>officerFinance.settlements(r.memberId,r.query));
  app.get<{Querystring:{code?:string}}>('/v1/me/sharing-officer/referrer-preview',r=>officers.previewReferrer(r.memberId,r.query.code));
  app.post<{Body:{action:string;input:Record<string,unknown>}}>('/v1/me/sharing-officer/commands',{bodyLimit:12_000},r=>{
   if(!r.body||typeof r.body.action!=='string'||!r.body.input||Array.isArray(r.body.input)||typeof r.body.input!=='object')sharingFail('SHARING_INPUT_INVALID','请求内容无效',422);
-  return officers.memberCommand(r.memberId,String(r.headers['idempotency-key']??''),r.body.action,r.body.input);
+  return officers.memberCommand(r.memberId,String(r.headers['idempotency-key']??''),r.body.action,r.body.input,r.principalId);
  });
  app.post<{Params:{shareId:string};Body:{visitKey:unknown}}>('/v1/officer-shares/:shareId/visits',{bodyLimit:2000,config:{rateLimit:{max:60,timeWindow:'1 minute'}}},r=>officers.visit(r.params.shareId,r.body?.visitKey));
  app.post<{Body:{visits?:unknown}}>('/v1/me/share-visits/recover',{bodyLimit:16_000},async r=>{
@@ -302,22 +305,23 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
   if(dependencies.legacyDirectSettlementFixture&&
     (config.env!=="test"||!config.commerce.simulatedPayment?.transferSceneId))
     throw new Error("FAIL_CLOSED:LEGACY_DIRECT_SETTLEMENT_TEST_FIXTURE_ONLY");
+  const authorizeSharingPayment=()=>{
+    if(!config.wechatProfitSharing||!config.wechatProfitSharingEnabled)throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
+    if(config.env==='test'&&!formalRecoveryProfile)return;
+    const grant=dependencies.paymentProtocol?.authorizeCommerce;
+    if(!grant)throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
+    try{grant('profitsharing.query');grant('profitsharing.submit');}
+    catch(error){
+      if(error instanceof DomainError&&error.code==='FORMAL_COMMERCE_NOT_AUTHORIZED')
+        throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
+      throw error;
+    }
+  };
   const orders = new CommerceOrderService(pool, authority, deliveryAddresses, commercial, {
     sharing:officers,
     requireSharingRoute:config.env==='production'||config.env==='staging',
     ...(config.wechatProfitSharing?{profitSharing:{
-      ...config.wechatProfitSharing,agreementVersion:config.wechatOfficerTransfer?'V2.0.5':'V2.0.4',authorize:()=>{
-        if(!config.wechatProfitSharingEnabled)throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
-        if(config.env==='test'&&!formalRecoveryProfile)return;
-        const grant=dependencies.paymentProtocol?.authorizeCommerce;
-        if(!grant)throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
-        try{grant('profitsharing.query');grant('profitsharing.submit');}
-        catch(error){
-          if(error instanceof DomainError&&error.code==='FORMAL_COMMERCE_NOT_AUTHORIZED')
-            throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
-          throw error;
-        }
-      }
+      ...config.wechatProfitSharing,agreementVersion:config.wechatOfficerTransfer?'V2.0.5':'V2.0.4',authorize:authorizeSharingPayment
     }}:{}),
     ...(config.wechat.appId?{identityAppId:config.wechat.appId}:{}),
     enabled: config.commerce.orderFlowEnabled,
@@ -351,7 +355,8 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     ? new PaymentAttemptService(pool,orders,dependencies.paymentProtocol.inbox,
       dependencies.paymentProtocol.channel,{appId:paymentProfile.appId,
         merchantId:paymentProfile.merchantId,notifyUrl:dependencies.paymentProtocol.paymentNotifyUrl,
-        simulation:!formalRecoveryProfile,guardSharingCutover:config.env==='production'||config.env==='staging'||Boolean(config.wechatProfitSharing)})
+        simulation:!formalRecoveryProfile,authorizeSharingPayment,
+        guardSharingCutover:config.env==='production'||config.env==='staging'||Boolean(config.wechatProfitSharing)})
     : null;
   const refunds=paymentProfile&&dependencies.paymentProtocol
     ?new RefundCommandService(pool,authority,dependencies.paymentProtocol.channel,

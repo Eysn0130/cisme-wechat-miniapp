@@ -31,6 +31,20 @@ export function legacyGross(r:any){
  const value=r.legacyUnpaidGrossCents;
  return Number.isSafeInteger(value)&&value>0?'¥'+officerMoney(value):'待核对';
 }
+export function officerOrderFacts(r:any){
+ const receipt=officerDate(r.receiptAt),end=officerDate(r.eligibleAt);
+ const stage=({unshipped:'待发货',shipped:'待收货',received:'已收货'} as Record<string,string>)[r.fulfillmentState];
+ const cash=r.cashMerchandiseCents;
+ const retained=cash==null?null:Math.max(0,cash-(r.refundedMerchandiseCents??0));
+ const balances:{label:string;value:string}[]=[];
+ if(!r.profitSharing){
+  const add=(label:string,v:number)=>{if(v>0)balances.push({label,value:officerMoney(v)});};
+  add('已结清税前佣金',r.settledCents);
+  add('预占税前佣金',r.paymentHeldCents);
+  add('其中退款冲回',r.reservedRecoveryCents);
+ }
+ return {stage,balances,retained,receipt,waitEnd:receipt&&end>receipt?end:''};
+}
 export function officerOrderStatus(r:any){
  if(r.orderStatus==='pending_payment')return '待付款';
  if(['cancelled','expired','closed'].includes(r.orderStatus))return '已关闭';
@@ -51,8 +65,8 @@ export function officerOrderStatus(r:any){
 export function officerDate(value:string|null|undefined){if(!value)return'';const d=new Date(value);if(!Number.isFinite(d.getTime()))return'';const n=new Date(d.getTime()+8*3600_000);return n.toISOString().slice(0,16).replace('T',' ');}
 export const officerError=(error:unknown)=>String((error as {title?:string})?.title||'暂未完成，请重试');
 export function officerHistoryRow(r:any,wechat=false){const label:Record<string,string>={accrual:'计提佣金',refund_reversal:'佣金冲回',release:'税前佣金解冻',settlement:wechat?'微信结清 · 税前':'财务已结算',refund_record:'已退商品款',payment_record:'付款记录',recovery_record:'冲回已核对',offset_record:'退款抵扣'};
- return {...r,label:label[r.kind]||'佣金记录',offset:officerMoney(r.offsetCents),date:officerDate(r.at),amount:officerMoney(r.kind==='refund_record'?r.merchandiseCents:r.amountCents),
-  gross:officerMoney(r.settlementGrossCents),tax:officerMoney(r.settlementTaxCents),net:officerMoney(r.settlementNetCents),received:officerMoney(r.receivedCents),taxAdjustment:officerMoney(r.taxAdjustmentCents),stateLabel:officerLabels[r.state]||''};}
+ return {...r,label:label[r.kind]||'佣金记录',date:officerDate(r.at),amount:officerMoney(r.kind==='refund_record'?r.merchandiseCents:r.amountCents),
+  received:officerMoney(r.receivedCents),taxAdjustment:officerMoney(r.taxAdjustmentCents)};}
 export interface OfficerPending{owner:string;origin:string;key:string;management:boolean;action:string}
 const storage='cisme.sharing-command.v1';
 function origin(){const d=getApp<IAppOption>().globalData;return JSON.stringify([d.apiBaseUrl,d.cloudFunction??null]);}

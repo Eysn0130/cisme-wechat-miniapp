@@ -37,10 +37,11 @@ describe("explicit current-legal renewal with an existing session",()=>{
   const one=page.login();await page.login();page.toggleAgreement({detail:{value:[]}});expect(mocks.accept).toHaveBeenCalledOnce();expect(page.data.agreementAccepted).toBe(true);expect(page.data.loading).toBe(true);
   pending.reject(new Error("response lost"));await one;expect(page.data).toMatchObject({loading:false,legalAcceptanceStarted:false,renewalComplete:false});expect(page.data.error).toContain("结果尚未收到");expect(mocks.navigate).not.toHaveBeenCalled();expect(mocks.storage.has("cisme.authReturnUrl")).toBe(false);expect(page.authenticationReturnUrl).toBe(source);
  });
- it("reloads a newly published version and requires a fresh explicit checkbox",async()=>{
-  await mount();page.data.agreementAccepted=true;mocks.accept.mockRejectedValueOnce({status:409,code:"LEGAL_VERSION_REQUIRED"});mocks.request.mockResolvedValueOnce(legal("v3"));await page.login();
+ it.each(["LEGAL_VERSION_REQUIRED","CURRENT_LEGAL_CONSENT_REQUIRED"])("reloads a newly published version on %s and requires a fresh explicit checkbox",async code=>{
+  await mount();page.data.agreementAccepted=true;mocks.accept.mockRejectedValueOnce({status:409,code});mocks.request.mockResolvedValueOnce(legal("v3"));await page.login();
   expect(page.data).toMatchObject({renewalComplete:false,agreementAccepted:false,serverLegalDocuments:{terms:"v3",privacy:"v3"}});expect(mocks.navigate).not.toHaveBeenCalled();await page.login();expect(mocks.accept).toHaveBeenCalledOnce();
   page.data.agreementAccepted=true;await page.login();expect(mocks.accept).toHaveBeenLastCalledWith([{documentType:"terms",version:"v3"},{documentType:"privacy",version:"v3"}]);expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith(source);
+  expect(wxMock.login).not.toHaveBeenCalled();expect(mocks.token).toBe("existing-session");
  });
  it("keeps a confirmed source for navigation retry without accepting again or opening avatar setup",async()=>{
   await mount();page.data.agreementAccepted=true;mocks.navigate.mockResolvedValueOnce("failed");await page.login();expect(page.data.error).toContain("协议已确认");

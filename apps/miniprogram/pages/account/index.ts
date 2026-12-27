@@ -74,6 +74,12 @@ Page({
     }
   },
   documents(): LegalDocumentVersions | null { return currentLegalDocuments() || this.data.serverLegalDocuments; },
+  refreshRejectedLegal(){
+    if(this.data.identityCommitStarted)wx.disableAlertBeforeUnload();
+    this.setData({identityCommitStarted:false,legalAcceptanceStarted:false,agreementAccepted:false,
+      renewalComplete:false,error:"协议版本已更新，请重新阅读后确认。"},scrollToAccountError);
+    return this.syncLegalDocuments();
+  },
   async syncLegalDocuments() {
     const previous = this.documents();
     const attempt = ++this.data.legalAttempt;
@@ -401,8 +407,13 @@ Page({
       void prepareOfficerLoginVisits().catch(()=>{});
       const shareVisits=shareRecoveryEntries(true);
       const loginData={...base,...(shareVisits.length?{shareVisits:shareVisits.map(item=>item.payload)}:{})};
-      if(!this.data.pageAlive||this.data.authAttempt!==attempt)return;
-      if(this.data.legalAttempt!==legalAttempt||!this.data.agreementAccepted||(legalDocuments.crossBorder&&!this.data.crossBorderAccepted)){this.setData({error:'协议状态已更新，请确认后重新登录。'},scrollToAccountError);return;}
+      const ready=()=>{
+        if(!this.data.pageAlive||this.data.authAttempt!==attempt)return false;
+        if(this.data.legalAttempt===legalAttempt&&this.data.agreementAccepted&&(!legalDocuments.crossBorder||this.data.crossBorderAccepted))return true;
+        this.setData({error:"协议状态已更新，请确认后重新登录。"},scrollToAccountError);
+        return false;
+      };
+      if(!ready())return;
       if (shouldUseDevelopmentIdentity(account.miniProgram.envVersion, wx.getDeviceInfo().platform, runtime.remoteDebugMode, Boolean(runtime.cloudFunction))) {
         const deviceId = wx.getStorageSync<string>("cisme.devUserId") || `device-${Date.now()}`;
         wx.setStorageSync("cisme.devUserId", deviceId);
@@ -411,14 +422,7 @@ Page({
         result = await request({ path: "/v1/identity/dev", method: "POST", authMode: "public", data: { ...loginData, externalUserId: deviceId } });
       } else {
         const login = await wx.login();
-        if (!this.data.pageAlive || this.data.authAttempt !== attempt) return;
-        // wx.login is asynchronous. A refresh started after the tap must not
-        // submit the previously captured consent versions when it returns.
-        if (this.data.legalAttempt !== legalAttempt || !this.data.agreementAccepted ||
-          (legalDocuments.crossBorder && !this.data.crossBorderAccepted)) {
-          this.setData({error:"协议状态已更新，请确认后重新登录。"},scrollToAccountError);
-          return;
-        }
+        if(!ready())return;
         this.setData({ identityCommitStarted: true });
         wx.enableAlertBeforeUnload({ message: "登录正在处理中，离开后请先确认账号状态。" });
         result = await request({ path: "/v1/identity/wechat", method: "POST", authMode: "public", data: { ...loginData, code: login.code } });
@@ -445,7 +449,8 @@ Page({
       await this.advanceLogin();
     } catch (error) {
       if (this.data.pageAlive && this.data.authAttempt === attempt) {
-        const code=(error as {code?:string})?.code;
+        const {code,status}=(error??{}) as {code?:string;status?:number};
+        if(status===409&&code==="LEGAL_VERSION_REQUIRED")return await this.refreshRejectedLegal();
         const unavailable=code==="ACCOUNT_CLOSED"||code==="MEMBER_NOT_ACTIVE";
         this.setData({accountHelpAvailable:code==="ACCOUNT_CLOSED",error:unavailable
           ?code==="ACCOUNT_CLOSED"?"账号已注销。你仍可核验微信身份，查看历史隐私申请。":"账号暂不可登录，请稍后重试或联系小程序客服。"
@@ -486,7 +491,7 @@ Page({
       if(current())this.setData({error:landed==="target"?"":"协议已确认，原页面暂时无法打开，请再次点击返回。"});
     }catch(error){if(current()){
       const problem=error as {status?:number;code?:string};
-      if(problem.status===409&&["LEGAL_VERSION_REQUIRED","CURRENT_LEGAL_CONSENT_REQUIRED"].includes(problem.code||"")){await this.syncLegalDocuments();if(current())this.setData({agreementAccepted:false,renewalComplete:false,error:"协议版本已更新，请重新阅读后确认。"},scrollToAccountError);}
+      if(problem.status===409&&["LEGAL_VERSION_REQUIRED","CURRENT_LEGAL_CONSENT_REQUIRED"].includes(problem.code||""))await this.refreshRejectedLegal();
       else this.setData({error:"协议确认结果尚未收到，请重试；本次互动尚未执行。"},scrollToAccountError);
     }else if(this.data.pageAlive&&attempt===this.data.authAttempt&&!getApp<IAppOption>().globalData.sessionToken){
       this.setData({renewalMode:false,renewalComplete:false,pendingDestination:"",error:"会话已失效，请重新微信登录确认。"});

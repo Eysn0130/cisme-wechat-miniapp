@@ -96,14 +96,53 @@ export class WechatTradeEvents {
     if(!paid)throw Error('PAYMENT_NOT_MATCHED');
     orderId=paid.orderId;
     const {binding}=paid;
+    // Sequence the actual get_order reads, not notification creation times.
+    // Keep PostgreSQL precision across concurrent API and worker processes.
+    const started=(await this.pool.query('SELECT clock_timestamp()::text AS at')).rows[0].at as string;
     const observed=await this.query.queryOrder(binding);
-    await transaction(this.pool,async c=>{
+    const recorded=await transaction(this.pool,async c=>{
      await c.query('SELECT id FROM commerce_order WHERE id=$1 FOR UPDATE',[paid.orderId]);
+     const current=await shippingPayment(c,{orderId:paid.orderId},this.appId,this.merchantId);
+     if(!current||current.owner!==paid.owner||current.paymentInboxId!==paid.paymentInboxId||
+        JSON.stringify(current.binding)!==JSON.stringify(binding))throw Error('PAYMENT_BINDING_CHANGED');
+     const receipt=(await c.query(`SELECT w.shipment_id,w.query_started_at>$3::timestamptz AS newer_query,
+        w.observed_at>$3::timestamptz AND (w.query_started_at IS NULL OR w.query_started_at>$3::timestamptz) AS newer_result
+       FROM commerce_wechat_receipt_observation w JOIN commerce_shipment s ON s.id=w.shipment_id AND s.order_id=w.order_id
+       WHERE w.order_id=$1 AND w.payment_inbox_id=$2 FOR UPDATE OF w`,[orderId,paid.paymentInboxId,started])).rows[0];
+     const superseded=receipt?.newer_result||(await c.query(`SELECT 1 FROM wechat_trade_notice
+       WHERE order_id=$1 AND state='observed' AND observation ? 'inComplaint'
+        AND COALESCE((observation->>'queryStartedAt')::timestamptz,processed_at)>$2::timestamptz LIMIT 1`,
+       [orderId,started])).rowCount;
+     // Only a current observation participates in the latest complaint check.
+     // Retain refund evidence even when a later read has already completed.
+     const fact=superseded
+       ?{platformOrderState:observed.platformOrderState,superseded:true,supersededInComplaint:observed.inComplaint}
+       :observed;
      const updated=await c.query(`UPDATE wechat_trade_notice SET order_id=$3,state='observed',observation=$4,processed_at=clock_timestamp(),lease_token=NULL,lease_until=NULL
-       WHERE notice_key=$1 AND lease_token=$2`,[row.notice_key,lease,orderId,{...observed,observedAt:new Date().toISOString()}]);
-     if(updated.rowCount)await c.query(`UPDATE commerce_wechat_receipt_observation SET watch_next_attempt_at=clock_timestamp()
-       WHERE order_id=$1 AND watch_state='active' AND watch_lease_token IS NULL`,[orderId]);
-    });processed++;
+       WHERE notice_key=$1 AND lease_token=$2 RETURNING processed_at::text AS at`,
+       [row.notice_key,lease,orderId,{...fact,queryStartedAt:started,observedAt:new Date().toISOString()}]);
+     if(!updated.rowCount)return false;
+     if(superseded||!receipt)return true;
+     if(receipt.newer_query){
+       // A newer owner query may still fail. Keep its ID intact and ensure
+       // that a completed watch can follow up this independent complaint.
+       if(observed.inComplaint)await c.query(`UPDATE commerce_wechat_receipt_observation SET
+         watch_state='active',watch_next_attempt_at=clock_timestamp()+interval '5 minutes'
+         WHERE order_id=$1 AND watch_state='complete' AND platform_order_state IS DISTINCT FROM 5`,[orderId]);
+       return true;
+     }
+     // Rotate the receipt query ID to fence older replies. Never grant receipt
+     // from a notice, clear manual review, or overwrite an observed refund.
+     await c.query(`UPDATE commerce_wechat_receipt_observation SET
+       query_id=$2,query_started_at=$3,observed_at=$4,version=version+1,
+       platform_order_state=$5,in_complaint=$6,watch_lease_token=NULL,watch_lease_until=NULL,
+       watch_state=CASE WHEN watch_state='manual_review' THEN 'manual_review' WHEN $5=5 THEN 'complete' ELSE 'active' END,
+       watch_next_attempt_at=CASE WHEN watch_state='manual_review' OR $5=5 THEN NULL ELSE clock_timestamp() END
+       WHERE order_id=$1 AND (platform_order_state IS DISTINCT FROM 5 OR $5=5)`,
+      [orderId,lease,started,updated.rows[0].at,observed.platformOrderState,observed.inComplaint]);
+     return true;
+    });
+    if(recorded)processed++;
    }catch{
     await this.pool.query(`UPDATE wechat_trade_notice SET order_id=$3,attempts=attempts+1,state=CASE WHEN attempts>=11 THEN 'manual_review' ELSE 'pending' END,
       next_attempt_at=clock_timestamp()+interval '30 minutes',lease_token=NULL,lease_until=NULL WHERE notice_key=$1 AND lease_token=$2`,[row.notice_key,lease,orderId]);

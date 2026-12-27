@@ -76,7 +76,7 @@ export async function reconcileExpiredPaymentAttempts(pool:pg.Pool,channel:Wecha
 export class PaymentAttemptService{
   constructor(private readonly pool:pg.Pool,private readonly orders:CommerceOrderService,
     private readonly inbox:VerifiedPaymentInbox,private readonly channel:WechatPayV3Client,
-    private readonly options:{appId:string;merchantId:string;notifyUrl:string;simulation?:boolean;guardSharingCutover?:boolean}){}
+    private readonly options:{appId:string;merchantId:string;notifyUrl:string;simulation?:boolean;guardSharingCutover?:boolean;authorizeSharingPayment?:()=>void}){}
 
   private async attempt(orderId:string,memberId:string):Promise<OrderAttempt>{
     if(!UUID.test(orderId))throw new DomainError("ORDER_ID_INVALID","订单编号无效",422);
@@ -123,6 +123,15 @@ export class PaymentAttemptService{
     // and notifications still reconcile previously dispatched attempts.
     if(this.options.guardSharingCutover&&current.requires_split&&!current.profit_sharing)
       throw new DomainError('SHARING_CHECKOUT_CHANGED','推广订单结算规则已更新，请核对支付结果后重新下单',409);
+    // A marked prepay can outlive a revoked merchant grant. Never return
+    // cached JSAPI parameters while paused. Preserve original-order queries.
+    const checkSplit=()=>{
+      if(!current.profit_sharing)return;
+      if(!this.options.authorizeSharingPayment)
+        throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);
+      this.options.authorizeSharingPayment();
+    };
+    if(current.state!=='unknown')checkSplit();
     if(current.state==="prepay_ready")return this.ready(current);
     const claim=await transaction(this.pool,async client=>{
       const prior=(await client.query<{state:Attempt["state"]}>(`SELECT state FROM commerce_payment_attempt
@@ -183,6 +192,7 @@ export class PaymentAttemptService{
         if(!order.rowCount)throw new DomainError('PAYMENT_ORDER_NOT_PENDING','订单已不在待支付状态',409);
         if((await client.query("SELECT 1 FROM commission_payment_inbox WHERE order_id=$1 LIMIT 1",[orderId])).rowCount)
           throw new DomainError("PAYMENT_ALREADY_SUCCEEDED","微信已确认付款，订单正在核对",409);
+        checkSplit();
         return client.query(`UPDATE commerce_payment_attempt SET
           first_dispatch_started_at=clock_timestamp() WHERE id=$1 AND state='unknown'
           AND request_lease_token=$2 AND first_dispatch_started_at IS NULL AND expires_at>clock_timestamp() RETURNING id`,
@@ -206,6 +216,7 @@ export class PaymentAttemptService{
         return next;
       });
       if(!saved)throw new DomainError("PAYMENT_ATTEMPT_CONFLICT","支付意图状态已变化，请刷新",409);
+      checkSplit();
       return this.ready({...saved,order_version:current.order_version});
     }catch(error){
       await this.pool.query(`UPDATE commerce_payment_attempt SET request_lease_until=NULL,

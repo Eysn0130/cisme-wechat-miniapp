@@ -3,6 +3,9 @@
 \set ON_ERROR_STOP on
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SET LOCAL statement_timeout='15s';
+-- This one-shot report expands several eligibility views. Avoid compiling
+-- their expressions on every snapshot. Keep the setting local to the audit.
+SET LOCAL jit = off;
 
 SELECT version,enabled,basis_points,release_days FROM sharing_policy ORDER BY version DESC LIMIT 1;
 
@@ -106,7 +109,15 @@ WITH facts AS (
  SELECT s.order_id,s.basis_points,o.status,o.total_cents-o.credit_tender_cents AS checkout,
   ship.shipped_at,ship.receipt_confirmed_at,policy.release_days,
   t.state AS source_state,
-  CASE WHEN ((EXISTS(SELECT 1 FROM commerce_wechat_receipt_observation w WHERE w.order_id=s.order_id AND w.platform_order_state=5)
+  CASE WHEN COALESCE((SELECT observed.flag FROM (
+     SELECT r.in_complaint AS flag,r.observed_at AS at FROM commerce_wechat_receipt_observation r
+       WHERE r.order_id=s.order_id AND r.observed_at IS NOT NULL AND r.in_complaint IS NOT NULL
+     UNION ALL
+     SELECT n.observation->>'inComplaint'='true',n.processed_at FROM wechat_trade_notice n
+       WHERE n.order_id=s.order_id AND n.state='observed' AND n.processed_at IS NOT NULL
+        AND n.observation->>'inComplaint' IN ('true','false')
+   ) observed ORDER BY observed.at DESC,observed.flag DESC LIMIT 1),false)
+    OR ((EXISTS(SELECT 1 FROM commerce_wechat_receipt_observation w WHERE w.order_id=s.order_id AND w.platform_order_state=5)
      OR s.order_id IN (SELECT n.order_id FROM wechat_trade_notice n WHERE n.state='observed'
        AND n.order_id IS NOT NULL AND n.observation->>'platformOrderState'='5'))
    AND NOT EXISTS(SELECT 1 FROM commission_payment_inbox paid WHERE paid.order_id=s.order_id

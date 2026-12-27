@@ -1,4 +1,4 @@
-import {legacyGross,officerProfit} from '../../services/sharing-officer';
+import {legacyGross,officerOrderFacts,officerProfit} from '../../services/sharing-officer';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {officerRewardOffers,prepareOfficerRewardShare,type OfficerRewardOffers} from '../../services/rewards';
 import {prepareRewardDetailImages} from '../../services/reward-images';
@@ -90,6 +90,11 @@ function awaitingProfit(row:any){
  return !!row?.profit&&!row.profit.review&&!row.profit.closed&&!row.profit.paidAt&&
   (row.profit.waiting||row.profitSharing?.state==='processing');
 }
+function canRequestProfit(row:any){
+ const split=row?.profitSharing;
+ return split?.canRequest===true&&split.channel==='profit_sharing'&&split.state==='waiting'&&!split.paidAt&&
+  row.profit?.waiting===true&&split.netCents>0&&row.orderStatus==='paid'&&!row.disputed&&!row.attributionReviewPending;
+}
 function walletAmounts(values:Record<string,number>){
  const metrics:Record<string,string>={};
  for(const key of Object.keys(values))metrics[key]=officerMoney(values[key]);
@@ -98,14 +103,14 @@ function walletAmounts(values:Record<string,number>){
 }
 function orderAmounts(r:any){
  const available=r.availableCents??0;
- const pending=(r.pendingCents??0)+(r.paymentHeldCents??0)-(r.reservedRecoveryCents??0);
  const profit=officerProfit(r.profitSharing);
- const label=officerOrderStatus(r);
- return {...r,profit,legacyGross:legacyGross(r),cash:officerMoney(r.cashMerchandiseCents),
+ const label=officerOrderStatus(r),facts=officerOrderFacts(r);
+ return {...r,...facts,profit,legacyGross:legacyGross(r),cash:officerMoney(facts.retained),
+  extra:label!==facts.stage&&label!==profit?.label&&label!=='待核对'&&!r.attributionReviewPending?label:'',
   refund:officerMoney(r.refundedMerchandiseCents),attributionEstimate:officerMoney(r.attributionReviewCents),
-  pending:officerMoney(pending+(r.attributionReviewCents??0)),
+  pending:officerMoney((r.pendingCents??0)+(r.attributionReviewCents??0)),
   available:officerMoney(available),
-  settled:officerMoney(r.settledCents),recovery:officerMoney(r.outstandingRecoveryCents),
+  recovery:officerMoney(r.outstandingRecoveryCents),
   recoveryCash:officerMoney(r.recoveryCashCents),recoveryTax:officerMoney(r.recoveryTaxCents),
   rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label,
   image:orderThumbnail(r.productCode,r.productImage,'/pages/sharing-officer/assets'),variant:catalogSkuLabel(r.productName,r.skuLabel)};
@@ -116,7 +121,8 @@ function updatedOrder(selected:any,order:any){
  return {...orderAmounts(order),buyer,orderedAt,day,time,group};
 }
 const giftClear={giftActivities:[] as OfficerRewardOffers['activities'],giftActivityId:'',giftActivityTitle:'',giftActivityIndex:0,giftBundles:[] as any[],giftShare:null as any,giftShareBusy:false,giftError:'',giftAvailable:false,detailBusy:false};
-const emptyRecords={items:[] as any[],nextCursor:null as string|null,hasMore:false,selected:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false};
+const noProfitRequest={requestableOrder:'',requestNotice:''};
+const emptyRecords={...noProfitRequest,items:[] as any[],nextCursor:null as string|null,hasMore:false,selected:null as any,history:[] as any[],historyCursor:null as string|null,historyMore:false,historyLoading:false};
 const cleared={...giftClear,tab:'overview',tabs,orderMonth:null as string|null,monthOptions:[allOrderMonths],monthIndex:0,fulfillmentIndex:0,memberId:'',wallet:null as any,metrics:{} as Record<string,string>,...emptyRecords,products:[] as any[],productCursor:null as string|null,moreProducts:false,pending:null as OfficerPending|null,preview:null as any,assets:null as any,share:null as any,sheet:'',note:'',code:'',error:'',agreement:null as AgreementDocument|null,confirmingProfit:false,canConfirm:false,agreementChecked:false,qualificationMotion:'' as QualificationMotion,qualificationPurchaseNeeded:false,qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset};
 Page({
   dismissNativeKeyboardOnTap,
@@ -492,7 +498,7 @@ Page({
   this.historyAttempt++;
   this.stopProfitPolling();
   this.purchaseAttempt++;this.cleanupQr();
-  this.setData({sheet:'',selected:null,history:[],historyCursor:null,historyMore:false,historyLoading:false,assets:null,preview:null,error:''});
+  this.setData({...noProfitRequest,sheet:'',selected:null,history:[],historyCursor:null,historyMore:false,historyLoading:false,assets:null,preview:null,error:''});
   this.scheduleProfitPolling();
  },
  stop(){},back(){if(this.data.agreementOpen){this.closeAgreement();return;}if(this.data.busy)return;if(this.data.sheet==='purchases'){this.purchaseBack();return;}if(this.data.sheet){this.close();return;}wx.navigateBack({fail:()=>wx.switchTab({url:'/pages/profile/index'})});},
@@ -511,7 +517,7 @@ Page({
    const result=await officerCommand(this.data.memberId,action,input);
    if(!this.current(epoch))return;
    if(action==='confirm_profit'||action==='apply')this.agreementConsent=null;
-   this.setData({sheet:'',preview:null,agreementChecked:!!this.agreementConsent});
+   this.setData({sheet:'',preview:null,agreementChecked:!!this.agreementConsent,...(action==='confirm_profit'&&this.resumeOrder?{tab:'orders'}:{})});
    wx.showToast({title:action==='confirm_profit'?'协议已确认':action==='apply'?(result?.state==='active'?'已开通':'申请已提交'):result?.pendingReferrer?'已记录，待首笔有效成交':'推荐人已更新',icon:'success'});
    await this.load();
   }
@@ -527,7 +533,19 @@ Page({
     if(this.current(refreshEpoch))this.setData({error:title});
    }else this.setData({error:title,pending:officerPending(this.data.memberId)});
   }}finally{if(this.current(epoch))this.setData({busy:false});}},
- async recover(e:WechatMiniprogram.TouchEvent){const p=this.data.pending;if(!p||this.data.busy)return;const epoch=this.epoch;this.setData({busy:true,error:''});try{const r=await resolveOfficerPending(p,e.currentTarget.dataset.abandon===true);if(!this.current(epoch))return;if(r.state==='not_found')this.setData({error:'尚未执行，可结束这次请求后重新填写。'});else{this.setData({pending:null,sheet:''});await this.load();}}catch(e){if(this.current(epoch))this.setData({error:officerError(e)});}finally{if(this.current(epoch))this.setData({busy:false});}},
+ async recover(e:WechatMiniprogram.TouchEvent){
+  const p=this.data.pending;if(!p||this.data.busy||!this.current())return;
+  const epoch=this.epoch;this.setData({busy:true,error:''});
+  try{
+   const r=await resolveOfficerPending(p,e.currentTarget.dataset.abandon===true);
+   if(!this.current(epoch))return;
+   if(r.state==='not_found'){this.setData({error:'尚未执行，可结束这次请求后重新填写。'});return;}
+   if(p.action==='request_profit'&&this.data.sheet==='detail')this.resumeOrder=this.data.selected.id;
+   this.setData({pending:null,sheet:'',...(p.action==='confirm_profit'&&this.resumeOrder?{tab:'orders'}:{})});
+   await this.load();
+  }catch(e){if(this.current(epoch))this.setData({error:officerError(e)});}
+  finally{if(this.current(epoch))this.setData({busy:false});}
+ },
  async previewReferrer(){if(this.data.busy)return;const epoch=this.epoch;this.setData({busy:true,error:'',preview:null});try{const p=await officerRead(this,'/v1/me/sharing-officer/referrer-preview?code='+encodeURIComponent(this.data.code.trim().toUpperCase()));if(this.current(epoch))this.setData({preview:p});}catch(e){if(this.current(epoch))this.setData({error:officerError(e)});}finally{if(this.current(epoch))this.setData({busy:false});}},
  async promote(e:WechatMiniprogram.TouchEvent){if(!this.data.wallet?.canShare||this.data.busy||this.data.pending)return;const product=this.data.products.find(p=>p.code===e.currentTarget.dataset.code);if(!product)return;
   const epoch=this.epoch;this.setData({busy:true,error:'',share:null,assets:null,sheet:'share',selected:product});
@@ -604,8 +622,50 @@ Page({
  },
  async showDetail(selected:any){
   this.stopProfitPolling();
-  this.setData({sheet:'detail',selected,error:'',history:[],historyCursor:null,historyMore:false,historyLoading:false});
+  this.setData({...noProfitRequest,sheet:'detail',selected,error:'',history:[],historyCursor:null,historyMore:false,historyLoading:false});
   await this.readHistory();
+ },
+ confirmFromOrder(){
+  const {selected,sheet,busy,pending,loading,historyLoading,confirmingProfit,agreement}=this.data;
+  if(!this.current()||sheet!=='detail'||busy||pending||loading||historyLoading||
+    !confirmingProfit||!agreement?.effectiveOn||!selected?.profit?.waiting)return;
+  this.resumeOrder=selected.id;
+  this.stopProfitPolling();
+  this.historyAttempt++;
+  this.setData({...emptyRecords,sheet:'',tab:'overview',error:''},()=>{
+   if(!this.current()||this.resumeOrder!==selected.id)return;
+   wx.pageScrollTo?.({scrollTop:0,duration:0});
+   if(!this.data.agreementChecked)this.openAgreement();
+  });
+ },
+ async requestProfit(e:WechatMiniprogram.TouchEvent){
+  const {selected,requestableOrder,requestNotice,memberId,wallet}=this.data;
+  const orderId=selected?.id;
+  if(!this.current()||this.data.tab!=='orders'||this.data.sheet!=='detail'||this.data.busy||
+    this.data.pending||this.data.historyLoading||this.data.loading||this.data.error||requestNotice||
+    !memberId||memberId!==wallet?.memberId||!orderId||orderId!==e.currentTarget.dataset.id||
+    requestableOrder!==orderId||!canRequestProfit(selected))return;
+  this.stopProfitPolling();
+  this.historyAttempt++;
+  const epoch=this.epoch;
+  const current=()=>this.current(epoch)&&this.data.memberId===memberId&&this.data.sheet==='detail'&&this.data.selected?.id===orderId;
+  this.setData({busy:true});
+  try{
+   const result=await officerCommand(memberId,'request_profit',{orderId});
+   if(current())this.setData({requestNotice:result?.orderId===orderId&&result.requested===true?'申请已提交，正在核对状态':'提交结果待核对'});
+  }catch(error){
+   if(current()){
+    const pending=officerPending(memberId);
+    this.setData({pending,requestNotice:pending?'提交结果待核对':''});
+    if(!pending)wx.showToast({title:officerError(error),icon:'none'});
+   }
+  }finally{
+   if(current()){
+    this.setData({busy:false,requestableOrder:''});
+    await this.readHistory(false,true);
+    if(current())this.scheduleProfitPolling();
+   }
+  }
  },
  stopProfitPolling(){
   this.profitCycle++;
@@ -672,10 +732,14 @@ Page({
     seen.add(entry.id);
     return true;
    });
+   // Only a fresh, matching detail response can authorize the owner action.
    this.setData({selected:row,items:this.data.items.map(item=>item.id===row.id?row:item),history,error:'',
+    requestableOrder:canRequestProfit(row)&&!this.data.requestNotice&&!this.data.pending?row.id:'',
+    requestNotice:row.profit?.waiting?this.data.requestNotice:'',
     ...(quiet&&this.data.history.length?{}:{historyCursor:data.nextCursor??null,historyMore:!!data.hasMore})});
   }catch(error){
    if(!current())return;
+   this.setData({requestableOrder:''});
    if([401,403,404].includes(Number((error as {status?:number}).status)))this.setData({...emptyRecords,sheet:''});
    if(!quiet||!this.data.history.length)this.setData({error:officerError(error)});
   }finally{

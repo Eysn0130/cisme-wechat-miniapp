@@ -1590,6 +1590,122 @@ it('binds a verified WeChat coupon to first shipping and receipt queries without
   expect(authorize).not.toHaveBeenCalled();
 });
 
+it('rechecks complaints after completion and fences stale receipt and notice reads without granting receipt from a notice',async()=>{
+  const {loadConfig}=await import('@cisme/config');
+  const {TEST_DATABASE_URL}=await import('@cisme/testkit');
+  const {DeliveryAddressService}=await import('../../services/api/src/deliveryAddress.js');
+  const {fulfillmentRuntime}=await import('../../services/api/src/fulfillmentRuntime.js');
+  const {WechatReceiptService}=await import('../../services/api/src/wechatReceipt.js');
+  const {WechatReceiptWatch}=await import('../../services/api/src/wechatReceiptWatch.js');
+  const {WechatTradeEvents}=await import('../../services/api/src/wechatTradeEvents.js');
+  const actor=(await pool.query("INSERT INTO member(display_name) VALUES('Synthetic complaint shipping') RETURNING id")).rows[0].id;
+  await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+    VALUES($1,'commerce.fulfillment.manage','fixture','Complaint shipping','test','integration_fixture')`,[actor]);
+  const config=loadConfig({APP_ENV:'test',DATABASE_URL:TEST_DATABASE_URL,APP_SESSION_SECRET:'complaint-session',
+    UPLOAD_TOKEN_SECRET:'complaint-upload',CONTACT_ENCRYPTION_KEY:'31'.repeat(32),CONTACT_HASH_KEY:'32'.repeat(32),
+    COMMERCE_FULFILLMENT_ENABLED:'true',COMMERCE_FULFILLMENT_MERCHANT_ID:merchantId,WECHAT_APP_ID:appId});
+  const {service,sync}=fulfillmentRuntime(config,pool,{
+    query:async()=>({decision:'matched',platformOrderState:2,inComplaint:false}),
+    uploadOnce:async()=>{throw Error('unexpected upload');}
+  })!;
+  await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+1 WHERE sku_id=$1',[sku]);
+  const order=await seedOrder('TRADENT02',null),transactionId='420000000000000000001802',paidAt=new Date().toISOString();
+  const event=notification(order.number,transactionId,'trade-notice-payment-02',paidAt);
+  const payment=await processor.receive(event.rawBody,event.headers);
+  expect(await processor.processOne(payment.inboxId)).toBe('applied');
+  let complaint=true,seq=Math.floor(Date.now()/1000)-60;
+  const channel={queryOrder:async()=>({platformOrderState:4,inComplaint:complaint})};
+  const notices=new WechatTradeEvents(pool,appId,merchantId,channel);
+  const enqueue=()=>notices.receive({MsgType:'event',Event:'trade_manage_order_settlement',CreateTime:++seq,
+    merchant_id:merchantId,transaction_id:transactionId,merchant_trade_no:order.number,settlement_time:seq});
+  const observe=async()=>{await enqueue();expect(await notices.runCycle(1)).toEqual({processed:1});};
+  const status=async()=>(await pool.query('SELECT * FROM commerce_wechat_receipt_observation WHERE order_id=$1',[order.id])).rows[0];
+  // A verified get_order read can precede a shipment. Keep the complaint independently.
+  await observe();
+  expect(await status()).toBeUndefined();
+  expect((await pool.query("SELECT observation FROM wechat_trade_notice WHERE order_id=$1 AND state='observed'",[order.id])).rows[0])
+    .toMatchObject({observation:{platformOrderState:4,inComplaint:true}});
+  const concurrentNotice=new WechatTradeEvents(pool,appId,merchantId,{queryOrder:async()=>{
+    await observe();return {platformOrderState:4,inComplaint:false};
+  }});
+  await enqueue();expect(await concurrentNotice.runCycle(1)).toEqual({processed:1});
+  expect((await pool.query(`SELECT observation->>'inComplaint' AS flag FROM wechat_trade_notice
+    WHERE order_id=$1 AND state='observed' AND observation ? 'inComplaint'`,[order.id])).rows).toEqual([{flag:'true'},{flag:'true'}]);
+  const address=new DeliveryAddressService(pool,config).sealOrderSnapshot(buyer,order.id,{recipientName:'合成收件人',
+    phone:'13800000000',province:'上海市',city:'上海市',district:'浦东新区',detail:'合成地址',postalCode:'200000',
+    nationalCode:'310115',provinceCode:'310000',cityCode:'310100',districtCode:'310115'});
+  await pool.query(`INSERT INTO commerce_order_address(order_id,encrypted_payload,payload_hmac,key_version,source_address_id,source_address_version)
+    VALUES($1,$2,$3,$4,$5,1)`,[order.id,address.encryptedPayload,address.payloadHmac,address.keyVersion,addressId]);
+  const shipment=await service.dispatch(actor,order.id,'complaint-send-register',{carrierCode:'SF',carrierName:'顺丰速运',
+    trackingNumber:'SF1234567891802',expectedOrderVersion:2,evidenceReference:'fixture-complaint-express'});
+  const job=(await pool.query('SELECT shipping_sync_id FROM commerce_shipment WHERE id=$1',[shipment.id])).rows[0].shipping_sync_id;
+  expect(await sync.processOne(job)).toBe('synced');
+  const reader=new WechatReceiptService(pool,appId,merchantId,channel);
+  const watch=new WechatReceiptWatch(pool,appId,merchantId,channel);
+  const due=()=>pool.query("UPDATE commerce_wechat_receipt_observation SET watch_next_attempt_at=clock_timestamp()-interval '1 year' WHERE order_id=$1",[order.id]);
+  await reader.queryMine(buyer,order.id);
+  complaint=false;await observe();
+  expect(await status()).toMatchObject({in_complaint:false,watch_state:'active',watch_next_attempt_at:expect.any(Date)});
+  expect(await service.detailMine(buyer,order.id)).toMatchObject({receiptConfirmedAt:null});
+  await due();expect(await watch.runCycle(1)).toMatchObject({processed:1});
+  const received=await service.detailMine(buyer,order.id);
+  const confirmed='receiptConfirmedAt' in received?received.receiptConfirmedAt:null;
+  expect(confirmed).toEqual(expect.any(String));
+  expect(await status()).toMatchObject({in_complaint:false,watch_state:'complete'});
+  complaint=true;await observe();
+  expect(await status()).toMatchObject({platform_order_state:4,in_complaint:true,watch_state:'active',watch_next_attempt_at:expect.any(Date)});
+  await due();expect(await watch.runCycle(1)).toMatchObject({processed:1});
+  expect(await status()).toMatchObject({in_complaint:true,watch_state:'active'});
+  await reader.queryMine(buyer,order.id);
+  expect(await status()).toMatchObject({in_complaint:true,watch_state:'active'});
+  // A late negative watch reply must not clear a newer complaint.
+  await due();
+  const lateWatch=new WechatReceiptWatch(pool,appId,merchantId,{queryOrder:async()=>{
+    expect((await status()).watch_lease_token).toBeTruthy();
+    await observe();
+    return {platformOrderState:4,inComplaint:false};
+  }});
+  expect(await lateWatch.runCycle(1)).toMatchObject({processed:0,status:'processed'});
+  expect(await status()).toMatchObject({in_complaint:true,watch_lease_token:null,watch_lease_until:null,watch_state:'active'});
+  const lateOwner=new WechatReceiptService(pool,appId,merchantId,{queryOrder:async()=>{
+    await observe();return {platformOrderState:4,inComplaint:false};
+  }});
+  await expect(lateOwner.queryMine(buyer,order.id)).rejects.toMatchObject({code:'WECHAT_RECEIPT_NEWER_QUERY_EXISTS'});
+  // In the opposite race, a newer owner query wins. Keep late evidence out of the latest-complaint selection.
+  const lateNotice=new WechatTradeEvents(pool,appId,merchantId,{queryOrder:async()=>{
+    await reader.queryMine(buyer,order.id);return {platformOrderState:4,inComplaint:false};
+  }});
+  await enqueue();expect(await lateNotice.runCycle(1)).toEqual({processed:1});
+  const late=(await pool.query("SELECT observation FROM wechat_trade_notice WHERE order_id=$1 ORDER BY processed_at DESC LIMIT 1",[order.id])).rows[0].observation;
+  expect(late).toMatchObject({superseded:true,supersededInComplaint:false});
+  expect(late).not.toHaveProperty('inComplaint');
+  expect(await status()).toMatchObject({in_complaint:true,watch_state:'active'});
+  complaint=false;await due();expect(await watch.runCycle(1)).toMatchObject({processed:1});
+  expect(await status()).toMatchObject({in_complaint:false,watch_state:'complete',watch_next_attempt_at:null});
+  expect(await service.detailMine(buyer,order.id)).toMatchObject({receiptConfirmedAt:confirmed});
+  expect((await pool.query("SELECT 1 FROM commerce_shipment_event WHERE shipment_id=$1 AND event_type='receipt_confirmed'",[shipment.id])).rowCount).toBe(1);
+  const failedReader=new WechatReceiptService(pool,appId,merchantId,{queryOrder:async()=>{throw Error('fixture unavailable');}});
+  const followedByFailure=new WechatTradeEvents(pool,appId,merchantId,{queryOrder:async()=>{
+    await expect(failedReader.queryMine(buyer,order.id)).rejects.toThrow('fixture unavailable');
+    return {platformOrderState:4,inComplaint:true};
+  }});
+  await enqueue();expect(await followedByFailure.runCycle(1)).toEqual({processed:1});
+  expect(await status()).toMatchObject({watch_state:'active',watch_next_attempt_at:expect.any(Date)});
+  await pool.query(`UPDATE commerce_wechat_receipt_observation SET watch_state='manual_review',watch_next_attempt_at=NULL,watch_failures=3,
+    watch_last_error_code='ORDER_RESPONSE_MISMATCH' WHERE order_id=$1`,[order.id]);
+  complaint=true;await observe();
+  expect(await status()).toMatchObject({in_complaint:true,watch_state:'manual_review',watch_next_attempt_at:null,
+    watch_failures:3,watch_last_error_code:'ORDER_RESPONSE_MISMATCH'});
+  const bindingChange=new WechatTradeEvents(pool,appId,merchantId,{queryOrder:async()=>{
+    const conflict=notification(order.number,transactionId,'EV-COMPLAINT-CONFLICT',paidAt,9990,
+      [{coupon_id:'fixture-conflict',scope:'GLOBAL',amount:10,wechatpay_contribute:10}]);
+    await processor.receive(conflict.rawBody,conflict.headers);
+    return {platformOrderState:4,inComplaint:false};
+  }});
+  await enqueue();expect(await bindingChange.runCycle(1)).toEqual({processed:0});
+  expect(await status()).toMatchObject({in_complaint:true,watch_state:'manual_review'});
+});
+
 it("applies a complete coupon payment and accepts a signed full coupon refund with zero cash",async()=>{
   await pool.query("UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+2 WHERE sku_id=$1",[sku]);
   const order=await seedOrder("991502"),transactionId="4200000000000000991502";
