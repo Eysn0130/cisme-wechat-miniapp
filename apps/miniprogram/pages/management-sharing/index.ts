@@ -20,15 +20,23 @@ function moneyInput(value:string){const m=/^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(val
 function viewRow(r:any){
  const profit=officerProfit(r.profitSharing),legacy=legacyGross(r),facts=officerOrderFacts(r);
  const status=r.orderStatus?officerOrderStatus(r):'';
- const payment=profit?.label||(legacy?'原单不支持分账':status);
+ const {outstandingRecoveryCents:due,recoveryCashCents:cash,recoveryTaxCents:tax}=r;
+ const cashDue=officerMoney(cash),taxDue=officerMoney(tax),recovery=officerMoney(due);
+ if(due>0){
+  if(cash+tax!==due)facts.balances.push({label:'待核对冲回',value:recovery});
+  else{
+   if(cash)facts.balances.push({label:'待抵扣',value:cashDue});
+   if(tax)facts.balances.push({label:'待核税',value:taxDue});
+  }
+ }
+ const separate=status!==facts.stage&&!(due&&!r.disputed)&&!(legacy&&status==='待核对');
+ const payment=profit?.label||(legacy?'原单不支持分账':separate?status:'');
  return {...r,...facts,profit,legacyGross:legacy,label:status,payment,
-  extra:!(legacy&&status==='待核对')&&status!==payment&&status!==facts.stage&&!r.attributionReviewPending?status:'',
+  extra:separate&&status!==payment?status:'',
   variant:catalogSkuLabel(r.productName,r.skuLabel),
   image:orderThumbnail(r.productCode,r.productImage,'/pages/management-sharing/assets'),
   date:officerDate((r.state==='pending'?r.updatedAt:null)||r.paidAt||r.appliedAt||r.createdAt),
-  gross:officerMoney(r.grossCents),tax:officerMoney(r.taxCents),net:officerMoney(r.netCents),
-  cashDue:officerMoney(r.recoveryCashCents),taxDue:officerMoney(r.recoveryTaxCents),
-  cash:officerMoney(facts.retained),refund:officerMoney(r.refundedMerchandiseCents),recovery:officerMoney(r.outstandingRecoveryCents)};
+  cashDue,taxDue,recovery,cash:officerMoney(facts.retained),refund:officerMoney(r.refundedMerchandiseCents)};
 }
 function fixedCommission(policy:any){
  return policy?.bankPayoutRetired===true||policy?.wechatProfitSharing===true;
@@ -180,11 +188,18 @@ Page({
    const data=await officerRead(this,`/v1/management/sharing-officer/orders/${selected.id}?limit=20${more&&this.data.historyCursor?'&cursor='+encodeURIComponent(this.data.historyCursor):''}`);
    if(!current())return;
    if(data.order?.id!==selected.id||!Array.isArray(data.items))throw {title:'订单详情暂不可用'};
+   // Detail reads are order-scoped. Reapply the member filter if the beneficiary changed.
+   if(data.order.officerCode!==selected.officerCode){
+    this.closeAll();
+    this.setData({items:[],nextCursor:null,hasMore:false});
+    await this.load();
+    return;
+   }
    const row=viewRow(data.order),prior=this.data.history;
    const entries=data.items.map((entry:any)=>{
     const movement=officerHistoryRow(entry,!!row.profit);
     if(entry.kind!=='payment_record')return movement;
-    return {...movement,stateLabel:officerLabels[entry.state]||'',offset:officerMoney(entry.offsetCents),
+    return {...movement,stateLabel:officerLabels[entry.state]||'',orderGross:officerMoney(entry.orderGrossCents),offset:officerMoney(entry.offsetCents),
      gross:officerMoney(entry.settlementGrossCents),tax:officerMoney(entry.settlementTaxCents),net:officerMoney(entry.settlementNetCents)};
    });
    // A new first page can overlap several movements already on screen.
@@ -233,7 +248,7 @@ Page({
   this.reviewAttempt++;
   this.historyAttempt++;
   this.setData({...reviewEmpty,sheet:'',selected:null,orderDetail:null,history:[],historyCursor:null,historyMore:false,historyLoading:false,historyError:'',
-   reason:'',approving:false,reference:'',error:''});
+   reason:'',approving:false,reference:'',recoveryAmount:'',receivedAmount:'',taxAdjustment:'',error:''});
  },
  stop(){},
  back(){if(this.data.busy)return;if(this.data.sheet){this.close();return;}wx.navigateBack({fail:()=>wx.switchTab({url:'/pages/profile/index'})});},

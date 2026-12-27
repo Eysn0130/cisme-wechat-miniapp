@@ -134,7 +134,7 @@
       <view wx:if="{{wallet.metrics.outstandingRecoveryCents}}" class="officer-recovery-sum"><text wx:if="{{wallet.metrics.recoveryCashCents}}">待抵扣 ¥{{metrics.recoveryCashCents}}</text><text wx:if="{{wallet.metrics.recoveryTaxCents}}">待核税 ¥{{metrics.recoveryTaxCents}}</text></view>
       <block wx:if="{{wallet.claimableCount>0&&!pending}}">
        <button class="primary officer-request-all {{loading||busy?'primary--disabled':''}}" bindtap="requestAllProfit" loading="{{requestingAll}}" disabled="{{loading||busy}}">全部提取（{{wallet.claimableCount}}笔）</button>
-       <text class="officer-claim-scope">本次可提订单将逐笔分至本人微信零钱。</text>
+       <text class="officer-claim-scope">逐笔转入本人微信零钱</text>
       </block>
      </view>
      <view wx:if="{{(confirmingProfit||wallet.policy.wechatProfitSharing)&&(hasDashboard?rulesOpen:(canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-profit-rule">
@@ -265,7 +265,7 @@
    <text class="officer-order-number" user-select="{{true}}">{{selected.orderNumber}}</text>
    <view wx:if="{{selected.refundedMerchandiseCents}}" class="officer-detail-row"><text>已退商品款</text><text>¥{{selected.refund}}</text></view>
    <view aria-live="polite"><include src="/templates/officer-profit.wxml"/></view>
-   <block wx:if="{{selected.profit.waiting&&!selected.profitSharing.requested}}">
+   <block wx:if="{{selected.profit.waiting&&!selected.profitSharing.requested&&selected.profitSharing.netCents>0}}">
     <text wx:if="{{selected.requestDeadline&&!requestNotice}}" class="officer-request-note">微信分账 · {{selected.requestDeadline}} 前提取</text>
     <text wx:if="{{requestNotice}}" class="officer-request-note" aria-live="polite">{{requestNotice}}</text>
     <button wx:elif="{{requestableOrder&&requestableOrder===selected.id&&!pending&&!error}}" class="primary officer-request {{busy||loading||historyLoading?'primary--disabled':''}}" disabled="{{busy||loading||historyLoading}}" data-id="{{selected.id}}" bindtap="requestProfit" loading="{{busy}}">提至微信零钱</button>
@@ -273,7 +273,7 @@
    </block>
    <block wx:if="{{!selected.profit}}">
     <block wx:if="{{selected.legacyGross}}">
-     <text class="officer-request-note">原单不支持微信分账</text>
+     <text class="officer-request-note">原单不支持微信分账，未付佣金仍保留。</text>
      <view class="officer-detail-row"><text>{{selected.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}}</text><text>{{selected.legacyGross}}</text></view>
     </block>
     <view wx:if="{{selected.attributionReviewPending}}" class="officer-detail-row"><text>归属待审核</text><text wx:if="{{selected.attributionReviewCents > 0}}">¥{{selected.attributionEstimate}}</text></view>
@@ -292,7 +292,7 @@
    </button>
    <block wx:if="{{historyOpen}}">
     <view wx:for="{{history}}" wx:key="id" class="officer-history-record">
-     <view class="officer-between"><text class="officer-strong">{{item.label}}</text><text class="officer-link">¥{{item.amount}}</text></view>
+     <view class="officer-between"><text class="officer-strong">{{item.label}}</text><text class="officer-link">{{item.displayAmount}}</text></view>
      <text class="officer-muted">{{item.date}}</text>
      <text wx:if="{{item.kind==='recovery_record'}}" class="officer-note">实收 ¥{{item.received}} · 税务调整 ¥{{item.taxAdjustment}}</text>
     </view>

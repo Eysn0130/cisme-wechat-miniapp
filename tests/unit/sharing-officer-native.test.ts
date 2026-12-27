@@ -521,6 +521,64 @@ it('never offers an unsupported original order for a request or consent even whe
  expect(m.command).not.toHaveBeenCalled();
 });
 
+it('shows a full offset as pending until the original order closes and never counts it as a cash receipt',async()=>{
+ const {p,model}=await autoOrders();
+ model.order={...requestable,profitSharing:{...requestable.profitSharing,netCents:0,offsetCents:8046,canRequest:false}};
+ m.read.mockResolvedValueOnce({...profitWallet,claimableCount:0}).mockResolvedValueOnce({items:[model.order]});
+ await p.load();await openCommission(p);
+ for(const row of [p.data.items[0],p.data.selected]){
+  expect(row.profit).toMatchObject({label:'待抵扣',amountLabel:'抵扣后收益',offset:'80.46',net:'0.00',closed:false,paidAt:''});
+ }
+ p.confirmFromOrder();await p.requestProfit(requestEvent);
+ expect(p.data).toMatchObject({requestableOrder:'',sheet:'detail',agreementOpen:false});
+ model.order.profitSharing={...model.order.profitSharing,state:'processing'};
+ await vi.advanceTimersByTimeAsync(5000);
+ expect(p.data.selected.profit).toMatchObject({label:'抵扣中',closed:false,paidAt:'',amountLabel:'抵扣后收益'});
+ model.order.profitSharing={...model.order.profitSharing,state:'closed'};
+ await vi.advanceTimersByTimeAsync(10000);
+ expect(p.data.selected.profit).toMatchObject({label:'已全额抵扣',closed:true,net:'0.00',paidAt:''});
+ expect(p.data.items[0].profit).toEqual(p.data.selected.profit);
+ expect(p.data.metrics.settledNetCents).toBe('0.00');
+ p.close();p.changeTab({detail:{value:'overview'}});await flush();await p.requestAllProfit();
+ expect(m.command).not.toHaveBeenCalled();
+});
+
+it('keeps a fully refunded order unclaimable without marking its zero balance as a completed payment',async()=>{
+ const {p,model}=await autoOrders();
+ model.order={...requestable,refundedMerchandiseCents:29800,
+  profitSharing:{...requestable.profitSharing,grossCents:0,taxCents:0,offsetCents:0,netCents:0,canRequest:false}};
+ m.read.mockResolvedValueOnce({...profitWallet,claimableCount:0}).mockResolvedValueOnce({items:[model.order]});
+ await p.load();await openCommission(p);p.confirmFromOrder();await p.requestProfit(requestEvent);
+ expect(p.data).toMatchObject({agreementOpen:false,requestableOrder:'',selected:{cash:'0.00',label:'已退款',
+  profit:{label:'待处理',amountLabel:'净收益',closed:false,net:'0.00',paidAt:''}}});
+ model.order.profitSharing.state='processing';await vi.advanceTimersByTimeAsync(5000);
+ expect(p.data.selected.profit).toMatchObject({label:'处理中',amountLabel:'净收益',closed:false,paidAt:''});
+ model.order.profitSharing.state='closed';await vi.advanceTimersByTimeAsync(10000);
+ expect(p.data.selected.profit).toMatchObject({label:'无需分账',closed:true,paidAt:''});
+ expect(p.data.selected.profit).toEqual(p.data.items[0].profit);
+ expect(m.command).not.toHaveBeenCalled();
+});
+
+it('labels a server-supplied net after offsets without implying that it is the pre-offset amount',async()=>{
+ const {p,model}=await autoOrders();model.order=requestable;
+ await openCommission(p);
+ expect(p.data.selected.profit).toMatchObject({label:'可提取',amountLabel:'抵扣后收益',gross:'89.40',tax:'8.94',offset:'10.00',net:'70.46'});
+ model.order={...requestable,profitSharing:{...requestable.profitSharing,offsetCents:0,netCents:8046}};
+ await p.readHistory();
+ expect(p.data.selected.profit).toMatchObject({amountLabel:'抵扣前收益',offset:'',net:'80.46'});
+});
+
+it('keeps the buyer receipt requirement visible once and does not equate carrier delivery with buyer confirmation',async()=>{
+ const {p,model}=await autoOrders();
+ model.order={...requestable,fulfillmentState:'shipped',deliveredAt:'2026-12-20T00:00:00Z'};
+ await p.load();await openCommission(p);
+ for(const row of [p.data.selected,p.data.items[0]])expect(row).toMatchObject({
+  label:'待收货',stage:'',extra:'',receipt:'',profit:{label:'待买家确认收货',paidAt:''}
+ });
+ expect(p.data.requestableOrder).toBe('');
+ await p.requestProfit(requestEvent);expect(m.command).not.toHaveBeenCalled();
+});
+
 it('enables an owner request only after a matching detail, queues once and never treats submission as payment',async()=>{
  const {p,model}=await autoOrders();
  model.order=requestable;
@@ -668,15 +726,18 @@ it.each(['hide','switch'])('does not update or query after a %s during an owner 
 
 it('opens the original agreement from an order, keeps its reading gates and returns without requesting funds',async()=>{
  const {p,model}=await autoOrders();m.reducedMotion=true;
+ model.order={...requestable,profitSharing:{...requestable.profitSharing,canRequest:false,requestDeadline:'2027-01-26T00:00:00Z'}};
  m.read.mockResolvedValueOnce(profitWallet).mockResolvedValueOnce({items:[model.order]});
- await p.load();await openCommission(p);p.confirmFromOrder();
+ await p.load();await openCommission(p);
+ for(const row of [p.data.selected,p.data.items[0]])expect(row).toMatchObject({profit:{label:'待确认协议'},requestDeadline:''});
+ p.confirmFromOrder();
  expect(p.data).toMatchObject({agreementOpen:true,agreementChecked:false,tab:'overview',sheet:''});
  scrollToEnd(p);await vi.advanceTimersByTimeAsync(9999);p.agree();
  expect(p.data.agreementChecked).toBe(false);
  await vi.advanceTimersByTimeAsync(1);p.agree();
  expect(p.data.agreementChecked).toBe(true);expect(m.command).not.toHaveBeenCalled();
  model.order=requestable;m.command.mockResolvedValueOnce({confirmed:true});await p.operate(confirmProfit);
- expect(p.data).toMatchObject({tab:'orders',sheet:'detail',confirmingProfit:false,requestableOrder:'one',selected:{id:'one'}});
+ expect(p.data).toMatchObject({tab:'orders',sheet:'detail',confirmingProfit:false,requestableOrder:'one',selected:{id:'one',profit:{label:'可提取'}}});
  expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'confirm_profit',{agreement:{accepted:true,
   version:profitAgreement.version,digest:profitAgreement.digest,effectiveOn:profitAgreement.effectiveOn}});
 });
@@ -730,7 +791,7 @@ it('shows one bulk action only for a positive wallet count and keeps the separat
  expect(markup.match(/bindtap="requestAllProfit"/g)).toHaveLength(1);
  expect(markup).toContain('wallet.claimableCount>0&&!pending');
  expect(markup).toContain('全部提取（{{wallet.claimableCount}}笔）');
- expect(markup).toContain('本次可提订单将逐笔分至本人微信零钱');
+ expect(markup).toContain('逐笔转入本人微信零钱');
  expect(markup).toContain('bindtap="requestProfit"');
  expect(markup).toContain('买家付款后 30 天内完成');
  expect(markup).not.toContain('逐单');
@@ -1176,8 +1237,8 @@ it('renders only server-projected buyers including verified operations cases',as
 
 it('distinguishes the actual goods refund from the signed commission reversal',async()=>{
  const {officerHistoryRow,officerOrderStatus}=await import('../../apps/miniprogram/services/sharing-officer');
- expect(officerHistoryRow({kind:'refund_record',merchandiseCents:10000})).toMatchObject({label:'已退商品款',amount:'100.00'});
- expect(officerHistoryRow({kind:'refund_reversal',amountCents:-3000})).toMatchObject({label:'佣金冲回',amount:'-30.00'});
+ expect(officerHistoryRow({kind:'refund_record',merchandiseCents:10000})).toMatchObject({label:'已退商品款',amount:'100.00',displayAmount:'¥100.00'});
+ expect(officerHistoryRow({kind:'refund_reversal',amountCents:-3000})).toMatchObject({label:'佣金冲回',amount:'-30.00',displayAmount:'−¥30.00'});
  const paid={cashMerchandiseCents:29800,orderStatus:'paid',refundedMerchandiseCents:10000,availableCents:5940};
  expect(officerOrderStatus({...paid,disputed:true})).toBe('售后处理中');
  expect(officerOrderStatus(paid)).toBe('可结算');

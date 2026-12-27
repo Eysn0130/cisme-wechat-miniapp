@@ -24,7 +24,7 @@ export function profitRequestJoins(route:'profit'|'w'){
     AND request_consent.agreement_digest IS NOT NULL
   ) request_binding ON true
   LEFT JOIN (
-   SELECT DISTINCT ON(order_id) order_id,evidence_sha256 FROM sharing_profit_event
+   SELECT DISTINCT ON(order_id) order_id,id AS request_id,evidence_sha256 FROM sharing_profit_event
     WHERE event='MEMBER_REQUESTED' ORDER BY order_id,id DESC
   ) latest_request ON latest_request.order_id=${route}.order_id`;
 }

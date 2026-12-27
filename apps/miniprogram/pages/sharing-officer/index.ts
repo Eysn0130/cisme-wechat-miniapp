@@ -87,10 +87,10 @@ function readableAgreement(value:AgreementDocument|undefined,profit:boolean):Agr
    section.paragraphs.every(paragraph=>typeof paragraph?.text==='string'&&paragraph.text.trim()))
   ?value:null;
 }
-async function orderRow(r:any){
+async function orderRow(r:any,confirming:boolean){
  const orderedAt=officerDate(r.orderedAt);
  const buyer=await profileRow(r.buyer,r.attributionReviewPending?'归属待核':'会员资料暂不可用');
- return {...orderAmounts(r),buyer,orderedAt,day:orderedAt.slice(0,10),time:orderedAt.slice(11)};
+ return {...orderAmounts(r,confirming),buyer,orderedAt,day:orderedAt.slice(0,10),time:orderedAt.slice(11)};
 }
 const profitIntervals=[5_000,10_000,20_000,30_000,60_000];
 function awaitingProfit(row:any){
@@ -100,16 +100,16 @@ function awaitingProfit(row:any){
 function canRequestProfit(row:any){
  const split=row?.profitSharing;
  return split?.canRequest===true&&split.requested!==true&&split.channel==='profit_sharing'&&split.state==='waiting'&&!split.paidAt&&
-  row.profit?.waiting===true&&split.netCents>0&&row.orderStatus==='paid'&&!row.disputed&&!row.attributionReviewPending&&
+  row.profit?.waiting===true&&split.netCents>0&&row.orderStatus==='paid'&&!row.disputed&&!row.attributionReviewPending&&!row.legacyWechatPending&&
   !['unshipped','shipped'].includes(row.fulfillmentState);
 }
-function unrequestedLabel(row:any,detail:boolean){
+function unrequestedLabel(row:any,detail:boolean,confirming:boolean){
  const split=row.profitSharing;
- if(split.netCents===0)return '无可提取收益';
  if(row.disputed||row.attributionReviewPending)return '提取暂停';
  if(detail&&canRequestProfit(row))return '可提取';
  if(['unshipped','shipped'].includes(row.fulfillmentState))return '待买家确认收货';
  if(row.waitEnd&&Date.parse(row.eligibleAt)>Date.now())return '等待期内';
+ if(confirming)return '待确认协议';
  if(detail&&split.canRequest===false)return '暂不可提取';
  if(!detail&&row.fulfillmentState==='received')return '查看提取条件';
  return '未申请';
@@ -124,15 +124,13 @@ function walletAmounts(values:Record<string,number>){
  metrics.pendingDisplay=officerMoney(Number.isSafeInteger(values.pendingCents)?(values.pendingCents??0)+(values.attributionReviewCents??0):null);
  return metrics;
 }
-function orderAmounts(r:any,detail=false){
+function orderAmounts(r:any,confirming:boolean,detail=false){
  const available=r.availableCents??0;
  const profit=officerProfit(r.profitSharing);
  const label=officerOrderStatus(r),facts=officerOrderFacts(r);
  const split=r.profitSharing;
- const requestDeadline=detail&&profit?.waiting&&!split.requested&&split.netCents>0&&typeof split.requestDeadline==='string'
-  ?officerDate(split.requestDeadline):'';
  const row={...r,...facts,profit,legacyGross:legacyGross(r),cash:officerMoney(facts.retained),
-  requestDeadline,
+  requestDeadline:'',
   extra:label!==facts.stage&&label!==profit?.label&&label!=='待核对'&&!r.attributionReviewPending?label:'',
   refund:officerMoney(r.refundedMerchandiseCents),attributionEstimate:officerMoney(r.attributionReviewCents),
   pending:officerMoney((r.pendingCents??0)+(r.attributionReviewCents??0)),
@@ -142,13 +140,18 @@ function orderAmounts(r:any,detail=false){
   rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label,
   image:orderThumbnail(r.productCode,r.productImage,'/pages/sharing-officer/assets'),variant:catalogSkuLabel(r.productName,r.skuLabel)};
  // An order list has no authority to offer a claim. Only a matching detail can do so.
- if(profit?.waiting&&split.requested!==true)profit.label=unrequestedLabel(row,detail);
+ if(detail&&canRequestProfit(row)&&typeof split.requestDeadline==='string')row.requestDeadline=officerDate(split.requestDeadline);
+ if(profit?.waiting&&!split.requested&&split.netCents>0){
+  profit.label=unrequestedLabel(row,detail,confirming);
+  // The income line already identifies the buyer's outstanding receipt.
+  if(profit.label==='待买家确认收货'&&r.fulfillmentState==='shipped')row.stage='';
+ }
  return row;
 }
-function updatedOrder(selected:any,order:any){
+function updatedOrder(selected:any,order:any,confirming:boolean){
  // The timeline owns the projected profile and date. The detail owns financial state.
  const {buyer,orderedAt,day,time,group}=selected;
- return {...orderAmounts(order,true),buyer,orderedAt,day,time,group};
+ return {...orderAmounts(order,confirming,true),buyer,orderedAt,day,time,group};
 }
 const giftClear={giftActivities:[] as OfficerRewardOffers['activities'],giftActivityId:'',giftActivityTitle:'',giftActivityIndex:0,giftBundles:[] as any[],giftShare:null as any,giftShareBusy:false,giftError:'',giftAvailable:false,detailBusy:false};
 const noProfitRequest={requestableOrder:'',requestNotice:'',historyOpen:false};
@@ -308,7 +311,7 @@ Page({
     if(append&&this.data.nextCursor)query.push('cursor='+encodeURIComponent(this.data.nextCursor));
     const page=await officerRead(this,`/v1/me/sharing-officer/${currentTab}?${query.join('&')}`);
     if(!this.current(epoch))return;
-    const rows=this.data.tab==='orders'?await Promise.all(page.items.map((row:any)=>orderRow(row)))
+    const rows=this.data.tab==='orders'?await Promise.all(page.items.map((row:any)=>orderRow(row,confirmingProfit)))
      :await Promise.all(page.items.map(customerRow));
     if(!this.current(epoch))return;
     const merged:any[]=append?[...new Map([...this.data.items,...rows].map(row=>[row.id,row])).values()]:rows;
@@ -326,7 +329,7 @@ Page({
       const prior=await officerRead(this,'/v1/me/sharing-officer/orders?view=timeline&id='+encodeURIComponent(id)+'&limit=1');
       if(!this.current(epoch))return;
       const match=prior.items?.find((row:any)=>row.id===id);
-      if(match)selected=await orderRow(match);
+      if(match)selected=await orderRow(match,confirmingProfit);
      }
      if(!this.current(epoch))return;
      if(selected)await this.showDetail(selected);
@@ -682,7 +685,8 @@ Page({
  confirmFromOrder(){
   const {selected,sheet,busy,pending,loading,historyLoading,confirmingProfit,agreement}=this.data;
   if(!this.current()||sheet!=='detail'||busy||pending||loading||historyLoading||
-    !confirmingProfit||!agreement?.effectiveOn||!selected?.profit?.waiting||selected.profitSharing.requested===true)return;
+    !confirmingProfit||!agreement?.effectiveOn||!selected?.profit?.waiting||selected.profitSharing.requested===true||
+    !(selected.profitSharing.netCents>0)||this.data.requestableOrder||this.data.requestNotice)return;
   this.resumeOrder=selected.id;
   this.stopProfitPolling();
   this.historyAttempt++;
@@ -776,14 +780,14 @@ Page({
      const next=await Promise.all(items.map(async item=>{
       const row=updates.get(item.id);
       if(!row)return item;
-      return {...await orderRow(row),group:item.group};
+      return {...await orderRow(row,this.data.confirmingProfit),group:item.group};
      }));
      if(current()&&!this.data.busy)this.setData({items:next});
     }else{
      const row=waiting[0];
      const data=await officerRead(this,'/v1/me/sharing-officer/orders/'+encodeURIComponent(row.id)+'?limit=1');
      if(!current()||data.order?.id!==row.id)return;
-     this.setData({items:this.data.items.map(item=>item.id===row.id?updatedOrder(item,data.order):item)});
+     this.setData({items:this.data.items.map(item=>item.id===row.id?updatedOrder(item,data.order,this.data.confirmingProfit):item)});
     }
    }catch(error){
     if(current()&&[401,403,404].includes(Number((error as {status?:number})?.status))){
@@ -804,7 +808,7 @@ Page({
    const data=await officerRead(this,`/v1/me/sharing-officer/orders/${encodeURIComponent(selected.id)}?limit=20${more&&this.data.historyCursor?'&cursor='+encodeURIComponent(this.data.historyCursor):''}`);
    if(!current())return;
    if(!data.order?.id||data.order.id!==selected.id||!Array.isArray(data.items))throw {title:'订单详情暂不可用'};
-   const row=updatedOrder(selected,data.order);
+   const row=updatedOrder(selected,data.order,this.data.confirmingProfit);
    const rows=data.items.filter((entry:any)=>entry.kind!=='payment_record').map((entry:any)=>officerHistoryRow(entry,!!row.profit));
    const merged=more?[...this.data.history,...rows]:quiet?[...rows,...this.data.history]:rows;
    const seen=new Set<string>();
@@ -813,7 +817,7 @@ Page({
     seen.add(entry.id);
     return true;
    });
-   const notice=row.profit?.waiting&&row.profitSharing.requested!==true?this.data.requestNotice:'';
+   const notice=row.profit?.waiting&&row.profitSharing.netCents>0&&!row.profitSharing.requested?this.data.requestNotice:'';
    if(notice)row.profit.label='核对中';
    // Only a fresh, matching detail response can authorize the owner action.
    this.setData({selected:row,items:this.data.items.map(item=>item.id===row.id?row:item),history,error:'',
@@ -822,7 +826,7 @@ Page({
   }catch(error){
    if(!current())return;
    if(selected.profit?.label==='可提取'){
-    const stale={...selected,profit:{...selected.profit,label:'状态待核对'}};
+    const stale={...selected,requestDeadline:'',profit:{...selected.profit,label:'状态待核对'}};
     this.setData({selected:stale,items:this.data.items.map(row=>row.id===selected.id?stale:row)});
    }
    this.setData({requestableOrder:''});
