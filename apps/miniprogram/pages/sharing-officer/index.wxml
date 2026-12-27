@@ -134,10 +134,16 @@
       <view wx:if="{{wallet.metrics.outstandingRecoveryCents}}" class="officer-recovery-sum"><text wx:if="{{wallet.metrics.recoveryCashCents}}">待抵扣 ¥{{metrics.recoveryCashCents}}</text><text wx:if="{{wallet.metrics.recoveryTaxCents}}">待核税 ¥{{metrics.recoveryTaxCents}}</text></view>
      </view>
      <view wx:if="{{(confirmingProfit||wallet.policy.wechatProfitSharing)&&(hasDashboard?rulesOpen:(canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-profit-rule">
-      <text class="officer-strong">微信分账</text>
-      <text>按扣除退款后的商品实付计算，佣金 30%，预留税费 3%，收益 27%。</text>
-      <text wx:if="{{wallet.policy.wechatProfitSharing}}">确认收货满 {{releaseDays}} 天且无售后争议后，符合条件的收益自动分至微信零钱。</text>
-      <text>已到账订单发生退款时，从后续收益中抵扣。</text>
+      <view class="rule-heading"><text class="officer-strong">微信分账</text><text>按扣除退款后的商品实付计算</text></view>
+      <view class="rule-rates" aria-label="税前佣金 30%，减去预留税费 3%，净收益 27%">
+       <view><text class="rule-rate">30%</text><text>税前佣金</text></view>
+       <text class="rule-operator" aria-hidden="true">−</text>
+       <view><text class="rule-rate">3%</text><text>预留税费</text></view>
+       <text class="rule-operator" aria-hidden="true">=</text>
+       <view class="rule-net"><text class="rule-rate">27%</text><text>净收益</text></view>
+      </view>
+      <text wx:if="{{wallet.policy.wechatProfitSharing}}">确认收货{{releaseDays?'满 '+releaseDays+' 天':''}}且无售后争议，自动分至微信零钱</text>
+      <text>到账后退款，对应佣金从后续收益中抵扣</text>
      </view>
      <view wx:if="{{confirmingProfit||((canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-application">
       <view wx:if="{{confirmingProfit&&agreement}}" class="officer-between">

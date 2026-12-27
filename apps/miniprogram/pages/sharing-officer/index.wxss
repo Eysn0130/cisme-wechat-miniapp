@@ -501,8 +501,14 @@
 .officer-buyer-name--flex { flex: 1; min-width: 0; }
 .officer-order-time { flex: none; color: var(--cisme-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .officer-sheet-grip { width: 34px; height: 4px; margin: 0 auto 4px; border-radius: 999px; background: #d8cce1; }
-.officer-profit-rule { display:flex; flex-direction:column; gap:6px; padding:14px 2px 4px; color:#65596b; font-size:13px; line-height:1.6; }
-.officer-profit-rule .officer-strong { color:var(--cisme-ink); }
+.officer-profit-rule { display:flex; flex-direction:column; gap:4px; padding:14px 2px 4px; color:#65596b; font-size:13px; line-height:1.55; }
+.rule-heading { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:2px 10px; color:var(--cisme-muted); font-size:12px; }
+.rule-heading .officer-strong { color:var(--cisme-ink); }
+.rule-rates { display:flex; align-items:flex-start; margin:12px 0; font-variant-numeric:tabular-nums; }
+.rule-rates>view { flex:1; min-width:0; text-align:center; font-size:12px; }
+.rule-rate { display:block; color:var(--cisme-ink); font-size:21px; line-height:28px; font-weight:600; }
+.rule-operator { color:var(--cisme-muted); font-size:17px; line-height:28px; }
+.rule-net,.rule-net .rule-rate { color:var(--cisme-plum); }
 .officer-pressed { opacity:.72; }
 .officer-order-sheet { display:flex; flex-direction:column; padding:10px 18px calc(12px + env(safe-area-inset-bottom)); }
 .officer-order-sheet .officer-sheet-head { flex:none; min-height:44px; margin-bottom:10px; font-weight:600; }
