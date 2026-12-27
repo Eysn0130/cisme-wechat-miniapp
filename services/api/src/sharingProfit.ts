@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {transferBinding,verifySupplementOrder,type TransferGateway} from './sharingOfficerTransferChannel.js';
-import {legacyTransferFixture,supplementRules,transferDailyBalance} from './sharingSupplement.js';
+import {legacyTransferFixture,supplementRules,supplementScopeSql,transferDailyBalance} from './sharingSupplement.js';
 import type {OfficerTransferResult} from './wechatOfficerTransferProtocol.js';
 import type {AppConfig} from '@cisme/config';
 import {DomainError} from '@cisme/domain';
@@ -102,27 +102,53 @@ export class SharingProfitWorker{
  // A lease or remote read can reorder the queue. Follow the bound request
  // sequence only while a recovery remains. Once reserved, offsetPlan already
  // excludes the predecessor's cash from every other job.
- private async pendingOffset(c:DbClient,member:string,orderId:string,available:number,requestId:string|null,channel:Job['channel']){
+ private async pendingOffset(c:DbClient,member:string,orderId:string,available:number,requestId:string|null){
+  // One member has a single recovery balance. A paused or unverified
+  // supplement must not prevent an authorized split from using it.
+  const terms=this.config.wechatProfitSharing!;
+  const configured=supplementRules(this.config);
+  let rules=configured?.enabled&&this.transfer?configured:null;
+  if(rules)try{this.transfer!.authorize();}catch{rules=null;}
+  const supplementSql=rules?` OR (${supplementScopeSql('$9')} AND w.transfer_cutoff=$10::timestamptz
+    AND w.effective_on=$11::date AND w.transfer_notify_url=$12)`:'';
   const earlier=`(${requestedProfitSql} AND ($5::bigint IS NULL OR latest_request.request_id<$5))`;
-  const {rows}=await c.query(`SELECT ${retainedCashSql} AS retained,${earlier} AS earlier
+  const {rows}=await c.query(`SELECT w.channel,${retainedCashSql} AS retained,${earlier} AS earlier
     FROM sharing_profit_order w JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id
     JOIN commerce_order o ON o.id=w.order_id
     JOIN commerce_shipment ship ON ship.order_id=o.id JOIN sharing_policy policy ON policy.id=s.sharing_policy_id
     JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
     JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
+    JOIN commerce_payment_attempt a ON a.order_id=o.id AND a.member_id=o.member_id AND a.state='paid'
+      AND a.out_trade_no=o.order_number AND a.app_id=payment.app_id AND a.merchant_id=payment.merchant_id
+      AND a.amount_cents=payment.amount_cents AND a.currency=payment.currency
     ${profitRequestJoins('w')}
     WHERE s.referrer_member_id=$1 AND w.order_id<>$2 AND ${verifiedSharingOrderSql}
-     AND w.state='waiting' AND w.channel=$6 AND w.submissions=0 AND NOT w.query_only
-     AND (w.channel='merchant_transfer' OR payment.verified_paid_at+make_interval(days=>LEAST(w.freeze_days,$3))>clock_timestamp()+interval '1 minute')
-     AND (w.issue IS NULL OR w.issue=ANY($4::text[]))
+     AND w.state='waiting' AND w.submissions=0 AND NOT w.query_only
+     AND payment.app_id=$7 AND payment.merchant_id=$8
+     AND ((w.channel='profit_sharing' AND w.agreement_version='V2.0.4' AND w.effective_on<=$6::date
+       AND payment.verified_paid_at+make_interval(days=>LEAST(w.freeze_days,$3))>clock_timestamp()+interval '1 minute')${supplementSql})
+     AND (w.issue IS NULL OR w.issue=ANY($4::text[])
+       OR (w.channel='merchant_transfer' AND w.issue IN ('LIMIT_EXCEEDED','DAILY_LIMIT')))
      AND ship.receipt_confirmed_at<=clock_timestamp()-make_interval(days=>policy.release_days)
      AND NOT ${sharingDisputeSql('s')}
      AND (${priorityOffsetSql} OR ${earlier})`,
-    [member,orderId,this.config.wechatProfitSharing!.freezeDays,profitRequestWaits,requestId,channel]);
-  return rows.some(row=>{
+    [member,orderId,terms.freezeDays,profitRequestWaits,requestId,this.config.wechatProfitSharingEnabled?terms.effectiveOn:null,
+     this.profile.appId,this.profile.merchantId,...(rules?[rules.cohort,rules.cutoff,rules.effectiveOn,this.transfer!.notifyUrl]:[])]);
+  let daily:number|undefined;
+  for(const row of rows){
    const net=sharingProfitAmounts(Math.max(0,Number(row.retained))).net;
-   return net>0&&(row.earlier||net<=available);
-  });
+   if(!net)continue;
+   if(net<=available)return true;
+   if(!row.earlier)continue;
+   if(row.channel==='profit_sharing')return true;
+   // A historical limit is neither an enduring hold nor authorization. Only
+   // a currently executable predecessor may delay another channel's claim.
+   const payable=net-available;
+   if(!rules||payable<10||payable>rules.perBillCents)continue;
+   daily??=await transferDailyBalance(c,rules,member);
+   if(payable<=daily)return true;
+  }
+  return false;
  }
  private async plan(c:DbClient,job:Job):Promise<Plan|Pending>{
   const terms=this.config.wechatProfitSharing!;
@@ -181,7 +207,7 @@ export class SharingProfitWorker{
   // A zero-cash unfreeze needs no personal request.
   if(personal&&job.state==='waiting'&&net>0&&!row.requested)return {issue:'AWAITING_REQUEST'};
   if(personal&&job.state==='waiting'&&offset>0&&(!row.priority||net>0)&&
-     await this.pendingOffset(c,row.owner,job.order_id,offset+carry,row.requested?row.request_id:null,job.channel))
+     await this.pendingOffset(c,row.owner,job.order_id,offset+carry,row.requested?row.request_id:null))
    return {issue:'AWAITING_OFFSET',retrySeconds:10};
   if(historical&&net&&rules){
    if(net<10||net>rules.perBillCents)return {issue:'LIMIT_EXCEEDED'};

@@ -118,7 +118,7 @@
      <view wx:if="{{hasDashboard}}" class="officer-income">
       <view class="officer-between">
        <text class="officer-strong">累计到账</text>
-       <button wx:if="{{confirmingProfit||wallet.policy.wechatProfitSharing}}"
+       <button wx:if="{{confirmingProfit||wallet.policy.wechatProfitSharing||wallet.supplement}}"
         class="action-text officer-rules-toggle" bindtap="toggleRules" aria-expanded="{{rulesOpen}}" hover-class="officer-pressed">
         <text>收益规则</text><view class="officer-filter-chevron {{rulesOpen?'officer-filter-chevron--up':''}}" aria-hidden="true"/>
        </button>
@@ -132,14 +132,13 @@
        <view><text>已解冻 · 税前</text><text class="officer-money">{{metrics.availableCents&&metrics.availableCents!=='—'?'¥'+metrics.availableCents:'—'}}</text></view>
       </view>
       <view wx:if="{{wallet.metrics.outstandingRecoveryCents}}" class="officer-recovery-sum"><text wx:if="{{wallet.metrics.recoveryCashCents}}">待抵扣 ¥{{metrics.recoveryCashCents}}</text><text wx:if="{{wallet.metrics.recoveryTaxCents}}">待核税 ¥{{metrics.recoveryTaxCents}}</text></view>
-      <block wx:if="{{wallet.claimableCount>0&&!pending}}">
-       <button class="primary officer-request-all {{loading||busy?'primary--disabled':''}}" bindtap="requestAllProfit" loading="{{requestingAll}}" disabled="{{loading||busy}}">全部提取（{{wallet.claimableCount}}笔）</button>
-       <text class="officer-claim-scope">逐笔转入本人微信零钱</text>
+      <block wx:if="{{!pending&&(wallet.claimableCount||wallet.supplement.awaitingOrderId)}}">
+       <button class="primary officer-request-all {{loading||busy?'primary--disabled':''}}" bindtap="requestAllProfit" data-count="{{wallet.claimableCount}}" loading="{{requestingAll}}" disabled="{{loading||busy}}">{{wallet.claimableCount?'全部提取（'+wallet.claimableCount+'笔）':'确认收款'}}</button>
+       <text class="officer-claim-scope">{{wallet.supplement.awaitingOrderId?'请在微信转账发起后 24 小时内确认收款':'逐笔转入本人微信零钱'}}</text>
       </block>
      </view>
-     <officer-supplement wx:if="{{wallet.supplement}}" id="supplement" owner="{{memberId}}" summary="{{wallet.supplement}}" disabled="{{loading||busy||pending}}" bind:progress="supplement"/>
-     <view wx:if="{{(confirmingProfit||wallet.policy.wechatProfitSharing)&&(hasDashboard?rulesOpen:(canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-profit-rule">
-      <view class="rule-heading"><text class="officer-strong">微信分账</text><text>按扣除退款后的商品实付计算</text></view>
+     <view wx:if="{{(confirmingProfit||wallet.policy.wechatProfitSharing||wallet.supplement)&&(hasDashboard?rulesOpen:(canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-profit-rule">
+      <view class="rule-heading"><text class="officer-strong">收益计算</text><text>按扣除退款后的商品实付计算</text></view>
       <view class="rule-rates" aria-label="税前佣金 30%，减去预留税费 3%，净收益 27%">
        <view><text class="rule-rate">30%</text><text>税前佣金</text></view>
        <text class="rule-operator" aria-hidden="true">−</text>
@@ -147,23 +146,23 @@
        <text class="rule-operator" aria-hidden="true">=</text>
        <view class="rule-net"><text class="rule-rate">27%</text><text>净收益</text></view>
       </view>
-      <block wx:if="{{wallet.policy.wechatProfitSharing}}">
-       <text>买家确认收货{{releaseDays?'满 '+releaseDays+' 天':''}}且无售后争议后，由本人申请全部提取或在订单明细单笔提取。未申请不会到账。</text>
-       <text>微信分账须在买家付款后 30 天内完成，请尽早提取。</text>
-      </block>
+      <text>买家确认收货、原单等待期已满且无售后争议后，可全部提取。未申请不会到账。</text>
+      <text wx:if="{{wallet.policy.wechatProfitSharing}}">微信分账须在买家付款后 30 天内完成，请尽早提取。</text>
+      <text wx:if="{{wallet.supplement}}">如需确认收款，请在微信转账发起后 24 小时内逐笔确认。</text>
       <text>到账后退款，对应佣金从后续收益中抵扣</text>
      </view>
      <view wx:if="{{confirmingProfit||((canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-application">
-      <view wx:if="{{confirmingProfit&&agreement}}" class="officer-between">
-       <text class="officer-strong">分账前请确认合作协议</text><text class="officer-muted">{{agreement.version}}</text>
+      <view wx:if="{{(confirmingProfit||agreement.version==='V2.0.5')&&agreement}}" class="officer-between">
+       <text class="officer-strong">待确认协议</text>
+       <button wx:if="{{other}}" class="action-text switch-doc {{loading||busy||pending?'control--disabled':''}}" bindtap="switchAgreement" disabled="{{loading||busy||pending}}">{{other.version==='V2.0.5'?'切换至补发确认书':'切换至合作协议'}}</button>
       </view>
       <view wx:if="{{agreement}}" class="officer-agreement-row">
        <button wx:if="{{canConfirm&&agreement.effectiveOn}}" class="officer-agreement-check {{loading||busy||pending?'control--disabled':''}}" bindtap="toggleAgreement" disabled="{{loading||busy||pending}}" aria-role="checkbox" aria-checked="{{agreementChecked}}" aria-label="{{'我已阅读并同意'+agreement.title}}"><view class="officer-agreement-check__mark {{agreementChecked ? 'officer-agreement-check__mark--on' : ''}}"><image wx:if="{{agreementChecked}}" src="/assets/icons/check-white.svg" aria-hidden="true"/></view><text>我已阅读并同意</text></button>
        <button class="text-button officer-agreement-link {{loading||busy||pending ? 'control--disabled' : ''}}" bindtap="openAgreement" disabled="{{loading||busy||pending}}">《{{agreement.title}}》</button>
       </view>
       <view wx:else class="officer-error"><text>合作协议未加载</text><button class="action-text {{loading||busy?'control--disabled':''}}" bindtap="retry" disabled="{{loading||busy}}">重新加载</button></view>
-      <block wx:if="{{confirmingProfit}}">
-       <button wx:if="{{agreement.effectiveOn}}" class="primary {{loading||busy||pending||!agreementChecked?'primary--disabled':''}}" data-action="confirm_profit" bindtap="operate" disabled="{{loading||busy||pending||!agreementChecked}}" loading="{{busy&&agreementChecked&&!sheet}}">确认协议</button>
+      <block wx:if="{{confirmingProfit||agreement.version==='V2.0.5'}}">
+       <button wx:if="{{agreement.effectiveOn}}" class="primary {{loading||busy||pending||!agreementChecked?'primary--disabled':''}}" data-action="{{agreement.version==='V2.0.5'?'confirm_supplement':'confirm_profit'}}" bindtap="operate" disabled="{{loading||busy||pending||!agreementChecked}}" loading="{{busy&&agreementChecked&&!sheet}}">确认协议</button>
        <text wx:elif="{{agreement}}" class="officer-muted">协议尚未生效</text>
       </block>
       <button wx:else class="primary {{loading||busy||pending||qualificationOpening ? 'primary--disabled' : ''}}" data-sheet="apply" bindtap="open" disabled="{{loading||busy||pending||qualificationOpening}}">{{wallet.rootException?'开通合作资格':wallet.officer.state==='terminated'?'重新申请':'成为推荐官'}}</button>
@@ -358,8 +357,8 @@
     </view>
    </scroll-view>
    <view class="officer-agreement-footer">
-    <text wx:if="{{doc.effectiveOn&&(canConfirm||supplementRead)&&!agreementAtEnd}}" class="officer-agreement-hint">请滑至协议末尾</text>
-    <button class="primary officer-agreement-accept {{!agreementReady ? 'primary--disabled' : ''}}" bindtap="agree" disabled="{{!agreementReady}}">{{!doc.effectiveOn?'协议尚未生效':!canConfirm&&!supplementRead?'完成购买后可同意':agreementSeconds?'同意协议（'+agreementSeconds+' 秒）':'同意协议'}}</button>
+    <text wx:if="{{doc.effectiveOn&&canConfirm&&!agreementAtEnd}}" class="officer-agreement-hint">请滑至协议末尾</text>
+    <button class="primary officer-agreement-accept {{!agreementReady ? 'primary--disabled' : ''}}" bindtap="agree" disabled="{{!agreementReady}}">{{!doc.effectiveOn?'协议尚未生效':!canConfirm?'完成购买后可同意':agreementSeconds?'同意协议（'+agreementSeconds+' 秒）':'同意协议'}}</button>
    </view>
   </view>
  </view>

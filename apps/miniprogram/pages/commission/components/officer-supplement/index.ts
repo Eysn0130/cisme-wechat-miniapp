@@ -1,8 +1,7 @@
 import {commerceContextRevision,commerceUuid} from '../../../../services/commerce-command-store';
 import {cancelPageReads} from '../../../../services/page-requests';
-import {officerCommand,officerError,officerPending,officerRead,officerSupplement} from '../../../../services/sharing-officer';
+import {officerPending,officerRead,officerSupplement} from '../../../../services/sharing-officer';
 
-type DocumentIdentity={version:string;digest:string;effectiveOn:string};
 type Ticket={mchId:string;appId:string;package:string};
 type Attempt={timer?:ReturnType<typeof setTimeout>};
 const attempts=new WeakMap<object,Attempt>();
@@ -27,13 +26,7 @@ Component({
  properties:{
   owner:String,summary:Object,order:Object,disabled:Boolean
  },
- data:{notice:'',consent:null as DocumentIdentity|null},
- observers:{
-  'summary.agreement.digest, summary.agreement.effectiveOn'(digest:string,date:string){
-   const consent=this.data.consent;
-   if(consent&&(consent.digest!==digest||consent.effectiveOn!==date))this.setData({consent:null});
-  }
- },
+ data:{notice:''},
  lifetimes:{detached(){release(this);}},
  pageLifetimes:{hide(){release(this);}},
  methods:{
@@ -41,13 +34,8 @@ Component({
   // before dispatching an action. No order or recipient comes from the tap.
   action(e:WechatMiniprogram.TouchEvent){
    const state=e.currentTarget.dataset.state;
-   if(this.data.disabled||attempts.has(this)||!['start','read','sign','next'].includes(state))return;
+   if(this.data.disabled||attempts.has(this)||!['start','next'].includes(state))return;
    this.triggerEvent('progress',{state});
-  },
-  toggle(){
-   if(this.data.disabled||attempts.has(this))return;
-   if(this.data.consent)this.setData({consent:null});
-   else this.triggerEvent('progress',{state:'read'});
   },
   begin(){
    const {owner,disabled}=this.data;
@@ -66,34 +54,6 @@ Component({
    this.setData({notice:''});
    this.triggerEvent('progress',{state:'busy'});
    return {attempt,current,finish};
-  },
-  accept(doc:DocumentIdentity){
-   const summary=officerSupplement(this.data.summary);
-   const current=summary?.agreement;
-   if(this.data.order||!summary?.consentRequired||!current||doc?.version!=='V2.0.5'||
-    !doc.effectiveOn||!doc.digest||current.digest!==doc.digest||current.effectiveOn!==doc.effectiveOn)return;
-   this.setData({consent:{version:doc.version,effectiveOn:doc.effectiveOn,digest:doc.digest}});
-  },
-  async confirm(){
-   const {consent,order,summary}=this.data,current=officerSupplement(summary)?.agreement;
-   if(order||!current||!consent||current.digest!==consent.digest||current.effectiveOn!==consent.effectiveOn)return;
-   const task=this.begin();
-   if(!task)return;
-   this.setData({consent:null});
-   try{
-    await officerCommand(this.data.owner,'confirm_supplement',{agreement:{...consent,accepted:true}});
-    task.finish('补发协议已确认');
-   }catch(error){task.finish(officerError(error));}
-  },
-  async request(){
-   if(this.data.order||!officerSupplement(this.data.summary)?.claimableCount)return;
-   const task=this.begin();
-   if(!task)return;
-   try{
-    const result=await officerCommand(this.data.owner,'request_supplement',{});
-    const count=result?.requestedCount;
-    task.finish(Number.isSafeInteger(count)&&count>0?'已申请补发 '+count+' 笔':count===0?'暂无可申请的补发':'申请结果待核对');
-   }catch(error){task.finish(officerError(error));}
   },
   async receive(){
    const {order,summary,disabled}=this.data;

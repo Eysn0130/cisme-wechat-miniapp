@@ -789,8 +789,9 @@ it('shows one bulk action only for a positive wallet count and keeps the separat
  const {readFile}=await import('node:fs/promises');
  const markup=await readFile('apps/miniprogram/pages/sharing-officer/index.wxml','utf8');
  expect(markup.match(/bindtap="requestAllProfit"/g)).toHaveLength(1);
- expect(markup).toContain('wallet.claimableCount>0&&!pending');
- expect(markup).toContain('全部提取（{{wallet.claimableCount}}笔）');
+ expect(markup).toContain('!pending&&(wallet.claimableCount||wallet.supplement.awaitingOrderId)');
+ expect(markup).toContain("wallet.claimableCount?'全部提取（'+wallet.claimableCount+'笔）':'确认收款'");
+ expect(markup).toContain('data-count="{{wallet.claimableCount}}"');
  expect(markup).toContain('逐笔转入本人微信零钱');
  expect(markup).toContain('bindtap="requestProfit"');
  expect(markup).toContain('买家付款后 30 天内完成');
@@ -1441,6 +1442,7 @@ it('keeps record disclosure local to the open commission without changing claims
 });
 
 const supplementDoc={...profitAgreement,title:'分享官佣金补发确认书',version:'V2.0.5',digest:'e'.repeat(64)};
+const confirmSupplement={currentTarget:{dataset:{action:'confirm_supplement'}}};
 const secondTransfer='b6f937cf-7716-4473-a410-520faca39caa';
 const testTicket={mchId:'12345678',appId:'synthetic-app',package:'one-use-test-package'};
 function transferOrder(id=transferId){
@@ -1448,15 +1450,15 @@ function transferOrder(id=transferId){
   requested:true,canConfirm:true,canRequest:false,transferDeadline:'2099-01-01T08:00:00Z'}};
 }
 
-async function supplementFlow(fields:Record<string,unknown>={}){
+async function supplementFlow(fields:Record<string,unknown>={},count=0){
  vi.useFakeTimers();m.reducedMotion=true;
  const batch:any={orderCount:2,consentRequired:false,claimableCount:0,awaitingOrderId:null,...fields};
- const model={batch,orders:[transferOrder(),transferOrder(secondTransfer)] as any[],ticket:vi.fn().mockResolvedValue(testTicket)};
+ const model={batch,count,profitNeeded:true,orders:[transferOrder(),transferOrder(secondTransfer)] as any[],ticket:vi.fn().mockResolvedValue(testTicket)};
  m.read.mockImplementation(async(_p:any,path:string)=>{
   if(path?.endsWith('/transfer-confirmation'))return model.ticket();
   if(path?.includes('/orders/'))return {order:model.orders.find(o=>path.includes(o.id)),items:[]};
   if(path?.includes('/orders?'))return {items:model.orders};
-  return {...profitWallet,supplement:model.batch,claimableCount:0};
+  return {...profitWallet,profitConsentRequired:model.profitNeeded,supplement:model.batch,claimableCount:0,earningsClaimableCount:model.count};
  });
  const show=vi.fn();
  Object.assign(wx,{canIUse:vi.fn(()=>true),getAccountInfoSync:()=>({miniProgram:{appId:'synthetic-app'}}),requestMerchantTransfer:show});
@@ -1473,8 +1475,9 @@ async function supplementFlow(fields:Record<string,unknown>={}){
  const sync=()=>child.setData({owner:p.data.memberId,summary:p.data.wallet?.supplement,order:p.data.selected,
   disabled:Boolean(p.data.loading||p.data.busy||p.data.pending||p.data.historyLoading)});
  sync();
- p.selectComponent=(id:string)=>id===(p.data.sheet==='detail'?'#receipt':'#supplement')?child:null;
+ p.selectComponent=(id:string)=>p.data.sheet==='detail'&&id==='#receipt'?child:null;
  const tap=async(state:string)=>{
+  if(state==='next'&&!p.data.sheet)return p.requestAllProfit({currentTarget:{dataset:{count:0}}});
   sync();child.action({currentTarget:{dataset:{state,recipient:'ignored',amountCents:999}}});await flush();
  };
  const hide=()=>{definition.pageLifetimes.hide.call(child);p.onHide();};
@@ -1487,55 +1490,101 @@ it('limits the supplement entry to a server-provided cohort, independently of th
    {orderCount:1,consentRequired:1}])expect(officerSupplement(value)).toBeNull();
  expect(officerSupplement({orderCount:1,consentRequired:false,claimableCount:2,awaitingOrderId:'unsafe/',
   agreement:supplementDoc,package:'not-for-view'})).toEqual({orderCount:1,consentRequired:false,claimableCount:0,awaitingOrderId:null,agreement:null});
- const {p,tap,show}=await supplementFlow({consentRequired:true,agreement:profitAgreement,claimableCount:2});
+ const {p,show}=await supplementFlow({consentRequired:true,agreement:profitAgreement,claimableCount:2});
  expect(p.data.wallet.supplement.agreement).toBeNull();
- await tap('read');await tap('sign');await tap('start');
- expect(p.data.agreementOpen).toBe(false);expect(m.command).not.toHaveBeenCalled();expect(show).not.toHaveBeenCalled();
+ p.switchAgreement();await p.operate(confirmSupplement);await p.requestAllProfit();
+ expect(p.data.agreement).toEqual(profitAgreement);expect(m.command).not.toHaveBeenCalled();expect(show).not.toHaveBeenCalled();
 });
 
-it('requires 10 seconds, the end of the V2.0.5 text and an explicit separate consent before a supplement application',async()=>{
- const {p,child,tap,batch,show}=await supplementFlow({consentRequired:true,agreement:supplementDoc});
- expect(p.data).toMatchObject({confirmingProfit:true,agreement:profitAgreement,agreementChecked:false});
- await tap('read');
- expect(p.data.doc).toEqual(supplementDoc);expect(p.data.supplementRead).toBe(true);
+it('keeps one signature control with an independent reading gate for either document and never starts a claim on consent',async()=>{
+ const {p,batch,show,model}=await supplementFlow({consentRequired:true,agreement:supplementDoc});
+ expect(p.data).toMatchObject({confirmingProfit:true,agreement:profitAgreement,other:supplementDoc,agreementChecked:false});
+ p.switchAgreement();p.openAgreement();
+ expect(p.data.agreement).toEqual(supplementDoc);p.switchAgreement();expect(p.data.agreement).toEqual(supplementDoc);
  scrollToEnd(p);await vi.advanceTimersByTimeAsync(9999);p.agree();
- expect(child.data.consent).toBeNull();expect(p.data.agreementOpen).toBe(true);
- await vi.advanceTimersByTimeAsync(1);p.agree();
- expect(p.data.agreementChecked).toBe(false);
- expect(child.data.consent).toEqual({version:'V2.0.5',digest:supplementDoc.digest,effectiveOn:supplementDoc.effectiveOn});
- await p.operate(confirmProfit);await tap('start');expect(m.command).not.toHaveBeenCalled();
- child.toggle();await tap('sign');expect(m.command).not.toHaveBeenCalled();
- child.toggle();await vi.advanceTimersByTimeAsync(10_000);p.agree();expect(child.data.consent).toBeNull();
+ expect(p.data.agreementChecked).toBe(false);expect(p.data.agreementOpen).toBe(true);
+ await vi.advanceTimersByTimeAsync(1);p.agree();expect(p.data.agreementChecked).toBe(true);
+ await p.operate(confirmProfit);await p.operate(applyAction);expect(m.command).not.toHaveBeenCalled();
+ p.switchAgreement();expect(p.data.agreementChecked).toBe(false);
+ await p.operate(confirmProfit);expect(m.command).not.toHaveBeenCalled();
+ p.switchAgreement();await p.operate(confirmSupplement);expect(m.command).not.toHaveBeenCalled();
+ p.toggleAgreement();await vi.advanceTimersByTimeAsync(10_000);p.agree();expect(p.data.agreementChecked).toBe(false);
  scrollToEnd(p);p.agree();
- m.command.mockImplementationOnce(async()=>{Object.assign(batch,{consentRequired:false,claimableCount:2});return {confirmed:true};});
- await tap('sign');expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'confirm_supplement',
+ m.command.mockImplementationOnce(async()=>{Object.assign(batch,{consentRequired:false,claimableCount:2});model.count=2;return {confirmed:true};});
+ await p.operate(confirmSupplement);expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'confirm_supplement',
   {agreement:{version:'V2.0.5',digest:supplementDoc.digest,effectiveOn:supplementDoc.effectiveOn,accepted:true}});
- expect(p.data).toMatchObject({agreementChecked:false,agreement:profitAgreement,confirmingProfit:true});
+ expect(p.data).toMatchObject({agreementChecked:false,agreement:profitAgreement,other:null,confirmingProfit:true,wallet:{claimableCount:2}});
  expect(show).not.toHaveBeenCalled();
+ m.command.mockResolvedValueOnce({requested:true,requestedCount:2});await p.requestAllProfit();
+ expect(m.command).toHaveBeenLastCalledWith(owner,'request_all_earnings',{});
+});
+
+it('allows the ordinary document first and keeps the earnings action available while the other consent is unsigned',async()=>{
+ const {p,model}=await supplementFlow({consentRequired:true,agreement:supplementDoc});
+ p.openAgreement();scrollToEnd(p);await vi.advanceTimersByTimeAsync(10000);p.agree();
+ m.command.mockImplementationOnce(async()=>{model.profitNeeded=false;model.count=1;return {confirmed:true};});
+ await p.operate(confirmProfit);
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'confirm_profit',{agreement:{accepted:true,version:'V2.0.4',
+  effectiveOn:profitAgreement.effectiveOn,digest:profitAgreement.digest}});
+ expect(p.data).toMatchObject({wallet:{claimableCount:1},agreement:supplementDoc,other:null,agreementChecked:false});
+ await p.operate(confirmSupplement);expect(m.command).toHaveBeenCalledOnce();
+ m.command.mockResolvedValueOnce({requested:true,requestedCount:1});await p.requestAllProfit();
+ expect(m.command).toHaveBeenLastCalledWith(owner,'request_all_earnings',{});
 });
 
 it('never reuses the supplement consent after the document changes or as a regular application',async()=>{
- const {p,tap,batch}=await supplementFlow({consentRequired:true,agreement:supplementDoc});
- await tap('read');scrollToEnd(p);await vi.advanceTimersByTimeAsync(10_000);p.agree();
+ const {p,batch}=await supplementFlow({consentRequired:true,agreement:supplementDoc});
+ p.switchAgreement();p.openAgreement();scrollToEnd(p);await vi.advanceTimersByTimeAsync(10_000);p.agree();
  batch.agreement={...supplementDoc,digest:'f'.repeat(64)};
- await p.load();await tap('sign');await p.operate(confirmProfit);expect(m.command).not.toHaveBeenCalled();
- p.openAgreement();expect(p.data.doc).toEqual(profitAgreement);
+ await p.load();await p.operate(confirmSupplement);await p.operate(confirmProfit);expect(m.command).not.toHaveBeenCalled();
+ expect(p.data.agreement).toEqual(profitAgreement);expect(p.data.agreementChecked).toBe(false);
 });
 
-it('requests only the server-selected supplement cohort once, using an empty payload, then reads the next order',async()=>{
- const {p,tap,batch,model,show}=await supplementFlow({claimableCount:2});
+it('submits one exact consolidated request, never adds local subtotals, and routes the same entry to confirmation',async()=>{
+ const {p,tap,batch,model,show}=await supplementFlow({claimableCount:2},1);
+ expect(p.data.wallet.claimableCount).toBe(1);
  const sent=deferred();m.command.mockReturnValueOnce(sent.promise);
- await tap('start');await tap('start');await p.requestAllProfit();
- expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'request_supplement',{});
+ const started=p.requestAllProfit();await p.requestAllProfit();
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'request_all_earnings',{});
  expect(p.data.busy).toBe(true);
- Object.assign(batch,{claimableCount:0,awaitingOrderId:transferId});sent.resolve({requestedCount:2});await flush();
- expect(p.data).toMatchObject({busy:false,wallet:{supplement:{claimableCount:0,awaitingOrderId:transferId}},metrics:{settledNetCents:'0.00'}});
- expect(wx.showToast).toHaveBeenCalledWith({title:'已申请补发 2 笔',icon:'none'});
- await tap('start');expect(m.command).toHaveBeenCalledOnce();
- await tap('next');
+ Object.assign(batch,{claimableCount:0,awaitingOrderId:transferId});model.count=0;
+ sent.resolve({requested:true,requestedCount:1});await started;
+ expect(p.data).toMatchObject({busy:false,wallet:{claimableCount:0,supplement:{awaitingOrderId:transferId}},metrics:{settledNetCents:'0.00'}});
+ expect(wx.showToast).toHaveBeenCalledWith({title:'已申请 1 笔',icon:'none'});
+ await tap('next');expect(m.command).toHaveBeenCalledOnce();
  expect(p.data).toMatchObject({sheet:'detail',selected:{id:transferId,receive:true,profit:{label:'补发待收款',deadline:'2099-01-01 16:00'}},requestableOrder:''});
  p.confirmFromOrder();expect(p.data.agreementOpen).toBe(false);
  expect(show).not.toHaveBeenCalled();expect(model.ticket).not.toHaveBeenCalled();
+});
+
+it('continues to the pending receipt after applying once when both are already available',async()=>{
+ const {p,model,show}=await supplementFlow({awaitingOrderId:transferId},3);
+ model.count=0;m.command.mockResolvedValueOnce({requested:true,requestedCount:3});
+ await p.requestAllProfit();
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'request_all_earnings',{});
+ expect(p.data).toMatchObject({tab:'orders',sheet:'detail',selected:{id:transferId,receive:true}});
+ expect(show).not.toHaveBeenCalled();expect(model.ticket).not.toHaveBeenCalled();
+});
+
+it('does not turn a confirmation tap into a claim when the visible wallet changes in the background',async()=>{
+ const {p,model,show}=await supplementFlow({awaitingOrderId:transferId},0);
+ model.count=1;await vi.advanceTimersByTimeAsync(5000);expect(p.data.wallet.claimableCount).toBe(1);
+ await p.requestAllProfit({currentTarget:{dataset:{count:0}}});
+ expect(m.command).not.toHaveBeenCalled();expect(show).not.toHaveBeenCalled();
+ expect(p.data.selected.id).toBe(transferId);
+});
+
+it('never falls back to an older count or sends a second request for a failed consolidated claim',async()=>{
+ const p=await incomePage(4);
+ for(const earningsClaimableCount of [0,-1,1.1,null,'3',Number.MAX_SAFE_INTEGER+1]){
+  m.read.mockResolvedValueOnce({...incomeWallet(4),earningsClaimableCount});await p.load();
+  expect(p.data.wallet.claimableCount).toBe(0);await p.requestAllProfit();
+ }
+ expect(m.command).not.toHaveBeenCalled();
+ m.read.mockResolvedValueOnce({...incomeWallet(4),policy:{wechatProfitSharing:false},earningsClaimableCount:2});await p.load();
+ expect(p.data.wallet.claimableCount).toBe(2);
+ m.command.mockRejectedValueOnce({status:409,code:'SHARING_PROFIT_REQUEST_UNAVAILABLE'});await p.requestAllProfit();
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'request_all_earnings',{});
 });
 
 it('confirms one original in WeChat, never trusts its callback, and offers the next only after checking server status',async()=>{
@@ -1593,10 +1642,16 @@ it('mounts the isolated supplement component only under the authenticated office
  expect(json.usingComponents['officer-supplement']).toBe('/pages/commission/components/officer-supplement/index');
  expect(json.componentPlaceholder['officer-supplement']).toBe('view');
  const markup=await read('pages/sharing-officer/index.wxml');
- expect(markup).toContain('wx:if="{{wallet.supplement}}"');
+ expect(markup.match(/<officer-supplement/g)).toHaveLength(1);
+ expect(markup.match(/bindtap="toggleAgreement"/g)).toHaveLength(1);
+ expect(markup.match(/>确认协议<\/button>/g)).toHaveLength(1);
+ expect(markup).toContain('bindtap="switchAgreement"');
  expect(markup).toContain('selected.profit.transfer&&wallet.supplement');
  expect(markup).toContain('!selected.profit.transfer&&selected.profit.waiting');
  const transfer=await read('pages/commission/components/officer-supplement/index.ts');
+ const receiptMarkup=await read('pages/commission/components/officer-supplement/index.wxml');
+ expect(markup+receiptMarkup).not.toMatch(/申请全部补发|确认补发协议|剩余 .*笔/);
+ expect(transfer).not.toMatch(/officerCommand|request_supplement|request_all_earnings/);
  expect(transfer).toContain('/transfer-confirmation');
  expect(transfer).toContain('wx.requestMerchantTransfer(');
  expect(transfer).not.toMatch(/setStorage|\/v1\/management|\/v1\/me\/commission|request_profit|request_all_profit/);
@@ -1606,14 +1661,14 @@ it('mounts the isolated supplement component only under the authenticated office
 });
 
 it('reconciles an interrupted supplement request by key without resubmission or a synthetic receipt',async()=>{
- const {p,tap,batch,show}=await supplementFlow({claimableCount:1});
+ const {p,batch,show,model}=await supplementFlow({claimableCount:1},1);
  m.command.mockImplementationOnce(async()=>{
-  m.pending={owner,origin:'current',key:'original-supplement-key',action:'request_supplement',management:false};
+  m.pending={owner,origin:'current',key:'original-supplement-key',action:'request_all_earnings',management:false};
   throw {title:'请求中断'};
  });
- await tap('start');await tap('start');
- expect(p.data.pending?.action).toBe('request_supplement');
- expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'request_supplement',{});
+ await p.requestAllProfit();await p.requestAllProfit();model.count=0;
+ expect(p.data.pending?.action).toBe('request_all_earnings');
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'request_all_earnings',{});
  m.pending=null;m.read.mockResolvedValueOnce({state:'completed',result:{requestedCount:1}});
  Object.assign(batch,{claimableCount:0,awaitingOrderId:transferId});
  await p.recover({currentTarget:{dataset:{}}});
@@ -1642,4 +1697,34 @@ it('restores the original after native WeChat obscures the page without processi
  expect(p.data).toMatchObject({busy:false,sheet:'detail',selected:{id:transferId,receive:false,profit:{paidAt:'2026-12-26 12:00'}},
   wallet:{supplement:{awaitingOrderId:secondTransfer}}});
  expect(model.ticket).toHaveBeenCalledOnce();expect(show).toHaveBeenCalledOnce();expect(m.command).not.toHaveBeenCalled();
+});
+
+it('uses the legacy aggregate only when the combined field is absent, without a second command or local count addition',async()=>{
+ const p=await incomePage();
+ const legacy={...incomeWallet(3),supplement:{orderCount:2,consentRequired:false,claimableCount:2,awaitingOrderId:null}};
+ m.read.mockResolvedValueOnce(legacy);await p.load();
+ expect(p.data.wallet).toMatchObject({claimableCount:3,unified:false});
+ m.command.mockResolvedValueOnce({requested:true,requestedCount:3});
+ m.read.mockResolvedValueOnce({...legacy,claimableCount:0});await p.requestAllProfit();await p.requestAllProfit();
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'request_all_profit',{});
+ expect(p.data.wallet.claimableCount).toBe(0);
+});
+
+it('does not check an agreement if the displayed version is replaced during reading',async()=>{
+ const {p}=await supplementFlow({consentRequired:true,agreement:supplementDoc});
+ p.switchAgreement();p.openAgreement();expect(p.data.doc).toEqual(supplementDoc);
+ scrollToEnd(p);await vi.advanceTimersByTimeAsync(10000);
+ p.setData({agreement:profitAgreement});
+ p.agree();await p.operate(confirmProfit);await p.operate(confirmSupplement);
+ expect(p.data.agreementChecked).toBe(false);expect(m.command).not.toHaveBeenCalled();
+});
+
+it('still recovers a legacy isolated application by idempotency key without repeating either write',async()=>{
+ const {p}=await supplementFlow();
+ m.pending={owner,origin:'current',key:'existing-legacy-key',action:'request_supplement',management:false};
+ await p.load();expect(p.data.pending?.action).toBe('request_supplement');
+ m.pending=null;m.read.mockResolvedValueOnce({state:'completed',result:{requestedCount:1}});
+ await p.recover({currentTarget:{dataset:{}}});
+ expect(m.read).toHaveBeenCalledWith({path:'/v1/me/sharing-officer/commands/existing-legacy-key'});
+ expect(p.data.pending).toBeNull();expect(m.command).not.toHaveBeenCalled();
 });

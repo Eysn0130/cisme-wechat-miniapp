@@ -1,26 +1,8 @@
-<view wx:if="{{summary.orderCount}}" class="supplement {{order?'supplement--order':''}}">
- <block wx:if="{{!order}}">
-  <view class="officer-between">
-   <text class="officer-strong">佣金补发</text>
-   <text class="officer-muted">剩余 {{summary.orderCount}} 笔</text>
-  </view>
-  <text class="officer-muted">{{summary.awaitingOrderId||summary.claimableCount?'转账发起后，请在 24 小时内逐笔确认收款。':'原单收货并满足结算条件后可申请。'}}</text>
-  <block wx:if="{{summary.consentRequired}}">
-   <block wx:if="{{summary.agreement.effectiveOn}}">
-    <view class="officer-agreement-row">
-     <button class="officer-agreement-check {{disabled?'control--disabled':''}}" bindtap="toggle" disabled="{{disabled}}" aria-role="checkbox" aria-checked="{{!!consent}}" aria-label="我已阅读并同意补发协议"><view class="officer-agreement-check__mark {{consent?'officer-agreement-check__mark--on':''}}"><image wx:if="{{consent}}" src="/assets/icons/check-white.svg" aria-hidden="true"/></view>我已阅读并同意</button>
-     <button class="text-button officer-agreement-link {{disabled?'control--disabled':''}}" bindtap="action" disabled="{{disabled}}" data-state="read">《佣金补发确认书》</button>
-    </view>
-    <button class="primary {{disabled||!consent?'primary--disabled':''}}" disabled="{{disabled||!consent}}" data-state="sign" bindtap="action">确认补发协议</button>
-   </block>
-   <text wx:else class="officer-muted">补发协议暂不可用</text>
-  </block>
-  <button wx:elif="{{summary.claimableCount}}" class="primary {{disabled?'primary--disabled':''}}" disabled="{{disabled}}" data-state="start" bindtap="action">申请全部补发（{{summary.claimableCount}}笔）</button>
- </block>
- <block wx:elif="{{order.receive&&!summary.consentRequired}}">
+<view wx:if="{{summary.orderCount&&order}}" class="supplement">
+ <block wx:if="{{order.receive&&!summary.consentRequired}}">
   <button class="primary {{disabled?'primary--disabled':''}}" disabled="{{disabled}}" data-state="start" bindtap="action">微信确认收款</button>
   <text wx:if="{{notice}}" class="officer-error" aria-live="polite">{{notice}}</text>
  </block>
- <text wx:elif="{{order.profit.waiting&&order.profitSharing.netCents>0&&!order.profitSharing.requested}}" class="officer-muted">{{summary.consentRequired?'请在推广页确认补发协议':'满足原单条件后可在推广页申请补发'}}</text>
- <button wx:if="{{summary.awaitingOrderId&&(!order||order.id!==summary.awaitingOrderId)}}" class="action-text supplement-next {{disabled?'control--disabled':''}}" disabled="{{disabled}}" data-state="next" bindtap="action">{{order?'下一笔待收款':'查看待收款订单'}}</button>
+ <text wx:elif="{{order.profit.waiting&&order.profitSharing.netCents>0&&!order.profitSharing.requested}}" class="officer-muted">{{summary.consentRequired?'请在推广页确认协议':'满足原单条件后可在推广页全部提取'}}</text>
+ <button wx:if="{{summary.awaitingOrderId&&order.id!==summary.awaitingOrderId}}" class="action-text supplement-next {{disabled?'control--disabled':''}}" disabled="{{disabled}}" data-state="next" bindtap="action">下一笔待收款</button>
 </view>

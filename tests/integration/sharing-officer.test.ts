@@ -3003,7 +3003,7 @@ it('allocates one recovery once across a batch and serializes the same payee wit
  expect((await paid.detail()).order).toMatchObject({recoveryCashCents:0,recoveredCents:8046});
 });
 
-it('never expands a batch while awaiting the finance lock, and rejects overlapping single or batch claims',async()=>{
+it.each(['request_all_profit','request_all_earnings'])('never expands a batch while awaiting the finance lock, and rejects overlapping single or batch claims (%s)',async action=>{
  const {f,principal,service,request,detail}=await memberProfitFixture();
  await f.accept();
  const ready=await f.next();
@@ -3011,7 +3011,8 @@ it('never expands a batch while awaiting the finance lock, and rejects overlappi
  await pool.query('INSERT INTO sharing_profit_order(order_id,effective_on,freeze_days) VALUES($1,$2,30)',[pending.id,f.terms.effectiveOn]);
  await pay(pending);
  const blocker=await pool.connect();
- const tap=()=>service.memberCommand(f.member,randomUUID(),'request_all_profit',{},principal);
+ const tap=()=>service.memberCommand(f.member,randomUUID(),action,{},principal);
+ expect(await service.mine(f.member,principal)).toMatchObject({earningsClaimableCount:1,claimableCount:1});
  try{
   await blocker.query('BEGIN');
   await blocker.query("SELECT pg_advisory_xact_lock(hashtextextended('sharing-finance',0))");
@@ -3532,4 +3533,208 @@ it('rechecks supplement authority after the tap and never routes a stale identit
  s.finish(s.submitted[0]!);await s.run();
  expect(await sale.read()).toMatchObject({state:'paid',submissions:1,net_cents:'8046'});
  expect(s.submitted).toHaveLength(1);
+});
+
+it('records one unified earnings receipt for both signed agreements and replays only the original selection',async()=>{
+ const s=await supplementFixture(),{f,sale,wallet,service,principal,command}=s;
+ // Equal effective dates must not make either consent interchangeable.
+ f.terms.effectiveOn=s.rules.effectiveOn;
+ f.options.wechatProfitSharingEffectiveOn=s.rules.effectiveOn;
+ s.options.wechatProfitSharingEffectiveOn=s.rules.effectiveOn;
+ await s.enroll();await sale.release();
+ const ordinary=await f.next(),emptyKey=randomUUID(),key=randomUUID();
+ const action='request_all_earnings',tap=(id:string=randomUUID())=>command(action,{},id);
+ const empty={requested:false,requestedCount:0},accepted={requested:true,requestedCount:2};
+ expect((await wallet()).earningsClaimableCount).toBe(0);
+ expect(await tap(emptyKey)).toEqual(empty);
+ await command('confirm_profit',s.agree('V2.0.4'));
+ expect(await wallet()).toMatchObject({claimableCount:1,earningsClaimableCount:1,supplement:{claimableCount:0,consentRequired:true}});
+ await s.accept();
+ expect(await wallet()).toMatchObject({claimableCount:1,earningsClaimableCount:2,supplement:{claimableCount:1,consentRequired:false}});
+ expect(await tap(emptyKey)).toEqual(empty);
+ expect((await service.mine(f.member,'wechat_miniprogram:'+randomUUID())).earningsClaimableCount).toBe(0);
+ expect(await service.memberCommand(f.member,randomUUID(),action,{},'wechat_miniprogram:'+randomUUID())).toEqual(empty);
+ for(const input of [{orderId:sale.order.id},{orderIds:[ordinary.order.id]},{memberId:f.member},{amountCents:1},{channel:'merchant_transfer'},{openid:f.openid}])
+  await expect(command(action,input)).rejects.toMatchObject({code:'SHARING_INPUT_INVALID'});
+ await expect(s.finance.command(manager.memberId,randomUUID(),action,{})).rejects.toMatchObject({code:'SHARING_ACTION_INVALID'});
+ expect(await Promise.all([tap(key),tap(key)])).toEqual([accepted,accepted]);
+ expect(await service.commandStatus(f.member,key)).toEqual({state:'completed',result:accepted});
+ expect((await pool.query("SELECT FROM audit_log WHERE trace_id=$1 AND action='sharing.request_all_earnings' AND after_state->>'requestedCount'='2'",[key])).rowCount).toBe(1);
+ await expect(command('request_all_profit',{},key)).rejects.toMatchObject({code:'IDEMPOTENCY_CONFLICT'});
+ expect(await tap()).toEqual(empty);
+ const rows=(await pool.query(`SELECT order_id,evidence_sha256 FROM sharing_profit_event
+   WHERE order_id IN ($1,$2) AND event='MEMBER_REQUESTED'`,[sale.order.id,ordinary.order.id])).rows;
+ expect(rows.map(r=>r.order_id).sort()).toEqual([sale.order.id,ordinary.order.id].sort());
+ expect(new Set(rows.map(r=>r.evidence_sha256)).size).toBe(2);
+ for(const row of rows)expect(row.evidence_sha256).toMatch(/^[0-9a-f]{64}$/);
+ for(const item of [ordinary,sale])expect(await item.read()).toMatchObject({state:'waiting',submissions:0,started_at:null,out_order_no:null});
+ expect(await wallet()).toMatchObject({claimableCount:0,earningsClaimableCount:0,supplement:{claimableCount:0}});
+ const later=await f.next();
+ expect(await tap(key)).toEqual(accepted);
+ expect(await tap(emptyKey)).toEqual(empty);
+ expect((await later.detail()).order.profitSharing).toMatchObject({requested:false,canRequest:true});
+ expect((await wallet()).earningsClaimableCount).toBe(1);
+ expect(f.submitted).toHaveLength(0);expect(s.submitted).toHaveLength(0);
+ expect((await service.mine(f.member,principal)).earningsClaimableCount).toBe(1);
+});
+
+it('keeps unified earnings independently authorized, capped and separate from legacy split-only requests',async()=>{
+ const s=await supplementFixture(2),{f,sale,wallet,service,command}=s;
+ await s.enroll();await s.accept();
+ for(const original of s.originals)await original.release();
+ const ordinary=await f.next();
+ // A missing V2.0.4 signature does not hide V2.0.5 originals.
+ expect(await wallet()).toMatchObject({claimableCount:0,earningsClaimableCount:2});
+ await f.accept();
+ s.rules.perBillCents=8046;s.rules.perUserDailyCents=8046;
+ expect(await wallet()).toMatchObject({claimableCount:1,earningsClaimableCount:2,supplement:{claimableCount:1}});
+ expect(await command('request_all_profit')).toEqual({requested:true,requestedCount:1});
+ expect((await ordinary.detail()).order.profitSharing).toMatchObject({requested:true});
+ for(const original of s.originals)expect((await service.orders(f.member,{id:original.order.id})).items[0]?.profitSharing?.requested).toBe(false);
+ s.grant(false);const another=await f.next();
+ expect(await wallet()).toMatchObject({claimableCount:1,earningsClaimableCount:1,supplement:{claimableCount:0}});
+ expect(await command('request_all_earnings')).toEqual({requested:true,requestedCount:1});
+ expect((await another.detail()).order.profitSharing?.requested).toBe(true);
+ expect((await sale.read()).submissions).toBe(0);
+ s.grant(true);s.rules.enabled=false;
+ expect((await wallet()).earningsClaimableCount).toBe(0);
+ s.rules.enabled=true;
+ const splitDenied=new SharingOfficerService(pool,authority,s.options,()=>{throw Error('not granted');},()=>{});
+ const future=await f.next();
+ expect((await splitDenied.mine(f.member,s.principal)).earningsClaimableCount).toBe(1);
+ expect(await splitDenied.memberCommand(f.member,randomUUID(),'request_all_earnings',{},s.principal)).toEqual({requested:true,requestedCount:1});
+ expect((await future.detail()).order.profitSharing?.requested).toBe(false);
+ expect((await pool.query("SELECT FROM sharing_profit_event WHERE order_id=ANY($1::uuid[]) AND event='MEMBER_REQUESTED'",
+  [s.originals.map(order=>order.order.id)])).rowCount).toBe(1);
+});
+
+async function mixedEarningsFixture(transferFirst:boolean,refundCents=29800,splitDiscount=0){
+ const s=await supplementFixture(),{sale,f}=s;
+ await f.accept();
+ const source=await f.next();
+ await source.request();await source.ready();await f.worker.runOne();await source.ready();await f.worker.runOne();
+ await refund(source.order,refundCents,source.payment);
+ await s.enroll();await s.accept();await sale.release();
+ const split=await f.next(splitDiscount),first=transferFirst?sale:split,second=transferFirst?split:sale;
+ await pool.query(`UPDATE sharing_profit_order SET next_at=CASE WHEN order_id=$1 THEN now()-interval '7 hours'
+    ELSE now()-interval '6 hours' END WHERE order_id IN ($1,$2)`,[first.order.id,second.order.id]);
+ const tap=()=>s.command('request_all_earnings');
+ const run=async(item:typeof first)=>{await item.ready();expect(await s.worker.runOne()).toBe(true);};
+ return {...s,split,source,first,second,tap,run};
+}
+
+it.each([true,false])('unified earnings consumes one recovery across channels even on reverse dispatch (supplement first %s)',async transferFirst=>{
+ const s=await mixedEarningsFixture(transferFirst),{source,first,second,f,tap,run}=s;
+ expect(await s.wallet()).toMatchObject({claimableCount:0,supplement:{claimableCount:0},earningsClaimableCount:1});
+ expect(await Promise.all([tap(),tap()])).toEqual(expect.arrayContaining([{requested:true,requestedCount:1},{requested:false,requestedCount:0}]));
+ expect((await pool.query(`SELECT order_id,event FROM sharing_profit_event WHERE order_id IN ($1,$2)
+   AND event IN ('MEMBER_REQUESTED','OFFSET_PRIORITY') ORDER BY event`,[first.order.id,second.order.id])).rows)
+  .toEqual([{order_id:second.order.id,event:'MEMBER_REQUESTED'},{order_id:first.order.id,event:'OFFSET_PRIORITY'}]);
+ await pool.query("UPDATE sharing_profit_order SET next_at=now()+interval '5 minutes' WHERE order_id=$1",[first.order.id]);
+ await s.worker.runOne();
+ expect(await second.read()).toMatchObject({state:'waiting',issue:'AWAITING_OFFSET',submissions:0});
+ await run(first);if(!transferFirst)await run(first);
+ expect(await first.read()).toMatchObject({state:'closed',paid_at:null,offset_cents:'8046',net_cents:'0'});
+ await run(second);
+ if(!transferFirst)s.finish(s.submitted[0]!);
+ await run(second);
+ expect(await second.read()).toMatchObject({state:'paid',offset_cents:'0',net_cents:'8046'});
+ expect((await source.detail()).order).toMatchObject({recoveryCashCents:0,recoveredCents:8046});
+ expect((await pool.query('SELECT FROM sharing_recovery WHERE order_id=$1',[source.order.id])).rowCount).toBe(1);
+ expect([...s.submitted,...f.submitted.slice(1)].filter(item=>item.amountCents>0)).toHaveLength(1);
+});
+
+it('reserves a partial recovery once during a unified earnings transfer and lets the other split clear',async()=>{
+ const s=await mixedEarningsFixture(true,10000),{source,first,second,run}=s;
+ expect((await s.wallet()).earningsClaimableCount).toBe(2);
+ expect(await s.tap()).toEqual({requested:true,requestedCount:2});
+ await pool.query("UPDATE sharing_profit_order SET next_at=now()+interval '5 minutes' WHERE order_id=$1",[first.order.id]);
+ await s.worker.runOne();
+ expect((await second.read()).issue).toBe('AWAITING_OFFSET');
+ await run(first);
+ expect(await first.read()).toMatchObject({state:'processing',transfer_state:'WAIT_USER_CONFIRM',offset_cents:'2700',net_cents:'5346'});
+ await run(second);await run(second);
+ expect(await second.read()).toMatchObject({state:'paid',offset_cents:'0',net_cents:'8046'});
+ s.finish(s.submitted[0]!);await run(first);
+ expect((await source.detail()).order).toMatchObject({recoveryCashCents:0,recoveredCents:2700});
+ expect((await pool.query('SELECT FROM sharing_recovery WHERE order_id=$1',[source.order.id])).rowCount).toBe(1);
+});
+
+it.each([true,false])('counts an earlier supplement in a single split without authorizing another positive (previously claimed %s)',async claimed=>{
+ const s=await mixedEarningsFixture(true,claimed?10000:29800,claimed?19800:0);
+ const {sale,split,finance,command,principal,f,run}=s;
+ const detail=()=>finance.orderDetail(f.member,split.order.id,false,{},principal);
+ const tap=(orderId:string)=>command('request_profit',{orderId});
+ await expect(tap(sale.order.id)).rejects.toMatchObject({code:'SHARING_PROFIT_REQUEST_UNAVAILABLE'});
+ if(claimed){
+  // 2700 due. A positive 8046 supplement cannot be counted before a real tap.
+  expect((await detail()).order.profitSharing).toMatchObject({canRequest:false,requested:false});
+  await expect(tap(split.order.id)).rejects.toMatchObject({code:'SHARING_PROFIT_REQUEST_UNAVAILABLE'});
+  expect(await s.request()).toEqual({requested:true,requestedCount:1});
+ }
+ expect((await s.wallet()).earningsClaimableCount).toBe(1);
+ expect((await detail()).order.profitSharing).toMatchObject({canRequest:true,requested:false,requestDeadline:expect.any(String)});
+ expect(await tap(split.order.id)).toEqual({orderId:split.order.id,requested:true});
+ expect((await pool.query(`SELECT event FROM sharing_profit_event WHERE order_id=$1
+   AND event IN ('MEMBER_REQUESTED','OFFSET_PRIORITY')`,[sale.order.id])).rows)
+  .toEqual([{event:claimed?'MEMBER_REQUESTED':'OFFSET_PRIORITY'}]);
+ // The worker must follow the same ordering even if it first sees the split.
+ await pool.query("UPDATE sharing_profit_order SET next_at=now()+interval '1 minute' WHERE order_id=$1",[sale.order.id]);
+ await s.worker.runOne();
+ expect(await split.read()).toMatchObject({issue:'AWAITING_OFFSET',submissions:0});
+ await run(sale);
+ if(claimed){
+  expect(s.submitted).toEqual([expect.objectContaining({amountCents:5346})]);
+  s.finish(s.submitted[0]!);await run(sale);
+ }else{
+  expect(s.submitted).toHaveLength(0);
+  expect(await sale.read()).toMatchObject({state:'closed',net_cents:'0',paid_at:null});
+ }
+ await run(split);await run(split);
+ expect(await split.read()).toMatchObject({state:'paid',net_cents:claimed?'2700':'8046',offset_cents:'0'});
+});
+
+it.each(['DAILY_LIMIT','LIMIT_EXCEEDED'])('restores a fully offset supplement before a unified earnings split despite stale %s',async issue=>{
+ const s=await supplementFixture(),{sale,f,rules}=s;
+ await f.accept();
+ const source=await f.next();
+ await source.request();await source.ready();await f.worker.runOne();await source.ready();await f.worker.runOne();
+ await s.enroll();await s.accept();await sale.release();
+ expect(await s.request()).toEqual({requested:true,requestedCount:1});
+ if(issue==='DAILY_LIMIT')rules.perUserDailyCents=8000;
+ else rules.perBillCents=8000;
+ await s.run();
+ expect(await sale.read()).toMatchObject({state:'waiting',issue,submissions:0});
+ await refund(source.order,29800,source.payment);
+ rules.perUserDailyCents=200000;rules.perBillCents=20000;
+ const split=await f.next();
+ await sale.ready();
+ expect((await s.wallet()).earningsClaimableCount).toBe(1);
+ expect(await s.command('request_all_earnings')).toEqual({requested:true,requestedCount:1});
+ expect(await sale.read()).toMatchObject({state:'waiting',issue:'AWAITING_OFFSET',submissions:0});
+ expect((await pool.query("SELECT event FROM sharing_profit_event WHERE order_id=$1 AND event IN ('MEMBER_REQUESTED','OFFSET_PRIORITY') ORDER BY id",[sale.order.id])).rows)
+  .toEqual([{event:'MEMBER_REQUESTED'},{event:'OFFSET_PRIORITY'}]);
+ await pool.query("UPDATE sharing_profit_order SET next_at=now()+interval '1 minute' WHERE order_id=$1",[sale.order.id]);
+ await split.ready();await s.worker.runOne();
+ expect(await split.read()).toMatchObject({issue:'AWAITING_OFFSET',submissions:0});
+ await s.run();
+ expect(await sale.read()).toMatchObject({state:'closed',net_cents:'0',offset_cents:'8046'});
+ await split.ready();await s.worker.runOne();await split.ready();await s.worker.runOne();
+ expect(await split.read()).toMatchObject({state:'paid',net_cents:'8046',offset_cents:'0'});
+ expect(s.submitted).toHaveLength(0);
+});
+
+it.each(['limit','revoked'])('never lets an unavailable supplement block the remaining unified earnings split (%s)',async reason=>{
+ const s=await mixedEarningsFixture(true,10000),{first,second,run,rules}=s;
+ expect(await s.tap()).toEqual({requested:true,requestedCount:2});
+ if(reason==='limit'){
+  rules.perUserDailyCents=5000;
+  await s.worker.runOne();
+  expect((await first.read()).issue).toBe('DAILY_LIMIT');
+ }else s.grant(false);
+ await pool.query("UPDATE sharing_profit_order SET next_at=now()+interval '1 minute' WHERE order_id=$1",[first.order.id]);
+ await run(second);await run(second);
+ expect(await second.read()).toMatchObject({state:'paid',net_cents:'5346',offset_cents:'2700'});
+ expect((await first.read()).submissions).toBe(0);
+ expect(s.submitted).toHaveLength(0);
 });
