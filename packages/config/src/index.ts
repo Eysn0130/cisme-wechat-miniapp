@@ -15,6 +15,7 @@ export interface AppConfig {
   env: AppEnvironment;
   memberAdministrationRootId?: string | null;
   sharingAgreementV2EffectiveOn: string | null;
+  wechatSharingPreCutover?: boolean;
   wechatOfficerTransfer?: {enabled:boolean;cutoff:string;perBillCents:number;dailyCents:number;perUserDailyCents:number};
   wechatProfitSharingEnabled: boolean;
   wechatProfitSharingEffectiveOn: string | null;
@@ -376,6 +377,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       throw new Error('FAIL_CLOSED:WECHAT_OFFICER_TRANSFER_DEPENDENCIES');
     wechatOfficerTransfer={enabled:transferEnabled,cutoff,perBillCents,perUserDailyCents,dailyCents};
   }
+  // A temporary deployment phase before the first WeChat payout route.
+  // A paused split/transfer profile must never fall back to ordinary prepay.
+  if(!['true','false',undefined].includes(env.WECHAT_SHARING_PRE_CUTOVER))
+    throw new Error('CONFIG_INVALID:WECHAT_SHARING_PRE_CUTOVER');
+  const wechatSharingPreCutover=env.WECHAT_SHARING_PRE_CUTOVER==='true';
+  if(wechatSharingPreCutover&&(!['production','staging'].includes(appEnv)||!formalProtocol||
+     wechatProfitSharing||wechatOfficerTransfer||formalProtocol.transferSceneId||env.COMMERCE_FORMAL_TRANSFER_NOTIFY_URL))
+    throw new Error('FAIL_CLOSED:WECHAT_SHARING_PRE_CUTOVER_CONFLICT');
   const fulfillmentEnabled=bool(env.COMMERCE_FULFILLMENT_ENABLED);
   const carrierRecognitionFile=env.COMMERCE_CARRIER_RECOGNITION_FILE?.trim();
   if(carrierRecognitionFile&&(!carrierRecognitionFile.startsWith('/')||carrierRecognitionFile.includes('\0')))
@@ -430,7 +439,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ugcGoLiveGate,
     sharingAgreementV2EffectiveOn,
     ...(wechatOfficerTransfer?{wechatOfficerTransfer}:{}),
-    wechatProfitSharingEnabled,wechatProfitSharingEffectiveOn,...(wechatProfitSharing?{wechatProfitSharing}:{}),
+    wechatSharingPreCutover,wechatProfitSharingEnabled,wechatProfitSharingEffectiveOn,...(wechatProfitSharing?{wechatProfitSharing}:{}),
     pointsRulesEnabled,
     pointsRuleIds,
     pointsFinanceApprovalId: env.POINTS_FINANCE_APPROVAL_ID ?? null,

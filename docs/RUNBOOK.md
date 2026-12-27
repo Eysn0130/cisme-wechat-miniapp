@@ -149,6 +149,12 @@ psql -X -f scripts/audit-sharing-order-attribution.sql
 
 本版本沿用直连普通商户小程序支付 APIv3、服务端商户私钥签名和现有受保护的微信支付公钥或平台证书信任清单。分账 API 与商家转账、普通支付、退款权限分开。协议和税务条款须经经营者核准。3% 为经营者指定的同基数预留，税务申报和凭证核对由相应责任人完成。[微信分账介绍](https://pay.weixin.qq.com/doc/v3/merchant/4012067962) [开发指引](https://pay.weixin.qq.com/doc/v3/merchant/4012068033) [个人所得税扣缴申报管理办法](https://fgk.chinatax.gov.cn/zcfgk/c100012/c5194838/content.html)
 
+### 首次部署与结算切换
+
+首次部署允许先上线协议、只读历史权益和结算代码。若商户开通状态尚待确认，显式设置 `WECHAT_SHARING_PRE_CUTOVER=true`，两个进程同时生效。该开关默认关闭，只允许沿用已有正式支付及 30% 直推计提，不调用商家转账或分账，不接受新的银行付款。此阶段的推广订单仍属未标记存量。新申请需等结算协议生效。原支付、售后与履约照常处理。每天复核未路由总额并跟进切换。禁止与分账生效日、转账场景和转账截止配置并存。已有新通道订单或协议证据时不得回到初装模式。
+
+核准两条通道后，先停旧 API 和任务、排空原请求并核对存量，再记录系统时间为首次预支付分界，移除初装开关，按下表配置。复核只有已派发旧预支付和切换前已付的订单进入历史核查。未曾派发的原推广单应取消后重新下单。已切换后若需暂停，必须保留原配置、原单查证和回调，不准重新启用初装开关。
+
 ### 切换条件
 
 1. 从商户平台核对分账产品、个人零钱接收能力、合法业务关系、商户号和小程序绑定、适用最高分账比例及冻结期，保留审批依据。普通商户默认 30 天。小程序交易受微信收货和结算限制。验证实际发货、收货、等待期和最长售后与时限兼容。临近超期需运营跟进，不能伪造收货。核实实名和个人限额、退款备用余额、隐私指引和独立协议生效日。[接入准备](https://pay.weixin.qq.com/doc/v3/merchant/4012067989) [常见问题](https://pay.weixin.qq.com/doc/v3/merchant/4014547102)
@@ -181,7 +187,7 @@ psql -X -f scripts/audit-sharing-order-attribution.sql
 
 1. 在产品中心分别核对分账和商家转账。商户超管将分账管理比例设为 30% 并确认已生效，程序按有效基数的 27% 计算，仍受微信剩余可分金额限制。确认对个人零钱分账可用、接收方关系属实。商家转账选择佣金报酬 1005、用户确认，核准实际代理关系及用途。在“前往功能 → 安全能力 → 接口 IP”核对生产出口的单个公网 IP，不开放任意来源。单独复核运营账户的可用余额与补款方式，按到期金额备付，不按预计收入充值。[接口 IP](https://pay.wechatpay.cn/doc/v3/merchant/4013751010) [运营账户](https://pay.wechatpay.cn/doc/v3/merchant/4013747269)
 2. 暂停新建推广订单和预支付，排空旧进程，核对未决订单后记录唯一切换时刻。将 UTC 毫秒字符串 `YYYY-MM-DDTHH:mm:ss.sssZ` 同时写入 `WECHAT_OFFICER_TRANSFER_CUTOFF` 和商户授权的 `officerTransfer.cutoff`。不得向后滚动边界。两个进程均保留分账配置。设置 `COMMERCE_FORMAL_TRANSFER_SCENE_ID=1005`，`COMMERCE_FORMAL_TRANSFER_NOTIFY_URL` 使用与普通支付相同的正式 HTTPS 域名和 `/v1/payments/wechat/transfer-callback`。确认代理保留原文与微信签名头、不会被会员登录拦截。
-3. 核对获批的单笔、单日单用户、单日商户上限。当前配置以分为单位，`WECHAT_OFFICER_TRANSFER_PER_BILL_CENTS`、`WECHAT_OFFICER_TRANSFER_PER_USER_DAILY_CENTS`、`WECHAT_OFFICER_TRANSFER_DAILY_CENTS` 分别最多 20000、200000、5000000。用实际获批值或更小的内部额度。核对商户其他业务共用的日/月额度，程序只统计本系统的分享官转账。在受保护的交易授权中批准 `officer.transfer.query`。`officerTransfer` 对象中的 `sceneId` 为字符串 `1005`，`cutoff`、`perBillCents`、`perUserDailyCents`、`dailyCents` 与配置逐项相同。只有在出款获准后才同时授予 `officer.transfer.submit` 并设置 `WECHAT_OFFICER_TRANSFER_ENABLED=true`。工人进程会主动处理所有合格订单，单笔联调须控制获准订单范围。撤回提交许可、关闭开关时保留查询、原始配置、回调和对账。
+3. 核对获批的单笔、单日单用户、单日商户上限。当前配置以分为单位，`WECHAT_OFFICER_TRANSFER_PER_BILL_CENTS`、`WECHAT_OFFICER_TRANSFER_PER_USER_DAILY_CENTS`、`WECHAT_OFFICER_TRANSFER_DAILY_CENTS` 分别最多 20000、200000、5000000。用实际获批值或更小的内部额度。核对商户其他业务共用的日/月额度，程序只统计本系统的分享官转账。在受保护的交易授权中批准 `officer.transfer.query`。`officerTransfer` 对象中的 `sceneId` 为字符串 `1005`，`cutoff`、`perBillCents`、`perUserDailyCents`、`dailyCents` 与配置逐项相同。只有在出款获准后才同时授予 `officer.transfer.submit` 并设置 `WECHAT_OFFICER_TRANSFER_ENABLED=true`。后台任务会主动处理所有合格订单，单笔联调须控制获准订单范围。撤回提交许可、关闭开关时保留查询、原始配置、回调和对账。
 4. 切换后复跑审计。对历史总欠付按未路由、待发、在途、待核对和已结逐项勾稽。所有计提、支付、原始归属、人工更正、退款、占用与协议均须可追溯。分账和商家转账以订单主键互斥，旧银行卡资料不参与收款。按实际签收、原等待期及售后放行，单笔小于 10 分或超限须核对，不拆单。全额抵扣仅留账务证据。
 5. 商家转账需本人在约定时限内逐单确认。小程序在“我的 → 分享官 → 推广订单”仅获取本人尚有效的确认参数，原生成功、取消及通知都不能直接结清。通知验签、解密、原单校验及去重后触发查单。只有原商户、原单号、同一小程序、收款身份、金额及结果一致的微信成功回执才触发入账。回执丢失后，同一原单在两次验签查无或已查到等待确认但缺确认包时，首发 24 小时内按原参数重提，含首次最多三次。超过 24 小时仍应查微信终态，不能按本机时钟宣告取消。30 天查询时限前核清全部未决单。[发起转账](https://pay.wechatpay.cn/doc/v3/merchant/4012716434) [查询原单](https://pay.wechatpay.cn/doc/v3/merchant/4012716437) [回调](https://pay.wechatpay.cn/doc/v3/merchant/4012712115)
 6. 失败、取消、超时未决、差异和风控拒绝进入核对，不自动换号或转银行卡。核对运营账户资金账单、退回、付款结果和未结余额。已确认终态取消或失败且资金核清后，如需重新支付须另行批准并关联原始凭据，当前版本没有自动重开终态单的入口。结果不明禁止补发。次日以 OPERATION 资金账单核对微信支付业务单号、资金流水单号、业务凭证号、方向和整数分。跨日扣付与退回关联核对。仅保留联合摘要和分值、方向、汇总及文件摘要，不留明文文件或确认凭证日志。账单不触发付款。核对 `CISME_SHARING_REVIEW_REQUIRED`、`CISME_OFFICER_TRANSFER_BILL_MISMATCH` 与按通道的失败日期。[开发指引](https://pay.wechatpay.cn/doc/v3/merchant/4012715211)

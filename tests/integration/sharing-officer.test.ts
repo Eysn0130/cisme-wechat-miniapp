@@ -941,14 +941,40 @@ it('locks a sourced checkout without the visit request or background bind, prese
    expect((await createNew()).json().code).toBe('SHARING_TERMS_UNAVAILABLE');
    await pool.query(`INSERT INTO sharing_policy(enabled,priority,self_purchase,basis_points,release_days,reason,created_principal)
     VALUES(true,'first',false,3000,7,'合成微信分账规则','fixture')`);
-   const routed=await expectOk(createNew());
-   const prepay=(who:any,id:string)=>expectOk(active.inject({method:'POST',url:'/v1/me/orders/'+id+'/payment-intent',headers:auth(who)}));
-   const stale=await active.inject({method:'POST',url:'/v1/me/orders/'+beforeCutover.id+'/payment-intent',headers:auth(shopper)});
-   expect(stale.json().code).toBe('SHARING_CHECKOUT_CHANGED');
-   await prepay(otherShopper,foreign.id);
-   await prepay(otherShopper,routed.id);await prepay(otherShopper,routed.id);
-   expect(calls).toEqual([false,true]);
-   expect((await pool.query('SELECT order_id FROM sharing_profit_order WHERE order_id=ANY($1::uuid[])',[[foreign.id,routed.id]])).rows).toEqual([{order_id:routed.id}]);
+   // Exercise deployed routing rules with only the isolated synthetic payment adapter.
+   const priorConfig={...checkoutConfig,env:'staging' as const,wechatSharingPreCutover:true};
+   const before=await createApp({config:priorConfig,pool,storage:createApiGatewayStorage(priorConfig),
+    paymentProtocol:{channel,inbox:payments,refundInbox:refunds,paymentNotifyUrl:'https://synthetic.invalid/payment',refundNotifyUrl:'https://synthetic.invalid/refund'}});
+   try{
+    const oldOrder=async(suffix:string)=>{
+     const q=await expectOk(quote(shopper,target,{shareId,visitKey:'checkout-phase-'+suffix},'phase-'+suffix));
+     return before.inject({method:'POST',url:'/v1/me/orders',headers:{...auth(shopper),'idempotency-key':'phase-order-'+suffix},payload:{quoteId:q.id}});
+    };
+    const oldPrepay=(id:string)=>before.inject({method:'POST',url:'/v1/me/orders/'+id+'/payment-intent',headers:auth(shopper)});
+    expect((await oldPrepay(beforeCutover.id)).json().code).toBe('SHARING_CHECKOUT_CHANGED'); // prior 10% source
+    const held=await expectOk(oldOrder('waiting'));
+    const paid=await expectOk(oldOrder('payment'));
+    await expectOk(oldPrepay(paid.id));
+    await pay({id:paid.id,number:paid.orderNumber,owner:shopper,at:new Date(paid.createdAt),total:paid.totalCents,
+     transactionId:'TX'+randomBytes(12).toString('hex')});
+    expect((await pool.query(`SELECT e.amount_cents FROM commission_ledger_entry e
+      WHERE e.order_id=$1 AND e.kind='accrual' AND NOT EXISTS(SELECT FROM sharing_profit_order w WHERE w.order_id=e.order_id)`,
+      [paid.id])).rows).toEqual([{amount_cents:'8940'}]);
+    expect((await expectOk(before.inject({method:'GET',url:'/v1/me/sharing-officer',headers:auth(officer)}))).policy)
+     .toMatchObject({bankPayoutRetired:true,wechatProfitSharing:false,wechatOfficerTransfer:false});
+    const routed=await expectOk(createNew());
+    // A still-running pre-cutover instance cannot create or first-dispatch
+    // another unmarked referral after the first immutable split was recorded.
+    expect((await oldPrepay(held.id)).json().code).toBe('SHARING_CHECKOUT_CHANGED');
+    expect((await oldOrder('stale')).json().code).toBe('SHARING_TERMS_UNAVAILABLE');
+    const prepay=(who:any,id:string)=>expectOk(active.inject({method:'POST',url:'/v1/me/orders/'+id+'/payment-intent',headers:auth(who)}));
+    const stale=await active.inject({method:'POST',url:'/v1/me/orders/'+beforeCutover.id+'/payment-intent',headers:auth(shopper)});
+    expect(stale.json().code).toBe('SHARING_CHECKOUT_CHANGED');
+    await prepay(otherShopper,foreign.id);
+    await prepay(otherShopper,routed.id);await prepay(otherShopper,routed.id);
+    expect(calls).toEqual([false,false,true]);
+    expect((await pool.query('SELECT order_id FROM sharing_profit_order WHERE order_id=ANY($1::uuid[])',[[foreign.id,routed.id]])).rows).toEqual([{order_id:routed.id}]);
+   }finally{await before.close();}
   }finally{await active.close();}
  }finally{await checkoutApp.close();}
 });

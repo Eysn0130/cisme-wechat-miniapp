@@ -304,9 +304,10 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     throw new Error("FAIL_CLOSED:LEGACY_DIRECT_SETTLEMENT_TEST_FIXTURE_ONLY");
   const orders = new CommerceOrderService(pool, authority, deliveryAddresses, commercial, {
     sharing:officers,
-    // Once the bank workflow is retired an absent profile must not create
-    // a new, unmarked referral that no channel can pay.
     requireSharingRoute:config.env==='production'||config.env==='staging',
+    sharingPreCutover:config.wechatSharingPreCutover===true&&!config.wechatProfitSharingEnabled&&
+      !config.wechatProfitSharingEffectiveOn&&!config.wechatProfitSharing&&!config.wechatOfficerTransfer&&
+      !paymentProfile?.transferSceneId,
     ...(config.wechatProfitSharing?{profitSharing:{
       ...config.wechatProfitSharing,agreementVersion:config.wechatOfficerTransfer?'V2.0.5':'V2.0.4',authorize:()=>{
         if(!config.wechatProfitSharingEnabled)throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用',503);

@@ -152,11 +152,31 @@ export class CommerceOrderService {
       identityAppId?: string;
       sharing?: Pick<SharingOfficerService,'recordCheckoutVisit'>;
       requireSharingRoute?:boolean;
+      sharingPreCutover?:boolean;
       profitSharing?: {agreementVersion?:string;effectiveOn:string; freezeDays:number; authorize:()=>void};
       simulatedPayment?: { appId: string; merchantId: string; transferSceneId?: string };
       formalTestPayment?: { appId: string; merchantId: string };
       formalPayment?: { appId:string; merchantId:string; authorize:()=>void; recoveryAvailable:()=>boolean }; isolatedCreditCheckout?:boolean }
   ) {}
+
+  // Hold route and terms writers until commit. Both a consent and an
+  // application reference the immutable agreement document. Operators drain
+  // old instances before cutover; first dispatch rechecks under READ COMMITTED.
+  async lockSharingCutover(client:DbClient){
+    if(this.options.sharingPreCutover)
+      await client.query('LOCK TABLE sharing_profit_order, sharing_v2_agreement_document IN SHARE MODE');
+  }
+
+  async canAccrueBeforeCutover(client:DbClient,orderId:string){
+    if(!this.options.sharingPreCutover||this.options.profitSharing)return false;
+    return Boolean((await client.query(`SELECT 1 FROM commission_order_snapshot s
+      WHERE s.order_id=$1 AND s.program='sharing_officer' AND s.source_kind='verified_commerce'
+        AND s.basis_points=3000 AND s.buyer_member_id<>s.referrer_member_id
+        AND NOT EXISTS(SELECT FROM sharing_profit_order)
+        AND NOT EXISTS(SELECT FROM sharing_profit_consent)
+        AND NOT EXISTS(SELECT FROM sharing_v2_agreement_document WHERE agreement_version IN ('V2.0.4','V2.0.5'))`,
+      [orderId])).rowCount);
+  }
 
   status() {
     if(this.options.formalPayment){
@@ -534,8 +554,11 @@ export class CommerceOrderService {
       }
       const commission=await this.commercial.snapshotOrder(client,orderId,owner,transactionSource,cashMerchandiseCents,now);
       const sharingTracked=commission?.program==='sharing_officer';
-      if(sharingTracked&&cashMerchandiseCents>0&&this.options.requireSharingRoute&&(!paymentBinding||!this.options.profitSharing))
-        throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用，请稍后重试',503);
+      if(sharingTracked&&cashMerchandiseCents>0&&this.options.requireSharingRoute&&(!paymentBinding||!this.options.profitSharing)){
+        await this.lockSharingCutover(client);
+        if(!paymentBinding||!await this.canAccrueBeforeCutover(client,orderId))
+          throw new DomainError('SHARING_TERMS_UNAVAILABLE','推广订单结算暂不可用，请稍后重试',503);
+      }
       if(sharingTracked&&paymentBinding&&cashMerchandiseCents>0&&this.options.profitSharing){
         const terms=this.options.profitSharing;
         terms.authorize();
