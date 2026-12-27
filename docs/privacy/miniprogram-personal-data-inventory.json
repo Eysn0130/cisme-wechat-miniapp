@@ -158,11 +158,11 @@
     },
     {
       "surface": "wx.requestMerchantTransfer",
-      "informationType": "微信原生收款确认所需的商户号、小程序 AppID 和短期确认参数。客户端提示不作为到账依据。",
-      "purpose": "由分享官在微信原生页面逐笔确认本人历史佣金商家转账。原有隔离测试转账继续使用独立记录和权限。",
-      "activation": "分享官明确确认 V2.0.5 后，在有效期内点击本人待收款订单。按原单和当前小程序真实微信身份重新核验 WAIT_USER_CONFIRM。",
+      "informationType": "微信原生收款确认所需的商户号、小程序 AppID 和短期确认参数。客户端不缓存、不写入页面数据，微信回调不作为到账依据。",
+      "purpose": "分享官在微信原生页面逐笔确认本人佣金补发，仅限一次性核定的 33 笔原单。普通新单继续使用微信分账，原有隔离测试转账继续使用独立记录和权限。",
+      "activation": "本人单独阅读并确认 V2.0.5、主动申请补发后，在有效期内点击本人待收款订单。服务端按原单和当前小程序真实微信身份重新核验 WAIT_USER_CONFIRM。",
       "serverStorage": "原商户单号、加密收款标识、加密确认参数、状态和期限保存在服务端。确认参数仅允许本人按需读取，禁止缓存、转发、记录日志或导出。",
-      "currentGate": "历史佣金商家转账单独核对授权、场景、限额、收款人及已核验结果。管理端不能获取领取参数。正式启用与真机验证分别留证。"
+      "currentGate": "仅经核定的原单使用佣金报酬场景 1005，核对授权、限额、收款人及微信结果。管理端仅查看状态，不能领取或获取收款参数。正式启用与真机验证分别留证。"
     },
     {
       "surface": "wx.chooseAddress",
@@ -1678,6 +1678,7 @@
     ],
     "recipient": "WeChat Pay receives the relevant merchant and mini program identifiers, verified transaction, profit-sharing or merchant transfer references, recipient OpenID, relationship or approved business purpose, description and amount for the authorized payment and its verification.",
     "boundary": "No bank account entry or new mini program permission. Confirmation packages are returned to the verified owner only, outside member archives and all management responses. Consent for a new agreement is recorded separately from historical qualification. Do not include identity, bank data or raw provider replies in client diagnostics or operational summaries.",
+    "supplement": "One-time merchant commission transfers use a protected, non-public set of 33 payment and recipient fingerprints. Confirm the separate V2.0.5 document and an explicit personal claim before submission. Keep signed receipts, beneficiary binding and audit digests separate from ordinary V2.0.4 profit sharing. Never send the cohort or unrelated orders to the client.",
     "rollout": "Merchant activation, publication of applicable notices, application of the approved effective date and real device and payment acceptance remain separate from this source review.",
     "reconciliation": "The worker reconciles WeChat Pay transaction and recipient data in memory. Daily checks retain channel, date, counts, mismatch results, source hash, check time and retry state. Merchant transfer entries retain a joint SHA-256 digest of both bill references, direction and integer cents only. No downloaded bill, receipt package or transfer movement list in the mini program or member exports."
   }

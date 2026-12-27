@@ -224,7 +224,7 @@ Page({
  stopSync(){if(this.syncTimer!==undefined)clearTimeout(this.syncTimer);this.syncTimer=undefined;},
  scheduleSync(){
   const order=this.data.selected;
-  if(!this.current()||!order?.profit||order.profit.review||!['waiting','processing'].includes(order.profitSharing?.state)||this.syncCount>=5||order.outstandingRecoveryCents||this.data.orderDetail)return;
+  if(!this.current()||!order?.profit||order.profit.review||!['waiting','processing','awaiting_confirmation'].includes(order.profitSharing?.state)||this.syncCount>=5||order.outstandingRecoveryCents||this.data.orderDetail)return;
   this.syncTimer=setTimeout(()=>{
    this.syncTimer=undefined;
    if(this.current()&&this.data.sheet==='order'&&this.data.selected?.id===order.id&&!this.data.pending&&!this.data.busy){

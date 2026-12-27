@@ -17,150 +17,30 @@
         }
       }
     },
-    {
-      "root": "pages/records",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/rewards",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-rewards",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/task",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/submit",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/progress",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/points",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/post",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/product",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/checkout",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/orders",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/order-detail",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/settings",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/invite",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/legal",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/privacy-rights",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/support",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-catalog",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-product",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-orders",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-order-detail",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-support",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-support-chat",
-      "pages": [
-        "index"
-      ]
-    },
+    {"root":"pages/records","pages":["index"]},
+    {"root":"pages/rewards","pages":["index"]},
+    {"root":"pages/management-rewards","pages":["index"]},
+    {"root":"pages/task","pages":["index"]},
+    {"root":"pages/submit","pages":["index"]},
+    {"root":"pages/progress","pages":["index"]},
+    {"root":"pages/points","pages":["index"]},
+    {"root":"pages/post","pages":["index"]},
+    {"root":"pages/product","pages":["index"]},
+    {"root":"pages/checkout","pages":["index"]},
+    {"root":"pages/orders","pages":["index"]},
+    {"root":"pages/order-detail","pages":["index"]},
+    {"root":"pages/settings","pages":["index"]},
+    {"root":"pages/invite","pages":["index"]},
+    {"root":"pages/legal","pages":["index"]},
+    {"root":"pages/privacy-rights","pages":["index"]},
+    {"root":"pages/support","pages":["index"]},
+    {"root":"pages/management","pages":["index"]},
+    {"root":"pages/management-catalog","pages":["index"]},
+    {"root":"pages/management-product","pages":["index"]},
+    {"root":"pages/management-orders","pages":["index"]},
+    {"root":"pages/management-order-detail","pages":["index"]},
+    {"root":"pages/management-support","pages":["index"]},
+    {"root":"pages/management-support-chat","pages":["index"]},
     {
       "root": "pages/management-members",
       "pages": [
@@ -169,102 +49,22 @@
         "commercial/index"
       ]
     },
-    {
-      "root": "pages/management-member",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/referral",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/community-compose",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/community-post",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/community-author",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/community-review",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/community-activity",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-finance",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/commission",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-privacy",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/aftersale",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-fulfillment",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-points",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/sharing-officer",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-sharing",
-      "pages": [
-        "index"
-      ]
-    },
-    {
-      "root": "pages/management-community",
-      "pages": [
-        "index"
-      ]
-    }
+    {"root":"pages/management-member","pages":["index"]},
+    {"root":"pages/referral","pages":["index"]},
+    {"root":"pages/community-compose","pages":["index"]},
+    {"root":"pages/community-post","pages":["index"]},
+    {"root":"pages/community-author","pages":["index"]},
+    {"root":"pages/community-review","pages":["index"]},
+    {"root":"pages/community-activity","pages":["index"]},
+    {"root":"pages/management-finance","pages":["index"]},
+    {"root":"pages/commission","pages":["index"]},
+    {"root":"pages/management-privacy","pages":["index"]},
+    {"root":"pages/aftersale","pages":["index"]},
+    {"root":"pages/management-fulfillment","pages":["index"]},
+    {"root":"pages/management-points","pages":["index"]},
+    {"root":"pages/sharing-officer","pages":["index"]},
+    {"root":"pages/management-sharing","pages":["index"]},
+    {"root":"pages/management-community","pages":["index"]}
   ],
   "window": {
     "navigationStyle": "custom",

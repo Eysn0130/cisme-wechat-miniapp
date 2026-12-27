@@ -1,7 +1,8 @@
 <view wx:if="{{selected.receipt}}" class="officer-detail-row"><text>确认收货</text><text>{{selected.receipt}}</text></view>
 <view wx:if="{{selected.waitEnd}}" class="officer-detail-row"><text>等待期结束时间</text><text>{{selected.waitEnd}}</text></view>
 <view wx:if="{{selected.profit}}" class="pay-lines">
- <view class="pay-line pay-channel"><text>微信分账</text><text>{{selected.profit.label==='微信分账中'?'处理中':selected.profit.label}}</text></view>
+ <view class="pay-line pay-channel"><text>{{selected.profit.transfer?'微信商家转账':'微信分账'}}</text><text>{{selected.profit.label==='微信分账中'?'处理中':selected.profit.label}}</text></view>
+ <view wx:if="{{selected.profit.awaiting}}" class="pay-line"><text>确认收款截止</text><text>{{selected.profit.deadline}}</text></view>
  <block wx:if="{{selected.profit.net}}">
   <view class="pay-line"><text>税前佣金 · 30%</text><text>¥{{selected.profit.gross}}</text></view>
   <view class="pay-line"><text>预留税费 · 3%</text><text>{{selected.profit.tax==='0.00'?'':'−'}}¥{{selected.profit.tax}}</text></view>
@@ -10,5 +11,5 @@
   <text wx:if="{{selected.profit.paidAt}}" class="pay-time">{{selected.profit.paidAt}} 到账</text>
  </block>
  <view wx:if="{{selected.profit.review}}" class="officer-warning">{{scope?'核对微信支付原单，勿重复付款。':'请凭订单号联系客服核对。'}}</view>
- <view wx:elif="{{selected.profit.waiting&&selected.profitSharing.netCents>0&&!selected.profitSharing.requested&&confirmingProfit&&!agreement.effectiveOn&&!requestableOrder&&!requestNotice}}" class="officer-warning">请在推广页核对合作协议。</view>
+ <view wx:elif="{{!selected.profit.transfer&&selected.profit.waiting&&selected.profitSharing.netCents>0&&!selected.profitSharing.requested&&confirmingProfit&&!agreement.effectiveOn&&!requestableOrder&&!requestNotice}}" class="officer-warning">请在推广页核对合作协议。</view>
 </view>

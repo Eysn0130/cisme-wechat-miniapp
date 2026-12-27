@@ -266,8 +266,8 @@ it.each([{code:'CAPABILITY_REQUIRED'},{status:401},{status:403},{status:404}])('
  expect(page.syncTimer).toBeUndefined();
 });
 
-it.each([{state:'processing',channel:'merchant_transfer'},{state:'review',channel:'merchant_transfer'},
- {state:'awaiting_confirmation',channel:'merchant_transfer'},{state:'processing',netCents:2701},{state:'review',netCents:2701},
+it.each([{state:'processing',channel:'unsupported'},{state:'review',channel:'unsupported'},
+ {state:'awaiting_confirmation',channel:'profit_sharing'},{state:'processing',netCents:2701},{state:'review',netCents:2701},
  {state:'paid',paidAt:null}])('quarantines invalid payment data without a retry, transfer or false receipt %j',async attrs=>{
  const invalid={...order,profitSharing:{...profit,...attrs,canRetry:true}};
  api.read.mockResolvedValueOnce({order:invalid,items:[]});
@@ -279,6 +279,27 @@ it.each([{state:'processing',channel:'merchant_transfer'},{state:'review',channe
  expect(api.request).not.toHaveBeenCalled();
  expect(wx.showModal).not.toHaveBeenCalled();
  expect(api.command).not.toHaveBeenCalled();
+});
+
+it.each([
+ ['waiting','补发待申请'],['processing','补发中'],['awaiting_confirmation','补发待收款'],
+ ['review','补发待核对'],['expired','补发已超时'],['paid','补发已到账']
+])('shows the %s supplement status without exposing owner actions, even to finance',async(state,label)=>{
+ const transfer={...order,profitSharing:{...profit,channel:'merchant_transfer',state,transferDeadline:'2099-01-01T08:00:00Z',
+  paidAt:state==='paid'?'2026-12-26T00:00:00Z':null,canRetry:true}};
+ api.read.mockResolvedValue({order:transfer,items:[]});
+ await page.order(tap(order.id));
+ for(const row of [page.data.items[0],page.data.selected])expect(row).toMatchObject({
+  payment:label,profit:{label,transfer:true,awaiting:state==='awaiting_confirmation',paidAt:state==='paid'?'2026-12-26 08:00':''}
+ });
+ for(const name of ['retry_profit','record_payment','record_recovery','confirm_transfer','confirm_supplement','request_supplement'])await page.operate(action(name));
+ expect(api.request).not.toHaveBeenCalled();expect(api.command).not.toHaveBeenCalled();expect(wx.showModal).not.toHaveBeenCalled();
+ if(state==='awaiting_confirmation'){
+  api.read.mockResolvedValue({order:{...transfer,profitSharing:{...transfer.profitSharing,state:'paid',paidAt:'2026-12-26T00:00:00Z'}},items:[]});
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(page.data.selected.payment).toBe('补发已到账');
+  expect(api.read.mock.calls.map(([,url])=>url)).toEqual([detailPath,detailPath]);
+ }
 });
 
 it.each([

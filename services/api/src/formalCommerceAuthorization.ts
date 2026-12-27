@@ -1,4 +1,4 @@
-import type { AppConfig } from '@cisme/config';
+import { hasOfficerSupplement, type AppConfig } from '@cisme/config';
 import { DomainError } from '@cisme/domain';
 import { protectedText, recoveryTransport, type RecoveryCapability } from './formalPaymentAuthorization.js';
 import {ownerExperienceCommerceScope} from './experienceCommerceScope.js';
@@ -33,7 +33,10 @@ export function commerceAuthorization(config:AppConfig,profile:Profile,now=()=>D
     if(capability==='officer.transfer.submit'||capability==='officer.transfer.query'){
       const terms=config.wechatOfficerTransfer;
       const approved=grant.officerTransfer as Record<string,unknown>|undefined;
-      if(!terms||!approved||approved.enabled!==undefined||profile.transferSceneId!=='1005'||!profile.transferNotifyUrl||
+      if(!hasOfficerSupplement(terms)||!approved||approved.enabled!==undefined||
+        profile.transferSceneId!=='1005'||!profile.transferNotifyUrl||
+        approved.cohortCount!==terms.cohortCount||approved.cohortSha256!==terms.cohortSha256||
+        approved.effectiveOn!==terms.effectiveOn||
         approved.sceneId!=='1005'||approved.cutoff!==terms.cutoff||approved.perBillCents!==terms.perBillCents||
         approved.dailyCents!==terms.dailyCents||approved.perUserDailyCents!==terms.perUserDailyCents)denied();
       if(capability==='officer.transfer.submit'&&(!terms.enabled||
@@ -56,7 +59,7 @@ export function commerceAuthorization(config:AppConfig,profile:Profile,now=()=>D
  * transfer endpoint. No legacy payment, other scene, or third-party callback. */
 function validateOfficerRequest(config:AppConfig|undefined,init:RequestInit|undefined,submit:boolean){
   const profile=config?.commerce.formalProtocol,terms=config?.wechatOfficerTransfer;
-  if(!profile||!terms||profile.transferSceneId!=='1005'||!profile.transferNotifyUrl)denied();
+  if(!profile||!hasOfficerSupplement(terms)||profile.transferSceneId!=='1005'||!profile.transferNotifyUrl)denied();
   const auth=new Headers(init?.headers).get('Authorization');
   if(!auth?.startsWith(`WECHATPAY2-SHA256-RSA2048 mchid="${profile.merchantId}",`)||
      !auth.includes(`,serial_no="${profile.merchantSerial}",`))denied();
@@ -68,13 +71,15 @@ function validateOfficerRequest(config:AppConfig|undefined,init:RequestInit|unde
       merchantId:profile.merchantId,appId:profile.appId,notifyUrl:profile.transferNotifyUrl,
       amountCents:body.transfer_amount,payeeOpenid:body.openid,outBillNo:body.out_bill_no
     }))denied();
+    return {billNo:body.out_bill_no as string,body:init.body};
   }catch{denied();}
 }
 
 /** Fixed ordinary-merchant endpoints only. No partner APIs, redirects or
  * catch-all authorization. Transfers have a separate revocable grant. */
 export function commerceTransport(authorize:(capability:CommerceCapability)=>string,
-  authorizeRecovery:(capability:RecoveryCapability)=>string,config?:AppConfig):typeof fetch {
+  authorizeRecovery:(capability:RecoveryCapability)=>string,config?:AppConfig,
+  reservedSupplement?:(billNo:string,body:string)=>Promise<boolean>):typeof fetch {
   const read=recoveryTransport(authorizeRecovery);
   return async(input,init)=>{
     const url=new URL(input instanceof Request?input.url:String(input));
@@ -102,7 +107,15 @@ export function commerceTransport(authorize:(capability:CommerceCapability)=>str
     }
     if(!capability)denied();
     if(capability==='officer.transfer.submit'||capability==='officer.transfer.query'){
-      validateOfficerRequest(config,init,capability==='officer.transfer.submit');
+      const submission=validateOfficerRequest(config,init,capability==='officer.transfer.submit');
+      if(submission){
+        if(!reservedSupplement)denied();
+        authorize('officer.transfer.submit');
+        // Keep the exact approved bytes and endpoint across the asynchronous check.
+        init={...init,method,headers:new Headers(init?.headers),body:submission.body};
+        input=url.href;
+        if(!await reservedSupplement(submission.billNo,submission.body))denied();
+      }
       if(operationBill)authorizeRecovery('bill.read');
     }
     if(capability==='payment.prepare'&&(init?.body!=null||input instanceof Request)){

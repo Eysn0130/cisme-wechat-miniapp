@@ -1,0 +1,4 @@
+.supplement{display:flex;flex-direction:column;gap:16rpx;margin-top:24rpx;padding:28rpx;background:#fff;border-radius:24rpx}
+.supplement--order{margin-top:16rpx;background:transparent;padding:0}
+.supplement .primary{width:100%;margin:0}
+.supplement-next{margin:0;align-self:flex-start;min-height:40px;padding:0}

@@ -1,4 +1,4 @@
-import {legacyGross,officerOrderFacts,officerProfit} from '../../services/sharing-officer';
+import {legacyGross,officerOrderFacts,officerProfit,officerSupplement} from '../../services/sharing-officer';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {officerRewardOffers,prepareOfficerRewardShare,type OfficerRewardOffers} from '../../services/rewards';
 import {prepareRewardDetailImages} from '../../services/reward-images';
@@ -76,7 +76,7 @@ type AgreementDocument=Omit<AgreementIdentity,'effectiveOn'>&{
 type QualificationMotion=''|'entry'|'achieved';
 const reviewCheckIntervalMs=8_000;
 const reviewApprovalMs=760;
-const agreementReset={agreementOpen:false,agreementClosing:false,agreementSeconds:10,agreementAtEnd:false,agreementReady:false,agreementReduced:false};
+const agreementReset={doc:null as AgreementDocument|null,supplementRead:false,agreementOpen:false,agreementClosing:false,agreementSeconds:10,agreementAtEnd:false,agreementReady:false,agreementReduced:false};
 function sameAgreement(agreement:AgreementDocument|null,confirmation:AgreementIdentity|null) {
  return !!agreement?.effectiveOn&&!!confirmation&&agreement.version===confirmation.version&&agreement.digest===confirmation.digest&&agreement.effectiveOn===confirmation.effectiveOn;
 }
@@ -95,7 +95,7 @@ async function orderRow(r:any,confirming:boolean){
 const profitIntervals=[5_000,10_000,20_000,30_000,60_000];
 function awaitingProfit(row:any){
  return !!row?.profit&&!row.profit.review&&!row.profit.closed&&!row.profit.paidAt&&
-  (row.profit.waiting||row.profitSharing?.state==='processing');
+  (row.profit.waiting||row.profit.awaiting||row.profitSharing?.state==='processing');
 }
 function canRequestProfit(row:any){
  const split=row?.profitSharing;
@@ -130,6 +130,7 @@ function orderAmounts(r:any,confirming:boolean,detail=false){
  const label=officerOrderStatus(r),facts=officerOrderFacts(r);
  const split=r.profitSharing;
  const row={...r,...facts,profit,legacyGross:legacyGross(r),cash:officerMoney(facts.retained),
+  receive:detail&&!!profit?.awaiting&&split.canConfirm===true&&!r.disputed,
   requestDeadline:'',
   extra:label!==facts.stage&&label!==profit?.label&&label!=='待核对'&&!r.attributionReviewPending?label:'',
   refund:officerMoney(r.refundedMerchandiseCents),attributionEstimate:officerMoney(r.attributionReviewCents),
@@ -141,7 +142,7 @@ function orderAmounts(r:any,confirming:boolean,detail=false){
   image:orderThumbnail(r.productCode,r.productImage,'/pages/sharing-officer/assets'),variant:catalogSkuLabel(r.productName,r.skuLabel)};
  // An order list has no authority to offer a claim. Only a matching detail can do so.
  if(detail&&canRequestProfit(row)&&typeof split.requestDeadline==='string')row.requestDeadline=officerDate(split.requestDeadline);
- if(profit?.waiting&&!split.requested&&split.netCents>0){
+ if(profit?.waiting&&!profit.transfer&&!split.requested&&split.netCents>0){
   profit.label=unrequestedLabel(row,detail,confirming);
   // The income line already identifies the buyer's outstanding receipt.
   if(profit.label==='待买家确认收货'&&r.fulfillmentState==='shipped')row.stage='';
@@ -162,7 +163,7 @@ Page({
  alive:false,visible:false,epoch:0,session:'',context:0,qrPath:'',
  qualificationKey:'',
  resumePurchases:'',purchaseAttempt:0,
- resumeOrder:'',historyAttempt:0,profitChecks:0,profitCycle:0,
+ resumeOrder:'',receiptCheck:'',historyAttempt:0,profitChecks:0,profitCycle:0,
  profitTimer:null as ReturnType<typeof setTimeout>|null,
  reviewTimer:null as ReturnType<typeof setTimeout>|null,
  reviewApprovalTimer:null as ReturnType<typeof setTimeout>|null,
@@ -184,6 +185,7 @@ Page({
   const session=getApp<IAppOption>().globalData.sessionToken,context=commerceContextRevision();
   if(session!==this.session||context!==this.context){
    this.resumePurchases='';
+   this.receiptCheck='';
    this.resumeOrder='';
    this.stopAgreementTimers();
    this.agreementConsent=null;
@@ -209,7 +211,7 @@ Page({
   this.cleanupQr();
   this.stopAgreementTimers();
   this.agreementConsent=null;
-  this.setData({requestingAll:false,...(this.data.wallet?{wallet:{...this.data.wallet,claimableCount:0}}:{})});
+  this.setData({requestingAll:false,...(this.data.wallet?{wallet:{...this.data.wallet,claimableCount:0,supplement:null}}:{})});
   this.setData({...emptyRecords,sheet:'',busy:false,assets:null,giftShare:null,giftShareBusy:false,detailBusy:false,agreementChecked:false,qualificationMotion:'',qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset});
  },
  onUnload(){this.onHide();this.resumeOrder='';discardQualificationPurchase(this.qualificationKey);this.alive=false;this.setData({...cleared});},
@@ -251,7 +253,8 @@ Page({
     :await officerRead(this,'/v1/me/sharing-officer');
    if(!this.current(epoch))return;
    // Only fields used on this page cross the native data bridge.
-   const wallet:any={claimableCount:claimableCount(response)};
+   const wallet:any={claimableCount:claimableCount(response),
+    supplement:this.data.giftMode||this.data.referrerOnly?null:officerSupplement(response.supplement)};
    for(const key of ['memberId','officer','metrics','orderMonths','customerCount','relation','pendingReferrer','linkReferrer',
     'qualification','applicationOpen','canApply','canShare','rootException','profitConsentRequired'])
     if(response[key]!==undefined)wallet[key]=response[key];
@@ -342,7 +345,7 @@ Page({
    }
   }catch(error){
    if(this.current(epoch)){
-    if(!more&&previous?.claimableCount&&this.data.wallet===previous)this.setData({wallet:{...previous,claimableCount:0}});
+    if(!more&&previous&&this.data.wallet===previous)this.setData({wallet:{...previous,claimableCount:0,supplement:null}});
     if(syncReview&&this.isReviewPending())this.reviewFailures=Math.min(this.reviewFailures+1,2);
     else if([401,403].includes(Number((error as {status?:number})?.status))||(error as {code?:string})?.code==='SHARING_CUSTOMERS_UNAVAILABLE')
      this.setData({...emptyRecords,sheet:'',error:officerError(error)});
@@ -429,13 +432,32 @@ Page({
   this.agreementExit=null;
   this.agreementDeadline=0;
  },
- openAgreement(){
+ supplement({detail:{state}}:WechatMiniprogram.CustomEvent){
+  const {wallet,selected,sheet,tab,busy}=this.data;
+  if(!this.current()||!wallet?.supplement||this.data.pending||this.data.loading||wallet.memberId!==this.data.memberId)return;
+  if(state==='read')return this.openAgreement(true);
+  if(state==='sign'&&!sheet&&!busy&&tab==='overview'&&!this.data.agreementOpen)return this.selectComponent('#supplement')?.confirm();
+  if(state==='start'&&!busy&&!this.data.agreementOpen){
+   if(sheet==='detail'&&selected?.receive&&!this.data.historyLoading&&!this.data.error)return this.selectComponent('#receipt')?.receive();
+   if(!sheet&&tab==='overview')return this.selectComponent('#supplement')?.request();
+  }
+  if(!['next','busy','done','check'].includes(state)||state==='next'&&busy)return;
+  if(state==='check')this.receiptCheck=selected.id;
+  this.stopProfitPolling();
+  if(state==='busy'){this.setData({busy:true});return;}
+  const id=state==='next'?wallet.supplement.awaitingOrderId:selected?.id;
+  if(id){this.resumeOrder=id;this.setData({tab:'orders'});}
+  void this.load();
+ },
+ openAgreement(supplement?:unknown){
   if(!this.current()||this.data.tab!=='overview'||this.data.giftMode||this.data.referrerOnly||this.data.loading||this.data.busy||this.data.pending||this.data.sheet||this.data.agreementOpen)return;
-  if(!this.data.agreement){wx.showToast({title:'协议暂时无法加载',icon:'none'});return;}
+  const supplementRead=supplement===true;
+  const doc=supplementRead?readableAgreement(this.data.wallet?.supplement?.agreement,false):this.data.agreement;
+  if(!doc){wx.showToast({title:'协议暂时无法加载',icon:'none'});return;}
   const attempt=this.data.agreementAttempt+1;
-  this.setData({...agreementReset,agreementOpen:true,agreementReduced:shouldReduceMotion(),agreementAttempt:attempt},()=>{
+  this.setData({...agreementReset,doc,supplementRead,agreementOpen:true,agreementReduced:shouldReduceMotion(),agreementAttempt:attempt},()=>{
    if(!this.readingAgreement(attempt))return;
-   if(this.data.agreement?.effectiveOn&&this.data.canConfirm){
+   if(doc.effectiveOn&&(supplementRead||this.data.canConfirm)){
     this.agreementDeadline=Date.now()+10_000;
     this.agreementTick=setInterval(()=>this.updateAgreementTime(attempt),200);
    }
@@ -493,8 +515,13 @@ Page({
   }else this.openAgreement();
  },
  agree(){
-  const agreement=this.data.agreement;
-  if(!this.data.canConfirm||!this.readingAgreement(this.data.agreementAttempt)||!agreement?.effectiveOn||!this.data.agreementAtEnd||!this.agreementDeadline||Date.now()<this.agreementDeadline)return;
+  const {doc:agreement,supplementRead}=this.data;
+  if(!(supplementRead||this.data.canConfirm)||!this.readingAgreement(this.data.agreementAttempt)||!agreement?.effectiveOn||!this.data.agreementAtEnd||!this.agreementDeadline||Date.now()<this.agreementDeadline)return;
+  if(supplementRead){
+   this.closeAgreement();
+   if(!this.data.busy&&!this.data.loading&&!this.data.pending)this.selectComponent('#supplement')?.accept(agreement);
+   return;
+  }
   this.agreementConsent={version:agreement.version,digest:agreement.digest,effectiveOn:agreement.effectiveOn};
   this.setData({agreementChecked:true});
   this.closeAgreement();
@@ -685,7 +712,7 @@ Page({
  confirmFromOrder(){
   const {selected,sheet,busy,pending,loading,historyLoading,confirmingProfit,agreement}=this.data;
   if(!this.current()||sheet!=='detail'||busy||pending||loading||historyLoading||
-    !confirmingProfit||!agreement?.effectiveOn||!selected?.profit?.waiting||selected.profitSharing.requested===true||
+    !confirmingProfit||!agreement?.effectiveOn||!selected?.profit?.waiting||selected.profit.transfer||selected.profitSharing.requested===true||
     !(selected.profitSharing.netCents>0)||this.data.requestableOrder||this.data.requestNotice)return;
   this.resumeOrder=selected.id;
   this.stopProfitPolling();
@@ -737,8 +764,8 @@ Page({
   const {wallet,tab,sheet,selected,items}=this.data;
   if(sheet&&sheet!=='detail')return;
   const detail=sheet==='detail';
-  const summary=tab==='overview'&&wallet?.policy?.wechatProfitSharing&&
-   (wallet.claimableCount>0||wallet.metrics.pendingCents>0||wallet.metrics.availableCents>0||wallet.metrics.paymentHeldCents>0);
+  const summary=tab==='overview'&&(wallet?.supplement||wallet?.policy?.wechatProfitSharing&&
+   (wallet.claimableCount>0||wallet.metrics.pendingCents>0||wallet.metrics.availableCents>0||wallet.metrics.paymentHeldCents>0));
   const waiting=tab==='orders'&&!sheet?items.filter(awaitingProfit):[];
   if(detail&&!awaitingProfit(selected)&&!this.data.error)return;
   if(!detail&&!summary&&!waiting.length)return;
@@ -756,10 +783,10 @@ Page({
      const latest=await officerRead(this,'/v1/me/sharing-officer');
      if(!current()||this.data.busy||this.data.agreementOpen)return;
      if(latest.memberId!==wallet.memberId||!latest.metrics){
-      this.setData({wallet:{...this.data.wallet,claimableCount:0}});
+      this.setData({wallet:{...this.data.wallet,claimableCount:0,supplement:null}});
       return;
      }
-     this.setData({wallet:{...this.data.wallet,claimableCount:claimableCount(latest),metrics:latest.metrics},metrics:walletAmounts(latest.metrics)});
+     this.setData({wallet:{...this.data.wallet,supplement:officerSupplement(latest.supplement),claimableCount:claimableCount(latest),metrics:latest.metrics},metrics:walletAmounts(latest.metrics)});
     }else if(waiting.length>1){
      // Follow the visible timeline scope. Only replace rows already loaded on this tab.
      const {monthOptions,monthIndex,fulfillmentIndex}=this.data;
@@ -792,7 +819,7 @@ Page({
    }catch(error){
     if(current()&&[401,403,404].includes(Number((error as {status?:number})?.status))){
      this.stopProfitPolling();
-     if(summary)this.setData({wallet:{...this.data.wallet,claimableCount:0}});
+     if(summary)this.setData({wallet:{...this.data.wallet,claimableCount:0,supplement:null}});
      this.setData({...emptyRecords,sheet:'',error:officerError(error)});
     }
    }finally{if(current())this.scheduleProfitPolling();}
@@ -809,6 +836,12 @@ Page({
    if(!current())return;
    if(!data.order?.id||data.order.id!==selected.id||!Array.isArray(data.items))throw {title:'订单详情暂不可用'};
    const row=updatedOrder(selected,data.order,this.data.confirmingProfit);
+   if(row.receive&&this.receiptCheck===row.id){row.receive=false;row.profit.label='补发核对中';}
+   if(selected.profit?.transfer&&awaitingProfit(selected)&&!awaitingProfit(row)&&this.data.wallet?.supplement){
+    const latest=await officerRead(this,'/v1/me/sharing-officer');
+    if(!current()||latest.memberId!==this.data.memberId)return;
+    this.setData({wallet:{...this.data.wallet,supplement:officerSupplement(latest.supplement),metrics:latest.metrics},metrics:walletAmounts(latest.metrics)});
+   }
    const rows=data.items.filter((entry:any)=>entry.kind!=='payment_record').map((entry:any)=>officerHistoryRow(entry,!!row.profit));
    const merged=more?[...this.data.history,...rows]:quiet?[...rows,...this.data.history]:rows;
    const seen=new Set<string>();
@@ -825,6 +858,7 @@ Page({
     ...(quiet&&this.data.history.length?{}:{historyCursor:data.nextCursor??null,historyMore:!!data.hasMore})});
   }catch(error){
    if(!current())return;
+   if(selected.receive)this.setData({selected:{...selected,receive:false}});
    if(selected.profit?.label==='可提取'){
     const stale={...selected,requestDeadline:'',profit:{...selected.profit,label:'状态待核对'}};
     this.setData({selected:stale,items:this.data.items.map(row=>row.id===selected.id?stale:row)});

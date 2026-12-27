@@ -1439,3 +1439,207 @@ it('keeps record disclosure local to the open commission without changing claims
  expect(markup).toContain('已按退款后实付计算');
  expect(markup).toMatch(/wx:if="{{historyOpen}}"[\s\S]+wx:for="{{history}}"[\s\S]+bindtap="moreHistory"/);
 });
+
+const supplementDoc={...profitAgreement,title:'分享官佣金补发确认书',version:'V2.0.5',digest:'e'.repeat(64)};
+const secondTransfer='b6f937cf-7716-4473-a410-520faca39caa';
+const testTicket={mchId:'12345678',appId:'synthetic-app',package:'one-use-test-package'};
+function transferOrder(id=transferId){
+ return {...requestable,id,profitSharing:{...requestable.profitSharing,channel:'merchant_transfer',state:'awaiting_confirmation',
+  requested:true,canConfirm:true,canRequest:false,transferDeadline:'2099-01-01T08:00:00Z'}};
+}
+
+async function supplementFlow(fields:Record<string,unknown>={}){
+ vi.useFakeTimers();m.reducedMotion=true;
+ const batch:any={orderCount:2,consentRequired:false,claimableCount:0,awaitingOrderId:null,...fields};
+ const model={batch,orders:[transferOrder(),transferOrder(secondTransfer)] as any[],ticket:vi.fn().mockResolvedValue(testTicket)};
+ m.read.mockImplementation(async(_p:any,path:string)=>{
+  if(path?.endsWith('/transfer-confirmation'))return model.ticket();
+  if(path?.includes('/orders/'))return {order:model.orders.find(o=>path.includes(o.id)),items:[]};
+  if(path?.includes('/orders?'))return {items:model.orders};
+  return {...profitWallet,supplement:model.batch,claimableCount:0};
+ });
+ const show=vi.fn();
+ Object.assign(wx,{canIUse:vi.fn(()=>true),getAccountInfoSync:()=>({miniProgram:{appId:'synthetic-app'}}),requestMerchantTransfer:show});
+ const p=await mount('consumer');p.onShow();await flush();
+ let definition:any;
+ vi.stubGlobal('Component',(d:any)=>{definition=d;});
+ await import('../../apps/miniprogram/pages/commission/components/officer-supplement/index');
+ vi.unstubAllGlobals();
+ const child:any={...definition.methods,data:structuredClone(definition.data),
+  setData(v:any){Object.assign(this.data,v);},triggerEvent(event:string,detail:any){
+   expect(event).toBe('progress');
+   void p.supplement({detail});
+  }};
+ const sync=()=>child.setData({owner:p.data.memberId,summary:p.data.wallet?.supplement,order:p.data.selected,
+  disabled:Boolean(p.data.loading||p.data.busy||p.data.pending||p.data.historyLoading)});
+ sync();
+ p.selectComponent=(id:string)=>id===(p.data.sheet==='detail'?'#receipt':'#supplement')?child:null;
+ const tap=async(state:string)=>{
+  sync();child.action({currentTarget:{dataset:{state,recipient:'ignored',amountCents:999}}});await flush();
+ };
+ const hide=()=>{definition.pageLifetimes.hide.call(child);p.onHide();};
+ return {p,child,model,tap,batch,show,sync,hide};
+}
+
+it('limits the supplement entry to a server-provided cohort, independently of the ordinary split agreement',async()=>{
+ const {officerSupplement}=await import('../../apps/miniprogram/services/sharing-officer');
+ for(const value of [undefined,null,{}, {orderCount:0,consentRequired:false},{orderCount:34,consentRequired:false},
+   {orderCount:1,consentRequired:1}])expect(officerSupplement(value)).toBeNull();
+ expect(officerSupplement({orderCount:1,consentRequired:false,claimableCount:2,awaitingOrderId:'unsafe/',
+  agreement:supplementDoc,package:'not-for-view'})).toEqual({orderCount:1,consentRequired:false,claimableCount:0,awaitingOrderId:null,agreement:null});
+ const {p,tap,show}=await supplementFlow({consentRequired:true,agreement:profitAgreement,claimableCount:2});
+ expect(p.data.wallet.supplement.agreement).toBeNull();
+ await tap('read');await tap('sign');await tap('start');
+ expect(p.data.agreementOpen).toBe(false);expect(m.command).not.toHaveBeenCalled();expect(show).not.toHaveBeenCalled();
+});
+
+it('requires 10 seconds, the end of the V2.0.5 text and an explicit separate consent before a supplement application',async()=>{
+ const {p,child,tap,batch,show}=await supplementFlow({consentRequired:true,agreement:supplementDoc});
+ expect(p.data).toMatchObject({confirmingProfit:true,agreement:profitAgreement,agreementChecked:false});
+ await tap('read');
+ expect(p.data.doc).toEqual(supplementDoc);expect(p.data.supplementRead).toBe(true);
+ scrollToEnd(p);await vi.advanceTimersByTimeAsync(9999);p.agree();
+ expect(child.data.consent).toBeNull();expect(p.data.agreementOpen).toBe(true);
+ await vi.advanceTimersByTimeAsync(1);p.agree();
+ expect(p.data.agreementChecked).toBe(false);
+ expect(child.data.consent).toEqual({version:'V2.0.5',digest:supplementDoc.digest,effectiveOn:supplementDoc.effectiveOn});
+ await p.operate(confirmProfit);await tap('start');expect(m.command).not.toHaveBeenCalled();
+ child.toggle();await tap('sign');expect(m.command).not.toHaveBeenCalled();
+ child.toggle();await vi.advanceTimersByTimeAsync(10_000);p.agree();expect(child.data.consent).toBeNull();
+ scrollToEnd(p);p.agree();
+ m.command.mockImplementationOnce(async()=>{Object.assign(batch,{consentRequired:false,claimableCount:2});return {confirmed:true};});
+ await tap('sign');expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'confirm_supplement',
+  {agreement:{version:'V2.0.5',digest:supplementDoc.digest,effectiveOn:supplementDoc.effectiveOn,accepted:true}});
+ expect(p.data).toMatchObject({agreementChecked:false,agreement:profitAgreement,confirmingProfit:true});
+ expect(show).not.toHaveBeenCalled();
+});
+
+it('never reuses the supplement consent after the document changes or as a regular application',async()=>{
+ const {p,tap,batch}=await supplementFlow({consentRequired:true,agreement:supplementDoc});
+ await tap('read');scrollToEnd(p);await vi.advanceTimersByTimeAsync(10_000);p.agree();
+ batch.agreement={...supplementDoc,digest:'f'.repeat(64)};
+ await p.load();await tap('sign');await p.operate(confirmProfit);expect(m.command).not.toHaveBeenCalled();
+ p.openAgreement();expect(p.data.doc).toEqual(profitAgreement);
+});
+
+it('requests only the server-selected supplement cohort once, using an empty payload, then reads the next order',async()=>{
+ const {p,tap,batch,model,show}=await supplementFlow({claimableCount:2});
+ const sent=deferred();m.command.mockReturnValueOnce(sent.promise);
+ await tap('start');await tap('start');await p.requestAllProfit();
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'request_supplement',{});
+ expect(p.data.busy).toBe(true);
+ Object.assign(batch,{claimableCount:0,awaitingOrderId:transferId});sent.resolve({requestedCount:2});await flush();
+ expect(p.data).toMatchObject({busy:false,wallet:{supplement:{claimableCount:0,awaitingOrderId:transferId}},metrics:{settledNetCents:'0.00'}});
+ expect(wx.showToast).toHaveBeenCalledWith({title:'已申请补发 2 笔',icon:'none'});
+ await tap('start');expect(m.command).toHaveBeenCalledOnce();
+ await tap('next');
+ expect(p.data).toMatchObject({sheet:'detail',selected:{id:transferId,receive:true,profit:{label:'补发待收款',deadline:'2099-01-01 16:00'}},requestableOrder:''});
+ p.confirmFromOrder();expect(p.data.agreementOpen).toBe(false);
+ expect(show).not.toHaveBeenCalled();expect(model.ticket).not.toHaveBeenCalled();
+});
+
+it('confirms one original in WeChat, never trusts its callback, and offers the next only after checking server status',async()=>{
+ const {p,child,tap,batch,model,show}=await supplementFlow({awaitingOrderId:transferId});
+ await tap('next');await tap('start');await tap('start');
+ expect(show).toHaveBeenCalledOnce();expect(show).toHaveBeenCalledWith(expect.objectContaining(testTicket));
+ expect(model.ticket).toHaveBeenCalledOnce();expect(m.read).toHaveBeenCalledWith(child,'/v1/me/sharing-officer/orders/'+transferId+'/transfer-confirmation');
+ expect(wx.setStorageSync).not.toHaveBeenCalled();
+ expect(JSON.stringify([p.data,child.data])).not.toContain(testTicket.package);
+ const callbacks=show.mock.calls[0]![0];callbacks.success({errMsg:'ok'});callbacks.complete();await flush();
+ expect(p.data).toMatchObject({busy:false,selected:{id:transferId,receive:false,profit:{paidAt:'',label:'补发核对中'}}});
+ await tap('start');expect(model.ticket).toHaveBeenCalledOnce();
+ expect(wx.showToast).not.toHaveBeenCalledWith(expect.objectContaining({title:expect.stringMatching(/已到账|已收款/)}));
+ Object.assign(model.orders[0].profitSharing,{state:'paid',paidAt:'2026-12-26T00:00:00Z',canConfirm:false});
+ batch.awaitingOrderId=secondTransfer;
+ await vi.advanceTimersByTimeAsync(5000);
+ expect(p.data.selected.profit).toMatchObject({label:'补发已到账',paidAt:'2026-12-26 08:00',net:'70.46'});
+ expect(p.data.wallet.supplement.awaitingOrderId).toBe(secondTransfer);
+ await tap('next');expect(p.data.selected.id).toBe(secondTransfer);expect(show).toHaveBeenCalledOnce();
+ expect(m.command).not.toHaveBeenCalled();
+});
+
+it.each(['unsupported','cancel','interrupted','hidden','changed-owner','wrong-app','expired','disputed','no-permission'] as const)(
+ 'does not infer any supplement payment from a %s confirmation',async kind=>{
+ const {p,tap,model,show,hide}=await supplementFlow({awaitingOrderId:transferId});
+ if(kind==='no-permission')delete model.orders[0].profitSharing.canConfirm;
+ if(kind==='expired')model.orders[0].profitSharing.transferDeadline='2020-01-01T00:00:00Z';
+ if(kind==='disputed')model.orders[0].disputed=true;
+ await tap('next');
+ if(kind==='unsupported')vi.mocked(wx.canIUse).mockReturnValue(false);
+ if(kind==='wrong-app')model.ticket.mockResolvedValueOnce({...testTicket,appId:'other-app'});
+ const ticket=deferred();
+ if(kind==='hidden'||kind==='changed-owner')model.ticket.mockReturnValueOnce(ticket.promise);
+ await tap('start');
+ if(kind==='hidden'||kind==='changed-owner'){
+  if(kind==='hidden')hide();else m.token='different-owner';
+  const calls=m.read.mock.calls.length;ticket.resolve(testTicket);await flush();expect(m.read.mock.calls).toHaveLength(calls);
+  if(kind==='hidden'){p.onShow();await flush();expect(p.data.selected.id).toBe(transferId);}
+ }
+ if(kind==='cancel'||kind==='interrupted'){
+  expect(show).toHaveBeenCalledOnce();
+  if(kind==='cancel'){show.mock.calls[0]![0].fail({errMsg:'cancel'});await flush();}
+  else await vi.advanceTimersByTimeAsync(60000);
+  expect(p.data.busy).toBe(false);
+ }else expect(show).not.toHaveBeenCalled();
+ if(['unsupported','expired','disputed','no-permission'].includes(kind))expect(model.ticket).not.toHaveBeenCalled();
+ expect(p.data.selected?.profit.paidAt).toBe('');
+ expect(m.command).not.toHaveBeenCalled();
+});
+
+it('mounts the isolated supplement component only under the authenticated officer page and never a management surface',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const read=(name:string)=>readFile('apps/miniprogram/'+name,'utf8');
+ const json=JSON.parse(await read('pages/sharing-officer/index.json'));
+ expect(json.usingComponents['officer-supplement']).toBe('/pages/commission/components/officer-supplement/index');
+ expect(json.componentPlaceholder['officer-supplement']).toBe('view');
+ const markup=await read('pages/sharing-officer/index.wxml');
+ expect(markup).toContain('wx:if="{{wallet.supplement}}"');
+ expect(markup).toContain('selected.profit.transfer&&wallet.supplement');
+ expect(markup).toContain('!selected.profit.transfer&&selected.profit.waiting');
+ const transfer=await read('pages/commission/components/officer-supplement/index.ts');
+ expect(transfer).toContain('/transfer-confirmation');
+ expect(transfer).toContain('wx.requestMerchantTransfer(');
+ expect(transfer).not.toMatch(/setStorage|\/v1\/management|\/v1\/me\/commission|request_profit|request_all_profit/);
+ for(const surface of ['pages/management-sharing/index','pages/management-members/index','pages/management-members/components/member-inspector/index']){
+  for(const ext of ['ts','json','wxml'])expect(await read(surface+'.'+ext)).not.toMatch(/officer-supplement|transfer-confirmation|requestMerchantTransfer|confirm_supplement|request_supplement/);
+ }
+});
+
+it('reconciles an interrupted supplement request by key without resubmission or a synthetic receipt',async()=>{
+ const {p,tap,batch,show}=await supplementFlow({claimableCount:1});
+ m.command.mockImplementationOnce(async()=>{
+  m.pending={owner,origin:'current',key:'original-supplement-key',action:'request_supplement',management:false};
+  throw {title:'请求中断'};
+ });
+ await tap('start');await tap('start');
+ expect(p.data.pending?.action).toBe('request_supplement');
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'request_supplement',{});
+ m.pending=null;m.read.mockResolvedValueOnce({state:'completed',result:{requestedCount:1}});
+ Object.assign(batch,{claimableCount:0,awaitingOrderId:transferId});
+ await p.recover({currentTarget:{dataset:{}}});
+ expect(m.read).toHaveBeenCalledWith({path:'/v1/me/sharing-officer/commands/original-supplement-key'});
+ expect(p.data).toMatchObject({pending:null,metrics:{settledNetCents:'0.00'},wallet:{supplement:{claimableCount:0,awaitingOrderId:transferId}}});
+ expect(m.command).toHaveBeenCalledOnce();expect(show).not.toHaveBeenCalled();
+});
+
+it('does not open merchant confirmation when a stale supplement pointer resolves to an ordinary order',async()=>{
+ const {p,model,tap,show}=await supplementFlow({awaitingOrderId:transferId});
+ model.orders[0]={...requestable,id:transferId,profitSharing:{...requestable.profitSharing,canConfirm:true}};
+ await tap('next');
+ expect(p.data.selected).toMatchObject({receive:false,profit:{transfer:false,awaiting:false}});
+ await tap('start');
+ expect(show).not.toHaveBeenCalled();expect(model.ticket).not.toHaveBeenCalled();expect(m.command).not.toHaveBeenCalled();
+});
+
+it('restores the original after native WeChat obscures the page without processing a late callback',async()=>{
+ const {p,model,tap,hide,show,batch}=await supplementFlow({awaitingOrderId:transferId});
+ await tap('next');await tap('start');hide();
+ const reads=m.read.mock.calls.length;
+ show.mock.calls[0]![0].success({});await vi.advanceTimersByTimeAsync(120000);
+ expect(m.read).toHaveBeenCalledTimes(reads);
+ Object.assign(model.orders[0].profitSharing,{state:'paid',paidAt:'2026-12-26T04:00:00Z',canConfirm:false});
+ batch.awaitingOrderId=secondTransfer;p.onShow();await flush();
+ expect(p.data).toMatchObject({busy:false,sheet:'detail',selected:{id:transferId,receive:false,profit:{paidAt:'2026-12-26 12:00'}},
+  wallet:{supplement:{awaitingOrderId:secondTransfer}}});
+ expect(model.ticket).toHaveBeenCalledOnce();expect(show).toHaveBeenCalledOnce();expect(m.command).not.toHaveBeenCalled();
+});

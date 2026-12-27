@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {mkdtemp,writeFile,rm,chmod,unlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -146,7 +147,9 @@ it('limits profit sharing traffic to the approved method/path pairs and keeps lo
  expect(network).toHaveBeenCalledTimes(8);
 });
 
-const officerTerms={cutoff:'2026-12-25T00:00:00.000Z',perBillCents:20000,dailyCents:5000000,perUserDailyCents:200000};
+const cohort=Array.from({length:33},(_,n)=>n.toString(16).padStart(64,'0'));
+const officerTerms={cohortSha256:createHash('sha256').update(cohort.join('\n')).digest('hex'),cohortCount:33,
+ effectiveOn:'2026-12-25',cutoff:'2026-12-25T00:00:00.000Z',perBillCents:20000,dailyCents:5000000,perUserDailyCents:200000};
 const officerApproval={...officerTerms,sceneId:'1005'};
 const officerEndpoint='https://api.mch.weixin.qq.com/v3/fund-app/mch-transfer/transfer-bills';
 const officerUrl='https://example.invalid/v1/payments/wechat/transfer-callback';
@@ -154,7 +157,7 @@ const operationUrl='https://api.mch.weixin.qq.com/v3/bill/fundflowbill?bill_date
 async function officerFixture(){
  const f=await fixture();
  const profile={...f.profile,merchantSerial:'MERCHANT_SERIAL',transferSceneId:'1005',transferNotifyUrl:officerUrl};
- const config={...f.config,commerce:{...f.config.commerce,formalProtocol:profile},wechatOfficerTransfer:{...officerTerms,enabled:true}};
+ const config={...f.config,commerce:{...f.config.commerce,formalProtocol:profile},wechatOfficerTransfer:{...officerTerms,cohort,enabled:true}};
  const full={...f.grant,capabilities:['officer.transfer.query','officer.transfer.submit'],officerTransfer:officerApproval};
  const authorize=commerceAuthorization(config,profile);
  const save=(grant:unknown)=>writeFile(f.path,JSON.stringify(grant));
@@ -168,7 +171,8 @@ async function officerFixture(){
 it('requires separate officer read/write scopes and matching approved cutoff, quotas, and scene',async()=>{
  const {config,profile,full,save,authorize}=await officerFixture();
  expect(()=>authorize('officer.transfer.submit')).toThrow();
- for(const change of [{sceneId:'1000'},{enabled:true},{cutoff:'2026-12-26T00:00:00.000Z'},{dailyCents:5000001},
+ for(const change of [{sceneId:'1000'},{enabled:true},{effectiveOn:undefined},{effectiveOn:'2026-12-26'},
+    {cohortSha256:undefined},{cohortSha256:'0'.repeat(64)},{cohortCount:undefined},{cohortCount:32},{cutoff:'2026-12-26T00:00:00.000Z'},{dailyCents:5000001},
     {perBillCents:1},{perUserDailyCents:100000}]){
   await save({...full,officerTransfer:{...officerApproval,...change}});
   expect(()=>authorize('officer.transfer.submit')).toThrow();
@@ -183,7 +187,12 @@ it('requires separate officer read/write scopes and matching approved cutoff, qu
  expect(authorize('officer.transfer.submit')).toBe(full.approvalReference);
  expect(()=>authorize('profitsharing.submit')).toThrow();
  expect(()=>authorize('payment.prepare')).toThrow();
- const paused=commerceAuthorization({...config,wechatOfficerTransfer:{...officerTerms,enabled:false}},profile);
+ for(const change of [{cohort:[]},{cohort:cohort.slice(1)},{cohort:[...cohort].reverse()},{cohortCount:32},{cohortSha256:''}]){
+  const invalid=commerceAuthorization({...config,wechatOfficerTransfer:{...config.wechatOfficerTransfer,...change}},profile);
+  expect(()=>invalid('officer.transfer.submit')).toThrow();
+  expect(()=>invalid('officer.transfer.query')).toThrow();
+ }
+ const paused=commerceAuthorization({...config,wechatOfficerTransfer:{...officerTerms,cohort,enabled:false}},profile);
  expect(()=>paused('officer.transfer.submit')).toThrow();
  expect(paused('officer.transfer.query')).toBe(full.approvalReference);
  expect(()=>commerceAuthorization(config,{...profile,transferSceneId:'1000'})('officer.transfer.submit')).toThrow();
@@ -192,10 +201,14 @@ it('permits only dedicated OF transfers, their original bill query, and signed O
  const f=await officerFixture();
  const network=vi.fn(async()=>new Response('{}')),recovery=vi.fn(()=>f.full.approvalReference);
  vi.stubGlobal('fetch',network);const logs=vi.spyOn(console,'info').mockImplementation(()=>{});
- const transport=commerceTransport(f.authorize,recovery,f.config);
+ const match=vi.fn(async(number:string,body:string)=>number===f.body.out_bill_no&&body===f.submit.body);
+ const transport=commerceTransport(f.authorize,recovery,f.config,match);
  await expect(transport(officerEndpoint,f.submit)).rejects.toThrow();
  await f.save(f.full);
  await expect(commerceTransport(f.authorize,recovery)(officerEndpoint,f.submit)).rejects.toThrow();
+ await expect(commerceTransport(f.authorize,recovery,f.config)(officerEndpoint,f.submit)).rejects.toThrow();
+ for(const change of [{out_bill_no:'OF99887766'},{transfer_amount:4200},{openid:'other_payee'}])
+  await expect(transport(officerEndpoint,{...f.submit,body:JSON.stringify({...f.body,...change})})).rejects.toThrow();
  await expect(transport(officerEndpoint,{...f.submit,headers:{}})).rejects.toThrow();
  for(const diff of [{appid:'wx0000000000000001'},{out_bill_no:'CS12345678'},{transfer_scene_id:'1000'},
    {transfer_amount:20001},{transfer_remark:'bonus'},{transfer_scene_report_infos:[]},{user_name:'unnecessary'},
@@ -218,4 +231,17 @@ it('permits only dedicated OF transfers, their original bill query, and signed O
  await expect(transport(query,{method:'GET',headers:f.headers})).rejects.toThrow();
  await expect(transport(operationUrl,{method:'GET',headers:f.headers})).rejects.toThrow();
  expect(network).toHaveBeenCalledTimes(4);
+});
+
+
+it('checks the exact live grant again after an asynchronous cohort lookup',async()=>{
+ const f=await officerFixture(),network=vi.fn();
+ vi.stubGlobal('fetch',network);
+ await f.save(f.full);
+ const transport=commerceTransport(f.authorize,()=>f.full.approvalReference,f.config,async()=>{
+  await f.save({...f.full,capabilities:['officer.transfer.query']});
+  return true;
+ });
+ await expect(transport(officerEndpoint,f.submit)).rejects.toMatchObject({code:'FORMAL_COMMERCE_NOT_AUTHORIZED'});
+ expect(network).not.toHaveBeenCalled();
 });

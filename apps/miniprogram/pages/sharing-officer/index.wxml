@@ -137,6 +137,7 @@
        <text class="officer-claim-scope">逐笔转入本人微信零钱</text>
       </block>
      </view>
+     <officer-supplement wx:if="{{wallet.supplement}}" id="supplement" owner="{{memberId}}" summary="{{wallet.supplement}}" disabled="{{loading||busy||pending}}" bind:progress="supplement"/>
      <view wx:if="{{(confirmingProfit||wallet.policy.wechatProfitSharing)&&(hasDashboard?rulesOpen:(canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-profit-rule">
       <view class="rule-heading"><text class="officer-strong">微信分账</text><text>按扣除退款后的商品实付计算</text></view>
       <view class="rule-rates" aria-label="税前佣金 30%，减去预留税费 3%，净收益 27%">
@@ -265,7 +266,8 @@
    <text class="officer-order-number" user-select="{{true}}">{{selected.orderNumber}}</text>
    <view wx:if="{{selected.refundedMerchandiseCents}}" class="officer-detail-row"><text>已退商品款</text><text>¥{{selected.refund}}</text></view>
    <view aria-live="polite"><include src="/templates/officer-profit.wxml"/></view>
-   <block wx:if="{{selected.profit.waiting&&!selected.profitSharing.requested&&selected.profitSharing.netCents>0}}">
+   <officer-supplement wx:if="{{selected.profit.transfer&&wallet.supplement}}" id="receipt" owner="{{memberId}}" summary="{{wallet.supplement}}" order="{{selected}}" disabled="{{loading||busy||pending||historyLoading||error}}" bind:progress="supplement"/>
+   <block wx:if="{{!selected.profit.transfer&&selected.profit.waiting&&!selected.profitSharing.requested&&selected.profitSharing.netCents>0}}">
     <text wx:if="{{selected.requestDeadline&&!requestNotice}}" class="officer-request-note">微信分账 · {{selected.requestDeadline}} 前提取</text>
     <text wx:if="{{requestNotice}}" class="officer-request-note" aria-live="polite">{{requestNotice}}</text>
     <button wx:elif="{{requestableOrder&&requestableOrder===selected.id&&!pending&&!error}}" class="primary officer-request {{busy||loading||historyLoading?'primary--disabled':''}}" disabled="{{busy||loading||historyLoading}}" data-id="{{selected.id}}" bindtap="requestProfit" loading="{{busy}}">提至微信零钱</button>
@@ -338,26 +340,26 @@
  </view>
  <view wx:if="{{agreementOpen}}" class="officer-agreement-overlay {{agreementClosing ? 'officer-agreement-overlay--closing' : ''}} {{agreementReduced ? 'officer-agreement-overlay--still' : ''}}">
   <view class="officer-agreement-scrim" catchtouchmove="stop" aria-hidden="true"/>
-  <view class="officer-agreement-panel" aria-role="dialog" aria-modal="true" aria-label="{{agreement.title}}">
+  <view class="officer-agreement-panel" aria-role="dialog" aria-modal="true" aria-label="{{doc.title}}">
    <view class="officer-agreement-head">
-    <text class="officer-agreement-title">{{agreement.title}}</text>
+    <text class="officer-agreement-title">{{doc.title}}</text>
     <button class="officer-agreement-close" bindtap="closeAgreement" aria-label="关闭协议"><image src="/assets/icons/close-plum.svg" aria-hidden="true"/></button>
    </view>
    <scroll-view id="officer-agreement-scroll" class="officer-agreement-scroll" scroll-y enhanced show-scrollbar="{{false}}" bounces="{{false}}" lower-threshold="{{2}}" data-attempt="{{agreementAttempt}}" bindscroll="agreementScroll" bindscrolltolower="agreementEnd" aria-label="协议全文">
     <view id="officer-agreement-body" class="officer-agreement-body">
-     <view class="officer-agreement-cover"><text class="officer-agreement-brand">{{agreement.brand}}</text><text class="officer-agreement-subtitle">{{agreement.subtitle}}</text><text wx:for="{{agreement.tagline}}" wx:key="*this" class="officer-agreement-tagline">{{item}}</text><text wx:if="{{agreement.draftNotice}}" class="officer-agreement-draft">{{agreement.draftNotice}}</text></view>
-     <view class="officer-agreement-parties"><text wx:for="{{agreement.parties}}" wx:key="*this" user-select="{{true}}">{{item}}</text></view>
-     <text class="officer-agreement-intro" user-select="{{true}}">{{agreement.introduction}}</text>
-     <view wx:for="{{agreement.sections}}" wx:for-item="section" wx:key="heading" class="officer-agreement-section">
+     <view class="officer-agreement-cover"><text class="officer-agreement-brand">{{doc.brand}}</text><text class="officer-agreement-subtitle">{{doc.subtitle}}</text><text wx:for="{{doc.tagline}}" wx:key="*this" class="officer-agreement-tagline">{{item}}</text><text wx:if="{{doc.draftNotice}}" class="officer-agreement-draft">{{doc.draftNotice}}</text></view>
+     <view class="officer-agreement-parties"><text wx:for="{{doc.parties}}" wx:key="*this" user-select="{{true}}">{{item}}</text></view>
+     <text class="officer-agreement-intro" user-select="{{true}}">{{doc.introduction}}</text>
+     <view wx:for="{{doc.sections}}" wx:for-item="section" wx:key="heading" class="officer-agreement-section">
       <text class="officer-agreement-h2">{{section.heading}}</text>
       <text wx:for="{{section.paragraphs}}" wx:key="text" class="officer-agreement-paragraph officer-agreement-paragraph--{{item.kind}}" user-select="{{true}}">{{item.kind==='bullet'?'• ':''}}{{item.text}}</text>
      </view>
-     <view class="officer-agreement-end"><text wx:for="{{agreement.closing}}" wx:key="*this" user-select="{{true}}">{{item}}</text></view>
+     <view class="officer-agreement-end"><text wx:for="{{doc.closing}}" wx:key="*this" user-select="{{true}}">{{item}}</text></view>
     </view>
    </scroll-view>
    <view class="officer-agreement-footer">
-    <text wx:if="{{agreement.effectiveOn&&canConfirm&&!agreementAtEnd}}" class="officer-agreement-hint">请滑至协议末尾</text>
-    <button class="primary officer-agreement-accept {{!agreementReady ? 'primary--disabled' : ''}}" bindtap="agree" disabled="{{!agreementReady}}">{{!agreement.effectiveOn?'协议尚未生效':!canConfirm?'完成购买后可同意':agreementSeconds?'同意协议（'+agreementSeconds+' 秒）':'同意协议'}}</button>
+    <text wx:if="{{doc.effectiveOn&&(canConfirm||supplementRead)&&!agreementAtEnd}}" class="officer-agreement-hint">请滑至协议末尾</text>
+    <button class="primary officer-agreement-accept {{!agreementReady ? 'primary--disabled' : ''}}" bindtap="agree" disabled="{{!agreementReady}}">{{!doc.effectiveOn?'协议尚未生效':!canConfirm&&!supplementRead?'完成购买后可同意':agreementSeconds?'同意协议（'+agreementSeconds+' 秒）':'同意协议'}}</button>
    </view>
   </view>
  </view>

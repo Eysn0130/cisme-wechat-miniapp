@@ -64,6 +64,28 @@ describe('personal-data inventory gate',()=>{
     for(const surface of ['catalog_management_audit','support_ai_suggested_reply'])expect(boundaries.has(surface),surface).toBe(true);
   });
 
+  it('restricts merchant confirmation to the isolated test flow and owner-only officer supplement',async()=>{
+    const manifest=await inventory();
+    const api='wx.requestMerchantTransfer';
+    expect(manifest.wechatApis.filter(item=>item===api)).toEqual([api]);
+    const boundaries=manifest.privacyBoundaries.filter(item=>item.surface===api);
+    expect(boundaries).toHaveLength(1);
+    for(const phrase of ['33 笔原单','V2.0.5','1005','WAIT_USER_CONFIRM','管理端仅查看状态'])expect(JSON.stringify(boundaries)).toContain(phrase);
+    const mini=join(root,'apps/miniprogram');
+    const callSites=[],ticketSites=[];
+    for(const path of await files(mini,['.ts'])){
+      const code=await readFile(path,'utf8');
+      if(/wx\.requestMerchantTransfer\s*\(/.test(code))callSites.push(relative(mini,path));
+      if(code.includes('/transfer-confirmation'))ticketSites.push(relative(mini,path));
+    }
+    const component='pages/commission/components/officer-supplement/index.ts';
+    expect(callSites).toEqual([component,'pages/commission/index.ts']);
+    expect(ticketSites).toEqual([component]);
+    const isolated=await readFile(join(mini,'pages/commission/index.ts'),'utf8');
+    expect(isolated).toContain('!this.data.isolatedTransfer');
+    expect(isolated).not.toContain('/v1/me/sharing-officer');
+  });
+
   it('requires an inventory review whenever migrations change',async()=>{
     const manifest=await inventory();
     const hash=createHash('sha256');

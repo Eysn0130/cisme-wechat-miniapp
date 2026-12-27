@@ -1,13 +1,14 @@
 import {issueSessionToken} from '../../services/api/src/auth';
-import {OfficerTransferInbox,stageHistoricalTransfers} from '../../services/api/src/sharingOfficerTransferChannel';
-import type {OfficerTransferResult,OfficerTransferBinding,WechatOfficerTransferClient} from '../../services/api/src/wechatOfficerTransferProtocol';
+import {OfficerTransferInbox,stageHistoricalTransfers,supplementFingerprintSql} from '../../services/api/src/sharingOfficerTransferChannel';
+import {verifySupplementDispatch} from '../../services/api/src/formalPaymentProtocol';
+import {officerTransferBody,type OfficerTransferResult,type OfficerTransferBinding,type WechatOfficerTransferClient} from '../../services/api/src/wechatOfficerTransferProtocol';
 import {SharingProfitBills} from '../../services/api/src/sharingProfitBill';
 import {SharingProfitWorker} from '../../services/api/src/sharingProfit';
 import {sharingProfitAgreement} from '../../services/api/src/sharingOfficer';
 import type {ProfitSharingBinding,WechatProfitSharingClient} from '../../services/api/src/wechatProfitSharingProtocol';
 import {DomainError} from '@cisme/domain';
 import {readFile} from 'node:fs/promises';
-import {createCipheriv,generateKeyPairSync,randomBytes,randomUUID,sign} from 'node:crypto';
+import {createCipheriv,createHash,generateKeyPairSync,randomBytes,randomUUID,sign} from 'node:crypto';
 import {beforeAll,afterAll,it,expect} from 'vitest';
 import {loadConfig} from '@cisme/config';
 import {testPool,resetDatabase,TEST_DATABASE_URL} from '@cisme/testkit';
@@ -111,7 +112,7 @@ beforeAll(async()=>{
  await pool.query("INSERT INTO catalog_inventory_level(sku_id,stock_on_hand,updated_by) VALUES($1,100,'fixture')",[sku]);
  qualProduct=(await pool.query(`INSERT INTO catalog_product(code,name,source_kind,qualification_status,publication_status,created_by,updated_by,published_at) VALUES('aigerong-scalp-repair-essence-100','合成精华套组','synthetic_test','eligible','published','fixture','fixture',now()) RETURNING id`)).rows[0].id;
  qualSku=(await pool.query(`INSERT INTO catalog_sku(product_id,code,label,created_by,updated_by) VALUES($1,'QUALIFYING_ESSENCE','100mL','fixture','fixture') RETURNING id`,[qualProduct])).rows[0].id;
- await pool.query("INSERT INTO catalog_inventory_level(sku_id,stock_on_hand,updated_by) VALUES($1,190,'fixture')",[qualSku]);
+ await pool.query("INSERT INTO catalog_inventory_level(sku_id,stock_on_hand,updated_by) VALUES($1,240,'fixture')",[qualSku]);
  address=randomUUID();await pool.query(`INSERT INTO member_delivery_address(id,member_id,encrypted_payload,payload_hmac,key_version,label,client_request_key) VALUES($1,$2,'synthetic-only',$3,'fixture','home','sharing-fixture-address')`,[address,buyer.memberId,'a'.repeat(64)]);
 });
 afterAll(async()=>{await transferApp?.close();await app?.close();await pool.end();});
@@ -928,7 +929,12 @@ it('locks a sourced checkout without the visit request or background bind, prese
   // orders carry the immutable route all the way through the real intent API.
   const cutoverQuote=await expectOk(quote(shopper,target,{shareId,visitKey:'checkout-before-switch-0001'},'before-switch'));
   const beforeCutover=await create(shopper,cutoverQuote.id,'before-switch');
+  // The exceptional cohort must never opt a newly-paid promotion into a transfer.
+  const cohort=Array.from({length:33},()=>randomBytes(32).toString('hex')).sort();
   const profitConfig={...checkoutConfig,wechatProfitSharingEnabled:true,wechatProfitSharingEffectiveOn:'2026-01-01',
+   wechatOfficerTransfer:{enabled:true,cutoff:'2026-01-01T00:00:00.000Z',effectiveOn:'2026-01-02',
+    perBillCents:20000,perUserDailyCents:200000,dailyCents:5000000,cohortCount:33,cohort,
+    cohortSha256:createHash('sha256').update(cohort.join('\n')).digest('hex')},
    wechatProfitSharing:{effectiveOn:'2026-01-01',maxBps:3000,relationType:'PARTNER' as const,freezeDays:30}};
   const calls:boolean[]=[];
   channel.createJsapiPrepay=async input=>{calls.push(input.profitSharing===true);
@@ -962,6 +968,8 @@ it('locks a sourced checkout without the visit request or background bind, prese
     expect((await expectOk(before.inject({method:'GET',url:'/v1/me/sharing-officer',headers:auth(officer)}))).policy)
      .toMatchObject({bankPayoutRetired:true,wechatProfitSharing:false,wechatOfficerTransfer:false});
     const routed=await expectOk(createNew());
+    expect((await pool.query('SELECT channel,agreement_version,transfer_cutoff FROM sharing_profit_order WHERE order_id=$1',[routed.id])).rows)
+     .toEqual([{channel:'profit_sharing',agreement_version:'V2.0.4',transfer_cutoff:null}]);
     expect((await oldOrder('stale')).json().code).toBe('SHARING_TERMS_UNAVAILABLE');
     const prepay=(who:any,id:string)=>expectOk(active.inject({method:'POST',url:'/v1/me/orders/'+id+'/payment-intent',headers:auth(who)}));
     const stale=await active.inject({method:'POST',url:'/v1/me/orders/'+beforeCutover.id+'/payment-intent',headers:auth(shopper)});
@@ -3253,4 +3261,275 @@ it('refuses a fresh wait that follows an unreviewed query-only hold or reservati
  }
  expect(await service.memberCommand(f.member,randomUUID(),'request_all_profit',{},principal)).toEqual({requested:false,requestedCount:0});
  expect(f.submitted).toHaveLength(0);
+});
+
+// The full 33-order cutover has a separate enrollment suite. Exercise the
+// post-enrollment service against synthetic paid originals and their own
+// fingerprints. No real credentials, network client or payee are used.
+it('enrolls exactly the reviewed 33 originals once and checks the reserved recipient and payload at dispatch',async()=>{
+ const s=await supplementFixture(33),extra=await s.seed();
+ const {options,rules,gateway}=s,profile={appId,merchantId};
+ const count=async()=>Number((await pool.query("SELECT count(*) FROM sharing_profit_order WHERE channel='merchant_transfer'")).rows[0].count);
+ const before=await count();
+ const stage=()=>stageHistoricalTransfers(pool,options,profile,gateway);
+ const actual=rules.cohort,proof=rules.cohortSha256;
+ rules.cutoff=new Date().toISOString();
+ rules.enabled=false;expect(await stage()).toBe(0);
+ rules.enabled=true;
+ rules.cohort=[...actual.slice(0,-1),'f'.repeat(64)];
+ await expect(stage()).rejects.toMatchObject({code:'SHARING_SUPPLEMENT_UNVERIFIED'});
+ rules.cohortSha256=createHash('sha256').update(rules.cohort.join('\n')).digest('hex');
+ await expect(stage()).rejects.toMatchObject({code:'SHARING_SUPPLEMENT_SCOPE_CHANGED'});
+ expect(await count()).toBe(before);
+ rules.cohort=actual;rules.cohortSha256=proof;
+ expect((await Promise.all([stage(),stage()])).sort((a,b)=>a-b)).toEqual([0,33]);
+ expect(await count()).toBe(before+33);
+ const added=await pool.query(`SELECT ${supplementFingerprintSql} AS digest
+  FROM effective_commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
+  JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
+  JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
+  JOIN commerce_payment_attempt a ON a.order_id=o.id WHERE o.id=$1`,[extra.order.id]);
+ rules.cohort=[...actual.slice(1),added.rows[0].digest].sort();
+ rules.cohortSha256=createHash('sha256').update(rules.cohort.join('\n')).digest('hex');
+ await expect(stage()).rejects.toMatchObject({code:'SHARING_SUPPLEMENT_SCOPE_CHANGED'});
+ expect((await s.wallet()).supplement).toBeUndefined();
+ rules.cohort=actual;rules.cohortSha256=proof;
+ expect(await extra.read()).toBeUndefined();
+ expect((await s.wallet()).supplement).toMatchObject({orderCount:33,consentRequired:true,claimableCount:0});
+ await s.accept();await s.sale.release();await s.run();
+ expect(s.submitted).toHaveLength(0);
+ expect(await s.request()).toMatchObject({requestedCount:1});
+ const channel=s.channel,send=channel.createOfficerTransfer.bind(channel);
+ const dispatch={...options,commerce:{...options.commerce,formalProtocol:{...profile,transferNotifyUrl:gateway.notifyUrl}}} as unknown as Parameters<typeof verifySupplementDispatch>[1];
+ let verified=false;
+ channel.createOfficerTransfer=async binding=>{
+  const check=(bill:string,body:string)=>verifySupplementDispatch(pool,dispatch,bill,body);
+  const body=officerTransferBody(binding);
+  expect(await check(binding.outBillNo,body)).toBe(true);
+  expect(await check(binding.outBillNo,body.replace('"transfer_amount":8046','"transfer_amount":8047'))).toBe(false);
+  expect(await check(binding.outBillNo,body.replace(binding.payeeOpenid,'changed-recipient'))).toBe(false);
+  expect(await check('OF'+randomBytes(15).toString('hex'),body)).toBe(false);
+  verified=true;
+  return send(binding);
+ };
+ await s.run();
+ expect(verified).toBe(true);
+ expect(s.submitted).toHaveLength(1);
+ expect((await s.sale.read()).transfer_state).toBe('WAIT_USER_CONFIRM');
+ expect(await count()).toBe(before+33);
+ expect(await extra.read()).toBeUndefined();
+},30000);
+
+async function supplementFixture(count=1,holdDays=0){
+ const w=await walletFixture(),{f,principal}=w;
+ const originals=[w.sale];
+ if(holdDays)await pool.query(`INSERT INTO sharing_policy(enabled,priority,self_purchase,basis_points,release_days,reason,created_principal)
+  VALUES(true,'first',false,3000,$1,'合成补发等待期','fixture')`,[holdDays]);
+ for(let i=1;i<count;i++)originals.push(await w.seed());
+ const proofs=await pool.query(`SELECT o.id,${supplementFingerprintSql} AS digest
+   FROM effective_commission_order_snapshot s JOIN commerce_order o ON o.id=s.order_id
+   JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
+   JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
+   JOIN commerce_payment_attempt a ON a.order_id=o.id AND a.state='paid'
+   WHERE o.id=ANY($1::uuid[])`,[originals.map(sale=>sale.order.id)]);
+ expect(proofs.rowCount).toBe(count);
+ const cohort=[...proofs.rows.map(row=>row.digest as string),...Array.from({length:33-count},()=>randomBytes(32).toString('hex'))].sort();
+ const rules={...w.options.wechatOfficerTransfer,effectiveOn:new Date(Date.now()+8*3600_000).toISOString().slice(0,10),
+  cohort,cohortCount:cohort.length,cohortSha256:createHash('sha256').update(cohort.join('\n')).digest('hex')};
+ const options={...w.options,wechatOfficerTransfer:rules};
+ const enroll=async()=>{
+  for(const row of proofs.rows)await pool.query(`WITH registered AS (
+    INSERT INTO sharing_profit_order(order_id,channel,agreement_version,effective_on,transfer_cutoff,transfer_notify_url)
+     VALUES($1,'merchant_transfer','V2.0.5',$2,$3,$4) RETURNING order_id)
+    INSERT INTO sharing_profit_event(order_id,event,evidence_sha256)
+     SELECT order_id,'HISTORICAL_TRANSFER_ROUTED',$5 FROM registered
+     UNION ALL SELECT order_id,'SUPPLEMENT_COHORT_PINNED',$6 FROM registered`,
+    [row.id,rules.effectiveOn,rules.cutoff,w.gateway.notifyUrl,row.digest,rules.cohortSha256]);
+ };
+ let allowed=true;
+ const authorize=()=>{if(!allowed)throw new DomainError('SHARING_TRANSFER_UNAVAILABLE','not authorized',503);};
+ const service=new SharingOfficerService(pool,authority,options,()=>{},authorize),finance=new SharingOfficerFinance(service);
+ const profile={appId,merchantId},worker=new SharingProfitWorker(pool,options,profile,f.channel,{...w.gateway,authorize});
+ const inbox=new OfficerTransferInbox(pool,options,profile,w.channel,{apiV3Key,publicKeys:binding.platformKeys});
+ const wallet=()=>service.mine(f.member,principal);
+ const command=(action:string,input:Record<string,unknown>={},key:string=randomUUID())=>service.memberCommand(f.member,key,action,input,principal);
+ const agree=(version:'V2.0.4'|'V2.0.5'='V2.0.5')=>{
+  const doc=sharingProfitAgreement(version==='V2.0.5'?rules.effectiveOn:f.terms.effectiveOn,version);
+  return {agreement:{version,digest:doc.digest,effectiveOn:doc.effectiveOn,accepted:true}};
+ };
+ const accept=()=>command('confirm_supplement',agree());
+ const request=(key:string=randomUUID())=>command('request_supplement',{},key);
+ const run=async(sale=w.sale)=>{await sale.ready();expect(await worker.runOne()).toBe(true);};
+ return {...w,service,finance,rules,options,originals,wallet,command,accept,agree,request,run,worker,inbox,enroll,grant:(value:boolean)=>{allowed=value;}};
+}
+
+it('keeps supplement approval, original payment intent, identity and confirmations separate from V2.0.4',async()=>{
+ const s=await supplementFixture(),{f,sale,wallet,service,principal,command,agree,request}=s;
+ expect(await wallet()).not.toHaveProperty('supplement');
+ expect((await wallet()).profitAgreement).toMatchObject({version:'V2.0.4'});
+ expect((await service.mine(manager.memberId,principal)).applicationAgreement).toMatchObject({version:'V2.0.4'});
+ await expect(s.accept()).rejects.toMatchObject({code:'SHARING_AGREEMENT_NOT_EFFECTIVE'});
+ await s.enroll();
+ expect(await wallet()).toMatchObject({profitConsentRequired:true,claimableCount:0,supplement:{
+  orderCount:1,consentRequired:true,agreement:{version:'V2.0.5',effectiveOn:s.rules.effectiveOn},claimableCount:0,awaitingOrderId:null}});
+ expect(await service.mine(f.member,'wechat_miniprogram:'+randomUUID())).not.toHaveProperty('supplement');
+ await expect(service.memberCommand(f.member,randomUUID(),'confirm_supplement',agree(),'wechat_miniprogram:'+randomUUID()))
+  .rejects.toMatchObject({code:'SHARING_AGREEMENT_NOT_EFFECTIVE'});
+ await expect(command('confirm_profit',agree())).rejects.toMatchObject({code:'SHARING_AGREEMENT_CHANGED'});
+ await expect(command('confirm_supplement',agree('V2.0.4'))).rejects.toMatchObject({code:'SHARING_AGREEMENT_CHANGED'});
+ for(const action of ['confirm_supplement','request_supplement'])
+  await expect(s.finance.command(manager.memberId,randomUUID(),action,{})).rejects.toMatchObject({code:'SHARING_ACTION_INVALID'});
+ for(const input of [{memberId:f.member},{amountCents:8046},{payeeOpenid:f.openid},{orderId:sale.order.id},{orderIds:[sale.order.id]}])
+  await expect(command('request_supplement',input)).rejects.toMatchObject({code:'SHARING_INPUT_INVALID'});
+ await command('confirm_profit',agree('V2.0.4'));
+ expect(await wallet()).toMatchObject({profitConsentRequired:false,supplement:{consentRequired:true}});
+ const emptyKey=randomUUID(),empty={requested:false,requestedCount:0};
+ expect(await request(emptyKey)).toEqual(empty);
+ await s.run();expect((await sale.read()).issue).toBe('AWAITING_RELEASE');
+ await sale.release();await s.run();
+ expect((await sale.read()).issue).toBe('AWAITING_CONSENT');
+ expect(s.submitted).toHaveLength(0);
+ await s.accept();
+ const ordinary=await f.next();
+ expect(await wallet()).toMatchObject({claimableCount:1,supplement:{claimableCount:1,consentRequired:false}});
+ await s.run();expect((await sale.read()).issue).toBe('AWAITING_REQUEST');
+ expect(s.submitted).toHaveLength(0);
+ expect(await request(emptyKey)).toEqual(empty);
+ await expect(command('request_profit',{orderId:sale.order.id})).rejects.toMatchObject({code:'SHARING_PROFIT_REQUEST_UNAVAILABLE'});
+ expect(await command('request_all_profit')).toEqual({requested:true,requestedCount:1});
+ expect(await wallet()).toMatchObject({claimableCount:0,supplement:{claimableCount:1}});
+ expect((await ordinary.detail()).order.profitSharing).toMatchObject({requested:true});
+ s.grant(false);expect((await wallet()).supplement?.claimableCount).toBe(0);
+ expect(await request()).toEqual(empty);s.grant(true);
+ const key=randomUUID(),accepted={requested:true,requestedCount:1};
+ expect(await Promise.all([request(key),request(key)])).toEqual([accepted,accepted]);
+ expect(await request()).toEqual(empty);
+ expect(await s.service.commandStatus(f.member,key)).toEqual({state:'completed',result:accepted});
+ expect((await pool.query("SELECT FROM sharing_profit_event WHERE order_id=$1 AND event='MEMBER_REQUESTED'",[sale.order.id])).rowCount).toBe(1);
+ expect(await sale.read()).toMatchObject({submissions:0,started_at:null,out_order_no:null});
+ expect(s.submitted).toHaveLength(0);
+ await s.run();
+ expect(s.submitted).toEqual([expect.objectContaining({payeeOpenid:f.openid,amountCents:8046})]);
+ expect((await wallet()).supplement).toMatchObject({claimableCount:0,awaitingOrderId:sale.order.id});
+ const detail=await s.finance.orderDetail(f.member,sale.order.id,false,{},principal);
+ expect(detail.order.profitSharing).toMatchObject({channel:'merchant_transfer',requested:true,state:'awaiting_confirmation',canConfirm:true});
+ expect((await s.finance.orderDetail(f.member,sale.order.id,false,{},'wechat_miniprogram:'+randomUUID())).order.profitSharing)
+  .not.toHaveProperty('canConfirm');
+ expect((await s.finance.orderDetail(manager.memberId,sale.order.id,true)).order.profitSharing).not.toHaveProperty('canConfirm');
+ for(const raw of [f.openid,s.rules.cohortSha256,'only-the-payee-may-see-this',s.submitted[0]!.outBillNo])
+  expect(JSON.stringify([await wallet(),detail])).not.toContain(raw);
+ expect((await s.inbox.confirmation(f.member,principal,sale.order.id)).package).toBe('only-the-payee-may-see-this');
+ expect((await sale.read()).paid_at).toBeNull();
+ s.finish(s.submitted[0]!);s.rules.enabled=false;
+ await s.run();
+ expect(await sale.read()).toMatchObject({state:'paid',net_cents:'8046'});
+ expect(s.submitted).toHaveLength(1);
+ expect(await wallet()).not.toHaveProperty('supplement'); // No active supplement entry after the last receipt.
+});
+
+it('binds supplement grants to the enrolled original and exact receiver, with no fallback after identity or cohort drift',async()=>{
+ const s=await supplementFixture(),{f,sale,rules,request,wallet}=s;
+ await s.enroll();await sale.release();await s.accept();
+ expect((await wallet()).supplement?.claimableCount).toBe(1);
+ rules.enabled=false;
+ await expect(request()).rejects.toMatchObject({code:'SHARING_TRANSFER_UNAVAILABLE'});
+ expect((await wallet()).supplement?.claimableCount).toBe(0);
+ rules.enabled=true;
+ const results=await Promise.all([request(),request()]);
+ expect(results).toEqual(expect.arrayContaining([{requested:true,requestedCount:1},{requested:false,requestedCount:0}]));
+ const digest=rules.cohortSha256;
+ rules.cohortSha256='f'.repeat(64);
+ expect(await wallet()).not.toHaveProperty('supplement');
+ await expect(request()).rejects.toMatchObject({code:'SHARING_TRANSFER_UNAVAILABLE'});
+ rules.cohortSha256=digest;
+ await pool.query('UPDATE wechat_identity SET openid=$1 WHERE member_id=$2 AND openid=$3',['changed-'+randomUUID(),f.member,f.openid]);
+ expect(await wallet()).not.toHaveProperty('supplement');
+ await s.run();
+ expect(await sale.read()).toMatchObject({state:'waiting',issue:'SOURCE_MISMATCH',submissions:0,out_order_no:null});
+ expect(s.submitted).toHaveLength(0);
+});
+
+it('enforces supplement receipt, original wait, dispute and cash limits before collecting a fresh request',async()=>{
+ const s=await supplementFixture(2,7),{sale,rules,request,wallet}=s;
+ const waiting=s.originals[1]!;
+ await s.enroll();await s.accept();await sale.release();await waiting.release();
+ expect((await wallet()).supplement).toMatchObject({orderCount:2,claimableCount:1});
+ await s.run(waiting);expect((await waiting.read()).issue).toBe('AWAITING_RELEASE');
+ rules.perBillCents=8000;
+ expect((await wallet()).supplement?.claimableCount).toBe(0);
+ const empty={requested:false,requestedCount:0};
+ expect(await request()).toEqual(empty);
+ await refund(sale.order,1000,sale.payment,{beforeApply:async()=>{
+  expect((await wallet()).supplement?.claimableCount).toBe(0);
+  expect(await request()).toEqual(empty);
+ }});
+ rules.perUserDailyCents=7700;expect(await request()).toEqual(empty);
+ rules.perUserDailyCents=8000;
+ expect(await request()).toEqual({requested:true,requestedCount:1});
+ rules.perUserDailyCents=7700;await s.run();
+ expect(await sale.read()).toMatchObject({issue:'DAILY_LIMIT',submissions:0});
+ rules.perUserDailyCents=8000;await s.run();
+ expect(s.submitted).toEqual([expect.objectContaining({amountCents:7776})]);
+ expect((await waiting.read()).submissions).toBe(0);
+});
+
+it('reserves a supplement offset once and recovers the same signed original after a missing transfer response',async()=>{
+ const s=await supplementFixture(2),{f,sale,request}=s,second=s.originals[1]!;
+ await s.enroll();await s.accept();
+ // A real paid split in the isolated ledger is the recovery source. The
+ // ordinary order is never re-routed or authorized by the supplement tap.
+ await f.accept();
+ const source=await f.next();
+ await source.request();await source.ready();await f.worker.runOne();await source.ready();await f.worker.runOne();
+ await refund(source.order,29800,source.payment);
+ await sale.release();await second.release();
+ await pool.query(`UPDATE sharing_profit_order SET next_at=CASE WHEN order_id=$1 THEN now()-interval '4 hours'
+   ELSE now()-interval '3 hours' END WHERE order_id IN ($1,$2)`,[sale.order.id,second.order.id]);
+ expect((await s.wallet()).supplement?.claimableCount).toBe(1);
+ expect(await request()).toEqual({requested:true,requestedCount:1});
+ expect((await pool.query("SELECT order_id FROM sharing_profit_event WHERE order_id IN ($1,$2) AND event='MEMBER_REQUESTED'",
+  [sale.order.id,second.order.id])).rows).toEqual([{order_id:second.order.id}]);
+ await pool.query("UPDATE sharing_profit_order SET next_at=now()+interval '5 minutes' WHERE order_id=$1",[sale.order.id]);
+ await s.worker.runOne();
+ expect(await second.read()).toMatchObject({issue:'AWAITING_OFFSET',submissions:0});
+ await s.run(sale);
+ expect(await sale.read()).toMatchObject({state:'closed',net_cents:'0',offset_cents:'8046',paid_at:null});
+ expect(s.submitted).toHaveLength(0);
+ const submit=s.channel.createOfficerTransfer;
+ s.channel.createOfficerTransfer=async binding=>{await submit(binding);throw Error('lost reply');};
+ await expect(s.run(second)).rejects.toThrow('SHARING_PROFIT_UNKNOWN');
+ expect(await second.read()).toMatchObject({state:'processing',submissions:1,net_cents:'8046',offset_cents:'0'});
+ expect(await request()).toEqual({requested:false,requestedCount:0});
+ s.channel.createOfficerTransfer=submit;
+ await s.run(second);
+ expect(s.submitted).toHaveLength(2);
+ expect(s.submitted[1]?.outBillNo).toBe(s.submitted[0]?.outBillNo);
+ expect(s.submitted[1]?.payeeOpenid).toBe(f.openid);
+ expect((await s.wallet()).supplement?.awaitingOrderId).toBe(second.order.id);
+ s.finish(s.submitted[0]!);await s.run(second);
+ expect(await second.read()).toMatchObject({state:'paid',net_cents:'8046'});
+ expect((await source.detail()).order).toMatchObject({recoveryCashCents:0,recoveredCents:8046});
+ expect((await pool.query("SELECT FROM commission_ledger_entry WHERE order_id=$1 AND kind='settlement'",[second.order.id])).rowCount).toBe(1);
+});
+
+it('rechecks supplement authority after the tap and never routes a stale identity through original retry',async()=>{
+ const s=await supplementFixture(),{sale,f}=s;
+ await s.enroll();await s.accept();await sale.release();
+ expect(await s.request()).toEqual({requested:true,requestedCount:1});
+ s.grant(false);
+ await expect(s.run()).rejects.toThrow('SHARING_PROFIT_UNKNOWN');
+ expect(await sale.read()).toMatchObject({state:'waiting',submissions:0,started_at:null});
+ expect(s.submitted).toHaveLength(0);
+ s.grant(true);
+ const create=s.channel.createOfficerTransfer;
+ s.channel.createOfficerTransfer=async request=>{await create(request);throw Error('lost reply');};
+ await expect(s.run()).rejects.toThrow('SHARING_PROFIT_UNKNOWN');
+ s.channel.createOfficerTransfer=create;
+ await pool.query('UPDATE wechat_identity SET openid=$1 WHERE member_id=$2 AND openid=$3',['moved-'+randomUUID(),f.member,f.openid]);
+ await s.run();
+ expect(await sale.read()).toMatchObject({state:'processing',query_only:true,issue:'ORIGINAL_CHANGED_QUERY_ONLY',submissions:1});
+ expect(s.submitted).toHaveLength(1);
+ s.finish(s.submitted[0]!);await s.run();
+ expect(await sale.read()).toMatchObject({state:'paid',submissions:1,net_cents:'8046'});
+ expect(s.submitted).toHaveLength(1);
 });
