@@ -366,7 +366,7 @@ const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_d
       if(!this.readCurrent(epoch,token,readEpoch)||attempt!==this.shipmentAttempt)return;
       const receiptInterval=120_000;
       const receiptKey=`${epoch}:${row.id}:${row.version}:${Math.floor(Date.now()/receiptInterval)}`;
-      if(!this.data.closedRights&&row.id&&!noCourier&&!row.receiptConfirmedAt&&row.wechatSyncState==='synced'
+      if(!this.data.closedRights&&row.id&&!row.receiptConfirmedAt&&row.wechatSyncState==='synced'
         &&order?.status==='paid'&&order.transactionSourceKind==='verified_commerce'
         &&(!row.wechatReceipt?.observedAt||Date.now()-Date.parse(row.wechatReceipt.observedAt)>=receiptInterval)
         &&!this.data.receiptQueryLoading&&this.receiptAutoKey!==receiptKey){
@@ -453,7 +453,7 @@ const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_d
     this.setData({busy:true,receiptKey,receiptVersion,actionError:"",actionStatus:""});
     try{await confirmMyReceipt(this.data.id,receiptVersion,receiptKey);
       if(this.current(epoch,token))this.setData({receiptKey:"",receiptVersion:0,actionStatus:"已记录你的收货确认。"});
-    }catch(error){if(this.current(epoch,token))this.setData({actionError:errorTitle(error,"收货确认结果尚未核实，请刷新物流记录后重试；将沿用原请求。")});}
+    }catch(error){if(this.current(epoch,token))this.setData({actionError:errorTitle(error,"收货状态待核实，请稍后重试。")});}
     finally{this.finishAction(epoch,token,true);}
   },
   async confirmWechatReceipt(){void this.queryWechatReceipt(this.data.shipment?.wechatReceipt?.canOpenComponent===true);},
@@ -481,7 +481,7 @@ const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_d
         setTimeout(()=>{if(current()&&!this.data.receiptQueryLoading)void this.queryWechatReceipt(false,'success',retries-1,true);},delay);
       }
       if(!open)return;
-      if(!result.canOpenComponent||!result.component?.transactionId){this.setData({actionError:'当前订单暂不能打开微信确认收货；可稍后刷新状态或联系客服。'});return;}
+      if(!result.canOpenComponent||!result.component?.transactionId){this.setData({actionError:'暂时无法打开微信确认收货，请稍后重试。'});return;}
       if(this.data.runtimeMode==='test'){this.setData({actionStatus:'测试订单不会打开微信确认收货页面。'});return;}
       const api=wx as typeof wx & {openBusinessView?:(options:{businessType:'weappOrderConfirm';extraData:{transaction_id:string};
         success?:()=>void;fail?:()=>void})=>void};

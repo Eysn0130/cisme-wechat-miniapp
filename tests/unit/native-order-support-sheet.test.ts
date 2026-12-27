@@ -243,6 +243,16 @@ describe('order support sheet owns reads and reflects current cases',()=>{
   expect(m.write).toHaveBeenCalledTimes(2);
   expect(p.data.actionStatus).toBe('已确认收货');
  });
+ it.each(['express','pickup','local_delivery'])('checks a synced %s shipment without opening WeChat or inferring receipt from logistics',async deliveryMethod=>{
+  const p=await page(),shipmentId='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  p.data.order={...p.data.order,status:'paid',transactionSourceKind:'verified_commerce'};
+  p.queryWechatReceipt=vi.fn();
+  m.read.mockResolvedValue({id:shipmentId,version:1,orderId,deliveryMethod,logisticsState:'delivered',
+    wechatSyncState:'synced',receiptConfirmedAt:null});
+  await p.loadShipment();
+  expect(p.queryWechatReceipt).toHaveBeenCalledExactlyOnceWith(false,undefined,0,true);
+  expect(p.data.shipment.receiptConfirmedAt).toBeNull();
+ });
  it('hands a verified shipment to WeChat with its server-checked transaction ID',async()=>{
   const p=await page(),shipmentId='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
   p.data.order={...p.data.order,status:'paid',transactionSourceKind:'verified_commerce'};

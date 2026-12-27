@@ -481,7 +481,7 @@ const profitExample={state:'paid' as const,grossCents:8940,taxCents:894,offsetCe
 
 const transferId='b6f937cf-7716-4473-a410-520faca39caf';
 const profitOrder={id:'one',orderStatus:'paid',productName:'合成推广订单',basisPoints:3000,cashMerchandiseCents:29800,
- orderedAt:'2026-11-10T02:00:00Z',profitSharing:{...profitExample,state:'waiting',paidAt:null,channel:'profit_sharing'}};
+ orderedAt:'2026-11-10T02:00:00Z',profitSharing:{...profitExample,state:'waiting',paidAt:null,channel:'profit_sharing',requested:false}};
 const openCommission=(p:any,id='one')=>p.detail({currentTarget:{dataset:{id}}});
 async function autoOrders(){
  vi.useFakeTimers();
@@ -498,6 +498,28 @@ async function autoOrders(){
 
 const requestEvent={currentTarget:{dataset:{id:'one',amountCents:1,recipient:'ignored'}}};
 const requestable={...profitOrder,fulfillmentState:'received',disputed:false,profitSharing:{...profitOrder.profitSharing,canRequest:true}};
+
+it('explains the owner-only rule, deadline and unsupported originals without promising automatic payment',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const markup=await readFile('apps/miniprogram/pages/sharing-officer/index.wxml','utf8');
+ expect(markup).toContain('付款后 30 天内完成');
+ expect(markup).toContain('未申请不会到账');
+ expect(markup).toContain('selected.requestDeadline');
+ expect(markup.match(/原单不支持微信分账/g)).toHaveLength(2);
+ expect(markup).toContain('selected.profit.waiting&&!selected.profitSharing.requested');
+ expect(markup).toContain('requestableOrder===selected.id');
+ expect(markup).not.toMatch(/自动分账|自动发放|自动到账|历史|银行卡|刷新/);
+});
+
+it('never offers an unsupported original order for a request or consent even when some earnings remain',async()=>{
+ const {p,model}=await autoOrders();
+ model.order={...requestable,profitSharing:null,legacyWechatPending:true,legacyUnpaidGrossCents:8040,settledCents:900};
+ await openCommission(p);
+ expect(p.data.selected).toMatchObject({stage:'已收货',profit:null,legacyGross:'¥80.40',requestDeadline:''});
+ p.confirmFromOrder();await p.requestProfit(requestEvent);
+ expect(p.data).toMatchObject({requestableOrder:'',agreementOpen:false,sheet:'detail'});
+ expect(m.command).not.toHaveBeenCalled();
+});
 
 it('enables an owner request only after a matching detail, queues once and never treats submission as payment',async()=>{
  const {p,model}=await autoOrders();
@@ -516,7 +538,7 @@ it('enables an owner request only after a matching detail, queues once and never
  expect(wx.showModal).not.toHaveBeenCalled();
  sent.resolve({orderId:'one',requested:true});await action;
  expect(p.data).toMatchObject({busy:false,sheet:'detail',requestableOrder:'',requestNotice:'申请已提交，正在核对状态',
-  selected:{id:'one',profit:{label:'待分账',paidAt:''}}});
+  selected:{id:'one',profit:{label:'核对中',paidAt:''}}});
  await p.requestProfit(requestEvent);expect(m.command).toHaveBeenCalledOnce();
  model.order={...requestable,profitSharing:{...requestable.profitSharing,canRequest:false,state:'processing'}};
  await vi.advanceTimersByTimeAsync(5000);
@@ -528,8 +550,67 @@ it('enables an owner request only after a matching detail, queues once and never
  expect(m.command).toHaveBeenCalledOnce();
 });
 
+it('distinguishes a waiting window, an unaccepted request and a freshly eligible order without initiating payment',async()=>{
+ const {p,model}=await autoOrders();
+ const receiptAt=new Date(Date.now()-3600000).toISOString(),eligibleAt=new Date(Date.now()+3600000).toISOString();
+ model.order={...requestable,receiptAt,eligibleAt,profitSharing:{...requestable.profitSharing,canRequest:false}};
+ await p.load();
+ expect(p.data.items[0].profit.label).toBe('等待期内');
+ await openCommission(p);
+ expect(p.data.selected.profit.label).toBe('等待期内');
+ expect(p.data.selected.waitEnd).not.toBe('');
+ p.close();
+ model.order={...model.order,eligibleAt:receiptAt};
+ await p.load();
+ expect(p.data.items[0].profit.label).toBe('查看提取条件');
+ await openCommission(p);
+ expect(p.data).toMatchObject({requestableOrder:'',selected:{waitEnd:'',profit:{label:'暂不可提取'}}});
+ model.order={...model.order,profitSharing:requestable.profitSharing};
+ await vi.advanceTimersByTimeAsync(5000);
+ expect(p.data).toMatchObject({requestableOrder:'one',selected:{waitEnd:'',profit:{label:'可提取'}}});
+ expect(p.data.items[0].profit.label).toBe('可提取');
+ await vi.advanceTimersByTimeAsync(300000);
+ expect(m.command).not.toHaveBeenCalled();
+});
+
+it('uses the precise server deadline in Beijing time only on a matching unrequested order',async()=>{
+ const {p,model}=await autoOrders();
+ const deadline='2027-01-12T06:00:00.000Z';
+ model.order={...requestable,profitSharing:{...requestable.profitSharing,requestDeadline:deadline}};
+ await p.load();expect(p.data.items[0].requestDeadline).toBe('');
+ await openCommission(p);expect(p.data.selected.requestDeadline).toBe('2027-01-12 14:00');
+ for(const patch of [{requestDeadline:null},{requestDeadline:'invalid'},{requested:true},{state:'expired'},{state:'processing'}]){
+  model.order={...requestable,profitSharing:{...requestable.profitSharing,requestDeadline:deadline,...patch}};
+  await p.readHistory();expect(p.data.selected.requestDeadline).toBe('');
+ }
+ expect(m.command).not.toHaveBeenCalled();
+});
+
+it('restores the owner request from server facts on return and never repeats it or prompts twice',async()=>{
+ const {p,model}=await autoOrders();
+ model.order=requestable;await openCommission(p);
+ m.command.mockImplementationOnce(async()=>{
+  model.order={...requestable,profitSharing:{...requestable.profitSharing,requested:true,canRequest:false}};
+  return {orderId:requestable.id,requested:true};
+ });
+ await p.requestProfit(requestEvent);
+ expect(p.data).toMatchObject({requestableOrder:'',requestNotice:'',selected:{profit:{label:'已申请',paidAt:''}}});
+ p.onHide();p.onShow();await flush();
+ expect(p.data).toMatchObject({tab:'orders',sheet:'detail',requestableOrder:'',selected:{profit:{label:'已申请',paidAt:''}}});
+ expect(p.data.items[0].profit.label).toBe('已申请');
+ await p.requestProfit(requestEvent);p.confirmFromOrder();
+ expect(p.data.agreementOpen).toBe(false);
+ model.order={...requestable,profitSharing:{...requestable.profitSharing,requested:true,canRequest:false,state:'processing'}};
+ await vi.advanceTimersByTimeAsync(5000);
+ expect(p.data.selected.profit.label).toBe('微信分账中');
+ model.order={...requestable,profitSharing:{...profitExample,requested:true}};
+ await vi.advanceTimersByTimeAsync(10000);
+ expect(p.data.selected.profit).toMatchObject({label:'零钱已到账',net:'70.46'});
+ expect(m.command).toHaveBeenCalledOnce();
+});
+
 it.each([
- {canRequest:false},{canRequest:undefined},{canRequest:'true'},{state:'processing'},{state:'paid'},
+ {canRequest:false},{canRequest:undefined},{canRequest:'true'},{requested:true},{state:'processing'},{state:'paid'},
  {state:'review'},{state:'closed'},{state:'expired'},{channel:'merchant_transfer'},{paidAt:'2026-12-26T02:03:00Z'},
  {netCents:0,offsetCents:8046},{netCents:1}
 ])('does not request a payout for an unavailable or contradictory detail %j',async patch=>{
@@ -539,7 +620,8 @@ it.each([
  expect(p.data.requestableOrder).toBe('');expect(m.command).not.toHaveBeenCalled();
 });
 
-it.each([{disputed:true},{attributionReviewPending:true},{orderStatus:'pending_payment'},{profitSharing:null}])(
+it.each([{disputed:true},{attributionReviewPending:true},{orderStatus:'pending_payment'},{profitSharing:null},
+ {fulfillmentState:'unshipped'},{fulfillmentState:'shipped'}])(
  'keeps disputed, unverified and historical orders out of the owner command %j',async patch=>{
  const {p,model}=await autoOrders();model.order={...requestable,...patch};
  await openCommission(p);await p.requestProfit(requestEvent);
@@ -549,6 +631,7 @@ it.each([{disputed:true},{attributionReviewPending:true},{orderStatus:'pending_p
 it('drops an expired offer on a failed read and ignores the pre-command poll returning late',async()=>{
  const {p,model}=await autoOrders();model.order=requestable;await openCommission(p);
  m.read.mockRejectedValueOnce({status:503});await vi.advanceTimersByTimeAsync(5000);
+ expect(p.data.selected.profit.label).toBe('状态待核对');
  await p.requestProfit(requestEvent);expect(m.command).not.toHaveBeenCalled();
  await vi.advanceTimersByTimeAsync(10000);expect(p.data.requestableOrder).toBe('one');
  const earlier=deferred();m.read.mockReturnValueOnce(earlier.promise);await vi.advanceTimersByTimeAsync(20000);
@@ -628,7 +711,7 @@ it('polls open orders in place without reissuing a command or replacing a differ
  const {p,model}=await autoOrders();
  m.read.mockResolvedValueOnce({order:{...profitOrder,id:'other',profitSharing:profitExample},items:[]});
  await vi.advanceTimersByTimeAsync(5_000);
- expect(p.data.items[0]).toMatchObject({id:'one',profit:{label:'待分账',paidAt:''}});
+ expect(p.data.items[0]).toMatchObject({id:'one',profit:{label:'未申请',paidAt:''}});
  model.order={...model.order,profitSharing:{...profitExample,channel:'profit_sharing'}};
  await vi.advanceTimersByTimeAsync(10_000);
  expect(p.data.items[0].profit).toMatchObject({label:'零钱已到账',net:'70.46'});
@@ -640,7 +723,7 @@ it('uses only an original-order result for the open detail, retaining refund mov
  const {p,model}=await autoOrders();
  model.movements.push({id:'old',kind:'payment_record',amountCents:300});
  await openCommission(p);
- expect(p.data).toMatchObject({historyLoading:false,history:[{id:'first'}],selected:{profit:{label:'待分账'}}});
+ expect(p.data).toMatchObject({historyLoading:false,history:[{id:'first'}],selected:{profit:{label:'未申请'}}});
  model.order={...model.order,profitSharing:{...model.order.profitSharing,state:'processing'}};
  await vi.advanceTimersByTimeAsync(5_000);
  expect(p.data.selected.profit).toMatchObject({label:'微信分账中',paidAt:''});
@@ -659,7 +742,7 @@ it('limits the number of background checks and does not expose a refresh action 
  const count=m.read.mock.calls.length;
  await vi.advanceTimersByTimeAsync(300_000);
  expect(m.read).toHaveBeenCalledTimes(count+5);
- expect(p.data).toMatchObject({historyLoading:false,busy:false,error:'',selected:{profit:{label:'待分账'}}});
+ expect(p.data).toMatchObject({historyLoading:false,busy:false,error:'',selected:{profit:{label:'未申请'}}});
  expect(p.retryHistory).toBeUndefined();
  expect(m.command).not.toHaveBeenCalled();
 });
@@ -678,7 +761,7 @@ it('recovers from a missing or mismatched initial result without exposing unrela
  const {p}=await autoOrders();
  m.read.mockResolvedValueOnce({order:{...profitOrder,id:'other',profitSharing:profitExample},items:[{id:'wrong'}]});
  await openCommission(p);
- expect(p.data).toMatchObject({history:[],error:'订单详情暂不可用',selected:{profit:{label:'待分账'}}});
+ expect(p.data).toMatchObject({history:[],error:'订单详情暂不可用',selected:{profit:{label:'未申请'}}});
  await vi.advanceTimersByTimeAsync(5_000);
  expect(p.data).toMatchObject({history:[{id:'first'}],error:''});
 });
@@ -687,7 +770,7 @@ it('keeps the last verified order while offline and accepts only a subsequent ma
  const {p,model}=await autoOrders();await openCommission(p);
  m.read.mockRejectedValueOnce({status:503});
  await vi.advanceTimersByTimeAsync(5_000);
- expect(p.data).toMatchObject({history:[{id:'first'}],error:'',selected:{profit:{label:'待分账',paidAt:''}}});
+ expect(p.data).toMatchObject({history:[{id:'first'}],error:'',selected:{profit:{label:'未申请',paidAt:''}}});
  model.order={...model.order,profitSharing:profitExample};
  await vi.advanceTimersByTimeAsync(10_000);
  expect(p.data.selected.profit).toMatchObject({label:'零钱已到账',net:'70.46'});
@@ -701,7 +784,7 @@ it('discards an outstanding order check when a filter changes, even for the same
  model.order={...model.order,fulfillmentState:'unshipped'};
  p.selectOrderFilter({currentTarget:{dataset:{filter:'status'}},detail:{value:1}});await flush();
  delayed.resolve({order:{...model.order,profitSharing:profitExample},items:[]});await flush();
- expect(p.data.items[0]).toMatchObject({label:'待发货',profit:{label:'待分账',paidAt:''}});
+ expect(p.data.items[0]).toMatchObject({label:'待发货',profit:{label:'待买家确认收货',paidAt:''}});
  expect(m.command).not.toHaveBeenCalled();
 });
 
@@ -894,7 +977,7 @@ it('gates retry by finance, the current order and explicit confirmation, without
  await p.operate(action);expect(wx.showModal).not.toHaveBeenCalled();
  p.setData({selected});vi.mocked(wx.showModal).mockResolvedValueOnce({confirm:false,cancel:true});
  await p.operate(action);expect(m.command).not.toHaveBeenCalled();
- expect(wx.showModal).toHaveBeenCalledWith(expect.objectContaining({content:expect.stringContaining('符合条件时自动分账')}));
+ expect(wx.showModal).toHaveBeenCalledWith(expect.objectContaining({content:'仅重新核验原单，不会替分享官申请提取。'}));
  const confirm=deferred();vi.mocked(wx.showModal).mockReturnValueOnce(confirm.promise);
  const stale=p.operate(action);p.setData({selected:{...selected,id:'two'}});confirm.resolve({confirm:true});await stale;
  expect(m.command).not.toHaveBeenCalled();
@@ -1009,7 +1092,7 @@ it.each(['consumer','admin'] as const)('shows the original receipt and waiting w
  });
  p.close();await choose('split');
  expect(p.data.selected).toMatchObject({stage:'已收货',receipt:'2026-11-18 00:11',waitEnd:'2026-11-21 00:11',
-  label:'售后处理中',extra:'售后处理中',profit:{label:'待分账',paidAt:''},balances:[]});
+  label:'售后处理中',extra:'售后处理中',profit:{label:kind==='consumer'?'提取暂停':'待分账',paidAt:''},balances:[]});
  expect(m.command).not.toHaveBeenCalled();
  p.onHide();
 });

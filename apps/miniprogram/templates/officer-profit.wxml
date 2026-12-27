@@ -10,5 +10,5 @@
   <text wx:if="{{selected.profit.paidAt}}" class="pay-time">{{selected.profit.paidAt}} 到账</text>
  </block>
  <view wx:if="{{selected.profit.review}}" class="officer-warning">{{scope?'核对微信支付原单，勿重复付款。':'请凭订单号联系客服核对。'}}</view>
- <view wx:elif="{{selected.profit.waiting&&confirmingProfit&&!agreement.effectiveOn&&!requestableOrder&&!requestNotice}}" class="officer-warning">请在推广页核对合作协议。</view>
+ <view wx:elif="{{selected.profit.waiting&&!selected.profitSharing.requested&&confirmingProfit&&!agreement.effectiveOn&&!requestableOrder&&!requestNotice}}" class="officer-warning">请在推广页核对合作协议。</view>
 </view>

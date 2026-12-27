@@ -55,7 +55,7 @@ export function recordView(r:any){let title=r.title,amount='',meta=[r.number,dat
   const profit=officerProfit(r.profitSharing),legacy=legacyGross(r);
   const facts=officerOrderFacts(r);
   amount=money(facts.retained);
-  details=legacy?[...(officerOrderStatus(r)==='待核对'?[]:['待核对']),(r.paymentHeldCents?'未预占税前佣金 ':'未付税前佣金 ')+legacy]
+  details=legacy?['原单不支持微信分账',(r.paymentHeldCents?'未预占税前佣金 ':'未付税前佣金 ')+legacy]
    :profit?[profit.label,...(profit.net?['税前 ¥'+profit.gross,'预留税费 ¥'+profit.tax,
    ...(profit.offset?['抵扣 ¥'+profit.offset]:[]),profit.amountLabel+' ¥'+profit.net]:[])]:[
   ...(r.attributionReviewPending?['归属待财务审核']:[]),

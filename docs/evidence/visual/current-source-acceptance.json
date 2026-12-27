@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "24140b035d9b5cedb28790a89d010941cc18607deb188b4b77ccbfd6e8a525ef",
+  "packageSourceSha256": "eba7586bc9f44e2ef54f743b1e962eda57874d199a5f5d580411bbea192722ab",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-27 分享官自助提取、收货退款、管理端及会员资料分账状态、登录协议更新。全路由、字号、状态和 iOS、Android 真机验收未完成。",
+  "note": "2026-12-27 买家确认收货与分享官本人按单提取。全路由、字号、状态和 iOS、Android 真机验收未完成。",
   "previousSourceRecord": {
-    "packageSourceSha256": "d6dd6273300508d5ff68453b886e3a31d329dd1dc52ec825f130c89515bf87e4",
-    "scope": "协议触底、点击同意的原生证据对应 0.1.110，不能代替当前包的全状态验收。"
+    "packageSourceSha256": "24140b035d9b5cedb28790a89d010941cc18607deb188b4b77ccbfd6e8a525ef",
+    "scope": "0.1.111 的原生验收使用旧版申请和自动分账规则，不能用作当前版本的本人提取及真机证据。"
   },
   "pendingSourceRebind": false
 }

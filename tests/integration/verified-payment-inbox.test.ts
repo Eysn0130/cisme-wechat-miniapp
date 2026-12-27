@@ -1253,7 +1253,7 @@ it('records server-timed dispatch and confirms only eligible non-courier handoff
     const received=await processor.receive(signed.rawBody,signed.headers);
     expect(await processor.processOne(received.inboxId)).toBe('applied');
     const {version}=(await pool.query('SELECT version FROM commerce_order WHERE id=$1',[order.id])).rows[0];
-    return {...order,version};
+    return {...order,version,paymentId:received.inboxId,transactionId:`420000000000000${suffix}`};
   }
 
   const pickup=await paidOrder('HANDOFFPICK');
@@ -1306,15 +1306,44 @@ it('records server-timed dispatch and confirms only eligible non-courier handoff
   const held=await historical('HANDOFFHELD',169);
   const cases=new AftersaleService(pool,new AuthorityService(pool,'test'));
   const claim=await cases.request(buyer,held.id,'handoff-after-sale',{kind:'return_refund',reason:'合成订单需售后核对'});
+  const complaintOnly=await historical('HONOTICE',169);
+  const wxRefund=await historical('HOWXREFUND',169);
+  const observe=async(orderId:string,state:number,complaint:boolean)=>pool.query(`INSERT INTO wechat_trade_notice(
+    notice_key,app_id,event_type,event_created_at,payload,order_id,state,observation,processed_at)
+    VALUES($1,$2,'trade_manage_order_settlement',now(),'{}',$3,'observed',$4,clock_timestamp())`,
+    [randomBytes(32).toString('hex'),appId,orderId,{platformOrderState:state,inComplaint:complaint}]);
+  await observe(complaintOnly.id,2,true);
+  await observe(wxRefund.id,5,false);
   const cycles=await Promise.all([runReceiptCycle(),runReceiptCycle()]);
   expect(cycles.map(x=>x.autoConfirmed).sort()).toEqual([0,1]);
   expect(await service.detailMine(buyer,due.id)).toMatchObject({receiptConfirmedAt:expect.any(String),deliveredAt:null,version:2,logisticsState:'shipped'});
   const events=(await pool.query(`SELECT event_type,actor_principal_id FROM commerce_shipment_event WHERE shipment_id=$1`,[due.shipmentId])).rows;
   expect(events).toEqual([{event_type:'receipt_confirmed',actor_principal_id:'system:automatic-receipt'}]);
-  for(const untouched of [pickup,express,tooEarly,pending,held])expect(await service.detailMine(buyer,untouched.id)).toMatchObject({receiptConfirmedAt:null});
+  for(const untouched of [pickup,express,tooEarly,pending,held,complaintOnly,wxRefund])expect(await service.detailMine(buyer,untouched.id)).toMatchObject({receiptConfirmedAt:null});
   await cases.act(buyer,claim.id,'handoff-after-sale-cancel',{action:'cancel',expectedVersion:1,note:'合成撤回后允许自动处理'});
   expect((await runReceiptCycle()).autoConfirmed).toBe(1);
   expect((await runReceiptCycle()).autoConfirmed).toBe(0);
+  await observe(complaintOnly.id,2,false);
+  expect(await service.confirmDueNoCourierReceipts()).toBe(1);
+  expect(await service.detailMine(buyer,complaintOnly.id)).toMatchObject({receiptConfirmedAt:expect.any(String)});
+  const full=await historical('HANDOFFFULL',169);
+  const confirmRefund=async(order:typeof full,refundCents:number,ref:string)=>{
+    const refundNumber='RF2026091200'+ref;
+    await refundIntent({orderId:order.id,paymentId:order.paymentId,refundNumber,refundCents,eligibleCents:0});
+    expect(await service.confirmDueNoCourierReceipts()).toBe(0);
+    const fact=refundNotification({orderNumber:order.number,transactionId:order.transactionId,refundNumber,
+      providerRefundId:'500000000000000000'+ref,eventId:'EV-HANDOFF-REFUND-'+ref,refundCents,status:'SUCCESS',
+      successTime:new Date(now-3600_000).toISOString()});
+    const event=await refunds.receive(fact.rawBody,fact.headers);
+    expect(await refunds.processOne(event.inboxId)).toBe('applied');
+  };
+  await confirmRefund(full,10000,'773001');
+  const handoffPartial=await historical('HANDOFFPART',169);
+  await confirmRefund(handoffPartial,1200,'773002');
+  expect(await service.confirmDueNoCourierReceipts()).toBe(1);
+  expect(await service.detailMine(buyer,handoffPartial.id)).toMatchObject({receiptConfirmedAt:expect.any(String)});
+  for(const o of [full,wxRefund])expect(await service.detailMine(buyer,o.id)).toMatchObject({receiptConfirmedAt:null});
+  expect(await service.confirmDueNoCourierReceipts()).toBe(0);
   await expect(pool.query("UPDATE commerce_shipment SET delivery_method='pickup',version=version+1 WHERE id=$1",[due.shipmentId])).rejects.toThrow('SHIPMENT_FACT_IMMUTABLE');
 
   const shipment=(await pool.query('SELECT id,shipping_sync_id FROM commerce_shipment WHERE order_id=$1',[express.id])).rows[0];
@@ -1322,6 +1351,18 @@ it('records server-timed dispatch and confirms only eligible non-courier handoff
   expect(await sync.processOne(shipment.shipping_sync_id)).toBe('synced');
   const {WechatReceiptService}=await import('../../services/api/src/wechatReceipt.js');
   let complaint=true;
+  // A signed scan or settlement alone does not shorten a local handoff timer.
+  const verifyHandoff=(state:number,inComplaint=false)=>new WechatReceiptService(pool,appId,merchantId,
+    {queryOrder:async()=>({platformOrderState:state,inComplaint})});
+  await verifyHandoff(4).queryMine(buyer,tooEarly.id);
+  expect(await service.detailMine(buyer,tooEarly.id)).toMatchObject({receiptConfirmedAt:null});
+  expect(await verifyHandoff(2).queryMine(buyer,pickup.id)).toMatchObject({canOpenComponent:true});
+  await verifyHandoff(3,true).queryMine(buyer,pickup.id);
+  expect(await service.detailMine(buyer,pickup.id)).toMatchObject({receiptConfirmedAt:null});
+  await verifyHandoff(3).queryMine(buyer,pickup.id);
+  await verifyHandoff(3).queryMine(buyer,pickup.id);
+  expect(await service.detailMine(buyer,pickup.id)).toMatchObject({receiptConfirmedAt:expect.any(String)});
+  expect((await pool.query("SELECT 1 FROM commerce_shipment_event WHERE shipment_id=$1 AND event_type='receipt_confirmed'",[recorded.id])).rowCount).toBe(1);
   const receipt=new WechatReceiptService(pool,appId,merchantId,{queryOrder:async()=>({platformOrderState:4,inComplaint:complaint})});
   await receipt.queryMine(buyer,express.id);
   expect(await service.detailMine(buyer,express.id)).toMatchObject({receiptConfirmedAt:null,deliveredAt:null});

@@ -13,6 +13,7 @@ import {changeSharingCustomer,customerAccess,lockOfficerHierarchy,preventCustome
 import {sharingCustomerOptions,transferSharingCustomer} from './sharingOfficerTransfer.js';
 import {dashboardCustomerCount,dashboardCustomers,dashboardOrderFilters,dashboardProfiles,dashboardPurchases} from './sharingOfficerDashboard.js';
 import {lockOfficerOrders,offsetPlan} from './sharingPayout.js';
+import {profitRequestJoins,requestedProfitSql} from './sharingProfitRequest.js';
 
 type Row=Record<string,any>;
 export type CheckoutSharingSource={shareId:string;visitKey:string};
@@ -126,6 +127,7 @@ function profitView(r:Row,owner:boolean){
    &&r.transfer_confirmable===true&&r.disputed===false&&net>0&&new Date(r.transfer_deadline).getTime()>Date.now()
    &&r.profit_basis!=null&&Number(r.profit_basis)===Number(r.cash_merchandise_cents)-Number(r.refunded);
  return {channel:r.profit_channel,state:actionable?'awaiting_confirmation':r.profit_state,
+  ...(r.profit_channel==='profit_sharing'?{requested:r.profit_requested===true}:{}),
   transferState:r.transfer_state??null,transferDeadline:r.transfer_deadline??null,
   ...(owner&&actionable?{canConfirm:true}:{}),grossCents:gross,taxCents:tax,netCents:net,
   offsetCents:Number(r.profit_offset??0),paidAt:r.profit_paid_at??null};
@@ -170,9 +172,11 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
   + CASE WHEN profit.state='processing' THEN COALESCE(profit.gross_cents,0) ELSE 0 END)::text AS held,
  COALESCE((SELECT sum(r.amount_cents) FROM sharing_recovery r WHERE r.order_id=s.order_id),0)::text AS recovered,
  CASE WHEN profit.state='processing' AND profit.query_only OR profit.state='waiting' AND
-   profit.issue IN ('LIMIT_EXCEEDED','SOURCE_MISMATCH','LEDGER_MISMATCH','IDENTITY_REQUIRED')
+   (profit.issue IN ('LIMIT_EXCEEDED','SOURCE_MISMATCH','LEDGER_MISMATCH') OR
+    profit.issue='IDENTITY_REQUIRED' AND (request_identity.openid IS NULL OR EXISTS(
+     SELECT FROM commerce_payment_attempt a WHERE a.order_id=s.order_id AND a.state='paid' AND a.payer_openid=request_identity.openid)))
    THEN 'review' ELSE profit.state END AS profit_state,profit.gross_cents AS profit_gross,profit.tax_cents AS profit_tax,
- profit.channel AS profit_channel,profit.basis_cents AS profit_basis,profit.transfer_state,profit.transfer_deadline,
+ ${requestedProfitSql} AS profit_requested,profit.channel AS profit_channel,profit.basis_cents AS profit_basis,profit.transfer_state,profit.transfer_deadline,
  (profit.member_id=s.referrer_member_id AND profit.package_sealed IS NOT NULL AND profit.package_sealed<>''
    AND profit.transfer_deadline>clock_timestamp() AND NOT profit.query_only
    AND NOT EXISTS(SELECT 1 FROM sharing_officer_transfer_notice n WHERE n.order_id=profit.order_id)) AS transfer_confirmable,
@@ -182,10 +186,10 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  balance.cash_due,balance.tax_due,${sharingDisputeSql('s')} AS disputed
  FROM (
   SELECT order_id,buyer_member_id,referrer_member_id,created_at,basis_points,cash_merchandise_cents,sharing_v2_application_version,sharing_policy_id,program,source_kind,
-    false AS attribution_review_pending,NULL::bigint AS attribution_review_cash_cents FROM effective_commission_order_snapshot WHERE program='sharing_officer'
+    sharing_relation_event_id,sharing_visit_id,sharing_v2_intent_id,false AS attribution_review_pending,NULL::bigint AS attribution_review_cash_cents FROM effective_commission_order_snapshot WHERE program='sharing_officer'
   UNION ALL
   SELECT c.order_id,e.buyer_id,e.to_officer_id,c.created_at,c.basis_points,c.cash_merchandise_cents,c.application_version,c.policy_id,
-    'sharing_officer','verified_commerce',true,
+    'sharing_officer','verified_commerce',c.relation_event_id,NULL::uuid,NULL::uuid,true,
     (SELECT CASE WHEN count(*)=1 THEN min(proof.cash_merchandise_cents-proof.discount_cents) END
      FROM sharing_confirmed_order_proof(c.order_id,c.relation_event_id) proof
      WHERE proof.buyer_id=e.buyer_id AND proof.officer_id=e.to_officer_id
@@ -199,6 +203,7 @@ export const sharingOrderProjection=`SELECT s.order_id,o.order_number,s.created_
  LEFT JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
  LEFT JOIN commerce_shipment ship ON ship.order_id=s.order_id
  LEFT JOIN sharing_profit_order profit ON profit.order_id=s.order_id AND (profit.member_id IS NULL OR profit.member_id=s.referrer_member_id)
+ ${profitRequestJoins('profit')}
  LEFT JOIN sharing_recovery_balance balance ON balance.order_id=s.order_id LEFT JOIN sharing_v2_application agreement ON agreement.member_id=s.referrer_member_id AND agreement.application_version=s.sharing_v2_application_version`;
 
 export const verifiedSharingOrderSql=`s.program='sharing_officer' AND s.source_kind='verified_commerce'
@@ -375,45 +380,47 @@ export class SharingOfficerService {
    return {state:'not_found'};
   });
  }
- // A member request can only advance the existing worker's schedule. The
- // worker still verifies the balance, binds the recipient and reserves funds.
- async canRequestProfit(client:DbClient,actor:string,orderId:string,principalId:string|undefined){
+ async profitRequestDeadline(client:DbClient,actor:string,orderId:string,principalId:string|undefined){
+  const evidence=await this.profitRequestEvidence(client,actor,orderId,principalId);
+  return evidence?evidence.deadline:null;
+ }
+ // A receipt permits consent to this order. The scheduled worker separately
+ // enforces release, live balance, recovery offsets and the final payee binding.
+ private async profitRequestEvidence(client:DbClient,actor:string,orderId:string,principalId:string|undefined){
   const profile=this.config.env==='test'?this.config.commerce.simulatedPayment??this.config.commerce.formalProtocol:this.config.commerce.formalProtocol;
   const terms=this.config.wechatProfitSharing;
   if(!this.wechatProfitSharingEnabled||!profile||!terms||this.profitEffectiveDate()!==terms.effectiveOn||
      profile.appId!==this.config.wechat.appId||!principalId||!this.authorizeProfitRequest)return false;
   // attempts includes regular polling before receipt or consent. Only those
   // local waits are eligible. Never bypass an outbound attempt or its backoff.
-  const safeWaits=['AWAITING_RELEASE','AWAITING_CONSENT','ON_HOLD','SUBMISSION_PAUSED'];
-  const row=(await client.query(`SELECT to_char(w.effective_on,'YYYY-MM-DD') AS day,c.agreement_digest,
-     payment.amount_cents,${retainedCashSql} AS retained,
+  const safeWaits=['AWAITING_RELEASE','AWAITING_CONSENT','AWAITING_REQUEST','IDENTITY_REQUIRED','ON_HOLD','SUBMISSION_PAUSED','SOURCE_CHANGED'];
+  const deadlineSql="payment.verified_paid_at+make_interval(days=>LEAST(w.freeze_days,$5))-interval '1 minute'";
+  const row=(await client.query(`SELECT to_char(w.effective_on,'YYYY-MM-DD') AS day,request_consent.agreement_digest,
+     request_binding.digest,${deadlineSql} AS deadline,payment.amount_cents,${retainedCashSql} AS retained,
      (SELECT sum(e.amount_cents) FROM commission_ledger_entry e WHERE e.order_id=w.order_id
-       AND e.kind IN ('accrual','refund_reversal')) AS earned,
-     (SELECT sum(e.amount_cents) FROM commission_ledger_entry e WHERE e.order_id=w.order_id AND e.kind='release') AS released
+       AND e.kind IN ('accrual','refund_reversal')) AS earned
     FROM sharing_profit_order w JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id
-    JOIN commerce_order o ON o.id=w.order_id JOIN sharing_policy policy ON policy.id=s.sharing_policy_id
+    JOIN commerce_order o ON o.id=w.order_id
     JOIN commerce_shipment ship ON ship.order_id=o.id
     JOIN commission_payment_inbox payment ON payment.order_id=o.id AND payment.state='applied'
     JOIN commerce_verified_payment_amount amounts ON amounts.payment_inbox_id=payment.id
     JOIN commerce_payment_attempt a ON a.order_id=o.id AND a.member_id=o.member_id AND a.state='paid'
      AND a.out_trade_no=o.order_number AND a.app_id=payment.app_id AND a.merchant_id=payment.merchant_id
      AND a.amount_cents=payment.amount_cents AND a.currency=payment.currency
-    JOIN sharing_profit_consent c ON c.member_id=s.referrer_member_id
-     AND c.agreement_version=w.agreement_version AND c.effective_on=w.effective_on
-    JOIN member m ON m.id=s.referrer_member_id AND m.status='active' AND m.registration_completed_at IS NOT NULL
+    ${profitRequestJoins('w')}
     WHERE w.order_id=$1 AND s.referrer_member_id=$2 AND s.buyer_member_id<>$2 AND s.basis_points=3000
      AND ${verifiedSharingOrderSql} AND s.cash_merchandise_cents=payment.amount_cents-o.shipping_cents
-     AND payment.app_id=$3 AND payment.merchant_id=$4 AND payment.verified_paid_at<=clock_timestamp()-interval '1 minute'
-     AND payment.verified_paid_at+make_interval(days=>LEAST(w.freeze_days,$5))>clock_timestamp()+interval '1 minute'
-     AND ship.receipt_confirmed_at<=clock_timestamp()-make_interval(days=>policy.release_days)
+     AND payment.app_id=$3 AND payment.merchant_id=$4 AND payment.verified_paid_at<=clock_timestamp()
+     AND ${deadlineSql}>clock_timestamp()
+     AND ship.receipt_confirmed_at<=clock_timestamp()
      AND w.channel='profit_sharing' AND w.agreement_version='V2.0.4' AND w.effective_on<=$6::date
      AND w.state='waiting' AND w.lease IS NULL AND NOT w.query_only AND w.submissions=0 AND w.started_at IS NULL
      AND w.out_order_no IS NULL AND w.provider_order_id IS NULL AND w.detail_id IS NULL
      AND ((w.issue IS NULL AND w.attempts=0) OR w.issue=ANY($7::text[]))
-     AND NOT EXISTS(SELECT FROM sharing_profit_event e WHERE e.order_id=w.order_id AND e.event<>ALL($7::text[]))
-     AND (SELECT count(*)=1 AND bool_and(('wechat_miniprogram:'||i.id::text)=$8 AND i.openid<>a.payer_openid)
-       FROM wechat_identity i WHERE i.member_id=m.id AND i.app_id=payment.app_id
-        AND i.provider='wechat_miniprogram' AND i.adapter='wechat')
+     AND NOT EXISTS(SELECT FROM sharing_profit_event e WHERE e.order_id=w.order_id
+       AND e.event<>'MEMBER_REQUESTED' AND e.event<>ALL($7::text[]))
+     AND request_binding.digest IS NOT NULL AND NOT ${requestedProfitSql}
+     AND ('wechat_miniprogram:'||request_identity.identity_id)=$8 AND request_identity.openid<>a.payer_openid
      AND NOT ${sharingDisputeSql('s')}
      AND NOT EXISTS(SELECT FROM commission_payment_inbox p WHERE p.order_id=o.id AND p.id<>payment.id)
      AND NOT EXISTS(SELECT FROM commission_ledger_entry e WHERE e.order_id=w.order_id AND e.kind='settlement')
@@ -423,12 +430,12 @@ export class SharingOfficerService {
     [orderId,actor,profile.appId,profile.merchantId,terms.freezeDays,terms.effectiveOn,safeWaits,principalId])).rows[0];
   if(!row||row.agreement_digest!==sharingProfitAgreement(row.day,'V2.0.4').digest||Number(row.retained)<=0)return false;
   const amount=sharingProfitAmounts(Number(row.retained));
-  if(!amount.net||amount.gross!==Number(row.earned)||amount.gross>Number(row.released))return false;
+  if(!amount.net||amount.gross!==Number(row.earned))return false;
   const {offset}=await offsetPlan(client,actor,amount.net,orderId);
   const net=amount.net-offset;
   if(net<=0||BigInt(net)*10000n>BigInt(row.amount_cents)*BigInt(terms.maxBps))return false;
   try{this.authorizeProfitRequest();}catch{return false;}
-  return true;
+  return {digest:row.digest as string,deadline:(row.deadline as Date).toISOString()};
  }
  private async requestProfit(client:DbClient,actor:string,input:Row,principalId:string|undefined){
   if(Object.keys(input).length!==1||!Object.hasOwn(input,'orderId'))fail('SHARING_INPUT_INVALID','仅可提交本人订单编号',422);
@@ -438,16 +445,17 @@ export class SharingOfficerService {
   if(!principalId||!(await client.query(`SELECT FROM effective_commission_order_snapshot s
      JOIN sharing_profit_order w ON w.order_id=s.order_id
      WHERE s.order_id=$1 AND s.referrer_member_id=$2 AND s.program='sharing_officer'
-      AND w.channel='profit_sharing' AND w.state='waiting' AND w.lease IS NULL AND w.submissions=0
-      AND NOT EXISTS(SELECT FROM sharing_profit_event e WHERE e.order_id=w.order_id AND e.event='MEMBER_REQUESTED')`,
+      AND w.channel='profit_sharing' AND w.state='waiting' AND w.lease IS NULL AND w.submissions=0`,
     [orderId,actor])).rowCount)return unavailable();
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended('sharing-finance',0))");
   await lockOfficerOrders(client,actor);
   const locked=await client.query(`SELECT FROM sharing_profit_order WHERE order_id=$1 AND state='waiting'
     AND channel='profit_sharing' AND lease IS NULL FOR UPDATE SKIP LOCKED`,[orderId]);
-  if(!locked.rowCount||!await this.canRequestProfit(client,actor,orderId,principalId))return unavailable();
+  if(!locked.rowCount)return unavailable();
+  const evidence=await this.profitRequestEvidence(client,actor,orderId,principalId);
+  if(!evidence)return unavailable();
   await client.query('UPDATE sharing_profit_order SET next_at=LEAST(next_at,clock_timestamp()) WHERE order_id=$1',[orderId]);
-  await client.query("INSERT INTO sharing_profit_event(order_id,event) VALUES($1,'MEMBER_REQUESTED')",[orderId]);
+  await client.query("INSERT INTO sharing_profit_event(order_id,event,evidence_sha256) VALUES($1,'MEMBER_REQUESTED',$2)",[orderId,evidence.digest]);
   return {orderId,requested:true};
  }
  async memberCommand(actorId:string|undefined,key:string,action:string,input:Row,principalId?:string){
@@ -868,7 +876,15 @@ export async function releaseSharingCommissions(pool:pg.Pool,limit=50){
    const release=await client.query(`INSERT INTO commission_ledger_entry(order_id,referrer_member_id,event_key,kind,amount_cents,source_fact_id,actor_principal_id)
     SELECT order_id,referrer_member_id,$2,'release',$3,sharing_policy_id,'worker:sharing-release' FROM effective_commission_order_snapshot WHERE order_id=$1
     ON CONFLICT(event_key) DO NOTHING`,[row.order_id,`sharing-release:${row.order_id}`,amount]);
-   if(release.rowCount){await bindReleasedSharingCustomer(client,row.order_id);released++;}
+   if(release.rowCount){
+    await bindReleasedSharingCustomer(client,row.order_id);
+    // A request is allowed on receipt, before this periodic release runs.
+    // Only wake a release wait. Never disturb a lease or a channel backoff.
+    await client.query(`UPDATE sharing_profit_order SET next_at=LEAST(next_at,clock_timestamp())
+     WHERE order_id=$1 AND state='waiting' AND channel='profit_sharing' AND issue='AWAITING_RELEASE'
+      AND lease IS NULL AND submissions=0 AND NOT query_only`,[row.order_id]);
+    released++;
+   }
   }return released;
  });
 }

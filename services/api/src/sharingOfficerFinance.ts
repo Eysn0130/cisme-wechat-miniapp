@@ -143,8 +143,9 @@ export class SharingOfficerFinance {
    const page=finishPage(records.map(r=>({id:r.id,cursorAt:r.cursor_at,at:r.at,...r.payload})),limit,scope);
    const view=sharingOrderView(raw,this.service.bankPayoutRetired,!management);
    if(!management&&view.profitSharing?.channel==='profit_sharing'){
-    const canRequest=view.profitSharing.state==='waiting'&&await this.service.canRequestProfit(client,actor,orderId,principalId);
-    return {order:{...view,profitSharing:{...view.profitSharing,canRequest}},...page,
+    const requestDeadline=!view.profitSharing.requested&&view.profitSharing.state==='waiting'
+     ?await this.service.profitRequestDeadline(client,actor,orderId,principalId):null;
+    return {order:{...view,profitSharing:{...view.profitSharing,canRequest:Boolean(requestDeadline),...(requestDeadline?{requestDeadline}:{})}},...page,
      items:page.items.map(({cursorAt:_,...r})=>r)};
    }
    const retry=finance&&this.service.wechatProfitSharingEnabled&&view.profitSharing&&raw.profit_can_retry&&

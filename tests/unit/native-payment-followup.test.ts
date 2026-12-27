@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ token: "member-a", request: vi.fn() }));
 vi.mock("../../apps/miniprogram/services/api", () => ({ request: mocks.request, requireMemberAccess: () => Boolean(mocks.token),
   historicalCommerceToken:()=>mocks.token,historicalCommerceClosed:()=>false,requireHistoricalCommerceAccess:()=>Boolean(mocks.token) }));
@@ -34,6 +34,10 @@ beforeEach(() => {
     page = { ...definition, data: structuredClone(definition.data), setData(patch: any, callback?: () => void) { Object.assign(this.data, patch); callback?.(); } };
   };
 });
+
+// A real navigation disposes the old page and its follow-up timers. Do the
+// same here before the next test reuses a fresh session and request mock.
+afterEach(() => { page?.onUnload(); page = undefined; });
 
 describe("native payment follow-up ownership", () => {
   async function prepare(nativeCancelled = false) {

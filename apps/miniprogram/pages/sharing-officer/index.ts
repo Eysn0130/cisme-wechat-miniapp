@@ -92,8 +92,20 @@ function awaitingProfit(row:any){
 }
 function canRequestProfit(row:any){
  const split=row?.profitSharing;
- return split?.canRequest===true&&split.channel==='profit_sharing'&&split.state==='waiting'&&!split.paidAt&&
-  row.profit?.waiting===true&&split.netCents>0&&row.orderStatus==='paid'&&!row.disputed&&!row.attributionReviewPending;
+ return split?.canRequest===true&&split.requested!==true&&split.channel==='profit_sharing'&&split.state==='waiting'&&!split.paidAt&&
+  row.profit?.waiting===true&&split.netCents>0&&row.orderStatus==='paid'&&!row.disputed&&!row.attributionReviewPending&&
+  !['unshipped','shipped'].includes(row.fulfillmentState);
+}
+function unrequestedLabel(row:any,detail:boolean){
+ const split=row.profitSharing;
+ if(split.netCents===0)return '无可提取收益';
+ if(row.disputed||row.attributionReviewPending)return '提取暂停';
+ if(detail&&canRequestProfit(row))return '可提取';
+ if(['unshipped','shipped'].includes(row.fulfillmentState))return '待买家确认收货';
+ if(row.waitEnd&&Date.parse(row.eligibleAt)>Date.now())return '等待期内';
+ if(detail&&split.canRequest===false)return '暂不可提取';
+ if(!detail&&row.fulfillmentState==='received')return '查看提取条件';
+ return '未申请';
 }
 function walletAmounts(values:Record<string,number>){
  const metrics:Record<string,string>={};
@@ -101,11 +113,15 @@ function walletAmounts(values:Record<string,number>){
  metrics.pendingDisplay=officerMoney(Number.isSafeInteger(values.pendingCents)?(values.pendingCents??0)+(values.attributionReviewCents??0):null);
  return metrics;
 }
-function orderAmounts(r:any){
+function orderAmounts(r:any,detail=false){
  const available=r.availableCents??0;
  const profit=officerProfit(r.profitSharing);
  const label=officerOrderStatus(r),facts=officerOrderFacts(r);
- return {...r,...facts,profit,legacyGross:legacyGross(r),cash:officerMoney(facts.retained),
+ const split=r.profitSharing;
+ const requestDeadline=detail&&profit?.waiting&&!split.requested&&split.netCents>0&&typeof split.requestDeadline==='string'
+  ?officerDate(split.requestDeadline):'';
+ const row={...r,...facts,profit,legacyGross:legacyGross(r),cash:officerMoney(facts.retained),
+  requestDeadline,
   extra:label!==facts.stage&&label!==profit?.label&&label!=='待核对'&&!r.attributionReviewPending?label:'',
   refund:officerMoney(r.refundedMerchandiseCents),attributionEstimate:officerMoney(r.attributionReviewCents),
   pending:officerMoney((r.pendingCents??0)+(r.attributionReviewCents??0)),
@@ -114,11 +130,14 @@ function orderAmounts(r:any){
   recoveryCash:officerMoney(r.recoveryCashCents),recoveryTax:officerMoney(r.recoveryTaxCents),
   rate:(r.basisPoints/100).toFixed(2).replace(/\.00$/,''),label,
   image:orderThumbnail(r.productCode,r.productImage,'/pages/sharing-officer/assets'),variant:catalogSkuLabel(r.productName,r.skuLabel)};
+ // An order list has no authority to offer a claim. Only a matching detail can do so.
+ if(profit?.waiting&&split.requested!==true)profit.label=unrequestedLabel(row,detail);
+ return row;
 }
 function updatedOrder(selected:any,order:any){
  // The timeline owns the projected profile and date. The detail owns financial state.
  const {buyer,orderedAt,day,time,group}=selected;
- return {...orderAmounts(order),buyer,orderedAt,day,time,group};
+ return {...orderAmounts(order,true),buyer,orderedAt,day,time,group};
 }
 const giftClear={giftActivities:[] as OfficerRewardOffers['activities'],giftActivityId:'',giftActivityTitle:'',giftActivityIndex:0,giftBundles:[] as any[],giftShare:null as any,giftShareBusy:false,giftError:'',giftAvailable:false,detailBusy:false};
 const noProfitRequest={requestableOrder:'',requestNotice:''};
@@ -628,7 +647,7 @@ Page({
  confirmFromOrder(){
   const {selected,sheet,busy,pending,loading,historyLoading,confirmingProfit,agreement}=this.data;
   if(!this.current()||sheet!=='detail'||busy||pending||loading||historyLoading||
-    !confirmingProfit||!agreement?.effectiveOn||!selected?.profit?.waiting)return;
+    !confirmingProfit||!agreement?.effectiveOn||!selected?.profit?.waiting||selected.profitSharing.requested===true)return;
   this.resumeOrder=selected.id;
   this.stopProfitPolling();
   this.historyAttempt++;
@@ -732,13 +751,18 @@ Page({
     seen.add(entry.id);
     return true;
    });
+   const notice=row.profit?.waiting&&row.profitSharing.requested!==true?this.data.requestNotice:'';
+   if(notice)row.profit.label='核对中';
    // Only a fresh, matching detail response can authorize the owner action.
    this.setData({selected:row,items:this.data.items.map(item=>item.id===row.id?row:item),history,error:'',
-    requestableOrder:canRequestProfit(row)&&!this.data.requestNotice&&!this.data.pending?row.id:'',
-    requestNotice:row.profit?.waiting?this.data.requestNotice:'',
+    requestableOrder:canRequestProfit(row)&&!notice&&!this.data.pending?row.id:'',requestNotice:notice,
     ...(quiet&&this.data.history.length?{}:{historyCursor:data.nextCursor??null,historyMore:!!data.hasMore})});
   }catch(error){
    if(!current())return;
+   if(selected.profit?.label==='可提取'){
+    const stale={...selected,profit:{...selected.profit,label:'状态待核对'}};
+    this.setData({selected:stale,items:this.data.items.map(row=>row.id===selected.id?stale:row)});
+   }
    this.setData({requestableOrder:''});
    if([401,403,404].includes(Number((error as {status?:number}).status)))this.setData({...emptyRecords,sheet:''});
    if(!quiet||!this.data.history.length)this.setData({error:officerError(error)});
