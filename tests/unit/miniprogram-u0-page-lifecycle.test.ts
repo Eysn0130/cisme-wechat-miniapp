@@ -787,3 +787,30 @@ describe("U0 native page lifecycle regressions", () => {
     expect(page.data).toMatchObject({ dirty: true, saving: false, stockDelta: "", stockReason: "" });
   });
 });
+
+it.each([401,403])('revokes product editing and clears sensitive fields after a %i detail response',async status=>{
+  await vi.importActual("../../apps/miniprogram/pages/management-product/index");
+  const page=mountedPage(capturedPage!,{id:"prior",dirty:true,product:{productId:"prior"},
+    name:"operator draft",stockReason:"not public",canProduct:true,canInventory:true,canQualify:true},
+    {visible:true,lifecycleEpoch:1,dirty:true});
+  requestMock.mockRejectedValueOnce({status});
+  await page.load();
+  expect(page.data).toMatchObject({product:null,name:"",id:"prior",stockReason:"",canProduct:false,
+    canInventory:false,canQualify:false,loading:false,dirty:false,accessPending:true});
+  await page.save();await page.inventory();
+  expect(requestMock).toHaveBeenCalledTimes(1);
+});
+
+it('hides the same owner draft while authority is unresolved, without losing it to a temporary outage',async()=>{
+  await vi.importActual("../../apps/miniprogram/pages/management-product/index");
+  const page=mountedPage(capturedPage!,{id:"prior",dirty:true,name:"local only",canProduct:true},{dirty:true});
+  requestMock.mockRejectedValueOnce({status:503});
+  const pending=page.onShow();
+  expect(page.data).toMatchObject({loading:true,accessPending:true,canProduct:false});
+  await pending;
+  expect(page.data).toMatchObject({loading:false,accessPending:true,dirty:true,name:"local only",canProduct:false});
+  expect(page.data.error).toBeTruthy();
+  page.onHide();
+  page.retryRead();
+  expect(requestMock).toHaveBeenCalledTimes(1);
+});

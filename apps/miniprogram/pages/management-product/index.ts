@@ -23,7 +23,7 @@ Page({
   visible: false,
   data: {
     chromeStyle: currentChromeStyle(), authority: null as AuthorityProjection | null, id: "", product: null as CatalogProduct | null,
-    loading: true, refreshing: false, saving: false, dirty: false, conflict: false, canSaveDraft: true, error: "", originalImageRetained: false,
+    accessPending: true, loading: true, refreshing: false, saving: false, dirty: false, conflict: false, canSaveDraft: true, error: "", originalImageRetained: false,
     name: "", code: "", subtitle: "", description: "", imagePath: packagedCatalogImages[0] as string, skuCode: "", skuLabel: "", priceYuan: "",
     baseRevision: "", qualificationReason: "", qualificationEvidence: "", publicationReason: "", stockDelta: "", stockReason: "",
     canProduct: false, canQualify: false, canInventory: false
@@ -37,25 +37,39 @@ Page({
     const ownerToken = sessionToken();
     const preserve = retainMemberSnapshot(this);
     if (!preserve) this.clearSensitiveDraft();
-    this.setData({ saving: false });
+    // Keep an unsaved draft in memory, but hide it until the returning operator is verified.
+    this.setData({ saving: false, loading: true, accessPending: true, error: "", canProduct: false, canQualify: false, canInventory: false });
     try {
       const authority = await authorityProjection();
       if (!this.owns(epoch, ownerToken)) return;
       const canProduct = hasCapability(authority, "commerce.product.manage");
       const canQualify = hasCapability(authority, "commerce.qualification.manage");
       const canInventory = hasCapability(authority, "commerce.inventory.manage");
-      if (!canProduct && !canQualify && !canInventory) {
-        this.clearSensitiveDraft();
-        wx.showToast({ title: "当前账号没有商品管理权限", icon: "none" });
-        this.back();
+      if (authority.version !== 1 || !authority.managementAvailable || (!canProduct && !canQualify && !canInventory)) {
+        this.denyAccess();
         return;
       }
       if (!canProduct && this.dirty) this.clearSensitiveDraft();
-      this.setData({ authority, canProduct, canQualify, canInventory });
+      this.setData({ accessPending: false, authority, canProduct, canQualify, canInventory });
       await this.load("refresh");
-    } catch {
-      if (this.visible && this.lifecycleEpoch === epoch) this.setData({ loading: false, refreshing: false, error: "暂时无法确认商品详情或操作权限，请重新加载后再修改。" });
+    } catch (error) {
+      if (!this.owns(epoch,ownerToken) || this.accessDenied(error)) return;
+      this.setData({loading:false,refreshing:false,error:"暂时无法核对商品管理权限。"});
     }
+  },
+  retryRead() {
+    if(this.visible && !this.data.loading && !this.data.saving && !this.data.refreshing)void this.onShow();
+  },
+  denyAccess(){
+    this.lifecycleEpoch++;
+    this.clearSensitiveDraft();
+    this.setData({loading:false,accessPending:true,error:"当前账号没有商品管理权限。"});
+  },
+  accessDenied(error:unknown){
+    const status=(error as {status?:number})?.status;
+    if(status!==401&&status!==403)return false;
+    this.denyAccess();
+    return true;
   },
   onHide() { this.visible = false; this.lifecycleEpoch += 1; },
   onUnload() { this.visible = false; this.lifecycleEpoch += 1; if (this.dirty) wx.disableAlertBeforeUnload(); },
@@ -115,7 +129,7 @@ Page({
     const epoch = this.lifecycleEpoch;
     const ownerToken = sessionToken();
     const preserveDraft = this.dirty && Boolean(this.data.product);
-    this.setData(preserveDraft ? { refreshing: true, error: "" } : { loading: true, error: "" });
+    this.setData(preserveDraft ? { loading: false, refreshing: true, error: "" } : { loading: true, error: "" });
     try {
       const raw = await managementProduct(this.data.id);
       const product = { ...raw, image: nativeCatalogImage(raw.image) };
@@ -127,7 +141,7 @@ Page({
       this.applyDraftState(state);
       this.setData({ loading: false, refreshing: false, originalImageRetained: hiddenHistoricalCatalogImage(raw.image) });
     } catch (error) {
-      if (this.visible && this.lifecycleEpoch === epoch && sessionToken() === ownerToken) this.setData({ loading: false, refreshing: false, error: problem(error) });
+      if (this.owns(epoch,ownerToken) && !this.accessDenied(error)) this.setData({ loading: false, refreshing: false, error: problem(error) });
     }
   },
   keepLocalDraft() {
@@ -145,7 +159,7 @@ Page({
     return this.data.product ? fields : { ...fields, imagePath: this.data.imagePath };
   },
   async save() {
-    if (!this.data.canProduct || this.data.saving || this.data.conflict || !this.data.canSaveDraft) return;
+    if (!this.data.canProduct || this.data.saving || (this.data.id && !this.data.product) || this.data.conflict || !this.data.canSaveDraft) return;
     let payload: WechatMiniprogram.IAnyObject;
     try { payload = this.payload(); }
     catch { wx.showToast({ title: "价格须为最多两位小数的人民币元", icon: "none" }); return; }
@@ -163,6 +177,7 @@ Page({
       wx.showToast({ title: "商品资料已保存", icon: "success" });
     } catch (error) {
       if (this.owns(epoch, ownerToken)) {
+        if(this.accessDenied(error))return;
         const candidate = error as { status?: number; code?: string };
         if (candidate.status === 409 || String(candidate.code ?? "").includes("VERSION")) {
           // Refresh the authoritative revision before offering either conflict
@@ -189,7 +204,7 @@ Page({
     try {
       const product = await qualifyProduct(this.data.product.productId, { expectedVersion: this.data.product.version, status, reason: this.data.qualificationReason, evidenceRef: this.data.qualificationEvidence });
       if (this.owns(epoch, ownerToken)) { this.adoptTrustedProduct(product); this.setData({ qualificationReason: "", qualificationEvidence: "" }); wx.showToast({ title: "商品资质已更新", icon: "success" }); }
-    } catch (error) { if (this.owns(epoch, ownerToken)) wx.showToast({ title: problem(error), icon: "none" }); }
+    } catch (error) { if (this.owns(epoch, ownerToken) && !this.accessDenied(error)) wx.showToast({ title: problem(error), icon: "none" }); }
     finally { if (this.owns(epoch, ownerToken)) this.setData({ saving: false }); }
   },
   async publication(e: WechatMiniprogram.TouchEvent) {
@@ -201,7 +216,7 @@ Page({
     try {
       const product = await publishProduct(this.data.product.productId, { expectedVersion: this.data.product.version, action, reason: this.data.publicationReason });
       if (this.owns(epoch, ownerToken)) { this.adoptTrustedProduct(product); this.setData({ publicationReason: "" }); wx.showToast({ title: action === "publish" ? "已上架" : "已下架", icon: "success" }); }
-    } catch (error) { if (this.owns(epoch, ownerToken)) wx.showToast({ title: problem(error), icon: "none" }); }
+    } catch (error) { if (this.owns(epoch, ownerToken) && !this.accessDenied(error)) wx.showToast({ title: problem(error), icon: "none" }); }
     finally { if (this.owns(epoch, ownerToken)) this.setData({ saving: false }); }
   },
   async inventory() {
@@ -220,7 +235,7 @@ Page({
       this.setData({ stockDelta: "", stockReason: "" });
       await this.load("trusted-operation");
       if (this.owns(epoch, ownerToken)) wx.showToast({ title: "库存调整已保存", icon: "success" });
-    } catch (error) { if (this.owns(epoch, ownerToken)) wx.showToast({ title: problem(error), icon: "none" }); }
+    } catch (error) { if (this.owns(epoch, ownerToken) && !this.accessDenied(error)) wx.showToast({ title: problem(error), icon: "none" }); }
     finally { if (this.owns(epoch, ownerToken)) this.setData({ saving: false }); }
   },
   back() { wx.navigateBack({ fail: () => wx.redirectTo({ url: "/pages/management-catalog/index" }) }); }
