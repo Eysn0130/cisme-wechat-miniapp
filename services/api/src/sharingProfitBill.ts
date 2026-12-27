@@ -136,7 +136,11 @@ async function claimBill(pool:pg.Pool,merchantId:string,asOf:Date,channel:Channe
    SELECT $3,due.day,gen_random_uuid(),clock_timestamp()+interval '10 minutes',1 FROM due
    LEFT JOIN sharing_profit_bill b ON b.channel=$3 AND b.bill_date=due.day
    WHERE b.bill_date IS NULL OR b.next_at<=clock_timestamp() AND
-      (b.lease IS NOT NULL OR b.attempts<6 AND b.state<>'matched' AND due.latest IS NOT NULL OR due.latest>b.checked_at)
+      (b.lease IS NOT NULL OR due.latest>b.checked_at
+       -- A return can post on a day with no local activity. Retry an unavailable
+       -- operations statement on the same bounded schedule even without a new event.
+       OR b.attempts<6 AND b.state<>'matched' AND
+          (due.latest IS NOT NULL OR ($3='merchant_transfer' AND b.state='unavailable')))
    ORDER BY b.next_at NULLS FIRST,due.day LIMIT 1
    ON CONFLICT(channel,bill_date) DO UPDATE SET lease=EXCLUDED.lease,next_at=EXCLUDED.next_at,attempts=sharing_profit_bill.attempts+1
      WHERE sharing_profit_bill.next_at<=clock_timestamp()

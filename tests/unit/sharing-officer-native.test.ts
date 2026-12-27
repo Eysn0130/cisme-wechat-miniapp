@@ -1728,3 +1728,119 @@ it('still recovers a legacy isolated application by idempotency key without repe
  expect(m.read).toHaveBeenCalledWith({path:'/v1/me/sharing-officer/commands/existing-legacy-key'});
  expect(p.data.pending).toBeNull();expect(m.command).not.toHaveBeenCalled();
 });
+
+function waitingSupplement(){
+ const order=transferOrder();
+ return {...order,releaseDays:7,receiptAt:'2026-12-20T10:00:00Z',eligibleAt:'2026-12-27T10:00:00Z',availableCents:8940,
+  profitSharing:{...order.profitSharing,state:'waiting',requested:false,canConfirm:false,transferDeadline:null}};
+}
+
+it('shows each original stage independently from ordinary consent and never grants a transfer from a timeline state',async()=>{
+ const {p,model,batch,show}=await supplementFlow({consentRequired:true,agreement:supplementDoc});
+ vi.setSystemTime(new Date('2026-12-27T09:00:00Z'));
+ const original=waitingSupplement();
+ const check=async(order:any,label:string)=>{
+  model.orders=[order];if(p.data.sheet)p.close();
+  if(p.data.tab==='overview'){p.changeTab({detail:{value:'orders'}});await flush();}else await p.load();
+  expect(p.data.items[0].profit.label).toBe(label);
+  await openCommission(p,transferId);
+  expect(p.data).toMatchObject({requestableOrder:'',selected:{receive:false,profit:{label,paidAt:''}}});
+ };
+ for(const fulfillmentState of ['unshipped','shipped']){
+  await check({...original,fulfillmentState,receiptAt:null,eligibleAt:null,availableCents:0},'待买家确认收货');
+  expect(p.data.selected.stage).toBe(fulfillmentState==='unshipped'?'待发货':'');
+  expect(p.data.selected.waitEnd).toBe('');
+ }
+ await check({...original,releaseDays:undefined,availableCents:0},'等待期内');
+ expect(p.data.selected.waitEnd).toBe('2026-12-27 18:00');
+ await check({...original,disputed:true},'提取暂停');
+ vi.setSystemTime(new Date('2026-12-27T10:00:00Z'));
+ await check(original,'待确认协议');
+ batch.consentRequired=false;
+ await check({...original,availableCents:0},'待解冻');
+ await check(original,'补发待申请');
+ await p.requestProfit({currentTarget:{dataset:{id:transferId}}});
+ expect(model.ticket).not.toHaveBeenCalled();expect(show).not.toHaveBeenCalled();expect(m.command).not.toHaveBeenCalled();
+});
+
+it('checks the original release boundary after the initial five reads, then stops immediately when hidden',async()=>{
+ const {p,model}=await supplementFlow();
+ const now=Date.parse('2026-12-27T09:57:00Z');vi.setSystemTime(now);
+ model.orders=[{...waitingSupplement(),availableCents:0}];
+ p.changeTab({detail:{value:'orders'}});await flush();await openCommission(p,transferId);
+ expect(p.data.selected.profit.label).toBe('等待期内');
+ m.read.mockClear();
+ await vi.advanceTimersByTimeAsync(179999);expect(m.read).toHaveBeenCalledTimes(5);
+ expect(p.data.selected.profit.label).toBe('等待期内');
+ model.orders[0].availableCents=8940;
+ await vi.advanceTimersByTimeAsync(501);expect(m.read).toHaveBeenCalledTimes(6);
+ expect(p.data.selected.profit.label).toBe('补发待申请');
+ p.onHide();await vi.advanceTimersByTimeAsync(600000);
+ expect(m.read).toHaveBeenCalledTimes(6);expect(m.command).not.toHaveBeenCalled();
+});
+
+it('keeps a visible wallet fresh at a low rate when the server releases an original after the initial checks',async()=>{
+ const {p,model}=await supplementFlow();
+ m.read.mockClear();
+ await vi.advanceTimersByTimeAsync(304999);expect(m.read).toHaveBeenCalledTimes(5);
+ expect(p.data.wallet.claimableCount).toBe(0);
+ model.count=1;await vi.advanceTimersByTimeAsync(1);
+ expect(p.data.wallet.claimableCount).toBe(1);expect(m.read).toHaveBeenCalledTimes(6);
+ p.onHide();await vi.advanceTimersByTimeAsync(900000);
+ expect(m.read).toHaveBeenCalledTimes(6);expect(m.command).not.toHaveBeenCalled();
+});
+
+it.each(['terminated','promotion_only'])('keeps a %s reapplication independent of the unpaid supplement',async state=>{
+ vi.useFakeTimers();m.reducedMotion=true;
+ const current={...approvedReview,officer:{state},applicationOpen:true,canApply:true,rootException:state==='promotion_only',
+  applicationAgreement:profitAgreement,profitConsentRequired:false,policy:profitWallet.policy,
+  supplement:{orderCount:1,consentRequired:true,agreement:supplementDoc}};
+ m.read.mockResolvedValue(current);
+ const p=await mount('consumer');p.onShow();await flush();
+ expect(p.data).toMatchObject({agreement:profitAgreement,other:supplementDoc,confirmingProfit:false,canConfirm:true});
+ p.switchAgreement();p.openAgreement();scrollToEnd(p);await vi.advanceTimersByTimeAsync(10000);p.agree();
+ p.open(applyButton);expect(p.data.sheet).toBe('');
+ p.switchAgreement();expect(p.data.agreementChecked).toBe(false);
+ p.openAgreement();scrollToEnd(p);await vi.advanceTimersByTimeAsync(10000);p.agree();
+ p.open(applyButton);expect(p.data.sheet).toBe('apply');
+ m.command.mockResolvedValueOnce({state:'pending'});await p.operate(applyAction);
+ expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'apply',{note:'',agreement:{version:'V2.0.4',
+  digest:profitAgreement.digest,effectiveOn:profitAgreement.effectiveOn,accepted:true}});
+});
+
+it.each(['foreground','resume'])('restores an unconfirmed original after %s revalidation, without another ticket or receipt claim',async mode=>{
+ const {p,tap,show,model,hide}=await supplementFlow({awaitingOrderId:transferId});
+ await tap('next');await tap('start');
+ show.mock.calls[0]![0].success({});await flush();expect(p.data.selected.receive).toBe(false);
+ if(mode==='resume'){
+  hide();p.onShow();await flush();
+ }else{
+  await vi.advanceTimersByTimeAsync(29999);expect(p.data.selected.receive).toBe(false);
+  await vi.advanceTimersByTimeAsync(5001);
+ }
+ expect(p.data.selected).toMatchObject({receive:true,profit:{label:'补发待收款',paidAt:''}});
+ expect(model.ticket).toHaveBeenCalledOnce();expect(show).toHaveBeenCalledOnce();expect(m.command).not.toHaveBeenCalled();
+});
+
+it('removes an expired receipt on a targeted check without applying, reusing a ticket or marking receipt',async()=>{
+ const {p,tap,model,show}=await supplementFlow({awaitingOrderId:transferId});
+ model.orders[0].profitSharing.transferDeadline=new Date(Date.now()+151000).toISOString();
+ await tap('next');expect(p.data.selected.receive).toBe(true);
+ await vi.advanceTimersByTimeAsync(151500);
+ expect(p.data.selected).toMatchObject({receive:false,profit:{awaiting:false,paidAt:''}});
+ await tap('start');expect(model.ticket).not.toHaveBeenCalled();
+ expect(m.command).not.toHaveBeenCalled();expect(show).not.toHaveBeenCalled();
+});
+
+it('distinguishes the current and original terms without giving an early claim instruction or new entry',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const page=await readFile('apps/miniprogram/pages/sharing-officer/index.wxml','utf8');
+ const detail=await readFile('apps/miniprogram/pages/commission/components/officer-supplement/index.wxml','utf8');
+ expect(page).toContain('新单确认收货即可提取');
+ expect(page).toContain("wallet.supplement?'，补发订单收货满 7 天可提'");
+ expect(page).toContain('售后处理中暂停提取。未申请不会到账');
+ expect(page.match(/bindtap="requestAllProfit"/g)).toHaveLength(1);
+ expect(detail).toContain('!order.receipt&&order.releaseDays>0');
+ expect(detail).toContain('买家确认收货后需等待 {{order.releaseDays}} 天');
+ expect(detail).not.toMatch(/立即申请|立即提取|policy.releaseDays|刷新/);
+});

@@ -76,7 +76,9 @@ export class OrderFulfillmentService {
   private async projection(client:DbClient,row:Shipment){
     const parcel=await this.sync.parcelWithClient(client,row.shipping_sync_id);
     const sync=(await client.query('SELECT y.state,y.last_code,c.signed_at FROM commerce_shipping_sync y LEFT JOIN commerce_courier_tracking c ON c.shipment_id=$2 WHERE y.id=$1',[row.shipping_sync_id,row.id])).rows[0];
-    const platform=(await client.query(`SELECT w.platform_order_state,w.in_complaint,w.observed_at,(${courierReceiptHold}) AS receipt_held
+    const platform=(await client.query(`SELECT w.platform_order_state,w.in_complaint,w.observed_at,
+      (${courierReceiptHold} OR ${unverifiedWechatRefundSql('w')}
+        OR EXISTS(SELECT FROM commission_payment_composition_observation x WHERE x.order_id=o.id)) AS receipt_held
       FROM commerce_wechat_receipt_observation w JOIN commerce_order o ON o.id=w.order_id WHERE w.order_id=$1`,[row.order_id])).rows[0];
     const message=(await client.query(`SELECT response_body->>'state' AS state FROM idempotency_operation
       WHERE operation='commerce.logistics.message' AND idempotency_key=$1 AND business_key=$2`,[row.id,row.order_id])).rows[0]?.state;
@@ -88,7 +90,8 @@ export class OrderFulfillmentService {
       ...(sync.last_code==='WECHAT_SHIPPING_ORDER_NOT_FOUND'?{wechatSyncIssue:'order_not_found' as const}:{}),
       logisticsMessageState:['queued','retry','dispatching','registered','unknown','review','cancelled'].includes(message)?message:null,
       ...(parcel.correctionId&&message?{logisticsMessageOriginal:true}:{}),
-      wechatReceipt:platform?.observed_at?receiptView(platform.platform_order_state,platform.in_complaint,platform.observed_at,platform.receipt_held||row.receipt_confirmed_at!==null):null};
+      wechatReceipt:platform?.observed_at?receiptView(platform.platform_order_state,platform.in_complaint,platform.observed_at,
+        platform.receipt_held||row.receipt_confirmed_at!==null||row.logistics_state==='exception'||sync.state!=='synced'):null};
   }
   async reconcileShipping(actor:string|undefined,orderId:string,requestKey:string,raw:Record<string,unknown>){
     this.gate();return this.sync.reconcile(actor,orderId,requestKey,raw,async client=>{

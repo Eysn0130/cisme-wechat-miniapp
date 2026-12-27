@@ -51,7 +51,7 @@ Page({
   dismissNativeKeyboardOnTap,
   lastSessionToken:"",lastSessionRevision:-1,
   merchantOrderNumber:"",
-  wechatReturn:null as 'success'|'fail'|'cancel'|null,shipmentAttempt:0,receiptQueryAttempt:0,receiptAutoKey:"",
+  wechatReturn:null as 'success'|'fail'|'cancel'|null,shipmentAttempt:0,receiptQueryAttempt:0,receiptOpeningAttempt:-1,receiptAutoKey:"",
   launchAftersale:false,
   sheetTimer:null as ReturnType<typeof setTimeout>|null,sheetFailures:0,sheetReadEpoch:0,sheetPollInFlight:false,sheetValidationError:false,
   data:{rewardOwner:'',fulfillmentOpen:false,orderInfoExpanded:false,addressExpanded:false,addressCanExpand:false,...initialRuntimeView(),closedRights:false,coreReady:false,visible:true,readEpoch:0,runtimeEpoch:0,refreshOnShow:false,chromeStyle:currentChromeStyle(),id:"",order:null as (CommerceOrder<MemberOrderAddress>&Record<string,unknown>)|null,
@@ -458,7 +458,7 @@ const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_d
   },
   async confirmWechatReceipt(){void this.queryWechatReceipt(this.data.shipment?.wechatReceipt?.canOpenComponent===true);},
   async queryWechatReceipt(open:boolean,returned?:'success'|'fail'|'cancel',retries=2,quiet=false){
-    if(this.data.closedRights||!this.canAct()||this.data.busy||this.data.receiptQueryLoading||this.data.order?.status!=='paid'
+    if(this.receiptOpeningAttempt===this.receiptQueryAttempt||this.data.closedRights||!this.canAct()||this.data.busy||this.data.receiptQueryLoading||this.data.order?.status!=='paid'
       ||this.data.order.transactionSourceKind!=='verified_commerce')return;
     const epoch=this.data.epoch,token=historicalCommerceToken(),id=this.data.id,attempt=++this.receiptQueryAttempt;
     const current=()=>this.current(epoch,token)&&this.data.visible&&this.data.order?.id===id&&attempt===this.receiptQueryAttempt;
@@ -467,10 +467,13 @@ const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_d
       const result=await queryMyWechatReceipt(id);
       if(!current())return;
       if(result.orderId!==id||this.data.shipment?.id&&result.shipmentId!==this.data.shipment.id)throw Error('Invalid receipt binding');
-      const received=result.status==='confirmed'||result.status==='completed';
-      this.setData({receiptQueryLoading:false,...(quiet?{}:{actionStatus:received?'已确认收货':''})});
+      const platformDone=result.status==='confirmed'||result.status==='completed';
+      const received=platformDone&&!!result.receiptConfirmedAt&&Number.isFinite(Date.parse(result.receiptConfirmedAt));
+      const status=result.inComplaint?'':result.status==='refunded'?'微信显示已退款':
+        received?'已确认收货':platformDone?'收货状态待同步':'';
+      this.setData({receiptQueryLoading:false,...(quiet?{}:{actionStatus:status})});
       const shipment=this.data.shipment;
-      if(!quiet||received)void this.loadShipment();
+      if(!quiet||platformDone||result.status==='refunded')void this.loadShipment();
       else if(shipment&&shipment.id===result.shipmentId){
         const {source,status,label,inComplaint,observedAt,canOpenComponent}=result;
         this.setData({shipment:{...shipment,wechatReceipt:{source,status,label,inComplaint,observedAt,canOpenComponent}}});
@@ -480,8 +483,8 @@ const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_d
         const delay=retries===2?2000:5000;
         setTimeout(()=>{if(current()&&!this.data.receiptQueryLoading)void this.queryWechatReceipt(false,'success',retries-1,true);},delay);
       }
-      if(!open)return;
-      if(!result.canOpenComponent||!result.component?.transactionId){this.setData({actionError:'暂时无法打开微信确认收货，请稍后重试。'});return;}
+      if(!open||result.status!=='shipped'||result.inComplaint||!result.canOpenComponent||result.receiptConfirmedAt)return;
+      if(!result.component?.transactionId){this.setData({actionError:'暂时无法打开微信确认收货，请稍后重试。'});return;}
       if(this.data.runtimeMode==='test'){this.setData({actionStatus:'测试订单不会打开微信确认收货页面。'});return;}
       const api=wx as typeof wx & {openBusinessView?:(options:{businessType:'weappOrderConfirm';extraData:{transaction_id:string};
         success?:()=>void;fail?:()=>void})=>void};
@@ -489,9 +492,16 @@ const labels:Record<string,string>={not_ready:"付款后安排发货",awaiting_d
         this.setData({actionError:'当前微信版本暂不支持确认收货，请升级微信后再试。'});return;
       }
       beginWechatReceiptReturn(id,token,result.component.transactionId);
+      this.receiptOpeningAttempt=attempt;
+      const failed=()=>{
+        if(!current())return;
+        this.receiptOpeningAttempt=-1;
+        clearWechatReceiptReturn();
+        this.setData({actionError:'微信确认收货页面暂时无法打开，请稍后重试或联系客服。'});
+      };
       try{api.openBusinessView({businessType:'weappOrderConfirm',extraData:{transaction_id:result.component.transactionId},
-        fail:()=>{clearWechatReceiptReturn();if(current())this.setData({actionError:'微信确认收货页面暂时无法打开，请稍后重试或联系客服。'});}});}
-      catch{clearWechatReceiptReturn();if(current())this.setData({actionError:'微信确认收货页面暂时无法打开，请稍后重试或联系客服。'});}
+        fail:failed});}
+      catch{failed();}
     }catch(error){if(current()){
       this.setData({receiptQueryLoading:false,receiptQueryError:'收货状态待同步',...(quiet?{}:{actionStatus:''})});
       retryVisibleRead(this,error);

@@ -107,6 +107,14 @@ export class WechatReceiptWatch {
         WHERE order_id=$1 AND query_id=$2 AND watch_lease_token=$3 FOR UPDATE`,
         [source.orderId,queryId,leaseToken])).rows[0];
       if(!previous)return false;
+      // A stale lease can outlive a terminal refund observation. Preserve the
+      // original evidence, including its timestamp, until verified refunds post.
+      if(previous.platform_order_state===5&&observed.platformOrderState!==5){
+        await client.query(`UPDATE commerce_wechat_receipt_observation SET watch_state='complete',
+          watch_next_attempt_at=NULL,watch_lease_token=NULL,watch_lease_until=NULL
+          WHERE order_id=$1 AND query_id=$2 AND watch_lease_token=$3`,[source.orderId,queryId,leaseToken]);
+        return true;
+      }
       // A completed trade can still carry an open complaint. Keep checking
       // even if an earlier observation already established local receipt.
       const terminal=observed.platformOrderState===5||(observed.platformOrderState===4&&!observed.inComplaint);
