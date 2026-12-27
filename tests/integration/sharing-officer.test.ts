@@ -2044,9 +2044,9 @@ it('checks a full seven-day receipt wait and one signed personal payout after a 
    VALUES(true,'first',false,3000,7,'合成七天等待期','fixture')`);
  const day=86400000;
  const recent=await f.next(0,6*day);
- expect((await recent.detail()).order.profitSharing).toMatchObject({requested:false,canRequest:true});
- await recent.request();
- expect((await recent.detail()).order.profitSharing).toMatchObject({requested:true,canRequest:false});
+ expect((await recent.detail()).order).toMatchObject({releaseDays:7,profitSharing:{requested:false,canRequest:false}});
+ await expect(recent.request()).rejects.toMatchObject({code:'SHARING_PROFIT_REQUEST_UNAVAILABLE'});
+ expect((await recent.detail()).order.profitSharing).toMatchObject({requested:false,canRequest:false});
  await recent.ready();await f.worker.runOne();
  expect(await recent.read()).toMatchObject({issue:'AWAITING_RELEASE',submissions:0});
  expect(f.submitted).toHaveLength(0);
@@ -3030,7 +3030,7 @@ it.each(['request_all_profit','request_all_earnings'])('never expands a batch wh
 });
 
 it('preserves original checkout and only amends the named unshipped split under an equivalent cutover timing policy',async()=>{
- const {f,request,detail}=await memberProfitFixture();
+ const {f,request,detail,service,principal}=await memberProfitFixture();
  const policy=async(days:number,rate=3000)=>(await pool.query(`INSERT INTO sharing_policy(
    enabled,priority,self_purchase,basis_points,release_days,reason,created_principal)
    VALUES(true,'first',false,$1,$2,'合成收货衔接规则','ops:isolated-timing') RETURNING id,version`,[rate,days])).rows[0];
@@ -3058,13 +3058,21 @@ it('preserves original checkout and only amends the named unshipped split under 
  await expect(request(named.id)).rejects.toMatchObject({code:'SHARING_PROFIT_REQUEST_UNAVAILABLE'});
  await ship(named,true);
  await releaseSharingCommissions(pool);
- expect((await detail(named.id)).order).toMatchObject({policyVersion:target.version,availableCents:8940,profitSharing:{canRequest:false,requested:false}});
- expect((await detail(other.id)).order).toMatchObject({policyVersion:original.version,availableCents:0});
+ expect((await detail(named.id)).order).toMatchObject({policyVersion:target.version,releaseDays:0,availableCents:8940,profitSharing:{canRequest:false,requested:false}});
+ expect((await detail(other.id)).order).toMatchObject({policyVersion:original.version,releaseDays:7,availableCents:0});
  await f.accept();
+ const waiting=(await detail(other.id)).order;
+ expect(waiting.profitSharing).toMatchObject({canRequest:false,requested:false});
+ expect(Date.parse(waiting.eligibleAt!)-new Date(waiting.receiptAt).getTime()).toBe(7*86400_000);
+ await expect(request(other.id)).rejects.toMatchObject({code:'SHARING_PROFIT_REQUEST_UNAVAILABLE'});
+ expect(await service.mine(f.member,principal)).toMatchObject({claimableCount:1,earningsClaimableCount:1});
  const ready=()=>pool.query("UPDATE sharing_profit_order SET next_at=now()-interval '6 hours' WHERE order_id=$1",[named.id]);
  await ready();await f.worker.runOne();expect(f.submitted).toHaveLength(0);
  expect((await detail(named.id)).order.profitSharing).toMatchObject({canRequest:true});
  await request(named.id);
+ for(const mode of ['request_all_earnings','request_all_profit'])
+  expect(await service.memberCommand(f.member,randomUUID(),mode,{},principal)).toEqual({requested:false,requestedCount:0});
+ expect((await pool.query("SELECT FROM sharing_profit_event WHERE order_id=$1 AND event='MEMBER_REQUESTED'",[other.id])).rowCount).toBe(0);
  await ready();await f.worker.runOne();
  expect(f.submitted).toEqual([expect.objectContaining({amountCents:8046,receiverOpenid:f.openid})]);
  const down=(await readFile('db/migrations/202612270002_sharing_receipt_policy.sql','utf8')).split('-- migrate:down')[1]!;
@@ -3186,7 +3194,15 @@ it('never gives an immature seven-day request priority over current released ear
     VALUES(true,'first',false,3000,$1,'合成等待期边界','fixture')`,[days]);
  await policy(7);
  const old=await f.next(0,6*86400_000);
- await old.request();
+ await expect(old.request()).rejects.toMatchObject({code:'SHARING_PROFIT_REQUEST_UNAVAILABLE'});
+ // Simulate a legacy application already recorded before the waiting-period guard.
+ const {profitRequestJoins}=await import('../../services/api/src/sharingProfitRequest');
+ await pool.query(`INSERT INTO sharing_profit_event(order_id,event,evidence_sha256)
+   SELECT w.order_id,'MEMBER_REQUESTED',request_binding.digest FROM sharing_profit_order w
+   JOIN effective_commission_order_snapshot s ON s.order_id=w.order_id
+   JOIN commission_payment_inbox payment ON payment.order_id=w.order_id AND payment.state='applied'
+   ${profitRequestJoins('w')} WHERE w.order_id=$1`,[old.order.id]);
+ expect((await old.detail()).order.profitSharing).toMatchObject({requested:true,canRequest:false});
  await policy(0);
  const fresh=await f.next();await fresh.request();
  await fresh.ready();await f.worker.runOne();
@@ -3454,6 +3470,9 @@ it('enforces supplement receipt, original wait, dispute and cash limits before c
  const s=await supplementFixture(2,7),{sale,rules,request,wallet}=s;
  const waiting=s.originals[1]!;
  await s.enroll();await s.accept();await sale.release();await waiting.release();
+ const held=(await s.finance.orderDetail(s.f.member,waiting.order.id,false,{},s.principal)).order;
+ expect(held.releaseDays).toBe(7);
+ expect((await wallet()).earningsClaimableCount).toBe(1);
  expect((await wallet()).supplement).toMatchObject({orderCount:2,claimableCount:1});
  await s.run(waiting);expect((await waiting.read()).issue).toBe('AWAITING_RELEASE');
  rules.perBillCents=8000;
@@ -3740,3 +3759,61 @@ it.each(['limit','revoked'])('never lets an unavailable supplement block the rem
  expect((await first.read()).submissions).toBe(0);
  expect(s.submitted).toHaveLength(0);
 });
+
+it('retries unavailable operations statements on idle days and matches a late return without paying again',async()=>{
+ const {SharingOfficerTransferBills}=await import('../../services/api/src/sharingProfitBill');
+ const s=await supplementFixture();
+ await s.enroll();await s.sale.release();await s.accept();await s.request();await s.run();
+ const bill=s.submitted[0]!,cancelled=s.finish(bill,'CANCELLED');
+ await s.run();
+ const original=await s.sale.read();
+ expect(original).toMatchObject({state:'review',transfer_state:'CANCELLED',submissions:1,paid_at:null});
+ // Keep this merchant's other scenarios (including unresolved payments) out
+ // of the statement calendar. The transfer and its ledger stay in public.
+ const db=testPool();
+ try{
+  await db.query('CREATE TEMP TABLE commission_payment_inbox AS SELECT * FROM public.commission_payment_inbox WHERE order_id=$1',[s.sale.order.id]);
+  await db.query('CREATE TEMP TABLE sharing_profit_bill (LIKE public.sharing_profit_bill INCLUDING ALL)');
+  const day=(n:number)=>new Date(+original.transfer_finished_at+28800000+n*86400000).toISOString().slice(0,10);
+  const [debit,credit,idle]=[day(0),day(1),day(2)];
+  const asOf=(n:number)=>new Date(day(n)+'T12:00:00Z');
+  const downloads:string[]=[];
+  s.rules.enabled=false; // Pausing new transfers must leave reconciliation running.
+  const worker=new SharingOfficerTransferBills(db,s.options,merchantId,{async downloadOfficerTransferBill(date){
+   downloads.push(date);
+   if(date===idle||date===credit&&downloads.filter(d=>d===date).length===1)throw Error('statement not ready');
+   const refund=date===credit,amount=(bill.amountCents/100).toFixed(2);
+   const bytes=Buffer.from([
+    '记账时间,微信支付业务单号,资金流水单号,业务名称,业务类型,收支类型,收支金额(元),业务凭证号',
+    [date+' 10:00:00',cancelled.providerBillNo,cancelled.providerBillNo,'商家转账','运营账户',refund?'收入':'支出',amount,bill.outBillNo].join(','),
+    '资金流水总笔数,收入笔数,收入金额,支出笔数,支出金额',refund?'1,1,'+amount+',0,0.00':'1,0,0.00,1,'+amount
+   ].join('\r\n'));
+   return {bytes,sourceSha256:createHash('sha256').update(bytes).digest('hex'),sourceSha1:createHash('sha1').update(bytes).digest('hex')};
+  }});
+  const read=async(date:string)=>(await db.query("SELECT state,attempts,mismatches,lease FROM sharing_profit_bill WHERE channel='merchant_transfer' AND bill_date=$1",[date])).rows[0];
+  const due=(date:string)=>db.query("UPDATE sharing_profit_bill SET next_at=clock_timestamp() WHERE channel='merchant_transfer' AND bill_date=$1",[date]);
+  expect(await worker.runOne(asOf(2))).toBe(true);
+  expect(await read(debit)).toMatchObject({state:'mismatch',attempts:1});
+  await expect(worker.runOne(asOf(2))).rejects.toThrow('OFFICER_TRANSFER_BILL_UNAVAILABLE');
+  expect(await read(credit)).toMatchObject({state:'unavailable',lease:null,attempts:1});
+  expect(await worker.runOne(asOf(2))).toBe(false);
+  await due(credit);
+  expect(await worker.runOne(asOf(2))).toBe(true);
+  expect(await read(debit)).toMatchObject({state:'matched',attempts:1,mismatches:0});
+  expect(await read(credit)).toMatchObject({state:'matched',attempts:2,mismatches:0});
+  await due(credit);
+  for(let n=1;n<=6;n++){
+   await expect(worker.runOne(asOf(3))).rejects.toThrow('OFFICER_TRANSFER_BILL_UNAVAILABLE');
+   expect(await read(idle)).toMatchObject({state:'unavailable',lease:null,attempts:n});
+   await due(idle);
+  }
+  expect(await worker.runOne(asOf(3))).toBe(false);
+  expect(downloads).toEqual([debit,credit,credit,...Array(6).fill(idle)]);
+  const ordinary=new SharingProfitBills(db,s.options,merchantId,{async downloadProfitSharingBill(){throw Error('unexpected split bill');}});
+  expect(await ordinary.runOne(asOf(3))).toBe(false);
+  expect((await db.query("SELECT FROM sharing_profit_bill WHERE channel='profit_sharing'")).rowCount).toBe(0);
+  expect(await s.sale.read()).toEqual(original);
+  expect(s.submitted).toHaveLength(1);
+  expect((await pool.query("SELECT FROM commission_ledger_entry WHERE order_id=$1 AND kind='settlement'",[s.sale.order.id])).rowCount).toBe(0);
+ }finally{await db.end();}
+},20000);

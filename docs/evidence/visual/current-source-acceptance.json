@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "68c6286d1426ffc61e3a7de15676f29565166c19300305531960418bd415564e",
+  "packageSourceSha256": "2bdbf20f05267d198324f92c398cbd1c2947655a1f5a636471c3d03df8155fca",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-27 分享官统一提取、签约和微信确认收款的原生状态。全路由、字号、状态和 iOS、Android 真机验收未完成。",
+  "note": "2026-12-27 收货核验、原单等待期和统一提取状态。全路由、字号、状态和 iOS、Android 真机验收未完成。",
   "previousSourceRecord": {
-    "packageSourceSha256": "98637314941d4ce222b4cb0936d6c16be922998b7be03717c99962b5a178b046",
-    "scope": "补发与分账分开的开发版本，未上传。不能覆盖统一入口和跨通道抵扣。"
+    "packageSourceSha256": "68c6286d1426ffc61e3a7de15676f29565166c19300305531960418bd415564e",
+    "scope": "0.1.113 已由经营者确认选用，不能覆盖本轮原单等待期、收货核验与跨日对账变更。"
   },
   "pendingSourceRebind": false
 }

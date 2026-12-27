@@ -190,7 +190,7 @@ export function sharingOrderView(r:Row,retired=false,owner=false){
   profitSharing:profitView(r,owner),orderNumber:r.order_number,createdAt:r.created_at,paidAt:r.paid_at,orderStatus:r.order_status,
   officerCode:r.officer_code,productName:r.product_name,productCode:r.product_code,skuLabel:r.sku_label,productImage:r.product_image,quantity:r.quantity,
   fulfillmentState:r.receipt_confirmed_at?'received':r.shipped_at?'shipped':'unshipped',
-  basisPoints:r.basis_points,policyVersion:r.policy_version,
+  basisPoints:r.basis_points,policyVersion:r.policy_version,releaseDays:r.release_days,
   ...(r.attribution_review_pending?{attributionReviewPending:true,attributionReviewCents}:{}),
   ...(r.agreement_version?{agreementVersion:r.agreement_version}:{}),
   cashMerchandiseCents:Number(r.cash_merchandise_cents),refundedMerchandiseCents:Number(r.refunded),
@@ -465,7 +465,6 @@ export class SharingOfficerService {
   const deadlineSql=`CASE WHEN w.channel='profit_sharing' THEN
     payment.verified_paid_at+make_interval(days=>LEAST(w.freeze_days,$5))-interval '1 minute' END`;
   const supplementSql=rules?` OR (${supplementScopeSql('$9')} AND w.transfer_cutoff=$10::timestamptz AND w.effective_on=$11::date
-    AND ship.receipt_confirmed_at<=clock_timestamp()-make_interval(days=>policy.release_days)
     AND EXISTS(SELECT FROM commission_ledger_entry l WHERE l.order_id=w.order_id AND l.kind='release'
       AND l.amount_cents>=(SELECT sum(e.amount_cents) FROM commission_ledger_entry e WHERE e.order_id=w.order_id
        AND e.kind IN ('accrual','refund_reversal'))))`:'';
@@ -486,7 +485,8 @@ export class SharingOfficerService {
     WHERE ($1::uuid[] IS NULL OR w.order_id=ANY($1) OR ${requestedProfitSql}) AND s.referrer_member_id=$2 AND s.buyer_member_id<>$2 AND s.basis_points=3000
      AND ${verifiedSharingOrderSql} AND s.cash_merchandise_cents=payment.amount_cents-o.shipping_cents
      AND payment.app_id=$3 AND payment.merchant_id=$4 AND payment.verified_paid_at<=clock_timestamp()
-     AND ship.receipt_confirmed_at<=clock_timestamp()
+     -- Honor the effective order snapshot for both single and combined requests.
+     AND ship.receipt_confirmed_at<=clock_timestamp()-make_interval(days=>policy.release_days)
      AND ((w.channel='profit_sharing' AND w.agreement_version='V2.0.4' AND w.effective_on<=$6::date
        AND ${deadlineSql}>clock_timestamp())${supplementSql})
      AND w.state='waiting' AND w.lease IS NULL AND NOT w.query_only AND w.submissions=0 AND w.started_at IS NULL

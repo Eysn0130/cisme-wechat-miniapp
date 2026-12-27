@@ -146,13 +146,13 @@
        <text class="rule-operator" aria-hidden="true">=</text>
        <view class="rule-net"><text class="rule-rate">27%</text><text>净收益</text></view>
       </view>
-      <text>买家确认收货、原单等待期已满且无售后争议后，可全部提取。未申请不会到账。</text>
+      <text>新单确认收货即可提取{{wallet.supplement?'，补发订单收货满 7 天可提':''}}。售后处理中暂停提取。未申请不会到账。</text>
       <text wx:if="{{wallet.policy.wechatProfitSharing}}">微信分账须在买家付款后 30 天内完成，请尽早提取。</text>
       <text wx:if="{{wallet.supplement}}">如需确认收款，请在微信转账发起后 24 小时内逐笔确认。</text>
       <text>到账后退款，对应佣金从后续收益中抵扣</text>
      </view>
      <view wx:if="{{confirmingProfit||((canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-application">
-      <view wx:if="{{(confirmingProfit||agreement.version==='V2.0.5')&&agreement}}" class="officer-between">
+      <view wx:if="{{(confirmingProfit||other||agreement.version==='V2.0.5')&&agreement}}" class="officer-between">
        <text class="officer-strong">待确认协议</text>
        <button wx:if="{{other}}" class="action-text switch-doc {{loading||busy||pending?'control--disabled':''}}" bindtap="switchAgreement" disabled="{{loading||busy||pending}}">{{other.version==='V2.0.5'?'切换至补发确认书':'切换至合作协议'}}</button>
       </view>

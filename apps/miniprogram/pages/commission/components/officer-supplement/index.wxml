@@ -3,6 +3,10 @@
   <button class="primary {{disabled?'primary--disabled':''}}" disabled="{{disabled}}" data-state="start" bindtap="action">微信确认收款</button>
   <text wx:if="{{notice}}" class="officer-error" aria-live="polite">{{notice}}</text>
  </block>
- <text wx:elif="{{order.profit.waiting&&order.profitSharing.netCents>0&&!order.profitSharing.requested}}" class="officer-muted">{{summary.consentRequired?'请在推广页确认协议':'满足原单条件后可在推广页全部提取'}}</text>
+ <block wx:elif="{{order.profit.waiting&&order.profitSharing.netCents>0&&!order.profitSharing.requested&&!order.disputed&&!order.attributionReviewPending}}">
+  <text wx:if="{{!order.receipt&&order.releaseDays>0}}" class="officer-muted">买家确认收货后需等待 {{order.releaseDays}} 天</text>
+  <text wx:elif="{{order.profit.label==='待确认协议'}}" class="officer-muted">请在推广页确认《佣金补发确认书》</text>
+  <text wx:elif="{{order.profit.label==='补发待申请'}}" class="officer-muted">可提笔数以推广页为准</text>
+ </block>
  <button wx:if="{{summary.awaitingOrderId&&order.id!==summary.awaitingOrderId}}" class="action-text supplement-next {{disabled?'control--disabled':''}}" disabled="{{disabled}}" data-state="next" bindtap="action">下一笔待收款</button>
 </view>

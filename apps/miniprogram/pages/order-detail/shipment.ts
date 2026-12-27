@@ -3,7 +3,7 @@ import {pageRead} from '../../services/page-requests';
 import type {OrderShipment,WechatReceiptState} from '../../services/orders';
 import {beijingDateParts} from '../../services/business-time';
 
-interface WechatReceiptQuery extends WechatReceiptState {orderId:string;shipmentId:string;component?:{transactionId:string}}
+interface WechatReceiptQuery extends WechatReceiptState {orderId:string;shipmentId:string;receiptConfirmedAt?:string|null;component?:{transactionId:string}}
 export function queryMyWechatReceipt(id:string):Promise<WechatReceiptQuery>{
   return request({path:`/v1/me/orders/${encodeURIComponent(id)}/wechat-receipt/query`,method:'POST',data:{},cacheTags:['orders']});
 }

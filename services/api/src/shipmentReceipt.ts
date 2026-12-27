@@ -43,4 +43,5 @@ export async function applyVerifiedCourierReceipt(client:DbClient,orderId:string
     FROM commerce_shipment s WHERE w.order_id=$1 AND w.query_id=$2 AND w.platform_order_state=4
       AND s.id=w.shipment_id AND s.order_id=w.order_id AND s.delivery_method='express'
       AND s.receipt_confirmed_at IS NULL AND s.logistics_state<>'exception'`,[orderId,queryId]);
+  return row?.receipt_confirmed_at??null;
 }

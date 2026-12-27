@@ -922,14 +922,14 @@ it('commits local shipment and WeChat intent together without network I/O; recei
   await expect(receiptReader.queryMine(referrer,order.id)).rejects.toMatchObject({code:'ORDER_NOT_FOUND'});
   expect(receiptQueries).toBe(0);
   for(const [state,label,canOpen] of [[1,'awaiting_shipping',false],[2,'shipped',false],
-    [3,'confirmed',false],[4,'completed',false],[5,'refunded',false],[6,'settlement_pending',false],
+    [3,'confirmed',false],[4,'completed',false],[6,'settlement_pending',false],
     [77,'unknown',false]] as const){
     platformState=state;
     expect(await receiptReader.queryMine(buyer,order.id)).toMatchObject({status:label,canOpenComponent:canOpen});
     expect(await service.detailMine(buyer,order.id)).toMatchObject({receiptConfirmedAt:receipt.receiptConfirmedAt,
       wechatReceipt:{status:label,canOpenComponent:canOpen}});
   }
-  expect(receiptQueries).toBe(7);
+  expect(receiptQueries).toBe(6); // Refund is terminal and exercised separately below.
   const {portableQuerySpecs}=await import('../../services/api/src/privacyPortableQueries.js');
   const receiptSpec=portableQuerySpecs.find(spec=>spec.collection==='wechatReceiptObservations');
   expect(receiptSpec).toBeDefined();
@@ -1354,17 +1354,42 @@ it('records server-timed dispatch and confirms only eligible non-courier handoff
   // A signed scan or settlement alone does not shorten a local handoff timer.
   const verifyHandoff=(state:number,inComplaint=false)=>new WechatReceiptService(pool,appId,merchantId,
     {queryOrder:async()=>({platformOrderState:state,inComplaint})});
-  await verifyHandoff(4).queryMine(buyer,tooEarly.id);
+  expect(await verifyHandoff(4).queryMine(buyer,tooEarly.id)).toMatchObject({status:'completed',receiptConfirmedAt:null});
   expect(await service.detailMine(buyer,tooEarly.id)).toMatchObject({receiptConfirmedAt:null});
+  // A divergent subsequent read, with no trade notice, must not erase the
+  // only refund evidence, stamp a receipt, or reopen the confirmation sheet.
+  const refundOnly=await historical('HANDOFFWX5',169);
+  const refundView=await verifyHandoff(5).queryMine(buyer,refundOnly.id);
+  expect(refundView).toMatchObject({status:'refunded',receiptConfirmedAt:null,canOpenComponent:false});
+  for(const state of [3,4,2,6,77]){
+    expect(await verifyHandoff(state).queryMine(buyer,refundOnly.id)).toMatchObject({
+      status:'refunded',receiptConfirmedAt:null,canOpenComponent:false,observedAt:refundView.observedAt});
+  }
+  const {WechatReceiptWatch}=await import('../../services/api/src/wechatReceiptWatch.js');
+  await pool.query(`UPDATE commerce_wechat_receipt_observation SET watch_state='active',
+    watch_next_attempt_at=now()-interval '1 year' WHERE order_id=$1`,[refundOnly.id]);
+  const staleWatch=new WechatReceiptWatch(pool,appId,merchantId,{queryOrder:async binding=>{
+    expect(binding.transactionId).toBe(refundOnly.transactionId);
+    return {platformOrderState:3,inComplaint:false};
+  }});
+  expect(await staleWatch.runCycle(1)).toMatchObject({processed:1});
+  expect((await pool.query('SELECT watch_state,platform_order_state FROM commerce_wechat_receipt_observation WHERE order_id=$1',[refundOnly.id])).rows[0])
+    .toMatchObject({watch_state:'complete',platform_order_state:5});
+  expect(await service.confirmDueNoCourierReceipts()).toBe(0);
+  expect(await service.detailMine(buyer,refundOnly.id)).toMatchObject({receiptConfirmedAt:null,wechatReceipt:{status:'refunded',observedAt:refundView.observedAt}});
+  expect((await pool.query("SELECT FROM commerce_shipment_event WHERE shipment_id=$1 AND event_type='receipt_confirmed'",[refundOnly.shipmentId])).rowCount).toBe(0);
+  expect(await verifyHandoff(2).queryMine(buyer,wxRefund.id)).toMatchObject({canOpenComponent:false,receiptConfirmedAt:null});
+  expect(await service.detailMine(buyer,wxRefund.id)).toMatchObject({receiptConfirmedAt:null,wechatReceipt:{canOpenComponent:false}});
   expect(await verifyHandoff(2).queryMine(buyer,pickup.id)).toMatchObject({canOpenComponent:true});
-  await verifyHandoff(3,true).queryMine(buyer,pickup.id);
+  expect(await verifyHandoff(3,true).queryMine(buyer,pickup.id)).toMatchObject({status:'confirmed',inComplaint:true,receiptConfirmedAt:null});
   expect(await service.detailMine(buyer,pickup.id)).toMatchObject({receiptConfirmedAt:null});
-  await verifyHandoff(3).queryMine(buyer,pickup.id);
-  await verifyHandoff(3).queryMine(buyer,pickup.id);
+  const confirmedPickup=await verifyHandoff(3).queryMine(buyer,pickup.id);
+  expect(confirmedPickup.receiptConfirmedAt).toEqual(expect.any(String));
+  expect((await verifyHandoff(3).queryMine(buyer,pickup.id)).receiptConfirmedAt).toBe(confirmedPickup.receiptConfirmedAt);
   expect(await service.detailMine(buyer,pickup.id)).toMatchObject({receiptConfirmedAt:expect.any(String)});
   expect((await pool.query("SELECT 1 FROM commerce_shipment_event WHERE shipment_id=$1 AND event_type='receipt_confirmed'",[recorded.id])).rowCount).toBe(1);
   const receipt=new WechatReceiptService(pool,appId,merchantId,{queryOrder:async()=>({platformOrderState:4,inComplaint:complaint})});
-  await receipt.queryMine(buyer,express.id);
+  expect(await receipt.queryMine(buyer,express.id)).toMatchObject({status:'completed',receiptConfirmedAt:null});
   expect(await service.detailMine(buyer,express.id)).toMatchObject({receiptConfirmedAt:null,deliveredAt:null});
   expect((await pool.query('SELECT watch_state FROM commerce_wechat_receipt_observation WHERE order_id=$1',[express.id])).rows[0].watch_state).toBe('active');
   complaint=false;
@@ -1620,6 +1645,8 @@ it('binds a verified WeChat coupon to first shipping and receipt queries without
   expect(await notices.runCycle()).toMatchObject({processed:1});
   expect(authorize).toHaveBeenCalledWith('shipping.query',expected);
   platformState=3;authorize.mockClear();
+  // This order must be the next claimant even when other fixture watches are due.
+  await pool.query("UPDATE commerce_wechat_receipt_observation SET watch_next_attempt_at=now()-interval '1 year' WHERE order_id=$1",[order.id]);
   expect(await new WechatReceiptWatch(pool,appId,merchantId,channel).runCycle(1)).toMatchObject({processed:1});
   expect(authorize).toHaveBeenCalledWith('shipping.query',expected);
   expect(await service.detailMine(buyer,order.id)).toMatchObject({receiptConfirmedAt:expect.any(String),wechatReceipt:{status:'confirmed'}});
