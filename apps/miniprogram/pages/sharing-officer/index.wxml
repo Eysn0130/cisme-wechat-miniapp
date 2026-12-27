@@ -322,7 +322,7 @@
     <text class="officer-agreement-title">{{agreement.title}}</text>
     <button class="officer-agreement-close" bindtap="closeAgreement" aria-label="关闭协议"><image src="/assets/icons/close-plum.svg" aria-hidden="true"/></button>
    </view>
-   <scroll-view id="officer-agreement-scroll" class="officer-agreement-scroll" scroll-y enhanced show-scrollbar="{{false}}" bounces="{{false}}" lower-threshold="{{2}}" data-attempt="{{agreementAttempt}}" bindscrolltolower="agreementEnd" aria-label="协议全文">
+   <scroll-view id="officer-agreement-scroll" class="officer-agreement-scroll" scroll-y enhanced show-scrollbar="{{false}}" bounces="{{false}}" lower-threshold="{{2}}" data-attempt="{{agreementAttempt}}" bindscroll="agreementScroll" bindscrolltolower="agreementEnd" aria-label="协议全文">
     <view id="officer-agreement-body" class="officer-agreement-body">
      <view class="officer-agreement-cover"><text class="officer-agreement-brand">{{agreement.brand}}</text><text class="officer-agreement-subtitle">{{agreement.subtitle}}</text><text wx:for="{{agreement.tagline}}" wx:key="*this" class="officer-agreement-tagline">{{item}}</text><text wx:if="{{agreement.draftNotice}}" class="officer-agreement-draft">{{agreement.draftNotice}}</text></view>
      <view class="officer-agreement-parties"><text wx:for="{{agreement.parties}}" wx:key="*this" user-select="{{true}}">{{item}}</text></view>

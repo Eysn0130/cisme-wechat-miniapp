@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "a3596161e9b843faf8e9c5ca18146319b8dd55191a653a2d64fd40ef3378ef66",
+  "packageSourceSha256": "d6dd6273300508d5ff68453b886e3a31d329dd1dc52ec825f130c89515bf87e4",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,10 +316,10 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-27 仅调整分享官收益规则的版式与文案。完整原生视觉矩阵、真机及真实到账待验。",
+  "note": "2026-12-27 仅修正分享官协议末尾的可见性检测。全路由、字号、状态和真机验收仍待完成。",
   "previousSourceRecord": {
-    "packageSourceSha256": "83d1f376e4bd78f1878f32e14b3198c7c993cf30cd65f64345473dae98dddde2",
-    "scope": "上一版商品卡与分账详情截图保留原包归属。"
+    "packageSourceSha256": "a3596161e9b843faf8e9c5ca18146319b8dd55191a653a2d64fd40ef3378ef66",
+    "scope": "上版分账及协议截图归属于 0.1.109。"
   },
   "pendingSourceRebind": false
 }
