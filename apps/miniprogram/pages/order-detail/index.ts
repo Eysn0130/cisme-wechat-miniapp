@@ -9,7 +9,7 @@ import { cancelRuntimeRead, initialRuntimeView, runtimeActions, runtimeReadOwner
 import { historicalCommerceClosed, historicalCommerceToken, request, requireHistoricalCommerceAccess } from "../../services/api";
 import { centsToYuan } from "../../services/commerce";
 import { aftersaleLabels } from '../../services/order-aftersale';
-import { nativeCatalogImage } from "../../services/catalog";
+import { orderThumbnail } from "../../services/catalog";
 import { clientOperationKey, myOrder, orderFulfillmentLabel, orderPaymentReviewLabel, orderSkuLabel, type OrderShipment, orderRuntimeStatus, type CommerceOrder, type MemberOrderAddress } from "../../services/orders";
 import {beijingDateTimeLabel} from '../../services/business-time';
 import { myShipment, myTracking, myLogisticsView, confirmMyReceipt, queryMyWechatReceipt, trackingRows } from "./shipment";
@@ -146,9 +146,7 @@ Page({
       lines: order.lines.map(line => ({
         ...line,
         skuLabel:orderSkuLabel(line),
-        image: line.productCode === 'aigerong-scalp-repair-essence-100' ? '/pages/order-detail/assets/order-product-2.jpg'
-          : line.productCode === 'aigerong-moisture-shampoo-280' ? '/pages/order-detail/assets/order-product-1.jpg'
-          : nativeCatalogImage(line.image),
+        image: orderThumbnail(line.productCode, line.image, '/pages/order-detail/assets'),
         unitPriceYuan: centsToYuan(line.unitPriceCents),
         totalYuan: centsToYuan(line.totalCents)
       })),

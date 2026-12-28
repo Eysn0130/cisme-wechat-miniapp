@@ -1,3 +1,4 @@
+import { mediaDropTarget, mediaSlotOffsets, moveMediaItem, type MediaRect } from "./media-drag";
 import { sectionTabValue } from "../../services/section-tabs";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {catalogList} from '../../services/commerce';
@@ -36,7 +37,6 @@ type LocalTextCandidate={scope:LocalTextEntry;kind:"card"|"body"|"save";text:str
 type TextCardImport={postId:string;ownerId:string;version:number;epoch:number;token:string;revision:number;file:{path:string;size:number}};
 type PhotoEditorContext={key:string;postId:string;ownerId:string;epoch:number;token:string;revision:number;origin:"entry"|"editor"|"single";targetId:string;basePath:string};
 type ImageEditCandidate={key:string;postId:string;ownerId:string;epoch:number;token:string;revision:number;version:number;targetId:string;path:string;size:number;error:string;uploadedMediaId?:string;confirmationRetryReady?:boolean};
-type MediaRect={left:number;top:number;width:number;height:number};
 type MediaPress={id:string;pointer:number;startX:number;startY:number;x:number;y:number;epoch:number;postId:string;ownerId:string;version:number;token:string;revision:number;signature:string;wantsDrag:boolean;rects:MediaRect[];viewport:MediaRect|null;scrollLeft:number;scrollWidth:number};
 type MediaDrag=MediaPress&{index:number;target:number;drawnTarget:number;offsetX:number;offsetY:number;originScroll:number;dropping:boolean};
 const mediaSignature=(files:MediaItem[])=>files.map(file=>`${file.id}:${file.localPath}:${file.previewUrl}:${file.state}`).join("|");
@@ -922,15 +922,13 @@ Page({
     if(!this.mediaGestureIsCurrent(drag)){this.cancelMediaDrag();return;}
     if(this.mediaMoveTimer){if(!immediate)return;clearTimeout(this.mediaMoveTimer);this.mediaMoveTimer=null;}
     if(!immediate){this.mediaMoveTimer=setTimeout(()=>{this.mediaMoveTimer=null;this.renderMediaDrag(true);},16);return;}
-    const center=drag.x-drag.offsetX+drag.rects[drag.index]!.width/2+drag.scrollLeft;
-    let target=0,distance=Infinity;
-    // Rects and touch coordinates both use the viewport; add the measured scroll offset only once.
-    for(let index=0;index<drag.rects.length;index++){const rect=drag.rects[index]!,distanceToSlot=Math.abs(rect.left+drag.originScroll+rect.width/2-center);
-      if(distanceToSlot<distance){distance=distanceToSlot;target=index;}}
+    const target=mediaDropTarget(drag);
     drag.target=target;
     const patch:{mediaDragLeft:number;mediaDragTop:number;mediaDragOffsets?:number[]}={mediaDragLeft:drag.x-drag.offsetX,mediaDragTop:drag.y-drag.offsetY};
-    if(target!==drag.drawnTarget){patch.mediaDragOffsets=drag.rects.map((rect,index)=>drag.index<target&&index>drag.index&&index<=target?drag.rects[index-1]!.left-rect.left:
-      drag.index>target&&index>=target&&index<drag.index?drag.rects[index+1]!.left-rect.left:0);drag.drawnTarget=target;}
+    if(target!==drag.drawnTarget){
+      patch.mediaDragOffsets=mediaSlotOffsets(drag.rects,drag.index,target);
+      drag.drawnTarget=target;
+    }
     this.setData(patch);
   },
   scheduleMediaEdgeScroll(){
@@ -958,9 +956,11 @@ Page({
     this.mediaDragTimer=setTimeout(()=>{
       this.mediaDragTimer=null;
       if(this.mediaDrag!==drag||!this.mediaGestureIsCurrent(drag)){this.cancelMediaDrag();return;}
-      const changed=drag.target!==drag.index,files=[...this.data.files];
-      if(changed){const [file]=files.splice(drag.index,1);files.splice(drag.target,0,file!);}
-      if(changed)this.setData({files,dirty:true,mediaDragging:false,mediaDragId:"",mediaDragSource:"",mediaDragDropping:false,mediaDragOffsets:[]});
+      const changed=drag.target!==drag.index;
+      if(changed){
+        const files=moveMediaItem(this.data.files,drag.index,drag.target);
+        this.setData({files,dirty:true,mediaDragging:false,mediaDragId:"",mediaDragSource:"",mediaDragDropping:false,mediaDragOffsets:[]});
+      }
       this.cancelMediaDrag();
       if(changed)this.queueLocalBackup();
     },180);
@@ -983,10 +983,9 @@ Page({
   moveImage(event: WechatMiniprogram.TouchEvent) {
     if(this.data.mediaDragging||!this.mediaCanReorder())return;
     const id = String(event.currentTarget.dataset.id || ""), direction = Number(event.currentTarget.dataset.direction);
-    const items = [...this.data.files], index = items.findIndex(item => item.id === id), next = index + direction;
+    const items = this.data.files, index = items.findIndex(item => item.id === id), next = index + direction;
     if ((direction!==-1&&direction!==1)||index < 0 || next < 0 || next >= items.length) return;
-    [items[index], items[next]] = [items[next]!, items[index]!];
-    this.setData({ files: items, dirty: true });this.queueLocalBackup();
+    this.setData({ files: moveMediaItem(items,index,next), dirty: true });this.queueLocalBackup();
   },
   async saveDraft(allowPending?:unknown): Promise<Draft | null> {
     if(this.data.mediaDragging||this.data.publicationComplete)return null;

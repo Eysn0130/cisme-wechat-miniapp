@@ -1,0 +1,371 @@
+{
+  "schemaVersion": 2,
+  "finalResult": "blocked",
+  "evidenceIndex": {
+    "docs/evidence/visual/devtools-f583b01f/compile.json": {
+      "kind": "devtools_compile",
+      "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
+      "sha256": "d2a1414be0861cb8323562daace2104eb0f5d70dc5a5b61be1863873aa685d47",
+      "bytes": 6831,
+      "mimeType": "application/json"
+    },
+    "docs/evidence/visual/devtools-f583b01f/network.json": {
+      "kind": "devtools_network",
+      "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
+      "sha256": "dc72ad6c83fd37206fd0bd052881e4ebfeb64bce18ec1bc69c1fab2c6203817f",
+      "bytes": 594,
+      "mimeType": "application/json"
+    },
+    "docs/evidence/visual/devtools-f583b01f/console.json": {
+      "kind": "devtools_console",
+      "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
+      "sha256": "7af003e5f45ec2123bf35355f82590b732ec8b4112005f8cf669ab2ea74b9938",
+      "bytes": 2087,
+      "mimeType": "application/json"
+    },
+    "docs/evidence/visual/devtools-f583b01f/route-runtime-health.json": {
+      "kind": "devtools_route_runtime_health",
+      "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
+      "sha256": "ea5c83d6ef43cf1d3b3fe29965c0088dae5f7f03a268a4b435cd92e837cd4312",
+      "bytes": 7070,
+      "mimeType": "application/json"
+    }
+  },
+  "devtools": {
+    "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
+    "compileErrors": 0,
+    "compileEvidenceFiles": [
+      "docs/evidence/visual/devtools-f583b01f/compile.json"
+    ],
+    "networkFailures": 0,
+    "networkEvidenceFiles": [
+      "docs/evidence/visual/devtools-f583b01f/network.json"
+    ],
+    "consoleErrors": 9,
+    "consoleEvidenceFiles": [
+      "docs/evidence/visual/devtools-f583b01f/console.json"
+    ],
+    "routeRuntimeHealthFiles": [
+      "docs/evidence/visual/devtools-f583b01f/route-runtime-health.json"
+    ]
+  },
+  "routeCoverage": [
+    {
+      "route": "pages/community/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/home/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/shop/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/account/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/profile/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/records/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/rewards/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-rewards/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/task/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/submit/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/progress/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/points/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/post/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/product/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/checkout/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/orders/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/order-detail/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/settings/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/invite/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/legal/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/privacy-rights/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/support/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-catalog/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-product/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-orders/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-order-detail/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-support/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-support-chat/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-members/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-members/detail/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-members/commercial/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-member/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/referral/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/community-compose/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/community-post/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/community-author/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/community-review/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/community-activity/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-finance/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/commission/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-privacy/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/aftersale/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-fulfillment/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-points/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/sharing-officer/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-sharing/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    },
+    {
+      "route": "pages/management-community/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": []
+    }
+  ],
+  "devices": [
+    {
+      "platform": "ios",
+      "result": "blocked",
+      "packageSourceSha256": null,
+      "evidenceFiles": []
+    },
+    {
+      "platform": "android",
+      "result": "blocked",
+      "packageSourceSha256": null,
+      "evidenceFiles": []
+    }
+  ],
+  "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
+  "findings": [
+    {
+      "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
+      "severity": "P1",
+      "status": "blocked",
+      "reason": "当前源码需逐项确认原生状态、设计参考与差异。经营者已将真机列为选测，工程检查的设备证据仍单列，模拟器不记作实机。"
+    }
+  ],
+  "note": "当前包已完成原生模板与样式编译、两档字号及积分管理三组表单实测。控制台缓冲区在默认字号巡检前已有 6 条 clickCheckTask 记录，巡检结束累计 9 条。完整同态对照和设备证据单列。",
+  "previousSourceRecord": {
+    "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
+    "scope": "PR #211 的 48 路由采样与工具记录保留于 devtools-688e0d33。积分管理的商品设置弹层已移入与其他面板相同的导航安全区。旧包截图不计为本包凭据。"
+  },
+  "pendingSourceRebind": false
+}

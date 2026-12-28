@@ -1,0 +1,368 @@
+{
+  "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
+  "environment": "微信开发者工具，独立本地合成数据",
+  "scope": "四个变更页面，7 张原始夹具与 6 张内存投影。排除 1 张与轮询更新冲突的截图。没有将静态对照计为原生状态通过。",
+  "limitations": [
+    "41 定向请求无旧回复。未提交更正或保存，完整列表重新进入后选择另一条。",
+    "16、42 原始页与商品投影分列。投影只验证所选分包图路径、显示模式、尺寸和外观，未提交订单或售后。",
+    "34 受控多图渲染与原生元素触摸。备份调用以计数替身替代，未持久化、上传、发布或分享。",
+    "开发者工具错误过滤只针对本轮的有界结果，未实测真机或线上服务。"
+  ],
+  "frames": [
+    {
+      "route": "pages/management-privacy/index",
+      "state": "list",
+      "note": "本地独立夹具内查看与更正各一条。",
+      "sha256": "05103e3b6c146ee9ffaa2f3d1dac4644c9ccc6ac23de2880e1188e2c53d47047"
+    },
+    {
+      "route": "pages/management-privacy/index",
+      "state": "target",
+      "note": "本地更正请求的定向入口，未保存或执行。",
+      "sha256": "f64a533497f8efdb61c5672bdb610a1244f837c6db43c97b925461207c17908e"
+    },
+    {
+      "route": "pages/management-privacy/index",
+      "state": "after-poll",
+      "note": "实际关闭后经权限轮询，未被原定向入口自动拉回。",
+      "sha256": "1d83d11b687df48eabae801878cfcef77e0018d913719dceeaea167453df042a"
+    },
+    {
+      "route": "pages/management-privacy/index",
+      "state": "next",
+      "note": "重新进入未过滤的完整列表可打开另一条访问请求。未实测提交更正后的返回。",
+      "sha256": "03e7942f025c319bbfce57b8b887f83a5dc03f9e8e450baab0d510d8e745bc52"
+    },
+    {
+      "route": "pages/order-detail/index",
+      "state": "fixture",
+      "note": "本地待付款夹具原貌。",
+      "sha256": "59f73fb4a133999f011780a68d51171292b35c1685223781612245aaaa4a920b"
+    },
+    {
+      "route": "pages/order-detail/index",
+      "state": "projection-1",
+      "note": "临时内存投影调用原生订单 normalize 验证商品图，不代表商品、订单或金额事实。",
+      "sha256": "052c121442825cd89075742365a613fae3961120d29789ba41e4af2fd735dcf1"
+    },
+    {
+      "route": "pages/order-detail/index",
+      "state": "projection-2",
+      "note": "临时内存投影调用原生订单 normalize 验证商品图，不代表商品、订单或金额事实。",
+      "sha256": "40db1ba621cbdb7464e8190995a2d62fb73a01a3d29469958532544749c0e4e6"
+    },
+    {
+      "route": "pages/aftersale/index",
+      "state": "fixture",
+      "note": "本地已付款订单的原始售后列表。",
+      "sha256": "4211c26c6fab18f2c997ac3e21b88c6373a8fbd3ac13fdeca69578d4f3791f98"
+    },
+    {
+      "route": "pages/aftersale/index",
+      "state": "projection",
+      "note": "内存临时售后明细投影，两款商品、已下架历史图、空图分别经过真实 normalize；未发起售后或退款。",
+      "sha256": "7c39f3aef820326bddd3c268771f15c20205b4c21ea46a1bd404aba2fe8b6a56"
+    },
+    {
+      "route": "pages/community-compose/index",
+      "state": "list",
+      "note": "受控本地投稿列表，未新建、上传或发布。",
+      "sha256": "55b2e1d3d0ebe9b54034c3e6f3b2d9f1c5d50a9e727f334b8380de0ea54ccdca"
+    },
+    {
+      "route": "pages/community-compose/index",
+      "state": "projection",
+      "note": "3 张包内图的临时内存投影。队列仅计数，无草稿写入。",
+      "sha256": "6a732864665329604102b46ff24445c476ae67dbdf9b9252c0cd10c8afccd334"
+    },
+    {
+      "route": "pages/community-compose/index",
+      "state": "moving",
+      "note": "内存投影经过实际拖动逻辑，有位移但尚未落位。",
+      "sha256": "408876d2d150d1560fd8f28b0c3b142a1dcda475032813291933ce0ee43e9acc"
+    },
+    {
+      "route": "pages/community-compose/index",
+      "state": "moved",
+      "note": "临时投影落位。计数替身收到一次备份排队调用，未实际写草稿。",
+      "sha256": "2ebf498bdc1fe7403a199b926f515a075e694b5bb911648b39c00df7589445db"
+    }
+  ],
+  "themeEquivalence": {
+    "base": "0c179c854f035d9eeccca5d95552f9a3e9e1de72",
+    "scope": "48 route WXSS files in app.json. App token definitions are unchanged. This comparison concerns literal colours only, not native rendering.",
+    "method": "Substitute non-nested var(--cisme-<name>) references with exact global values, then compare UTF-8 SHA-256. No whitespace or CSS reordering. Gradients and CSS variable fallbacks are preserved.",
+    "tokenFile": "apps/miniprogram/app.wxss",
+    "tokenFileSHA256": "24ef76392fe555f92b43eed3df8961f93f5c9ccb251fef8e6698d069f8c71273",
+    "tokens": {
+      "--cisme-ink": "#352a3a",
+      "--cisme-ink-deep": "#2f2149",
+      "--cisme-muted": "#75697a",
+      "--cisme-plum": "#56306f",
+      "--cisme-plum-deep": "#321d48",
+      "--cisme-lilac": "#eee4f2",
+      "--cisme-danger": "#9a3d55",
+      "--cisme-page": "#f7f2f8"
+    },
+    "routeCount": 48,
+    "changes": [
+      {
+        "path": "apps/miniprogram/pages/community/index.wxss",
+        "count": 1,
+        "replacementCounts": {
+          "--cisme-ink-deep": 1
+        },
+        "beforeSHA256": "ced427947e6695d239f8780dde9264980e82448cbff9f475f19a25e1aa7a5696",
+        "afterSHA256": "70304aa22ac8be29343df465436ed1d9c68a9b49fd42dd7703442371e6c44791",
+        "expandedBeforeSHA256": "51bf6bdadf292ec3b4c36a12fb5ab0165e57351a7233561925890451c9fffed7",
+        "expandedAfterSHA256": "51bf6bdadf292ec3b4c36a12fb5ab0165e57351a7233561925890451c9fffed7"
+      },
+      {
+        "path": "apps/miniprogram/pages/home/index.wxss",
+        "count": 10,
+        "replacementCounts": {
+          "--cisme-muted": 5,
+          "--cisme-plum": 3,
+          "--cisme-plum-deep": 1,
+          "--cisme-lilac": 1
+        },
+        "beforeSHA256": "b51a25a252ecda40ed66ad345b18fed80057025c5f809ce983a3e2a828b2e6c2",
+        "afterSHA256": "1ea0314fa64ff4bfdfe4b6b16bd9c9b496acb50a861f4d00ae203be9ddbdd9c0",
+        "expandedBeforeSHA256": "b51a25a252ecda40ed66ad345b18fed80057025c5f809ce983a3e2a828b2e6c2",
+        "expandedAfterSHA256": "b51a25a252ecda40ed66ad345b18fed80057025c5f809ce983a3e2a828b2e6c2"
+      },
+      {
+        "path": "apps/miniprogram/pages/profile/index.wxss",
+        "count": 1,
+        "replacementCounts": {
+          "--cisme-page": 1
+        },
+        "beforeSHA256": "04145b6b016d318d5121c90c330f0ebfef30e070f5e7c914ea4b73c8d57803b4",
+        "afterSHA256": "7c53fab772a23fcc6def1e5cd85d6fcdc054a12fc6d67dea6cc6f64783020e3e",
+        "expandedBeforeSHA256": "cd046d907ad2acfa480cee1b8bf7cb8ce55148f2c643a90990d80cf719b833b3",
+        "expandedAfterSHA256": "cd046d907ad2acfa480cee1b8bf7cb8ce55148f2c643a90990d80cf719b833b3"
+      },
+      {
+        "path": "apps/miniprogram/pages/records/index.wxss",
+        "count": 20,
+        "replacementCounts": {
+          "--cisme-ink": 4,
+          "--cisme-muted": 9,
+          "--cisme-plum": 5,
+          "--cisme-lilac": 1,
+          "--cisme-danger": 1
+        },
+        "beforeSHA256": "a910f3ec503ff08594c78599098345c506398268ed6fcbd93de3b9f4cd5e32fb",
+        "afterSHA256": "33f5f25fdb4104bfd54c1c293de8501c3b8bc66999a50f471ffbf718050b6b8d",
+        "expandedBeforeSHA256": "22dd414971e034ee7d174855aa325fcdece34d5aea239e5667efe671c701115b",
+        "expandedAfterSHA256": "22dd414971e034ee7d174855aa325fcdece34d5aea239e5667efe671c701115b"
+      },
+      {
+        "path": "apps/miniprogram/pages/management-rewards/index.wxss",
+        "count": 1,
+        "replacementCounts": {
+          "--cisme-plum": 1
+        },
+        "beforeSHA256": "121eec3e86c7557fc827908c78e8e10910ec26a6bc75d4143fd4d1a62186f9bb",
+        "afterSHA256": "34f5db0db237fff62d209f6a5fa57575455f8eedef19a64e53ca9efb0400aa11",
+        "expandedBeforeSHA256": "de24196ec92669aa0427a3dbaa5b6a4bc2a86fd60559b31ff1c74b6ffa48505a",
+        "expandedAfterSHA256": "de24196ec92669aa0427a3dbaa5b6a4bc2a86fd60559b31ff1c74b6ffa48505a"
+      },
+      {
+        "path": "apps/miniprogram/pages/points/index.wxss",
+        "count": 12,
+        "replacementCounts": {
+          "--cisme-plum": 12
+        },
+        "beforeSHA256": "e270b71048a2ef1a9f62187f723f455580af4e5ac6d59dabc36b4d0e3ab5f051",
+        "afterSHA256": "d3ed235b37280735aa793079625e052300aecf3a82f9a1010621b89fd0e8565d",
+        "expandedBeforeSHA256": "37d72026a4450a5dc3a9b1c941494650a27e11d51326d123c16158e4a5f3dde7",
+        "expandedAfterSHA256": "37d72026a4450a5dc3a9b1c941494650a27e11d51326d123c16158e4a5f3dde7"
+      },
+      {
+        "path": "apps/miniprogram/pages/post/index.wxss",
+        "count": 1,
+        "replacementCounts": {
+          "--cisme-plum": 1
+        },
+        "beforeSHA256": "e8815d0fb1415758fe681b9d72aa9b8d7653cbbf4187f7021a683ddaa5d6a2b7",
+        "afterSHA256": "25bb308f75c2847535c791cb1d228c597a7850e000346bf958ca9b83ab206496",
+        "expandedBeforeSHA256": "8b7b86fb6884072a98642293d8fbe15bd723227f0eff221784b28bab5cbe93d2",
+        "expandedAfterSHA256": "8b7b86fb6884072a98642293d8fbe15bd723227f0eff221784b28bab5cbe93d2"
+      },
+      {
+        "path": "apps/miniprogram/pages/product/index.wxss",
+        "count": 6,
+        "replacementCounts": {
+          "--cisme-ink": 3,
+          "--cisme-plum": 2,
+          "--cisme-lilac": 1
+        },
+        "beforeSHA256": "b6d21cfcd6c2bc1fe5303c461cb6831a0e022b5979f255c239c819d0db2e3f35",
+        "afterSHA256": "36beba9f3e809fec0fdc93d4dd7f528c7712510dfdba6be0e2bdb2e3f486313c",
+        "expandedBeforeSHA256": "b6d21cfcd6c2bc1fe5303c461cb6831a0e022b5979f255c239c819d0db2e3f35",
+        "expandedAfterSHA256": "b6d21cfcd6c2bc1fe5303c461cb6831a0e022b5979f255c239c819d0db2e3f35"
+      },
+      {
+        "path": "apps/miniprogram/pages/orders/index.wxss",
+        "count": 1,
+        "replacementCounts": {
+          "--cisme-page": 1
+        },
+        "beforeSHA256": "079b598590de230fe9c9748dcaeab32b902883be83f715ae1b1f09fb82fb2893",
+        "afterSHA256": "3b9a0181dbe2e07a422ffb38b1453a4435902ed4bc385be2267485186e798b0d",
+        "expandedBeforeSHA256": "6d4d306ec960ef21b503a2a9d061ef424b68e4bfee6e9df7e15e1c1f77ebabc8",
+        "expandedAfterSHA256": "6d4d306ec960ef21b503a2a9d061ef424b68e4bfee6e9df7e15e1c1f77ebabc8"
+      },
+      {
+        "path": "apps/miniprogram/pages/support/index.wxss",
+        "count": 18,
+        "replacementCounts": {
+          "--cisme-ink": 3,
+          "--cisme-muted": 6,
+          "--cisme-plum": 5,
+          "--cisme-lilac": 4
+        },
+        "beforeSHA256": "81148e44482e86d420bb98155c9056759e8c8e78a0971e67e7a1ee92c41a15e8",
+        "afterSHA256": "572be99ec0ffbe232961ee766860b8582a3b8ff6f8afd450c4d55d537edc1283",
+        "expandedBeforeSHA256": "9c5abec2656eb56b2e617ece40ff42199a6e69f09c60e6b4c9cbb7e34325eab0",
+        "expandedAfterSHA256": "9c5abec2656eb56b2e617ece40ff42199a6e69f09c60e6b4c9cbb7e34325eab0"
+      },
+      {
+        "path": "apps/miniprogram/pages/management-product/index.wxss",
+        "count": 4,
+        "replacementCounts": {
+          "--cisme-muted": 2,
+          "--cisme-plum": 2
+        },
+        "beforeSHA256": "a848e290df1e56c7e2130bfcd2607599a2ee0a0fbb9ca2cd25b865f0f8724bdf",
+        "afterSHA256": "4a9ab3e698d74eae8e2221e29c4fa89de2d8cbaf4e976b3fda6a9c8e2dea3b3c",
+        "expandedBeforeSHA256": "beb1b7fcbe913c33e68d0c60c5115ab4ffd8c61e6f695aa9b191223a63f61a92",
+        "expandedAfterSHA256": "beb1b7fcbe913c33e68d0c60c5115ab4ffd8c61e6f695aa9b191223a63f61a92"
+      },
+      {
+        "path": "apps/miniprogram/pages/management-order-detail/index.wxss",
+        "count": 1,
+        "replacementCounts": {
+          "--cisme-page": 1
+        },
+        "beforeSHA256": "76acad5507f412ebc91c55621c628b07ebadc20b4c1a5e016f510afe69bb8b98",
+        "afterSHA256": "9bdc7c05973395aff94ee8cf22aa6fb5d1cb8d554919f33c867a07e961b7b652",
+        "expandedBeforeSHA256": "3b167d33b3830ce96e66fbf04c18f8fb3b019663c83f9f9c4dd4bb0457c2ca0e",
+        "expandedAfterSHA256": "3b167d33b3830ce96e66fbf04c18f8fb3b019663c83f9f9c4dd4bb0457c2ca0e"
+      },
+      {
+        "path": "apps/miniprogram/pages/management-support/index.wxss",
+        "count": 2,
+        "replacementCounts": {
+          "--cisme-muted": 1,
+          "--cisme-page": 1
+        },
+        "beforeSHA256": "36cd5c3f301338e92d65e93c5815b3ee96e63c5fd170e3bac4be905ba9152ff2",
+        "afterSHA256": "1d65a362a27b92aa39ab5e6efa1935c0e2a6f8e5526a826a6e78010d05d05ad0",
+        "expandedBeforeSHA256": "36cd5c3f301338e92d65e93c5815b3ee96e63c5fd170e3bac4be905ba9152ff2",
+        "expandedAfterSHA256": "36cd5c3f301338e92d65e93c5815b3ee96e63c5fd170e3bac4be905ba9152ff2"
+      },
+      {
+        "path": "apps/miniprogram/pages/management-support-chat/index.wxss",
+        "count": 18,
+        "replacementCounts": {
+          "--cisme-ink": 2,
+          "--cisme-muted": 7,
+          "--cisme-plum": 6,
+          "--cisme-lilac": 3
+        },
+        "beforeSHA256": "d65f43fed72a121b4fdd9267a9bd8181a90966146f65c5a0b42810368101a8ac",
+        "afterSHA256": "de4758123f65926858463709612e2d886b230c8f7c0b90bc6a02d361bb4429db",
+        "expandedBeforeSHA256": "917d8e1eea1c9d2fc15d63545d2ad4f6c79a459cee59f8588e09e00813494484",
+        "expandedAfterSHA256": "917d8e1eea1c9d2fc15d63545d2ad4f6c79a459cee59f8588e09e00813494484"
+      },
+      {
+        "path": "apps/miniprogram/pages/management-members/index.wxss",
+        "count": 4,
+        "replacementCounts": {
+          "--cisme-ink": 1,
+          "--cisme-plum": 3
+        },
+        "beforeSHA256": "c7ea5ffa5591d7c6249e776ccedab8e372078e0752893929ea8b12b65e841939",
+        "afterSHA256": "a0612b9093593fa628d54d74310b0c8f59da3820a4dba4193b71ef4f5a971da5",
+        "expandedBeforeSHA256": "38a3257c0aa618174d6754635fff52b040fc0c85ffff26e62678aeffd5ccf302",
+        "expandedAfterSHA256": "38a3257c0aa618174d6754635fff52b040fc0c85ffff26e62678aeffd5ccf302"
+      },
+      {
+        "path": "apps/miniprogram/pages/management-members/commercial/index.wxss",
+        "count": 4,
+        "replacementCounts": {
+          "--cisme-plum": 2,
+          "--cisme-page": 2
+        },
+        "beforeSHA256": "1f5b130094ae2fc1d087dd965b2b0154ddc33ea2c30ba09354193f141ece6b64",
+        "afterSHA256": "ac5015b5d0883a71249dc22db0cd497444d66271bf6beaa4aa05eb4f97994483",
+        "expandedBeforeSHA256": "1f5b130094ae2fc1d087dd965b2b0154ddc33ea2c30ba09354193f141ece6b64",
+        "expandedAfterSHA256": "1f5b130094ae2fc1d087dd965b2b0154ddc33ea2c30ba09354193f141ece6b64"
+      },
+      {
+        "path": "apps/miniprogram/pages/management-member/index.wxss",
+        "count": 3,
+        "replacementCounts": {
+          "--cisme-plum": 1,
+          "--cisme-page": 2
+        },
+        "beforeSHA256": "88d136f7e70da6639482e6a42c4d4e9f5a43f872083a10428e6011f78d88e741",
+        "afterSHA256": "9ab9001a27dc6c8840ccad744adfb2601313a6db34df1f6297880b50d1c29ee7",
+        "expandedBeforeSHA256": "9199793cc4fc6c60222033000d2275cd931f65f4f6ca10a8bfff404081e89de4",
+        "expandedAfterSHA256": "9199793cc4fc6c60222033000d2275cd931f65f4f6ca10a8bfff404081e89de4"
+      },
+      {
+        "path": "apps/miniprogram/pages/community-review/index.wxss",
+        "count": 2,
+        "replacementCounts": {
+          "--cisme-plum": 1,
+          "--cisme-page": 1
+        },
+        "beforeSHA256": "4364c355ad2e1e579cb55ef3abd0bf5e5ae66ce752349ec9197634f0dde88c1e",
+        "afterSHA256": "d033f04ecc9f43ba13726af6203658a3caf9a15f7e34e81e184117100c134860",
+        "expandedBeforeSHA256": "e7976d49d50708152e012f6684a3f500fdef6cba58a4d96f8c756a389b6a999c",
+        "expandedAfterSHA256": "e7976d49d50708152e012f6684a3f500fdef6cba58a4d96f8c756a389b6a999c"
+      },
+      {
+        "path": "apps/miniprogram/pages/community-activity/index.wxss",
+        "count": 2,
+        "replacementCounts": {
+          "--cisme-plum": 1,
+          "--cisme-page": 1
+        },
+        "beforeSHA256": "b104940ad307d6cf6fe0e4134a25fa97f6a83dad8580d83f14318d2e1fcb1c5e",
+        "afterSHA256": "f2443cac94fe2ffe1510007f0cf2eed9f85dc8486612b1b265f98a537edb9ce9",
+        "expandedBeforeSHA256": "98dce56090f5a63a9e6a58677afbeaef6e72da52c037c1fac8cec1609545060a",
+        "expandedAfterSHA256": "98dce56090f5a63a9e6a58677afbeaef6e72da52c037c1fac8cec1609545060a"
+      },
+      {
+        "path": "apps/miniprogram/pages/management-finance/index.wxss",
+        "count": 2,
+        "replacementCounts": {
+          "--cisme-plum": 1,
+          "--cisme-page": 1
+        },
+        "beforeSHA256": "a447d227d710aa1cf0463f56a5974b17c3782890951f7b1a4b8879198cf52aff",
+        "afterSHA256": "504a2a9ae165150e3e909a9bb9355c71bf06326fe60fe78e5df01703e4eda40a",
+        "expandedBeforeSHA256": "a447d227d710aa1cf0463f56a5974b17c3782890951f7b1a4b8879198cf52aff",
+        "expandedAfterSHA256": "a447d227d710aa1cf0463f56a5974b17c3782890951f7b1a4b8879198cf52aff"
+      },
+      {
+        "path": "apps/miniprogram/pages/commission/index.wxss",
+        "count": 1,
+        "replacementCounts": {
+          "--cisme-plum": 1
+        },
+        "beforeSHA256": "0954ef9c43af1b1418faa4d36d4e69dcbd9ed7f6541c745c94672f513a811f4b",
+        "afterSHA256": "699ceb1447778b4331b887c2db05949d9ec49187b8e10540c1da888dd57822bc",
+        "expandedBeforeSHA256": "2598ef7147147a01006082da9d0af7e91fe8f91e875f943eaf1449c7338a99bc",
+        "expandedAfterSHA256": "2598ef7147147a01006082da9d0af7e91fe8f91e875f943eaf1449c7338a99bc"
+      }
+    ],
+    "changedRoutes": 21,
+    "unchangedRoutes": 27,
+    "totalReplacements": 114
+  }
+}

@@ -366,3 +366,19 @@ describe('order support sheet owns reads and reflects current cases',()=>{
   expect(wxml).toContain('bindtap="copySheetReturnInstruction"');expect(wxml).not.toContain('sheetCase.returnDestination.address');expect(wxml).not.toContain('{{item.returnInstruction.address}}');
  });
 });
+
+it('resolves purchased items from the order-detail package even with a stale cover',async()=>{
+ const p=await page();
+ const line={...p.data.order.lines[0],unitPriceCents:100,totalCents:100,quantity:1};
+ const order=p.normalize({...p.data.order,status:'paid',createdAt:record.requestedAt,expiresAt:record.requestedAt,lines:[
+  {...line,productCode:'aigerong-moisture-shampoo-280',image:'stale'},
+  {...line,productCode:'aigerong-scalp-repair-essence-100',image:null},
+  {...line,productCode:'other',image:'/assets/cisme/community-card-care-journal-v2.jpg'},
+  {...line,productCode:'other',image:'https://example.com/item.jpg'}
+ ]});
+ expect(order.lines.map((item:{image:string})=>item.image)).toEqual([
+  '/pages/order-detail/assets/order-product-1.jpg','/pages/order-detail/assets/order-product-2.jpg',
+  '/assets/icons/spray-bottle-plum.svg','https://example.com/item.jpg'
+ ]);
+ expect(m.read).not.toHaveBeenCalled();expect(m.write).not.toHaveBeenCalled();
+});

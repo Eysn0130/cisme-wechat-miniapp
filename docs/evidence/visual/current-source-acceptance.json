@@ -2,51 +2,51 @@
   "schemaVersion": 2,
   "finalResult": "blocked",
   "evidenceIndex": {
-    "docs/evidence/visual/devtools-f583b01f/compile.json": {
+    "docs/evidence/visual/devtools-87a4c8f1/compile.json": {
       "kind": "devtools_compile",
-      "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
-      "sha256": "d2a1414be0861cb8323562daace2104eb0f5d70dc5a5b61be1863873aa685d47",
-      "bytes": 6831,
+      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
+      "sha256": "ea3960be431dc5cc1fb58f644868c8893da79c1cc84ac791f214572cba70df80",
+      "bytes": 6843,
       "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-f583b01f/network.json": {
-      "kind": "devtools_network",
-      "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
-      "sha256": "dc72ad6c83fd37206fd0bd052881e4ebfeb64bce18ec1bc69c1fab2c6203817f",
-      "bytes": 594,
-      "mimeType": "application/json"
-    },
-    "docs/evidence/visual/devtools-f583b01f/console.json": {
+    "docs/evidence/visual/devtools-87a4c8f1/console.json": {
       "kind": "devtools_console",
-      "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
-      "sha256": "7af003e5f45ec2123bf35355f82590b732ec8b4112005f8cf669ab2ea74b9938",
-      "bytes": 2087,
+      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
+      "sha256": "f3282c39c0bd54f4fee59f7ffabb78080848b7fac8814785d1e85428021756b5",
+      "bytes": 895,
       "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-f583b01f/route-runtime-health.json": {
+    "docs/evidence/visual/devtools-87a4c8f1/network.json": {
+      "kind": "devtools_network",
+      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
+      "sha256": "f00ff5040864994148df45de6fd75cfe649c81aeda103efd5329457f64b74237",
+      "bytes": 1117,
+      "mimeType": "application/json"
+    },
+    "docs/evidence/visual/devtools-87a4c8f1/route-runtime-health.json": {
       "kind": "devtools_route_runtime_health",
-      "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
-      "sha256": "ea5c83d6ef43cf1d3b3fe29965c0088dae5f7f03a268a4b435cd92e837cd4312",
-      "bytes": 7070,
+      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
+      "sha256": "eb2c2beae7b77cd73abae32d22e501930868db502f039c441e1956f34bc062bb",
+      "bytes": 17639,
       "mimeType": "application/json"
     }
   },
   "devtools": {
-    "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
+    "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
     "compileErrors": 0,
     "compileEvidenceFiles": [
-      "docs/evidence/visual/devtools-f583b01f/compile.json"
+      "docs/evidence/visual/devtools-87a4c8f1/compile.json"
     ],
+    "consoleErrors": 0,
     "networkFailures": 0,
-    "networkEvidenceFiles": [
-      "docs/evidence/visual/devtools-f583b01f/network.json"
-    ],
-    "consoleErrors": 9,
     "consoleEvidenceFiles": [
-      "docs/evidence/visual/devtools-f583b01f/console.json"
+      "docs/evidence/visual/devtools-87a4c8f1/console.json"
+    ],
+    "networkEvidenceFiles": [
+      "docs/evidence/visual/devtools-87a4c8f1/network.json"
     ],
     "routeRuntimeHealthFiles": [
-      "docs/evidence/visual/devtools-f583b01f/route-runtime-health.json"
+      "docs/evidence/visual/devtools-87a4c8f1/route-runtime-health.json"
     ]
   },
   "routeCoverage": [
@@ -353,7 +353,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
+  "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -362,10 +362,10 @@
       "reason": "当前源码需逐项确认原生状态、设计参考与差异。经营者已将真机列为选测，工程检查的设备证据仍单列，模拟器不记作实机。"
     }
   ],
-  "note": "当前包已完成原生模板与样式编译、两档字号及积分管理三组表单实测。控制台缓冲区在默认字号巡检前已有 6 条 clickCheckTask 记录，巡检结束累计 9 条。完整同态对照和设备证据单列。",
+  "note": "仅登记本包的真实编译回执和四个行为改动页的隔离检查。主题常量展开等值及合成数据不能作为全状态视觉验收或真实交易证据。",
   "previousSourceRecord": {
-    "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
-    "scope": "PR #211 的 48 路由采样与工具记录保留于 devtools-688e0d33。积分管理的商品设置弹层已移入与其他面板相同的导航安全区。旧包截图不计为本包凭据。"
+    "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
+    "scope": "0.1.120 对照材料与控制台缓冲区记录保留在原提交。不得自动沿用至当前源码。"
   },
   "pendingSourceRebind": false
 }

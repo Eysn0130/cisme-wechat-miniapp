@@ -82,6 +82,19 @@ describe("appeals for a hidden published work",()=>{
 });
 
 describe("community composer command ownership",()=>{
+  it("keeps upload transfer completion separate from server media confirmation",async()=>{
+    const transfer=deferred(),complete=deferred(),page=editor({files:[{id:"local",localPath:"/synthetic/picture.jpg",size:100,state:"uploading",progress:0,error:""}]});page.mediaVisible=true;
+    let state!:(value:any)=>void;
+    m.request.mockImplementation(async({path}:any)=>path.endsWith("/authorize")?{mediaId:image,url:"https://synthetic.invalid",method:"POST",fields:{}}:path.endsWith("/complete")?complete.promise:{url:"synthetic-preview"});
+    m.upload.mockImplementation((_path,_authorization,options)=>{state=options.onState;state({phase:"uploading",percent:null});return transfer.promise;});
+    const pending=page.uploadImage("local","/synthetic/picture.jpg",100,page.data.epoch,m.token,page.mediaEpoch);await flush();
+    expect(page.data.files[0]).toMatchObject({state:"uploading",progressKnown:false});
+    state({phase:"uploading",percent:47});expect(page.data.files[0]).toMatchObject({progress:47,progressKnown:true,uploadPhase:"uploading"});
+    state({phase:"uploaded",percent:100});transfer.resolve(undefined);await flush();
+    expect(page.data.files[0]).toMatchObject({state:"uploading",uploadPhase:"confirming",progressKnown:false});
+    complete.resolve({});await pending;expect(page.data.files[0].state).toBe("uploaded");
+    state({phase:"uploading",percent:3});expect(page.data.files[0]).toMatchObject({state:"uploaded",progress:100,progressKnown:false,uploadPhase:"confirming"});
+  });
   it("does not send confirmation if its recovery snapshot cannot be stored",async()=>{
     m.request.mockImplementation(async({path}:any)=>{
       if(path.endsWith("/preview-url"))throw {status:404,code:"UGC_MEDIA_NOT_FOUND"};

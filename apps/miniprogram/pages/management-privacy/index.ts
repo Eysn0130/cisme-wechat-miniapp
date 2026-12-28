@@ -12,12 +12,15 @@ const states:Record<string,string>={received:"待受理",verifying:"待核验",r
 const executionStates:Record<string,string>={planned:"待执行",approved:"待执行",running:"执行中",succeeded:"已完成",partially_succeeded:"部分完成",failed:"执行失败",canceled:"已取消",expired:"副本已过期"};
 const editable=new Set(["received","verifying","reviewing","responded"]);
 function displayRow(row:PrivacyRow):PrivacyRow{const target=/^(昵称|微信号)：([^\r\n]+)$/.exec((row.latestMemberReply?.body||row.message).trim());return {...row,kindLabel:kinds[row.kind]||"其他请求",statusLabel:row.status==="responded"?(row.waitingOn==="member"?"待用户补充":"已回复待处理"):states[row.status]||"待核验",dueLabel:beijingDateLabel(row.due_at),executionLabel:row.execution?(executionStates[row.execution.status]||"待核对"):"",editable:editable.has(row.status),correctionLabel:target?`${target[1]}：${target[2]!.trim()}`:""};}
+function detailState(row:PrivacyRow){
+ return {selected:row,response:row.response||"",statusIndex:row.status==="responded"?(row.waitingOn==="member"?2:1):0,actionError:""};
+}
 Page({
   dismissNativeKeyboardOnTap,
- target:{memberId:'',requestId:''},lastToken:"",lastRevision:-1,epoch:0,visible:false,readPending:false,timer:null as ReturnType<typeof setInterval>|null,
+ openedTarget:false,target:{memberId:'',requestId:''},lastToken:"",lastRevision:-1,epoch:0,visible:false,readPending:false,timer:null as ReturnType<typeof setInterval>|null,
  data:{chromeStyle:currentChromeStyle(),items:[] as PrivacyRow[],nextCursor:null as string|null,moreBusy:false,moreError:"",selected:null as PrivacyRow|null,response:"",statusIndex:0,statusOptions:["处理中","回复进度","请用户补充"],loading:true,busy:false,coreReady:false,error:"",actionError:"",notice:""},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
- onLoad(q:Record<string,string|undefined>={}){this.target={memberId:q.memberId||'',requestId:q.requestId||''};},
+ onLoad(q:Record<string,string|undefined>={}){this.openedTarget=false;this.target={memberId:q.memberId||'',requestId:q.requestId||''};},
  onShow(){this.visible=true;return this.load();},
  onHide(){this.visible=false;this.epoch++;cancelPageReads(this);this.stopPolling();this.readPending=false;this.setData({items:[],nextCursor:null,moreBusy:false,moreError:"",selected:null,response:"",coreReady:false,busy:false,actionError:"",notice:""});},
  onUnload(){this.onHide();},
@@ -43,7 +46,13 @@ Page({
    const items=page.items.map(displayRow);
    const chosen=this.data.selected,latest=chosen?items.find(row=>row.id===chosen.id):null;
    const changed=chosen&&(!latest||latest.version!==chosen.version);
-   this.setData({items,nextCursor:page.nextCursor,coreReady:true,error:"",...(this.target.requestId?{selected:items.find(r=>r.id===this.target.requestId)??null,actionError:items.length?'':'受理记录不存在或不属于该用户'}:{}),...(changed?{selected:null,response:"",actionError:"受理记录已变化，请重新选择后查看最新结果。"}:{})});
+   const targetId=this.target.requestId;
+   const openTarget=!!targetId&&!this.openedTarget&&!chosen;
+   const target=openTarget?items.find(row=>row.id===targetId):undefined;
+   if(target)this.openedTarget=true;
+   this.setData({items,nextCursor:page.nextCursor,coreReady:true,error:"",
+    ...(target?detailState(target):openTarget?{actionError:"受理记录不存在或不属于该用户"}:{}),
+    ...(changed?{selected:null,response:"",actionError:"受理记录已变化，请重新选择后查看最新结果。"}:{})});
   }catch(error){if(this.current(epoch,token))this.invalidate([401,403].includes((error as {status?:number})?.status??0)?"当前身份没有隐私受理权限，请返回管理中心或重试。":"受理记录暂时无法同步，请重试。");}
   finally{if(this.visible&&epoch===this.epoch){this.readPending=false;this.setData({loading:false});if(!this.current(epoch,token))this.invalidate("身份已变化，请重新核验权限。");else if(this.data.coreReady)this.startPolling();}}
  },
@@ -66,7 +75,7 @@ Page({
   }finally{if(this.visible&&epoch===this.epoch){this.data.moreBusy=false;this.setData({moreBusy:false});if(!this.current(epoch,token))this.invalidate("身份已变化，请重新核验权限。");else if(this.data.coreReady)this.startPolling();}}
  },
  canAct(){return this.data.coreReady&&this.current(this.epoch,this.lastToken)&&!this.data.busy;},
- select(event:WechatMiniprogram.TouchEvent){if(!this.canAct())return;const row=this.data.items.find(row=>row.id===String(event.currentTarget.dataset.id||""));if(row)this.setData({selected:row,response:row.response||"",statusIndex:row.status==="responded"?(row.waitingOn==="member"?2:1):0,actionError:"",notice:""});},
+ select(event:WechatMiniprogram.TouchEvent){if(!this.canAct())return;const row=this.data.items.find(row=>row.id===String(event.currentTarget.dataset.id||""));if(row)this.setData({...detailState(row),notice:""});},
  closeDetail(){if(this.canAct())this.setData({selected:null,response:"",actionError:""});},
  onResponse(event:WechatMiniprogram.Input){if(this.canAct())this.setData({response:event.detail.value,actionError:"",notice:""});},
  onStatus(event:WechatMiniprogram.PickerChange){if(this.canAct()){const index=Number(event.detail.value);this.setData({statusIndex:index>=0&&index<=2?index:0});}},
@@ -85,23 +94,35 @@ Page({
   async executeCorrection(){
     const row=this.data.selected;
     if(!this.canAct()||!row?.editable||row.kind!=="correct"||!row.correctionLabel||row.profileVersion===null)return;
-    const confirmed=await wx.showModal({title:"确认更正会员资料？",content:`按用户明确提供的内容更正${row.correctionLabel}。保存后将读回核对，并撤销包含旧资料的副本。`,confirmText:"确认更正"});
-    if(!confirmed.confirm||!this.canAct()||this.data.selected?.id!==row.id)return;
+    const promptEpoch=this.epoch,owner=this.lastToken;
+    let confirmed:WechatMiniprogram.ShowModalSuccessCallbackResult;
+    try{
+      confirmed=await wx.showModal({title:"确认更正会员资料？",content:`按用户明确提供的内容更正${row.correctionLabel}。保存后将读回核对，并撤销包含旧资料的副本。`,confirmText:"确认更正"});
+    }catch{return;}
+    if(!confirmed.confirm||!this.current(promptEpoch,owner)||!this.canAct()||this.data.selected?.id!==row.id||this.data.selected?.version!==row.version||this.data.selected?.profileVersion!==row.profileVersion)return;
     cancelPageReads(this);this.stopPolling();this.epoch++;this.readPending=false;
     const epoch=this.epoch,token=this.lastToken;this.setData({busy:true,actionError:"",notice:""});
     try{
       await request({path:`/v1/management/privacy-requests/${encodeURIComponent(row.id)}/profile-correction`,method:"POST",
         data:{expectedVersion:row.version,expectedProfileVersion:row.profileVersion}});
       if(!this.current(epoch,token))return;
-      this.setData({selected:null,response:"",notice:"资料已更正并核对，用户可在申请记录中查看结果。"});await this.load();
+      this.setData({busy:false,coreReady:false,selected:null,response:""});
+      const read=this.load(),readEpoch=this.epoch;
+      await read;
+      if(this.current(readEpoch,token)&&this.data.coreReady)this.setData({notice:"资料已更正，用户可在申请记录中查看结果。"});
     }catch(error){
       if(!this.current(epoch,token))return;
       const status=(error as {status?:number})?.status;
       if(status===401||status===403)this.invalidate("权限已失效，更正结果未获确认。请重新核验。");
-      else if(status===409){this.setData({busy:false});await this.load();if(this.visible&&token===getApp<IAppOption>().globalData.sessionToken)this.setData({actionError:(error as {title?:string}).title||"请求或资料已变化，请核对最新记录。"});}
+      else if(status===409)await this.verifyUncertainResult((error as {title?:string}).title||"请求或资料已变化，请核对最新记录。");
       else if(status===422||status===423)this.setData({actionError:(error as {title?:string}).title||"当前资料不能更正，请核对请求。"});
       else await this.verifyUncertainResult("请核对申请记录和最新资料，勿重复提交更正。");
-    }finally{if(this.visible&&epoch===this.epoch){this.setData({busy:false});if(this.data.coreReady)this.startPolling();}}
+    }finally{
+      if(this.visible&&epoch===this.epoch){
+        if(!this.current(epoch,token))this.invalidate("身份已变化，请重新核验权限。");
+        else {this.setData({busy:false});if(this.data.coreReady)this.startPolling();}
+      }
+    }
   },
  retry(){if(this.data.busy)return;if(!getApp<IAppOption>().globalData.sessionToken){resumeAuthentication();return;}void this.load();},
  back(){if(!this.target.requestId&&this.data.selected&&!this.data.busy){this.setData({selected:null,response:"",actionError:""});return;}wx.navigateBack({fail:()=>wx.redirectTo({url:"/pages/management/index"})});}
