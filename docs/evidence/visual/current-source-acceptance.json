@@ -2,51 +2,51 @@
   "schemaVersion": 2,
   "finalResult": "blocked",
   "evidenceIndex": {
-    "docs/evidence/visual/devtools-2777b9c6/compile.json": {
+    "docs/evidence/visual/devtools-688e0d33/compile.json": {
       "kind": "devtools_compile",
-      "packageSourceSha256": "2777b9c68acb18b05b989513b760620ca45eb9b8afed6738877b66e6c98812a9",
-      "sha256": "3710b80aa2b0a62a33b8af20194ecb57d838ae19278166dd92a4909889dad26a",
+      "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
+      "sha256": "610fcb954bec00063925528fca206a1be32847c3641c49168e3e7907acc11df2",
       "bytes": 6831,
       "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-2777b9c6/network.json": {
+    "docs/evidence/visual/devtools-688e0d33/network.json": {
       "kind": "devtools_network",
-      "packageSourceSha256": "2777b9c68acb18b05b989513b760620ca45eb9b8afed6738877b66e6c98812a9",
-      "sha256": "cabf138afdfd477d24450f1eb11a8905bf153ca3c6eb43398321b7b6060c7ce0",
+      "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
+      "sha256": "1603897fa5c7199032b03f6766bbdb29917bd646d7297779b28975da73061150",
       "bytes": 594,
       "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-2777b9c6/console.json": {
+    "docs/evidence/visual/devtools-688e0d33/console.json": {
       "kind": "devtools_console",
-      "packageSourceSha256": "2777b9c68acb18b05b989513b760620ca45eb9b8afed6738877b66e6c98812a9",
-      "sha256": "dd2b0540e2150fb4acc1edf8ee14b14061c961eb8ea686ca86a5986df497a629",
+      "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
+      "sha256": "9b6a42969687306520b28c272ef7262e766c69fc85be8e51fdcd5b73027ae242",
       "bytes": 2008,
       "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-2777b9c6/route-runtime-health.json": {
+    "docs/evidence/visual/devtools-688e0d33/route-runtime-health.json": {
       "kind": "devtools_route_runtime_health",
-      "packageSourceSha256": "2777b9c68acb18b05b989513b760620ca45eb9b8afed6738877b66e6c98812a9",
-      "sha256": "508cb46bbb1d3fc941b0b3f710fdb926071b95f5b0bd50b95ea05aaab36edb30",
+      "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
+      "sha256": "42f25c946c5021391a722c9111211bb80072eb832107a2066c25778fd102f19a",
       "bytes": 7070,
       "mimeType": "application/json"
     }
   },
   "devtools": {
-    "packageSourceSha256": "2777b9c68acb18b05b989513b760620ca45eb9b8afed6738877b66e6c98812a9",
+    "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
     "compileErrors": 0,
     "compileEvidenceFiles": [
-      "docs/evidence/visual/devtools-2777b9c6/compile.json"
+      "docs/evidence/visual/devtools-688e0d33/compile.json"
     ],
     "networkFailures": 0,
     "networkEvidenceFiles": [
-      "docs/evidence/visual/devtools-2777b9c6/network.json"
+      "docs/evidence/visual/devtools-688e0d33/network.json"
     ],
     "consoleErrors": 3,
     "consoleEvidenceFiles": [
-      "docs/evidence/visual/devtools-2777b9c6/console.json"
+      "docs/evidence/visual/devtools-688e0d33/console.json"
     ],
     "routeRuntimeHealthFiles": [
-      "docs/evidence/visual/devtools-2777b9c6/route-runtime-health.json"
+      "docs/evidence/visual/devtools-688e0d33/route-runtime-health.json"
     ]
   },
   "routeCoverage": [
@@ -353,7 +353,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "2777b9c68acb18b05b989513b760620ca45eb9b8afed6738877b66e6c98812a9",
+  "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -364,8 +364,8 @@
   ],
   "note": "自有页面采用默认字号。地址显示、未读角标、阅读恢复、昵称失焦和会话失效已调整。按包登记开发者工具结果。独立设计对照及未测范围与硬件证据分开。",
   "previousSourceRecord": {
-    "packageSourceSha256": "692468b78403c2b0ea234d32660c9d66030bf99628de7dcf4299643860dbe96b",
-    "scope": "0.1.118 经经营者确认选为体验版。其字号 16 画面仅用于默认布局回归，不充当独立设计稿或当前包实测。"
+    "packageSourceSha256": "2777b9c68acb18b05b989513b760620ca45eb9b8afed6738877b66e6c98812a9",
+    "scope": "PR #210 的取证摘要保留在 devtools-2777b9c6 中。新版本调整商业会员列表数字和头像布局，原生证据单独核对。"
   },
   "pendingSourceRebind": false
 }
