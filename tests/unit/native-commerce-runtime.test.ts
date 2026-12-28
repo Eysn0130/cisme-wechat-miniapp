@@ -354,12 +354,12 @@ describe("isolated commission receipt confirmation", () => {
     expect(mocks.request.mock.calls.some(([o]) => o.method === "POST")).toBe(false);
   });
 });
-it("never launches transfer confirmation UI from a response received while hidden",async()=>{
+it.each([false,true])("never launches stale transfer confirmation after hide (reopened %s)",async reopened=>{
   await loadPage("commission");void page.load();core.resolve(membership);auxiliary.resolve(runtime);await flush();
   page.setData({requests:[{id,canConfirm:true}]});const confirmation=deferred(),original=mocks.request.getMockImplementation()!;
   mocks.request.mockImplementation(o=>o.path.endsWith("/confirmation")?confirmation.promise:original(o));
   Object.assign((globalThis as any).wx,{canIUse:()=>true,getAccountInfoSync:()=>({miniProgram:{appId:"synthetic-app"}}),requestMerchantTransfer:vi.fn()});
-  const pending=page.confirmReceipt({currentTarget:{dataset:{id}}});page.onHide();
+  const pending=page.confirmReceipt({currentTarget:{dataset:{id}}});page.onHide();if(reopened)page.onShow();
   confirmation.resolve({requestId:id,state:"WAIT_USER_CONFIRM",appId:"synthetic-app",mchId:"synthetic-merchant",package:"synthetic-package",simulation:true});await pending;
   expect((globalThis as any).wx.requestMerchantTransfer).not.toHaveBeenCalled();expect(page.data.busy).toBe(false);
 });
@@ -469,4 +469,16 @@ it('retains formal historical management reads when new money commands are suspe
  expect(page.data.canFinance).toBe(true);expect(page.data.canSupport).toBe(true);
  const {runtimeActions,validateRuntime}=await import('../../apps/miniprogram/services/commerce-runtime');
  expect(runtimeActions(validateRuntime({...formalRuntime,orderFlowEnabled:false,paymentAvailable:false,paymentOnboarding:'IN_PROGRESS',formalMoneyOperationsAvailable:false}))).toMatchObject({money:false,recovery:true,transfer:false,credit:false});
+});
+
+it("restores the commission position only after the last recovery section has settled",async()=>{
+  await loadPage("commission");void page.load();core.resolve(membership);auxiliary.resolve(runtime);await flush();
+  const scroll=vi.fn(),recorded=deferred();
+  Object.assign((globalThis as any).wx,{nextTick:(fn:()=>void)=>fn(),pageScrollTo:scroll});
+  page.onPageScroll({scrollTop:189});page.onHide();
+  page.loadRecordedHistory=()=>recorded.promise;
+  page.onShow();page.onPageScroll({scrollTop:117});await flush();
+  expect(scroll).not.toHaveBeenCalled();
+  recorded.resolve(undefined);await flush();
+  expect(scroll).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({scrollTop:189,duration:0}));
 });
