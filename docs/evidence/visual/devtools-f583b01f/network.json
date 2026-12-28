@@ -1,0 +1,20 @@
+{
+  "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
+  "environment": "微信开发者工具，隔离数据",
+  "scope": "微信字号设置 16 时巡检，隔离服务回包。仅计本地代理捕获的请求，不含公网、真实交易或故障注入。",
+  "sourceDigest": "565174595d1414739a09f286dcfc18a5e77596ff5ab32f43c033376d177d80d5",
+  "requests": 177,
+  "start": 1798459341734,
+  "end": 1798459506226,
+  "status": {
+    "200": 177
+  },
+  "methods": {
+    "POST": 12,
+    "GET": 165
+  },
+  "modes": {
+    "ok": 174,
+    "finance": 3
+  }
+}
