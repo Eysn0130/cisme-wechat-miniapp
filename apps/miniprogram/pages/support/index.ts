@@ -368,7 +368,7 @@ Page({
     return presentSupportMessages(messages.map(item => {
       this.identityCache?.accept(item.sender, () => { if (this.owns(identityEpoch, identityToken) && cache === this.identityCache) this.applyThreadState(this.threadState()); });
       return this.identityCache?.resolve(item) ?? item;
-    }), { ownSenderType: "user", memberDisplayName: this.data.ownDisplayName, counterpartyReadSequence: activeConversation?.teamReadSequence ?? 0, agentDisplayName: activePresence.agentDisplayName })
+    }), { ownSenderType: "user", conversationStatus: activeConversation?.status, memberDisplayName: this.data.ownDisplayName, counterpartyReadSequence: activeConversation?.teamReadSequence ?? 0, agentDisplayName: activePresence.agentDisplayName })
       .map(item => ({
         ...item,
         displayBody: item.senderType === "system" && item.aftersaleDecision ? compactAftersaleNotice(item.displayBody) : item.displayBody,

@@ -1,0 +1,104 @@
+{
+  "8": {
+    "loading": {
+      "blocks": [
+        [
+          "redirect",
+          "loading"
+        ]
+      ]
+    },
+    "error": {
+      "blocks": [
+        [
+          "redirect",
+          "error"
+        ]
+      ]
+    },
+    "unauthorized": {
+      "blocks": [
+        [
+          "base"
+        ]
+      ],
+      "context": "访客从旧任务链接进入时只返回可浏览的社区，不读取原会员材料。图只标记转接中，跳转目标和返回栈须通过原生事件验证。"
+    },
+    "back-restore": {
+      "blocks": [
+        [
+          "base"
+        ]
+      ],
+      "context": "从旧任务进入后栈内只留社区，不能返回旧稿或重复提交。图只标记转接中，跳转目标和返回栈须通过原生事件验证。"
+    }
+  },
+  "9": {
+    "loading": {
+      "blocks": [
+        [
+          "redirect",
+          "loading"
+        ]
+      ]
+    },
+    "error": {
+      "blocks": [
+        [
+          "redirect",
+          "error"
+        ]
+      ]
+    },
+    "unauthorized": {
+      "blocks": [
+        [
+          "base"
+        ]
+      ],
+      "context": "访客从旧投稿链接进入时只返回可浏览的社区，不读取原会员材料。图只标记转接中，跳转目标和返回栈须通过原生事件验证。"
+    },
+    "back-restore": {
+      "blocks": [
+        [
+          "base"
+        ]
+      ],
+      "context": "从旧投稿进入后栈内只留社区，不能返回旧稿或重复提交。图只标记转接中，跳转目标和返回栈须通过原生事件验证。"
+    }
+  },
+  "10": {
+    "loading": {
+      "blocks": [
+        [
+          "redirect",
+          "loading"
+        ]
+      ]
+    },
+    "error": {
+      "blocks": [
+        [
+          "redirect",
+          "error"
+        ]
+      ]
+    },
+    "unauthorized": {
+      "blocks": [
+        [
+          "base"
+        ]
+      ],
+      "context": "访客从旧进度链接进入时只返回可浏览的社区，不读取原会员材料。图只标记转接中，跳转目标和返回栈须通过原生事件验证。"
+    },
+    "back-restore": {
+      "blocks": [
+        [
+          "base"
+        ]
+      ],
+      "context": "从旧进度进入后栈内只留社区，不能返回旧稿或重复提交。图只标记转接中，跳转目标和返回栈须通过原生事件验证。"
+    }
+  }
+}

@@ -3,7 +3,7 @@
 .management-ui .page{padding-left:28rpx;padding-right:28rpx;background:var(--cisme-page)}
 .management-ui .page-title{margin:8rpx 0 18rpx;font-family:inherit;font-size:1.375rem;font-weight:600;line-height:1.4;letter-spacing:0}
 .management-ui .subtitle{display:block;font-size:var(--cisme-text-small);line-height:1.65}
-.management-ui .text-button,.management-ui .secondary,.management-ui .action-text{display:flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding:10rpx 12rpx;border:0;border-radius:0;box-shadow:none;background:transparent;color:var(--cisme-plum);font-size:var(--cisme-text-body);line-height:1.5;white-space:normal}
+.management-ui .text-button,.management-ui .secondary,.management-ui .action-text{display:flex;align-items:center;justify-content:center;min-height:var(--cisme-hit-target);margin:0;padding:10rpx 12rpx;border:0;border-radius:0;box-shadow:none;background:transparent;color:var(--cisme-plum);font-size:var(--cisme-text-body);line-height:1.5;white-space:normal}
 .management-ui .text-button::after,.management-ui .secondary::after{border:0}
 .management-ui .primary,.management-ui .primary-button{display:flex;align-items:center;justify-content:center;min-height:48px;line-height:1.5;white-space:normal}
 .management-ui .state{font-size:var(--cisme-text-body);line-height:1.65;overflow-wrap:anywhere}
@@ -21,14 +21,14 @@
 .management-ui .catalog-row__image{flex:none;width:112rpx;height:136rpx;border-radius:var(--cisme-radius-control)}
 .management-ui .catalog-head{align-items:center;gap:16rpx;margin-bottom:24rpx}
 .management-ui .catalog-head .page-title{margin:0;font-size:1.25rem}
-.management-ui .catalog-add{display:flex;align-items:center;justify-content:center;width:auto;min-width:88px;min-height:44px;margin:0;padding:0 16rpx;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--cisme-plum);font-size:var(--cisme-text-body)}
+.management-ui .catalog-add{display:flex;align-items:center;justify-content:center;width:auto;min-width:88px;min-height:var(--cisme-hit-target);margin:0;padding:0 16rpx;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--cisme-plum);font-size:var(--cisme-text-body)}
 .management-ui .form-section{border-radius:var(--cisme-radius-card);box-shadow:none}
 .management-ui .form-section label{font-size:var(--cisme-text-small)}
 .management-ui .form-section__title,.management-ui .section-title{font-size:var(--cisme-text-action);font-weight:600;line-height:1.5}
 .management-ui .form-hint,.management-ui .form-section small{font-size:var(--cisme-text-small)}
 .management-ui .image-preview{height:180rpx;border-radius:var(--cisme-radius-control);background:var(--cisme-page)}
 .management-ui .button-row{gap:8rpx;align-items:center}
-.management-ui .button-row button,.management-ui .draft-conflict button{flex:1;min-width:88px;min-height:44px;padding:8rpx;border:0;border-radius:0;background:transparent;color:var(--cisme-plum);font-size:var(--cisme-text-body);line-height:1.5}
+.management-ui .button-row button,.management-ui .draft-conflict button{flex:1;min-width:88px;min-height:var(--cisme-hit-target);padding:8rpx;border:0;border-radius:0;background:transparent;color:var(--cisme-plum);font-size:var(--cisme-text-body);line-height:1.5}
 .management-ui .status-strip text{padding:4rpx 0;border-radius:0;background:transparent;font-size:var(--cisme-text-small)}
 .management-ui .status-strip{gap:8rpx 24rpx}
 .management-ui .members-summary .ux-strong{font-family:inherit;font-size:1.75rem;font-weight:500;line-height:1.25;font-variant-numeric:tabular-nums}
@@ -36,7 +36,7 @@
 .management-ui .members-filters button,.management-ui .member-tabs button,.management-ui .member-order-modes button,.management-ui .rate-form-modes button,.management-ui .finance-tab{border:0;border-radius:0;background:transparent;color:var(--cisme-muted);font-size:var(--cisme-text-body)}
 .management-ui .members-filters .is-active,.management-ui .member-tabs .is-active,.management-ui .finance-tab.is-active{color:var(--cisme-plum);background:transparent;box-shadow:inset 0 -2px var(--cisme-plum);font-weight:500}
 .management-ui .member-order-modes .is-active,.management-ui .rate-form-modes .is-active{border:0;border-radius:12rpx;background:var(--cisme-lilac);color:var(--cisme-plum);font-weight:500}
-.management-ui .members-search button,.management-ui .members-global-rate button,.management-ui .members-rate-row button,.management-ui .member-actions button{min-height:44px;padding:8rpx 12rpx;border:0;border-radius:0;background:transparent;color:var(--cisme-plum);font-size:var(--cisme-text-body)}
+.management-ui .members-search button,.management-ui .members-global-rate button,.management-ui .members-rate-row button,.management-ui .member-actions button{min-height:var(--cisme-hit-target);padding:8rpx 12rpx;border:0;border-radius:0;background:transparent;color:var(--cisme-plum);font-size:var(--cisme-text-body)}
 .management-ui .members-row__copy .ux-strong,.management-ui .members-row__copy .ux-small{white-space:normal;line-height:1.5}
 .management-ui .members-row__copy .ux-small{font-size:var(--cisme-text-small)}
 .management-ui .rate-form-cancel,.management-ui .global-rate-cancel{border:0;border-radius:0;background:transparent;color:var(--cisme-plum)}
@@ -85,3 +85,20 @@
 
 .management-ui .primary-button{border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--cisme-plum);font-size:var(--cisme-text-body)}
 .management-ui .shipment-submit{border-radius:var(--cisme-radius-control);background:var(--cisme-plum);color:#fff;font-size:var(--cisme-text-action);font-weight:500}
+
+/* Actions that belong to a row should stay subordinate to the screen CTA. */
+.workbench-actions{
+  display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;
+  gap:0 16rpx;min-width:0;border-top:1rpx solid var(--cisme-line)
+}
+button.workbench-link,.workbench-actions .workbench-link{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:auto;min-width:var(--cisme-hit-target);min-height:var(--cisme-hit-target);
+  max-width:100%;margin:0;padding:0 8rpx;border:0;border-radius:0;
+  background:transparent;box-shadow:none;color:var(--cisme-plum);
+  font-size:var(--cisme-text-body);font-weight:500;line-height:1.45;
+  white-space:normal;overflow-wrap:anywhere
+}
+button.workbench-link::after{border:0}
+button.workbench-link.workbench-link--danger{color:var(--cisme-danger)}
+button.workbench-link[disabled]{color:var(--cisme-muted)}

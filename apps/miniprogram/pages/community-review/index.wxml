@@ -1,11 +1,9 @@
 <page-meta root-font-size="16px"/>
 <view wx:if="{{editorialSource}}" class="chrome-root management-ui" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button><text class="topbar__title">评论管理</text></view>
-  <view class="page page--stack review-page {{editorialSource ? 'review-page--editorial' : ''}}">
+  <view class="page page--stack review-page review-page--editorial">
     <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在加载评论…"><view class="page-read-loading__indicator"/></view>
-    <view wx:if="{{error}}" class="state state--error" aria-live="assertive"><text>{{error}}</text><button wx:if="{{(!editorialSource && !postId) || permissionDenied}}" class="text-button" bindtap="back">返回</button><button wx:else class="text-button" bindtap="load">重新加载</button></view>
+    <view wx:if="{{error}}" class="state state--error" aria-live="assertive"><text>{{error}}</text><button wx:if="{{invalidArticle || permissionDenied}}" class="text-button" bindtap="back">返回</button><button wx:else class="text-button" bindtap="load">重新加载</button></view>
     <view wx:if="{{notice}}" class="state" aria-live="polite">{{notice}}</view>
-    <button wx:if="{{handled}}" class="text-button" bindtap="back">返回</button>
-    <block wx:if="{{editorialSource}}">
       <view class="page-section-tabs"><section-tabs id="page-tabs" items="{{queueTabs}}" value="{{queueState}}" label="评论分类" bindchange="selectEditorialQueue" disabled="{{busy}}"/></view>
       <view wx:if="{{!loading && !error && !queueItems.length}}" class="cisme-empty">
         <image class="cisme-empty__icon" src="/assets/icons/chat-circle-plum.svg" mode="aspectFit" aria-hidden="true"/>
@@ -13,17 +11,16 @@
       </view>
       <view wx:for="{{queueItems}}" wx:key="id" class="review-comment-card">
         <button class="review-comment-article" data-article-id="{{item.articleId}}" bindtap="openEditorialArticle" hover-class="review-control--pressed" hover-start-time="0" hover-stay-time="80">{{item.articleTitle}}</button>
-        <view class="review-comment-author"><view class="review-comment-identity"><member-avatar src="{{item.avatar}}" kind="{{item.identityBadge}}"/><text>{{item.authorName}}</text></view><text>{{item.statusLabel}}</text></view>
+        <view class="review-comment-author"><view class="review-comment-identity"><member-avatar src="{{item.avatar}}" kind="{{item.identityBadge}}"/><text>{{item.authorName}}</text></view><text class="review-comment-status">{{item.statusLabel}}</text></view>
         <text class="review-comment-body">{{item.body}}</text>
         <text wx:if="{{item.parentId}}" class="review-comment-meta">回复</text>
-        <text class="review-comment-meta">{{item.dateLabel}} · 安全检查：{{item.safetyLabel}}{{item.reportCount ? ' · ' + item.reportCount + ' 条举报' : ''}}</text>
+        <text class="review-comment-meta">{{item.dateLabel}} · 安全检查 {{item.safetyLabel}}{{item.reportCount ? ' · ' + item.reportCount + ' 条举报' : ''}}</text>
         <view class="review-comment-actions"><block wx:if="{{item.status === 'pending'}}"><button data-id="{{item.id}}" data-decision="reject" bindtap="reviewEditorial" disabled="{{busy || loading}}" hover-class="review-control--pressed" hover-start-time="0" hover-stay-time="80" class="{{busy || loading ? 'control--disabled' : ''}}">退回</button><button data-id="{{item.id}}" data-decision="approve" class="review-comment-approve {{busy || loading || item.safetyState !== 'safe' ? 'control--disabled' : ''}}" bindtap="reviewEditorial" disabled="{{busy || loading || item.safetyState !== 'safe'}}" hover-class="review-control--pressed" hover-start-time="0" hover-stay-time="80">通过审核</button></block><button wx:if="{{item.status === 'published'}}" data-id="{{item.id}}" data-decision="hide" bindtap="reviewEditorial" disabled="{{busy || loading}}" hover-class="review-control--pressed" hover-start-time="0" hover-stay-time="80" class="{{busy || loading ? 'control--disabled' : ''}}">隐藏评论</button><button class="review-comment-delete {{busy || loading ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="deleteEditorial" disabled="{{busy || loading}}" hover-class="review-control--pressed" aria-label="删除 {{item.authorName}} 的评论">删除</button></view>
       </view>
       <button wx:if="{{queueHasMore}}" class="review-comment-more {{loading || busy ? 'control--disabled' : ''}}" bindtap="loadMoreEditorialQueue" disabled="{{loading || busy}}" hover-class="review-control--pressed" hover-start-time="0" hover-stay-time="80">{{loading ? '正在加载…' : '加载更多评论'}}</button>
-    </block>
   </view>
 </view>
-<view wx:if="{{moderationSource}}" class="chrome-root management-ui" style="{{chromeStyle}}">
+<view wx:elif="{{moderationSource}}" class="chrome-root management-ui" style="{{chromeStyle}}">
   <view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回帖子管理"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">举报与申诉</text></view>
   <view class="page page--stack review-governance-page">
     <section-tabs items="{{[{id:'reports',label:'举报'},{id:'appeals',label:'申诉'}]}}" value="{{governanceTab}}" label="社区治理分类" bindchange="selectGovernance" disabled="{{busy}}"/>
@@ -44,5 +41,17 @@
       </block>
     </view>
     <button wx:if="{{governanceCursor}}" class="text-button {{busy||loading?'control--disabled':''}}" bindtap="moreGovernance" disabled="{{busy||loading}}">查看更多</button>
+  </view>
+</view>
+<view wx:else class="chrome-root" style="{{chromeStyle}}">
+  <view class="page page--stack">
+    <view wx:if="{{returnFailed}}" class="cisme-empty" aria-live="assertive">
+      <image class="cisme-empty__icon" src="/assets/icons/shield-check-plum.svg" mode="aspectFit" aria-hidden="true"/>
+      <text class="cisme-empty__title">暂时无法返回社区，请重试。</text>
+      <button class="text-button" bindtap="returnToCommunity">返回社区</button>
+    </view>
+    <view wx:else class="page-read-loading" aria-role="status" aria-label="正在返回社区">
+      <view class="page-read-loading__indicator"/>
+    </view>
   </view>
 </view>

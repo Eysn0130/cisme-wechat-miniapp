@@ -463,7 +463,7 @@ Page({
       this.identityCache?.accept(item.sender, () => { if (this.owns(identityEpoch, identityToken) && cache === this.identityCache) this.applyThreadState(this.threadState()); });
       return this.identityCache?.resolve(item) ?? item;
     }), {
-      ownSenderType: "admin",
+      ownSenderType: "admin", conversationStatus: activeConversation?.status,
       counterpartyReadSequence: activeConversation?.memberReadSequence ?? 0,
       memberDisplayName: activeMemberName,
       agentDisplayName: activePresence.agentDisplayName

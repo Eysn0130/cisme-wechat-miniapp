@@ -1,18 +1,38 @@
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import{sectionTabValue}from'../../services/section-tabs';
-import {beijingDateParts as rateDateParts,beijingDateLabel as dateLabel,beijingCivilInstant} from "../../services/business-time";
+import {beijingDateParts,beijingDateLabel as dateLabel,beijingCivilInstant} from "../../services/business-time";
 import { request } from "../../services/api";
 import { authorityProjection, hasCapability } from "../../services/authority";
 import { cancelPageReads, pageRead } from "../../services/page-requests";
 import { currentChromeStyle } from "../../services/layout";
+import { commerceContextRevision } from "../../services/commerce-command-store";
 
 type MemberDetail={member:{id:string;displayName:string;accountStatus:string;membershipState:string;commercialEligible:boolean;effectiveAt:string|null;expiresAt:string|null;version:number;referralCode:string|null};rate:{basisPoints:number|null;effectiveAt:string|null;source:"member_override"|"global"|"none"}|null;
   commission:{pendingCents:number;availableCents:number;settledCents:number;settlementAvailable:boolean};scope:{referrals:boolean;orders:boolean;ownOrders:boolean};
   membershipPolicy:{kind:string;termMonths:number|null;rateOptions:number[];serverTime:string;renewalExpiresAt:string|null;rateProposalSuggestedAt:string}};
-type SectionRow={id:string;displayName?:string;confirmedAt?:string;verifiedOrderCount?:number;orderNumber?:string;status?:string;statusLabel?:string;productName?:string;totalCents?:number;totalLabel?:string;transactionSourceKind?:string;basisPoints?:number|null;rateLabel?:string;commissionNetCents?:number|null;commissionLabel?:string;title?:string};
+type SectionRow={id:string;displayName?:string;confirmedAt?:string;createdAt?:string;publishedAt?:string;dateText?:string;verifiedOrderCount?:number;orderNumber?:string;status?:string;statusLabel?:string;productName?:string;totalCents?:number;totalLabel?:string;transactionSourceKind?:string;basisPoints?:number|null;rateLabel?:string;commissionNetCents?:number|null;commissionLabel?:string;title?:string};
 type SectionPage={items:SectionRow[];matchingTotal:number;nextCursor:string|null};
 type RateForm={mode:"override"|"inherit";percent:string;date:string;time:string;reason:string};
+// The detail response does not include an avatar. Reuse the adjacent list's
+// resolved local file only after a fresh read of this member succeeded.
+type MemberListOrigin = {
+  route?: string; lastToken?: string; lastRevision?: number;
+  data?: { navigating?: boolean; membersLoaded?: boolean; items?: Array<{
+    id:string; displayName:string; avatarSrc:string; displayIdentity?:string; commercialEligible:boolean
+  }> };
+};
+export function listAvatar(member:MemberDetail["member"], token:string, revision:number) {
+  const fallback={avatarSrc:"",avatarKind:""};
+  if (!token || typeof getCurrentPages!=="function") return fallback;
+  const [origin, current] = getCurrentPages().slice(-2) as MemberListOrigin[];
+  if (current?.route!=="pages/management-member/index" || origin?.route!=="pages/management-members/commercial/index"
+    || !origin.data?.navigating || !origin.data.membersLoaded || token!==origin.lastToken || revision!==origin.lastRevision) return fallback;
+  const row = origin.data.items?.find(item=>item.id===member.id && item.displayName===member.displayName);
+  if (!row || row.commercialEligible!==member.commercialEligible) return fallback;
+  return {avatarSrc:row.avatarSrc, avatarKind:row.displayIdentity || ""};
+}
 const noDetail={
+ avatarSrc:"",avatarKind:"",
  detail:null,visibleRows:[],visibleTotal:0,visibleCursor:null,sectionLoading:false,sectionLoadingMore:false,sectionError:"",
  canManageRate:false,canManageMembership:false,rateFormVisible:false,rateOptions:[],rateBasisPoints:[],
  effectiveLabel:"",expiresLabel:"",rateLabel:"",legacyCommission:"",expiryDate:"",expiryMinDate:"",
@@ -25,7 +45,7 @@ Page({
   dismissNativeKeyboardOnTap,
   sectionCache:{} as Record<string,SectionPage>,
   rateCommand:null as null|{key:string;memberId:string;action:"override"|"inherit";basisPoints?:number;effectiveAt:string;reason:string},
-  data:{chromeStyle:currentChromeStyle(),id:"",detail:null as MemberDetail|null,
+  data:{chromeStyle:currentChromeStyle(),avatarSrc:"",avatarKind:"",id:"",detail:null as MemberDetail|null,
     section:"overview",sections:[{id:"overview",label:"概览"},{id:"referrals",label:"推荐"},{id:"orders",label:"订单"},{id:"posts",label:"内容"}],canManageRate:false,canManageMembership:false,
     orderMode:"own-orders",orderModes:[{id:"own-orders",label:"本人购买"},{id:"attributed-orders",label:"推荐成交"}],
     visibleRows:[] as SectionRow[],visibleTotal:0,visibleCursor:null as string|null,sectionLoading:false,sectionLoadingMore:false,sectionError:"",
@@ -70,6 +90,10 @@ Page({
       const earlier:SectionRow[]=cursor?this.sectionCache[section]?.items??[]:[];
       const seen=new Set(earlier.map(item=>item.id));
       const merged=[...earlier,...page.items.filter(item=>!seen.has(item.id)).map(item=>({...item,
+        // Referral rows carry no verified display identity. Never inherit the
+        // referrer's role or a badge supplied outside the projection.
+        avatarKind:"",
+        dateText:beijingDateParts(item.confirmedAt||item.createdAt||item.publishedAt||"").date,
         statusLabel:orderStatusLabel(item.status),totalLabel:typeof item.totalCents==="number"?money(item.totalCents):"",
         rateLabel:typeof item.basisPoints==="number"?`${(item.basisPoints/100).toFixed(2)}%`:"",
         commissionLabel:item.transactionSourceKind==="verified_commerce"&&item.status==="paid"&&typeof item.commissionNetCents==="number"
@@ -100,9 +124,9 @@ Page({
     if(!this.data.alive)return;
     if(!this.data.id){this.setData({...noDetail,loading:false,error:"请从成员列表选择一位成员。"});return;}
     cancelPageReads(this);
-    const attempt=++this.data.attempt,token=getApp<IAppOption>().globalData.sessionToken;
+    const attempt=++this.data.attempt,token=getApp<IAppOption>().globalData.sessionToken,revision=commerceContextRevision();
     this.sectionCache={};this.data.sectionAttempt+=1;
-    this.setData({detail:null,visibleRows:[],visibleTotal:0,visibleCursor:null,
+    this.setData({detail:null,avatarSrc:"",avatarKind:"",visibleRows:[],visibleTotal:0,visibleCursor:null,
     sectionLoading:false,sectionLoadingMore:false,sectionError:"",canManageRate:false,
     canManageMembership:false,loading:true,busy:false,error:""});
     const authority=await authorityProjection(this).catch(()=>null);
@@ -112,14 +136,14 @@ Page({
     }
     try{const detail=await pageRead<MemberDetail>(this,{path:`/v1/management/members/${this.data.id}`});
       if(!this.data.alive||this.data.attempt!==attempt||token!==getApp<IAppOption>().globalData.sessionToken)return;
-      if(detail.member.id!==this.data.id)throw {title:"成员资料不匹配，请重新核验。"};
+      if(revision!==commerceContextRevision() || detail.member.id!==this.data.id)throw {title:"成员资料不匹配，请重新核验。"};
       const sections=[{id:"overview",label:"概览"},
         ...(detail.scope.referrals?[{id:"referrals",label:"推荐"}]:[]),
         ...((detail.scope.orders||detail.scope.ownOrders)?[{id:"orders",label:"订单"}]:[]),{id:"posts",label:"内容"}];
       const orderMode=detail.scope.ownOrders?"own-orders":"attributed-orders";
       const rateBasisPoints=detail.membershipPolicy.rateOptions??[];
       const expiryMinDate=new Date(Date.parse(detail.membershipPolicy.serverTime)+8*60*60*1000).toISOString().slice(0,10);
-      this.setData({detail,sections,canManageRate:hasCapability(authority,"commission.rate.manage"),
+      this.setData({detail,sections,...listAvatar(detail.member,token,revision),canManageRate:hasCapability(authority,"commission.rate.manage"),
         canManageMembership:hasCapability(authority,"member.manage"),legacyCommission:detail.commission?money(detail.commission.availableCents):"",
         section:sections.some(item=>item.id===this.data.section)?this.data.section:"overview",
         orderMode,effectiveLabel:dateLabel(detail.member.effectiveAt),expiresLabel:dateLabel(detail.member.expiresAt),
@@ -178,7 +202,7 @@ Page({
     if(this.rateCommand){void this.sendRateCommand();return;}
     const formal=detail.membershipPolicy.kind==="operator_explicit";
     if(!formal&&!this.data.rateBasisPoints.length){this.setData({actionError:"可调整的费率范围尚未设置，请先核对经营规则。"});return;}
-    const when=rateDateParts(detail.membershipPolicy.rateProposalSuggestedAt);
+    const when=beijingDateParts(detail.membershipPolicy.rateProposalSuggestedAt);
     const index=this.data.rateBasisPoints.indexOf(detail.rate?.basisPoints??this.data.rateBasisPoints[0]!);
     const selected=Math.max(0,index);
     this.setData({rateFormVisible:true,rateFormIndex:selected,rateForm:{mode:"override",percent:formal?(detail.rate?.basisPoints==null?"":(detail.rate.basisPoints/100).toFixed(2)):(this.data.rateBasisPoints[selected]!/100).toFixed(2),

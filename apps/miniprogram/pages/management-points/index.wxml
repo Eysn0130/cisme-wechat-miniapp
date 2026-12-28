@@ -1,38 +1,35 @@
-<page-meta root-font-size="16px"/>
+<page-meta root-font-size="16px" page-style="{{offerSelected ? 'overflow:hidden;' : ''}}"/>
 <view bindtouchstart="cancelScrollRestore" capture-bind:tap="dismissNativeKeyboardOnTap" class="management-ui manager-root" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">积分管理</text></view><view class="page page--stack">
-<view wx:if="{{loading}}" class="state" aria-role="status">正在核对积分业务…</view><view wx:if="{{error}}" class="state state--error" aria-live="assertive"><text>{{error}}</text></view><view wx:if="{{notice}}" class="state" aria-live="polite">{{notice}}</view>
-<view wx:if="{{commandPending}}" class="state command-recovery" aria-live="polite"><text>上次操作结果待核对</text><button class="text-button {{busy || loading || !authority ? 'control--disabled' : ''}}" bindtap="retryCommand" disabled="{{busy || loading || !authority}}" loading="{{busy}}">重试原操作</button></view><block wx:if="{{authority}}"><block wx:if="{{canFulfill}}">
+<view wx:if="{{loading}}" class="state" aria-role="status">正在核对积分业务…</view><view wx:if="{{error && !offerSelected}}" class="state state--error" aria-live="assertive"><text>{{error}}</text></view><view wx:if="{{notice}}" class="state" aria-live="polite">{{notice}}</view>
+<view wx:if="{{commandPending && !offerSelected}}" class="state command-recovery" aria-live="polite"><text>上次操作结果待核对</text><button class="text-button {{busy || loading || !authority ? 'control--disabled' : ''}}" bindtap="retryCommand" disabled="{{busy || loading || !authority}}" loading="{{busy}}">重试原操作</button></view><block wx:if="{{authority}}"><block wx:if="{{canFulfill}}">
  <view class="redemption-head">
   <view class="points-intro"><text class="title">兑换订单</text></view>
-  <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="section-tabs">
-   <view class="section-tabs__row section-tabs__row--fill" aria-role="tablist" aria-label="兑换订单状态">
-    <button wx:for="{{states}}" wx:key="id" class="section-tabs__tab {{loading || busy || commandPending ? 'control--disabled' : ''}} {{state === item.id ? 'section-tabs__tab--active' : ''}}" data-id="{{item.id}}" bindtap="selectState" disabled="{{loading || busy || commandPending}}" aria-role="tab" aria-selected="{{state === item.id}}">
-     <text class="section-tabs__label">{{item.label}}</text>
-     <view class="section-tabs__marker {{state === item.id ? 'section-tabs__marker--active' : ''}}" aria-hidden="true"/>
-    </button>
-   </view>
-  </scroll-view>
+  <section-tabs items="{{states}}" value="{{state}}" label="兑换订单状态" fill="{{true}}" disabled="{{loading || busy || commandPending}}" bindchange="selectState"/>
   <view wx:if="{{!loading && !error && !items.length}}" class="state redemption-empty" aria-live="polite">当前筛选下没有兑换记录</view>
  </view>
 <button wx:for="{{items}}" wx:key="id" class="card order {{busy || commandPending ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="choose" disabled="{{busy || commandPending}}"><text class="title">{{item.item.name}} × {{item.quantity}}</text><text>{{item.stateLabel}} · {{item.pointsCost}} 积分</text><text>{{item.address.recipientName}} · {{item.address.phone}}</text><text>{{item.address.province}}{{item.address.city===item.address.province?'':item.address.city}}{{item.address.district}}{{item.address.detail}}</text><text wx:if="{{item.trackingNumber}}">{{item.carrierName}} · {{item.trackingNumber}}</text></button><button wx:if="{{nextCursor}}" class="text-button {{loading || busy || commandPending ? 'control--disabled' : ''}}" bindtap="more" disabled="{{loading || busy || commandPending}}">更多兑换记录</button></block>
 <view wx:if="{{canProduct&&!targetMemberId}}" class="card offer-list">
  <text class="title">商品积分与兑换</text>
  <view wx:for="{{offers}}" wx:key="skuId" class="policy offer">
-  <view class="offer-heading"><text class="offer-name">{{item.name}}</text><text wx:if="{{item.label}}" class="offer-spec">{{item.label}}</text></view>
-  <view class="offer-overview">
-   <view class="offer-setting">
-    <text class="offer-value">{{item.shoppingPointsMultiplier}} 倍购物积分</text>
-    <button class="text-button {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="openOffer" data-id="{{item.skuId}}" data-mode="shopping" disabled="{{busy || commandPending}}" aria-label="{{item.name}} {{item.label}} 购物活动">购物活动</button>
+  <view class="offer-product">
+   <image class="offer-image" src="{{item.displayImage}}" mode="aspectFit" aria-hidden="true"/>
+   <view class="offer-copy">
+    <text class="offer-name">{{item.name}}</text>
+    <text wx:if="{{item.displayLabel}}" class="offer-spec">{{item.displayLabel}}</text>
+    <view class="offer-values">
+     <text>{{item.shoppingPointsMultiplier}} 倍购物积分</text>
+     <text>{{item.redeemable ? item.points + ' 分兑换' : '未开放兑换'}}</text>
+    </view>
    </view>
-   <view class="offer-setting">
-    <text class="offer-value">{{item.redeemable ? item.points + ' 分兑换' : '未开放兑换'}}</text>
-    <button class="text-button {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="openOffer" data-id="{{item.skuId}}" data-mode="redeem" disabled="{{busy || commandPending}}" aria-label="{{item.name}} {{item.label}} 兑换设置">兑换设置</button>
-   </view>
+  </view>
+  <view class="workbench-actions offer-actions">
+   <button class="workbench-link {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="openOffer" data-id="{{item.skuId}}" data-mode="shopping" disabled="{{busy || commandPending}}" aria-label="{{item.name}} {{item.label}} 购物活动">购物活动</button>
+   <button class="workbench-link {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="openOffer" data-id="{{item.skuId}}" data-mode="redeem" disabled="{{busy || commandPending}}" aria-label="{{item.name}} {{item.label}} 兑换设置">兑换设置</button>
   </view>
  </view>
  <text wx:if="{{!loading && !error && !offers.length}}" class="points-muted">暂无商品规格</text>
 </view>
-<view wx:if="{{canFeature&&!targetMemberId}}" class="card"><text class="title">改进建议</text><text wx:if="{{suggestionError}}" class="state state--error">{{suggestionError}}</text><view wx:for="{{suggestionRows}}" wx:key="id" class="policy"><text>{{item.name}} · {{item.userCode}}</text><text class="suggestion-body">{{item.body}}</text><view class="filters"><button class="text-button {{busy || commandPending ? 'control--disabled' : ''}}" data-id="{{item.id}}" data-state="approved" bindtap="reviewSuggestion" disabled="{{busy || commandPending}}">采纳并发分</button><button class="text-button {{busy || commandPending ? 'control--disabled' : ''}}" data-id="{{item.id}}" data-state="rejected" bindtap="reviewSuggestion" disabled="{{busy || commandPending}}">暂不采纳</button></view></view><text wx:if="{{!suggestionRows.length&&!suggestionError}}" class="points-muted">暂无待审核建议</text></view>
+<view wx:if="{{canFeature&&!targetMemberId}}" class="card"><text class="title">改进建议</text><text wx:if="{{suggestionError}}" class="state state--error">{{suggestionError}}</text><view wx:for="{{suggestionRows}}" wx:key="id" class="policy"><text>{{item.name}} · {{item.userCode}}</text><text class="suggestion-body">{{item.body}}</text><view class="filters"><button class="text-button workbench-link {{busy || commandPending ? 'control--disabled' : ''}}" data-id="{{item.id}}" data-state="approved" bindtap="reviewSuggestion" disabled="{{busy || commandPending}}">采纳并发分</button><button class="text-button workbench-link {{busy || commandPending ? 'control--disabled' : ''}}" data-id="{{item.id}}" data-state="rejected" bindtap="reviewSuggestion" disabled="{{busy || commandPending}}">暂不采纳</button></view></view><text wx:if="{{!suggestionRows.length&&!suggestionError}}" class="points-muted">暂无待审核建议</text></view>
 <view wx:if="{{canPolicy&&!targetMemberId}}" class="card policy-board">
  <text class="title">积分规则与公示</text>
  <view wx:if="{{firstPurchaseReview.length}}" class="policy"><text class="title">首购积分待核对</text><view wx:for="{{firstPurchaseReview}}" wx:key="index"><text>已计首购 {{item.awardedOrder}}</text><text>{{item.earlierOrder ? '更早支付 '+item.earlierOrder : '邀请记录延迟关联'}}</text></view></view><view wx:if="{{reconciliation.length}}" class="state state--error"><text>{{reconciliation.length}} 个账户账本不符，请核对审计记录。</text><text wx:for="{{reconciliation}}" wx:key="member_id">{{item.member_id}} · {{item.checked_at}}</text></view>
@@ -77,7 +74,7 @@
    <image class="policy-arrow {{historyOpen ? 'policy-arrow--open' : ''}}" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
   </button>
  </block>
- <button class="text-button policy-new {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="openPolicy" disabled="{{busy || commandPending}}">起草未来规则</button>
+ <button class="text-button policy-new workbench-link {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="openPolicy" disabled="{{busy || commandPending}}">起草未来规则</button>
 </view>
 <view wx:if="{{canFeature&&!targetMemberId}}" class="card"><text class="title">体验笔记精选加分</text><input data-keyboard-field="input" hold-keyboard="{{false}}" placeholder="已公开笔记编号" value="{{postId}}" data-field="postId" bindinput="input" maxlength="36" disabled="{{busy || commandPending}}"/><textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" placeholder="精选依据（至少 4 字）" value="{{featureReason}}" data-field="featureReason" bindinput="input" maxlength="500" disabled="{{busy || commandPending}}"/><button class="text-button {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="feature" disabled="{{busy || commandPending}}">确认精选</button></view></block>
 </view><view wx:if="{{selected || policyOpen}}" class="sheet"><scroll-view scroll-y class="sheet-scroll"><button class="text-button {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="close" disabled="{{busy || commandPending}}">关闭</button><text wx:if="{{error}}" class="state state--error">{{error}}</text><block wx:if="{{selected}}"><text class="title">{{selected.item.name}} · {{selected.stateLabel}}</text><block wx:if="{{selected.state === 'placed'}}"><input data-keyboard-field="input" hold-keyboard="{{false}}" placeholder="真实运单号" value="{{tracking}}" data-field="tracking" bindinput="input" bindblur="detectCarrier" maxlength="80" disabled="{{busy || commandPending}}"/>
@@ -86,5 +83,47 @@
 <input data-keyboard-field="input" hold-keyboard="{{false}}" placeholder="真实承运商名称" value="{{carrier}}" data-field="carrier" bindinput="input" maxlength="50" disabled="{{busy || commandPending}}"/></block><textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" wx:if="{{selected.state === 'placed' || selected.state === 'return_requested'}}" placeholder="交接或退货核对说明（至少 4 字）" value="{{reason}}" data-field="reason" bindinput="input" disabled="{{busy || commandPending}}"/><button wx:if="{{selected.state === 'placed' || selected.state === 'return_requested'}}" class="primary {{busy || commandPending ? 'primary--disabled' : ''}}" bindtap="fulfill" disabled="{{busy || commandPending}}">{{selected.state === 'placed' ? '登记发货' : '确认退货并退回积分'}}</button></block>
 <block wx:if="{{policyOpen}}"><text class="title">起草积分规则</text><input data-keyboard-field="input" hold-keyboard="{{false}}" placeholder="规则版本，至少8位英文/数字" value="{{policyVersion}}" data-field="policyVersion" bindinput="input" disabled="{{busy || commandPending}}"/><input data-keyboard-field="input" hold-keyboard="{{false}}" placeholder="生效北京时间 YYYY-MM-DD HH:mm" value="{{startsAt}}" data-field="startsAt" bindinput="input" disabled="{{busy || commandPending}}"/><view wx:for="{{ruleFields}}" wx:key="id" class="rule-row"><text>{{item.label}}</text><input data-keyboard-field="input" hold-keyboard="{{false}}" type="number" value="{{item.value}}" data-id="{{item.id}}" bindinput="ruleInput" disabled="{{busy || commandPending || item.id === 'pointsPerYuan' || item.id === 'taskVersion' || item.id === 'shoppingPointsPerYuan' || item.id === 'dailyShoppingMultiplier' || item.id === 'awardOnPayment' || item.id === 'inviteExclusive'}}"/></view><button class="primary {{busy || commandPending ? 'primary--disabled' : ''}}" bindtap="propose" disabled="{{busy || commandPending}}">提交复核</button></block></scroll-view></view>
 
-<view wx:if="{{offerSelected}}" class="sheet" aria-role="dialog" aria-modal="true" aria-label="{{offerMode === 'shopping' ? '购物积分活动' : '积分兑换设置'}}"><scroll-view scroll-y class="sheet-scroll"><view class="offer-sheet-head"><text class="title">{{offerSelected.name}}</text><button class="text-button {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="close" disabled="{{busy || commandPending}}">关闭</button></view><text class="state state--error" wx:if="{{error}}">{{error}}</text><block wx:if="{{offerMode === 'redeem'}}"><view class="offer-row"><text>开放积分兑换</text><switch color="#624177" checked="{{offerEnabled}}" data-field="offerEnabled" bindchange="offerSwitch" disabled="{{busy || commandPending}}"/></view><view class="offer-row"><text>所需积分</text><input data-keyboard-field="input" hold-keyboard="{{false}}" type="number" value="{{offerPoints}}" data-field="offerPoints" bindinput="offerInput" disabled="{{busy || commandPending}}"/></view><view class="offer-row"><text>每人限兑数量</text><input data-keyboard-field="input" hold-keyboard="{{false}}" type="number" value="{{offerLimit}}" data-field="offerLimit" bindinput="offerInput" disabled="{{busy || commandPending}}"/></view><text class="points-muted">填 0 不限每人数量，仍受库存限制。</text></block><block wx:else><view class="filters"><button class="text-button {{promoChoice === 'daily' ? 'is-current' : ''}} {{busy || commandPending ? 'control--disabled' : ''}}" data-value="daily" bindtap="choosePromotion" disabled="{{busy || commandPending}}">日常2倍</button><button class="text-button {{promoChoice === 'presale' ? 'is-current' : ''}} {{busy || commandPending ? 'control--disabled' : ''}}" data-value="presale" bindtap="choosePromotion" disabled="{{busy || commandPending}}">预售3倍</button></view><block wx:if="{{promoChoice === 'presale'}}"><text class="points-muted">北京时间</text><input data-keyboard-field="input" hold-keyboard="{{false}}" placeholder="开始 YYYY-MM-DD HH:mm" value="{{promoStarts}}" data-field="promoStarts" bindinput="offerInput" disabled="{{busy || commandPending}}"/><input data-keyboard-field="input" hold-keyboard="{{false}}" placeholder="结束 YYYY-MM-DD HH:mm" value="{{promoEnds}}" data-field="promoEnds" bindinput="offerInput" disabled="{{busy || commandPending}}"/></block><view class="offer-row"><text>参与会员日积分抵扣</text><switch color="#624177" checked="{{discountEnabled}}" data-field="discountEnabled" bindchange="offerSwitch" disabled="{{busy || commandPending}}"/></view></block><button class="primary {{busy || commandPending ? 'primary--disabled' : ''}}" bindtap="saveOffer" disabled="{{busy || commandPending}}">保存设置</button></scroll-view></view>
+<view wx:if="{{offerSelected}}" class="sheet offer-overlay" aria-role="dialog" aria-modal="true" aria-label="{{offerMode === 'shopping' ? '购物积分活动' : '积分兑换设置'}}">
+ <view class="offer-panel">
+  <view class="offer-grip" aria-hidden="true"/>
+  <view class="offer-sheet-head">
+   <text class="title">{{offerMode === 'shopping' ? '购物积分活动' : '积分兑换设置'}}</text>
+   <button class="workbench-link {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="close" disabled="{{busy || commandPending}}">关闭</button>
+  </view>
+  <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="sheet-scroll">
+   <view class="offer-content">
+    <view class="offer-product">
+     <image class="offer-image" src="{{offerSelected.displayImage}}" mode="aspectFit" aria-hidden="true"/>
+     <view class="offer-copy">
+      <text class="offer-name">{{offerSelected.name}}</text>
+      <text wx:if="{{offerSelected.displayLabel}}" class="offer-spec">{{offerSelected.displayLabel}}</text>
+     </view>
+    </view>
+    <block wx:if="{{offerMode === 'redeem'}}">
+     <view class="offer-row"><text>开放积分兑换</text><switch aria-label="开放积分兑换" color="#56306f" checked="{{offerEnabled}}" data-field="offerEnabled" bindchange="offerSwitch" disabled="{{busy || commandPending}}"/></view>
+     <view class="offer-row"><text>所需积分</text><input data-keyboard-field="input" hold-keyboard="{{false}}" cursor-spacing="80" aria-label="所需积分" type="number" value="{{offerPoints}}" data-field="offerPoints" bindinput="offerInput" disabled="{{busy || commandPending}}"/></view>
+     <view class="offer-row"><text>每人限兑数量</text><input data-keyboard-field="input" hold-keyboard="{{false}}" cursor-spacing="80" aria-label="每人限兑数量" type="number" value="{{offerLimit}}" data-field="offerLimit" bindinput="offerInput" disabled="{{busy || commandPending}}"/></view>
+     <text class="points-muted">填 0 不限每人数量，仍受库存限制。</text>
+    </block>
+    <block wx:else>
+     <view class="offer-choices" aria-role="radiogroup" aria-label="购物积分倍数">
+      <button class="offer-choice {{promoChoice === 'daily' ? 'is-current' : ''}} {{busy || commandPending ? 'control--disabled' : ''}}" aria-role="radio" aria-checked="{{promoChoice === 'daily'}}" data-value="daily" bindtap="choosePromotion" disabled="{{busy || commandPending}}">日常 2 倍</button>
+      <button class="offer-choice {{promoChoice === 'presale' ? 'is-current' : ''}} {{busy || commandPending ? 'control--disabled' : ''}}" aria-role="radio" aria-checked="{{promoChoice === 'presale'}}" data-value="presale" bindtap="choosePromotion" disabled="{{busy || commandPending}}">预售 3 倍</button>
+     </view>
+     <block wx:if="{{promoChoice === 'presale'}}">
+      <text class="points-muted">北京时间</text>
+      <view class="offer-row"><text>开始</text><input data-keyboard-field="input" hold-keyboard="{{false}}" cursor-spacing="80" aria-label="预售开始时间" placeholder="YYYY-MM-DD HH:mm" value="{{promoStarts}}" data-field="promoStarts" bindinput="offerInput" disabled="{{busy || commandPending}}"/></view>
+      <view class="offer-row"><text>结束</text><input data-keyboard-field="input" hold-keyboard="{{false}}" cursor-spacing="80" aria-label="预售结束时间" placeholder="YYYY-MM-DD HH:mm" value="{{promoEnds}}" data-field="promoEnds" bindinput="offerInput" disabled="{{busy || commandPending}}"/></view>
+     </block>
+     <view class="offer-row"><text>参与会员日积分抵扣</text><switch aria-label="参与会员日积分抵扣" color="#56306f" checked="{{discountEnabled}}" data-field="discountEnabled" bindchange="offerSwitch" disabled="{{busy || commandPending}}"/></view>
+    </block>
+    <text class="offer-error" wx:if="{{error}}" aria-live="assertive">{{error}}</text>
+   </view>
+  </scroll-view>
+  <view class="offer-footer">
+   <button wx:if="{{commandPending && !busy}}" class="primary {{busy || loading || !authority ? 'primary--disabled' : ''}}" bindtap="retryCommand" disabled="{{busy || loading || !authority}}" loading="{{busy}}">重试原操作</button>
+   <button wx:else class="primary {{busy || commandPending ? 'primary--disabled' : ''}}" bindtap="saveOffer" disabled="{{busy || commandPending}}" loading="{{busy}}">保存设置</button>
+  </view>
+ </view>
+</view>
 </view>

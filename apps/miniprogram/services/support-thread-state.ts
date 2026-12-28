@@ -142,9 +142,15 @@ function sameMessageGroup(left: SupportSequenceMessage | undefined, right: Suppo
   return leftTime !== null && rightTime !== null && rightTime >= leftTime && rightTime - leftTime <= 5 * 60_000;
 }
 
-function displayBody(item:SupportSequenceMessage):string {
+function displayBody(item:SupportSequenceMessage, reader:string, status?:string):string {
   const body=String((item as SupportSequenceMessage&{body?:string}).body??'');
-  return item.senderType==='system'&&/^售后申请已收到 · 编号 [0-9a-f-]{36}。客服将按本案处理。$/i.test(body)
+  // Keep the immutable message, timestamp and sequence. Once handed off, a
+  // historical fallback must not ask either reader to request staff again.
+  if (item.senderType === "system" && (status === "waiting_human" || status === "human_active" || status === "resolved")) {
+    if (body === "暂时无法获取 AI 回复。可以稍后再问，或点「申请人工」。") return "这条消息未获自动回复。";
+    if (body === "目前没有足够资料确认这件事。可以点「申请人工」继续核对。") return "自动回复未能确认这件事。";
+  }
+  return reader!=='admin'&&item.senderType==='system'&&/^售后申请已收到 · 编号 [0-9a-f-]{36}。客服将按本案处理。$/i.test(body)
     ?'售后申请已收到，客服会继续处理。':body;
 }
 
@@ -164,6 +170,7 @@ function isChatMessage(item: SupportSequenceMessage): boolean {
 
 export function presentSupportMessages<TMessage extends SupportSequenceMessage>(messages: readonly TMessage[], options: {
   ownSenderType: string;
+  conversationStatus?: "ai_active" | "waiting_human" | "human_active" | "resolved" | undefined;
   counterpartyReadSequence?: number;
   memberDisplayName?: string;
   agentDisplayName?: string;
@@ -202,7 +209,7 @@ export function presentSupportMessages<TMessage extends SupportSequenceMessage>(
     return {
       ...item, ...(item.sender ? {sender: sender as SupportSender} : {}), avatarPath,
       ...(orderCard ? {orderCard:{...orderCard,productImage:nativeCatalogImage(orderCard.productImage)}} : {}),
-      displayBody:displayBody(item),
+      displayBody:displayBody(item,options.ownSenderType,options.conversationStatus),
       replyReferenceLabel,
       groupStart: !sameMessageGroup(previous, item),
       groupEnd: !sameMessageGroup(item, next),

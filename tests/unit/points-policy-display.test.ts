@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { nativePageTemplate } from '../helpers/native-page-template';
+import { nativePageComponents, nativePageTemplate } from '../helpers/native-page-template';
 import { clubRulesV1, clubRulesV2 } from '../../services/api/src/pointsLedger';
 
 const simulate = createRequire(import.meta.url)('miniprogram-simulate');
@@ -25,7 +25,7 @@ async function open(policies:unknown[]){
   page.visible=true;
   page.token='operator';
   await page.load();
-  view=simulate.render(simulate.load({template:nativePageTemplate('apps/miniprogram/pages/management-points/index.wxml'),data:page.data}));
+  view=simulate.render(simulate.load({template:nativePageTemplate('apps/miniprogram/pages/management-points/index.wxml'),data:page.data,usingComponents:nativePageComponents(simulate),methods:{retryCommand:()=>page.retryCommand()}}));
   view.attach(document.body);
 }
 beforeEach(async()=>{
@@ -116,12 +116,56 @@ it('removes stale comparisons after revocation and gates the history on member-s
 
 it.each(['redeem','shopping'])('keeps the %s offer editor within the safe-area shell and closes without saving',async mode=>{
   await open([current]);
-  page.setData({offerSelected:{name:'测试商品'},offerMode:mode});
+  page.setData({offerSelected:{name:'测试商品',displayLabel:'100 mL',displayImage:'/assets/commerce/product2-hero-v2.jpg'},offerMode:mode});
   const sheet=view.dom.querySelector('.management-ui.manager-root > .sheet');
   expect(sheet).toBeTruthy();
-  expect(sheet.querySelector('.sheet-scroll .offer-sheet-head').textContent).toContain('关闭');
-  expect(sheet.querySelector('.sheet-scroll .primary').textContent).toContain('保存设置');
+  expect(sheet.querySelector('.offer-panel > .offer-sheet-head').textContent).toContain('关闭');
+  expect(sheet.querySelector('.offer-sheet-head').textContent).toContain(mode==='shopping'?'购物积分活动':'积分兑换设置');
+  expect(sheet.querySelector('.sheet-scroll .offer-image')).toBeTruthy();
+  expect(sheet.querySelector('.sheet-scroll .offer-name').textContent).toBe('测试商品');
+  expect(sheet.querySelector('.sheet-scroll .offer-spec').textContent).toBe('100 mL');
+  expect(sheet.querySelector('.sheet-scroll .primary')).toBeFalsy();
+  expect(sheet.querySelector('.offer-panel > .offer-footer .primary').textContent).toContain('保存设置');
   page.close();
   expect(view.querySelector('.sheet')).toBeFalsy();
   expect(m.write).not.toHaveBeenCalled();
+});
+
+it.each(['shopping','redeem'])('keeps a single reachable retry for an uncertain %s write with its original key',async mode=>{
+  await open([current]);
+  const offer={skuId:'sku',productId:'product',skuVersion:4,productVersion:5,name:'测试商品'};
+  page.setData({canProduct:true,offerSelected:offer,offerMode:mode,offerPoints:'2300',offerLimit:'0',promoChoice:'daily'});
+  m.write.mockRejectedValueOnce({status:504});
+  await page.saveOffer();
+  expect(page.data.commandPending).toBe(true);
+  expect(page.data.busy).toBe(false);
+  const sheet=view.dom.querySelector('.offer-panel');
+  expect(view.querySelector('.command-recovery')).toBeFalsy();
+  expect(sheet.querySelectorAll('.offer-footer .primary')).toHaveLength(1);
+  expect(sheet.querySelector('.offer-footer .primary').textContent).toBe('重试原操作');
+  expect(sheet.querySelector('.offer-error').textContent).toContain('结果待核对');
+  expect(sheet.querySelector('.offer-sheet-head .control--disabled')).toBeTruthy();
+  page.setData({loading:true});
+  expect(sheet.querySelector('.offer-footer .primary--disabled')).toBeTruthy();
+  page.retryCommand();
+  expect(m.write).toHaveBeenCalledTimes(1);
+  page.setData({loading:false,authority:null});
+  expect(sheet.querySelector('.offer-footer .primary--disabled')).toBeTruthy();
+  page.retryCommand();
+  expect(m.write).toHaveBeenCalledTimes(1);
+  page.setData({authority:{version:1,managementAvailable:true,capabilities:['commerce.product.manage']}});
+  let finish!:()=>void;
+  m.write.mockImplementationOnce(()=>new Promise<void>(resolve=>{finish=resolve;}));
+  const action=view.querySelector('.offer-footer .primary');
+  action.dispatchEvent('tap');
+  action.dispatchEvent('tap');
+  await simulate.sleep(20);
+  expect(m.write).toHaveBeenCalledTimes(2);
+  expect(m.write.mock.calls[1]![0]).toEqual(m.write.mock.calls[0]![0]);
+  expect(m.write.mock.calls[1]![0].idempotencyKey).toBe('mock-key');
+  expect(sheet.querySelector('.offer-footer .primary--disabled')).toBeTruthy();
+  finish();
+  await simulate.sleep(20);
+  expect(view.querySelector('.offer-panel')).toBeFalsy();
+  expect(view.dom.textContent).not.toContain('重试原操作');
 });
