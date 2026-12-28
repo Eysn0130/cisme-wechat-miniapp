@@ -518,7 +518,7 @@ export class RefundCommandService{
     const lease=dispatched?"submission_lease_until":"reconcile_lease_until";
     const token=dispatched?"submission_lease_token":"reconcile_lease_token";
     const owned=`id=$1 AND state='prepared' AND submission_state=$2 AND ${token}=$3
-      AND ${lease}>clock_timestamp()`;
+      AND submission_quarantined_at IS NULL AND ${lease}>clock_timestamp()`;
     const results:{id:string;state:string}[]=[];
     for(let index=0;index<limit;index++){
       // Start the clock per refund, not for a whole serial batch of network calls.
@@ -558,7 +558,11 @@ export class RefundCommandService{
         }
         await this.recordChannelAcceptance(targetId,"signed_query",evidence);
         const terminal=evidence.fact.status!=="PROCESSING";
-        if(terminal)await this.inbox.receiveQueried(this.channel,targetId);
+        if(terminal)await this.inbox.receiveQueried(this.channel,targetId,async client=>{
+          const current=await client.query(`SELECT id FROM commission_refund_intent
+            WHERE ${owned} FOR NO KEY UPDATE`,keys);
+          if(!current.rowCount)throw new DomainError("REFUND_LEASE_LOST","退款核对任务已变更",409);
+        });
         const updated=await this.pool.query(`UPDATE commission_refund_intent SET
           ${lease}=NULL,${token}=NULL,submission_state='accepted',submission_last_error_code=NULL,
           reconcile_attempt_count=LEAST(1000,reconcile_attempt_count+1),reconcile_last_error_code=NULL,

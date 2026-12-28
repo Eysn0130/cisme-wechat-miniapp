@@ -2869,10 +2869,12 @@ it('recovers unknown refunds with GET only and fences stale reconciliation owner
   expect(await status()).toMatchObject({state:'prepared',submission_state:'accepted',submission_lease_until:null,
     reconcile_last_error_code:null});
   const callback=refundCallback(outRefundNo); // Channel succeeds while no callback is delivered.
-  for(const outcome of ['success','failure']){
+  for(const outcome of ['success','failure','late-terminal']){
     await due();
-    let newer;
+    let newer,reads=0;
     intercept=async()=>{
+      reads++;
+      if(outcome==='late-terminal'&&reads===1)return;
       await pool.query(`UPDATE commission_refund_intent SET reconcile_lease_token=gen_random_uuid(),
         reconcile_lease_until=clock_timestamp()+interval '1 minute',reconcile_last_error_code='NEW_OWNER'
         WHERE id=$1`,[id]);
@@ -2880,6 +2882,7 @@ it('recovers unknown refunds with GET only and fences stale reconciliation owner
       if(outcome==='failure')throw Error('stale response');
     };
     expect(await recovery.reconcileAccepted(1)).toEqual([{id,state:'no_longer_owned'}]);
+    expect(reads).toBe(outcome==='late-terminal'?2:1);
     expect(await status()).toEqual(newer);
     expect((await pool.query('SELECT id FROM commission_refund_inbox WHERE refund_intent_id=$1',[id])).rowCount).toBe(0);
     await pool.query("UPDATE commission_refund_intent SET reconcile_lease_until=clock_timestamp()-interval '1 second' WHERE id=$1",[id]);

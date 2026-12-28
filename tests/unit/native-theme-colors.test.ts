@@ -21,3 +21,24 @@ it("uses page color tokens for flat route paints that match the shared palette",
   }
   expect(literals).toEqual([]);
 });
+
+it("pins the native overscroll surfaces separately from the WXSS content background", () => {
+  const read = (path: string) => readFileSync("apps/miniprogram/" + path, "utf8");
+  const app = JSON.parse(read("app.json"));
+  // Window JSON cannot resolve WXSS variables. Keep the existing native
+  // undersurface and per-route overrides, including the white article view.
+  expect(app.window.backgroundColor).toBe("#f7f1f8");
+  const page = read("app.wxss").match(/--cisme-page:\s*(#[a-f0-9]{6});/i)?.[1];
+  expect(page).toBe("#f7f2f8");
+  const overrides: Record<string, string> = {};
+  const routes = app.pages.concat(app.subPackages.flatMap((pkg: {root: string; pages: string[]}) =>
+    pkg.pages.map(name => pkg.root + "/" + name)));
+  for (const route of routes) {
+    const color = JSON.parse(read(route + ".json")).backgroundColor;
+    if (color) overrides[route] = color;
+  }
+  expect(overrides).toEqual({
+    "pages/commission/index": "#faf7fb", "pages/shop/index": "#f7f4f8",
+    "pages/records/index": page, "pages/post/index": "#ffffff"
+  });
+});
