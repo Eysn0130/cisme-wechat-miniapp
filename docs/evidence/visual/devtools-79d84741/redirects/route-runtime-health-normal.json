@@ -1,0 +1,142 @@
+{
+  "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+  "environment": "微信开发者工具 develop，375×812，访客，无账号写入",
+  "scope": "未注入错误。用带成功回调的 reLaunch 打开三个旧入口，从页面栈分别观测到来源路由和自动跳转后的社区。末次为延时采样，不用于评估跳转时延。",
+  "journeys": [
+    {
+      "at": 1798480532.894306,
+      "events": [
+        {
+          "ms": 0,
+          "phase": "before",
+          "route": "pages/community/index",
+          "count": 1,
+          "previous": true,
+          "guest": true
+        },
+        {
+          "ms": 363,
+          "phase": "success",
+          "route": "pages/task/index",
+          "count": 1,
+          "previous": false,
+          "guest": true
+        },
+        {
+          "ms": 1664,
+          "phase": "settled",
+          "route": "pages/community/index",
+          "count": 1,
+          "previous": false,
+          "guest": true
+        }
+      ],
+      "source": "pages/task/index",
+      "after": {
+        "ctx": true,
+        "guest": true,
+        "noCloud": true,
+        "staging": true,
+        "route": "pages/community/index",
+        "viewport": [
+          375,
+          812
+        ],
+        "notice": false,
+        "legal": false,
+        "check": false,
+        "loading": false
+      }
+    },
+    {
+      "at": 1798480537.4187179,
+      "events": [
+        {
+          "ms": 0,
+          "phase": "before",
+          "route": "pages/community/index",
+          "count": 1,
+          "previous": true,
+          "guest": true
+        },
+        {
+          "ms": 196,
+          "phase": "success",
+          "route": "pages/submit/index",
+          "count": 1,
+          "previous": false,
+          "guest": true
+        },
+        {
+          "ms": 1497,
+          "phase": "settled",
+          "route": "pages/community/index",
+          "count": 1,
+          "previous": false,
+          "guest": true
+        }
+      ],
+      "source": "pages/submit/index",
+      "after": {
+        "ctx": true,
+        "guest": true,
+        "noCloud": true,
+        "staging": true,
+        "route": "pages/community/index",
+        "viewport": [
+          375,
+          812
+        ],
+        "notice": false,
+        "legal": false,
+        "check": false,
+        "loading": false
+      }
+    },
+    {
+      "at": 1798480541.858146,
+      "events": [
+        {
+          "ms": 0,
+          "phase": "before",
+          "route": "pages/community/index",
+          "count": 1,
+          "previous": true,
+          "guest": true
+        },
+        {
+          "ms": 220,
+          "phase": "success",
+          "route": "pages/progress/index",
+          "count": 1,
+          "previous": false,
+          "guest": true
+        },
+        {
+          "ms": 1522,
+          "phase": "settled",
+          "route": "pages/community/index",
+          "count": 1,
+          "previous": false,
+          "guest": true
+        }
+      ],
+      "source": "pages/progress/index",
+      "after": {
+        "ctx": true,
+        "guest": true,
+        "noCloud": true,
+        "staging": true,
+        "route": "pages/community/index",
+        "viewport": [
+          375,
+          812
+        ],
+        "notice": false,
+        "legal": false,
+        "check": false,
+        "loading": false
+      }
+    }
+  ]
+}

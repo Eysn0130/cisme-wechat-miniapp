@@ -1,0 +1,366 @@
+{
+  "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+  "environment": "微信开发者工具 develop，访客，模拟器附加适配检查",
+  "scope": "仅三个入口导航无回调后的恢复布局，393×852 留原图，412×923 和 430×932 保留微信实测坐标。均为模拟器，不代替未测尺寸或系统大字号。",
+  "frames": [
+    {
+      "route": "pages/task/index",
+      "digest": "661be6638eb3c68f079e415fd15eb8ac866bdca886ee5f847af654d0335f16bb",
+      "path": "docs/evidence/visual/devtools-79d84741/redirects/08-393-retry.png"
+    },
+    {
+      "route": "pages/submit/index",
+      "digest": "2bc68d5e2c1ee931946ab70f425088fc24fbacec87f4fad5e45e1c502ee7277c",
+      "path": "docs/evidence/visual/devtools-79d84741/redirects/09-393-retry.png"
+    },
+    {
+      "route": "pages/progress/index",
+      "digest": "8ec670962253960a86b95dc809d5e5affa2654814edb73b58bcb2627a7d34b9b",
+      "path": "docs/evidence/visual/devtools-79d84741/redirects/10-393-retry.png"
+    }
+  ],
+  "measurements": [
+    {
+      "at": 1798480986.74417,
+      "geometry": {
+        "width": 393,
+        "height": 852,
+        "menu": {
+          "width": 87,
+          "height": 32,
+          "left": 299,
+          "top": 58,
+          "right": 386,
+          "bottom": 90
+        },
+        "card": {
+          "id": "",
+          "dataset": {},
+          "left": 14,
+          "right": 379,
+          "top": 121,
+          "bottom": 185,
+          "width": 365,
+          "height": 64
+        },
+        "button": {
+          "id": "",
+          "dataset": {},
+          "left": 181,
+          "right": 247,
+          "top": 131,
+          "bottom": 175,
+          "width": 66,
+          "height": 44
+        },
+        "route": "pages/task/index"
+      },
+      "device": "iPhone 16",
+      "simulator": true
+    },
+    {
+      "at": 1798481049.547071,
+      "geometry": {
+        "width": 412,
+        "height": 923,
+        "menu": {
+          "width": 87,
+          "height": 32,
+          "left": 319,
+          "top": 28,
+          "right": 406,
+          "bottom": 60
+        },
+        "card": {
+          "id": "",
+          "dataset": {},
+          "left": 15,
+          "right": 397,
+          "top": 92,
+          "bottom": 156,
+          "width": 382,
+          "height": 64
+        },
+        "button": {
+          "id": "",
+          "dataset": {},
+          "left": 183,
+          "right": 249,
+          "top": 102,
+          "bottom": 146,
+          "width": 66,
+          "height": 44
+        },
+        "route": "pages/task/index"
+      },
+      "device": "Pixel 9",
+      "simulator": true
+    },
+    {
+      "at": 1798481101.1868968,
+      "geometry": {
+        "width": 430,
+        "height": 932,
+        "menu": {
+          "width": 87,
+          "height": 32,
+          "left": 336,
+          "top": 58,
+          "right": 423,
+          "bottom": 90
+        },
+        "card": {
+          "id": "",
+          "dataset": {},
+          "left": 16,
+          "right": 414,
+          "top": 122,
+          "bottom": 188,
+          "width": 398,
+          "height": 66
+        },
+        "button": {
+          "id": "",
+          "dataset": {},
+          "left": 184,
+          "right": 252,
+          "top": 133,
+          "bottom": 177,
+          "width": 68,
+          "height": 44
+        },
+        "route": "pages/task/index"
+      },
+      "device": "iPhone 14/15 Pro Max",
+      "simulator": true
+    },
+    {
+      "at": 1798481003.209919,
+      "geometry": {
+        "width": 393,
+        "height": 852,
+        "menu": {
+          "width": 87,
+          "height": 32,
+          "left": 299,
+          "top": 58,
+          "right": 386,
+          "bottom": 90
+        },
+        "card": {
+          "id": "",
+          "dataset": {},
+          "left": 14,
+          "right": 379,
+          "top": 121,
+          "bottom": 185,
+          "width": 365,
+          "height": 64
+        },
+        "button": {
+          "id": "",
+          "dataset": {},
+          "left": 181,
+          "right": 247,
+          "top": 131,
+          "bottom": 175,
+          "width": 66,
+          "height": 44
+        },
+        "route": "pages/submit/index"
+      },
+      "device": "iPhone 16",
+      "simulator": true
+    },
+    {
+      "at": 1798481061.9387321,
+      "geometry": {
+        "width": 412,
+        "height": 923,
+        "menu": {
+          "width": 87,
+          "height": 32,
+          "left": 319,
+          "top": 28,
+          "right": 406,
+          "bottom": 60
+        },
+        "card": {
+          "id": "",
+          "dataset": {},
+          "left": 15,
+          "right": 397,
+          "top": 92,
+          "bottom": 156,
+          "width": 382,
+          "height": 64
+        },
+        "button": {
+          "id": "",
+          "dataset": {},
+          "left": 183,
+          "right": 249,
+          "top": 102,
+          "bottom": 146,
+          "width": 66,
+          "height": 44
+        },
+        "route": "pages/submit/index"
+      },
+      "device": "Pixel 9",
+      "simulator": true
+    },
+    {
+      "at": 1798481113.438273,
+      "geometry": {
+        "width": 430,
+        "height": 932,
+        "menu": {
+          "width": 87,
+          "height": 32,
+          "left": 336,
+          "top": 58,
+          "right": 423,
+          "bottom": 90
+        },
+        "card": {
+          "id": "",
+          "dataset": {},
+          "left": 16,
+          "right": 414,
+          "top": 122,
+          "bottom": 188,
+          "width": 398,
+          "height": 66
+        },
+        "button": {
+          "id": "",
+          "dataset": {},
+          "left": 184,
+          "right": 252,
+          "top": 133,
+          "bottom": 177,
+          "width": 68,
+          "height": 44
+        },
+        "route": "pages/submit/index"
+      },
+      "device": "iPhone 14/15 Pro Max",
+      "simulator": true
+    },
+    {
+      "at": 1798481019.842761,
+      "geometry": {
+        "width": 393,
+        "height": 852,
+        "menu": {
+          "width": 87,
+          "height": 32,
+          "left": 299,
+          "top": 58,
+          "right": 386,
+          "bottom": 90
+        },
+        "card": {
+          "id": "",
+          "dataset": {},
+          "left": 14,
+          "right": 379,
+          "top": 121,
+          "bottom": 185,
+          "width": 365,
+          "height": 64
+        },
+        "button": {
+          "id": "",
+          "dataset": {},
+          "left": 181,
+          "right": 247,
+          "top": 131,
+          "bottom": 175,
+          "width": 66,
+          "height": 44
+        },
+        "route": "pages/progress/index"
+      },
+      "device": "iPhone 16",
+      "simulator": true
+    },
+    {
+      "at": 1798481074.589383,
+      "geometry": {
+        "width": 412,
+        "height": 923,
+        "menu": {
+          "width": 87,
+          "height": 32,
+          "left": 319,
+          "top": 28,
+          "right": 406,
+          "bottom": 60
+        },
+        "card": {
+          "id": "",
+          "dataset": {},
+          "left": 15,
+          "right": 397,
+          "top": 92,
+          "bottom": 156,
+          "width": 382,
+          "height": 64
+        },
+        "button": {
+          "id": "",
+          "dataset": {},
+          "left": 183,
+          "right": 249,
+          "top": 102,
+          "bottom": 146,
+          "width": 66,
+          "height": 44
+        },
+        "route": "pages/progress/index"
+      },
+      "device": "Pixel 9",
+      "simulator": true
+    },
+    {
+      "at": 1798481125.6943061,
+      "geometry": {
+        "width": 430,
+        "height": 932,
+        "menu": {
+          "width": 87,
+          "height": 32,
+          "left": 336,
+          "top": 58,
+          "right": 423,
+          "bottom": 90
+        },
+        "card": {
+          "id": "",
+          "dataset": {},
+          "left": 16,
+          "right": 414,
+          "top": 122,
+          "bottom": 188,
+          "width": 398,
+          "height": 66
+        },
+        "button": {
+          "id": "",
+          "dataset": {},
+          "left": 184,
+          "right": 252,
+          "top": 133,
+          "bottom": 177,
+          "width": 68,
+          "height": 44
+        },
+        "route": "pages/progress/index"
+      },
+      "device": "iPhone 14/15 Pro Max",
+      "simulator": true
+    }
+  ]
+}

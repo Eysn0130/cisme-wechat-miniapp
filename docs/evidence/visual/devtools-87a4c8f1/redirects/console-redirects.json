@@ -1,0 +1,23 @@
+{
+  "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
+  "environment": "微信开发者工具 develop，375×812，访客，无账号写入",
+  "scope": "仅本次定向交互前后过滤采样，未覆盖其他时段或页面。",
+  "captures": [
+    {
+      "at": 1798480070.386762,
+      "tool": "get_simulator_console",
+      "filter": "uncaught|error|exception|fail",
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "matches": 0,
+      "phase": "initial"
+    },
+    {
+      "at": 1798480220.228252,
+      "tool": "get_simulator_console",
+      "filter": "uncaught|error|exception|fail",
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "matches": 0,
+      "phase": "after"
+    }
+  ]
+}

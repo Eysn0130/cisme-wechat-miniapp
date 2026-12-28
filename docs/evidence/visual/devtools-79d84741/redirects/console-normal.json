@@ -1,0 +1,15 @@
+{
+  "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+  "environment": "微信开发者工具 develop，375×812，访客，无账号写入",
+  "scope": "三条正常跳转后的过滤采样。",
+  "captures": [
+    {
+      "at": 1798480542.932343,
+      "tool": "get_simulator_console",
+      "filter": "uncaught|error|exception|fail",
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "matches": 0,
+      "phase": "after unmodified navigation"
+    }
+  ]
+}
