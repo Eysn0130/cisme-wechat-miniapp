@@ -12,7 +12,42 @@ type Row=PointsRedemption&{address:Record<string,string>};
 type PendingCommand={key:string;path:string;data:Record<string,unknown>;method:'POST'|'PUT';token:string;context:number};
 function beijingTime(value:unknown){const t=Date.parse(String(value));return Number.isFinite(t)?new Date(t+8*3600000).toISOString().slice(0,16).replace('T',' ')+'（北京时间）':'待核对';}
 const publicationLabels:Record<string,string>={draft:'未上架',published:'已上架',withdrawn:'已下架'};
-const policyLabels:Record<string,string>={draft:'待复核',active:'生效版本',retired:'历史版本'};
+const labels:Record<string,string>={daily:'每日护理',note:'有效感受',streak7:'每连续7天',streak30:'每连续30天',post:'体验笔记',featured:'精选加分',comment:'有效评论',questionnaire:'首次基础建档',firstOrder:'首次购物',inviteSponsor:'邀请人奖励',inviteFriend:'好友首购奖励',postWeeklyLimit:'每周计分笔记数',commentDailyLimit:'每日计分评论数',expiryMonths:'有效自然月数',reminderDays:'到期提醒天数',discountBps:'现金订单抵扣比例（万分比）',pointsPerYuan:'抵扣1元所需积分',refundGraceDays:'过期积分退回宽限天数',birthdayMultiplier:'生日购物倍数',taskVersion:'任务规则版本',firstPost:'首次发帖',originalPost:'原创护理心得',originalMonthlyLimit:'原创心得每月上限',experiencePost:'产品体验',experienceMonthlyLimit:'产品体验每月上限',share:'有效内容分享',shareDailyLimit:'内容分享每日上限',suggestion:'有效建议',suggestionMonthlyLimit:'建议每月上限',profile:'首次完善资料',commentMinHan:'评论最少汉字数',postMinHan:'心得最少汉字数',experienceMinHan:'体验最少汉字数',memberDay:'会员日日期',dailyShoppingMultiplier:'日常购物倍率',shoppingPointsPerYuan:'每元实付商品基础积分',awardOnPayment:'有效支付后发放',inviteExclusive:'受邀与首购互斥',shareOrder:'分享下单奖励',shareOrderWindowDays:'分享下单归因天数'};
+type Policy = {
+ version:string; state:string; rules:Record<string,number>; starts_at:string;
+ ends_at?:string|null; retired_at?:string|null; monthly_budget?:number|null;
+ monthly_issuance?:Array<{month:string;issued:string;overReminder:boolean}>;
+};
+function policyRecord(policy:Policy,now:number){
+ // A new approval retires its predecessor immediately, but only the retirement instant ends its validity.
+ const starts=Date.parse(policy.starts_at);
+ const end=Math.min(...[policy.ends_at,policy.retired_at].filter((t):t is string=>!!t).map(t=>Date.parse(t)));
+ const approved=policy.state==='active'||policy.state==='retired';
+ const historical=approved&&(end<=now||(policy.state==='retired'&&end===Infinity));
+ const stateLabel=policy.state==='draft'?'待复核':historical?'历史版本':
+  !approved||!Number.isFinite(starts)||Number.isNaN(end)?'待核对':starts>now?'待生效':'生效版本';
+ return {...policy,historical,stateLabel,startsLabel:beijingTime(policy.starts_at),
+  endsLabel:end===Infinity?'':Number.isFinite(end)?beijingTime(new Date(end).toISOString()):'待核对'};
+}
+type PolicyRow=ReturnType<typeof policyRecord>;
+function policyDetails(policy:PolicyRow,current?:PolicyRow){
+ const reference=current?.version!==policy.version?current?.rules:undefined;
+ const keys=new Set([...Object.keys(labels),...Object.keys(policy.rules),...Object.keys(reference??{})]);
+ return [...keys].filter(id=>policy.rules[id]!=null||reference?.[id]!=null).map(id=>({
+  id,label:labels[id]??id,value:policy.rules[id]??'—',current:reference?.[id]??'—',
+  changed:!!reference&&policy.rules[id]!==reference[id]
+ })).sort((a,b)=>Number(b.changed)-Number(a.changed));
+}
+const closedPolicies={historyOpen:false,expandedPolicy:'',details:[] as ReturnType<typeof policyDetails>,comparePolicy:false};
+function policyView(records:Policy[],historyOpen:boolean,expanded:string){
+ const now=Date.now(), rows=records.map(p=>policyRecord(p,now));
+ const policies=rows.filter(p=>!p.historical),historyPolicies=rows.filter(p=>p.historical);
+ const current=policies.find(p=>p.stateLabel==='生效版本');
+ const selected=rows.find(p=>p.version===expanded&&(!p.historical||historyOpen));
+ return {policies,historyPolicies,historyOpen:historyOpen&&!!historyPolicies.length,
+  expandedPolicy:selected?.version??'',details:selected?policyDetails(selected,current):[],
+  comparePolicy:!!selected&&!!current&&selected!==current};
+}
 Page({
  onPageScroll(event: { scrollTop: number }) {
    if (this.visible) rememberPageScroll(this, event);
@@ -21,10 +56,10 @@ Page({
   dismissNativeKeyboardOnTap,
  token:'',context:0,visible:false,epoch:0,target:{memberId:'',redemptionId:''},openedTarget:false,pendingCommand:null as PendingCommand|null,
  data:{suggestionRows:[] as Array<{id:string;memberId:string;name:string;userCode:string;body:string;version:number}>,suggestionError:'',offerSelected:null as any,offerMode:'redeem',offerPoints:'',offerEnabled:true,offerLimit:'0',discountEnabled:true,promoChoice:'daily',promoStarts:'',promoEnds:'',targetMemberId:'',chromeStyle:currentChromeStyle(),authority:null as AuthorityProjection|null,loading:true,busy:false,commandPending:false,error:'',notice:'',canFulfill:false,canPolicy:false,canFeature:false,canProduct:false,
-  offers:[] as Array<{skuId:string;skuVersion:number;points:number;redeemable:boolean;memberLimit:number;discountEnabled:boolean;promotionStartsAt:string|null;promotionEndsAt:string|null;productId:string;productVersion:number;name:string;label:string;shoppingPointsMultiplier:number;publicationStatus:string;publicationLabel:string}>,firstPurchaseReview:[] as Array<{awardedOrder:string;earlierOrder:string|null;reason:string}>,reconciliation:[] as Array<{member_id:string;checked_at:string}>,policies:[] as any[],items:[] as Row[],nextCursor:null as string|null,state:'placed',states:[{id:'placed',label:'待发货'},{id:'return_requested',label:'退货待核对'},{id:'all',label:'全部兑换'}],
-  selected:null as Row|null,carrier:'',carrierCode:'',carrierChoices:[] as ShipmentCarrier[],tracking:'',reason:'',postId:'',featureReason:'',policyVersion:'',startsAt:'',ruleFields:[] as Array<{id:string;label:string;value:string}>,policyOpen:false,expandedPolicy:''},
+  offers:[] as Array<{skuId:string;skuVersion:number;points:number;redeemable:boolean;memberLimit:number;discountEnabled:boolean;promotionStartsAt:string|null;promotionEndsAt:string|null;productId:string;productVersion:number;name:string;label:string;shoppingPointsMultiplier:number;publicationStatus:string;publicationLabel:string}>,firstPurchaseReview:[] as Array<{awardedOrder:string;earlierOrder:string|null;reason:string}>,reconciliation:[] as Array<{member_id:string;checked_at:string}>,policies:[] as PolicyRow[],historyPolicies:[] as PolicyRow[],items:[] as Row[],nextCursor:null as string|null,state:'placed',states:[{id:'placed',label:'待发货'},{id:'return_requested',label:'退货待核对'},{id:'all',label:'全部兑换'}],
+  selected:null as Row|null,carrier:'',carrierCode:'',carrierChoices:[] as ShipmentCarrier[],tracking:'',reason:'',postId:'',featureReason:'',policyVersion:'',startsAt:'',ruleFields:[] as Array<{id:string;label:string;value:string}>,policyOpen:false,...closedPolicies},
  onLoad(q:Record<string,string|undefined>={}){this.target={memberId:q.memberId||'',redemptionId:q.redemptionId||''};this.setData({targetMemberId:this.target.memberId});if(q.redemptionId)this.setData({state:'all'});},
- onShow(){this.visible=true;this.epoch++;this.token=getApp<IAppOption>().globalData.sessionToken;this.context=commerceContextRevision();if(this.pendingCommand&&(this.pendingCommand.token!==this.token||this.pendingCommand.context!==this.context))this.pendingCommand=null;this.setData({busy:false,policyOpen:false,commandPending:!!this.pendingCommand});if(!retainMemberSnapshot(this))this.setData({authority:null,items:[],policies:[],selected:null,offers:[],reconciliation:[],postId:'',featureReason:'',policyVersion:'',startsAt:'',reason:'',tracking:'',carrier:''});if(!requireMemberAccess())return;void this.load();},
+ onShow(){this.visible=true;this.epoch++;this.token=getApp<IAppOption>().globalData.sessionToken;this.context=commerceContextRevision();if(this.pendingCommand&&(this.pendingCommand.token!==this.token||this.pendingCommand.context!==this.context))this.pendingCommand=null;this.setData({busy:false,policyOpen:false,commandPending:!!this.pendingCommand});if(!retainMemberSnapshot(this))this.setData({authority:null,items:[],policies:[],historyPolicies:[],...closedPolicies,selected:null,offers:[],reconciliation:[],postId:'',featureReason:'',policyVersion:'',startsAt:'',reason:'',tracking:'',carrier:''});if(!requireMemberAccess())return;void this.load();},
  scrollKey() {
   return JSON.stringify([this.token,this.context,this.target.memberId,this.target.redemptionId,this.data.state,this.data.authority?.capabilities]);
  },
@@ -40,7 +75,7 @@ Page({
   this.epoch++;cancelPageReads(this);
   this.setData({loading:false,busy:false,authority:null,canFulfill:false,canFeature:false,canProduct:false,canPolicy:false,
    selected:null,offerSelected:null,policyOpen:false,items:[],nextCursor:null,suggestionRows:[],suggestionError:'',
-   firstPurchaseReview:[],reconciliation:[],offers:[],policies:[],ruleFields:[],carrierChoices:[],carrier:'',carrierCode:'',
+   firstPurchaseReview:[],reconciliation:[],offers:[],policies:[],historyPolicies:[],...closedPolicies,ruleFields:[],carrierChoices:[],carrier:'',carrierCode:'',
    tracking:'',reason:'',postId:'',featureReason:'',notice:'',commandPending:!!this.pendingCommand,
    error:(e as {title?:string}).title||'积分管理权限已变化，请返回管理中心。'});
   return true;
@@ -48,8 +83,7 @@ Page({
  async load(){if(!this.visible||this.data.busy)return;cancelPageReads(this);const epoch=++this.epoch;this.setData({loading:true,error:'',authority:null,canPolicy:false,canFulfill:false,canFeature:false,canProduct:false});try{const authority=await authorityProjection(this);if(!this.current(epoch))return;const canPolicy=hasCapability(authority,'commerce.money.reconcile'),canFulfill=hasCapability(authority,'commerce.fulfillment.manage'),canFeature=hasCapability(authority,'community.moderate'),canProduct=hasCapability(authority,'commerce.product.manage');
   if(authority.version!==1||!authority.managementAvailable||!canPolicy&&!canFulfill&&!canFeature&&!canProduct)throw {title:'当前账号没有积分管理权限。'};
   const data=await pageRead<any>(this,{path:'/v1/management/points'});if(!this.current(epoch))return;
-  const labels:Record<string,string>={daily:'每日护理',note:'有效感受',streak7:'每连续7天',streak30:'每连续30天',post:'体验笔记',featured:'精选加分',comment:'有效评论',questionnaire:'首次基础建档',firstOrder:'首次购物',inviteSponsor:'邀请人奖励',inviteFriend:'好友首购奖励',postWeeklyLimit:'每周计分笔记数',commentDailyLimit:'每日计分评论数',expiryMonths:'有效自然月数',reminderDays:'到期提醒天数',discountBps:'现金订单抵扣比例（万分比）',pointsPerYuan:'抵扣1元所需积分',refundGraceDays:'过期积分退回宽限天数',birthdayMultiplier:'生日购物倍数',taskVersion:'任务规则版本',firstPost:'首次发帖',originalPost:'原创护理心得',originalMonthlyLimit:'原创心得每月上限',experiencePost:'产品体验',experienceMonthlyLimit:'产品体验每月上限',share:'有效内容分享',shareDailyLimit:'内容分享每日上限',suggestion:'有效建议',suggestionMonthlyLimit:'建议每月上限',profile:'首次完善资料',commentMinHan:'评论最少汉字数',postMinHan:'心得最少汉字数',experienceMinHan:'体验最少汉字数',memberDay:'会员日日期',dailyShoppingMultiplier:'日常购物倍率',shoppingPointsPerYuan:'每元实付商品基础积分',awardOnPayment:'有效支付后发放',inviteExclusive:'受邀与首购互斥',shareOrder:'分享下单奖励',shareOrderWindowDays:'分享下单归因天数'};
-  this.setData({authority,canPolicy,canFulfill,canFeature,canProduct,offers:data.offers.map((r:any)=>({...r,publicationLabel:publicationLabels[r.publicationStatus]??'待核对'})),firstPurchaseReview:data.firstPurchaseReview??[],reconciliation:data.reconciliation,policies:data.policies.map((p:any)=>({...p,stateLabel:policyLabels[p.state]??'待核对',startsLabel:beijingTime(p.starts_at)})),ruleFields:Object.entries(data.defaultRules).map(([id,value])=>({id,label:labels[id]??id,value:String(value)})),loading:false});
+  this.setData({authority,canPolicy,canFulfill,canFeature,canProduct,offers:data.offers.map((r:any)=>({...r,publicationLabel:publicationLabels[r.publicationStatus]??'待核对'})),firstPurchaseReview:data.firstPurchaseReview??[],reconciliation:data.reconciliation,...policyView(data.policies,canPolicy&&this.data.historyOpen,canPolicy?this.data.expandedPolicy:''),ruleFields:Object.entries(data.defaultRules).map(([id,value])=>({id,label:labels[id]??id,value:String(value)})),loading:false});
   await Promise.all([canFeature&&this.loadSuggestionReview(epoch),canFulfill&&this.readRedemptions(false,epoch)]);
   if(!this.current(epoch))return;
   const key=this.scrollKey();
@@ -114,7 +148,19 @@ Page({
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(postId)||reason.length<4||reason.length>500){this.setData({error:'请填写有效笔记编号和4–500字的精选依据。'});return;}
   await this.command(`/v1/management/points/featured/${postId}`,{reason});},
  openPolicy(){if(this.data.canPolicy&&!this.data.busy&&!this.data.commandPending)this.setData({policyOpen:true,error:''});},
- togglePolicy(e:WechatMiniprogram.TouchEvent){const version=String(e.currentTarget.dataset.id);if(this.data.policies.some(p=>p.version===version))this.setData({expandedPolicy:this.data.expandedPolicy===version?'':version});},
+ toggleHistory(){
+  if(!this.data.authority||!this.data.canPolicy||this.data.targetMemberId||!this.data.historyPolicies.length)return;
+  if(this.data.historyOpen&&this.data.historyPolicies.some(p=>p.version===this.data.expandedPolicy))this.setData(closedPolicies);
+  else this.setData({historyOpen:!this.data.historyOpen});
+ },
+ togglePolicy(e:WechatMiniprogram.TouchEvent){
+  if(!this.data.authority||!this.data.canPolicy||this.data.targetMemberId)return;
+  const version=String(e.currentTarget.dataset.id);
+  const selected=this.data.policies.find(p=>p.version===version)??(this.data.historyOpen&&this.data.historyPolicies.find(p=>p.version===version));
+  if(!selected)return;
+  const current=this.data.policies.find(p=>p.stateLabel==='生效版本'),open=this.data.expandedPolicy!==version;
+  this.setData({expandedPolicy:open?version:'',details:open?policyDetails(selected,current):[],comparePolicy:open&&!!current&&current!==selected});
+ },
  ruleInput(e:WechatMiniprogram.Input){if(this.data.busy||this.data.commandPending)return;const id=String(e.currentTarget.dataset.id);this.setData({ruleFields:this.data.ruleFields.map(f=>f.id===id?{...f,value:e.detail.value}:f)});},
  async propose(){if(!this.data.canPolicy||this.data.busy||this.data.commandPending)return;const time=this.data.startsAt.trim();if(!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(time)){this.setData({error:'请按北京时间 YYYY-MM-DD HH:mm 填写生效时间。'});return;}
   const rules:Record<string,number>={};for(const f of this.data.ruleFields){if(!/^\d+$/.test(f.value)||!Number.isSafeInteger(Number(f.value))){this.setData({error:'每项规则请填写非负整数。'});return;}rules[f.id]=Number(f.value);}

@@ -34,7 +34,7 @@ function yuanToCents(value:string){const parts=/^(\d{1,8})(?:\.(\d{1,2}))?$/.exe
 Page({
   dismissNativeKeyboardOnTap,
   lastSessionToken:"",lastSessionRevision:-1,
-  data:{recordedGroups:[] as RecordedGroup[],...initialRuntimeView(),recoveryRows:[] as RecoveryView[],recoveryLoading:false,recoveryError:"",coreReady:false,visible:true,readEpoch:0,runtimeEpoch:0,refreshOnShow:false,chromeStyle:currentChromeStyle(),status:null as MemberStatus|null,
+  data:{recordedGroups:[] as RecordedGroup[],recordedEmpty:false,recordedChecking:false,recordedFailure:null as {title:string;message:string}|null,...initialRuntimeView(),recoveryRows:[] as RecoveryView[],recoveryLoading:false,recoveryError:"",coreReady:false,visible:true,readEpoch:0,runtimeEpoch:0,refreshOnShow:false,chromeStyle:currentChromeStyle(),status:null as MemberStatus|null,
     availableLabel:"",pendingLabel:"",heldLabel:"",settledLabel:"",recoveryLabel:"",
     isolatedTransfer:false,isolatedCredit:false,requests:[] as RequestRow[],totalCount:0,nextCursor:null as string|null,
     creditRows:[] as CreditRow[],creditTotal:0,creditCursor:null as string|null,
@@ -52,7 +52,7 @@ Page({
     if(!requireMemberAccess())return;void this.load();},
   syncSession(){const token=getApp<IAppOption>().globalData.sessionToken;
     if(token!==this.lastSessionToken||this.lastSessionRevision!==commerceContextRevision()){clearPageScroll(this);this.lastSessionToken=token;this.lastSessionRevision=commerceContextRevision();this.data.epoch+=1;
-      this.setData({recordedGroups:[],...initialRuntimeView(),recoveryRows:[],recoveryLoading:false,recoveryError:"",coreReady:false,busy:false,isolatedTransfer:false,isolatedCredit:false,status:null,requests:[],totalCount:0,nextCursor:null,formVisible:false,
+      this.setData({recordedGroups:[],recordedEmpty:false,recordedChecking:false,recordedFailure:null,...initialRuntimeView(),recoveryRows:[],recoveryLoading:false,recoveryError:"",coreReady:false,busy:false,isolatedTransfer:false,isolatedCredit:false,status:null,requests:[],totalCount:0,nextCursor:null,formVisible:false,
         amount:"",reason:"",requestKey:"",actionError:"",actionStatus:"",
         creditRows:[],creditTotal:0,creditCursor:null,creditAvailableCents:0,
         creditAvailableLabel:"0.00",creditAmount:"",creditRequestKey:"",creditCancelKeys:{},
@@ -76,15 +76,29 @@ Page({
   finishAction(epoch:number,token:string,refreshCore=false){if(!this.current(epoch,token))return;
     this.setData({busy:false});if(this.data.visible&&(refreshCore||this.data.refreshOnShow)){this.data.refreshOnShow=false;void this.load();}else if(this.data.visible)void this.loadRecovery();},
 
-  loadRecordedHistory(){
-    if(!this.data.visible||!this.data.coreReady)return;
-    const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=getApp<IAppOption>().globalData.sessionToken;
-    return loadRecordedCommands(this,this.recoveryScope(),()=>this.readCurrent(epoch,token,readEpoch));
-  },
+  loadRecordedHistory(){return this.readRecordedGroups();},
   moreRecordedCommands(event:WechatMiniprogram.BaseEvent){
+    const kind=String(event.currentTarget.dataset.kind) as CommerceCommandKind;
+    if(this.data.recordedGroups.some(group=>group.kind===kind&&group.nextCursor&&!group.loading))
+      return this.readRecordedGroups(kind);
+  },
+  async readRecordedGroups(kind?:CommerceCommandKind){
     if(!this.data.visible||!this.data.coreReady)return;
     const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=getApp<IAppOption>().globalData.sessionToken;
-    void loadRecordedCommands(this,this.recoveryScope(),()=>this.readCurrent(epoch,token,readEpoch),String(event.currentTarget.dataset.kind) as CommerceCommandKind);
+    const current=()=>this.readCurrent(epoch,token,readEpoch);
+    if(!kind)this.setData({recordedChecking:true,recordedEmpty:false,recordedFailure:null});
+    await loadRecordedCommands(this,this.recoveryScope(),current,kind);
+    if(!current())return;
+    const groups=this.data.recordedGroups;
+    const recordedEmpty=groups.length>0&&groups.every(group=>!group.loading&&!group.error&&!group.rows.length&&!group.nextCursor);
+    if(kind){this.setData({recordedEmpty});return;}
+    // Pagination errors stay with their cursor. First-page failures share a single refresh.
+    const failed=groups.filter(group=>group.error&&!group.nextCursor);
+    const recordedFailure=failed.length?{
+      title:failed.map(group=>group.title).join("、"),
+      message:[...new Set(failed.map(group=>group.error))].join(" ")
+    }:null;
+    this.setData({recordedChecking:false,recordedEmpty,recordedFailure});
   },
   recoveryScope(){return {group:"commission" as const};},
   async loadRecovery(){if(!this.data.visible||!this.data.coreReady||this.data.busy)return;
