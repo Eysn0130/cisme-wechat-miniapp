@@ -1,3 +1,4 @@
+<page-meta root-font-size="system"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root account-root {{loginStage !== 'login' ? 'account-root--profile' : ''}}" style="{{chromeStyle}}">
   <view class="topbar account-topbar">
     <button class="topbar__back account-topbar__back {{leavePromptOpen || leaving || avatarBusy ? 'control--disabled' : ''}}" bindtap="back" disabled="{{leavePromptOpen || leaving || avatarBusy}}" aria-label="{{leaving ? '正在返回来源页面' : loading ? '停止等待并返回' : '返回'}}"><image class="topbar__back-icon" src="/assets/icons/arrow-left-white.svg" mode="aspectFit"/></button>

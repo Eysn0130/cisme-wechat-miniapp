@@ -28,7 +28,7 @@
       <view wx:for="{{[0, 1]}}" wx:key="*this" class="community-skeleton__card">
         <view class="community-skeleton__media {{column ? 'community-skeleton__media--short' : ''}}"/>
         <view class="feed-card__body"><view class="community-skeleton__line"/><view class="community-skeleton__line community-skeleton__line--short"/><view class="feed-card__meta"><view class="community-skeleton__avatar"/><view class="community-skeleton__author"/></view></view>
-        <view class="community-skeleton__shine"/>
+        <view class="loading-shine"/>
       </view>
     </view>
   </view>

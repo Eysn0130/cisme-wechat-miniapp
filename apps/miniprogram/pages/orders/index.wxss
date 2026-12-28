@@ -4,16 +4,27 @@
 .order-list {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:4px auto 16px;max-width:560px;}
 .order-card {display:block;box-sizing:border-box;width:100%;min-width:0;padding:14px;border:1rpx solid var(--cisme-line);border-radius:16px;background:#fff;text-align:left;line-height:1.45;white-space:normal;font-variant-numeric:tabular-nums;}
 .order-card__head,.order-card__foot,.order-amount {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;}
-.order-time,.order-card__number,.order-hint,.order-refund {color:var(--cisme-muted);font-size:12px;}
-.order-status {color:var(--cisme-plum);font-size:13px;font-weight:600;}
+.order-time,.order-card__number,.order-hint,.order-refund {color:var(--cisme-muted);font-size:var(--cisme-text-small);}
+.order-status {color:var(--cisme-plum);font-size:.8125rem;font-weight:600;}
 .order-status--cancelled,.order-status--expired {color:var(--cisme-muted);font-weight:400;}
 .order-card__items {margin-top:7px;gap:10px;}
 .order-card .order-card__thumb {width:56px;height:56px;border-radius:10px;}
-.order-card .order-product__name {font-size:15px;line-height:1.45;font-weight:600;}
+.order-card .order-product__name {font-size:.9375rem;line-height:1.45;font-weight:600;}
 .order-arrow {width:16px;height:16px;flex:none;}
 .order-card__foot {margin-top:11px;padding-top:11px;border-top:1rpx solid var(--cisme-line);}
 .order-card__number {overflow-wrap:anywhere;}
-.order-amount {margin-left:auto;color:var(--cisme-muted);font-size:12px;}
-.order-amount__value {overflow-wrap:anywhere;line-height:1.35;color:var(--cisme-plum);font-size:16px;font-weight:600;}
+.order-amount {margin-left:auto;color:var(--cisme-muted);font-size:var(--cisme-text-small);}
+.order-amount__value {overflow-wrap:anywhere;line-height:1.35;color:var(--cisme-plum);font-size:var(--cisme-text-action);font-weight:600;}
 .order-hint,.order-refund {display:block;margin-top:6px;}
 .order-refund {text-align:right;}
+
+.order-placeholder { position:relative; overflow:hidden; }
+.order-placeholder__body { display:flex; align-items:center; gap:10px; margin-top:7px; }
+.order-placeholder__copy { flex:1; min-width:0; }
+.order-placeholder__line,.order-placeholder__short,.order-placeholder .order-card__thumb { background:var(--cisme-load-bone); }
+.order-placeholder__line,.order-placeholder__short { height:.75rem; border-radius:4px; }
+.order-placeholder__line { width:48%; }
+.order-placeholder__short { width:22%; }
+.order-placeholder__copy .order-placeholder__line { width:78%; height:.9375rem; margin-bottom:9px; }
+.order-placeholder .order-card__head { min-height:1.25rem; }
+.order-placeholder .order-card__foot { min-height:calc(1.35rem + 12px); }

@@ -1,3 +1,4 @@
+<page-meta root-font-size="system"/>
 <view bindtouchstart="cancelScrollRestore" capture-bind:tap="dismissNativeKeyboardOnTap" class="management-ui fulfillment-shell" style="{{chromeStyle}}">
  <view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">批量发货</text></view>
  <view class="page page--stack">

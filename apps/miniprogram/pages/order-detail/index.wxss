@@ -218,15 +218,15 @@
   .order-meta-label { flex-basis: 104rpx; }
 }
 
-.refund-copy{display:block;margin-bottom:18rpx;color:var(--cisme-muted);font-size:24rpx;line-height:1.55}
+.refund-copy{display:block;margin-bottom:18rpx;color:var(--cisme-muted);font-size:var(--cisme-text-small);line-height:1.55}
 .refund-form{display:flex;flex-direction:column;gap:12rpx;margin-top:18rpx}
-.refund-label{font-size:25rpx;font-weight:600;color:var(--cisme-ink)}
-.refund-form input,.refund-form textarea{box-sizing:border-box;width:100%;min-height:82rpx;padding:18rpx;border:1rpx solid var(--cisme-line);border-radius:18rpx;background:#fff;font-size:27rpx;color:var(--cisme-ink)}
+.refund-label{font-size:.8125rem;font-weight:600;color:var(--cisme-ink)}
+.refund-form input,.refund-form textarea{box-sizing:border-box;width:100%;min-height:82rpx;padding:18rpx;border:1rpx solid var(--cisme-line);border-radius:18rpx;background:#fff;font-size:var(--cisme-text-body);color:var(--cisme-ink)}
 .refund-form textarea{min-height:120rpx}
 .refund-actions{display:flex;gap:12rpx;margin-top:14rpx}
-.refund-actions button{flex:1;min-width:0;font-size:24rpx}
-.refund-history{display:flex;justify-content:space-between;margin-top:22rpx;padding-top:18rpx;border-top:1rpx solid var(--cisme-line);font-size:24rpx;color:var(--cisme-muted)}
-.refund-row{display:flex;flex-direction:column;gap:8rpx;padding:16rpx 0;border-bottom:1rpx solid var(--cisme-line);font-size:24rpx;color:var(--cisme-muted)}
+.refund-actions button{flex:1;min-width:0;font-size:var(--cisme-text-small)}
+.refund-history{display:flex;justify-content:space-between;margin-top:22rpx;padding-top:18rpx;border-top:1rpx solid var(--cisme-line);font-size:var(--cisme-text-small);color:var(--cisme-muted)}
+.refund-row{display:flex;flex-direction:column;gap:8rpx;padding:16rpx 0;border-bottom:1rpx solid var(--cisme-line);font-size:var(--cisme-text-small);color:var(--cisme-muted)}
 .refund-row view{display:flex;justify-content:space-between;color:var(--cisme-ink)}
 .shipment-card__waybill {
   display: flex; align-items: center; gap: 12rpx; margin-top: 10rpx; padding-top: 9rpx;
@@ -240,10 +240,10 @@
 .shipment-card__number { display: flex; align-items: baseline; gap: 10rpx; font-size: .8125rem; line-height: 1.5; }
 .shipment-card__number-label { flex: none; color: var(--cisme-muted); }
 .shipment-card__tracking { min-width: 0; color: var(--cisme-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.receipt-status__error{display:block;color:#8d3150;font-size:var(--cisme-text-body);line-height:22px}
+.receipt-status__error{display:block;color:#8d3150;font-size:var(--cisme-text-body);line-height:1.6}
 .shipment-card__primary{margin-top:12rpx}
 .tracking-row{padding:16rpx 0;border-bottom:1rpx solid var(--cisme-line)}
-.tracking-message{display:block;margin-top:8rpx;color:var(--cisme-ink);font-size:24rpx;line-height:1.55;overflow-wrap:anywhere}
+.tracking-message{display:block;margin-top:8rpx;color:var(--cisme-ink);font-size:var(--cisme-text-small);line-height:1.55;overflow-wrap:anywhere}
 .support-sheet {
   position: relative;
   height: 100%;
@@ -273,7 +273,7 @@
   gap: 12rpx;
 }
 .support-sheet__header { padding: 8rpx 28rpx 0 36rpx; color: var(--cisme-ink); }
-.support-sheet__header strong { min-width: 0; font-size: 34rpx; font-weight: 600; }
+.support-sheet__header strong { min-width: 0; font-size: 1.0625rem; font-weight: 600; }
 .support-sheet__header button, .support-sheet .text-button {
   padding: 0 14rpx;
   color: var(--cisme-plum);
@@ -427,7 +427,7 @@
 .support-sheet__error-copy { flex: 1; min-width: 0; }
 .support-sheet__error .text-button { flex: none; }
 
-.detail-page--payable{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}
+.detail-page--payable{padding-bottom:calc(env(safe-area-inset-bottom) + 50px + 5rem)}
 
 .order-payment-actions {
   display: flex;
@@ -448,5 +448,5 @@
 }
 
 .order-paymentbar{position:fixed;z-index:35;right:0;bottom:0;left:0;display:flex;align-items:center;gap:24rpx;padding:16rpx 28rpx calc(env(safe-area-inset-bottom) + 16rpx);border-top:1rpx solid var(--cisme-line);background:#faf7fb}
-.order-paymentbar__amount{flex:none;color:var(--cisme-ink);font-size:23px;font-weight:500;line-height:1.35;font-variant-numeric:tabular-nums}
+.order-paymentbar__amount{flex:none;max-width:52%;overflow-wrap:anywhere;color:var(--cisme-ink);font-size:1.4375rem;font-weight:500;line-height:1.35;font-variant-numeric:tabular-nums}
 .order-paymentbar .primary{flex:1;min-width:0;margin:0;box-shadow:none}

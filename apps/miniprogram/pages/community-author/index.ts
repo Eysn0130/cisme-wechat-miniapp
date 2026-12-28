@@ -8,7 +8,7 @@ import { watchSessionRejection, stopWatchingSessionRejection } from "../../servi
 import { currentChromeStyle, shouldReduceMotion } from "../../services/layout";
 import { claimIdentityBadgeIntro } from "../../services/display-identity";
 import { editorialIdentifier, followEditorialArticle } from "../../services/editorial";
-import { readCommunityProfile, readHiddenCover, canEditCommunityBio, type CommunityAuthor } from "../../services/community-profile";
+import { readCommunityProfile, readHiddenCover, canEditCommunityBio, type CommunityAuthor } from "./community-profile";
 import { projectFeedCards, feedColumnPatch, type FeedCard } from "../../services/feed-projection";
 
 const message=(error:unknown,fallback:string)=>(error as {title?:string})?.title||fallback;

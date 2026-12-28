@@ -1,4 +1,4 @@
-<page-meta page-style="{{sheet||inspectorVisible?'overflow:hidden':''}}"/>
+<page-meta root-font-size="system" page-style="{{sheet||inspectorVisible?'overflow:hidden':''}}"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root users-root" style="{{chromeStyle}}">
  <view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">用户管理</text></view>
  <view class="users-page">

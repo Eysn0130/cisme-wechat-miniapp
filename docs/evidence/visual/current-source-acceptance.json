@@ -307,19 +307,19 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "e1f86014deff3228b506a541457a822df3bda48dbafbad03243501c8d9fe2c05",
+  "packageSourceSha256": "33ddbeaac2848a8d2131e730cb3ddd2f3b7dd0dfd18694cc93c3ca56c8640410",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
       "severity": "P1",
       "status": "blocked",
-      "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
+      "reason": "当前源码需逐项确认原生状态、设计参考与差异。经营者已将真机列为选测，工程检查的设备证据仍单列，模拟器不记作实机。"
     }
   ],
-  "note": "2026-12-28 检查用户编号、隐私申请状态、会员页顶部、社区日期、末排避让与滚动恢复、结算地址、退货指引、关闭评论、奖励售后和隔离收款。按经营者确认，真机列为选测。保留门禁原始结果，模拟器证据单独标记。",
+  "note": "本轮覆盖全局字号、动作反馈、页面首读与失败恢复、订单卡片及会员信息。微信公众平台服务器域名、备案与隐私指引由经营者确认此前已核对。",
   "previousSourceRecord": {
-    "packageSourceSha256": "45d6ad943790c24434c9a6ea4bd2a02ac971bf7c4e28db7162d5ef5e4b9113e5",
-    "scope": "0.1.115 的历史截图、对照和体验回执仅对应原包。本轮按更新后源码重新采集。"
+    "packageSourceSha256": "e1f86014deff3228b506a541457a822df3bda48dbafbad03243501c8d9fe2c05",
+    "scope": "0.1.116 的状态图与上传回执只用于同场景回归对照，未改作当前源码实测。"
   },
   "pendingSourceRebind": false
 }

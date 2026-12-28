@@ -1,7 +1,7 @@
 @import "../../styles/order-product.wxss";
 @import "./member-card.wxss";
 @import '../../styles/sharing-officer.wxss';
-.officer-review-name{color:var(--cisme-ink);font-size:18px;font-weight:600;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+.officer-review-name{color:var(--cisme-ink);font-size:1.125rem;font-weight:600;line-height:1.4;min-width:0;overflow-wrap:anywhere}
 .officer-field--approval{margin:16px 0}
 .officer-field--approval textarea{height:60px}
 .officer-review-state{flex:none;padding:4px 9px;border-radius:99px;background:var(--cisme-lilac);color:var(--cisme-plum);font-size:var(--cisme-text-small)}
@@ -9,10 +9,10 @@
 .officer-review-actions .action-text{align-self:center;min-height:var(--cisme-hit-target)}
 
 .officer-review-day{margin:15px 0 21px}
-.officer-review-day-head{display:flex;align-items:center;gap:10px;margin:0 2px 10px;color:var(--cisme-plum);font-size:15px;font-weight:600}
+.officer-review-day-head{display:flex;align-items:center;gap:10px;margin:0 2px 10px;color:var(--cisme-plum);font-size:.9375rem;font-weight:600}
 .officer-review-day-rule{flex:1;height:1rpx;background:var(--cisme-line)}
 .officer-review-tail{display:flex;flex:none;flex-direction:column;align-items:flex-end;gap:3px}
-.officer-person-points,.officer-review-result{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.officer-person-points,.officer-review-result{font-size:.9375rem;font-weight:600;font-variant-numeric:tabular-nums}
 .officer-review-result{color:var(--cisme-muted)}
 .officer-review-result--active{color:var(--cisme-plum)}
 
@@ -20,7 +20,7 @@
 .officer-sheet--review .officer-sheet-head{flex:none;margin-bottom:12px}
 .officer-sheet--review .officer-sheet-scroll{flex:1;min-height:0;max-height:none}
 .officer-review-identity{display:flex;align-items:center;gap:11px;margin:3px 0 17px}
-.officer-review-section{display:block;margin:17px 0 9px;font-size:16px;font-weight:600;color:var(--cisme-plum)}
+.officer-review-section{display:block;margin:17px 0 9px;font-size:var(--cisme-text-action);font-weight:600;color:var(--cisme-plum)}
 .officer-review-card{padding:0 12px;border:1rpx solid var(--cisme-line);border-radius:var(--cisme-radius-card);background:var(--cisme-card);overflow:hidden}
 .officer-review-fact{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;padding:8px 0;box-sizing:border-box;font-size:var(--cisme-text-body);line-height:1.45;color:var(--cisme-ink)}
 .officer-review-fact+.officer-review-fact{border-top:1rpx solid var(--cisme-line)}
@@ -30,20 +30,20 @@
 .officer-review-trigger--open .officer-review-caret{transform:rotate(90deg)}
 .officer-review-expanded{margin:0 -12px;padding:2px 12px 8px;background:#f6f1f8}
 .officer-review-expanded .officer-review-fact{min-height:30px;font-size:var(--cisme-text-small)}
-.officer-review-snippet{display:flex;flex-direction:column;gap:3px;padding:9px 0;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
-.officer-review-note{display:flex;flex-direction:column;gap:5px;padding:10px 0;color:var(--cisme-ink);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.officer-review-snippet{display:flex;flex-direction:column;gap:3px;padding:9px 0;font-size:.8125rem;line-height:1.45;overflow-wrap:anywhere}
+.officer-review-note{display:flex;flex-direction:column;gap:5px;padding:10px 0;color:var(--cisme-ink);font-size:.8125rem;line-height:1.55;overflow-wrap:anywhere}
 .officer-review-note--section{margin-top:13px}
 .officer-review-history{margin:7px 0}
 .officer-review-footer{flex:none;padding:10px 0 2px}
 .officer-review-caution,.officer-danger-text{color:var(--cisme-danger)}
 .officer-management-links{justify-content:center;gap:16px}
 .officer-qualification-actions{justify-content:center;gap:10px;border-top:1rpx solid var(--cisme-line)}
-.officer-picker{min-height:44px;display:flex;align-items:center}.officer-month{width:220rpx;height:48px;font-size:16px;color:var(--cisme-ink);font-variant-numeric:tabular-nums}.officer-private{display:flex;flex-direction:column;gap:14rpx;background:#efe7f3;padding:28rpx;border-radius:20rpx;font-size:14px;margin:20rpx 0 32rpx;word-break:break-all}.officer-audit{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16rpx;font-size:13px;padding:22rpx 0;border-bottom:1rpx solid #e8e0ed}.officer-audit .officer-muted{width:100%;word-break:break-all}
-.bill-person{display:flex;align-items:baseline;gap:10px;margin:0 2px 12px;line-height:1.5}
-.bill-person text:first-child{font-size:16px;font-weight:600;min-width:0;overflow-wrap:anywhere}
-.bill-person text+text{flex:none;font-size:12px;color:var(--cisme-muted)}
+.officer-picker{min-height:44px;display:flex;align-items:center}.officer-month{width:220rpx;height:48px;font-size:var(--cisme-text-action);color:var(--cisme-ink);font-variant-numeric:tabular-nums}.officer-private{display:flex;flex-direction:column;gap:14rpx;background:#efe7f3;padding:28rpx;border-radius:20rpx;font-size:var(--cisme-text-body);margin:20rpx 0 32rpx;word-break:break-all}.officer-audit{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16rpx;font-size:.8125rem;padding:22rpx 0;border-bottom:1rpx solid #e8e0ed}.officer-audit .officer-muted{width:100%;word-break:break-all}
+.bill-person{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:0 2px 12px;line-height:1.5}
+.bill-person text:first-child{font-size:var(--cisme-text-action);font-weight:600;min-width:0;overflow-wrap:anywhere}
+.bill-person text+text{flex:none;font-size:var(--cisme-text-small);color:var(--cisme-muted)}
 .bill-tools{display:flex;align-items:center;justify-content:center;margin-top:6px}
-.bill-tools .action-text{margin:0;flex:1;font-size:14px;font-weight:400}
+.bill-tools .action-text{margin:0;flex:1;font-size:var(--cisme-text-body);font-weight:400}
 .bill-divider{width:1rpx;height:16px;background:#e4dbea}
 .bill-tools .bill-void{color:var(--cisme-danger)}
 .bill-sheet .officer-field{margin:14px 0}
@@ -54,25 +54,25 @@
 
 /* Shared commission detail, scoped to this subpackage. */
 .pay-lines{padding:8px 0 4px;font-variant-numeric:tabular-nums}
-.pay-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0;color:#65596b;font-size:13px;line-height:1.5}
+.pay-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 0;color:#65596b;font-size:.8125rem;line-height:1.5}
 .pay-line>text:last-child{color:var(--cisme-ink);text-align:right;overflow-wrap:anywhere;min-width:0}
 .pay-channel{margin-bottom:6px;font-weight:500;color:var(--cisme-ink)}
 .pay-channel>text:last-child,.pay-total>text:last-child{color:var(--cisme-plum)}
-.pay-total{border-top:1rpx solid #e4dce8;margin-top:8px;padding:10px 0 2px;color:var(--cisme-ink);font-weight:600;font-size:15px}
-.pay-total>text:last-child{font-size:22px;line-height:1.35;font-variant-numeric:tabular-nums}
-.pay-time{display:block;text-align:right;color:#685c70;font-size:12px;line-height:1.5;margin:4px 0 8px}
+.pay-total{border-top:1rpx solid #e4dce8;margin-top:8px;padding:10px 0 2px;color:var(--cisme-ink);font-weight:600;font-size:.9375rem}
+.pay-total>text:last-child{font-size:1.375rem;line-height:1.35;font-variant-numeric:tabular-nums}
+.pay-time{display:block;text-align:right;color:#685c70;font-size:var(--cisme-text-small);line-height:1.5;margin:4px 0 8px}
 .pay-lines .officer-warning{margin:12px 0 4px}
 
 .officer-record.managed-order{box-sizing:border-box;margin-top:10px;padding:14px;min-height:var(--cisme-hit-target);border:0;background:var(--cisme-card);border-radius:var(--cisme-radius-card);white-space:normal}
-.managed-title{flex-wrap:wrap;margin-bottom:12px;font-size:13px;font-weight:500;color:var(--cisme-ink)}
-.managed-number{color:var(--cisme-muted);font-size:12px;font-weight:400;word-break:break-all}
+.managed-title{flex-wrap:wrap;margin-bottom:12px;font-size:.8125rem;font-weight:500;color:var(--cisme-ink)}
+.managed-number{color:var(--cisme-muted);font-size:var(--cisme-text-small);font-weight:400;word-break:break-all}
 .managed-summary.managed-result{border-top:1rpx solid var(--cisme-line);padding-top:10px;margin-top:12px}
-.managed-result .managed-value{color:var(--cisme-plum);font-size:17px}
+.managed-result .managed-value{color:var(--cisme-plum);font-size:1.0625rem}
 .managed-title,.managed-summary,.managed-total{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;line-height:1.5;font-variant-numeric:tabular-nums}
-.managed-status{flex:none;font-size:13px;font-weight:500;color:var(--cisme-plum)}
-.managed-summary{flex-wrap:wrap;color:var(--cisme-muted);margin-top:8px;font-size:13px}
-.managed-total{margin-left:auto;gap:5px}
-.managed-value{font-size:16px;font-weight:600;color:var(--cisme-ink)}
+.managed-status{flex:none;font-size:.8125rem;font-weight:500;color:var(--cisme-plum)}
+.managed-summary{flex-wrap:wrap;color:var(--cisme-muted);margin-top:8px;font-size:.8125rem}
+.managed-total{max-width:100%;flex-wrap:wrap;margin-left:auto;gap:5px}
+.managed-value{min-width:0;overflow-wrap:anywhere;font-size:var(--cisme-text-action);font-weight:600;color:var(--cisme-ink)}
 .managed-cash{margin:9px 0;font-size:var(--cisme-text-body);color:var(--cisme-ink)}
 .managed-status.officer-danger-text{color:var(--cisme-danger)}
 .bill-sheet .page-read-loading{position:static;padding:22px 0}

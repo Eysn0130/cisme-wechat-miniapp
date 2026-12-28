@@ -1,5 +1,12 @@
-import { chromeStyle, deriveChromeMetrics, type ChromeMetrics, type MenuGeometry } from "./layout-metrics";
-export { chromeStyle, deriveChromeMetrics, type ChromeMetrics } from "./layout-metrics";
+import { chromeStyle as geometryStyle, deriveChromeMetrics, type ChromeMetrics, type MenuGeometry } from "./layout-metrics";
+export { deriveChromeMetrics, type ChromeMetrics } from "./layout-metrics";
+
+export function chromeStyle(metrics: ChromeMetrics): string {
+  const geometry = geometryStyle(metrics);
+  return shouldReduceMotion()
+    ? geometry + ";--cisme-load-repeat:0;--cisme-load-progress:0ms;--cisme-load-arrival:0ms;--cisme-motion-press:0ms;--cisme-motion-fade:0ms;--cisme-motion-sheet:0ms;--cisme-motion-scale:1"
+    : geometry;
+}
 
 export function readChromeMetrics(): ChromeMetrics {
   const windowInfo = wx.getWindowInfo();
@@ -20,10 +27,14 @@ export function currentChromeStyle(): string {
   return style;
 }
 
+// Cache only the device grade decision. Live system preferences stay in WXSS.
+let lowPerformance: boolean | undefined;
 export function shouldReduceMotion(): boolean {
+  if (lowPerformance !== undefined) return lowPerformance;
   try {
-    const device = wx.getDeviceInfo() as WechatMiniprogram.DeviceInfo & { benchmarkLevel?: number };
-    return typeof device.benchmarkLevel === "number" && device.benchmarkLevel > 0 && device.benchmarkLevel <= 20;
+    const { benchmarkLevel } = wx.getDeviceInfo() as WechatMiniprogram.DeviceInfo & { benchmarkLevel?: number };
+    lowPerformance = typeof benchmarkLevel === "number" && benchmarkLevel > 0 && benchmarkLevel <= 20;
+    return lowPerformance;
   } catch {
     return false;
   }

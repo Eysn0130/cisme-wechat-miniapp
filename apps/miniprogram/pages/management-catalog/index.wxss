@@ -7,8 +7,8 @@
 .catalog-row{box-sizing:border-box;width:100%;margin:0;padding:14px;background:var(--cisme-card);text-align:left;line-height:1.45;color:var(--cisme-ink);white-space:normal}
 .catalog-row__image{background:#eee7ef}
 .catalog-row__body{display:flex;flex:1;min-width:0;flex-direction:column;margin-left:12px;overflow-wrap:anywhere}
-.catalog-name,.catalog-price{font-size:15px;font-weight:600}
-.catalog-code,.catalog-row__states,.catalog-stock{margin-top:4px;font-size:12px;color:var(--cisme-muted)}
+.catalog-name,.catalog-price{font-size:.9375rem;font-weight:600}
+.catalog-code,.catalog-row__states,.catalog-stock{margin-top:4px;font-size:var(--cisme-text-small);color:var(--cisme-muted)}
 .catalog-row__states,.catalog-stock{flex-wrap:wrap;gap:4px 10px}
 .catalog-stock{align-items:baseline;margin-top:8px;font-variant-numeric:tabular-nums}
 .catalog-price{color:var(--cisme-plum)}

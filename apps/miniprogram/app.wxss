@@ -1,4 +1,6 @@
-page { --cisme-ink: #352a3a; --cisme-ink-deep: #2f2149; --cisme-muted: #75697a; --cisme-plum: #56306f; --cisme-plum-deep: #321d48; --cisme-lilac: #eee4f2; --cisme-danger: #9a3d55; --cisme-motion-press: 120ms; --cisme-page: #f7f2f8; --cisme-card: #fff; --cisme-radius-card: 24rpx; --cisme-radius-control: 16rpx; --cisme-line: rgba(78, 47, 91, .12); --cisme-surface: rgba(255, 252, 255, .78); --cisme-text-micro: 11px; --cisme-text-small: 12px; --cisme-text-body: 14px; --cisme-text-action: 16px; --cisme-hit-target: 44px; min-height: 100%; background: #f7f2f8; color: #352a3a; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif; font-size: var(--cisme-text-body); }
+page { --cisme-ink: #352a3a; --cisme-ink-deep: #2f2149; --cisme-muted: #75697a; --cisme-plum: #56306f; --cisme-plum-deep: #321d48; --cisme-lilac: #eee4f2; --cisme-danger: #9a3d55; --cisme-motion-press: 120ms; --cisme-page: #f7f2f8; --cisme-card: #fff; --cisme-radius-card: 24rpx; --cisme-radius-control: 16rpx; --cisme-line: rgba(78, 47, 91, .12); --cisme-surface: rgba(255, 252, 255, .78); --cisme-text-micro: .6875rem; --cisme-text-small: .75rem; --cisme-text-body: .875rem; --cisme-text-action: 1rem; --cisme-hit-target: 44px; min-height: 100%; background: var(--cisme-page); color: var(--cisme-ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif; font-size: var(--cisme-text-body); }
+page{--cisme-load-bone:#eee7f2;--cisme-load-sweep:1500ms;--cisme-load-progress:600ms;--cisme-load-arrival:200ms;--cisme-load-spin:800ms;--cisme-load-ease:cubic-bezier(.33,1,.68,1);--cisme-load-shine:linear-gradient(100deg,transparent 15%,rgba(255,255,255,.5),transparent 85%);--cisme-motion-fade:180ms;--cisme-motion-sheet:220ms}
+@media(prefers-reduced-motion:reduce){page{--cisme-motion-press:0ms;--cisme-motion-fade:0ms;--cisme-motion-sheet:0ms;--cisme-load-progress:0ms;--cisme-load-arrival:0ms}}
 view,
 text,
 image,
@@ -38,7 +40,7 @@ image {
   padding-bottom: calc(env(safe-area-inset-bottom) + 48rpx);
 }
 .eyebrow {
-  color: #75697a;
+  color: var(--cisme-muted);
   font-family: Georgia, "Times New Roman", serif;
   font-size: var(--cisme-text-small);
   letter-spacing: 5rpx;
@@ -46,15 +48,15 @@ image {
 .title,
 .page-title {
   margin: 12rpx 0;
-  color: #352a3a;
+  color: var(--cisme-ink);
   font-family: "Songti SC", "STSong", serif;
-  font-size: 46rpx;
+  font-size: 1.4375rem;
   font-weight: 400;
   line-height: 1.22;
   letter-spacing: 1rpx;
 }
 .subtitle {
-  color: #75697a;
+  color: var(--cisme-muted);
   font-size: var(--cisme-text-small);
   line-height: 1.65;
 }
@@ -124,7 +126,7 @@ image {
 }
 .card-title {
   color: #3a2b43;
-  font-size: 29rpx;
+  font-size: var(--cisme-text-body);
   font-weight: 500;
   line-height: 1.38;
 }
@@ -133,7 +135,7 @@ image {
   padding: 20rpx 22rpx;
   border-radius: var(--cisme-radius-control);
   overflow-wrap: anywhere;
-  color: #321d48;
+  color: var(--cisme-ink-deep);
   background: rgba(236, 225, 241, .66);
   font-size: var(--cisme-text-small);
   line-height: 1.6;
@@ -170,7 +172,7 @@ image {
   margin-top: 14rpx;
   color: #3b2e41;
   font-family: "Songti SC", "STSong", serif;
-  font-size: 38rpx;
+  font-size: 1.1875rem;
   font-weight: 400;
   line-height: 1.4;
 }
@@ -189,13 +191,9 @@ image {
   margin-top: 32rpx;
 }
 .primary,.secondary{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:24rpx;padding:0 24rpx;border-radius:999rpx;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;font-size:var(--cisme-text-action);font-weight:400;line-height:1.25;text-align:center;}.action-label{display:block;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",sans-serif;font-size:var(--cisme-text-action);font-weight:400;line-height:1.25;}
-.primary{border:1rpx solid rgba(255,255,255,.78);color:#fff;background:linear-gradient(180deg,#78528f,#3e2454);box-shadow:inset 0 2rpx 8rpx rgba(255,255,255,.48),0 13rpx 28rpx rgba(58,31,77,.18);font-weight:400;}.primary--disabled{color:#fff !important;background:linear-gradient(180deg,#78528f,#3e2454) !important;box-shadow:inset 0 2rpx 8rpx rgba(255,255,255,.48),0 13rpx 28rpx rgba(58,31,77,.18) !important;opacity:.38 !important;}.secondary{border:1rpx solid rgba(86,48,111,.14);color:#56306f;background:rgba(255,255,255,.68);}
-.control--disabled,
-.secondary--disabled,
-.text-button--disabled {
-  opacity: .58;
-}
-.text-button{display:inline-flex;align-items:center;justify-content:center;min-height:var(--cisme-hit-target);padding:6rpx 18rpx;border:0;border-radius:0;color:#56306f;background:transparent;box-shadow:none;font-size:var(--cisme-text-small);line-height:1.25;text-align:center;}.primary,.secondary,.text-button{transition:opacity var(--cisme-motion-press) ease-out;}.primary:active,.secondary:active,.text-button:active{opacity:.84;}@media (prefers-reduced-motion:reduce){.primary,.secondary,.text-button{transition:none;}}
+.primary{border:1rpx solid rgba(255,255,255,.78);color:#fff;background:linear-gradient(180deg,#78528f,#3e2454);box-shadow:inset 0 2rpx 8rpx rgba(255,255,255,.48),0 13rpx 28rpx rgba(58,31,77,.18);font-weight:400;}.primary--disabled{color:#fff !important;background:linear-gradient(180deg,#78528f,#3e2454) !important;box-shadow:inset 0 2rpx 8rpx rgba(255,255,255,.48),0 13rpx 28rpx rgba(58,31,77,.18) !important;opacity:.38 !important;}.secondary{border:1rpx solid rgba(86,48,111,.14);color:var(--cisme-plum);background:rgba(255,255,255,.68);}
+.text-button{display:inline-flex;align-items:center;justify-content:center;min-height:var(--cisme-hit-target);padding:6rpx 18rpx;border:0;border-radius:0;color:var(--cisme-plum);background:transparent;box-shadow:none;font-size:var(--cisme-text-small);line-height:1.25;text-align:center;}.primary,.secondary,.text-button{transition:opacity var(--cisme-motion-press) ease-out;}.primary:active,.secondary:active,.text-button:active{opacity:.84;}
+.control--disabled,.secondary--disabled,.text-button--disabled,.control--disabled:active,.secondary--disabled:active,.text-button--disabled:active{opacity:.58}
 .state-error__copy {
   display: block;
 }

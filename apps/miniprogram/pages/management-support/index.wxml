@@ -1,3 +1,4 @@
+<page-meta root-font-size="system"/>
 <view class="management-ui queue-shell" style="{{chromeStyle}}">
   <view class="topbar">
     <button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button>

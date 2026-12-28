@@ -3,7 +3,7 @@
 .records-page--usage { background:#f7f2f8; }
 .records-page--usage .records-hero { padding:0 24px 22px; color:#352a3a; background:transparent; }
 .records-page--usage .records-nav__row { gap:8px; right:calc(var(--cisme-nav-side,112rpx) - 24px); }
-.usage-private { color:#75697a; font-size:.6875rem; white-space:nowrap; }
+.usage-private { color:#75697a; font-size:11px; font-size:min(.6875rem,14px); white-space:nowrap; }
 .usage-heading { margin-top:20px; color:#352a3a; font-size:1.75rem; font-weight:500; line-height:1.5; }
 .usage-heading__line { display:block; }
 .usage-heading__copy { margin-top:13px; color:#75697a; font-size:.8125rem; font-weight:400; line-height:1.7; }
@@ -55,7 +55,7 @@ page { --cisme-text-micro:.6875rem; --cisme-text-small:.75rem; --cisme-text-body
 .records-surface--inert{ pointer-events:none; }
 .records-nav{ position:relative; height:var(--cisme-navbar-height,44px); }
 .records-nav__row{ position:absolute; top:calc(var(--cisme-menu-top,calc(var(--cisme-status-bar,env(safe-area-inset-top)) + 6px)) - var(--cisme-status-bar,env(safe-area-inset-top))); left:0; right:calc(var(--cisme-nav-side,112rpx) - 36rpx); display:flex; align-items:center; gap:16rpx; height:var(--cisme-menu-height,32px); }
-.records-nav__title{ min-width:0; overflow:hidden; font-size:var(--records-type-title); font-weight:500; line-height:1.25; text-overflow:ellipsis; white-space:nowrap; }
+.records-nav__title{ min-width:0; overflow:hidden; font-size:18px; font-size:min(var(--records-type-title),20px); font-weight:500; line-height:1.25; text-overflow:ellipsis; white-space:nowrap; }
 .records-summary{ display:flex; flex-wrap:wrap; gap:8rpx 16rpx; }
 .records-summary__count{ font-size:var(--cisme-text-body); font-weight:500; line-height:1.4; overflow-wrap:anywhere; }
 .records-summary__status{ color:rgba(255,255,255,.78); font-size:var(--cisme-text-small); line-height:1.5; }
@@ -152,9 +152,9 @@ page { --cisme-text-micro:.6875rem; --cisme-text-small:.75rem; --cisme-text-body
 .records-home { display:flex; align-items:center; justify-content:center; gap:10rpx; min-height:var(--cisme-hit-target); padding:0 18rpx; border:1rpx solid rgba(255,255,255,.82); border-radius:999rpx; color:#54366b; background:rgba(236,226,242,.72); font-size:var(--cisme-text-small); line-height:1.25; transition:transform 160ms ease,opacity 160ms ease; }
 .records-shop { background:rgba(255,255,255,.68); }
 .records-home__icon { width:32rpx; height:32rpx; }
-.record-detail { position:fixed; z-index:90; top:0; right:0; bottom:0; left:0; display:flex; align-items:flex-end; pointer-events:none; background:rgba(37,24,43,0); -webkit-backdrop-filter:blur(10rpx); opacity:0; transition:background 180ms ease-out,opacity 180ms ease-out; }
+.record-detail { position:fixed; z-index:90; top:0; right:0; bottom:0; left:0; display:flex; align-items:flex-end; pointer-events:none; background:rgba(37,24,43,0); -webkit-backdrop-filter:blur(10rpx); opacity:0; transition:background var(--cisme-motion-fade) ease-out,opacity var(--cisme-motion-fade) ease-out; }
 .record-detail--visible { pointer-events:auto; background:rgba(37,24,43,.42); opacity:1; }
-.record-detail__sheet { width:100%; max-height:calc(100vh - var(--cisme-topbar-height, 88px)); overflow:hidden; border:1rpx solid rgba(255,255,255,.88); border-radius:40rpx 40rpx 0 0; background:linear-gradient(180deg,#fcf9fc,#f4edf6); box-shadow:0 -28rpx 72rpx rgba(46,27,55,.2); opacity:.72; transform:translate3d(0,32rpx,0); transition:transform 240ms cubic-bezier(.2,.8,.2,1),opacity 180ms ease-out; }
+.record-detail__sheet { width:100%; max-height:calc(100vh - var(--cisme-topbar-height, 88px)); overflow:hidden; border:1rpx solid rgba(255,255,255,.88); border-radius:40rpx 40rpx 0 0; background:linear-gradient(180deg,#fcf9fc,#f4edf6); box-shadow:0 -28rpx 72rpx rgba(46,27,55,.2); opacity:.72; transform:translate3d(0,32rpx,0); transition:transform 240ms cubic-bezier(.2,.8,.2,1),opacity var(--cisme-motion-fade) ease-out; }
 .record-detail--visible .record-detail__sheet { opacity:1; transform:translate3d(0,0,0); }
 .record-detail--closing .record-detail__sheet { transition-duration:220ms,160ms; }
 .record-detail__content { padding:14rpx 30rpx calc(var(--cisme-safe-bottom,env(safe-area-inset-bottom)) + 34rpx); }

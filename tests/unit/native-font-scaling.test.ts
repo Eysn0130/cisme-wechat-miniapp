@@ -1,0 +1,97 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import app from "../../apps/miniprogram/app.json";
+
+const routes = [
+  ...app.pages,
+  ...app.subPackages.flatMap(({ root, pages }) => pages.map(page => root + "/" + page))
+];
+const read = (path: string) => readFileSync("apps/miniprogram/" + path, "utf8");
+
+function declarations(page: string, selector: string) {
+  const css = read("pages/" + page + "/index.wxss").replace(/\s+/g, " ");
+  const bodies = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)]
+    .filter(([, names]) => names!.split(",").some(name => name.trim() === selector))
+    .map(([, , body]) => body!.replace(/\s+/g, ""));
+  expect(bodies.length, page + " " + selector).toBeGreaterThan(0);
+  return bodies.join(";");
+}
+
+describe("native system font scaling in source", () => {
+  it("includes the main package, subpackages, nested pages and retired redirects", () => {
+    expect(new Set(routes).size).toBe(48);
+    expect(routes).toEqual(expect.arrayContaining([
+      "pages/management-members/detail/index", "pages/management-members/commercial/index",
+      "pages/task/index", "pages/submit/index", "pages/progress/index"
+    ]));
+  });
+
+  it.each(routes)("%s opts in once, on the first node of the page", route => {
+    const source = read(route + ".wxml").replace(/<!--[\s\S]*?-->/g, "").trimStart();
+    const metas = source.match(/<page-meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/g) ?? [];
+    expect(metas).toHaveLength(1);
+    expect(source.startsWith(metas[0]!)).toBe(true);
+    expect(metas[0]).toMatch(/\sroot-font-size="system"(?=\s|\/?>)/);
+    expect(metas[0]!.match(/\sroot-font-size\s*=/g)).toHaveLength(1);
+    expect(metas[0]).not.toMatch(/wx:(if|elif|for)=/);
+  });
+
+  it.each([
+    ["community", "publishEntryOpen"],
+    ["management-members", "sheet||inspectorVisible"],
+    ["management-sharing", "sheet"],
+    ["sharing-officer", "agreementOpen||sheet"]
+  ])("keeps %s scrolling locked only while its sheet is open", (page, condition) => {
+    const meta = read("pages/" + page + "/index.wxml").split("/>")[0]!.replace(/[\s;]/g, "");
+    expect(meta).toContain(`page-style="{{${condition}?'overflow:hidden':''}}"`);
+  });
+
+  it.each([
+    ["account", ".account-row__title"],
+    ["account", ".account-legal-entry"],
+    ["account", ".account-row__meta"],
+    ["legal", ".legal-block"],
+    ["community-compose", ".composer-body-input"],
+    ["checkout", ".quote-card .quote-total"],
+    ["order-detail", ".receipt-status__error"],
+    ["orders", ".order-amount__value"],
+    ["sharing-officer", ".officer-agreement-body"],
+    ["management-members", ".users-role"],
+    ["management-members/components/member-inspector", ".inspector-record-body"]
+  ])("uses relative type and line spacing for %s %s", (page, selector) => {
+    const rules = declarations(page, selector);
+    expect(rules).toMatch(/font-size:(?:[\d.]+rem|var\(--cisme-text-(?:action|body|small|micro)\))/);
+    expect(rules).not.toMatch(/(?:font-size|line-height):[\d.]+r?px/);
+  });
+
+  it("keeps amounts and member codes together when the available space shrinks", () => {
+    const inspector = "management-members/components/member-inspector";
+    expect(declarations(inspector, ".inspector-metrics")).toContain("flex-wrap:wrap");
+    expect(declarations(inspector, ".inspector-metric")).toContain("flex:105rem");
+    expect(declarations("checkout", ".checkout-card.order-product")).toContain("flex-wrap:wrap");
+    const card = read("components/fulfillment-order-card/index.wxss");
+    expect(card).toMatch(/\.buyer>text\s*\{[^}]*display:inline-block;[^}]*max-width:100%/);
+    expect(card).not.toMatch(/font-size:\s*[.\d]+r?px/);
+  });
+
+  it("preserves the status and constrains the two-line chat header to the native bar", () => {
+    expect(declarations("support", ".support-presence__active")).toContain("flex:none");
+    expect(declarations("support", ".support-presence")).toContain("font-size:min(.75rem,14px)");
+    expect(declarations("management-support-chat", ".operator-heading")).toContain("--operator-title-line:21px");
+    expect(declarations("management-support-chat", ".operator-status")).toContain("font-size:min(var(--cisme-text-micro),13px)");
+    expect(declarations("records", ".records-nav__title")).toContain("font-size:min(var(--records-type-title),20px)");
+  });
+
+  it("lets financial amounts and permission actions grow with large text", () => {
+    expect(declarations("checkout", ".quote-card view")).toContain("flex-wrap:wrap");
+    const inspector = "management-members/components/member-inspector";
+    for (const selector of [".inspector-value", ".inspector-record-amount"]) {
+      const amount = declarations(inspector, selector);
+      expect(amount).toContain("overflow-wrap:anywhere");
+      expect(amount).not.toMatch(/white-space:nowrap|text-overflow:ellipsis/);
+    }
+    const action = declarations(inspector, ".administrator-save");
+    expect(action).toContain("min-height:46px");
+    expect(action).not.toMatch(/(?:^|;)(?:height|line-height):[\d.]+r?px/);
+  });
+});

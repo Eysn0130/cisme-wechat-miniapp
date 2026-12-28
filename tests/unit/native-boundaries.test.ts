@@ -114,10 +114,10 @@ describe("native mini program boundary", () => {
   it("keeps native typography and hit targets on the frozen legibility tokens", async () => {
     const appStyle = await readFile(resolve("apps/miniprogram/app.wxss"), "utf8");
     for (const token of [
-      "--cisme-text-micro: 11px",
-      "--cisme-text-small: 12px",
-      "--cisme-text-body: 14px",
-      "--cisme-text-action: 16px",
+      "--cisme-text-micro: .6875rem",
+      "--cisme-text-small: .75rem",
+      "--cisme-text-body: .875rem",
+      "--cisme-text-action: 1rem",
       "--cisme-hit-target: 44px"
     ]) expect(appStyle).toContain(token);
     expect(appStyle).toMatch(/min-height:\s*var\(--cisme-hit-target\)/);
@@ -461,7 +461,7 @@ describe("native mini program boundary", () => {
       expect(Number(size![1])*(size![2]==="rem"?16:1)).toBe(selector==="post-comment-entry"?16:14);
     }
     expect(profile).toContain(".profile-row{display:flex;align-items:center");
-    expect(profile).toContain(".profile-row__copy strong{color:#403545;font-size:27rpx;font-weight:500}");
+    expect(profile).toContain(".profile-row__copy strong{color:#403545;font-size:var(--cisme-text-body);font-weight:500}");
     expect(points).toMatch(/\.points-shop \{[^}]*display:flex;[^}]*align-items:center;[^}]*justify-content:center;[^}]*min-height:44px;[^}]*font-size:var\(--cisme-text-small\);/);
     expect(customTab).toContain(".bar__item.control--disabled { color:#746979; background:transparent; opacity:.58; }");
     expect(communityCompose).toMatch(/\.composer-media__actions button\s*\{[^}]*width:44px;[^}]*height:44px;/);

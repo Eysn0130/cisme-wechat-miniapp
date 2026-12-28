@@ -1,6 +1,6 @@
-<page-meta page-style="{{publishEntryOpen?'overflow:hidden;':''}}"/>
+<page-meta root-font-size="system" page-style="{{publishEntryOpen?'overflow:hidden;':''}}"/>
 <import src="../../templates/community-feed.wxml"/>
-<view class="page community-page {{!motionActive ? 'community-page--paused' : ''}} {{reducedMotion ? 'community-page--reduced' : ''}}" style="{{chromeStyle}}">
+<view class="page community-page {{!motionActive || reducedMotion ? 'loading--still' : ''}} {{reducedMotion ? 'community-page--reduced' : ''}}" style="{{chromeStyle}}">
   <view class="community-head" aria-hidden="{{publishEntryOpen}}">
     <view class="community-title-row"><view class="community-wordmark">CISME <text class="community-wordmark__section">社区</text></view></view>
     <view class="community-mode"><section-tabs id="page-tabs" items="{{[{id:'featured',label:'精选'},{id:'following',label:'关注'},{id:'recommend',label:'推荐',hidden:!ugcFeedEnabled&&!socialPreviewEnabled&&!legacyFeedEnabled&&!(capabilityError&&mode==='recommend')}]}}" value="{{mode}}" label="社区内容分类" bindchange="selectMode" disabled="{{reviewBusy||publishEntryBusy||navigating}}"/></view>
@@ -13,7 +13,7 @@
   <view wx:if="{{mode === 'following' && (!loading || feedReady) && !displayFeedCount && !error && !capabilityError}}" class="state community-following-empty"><text>关注作者后，在这里看新动态。</text><button class="text-button" data-mode="featured" bindtap="selectMode">去精选发现作者</button></view>
   <template wx:if="{{loading && !feedReady && !displayFeedCount}}" is="communitySkeleton"/>
   <view hidden="{{!loading || !displayFeedCount}}" class="community-refresh" aria-role="status" aria-label="正在更新内容" aria-hidden="{{!loading || !displayFeedCount}}"><view class="page-read-loading__indicator"/></view>
-  <view wx:if="{{error || capabilityError}}" class="state state--error community-sync-error" aria-live="assertive"><text class="state-error__copy">{{error || capabilityError}}</text><button class="text-button state-error__action" bindtap="load">重新加载</button></view>
+  <view hidden="{{!error && !capabilityError}}" aria-hidden="{{!error && !capabilityError}}" class="state state--error community-sync-error" aria-live="assertive"><text class="state-error__copy">{{error || capabilityError}}</text><button class="text-button state-error__action" bindtap="load">重新加载</button></view>
 
   <template is="communityFeed" data="{{feedColumns, navigating}}"/>
   <view wx:if="{{moreError}}" class="state state--error" aria-live="polite"><text>{{moreError}}</text><button class="text-button {{formalLoadingMore ? 'control--disabled' : ''}}" bindtap="onReachBottom" disabled="{{formalLoadingMore}}">重试加载更多</button></view>

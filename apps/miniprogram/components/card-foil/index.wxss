@@ -21,16 +21,12 @@
 .foil--member .foil__veil{background:linear-gradient(90deg,rgba(61,39,79,.76),rgba(61,39,79,.58) 35%,transparent 66%),linear-gradient(to bottom,rgba(61,39,79,.7),rgba(61,39,79,.62) calc(25px + 1.5rem),rgba(61,39,79,.1) calc(44px + 1.5rem),rgba(61,39,79,.1)),linear-gradient(to top,rgba(61,39,79,.78),rgba(61,39,79,.7) calc(48px + 2.2rem),rgba(61,39,79,.1) calc(72px + 2.2rem),rgba(61,39,79,.1)),rgba(61,39,79,.2)}
 .foil--member.foil--sweeping .foil__reflection{opacity:.06}
 .foil--quiet{opacity:.18}
-.foil--quiet .foil__ambient{animation:none;transform:none}
-.foil--quiet .foil__sweep{display:none}
-.foil--still .foil__ambient{animation:none;transform:none}
-.foil--still .foil__sweep{display:none;animation:none}
+.foil--quiet .foil__sweep,.foil--still .foil__sweep{display:none;animation:none}
 .foil--still .foil__engraving,.foil--still .foil__spectrum,.foil--still .foil__reflection{transform:none!important;transition:none}
 .foil--still .foil__reflection{opacity:.06!important}
 @keyframes foil-breathe{0%{transform:translate3d(-5%,-2%,0) rotate(-4deg) scale(1.04)}50%{transform:translate3d(2%,3%,0) rotate(1deg) scale(1.09)}100%{transform:translate3d(6%,-1%,0) rotate(5deg) scale(1.04)}}
 @keyframes foil-arrive{0%{opacity:0;transform:translate3d(0,0,0) skewX(-16deg)}18%{opacity:.5}70%{opacity:.5}100%{opacity:0;transform:translate3d(360%,0,0) skewX(-16deg)}}
 @keyframes foil-touch{0%{opacity:0;transform:translate3d(0,0,0) skewX(-16deg)}16%{opacity:.5}68%{opacity:.5}100%{opacity:0;transform:translate3d(360%,0,0) skewX(-16deg)}}
-@media(prefers-reduced-motion:reduce){.foil__ambient{animation:none;transform:none}.foil__sweep{display:none;animation:none}.foil__engraving,.foil__spectrum,.foil__reflection{transform:none!important;transition:none}.foil__reflection{opacity:.06!important}}
 
 /* The approved full-size coupon keeps its material; gift vouchers use a richer foil print. */
 .foil--member .foil__ambient,.foil--award .foil__ambient{animation-name:foil-lustre;animation-duration:10s}
@@ -42,6 +38,6 @@
 .foil--award .foil__nacre{opacity:.8}
 .foil--award .foil__veil{background:linear-gradient(90deg,rgba(240,225,247,.18),rgba(238,219,246,.08) 42%,transparent 70%),linear-gradient(180deg,rgba(255,247,255,.1),transparent 65%,rgba(231,211,241,.22))}
 @keyframes foil-lustre{0%{transform:translate3d(-12%,-3%,0) rotate(-6deg) scale(1.09)}50%{transform:translate3d(1%,4%,0) rotate(0deg) scale(1.12)}100%{transform:translate3d(12%,-2%,0) rotate(6deg) scale(1.06)}}
-@media(prefers-reduced-motion:reduce){.foil--member .foil__ambient,.foil--award .foil__ambient{animation:none;transform:none}}
+@media(prefers-reduced-motion:reduce){.foil .foil__ambient{animation:none;transform:none}.foil__sweep{display:none;animation:none}.foil__engraving,.foil__spectrum,.foil__reflection{transform:none!important;transition:none}.foil__reflection{opacity:.06!important}}
 
 .foil--quiet .foil__ambient,.foil--still .foil__ambient{animation:none;transform:none}

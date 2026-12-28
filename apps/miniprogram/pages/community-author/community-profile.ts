@@ -1,9 +1,9 @@
-import { pageRead } from "./page-requests";
-import { localMemberAvatar } from "./member-avatar";
-import { communityIdentityBadge, identityLabel, memberIdentityBadge, type CommunityIdentityBadge, type MemberDisplayIdentity } from "./display-identity";
-import { editorialIdentifier, editorialMediaSrc } from "./editorial";
-import { editorialPublisherAvatar, officialEditorialPublisherId } from "./editorial-publisher";
-import type { FeedCard } from "./feed-projection";
+import { pageRead } from "../../services/page-requests";
+import { localMemberAvatar } from "../../services/member-avatar";
+import { communityIdentityBadge, identityLabel, memberIdentityBadge, type CommunityIdentityBadge, type MemberDisplayIdentity } from "../../services/display-identity";
+import { editorialIdentifier, editorialMediaSrc } from "../../services/editorial";
+import { editorialPublisherAvatar, officialEditorialPublisherId } from "../../services/editorial-publisher";
+import type { FeedCard } from "../../services/feed-projection";
 
 export interface CommunityAuthor {
   id:string;name:string;avatar:string;avatarRevision:string|null;membershipLabel:string;bio:string;bioRevision:number|null;identityBadge?:CommunityIdentityBadge | ReturnType<typeof memberIdentityBadge>;displayIdentity?:MemberDisplayIdentity;

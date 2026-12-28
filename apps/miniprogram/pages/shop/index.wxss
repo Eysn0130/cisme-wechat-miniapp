@@ -16,8 +16,8 @@
 .shop-product--campaign .shop-product__image {position:absolute;right:0;}
 .shop-product__copy {position:relative;display:flex;flex-direction:column;justify-content:center;width:50%;min-width:0;min-height:326rpx;white-space:normal;overflow-wrap:anywhere;padding:28rpx 10rpx 26rpx 28rpx;}
 .shop-product__name,.shop-product__subtitle {display:block;min-width:0;max-width:100%;white-space:normal;word-break:break-all;overflow-wrap:anywhere;}
-.shop-product__name {font-size:16px;font-weight:600;line-height:1.35;}
-@media (max-width:360px){.shop-product__name{font-size:15px;}}
+.shop-product__name {font-size:var(--cisme-text-action);font-weight:600;line-height:1.35;}
+@media (max-width:360px){.shop-product__name{font-size:.9375rem;}}
 .shop-product__subtitle {margin-top:7rpx;color:#574863;font-size:.8125rem;line-height:1.4;}
 .shop-product__bottom {gap:8rpx;margin-top:12rpx;}
 .shop-product__offer {min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:baseline;gap:4rpx;}

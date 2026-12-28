@@ -38,7 +38,7 @@ describe("targeted native control polish contracts (not visual acceptance)",()=>
   });
   it("gives the finance retry a full-width rounded-rectangle target",()=>{
     const body=rule(read("management-finance","wxss"),".finance-error .text-button");
-    for(const style of ["width:100%","min-height:44px","border-radius:12px","font-size:14px","align-items:center"])assert.ok(body.includes(style));
+    for(const style of ["width:100%","min-height:44px","border-radius:12px","font-size:var(--cisme-text-body)","align-items:center"])assert.ok(body.includes(style));
   });
   it("shortens commission explanations without hiding financial boundaries",()=>{
     const template=read("commission","wxml");

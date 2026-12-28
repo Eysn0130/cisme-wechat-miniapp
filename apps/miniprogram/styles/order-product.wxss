@@ -21,7 +21,7 @@
 }
 .order-product__name {
   color: var(--cisme-ink);
-  font-size: .875rem;
+  font-size:var(--cisme-text-body);
   font-weight: 500;
   line-height: 1.45;
 }
@@ -36,7 +36,7 @@
   text-align: right;
   overflow-wrap: anywhere;
   color: var(--cisme-ink);
-  font-size: .875rem;
+  font-size:var(--cisme-text-body);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

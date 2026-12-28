@@ -1,3 +1,4 @@
+<page-meta root-font-size="system"/>
 <view class="management-ui management-shell" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">商品管理</text></view><view class="page page--stack catalog-page">
   <view class="catalog-head"><view><view class="page-title">在售与草稿</view></view><button wx:if="{{canCreate}}" class="primary catalog-add {{loading||navigating ? 'primary--disabled' : ''}}" bindtap="create" disabled="{{loading||navigating}}">新建商品</button></view>
 

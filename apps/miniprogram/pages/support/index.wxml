@@ -7,7 +7,11 @@
       <view class="support-presence support-presence--{{aftersaleView && aftersale.refundCompleted ? 'resolved' : statusTone}}">
         <view wx:if="{{!consultationView && !(aftersaleView && aftersale.refundCompleted) && conversation.status === 'human_active' && identityAgentKey}}" class="support-handler-avatar-wrap"><view class="support-handler-avatar {{agentAvatar !== '/assets/icons/user-circle-plum.svg' ? 'support-handler-avatar--photo' : ''}}"><member-avatar fill="{{true}}" src="{{agentAvatar}}" kind="{{agentBadge}}" badge-size="{{18}}" placeholder-size-rpx="{{20}}" data-key="{{identityAgentKey}}" bind:avatarerror="onAvatarError"/></view></view>
         <text wx:else class="support-presence__dot" aria-hidden="true">●</text>
-        <text class="support-presence__label">{{aftersaleView && aftersale.refundCompleted ? '已办结' : !consultationView && conversation.status === 'human_active' && agentDisplayName ? agentDisplayName + ' · 接待中' : statusLabel}}</text>
+        <text wx:if="{{aftersaleView && aftersale.refundCompleted}}" class="support-presence__label">已办结</text>
+        <block wx:elif="{{!consultationView && conversation.status === 'human_active' && agentDisplayName}}">
+          <text class="support-presence__label">{{agentDisplayName}}</text><text class="support-presence__active">· 接待中</text>
+        </block>
+        <text wx:else class="support-presence__label">{{statusLabel}}</text>
       </view>
     </view>
   </view>
