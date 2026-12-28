@@ -9,7 +9,7 @@ const labels=['查阅或复制个人信息','更正个人信息','删除个人�
 const closedKinds=kinds.filter(kind=>kind!=='close_account');
 const closedLabels=labels.filter((_,index)=>kinds[index]!=='close_account');
 const deleteScopes=['清除账户资料','申请处理其他数据'];
-const statuses:Record<string,string>={received:'已受理',verifying:'正在核实身份',reviewing:'处理中',approved:'处理中',executing:'处理中',completed:'已完成',partially_completed:'部分完成',failed:'处理未完成',rejected:'暂无法办理',canceled:'已取消',responded:'已回复'};
+const statuses:Record<string,string>={received:'已提交',verifying:'正在核实身份',reviewing:'处理中',approved:'处理中',executing:'处理中',completed:'已完成',partially_completed:'部分完成',failed:'处理未完成',rejected:'暂无法办理',canceled:'已取消',responded:'已回复'};
 const executionStatuses:Record<string,string>={succeeded:'已处理',partially_succeeded:'部分资料已处理',failed:'处理遇到问题',expired:'副本已过期',canceled:'已取消'};
 const deliveryStatuses:Record<string,string>={available:'数据副本可获取',revoked:'资料副本已撤销',expired:'资料副本已过期',removed:'资料副本已清理'};
 const activeExportFiles=new Set<string>();
@@ -281,7 +281,7 @@ Page({
     ...(optionalProfileDelete?{scopeCode:'member_optional_profile_v1'}:{}),...(chosenGrant?{consentGrantId:chosenGrant.id}:{})}});
    if(this.data.alive && attempt===this.data.operationAttempt && token===privacyToken()){
     if(result.accountClosed){setSessionToken('');this.identityToken='';this.setData({authenticated:false,closedRights:false,records:[],message:'',busy:false,notice:'账号已注销。交易和售后记录会按必要期限保留；验证微信身份后，仍可申请处理历史资料。'});return;}
-    this.setData({message:'',notice:result.status==='completed'?'授权或账号资料已处理，可在下方查看结果。':result.status==='partially_completed'?'授权已撤回，已发布或发送的内容还需核对处理。':'申请已受理，可在下方查看进度。'});await this.load();if(scopedWithdrawal)void this.loadConsents();}}
+    this.setData({message:'',notice:result.status==='completed'?'授权或账号资料已处理，可在下方查看结果。':result.status==='partially_completed'?'授权已撤回，已发布或发送的内容还需核对处理。':result.status==='approved'?'申请已受理，可在下方查看进度。':'申请已提交，可在下方查看进度。'});await this.load();if(scopedWithdrawal)void this.loadConsents();}}
   catch(e){if(this.data.alive && attempt===this.data.operationAttempt && token===privacyToken()){this.setData({submitError:(e as {title?:string}).title||'尚未确认提交结果，请先核对申请进度。'});if(uncertain(e))await this.load();}}
   finally{if(this.data.alive && attempt===this.data.operationAttempt && token===privacyToken())this.setData({busy:false});}
  },

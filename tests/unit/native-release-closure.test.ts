@@ -173,3 +173,15 @@ it('removes only abandoned private-copy files on page creation',async()=>{
   expect(unlink).toHaveBeenCalledWith(expect.objectContaining({filePath:'/private/cisme-private-data-copy-old-123.json'}));
   expect(unlink).not.toHaveBeenCalledWith(expect.objectContaining({filePath:'/private/other-order.json'}));
 });
+
+it('shows receipt of a privacy request without claiming that it has been accepted for processing',async()=>{
+  await import('../../apps/miniprogram/pages/privacy-rights/index');
+  const view=page({message:'查看资料副本'});
+  request.mockImplementation(({method}:any)=>method==='POST'?Promise.resolve({status:'received'}):
+    Promise.resolve({items:[{id:'new-application',status:'received',kind:'access'}],nextCursor:null}));
+  await view.submit();
+  expect(view.data.notice).toContain('已提交');
+  expect(view.data.records[0].statusLabel).toBe('已提交');
+  expect(view.data.busy).toBe(false);
+  view.onHide();
+});
