@@ -13,13 +13,55 @@ export function localPerformanceDatabase(env: NodeJS.ProcessEnv = process.env): 
 }
 
 export function timeoutResponse(status: number, body: string): boolean {
-  if ([0, 408, 504].includes(status)) return true;
+  if ([408, 504].includes(status)) return true;
   if (status < 400) return false;
   try {
     const value = JSON.parse(body);
     const code = value?.error?.code ?? value?.code;
     return typeof code === "string" && /(?:TIMEOUT|DEADLINE_EXCEEDED)$/.test(code);
   } catch { return false; }
+}
+
+export type RequestFailure = "timeout" | "transport" | "responseTooLarge" | "http";
+
+export function transportFailure(error: unknown): RequestFailure {
+  // Node HTTP may wrap AbortSignal.timeout in an AbortError. A plain abort
+  // or status 0 is not sufficient evidence that a deadline elapsed.
+  for (let depth = 0; error && typeof error === "object" && depth < 4; depth++) {
+    const { message, name, code, cause } = error as NodeJS.ErrnoException;
+    if (message === "BENCHMARK_RESPONSE_TOO_LARGE") return "responseTooLarge";
+    if (name === "TimeoutError" || ["ETIMEDOUT", "ESOCKETTIMEDOUT", "UND_ERR_CONNECT_TIMEOUT",
+      "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"].includes(code ?? "")) return "timeout";
+    error = cause;
+  }
+  return "transport";
+}
+
+export function failureBudgets(failures: number, timeouts: number, requests: number) {
+  return { totalErrorRate: failures / requests <= 0.01, timeoutRate: timeouts / requests <= 0.001 };
+}
+
+const maxResponseBytes = 2 * 1024 * 1024;
+
+export async function benchmarkBody(response: Response) {
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  const reader = response.body?.getReader();
+  if (reader) {
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > maxResponseBytes) {
+          await reader.cancel().catch(() => {});
+          throw new Error("BENCHMARK_RESPONSE_TOO_LARGE");
+        }
+        chunks.push(value);
+      }
+    } finally { reader.releaseLock(); }
+  }
+  return { status: response.status, body: Buffer.concat(chunks).toString("utf8"), bytes };
 }
 
 /** Closed-loop load population on actual Linux loopback source addresses.
@@ -42,7 +84,12 @@ export function loopbackPopulation(size: number) {
           const chunks: Buffer[] = []; let bytes = 0;
           response.on("data", (chunk: Buffer) => {
             bytes += chunk.length;
-            if (bytes > 2 * 1024 * 1024) { req.destroy(new Error("BENCHMARK_RESPONSE_TOO_LARGE")); return; }
+            if (bytes > maxResponseBytes) {
+              // Settle before destroy can emit a generic connection error.
+              reject(new Error("BENCHMARK_RESPONSE_TOO_LARGE"));
+              req.destroy();
+              return;
+            }
             chunks.push(chunk);
           });
           response.on("error", reject);

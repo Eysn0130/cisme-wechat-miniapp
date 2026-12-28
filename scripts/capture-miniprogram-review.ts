@@ -4,6 +4,9 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
 import { inspectMiniProgramPackage } from "./miniprogram-package-lib.js";
 
+import { atomicJson, digest, evidencePaths, present, rawPath, readFrame, readReviewBase, verifyHealth, writeCandidate,
+  type Review, type RouteHealth } from "./visual-review-evidence.js";
+
 const reviewId = process.argv[2];
 const fixtureFlag = process.argv.indexOf("--fixture");
 const fixtureSource = fixtureFlag >= 0 ? process.argv[fixtureFlag + 1] : undefined;
@@ -17,7 +20,8 @@ const project = resolve(root, "apps/miniprogram");
 const wechatideClient = process.env.CISME_WECHATIDE_CLIENT || "Codex";
 const reviewRoot = resolve(root, `docs/evidence/visual/review-${reviewId}`);
 const fixturePath = resolve(root, fixtureSource);
-const fixture = JSON.parse(await readFile(fixturePath, "utf8")) as {
+const fixtureBytes = await readFile(fixturePath);
+const fixture = JSON.parse(fixtureBytes.toString()) as {
   scope: string;
   origin: string;
   database: { name: string; migrationCount: number; latestMigration: string };
@@ -44,7 +48,18 @@ for (const [name, entry] of Object.entries(fixture.routes)) {
   fixtureRoutes.set(entry.path, entry.query);
 }
 const queryFor = (route: string) => route === "pages/account/index" ? "intent=login" : fixtureRoutes.get(route) ?? "";
-const slug = (route: string) => route.replaceAll("/", "__");
+const review: Review = {
+  root, directory: reviewRoot, sourceSha256: inspection.actual.sourceSha256, fixtureSha256: digest(fixtureBytes),
+  queries: new Map(routes.map(route => [route, queryFor(route)]))
+};
+const base = await readReviewBase(review);
+const { compile: compilePath, console: consolePath, network: networkPath, health: routeHealthPath } = evidencePaths(review);
+// Reject invalid resumes before touching the simulator or any prior result.
+const resumed = finalizeOnly ? await verifyHealth(review) : null;
+if (!resumed && (await present(routeHealthPath) ||
+    (await Promise.all(routes.map(route => present(join(reviewRoot, rawPath(route)))))).some(Boolean))) {
+  throw new Error("Review already has captures. Use --finalize-only or a new review ID.");
+}
 
 function parseToolOutput(raw: string): any {
   const offset = raw.indexOf("{");
@@ -93,14 +108,14 @@ if (liveSession.status !== 200 || liveSession.member !== true) {
 runtime.liveSessionHttpStatus = liveSession.status;
 
 const opened: Array<{ route: string; query: string; result: string }> = [];
-const routeHealth: Array<{ route: string; query: string; currentPage: string; loading: boolean | "not_exposed"; error: string; screenshot: string; result: string }> = [];
-if (!finalizeOnly) {
-  execFileSync(resolve(root, "node_modules/.bin/tsx"), ["scripts/generate-visual-review-pack.ts", reviewId, "--fixture", fixtureSource], { cwd: root, stdio: "inherit", env: { ...process.env, CISME_WECHATIDE_VERSION: wechatideVersion } });
+const routeHealth: RouteHealth[] = resumed?.routes ?? [];
+if (!resumed) {
+  execFileSync(resolve(root, "node_modules/.bin/tsx"), ["scripts/generate-visual-review-pack.ts", reviewId, "--fixture", fixtureSource, "--prepare-only"], { cwd: root, stdio: "inherit", env: { ...process.env, CISME_WECHATIDE_VERSION: wechatideVersion } });
   for (const route of routes) {
     const query = queryFor(route);
     const openArguments = ["--page", route, ...(query ? ["--query", query] : [])];
     wechatide("project-action", "simulator_open_page", openArguments);
-    const screenshot = resolve(reviewRoot, `screenshots/raw/${slug(route)}.png`);
+    const screenshot = resolve(reviewRoot, rawPath(route));
     const captured = wechatide("runtime", "simulator_screenshot", ["--path", screenshot, "--wait", "4", "--optimize=false"]).result;
     // Match the existing evidence gate before a low-resolution frame can enter
     // the current acceptance index. Change the IDE display scale; never upscale.
@@ -135,22 +150,13 @@ if (!finalizeOnly) {
     }
     opened.push({ route, query, result: "success" });
     const result = guardedFinance ? "PASS_EXPECTED_MONEY_DISABLED" : retiredEditorial ? "PASS_EXPECTED_EDITORIAL_RETIRED" : "PASS_LOCAL_SYNTHETIC";
-    routeHealth.push({ route, query, currentPage: current.path, loading, error, screenshot: relative(reviewRoot, screenshot), result });
+    const frame = await readFrame(review, route);
+    if (captured.imageWidth !== frame.widthPx || captured.imageHeight !== frame.heightPx) throw new Error("Capture dimensions changed");
+    routeHealth.push({ route, query, currentPage: current.path, loading, error, screenshot: frame.path, sha256: frame.sha256, result });
     console.log(JSON.stringify({ event: "MINIPROGRAM_ROUTE_HEALTH", route, query, result }));
   }
-  execFileSync(resolve(root, "node_modules/.bin/tsx"), ["scripts/generate-visual-review-pack.ts", reviewId, "--fixture", fixtureSource], { cwd: root, stdio: "inherit", env: { ...process.env, CISME_WECHATIDE_VERSION: wechatideVersion } });
-} else {
-  const saved = JSON.parse(await readFile(resolve(reviewRoot, "route-runtime-health.json"), "utf8")) as { routes: typeof routeHealth };
-  if (saved.routes.length !== routes.length) throw new Error("Finalize-only route health evidence is incomplete");
-  routeHealth.push(...saved.routes);
-  opened.push(...saved.routes.map(({ route, query }) => ({ route, query, result: "success" })));
+  execFileSync(resolve(root, "node_modules/.bin/tsx"), ["scripts/generate-visual-review-pack.ts", reviewId, "--fixture", fixtureSource, "--prepare-only"], { cwd: root, stdio: "inherit", env: { ...process.env, CISME_WECHATIDE_VERSION: wechatideVersion } });
 }
-
-const prefix = inspection.actual.sourceSha256.slice(0, 8);
-const compilePath = resolve(reviewRoot, `devtools-${prefix}-compile-open.json`);
-const consolePath = resolve(reviewRoot, `devtools-${prefix}-console-filter.json`);
-const networkPath = resolve(reviewRoot, `devtools-${prefix}-network-filter.json`);
-const routeHealthPath = resolve(reviewRoot, `route-runtime-health-${inspection.actual.sourceSha256.slice(0,8)}.json`);
 const consoleFilter = "grep -Ein 'error|uncaught|exception|fail'";
 const networkFilter = "grep -Ein 'fail|error|ECONN|ERR_|status[^0-9]*(0|4[0-9]{2}|5[0-9]{2})'";
 const consoleResult = wechatide("runtime", "get_simulator_console", ["--command", consoleFilter]).result;
@@ -159,49 +165,53 @@ const consoleMatches = lineCount(consoleResult);
 const networkMatches = lineCount(networkResult);
 if (consoleMatches || networkMatches) throw new Error(`Bounded runtime filters found matches: console=${consoleMatches}, network=${networkMatches}`);
 
-const verifiedAt = new Date().toISOString();
-await Promise.all([
-  writeFile(compilePath, JSON.stringify({
-    schemaVersion: 1,
-    sourceSha256: inspection.actual.sourceSha256,
-    tool: `wechatide ${wechatideVersion} simulator_open_page`,
-    project,
-    routeCount: routes.length,
-    routes: opened,
-    verifiedAt,
-    result: "PASS_LOCAL_SYNTHETIC",
-    qualification: "All route opens used the query recorded here after authenticated local API/session preflight; this is not physical-device acceptance."
-  }, null, 2) + "\n"),
-  writeFile(consolePath, JSON.stringify({
-    schemaVersion: 1,
-    sourceSha256: inspection.actual.sourceSha256,
-    tool: `wechatide ${wechatideVersion} get_simulator_console`,
-    filter: consoleFilter,
-    matches: consoleMatches,
-    verifiedAt,
-    result: "PASS_BOUNDED_FILTER",
-    qualification: "The bounded post-route-open filter had no matches; this does not prove the complete historical console buffer is empty."
-  }, null, 2) + "\n"),
-  writeFile(networkPath, JSON.stringify({
-    schemaVersion: 1,
-    sourceSha256: inspection.actual.sourceSha256,
-    tool: `wechatide ${wechatideVersion} get_simulator_network`,
-    filter: networkFilter,
-    matches: networkMatches,
-    verifiedAt,
-    result: "PASS_BOUNDED_FILTER",
-    qualification: "The bounded post-route-open filter had no matches; this is not a structured HAR or staging-network proof."
-  }, null, 2) + "\n"),
-  writeFile(routeHealthPath, JSON.stringify({
-    schemaVersion: 1,
-    sourceSha256: inspection.actual.sourceSha256,
-    verifiedAt,
+if (!resumed) {
+  const verifiedAt = new Date().toISOString();
+  await Promise.all([
+    writeFile(compilePath, JSON.stringify({
+      schemaVersion: 1,
+      sourceSha256: inspection.actual.sourceSha256,
+      tool: `wechatide ${wechatideVersion} simulator_open_page`,
+      project,
+      routeCount: routes.length,
+      routes: opened,
+      verifiedAt,
+      result: "PASS_LOCAL_SYNTHETIC",
+      qualification: "All route opens used the query recorded here after authenticated local API/session preflight; this is not physical-device acceptance."
+    }, null, 2) + "\n"),
+    writeFile(consolePath, JSON.stringify({
+      schemaVersion: 1,
+      sourceSha256: inspection.actual.sourceSha256,
+      tool: `wechatide ${wechatideVersion} get_simulator_console`,
+      filter: consoleFilter,
+      matches: consoleMatches,
+      verifiedAt,
+      result: "PASS_BOUNDED_FILTER",
+      qualification: "The bounded post-route-open filter had no matches; this does not prove the complete historical console buffer is empty."
+    }, null, 2) + "\n"),
+    writeFile(networkPath, JSON.stringify({
+      schemaVersion: 1,
+      sourceSha256: inspection.actual.sourceSha256,
+      tool: `wechatide ${wechatideVersion} get_simulator_network`,
+      filter: networkFilter,
+      matches: networkMatches,
+      verifiedAt,
+      result: "PASS_BOUNDED_FILTER",
+      qualification: "The bounded post-route-open filter had no matches; this is not a structured HAR or staging-network proof."
+    }, null, 2) + "\n"),
+  ]);
+  await atomicJson(routeHealthPath, {
+    schemaVersion: 2, reviewId, sourceSha256: review.sourceSha256, fixtureSha256: review.fixtureSha256, verifiedAt,
     environment: { origin: fixture.origin, database: fixture.database, runtime },
-    routes: routeHealth,
-    result: `PASS_LOCAL_SYNTHETIC_${routeHealth.length}_OF_${routes.length}`,
+    routes: routeHealth, result: `PASS_LOCAL_SYNTHETIC_${routeHealth.length}_OF_${routes.length}`,
+    checksums: {
+      compile: digest(await readFile(compilePath)), console: digest(await readFile(consolePath)),
+      network: digest(await readFile(networkPath))
+    },
     exclusions: ["production data", "real payment", "formal upload", "physical-device acceptance"]
-  }, null, 2) + "\n")
-]);
+  });
+  await verifyHealth(review);
+}
 
 const routesCsvPath = resolve(reviewRoot, "routes.csv");
 const routesCsv = (await readFile(routesCsvPath, "utf8"))
@@ -217,48 +227,7 @@ sourceManifest.capture.runtimeHealthEvidence = basename(routeHealthPath);
 sourceManifest.capture.result = "AUTHENTICATED_HEALTHY_NATIVE_BASELINE_CAPTURED_VISUAL_ACCEPTANCE_BLOCKED";
 await writeFile(sourceManifestPath, JSON.stringify(sourceManifest, null, 2) + "\n");
 
-const acceptancePath = resolve(root, "docs/evidence/visual/current-source-acceptance.json");
-const acceptance = JSON.parse(await readFile(acceptancePath, "utf8"));
-for (const evidence of Object.values(acceptance.evidenceIndex ?? {}) as Array<Record<string, unknown>>) {
-  if (evidence.kind === "route_native") {
-    const result=routeHealth.find(row => row.route === evidence.route)?.result;
-    evidence.state = result === "PASS_EXPECTED_MONEY_DISABLED" ? "money-disabled"
-      : result === "PASS_EXPECTED_EDITORIAL_RETIRED" ? "editorial-retired" : "authenticated-route-success";
-  }
-}
-const routeHealthRelative = relative(root, routeHealthPath);
-for (const [path, kind] of [
-  [compilePath, "devtools_compile"],
-  [consolePath, "devtools_console"],
-  [networkPath, "devtools_network"],
-  [routeHealthPath, "devtools_route_runtime_health"]
-] as const) {
-  const content = await readFile(path);
-  acceptance.evidenceIndex[relative(root, path)] = {
-    sha256: createHash("sha256").update(content).digest("hex"),
-    bytes: content.length,
-    mimeType: "application/json",
-    kind,
-    packageSourceSha256: inspection.actual.sourceSha256
-  };
-}
-acceptance.devtools = {
-  packageSourceSha256: inspection.actual.sourceSha256,
-  compileErrors: 0,
-  consoleErrors: 0,
-  networkFailures: 0,
-  healthyRuntimeRoutes: sourceManifest.capture.runtimeHealthyRoutes,
-  guardedRuntimeRoutes: sourceManifest.capture.runtimeGuardedRoutes,
-  environment: "local_devtools_synthetic_nonproduction",
-  compileEvidenceFiles: [relative(root, compilePath)],
-  consoleEvidenceFiles: [relative(root, consolePath)],
-  networkEvidenceFiles: [relative(root, networkPath)],
-  routeRuntimeHealthFiles: [routeHealthRelative]
-};
-acceptance.finalResult = "blocked";
-await writeFile(acceptancePath, JSON.stringify(acceptance, null, 2) + "\n");
-
-const rawScreenshots = routes.map((route) => resolve(reviewRoot, `screenshots/raw/${slug(route)}.png`));
+const rawScreenshots = routes.map((route) => resolve(reviewRoot, rawPath(route)));
 execFileSync("magick", ["montage", "-font", "/System/Library/Fonts/HelveticaNeue.ttc", ...rawScreenshots, "-thumbnail", "181x392", "-tile", "5x", "-geometry", "+4+4", resolve(reviewRoot, "contact-sheets/healthy-routes.png")]);
 
 async function filesUnder(directory: string): Promise<string[]> {
@@ -268,6 +237,9 @@ async function filesUnder(directory: string): Promise<string[]> {
     return entry.isDirectory() ? filesUnder(absolute) : [absolute];
   }))).flat();
 }
+// A resumed capture keeps the original timestamps, outcomes and bounded logs.
+await writeCandidate(review, base, "verified");
+
 const artifactFiles = (await filesUnder(reviewRoot)).filter((file) => basename(file) !== "SHA256SUMS").sort((a, b) => a.localeCompare(b));
 const sums: string[] = [];
 for (const file of artifactFiles) sums.push(`${createHash("sha256").update(await readFile(file)).digest("hex")}  ${relative(reviewRoot, file)}`);

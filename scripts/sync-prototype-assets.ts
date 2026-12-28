@@ -51,7 +51,10 @@ async function verifyNativeJpegs(directory: string, names: string[]) {
   if (webp.length) throw new Error(`NATIVE_WEBP_PACKAGE_DRIFT:${directory}:${webp.join(",")}`);
 }
 
-await verifyFrozenSet(source, expected);
-await verifyFrozenSet(resolve(source, "avatars"), expectedAvatars);
 await verifyNativeJpegs(destination, nativeImages);
-console.log(`verified ${Object.keys(expected).length + Object.keys(expectedAvatars).length} frozen source assets and ${nativeImages.length} native JPEG output`);
+console.log(`verified ${nativeImages.length} native JPEG output`);
+if (!process.argv.includes("--native-only")) {
+  await verifyFrozenSet(source, expected);
+  await verifyFrozenSet(resolve(source, "avatars"), expectedAvatars);
+  console.log(`verified ${Object.keys(expected).length + Object.keys(expectedAvatars).length} frozen source assets`);
+}

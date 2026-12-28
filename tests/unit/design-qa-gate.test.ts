@@ -7,7 +7,9 @@ import { promisify } from "node:util";
 import { deflateSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import { evaluateDesignQaEvidence } from "../../scripts/design-qa-lib";
+import { inspectMiniProgramPackage } from "../../scripts/miniprogram-package-lib";
 
+const sourceRoot = resolve(import.meta.dirname, "../..");
 const exec = promisify(execFile);
 const temporaryRoots: string[] = [];
 
@@ -50,20 +52,20 @@ async function createEvidenceFixture(
 ): Promise<string> {
   const fixtureRoot = await mkdtemp(resolve(tmpdir(), "cisme-design-qa-"));
   temporaryRoots.push(fixtureRoot);
-  const sourceRoot = resolve(import.meta.dirname, "../..");
   await cp(resolve(sourceRoot, "apps/miniprogram"), resolve(fixtureRoot, "apps/miniprogram"), { recursive: true });
-  const packageResult = await evaluateDesignQaEvidence(sourceRoot);
+  // Bind synthetic descriptors to a distinct package digest, even when all routes match.
+  await writeFile(resolve(fixtureRoot, "apps/miniprogram/synthetic-test-only.txt"), "");
+  const { actual, routes } = await inspectMiniProgramPackage(resolve(fixtureRoot, "apps/miniprogram"));
   // Synthetic evidence exists only in this disposable test root. Production
   // screenshots and their completeness must never define the test fixture.
-  const app = JSON.parse(await readFile(resolve(sourceRoot, "apps/miniprogram/app.json"), "utf8"));
-  const hash = packageResult.packageSourceSha256.slice(0, 8);
+  const hash = actual.sourceSha256.slice(0, 8);
   const currentManifest: Record<string, any> = {
     schemaVersion: 2,
-    packageSourceSha256: packageResult.packageSourceSha256,
+    packageSourceSha256: actual.sourceSha256,
     finalResult: "blocked",
     evidenceIndex: {},
     devtools: {
-      packageSourceSha256: packageResult.packageSourceSha256,
+      packageSourceSha256: actual.sourceSha256,
       compileErrors: 0,
       consoleErrors: 0,
       networkFailures: null,
@@ -71,7 +73,7 @@ async function createEvidenceFixture(
       consoleEvidenceFiles: [`docs/evidence/fixture-${hash}-console.png`],
       networkEvidenceFiles: []
     },
-    routeCoverage: app.pages.map((route: string) => ({ route, matrixComplete: false, result: "blocked", evidenceFiles: [] })),
+    routeCoverage: routes.map((route) => ({ route, matrixComplete: false, result: "blocked", evidenceFiles: [] })),
     devices: [],
     findings: [{ id: "SYNTHETIC_TEST_FIXTURE", severity: "P1", status: "open" }]
   };
@@ -87,10 +89,11 @@ async function createEvidenceFixture(
       : entry.evidenceFiles),
     ...currentManifest.devices.flatMap((entry: Record<string, any>) => entry.evidenceFiles)
   ].filter((path: unknown): path is string => typeof path === "string");
+  // One synthetic PNG fixture for testing manifest links, never a visual acceptance artifact.
+  const content = validPng();
   for (const path of evidencePaths) {
     const target = resolve(fixtureRoot, path);
     await mkdir(dirname(target), { recursive: true });
-    const content = validPng();
     await writeFile(target, content);
     const devtoolsKind = currentManifest.devtools.compileEvidenceFiles.includes(path) ? "devtools_compile"
       : currentManifest.devtools.consoleEvidenceFiles.includes(path) ? "devtools_console"
@@ -109,7 +112,7 @@ async function createEvidenceFixture(
       widthPx: 1200,
       heightPx: 768,
       kind,
-      packageSourceSha256: kind === "route_reference" ? null : packageResult.packageSourceSha256,
+      packageSourceSha256: kind === "route_reference" ? null : actual.sourceSha256,
       ...(routeEntry ? { route: routeEntry.route, state: stateEntry?.state ?? "default", viewport: "375x812@2x" } : {}),
       ...(deviceEntry ? {
         platform: deviceEntry.platform,
@@ -126,13 +129,30 @@ async function createEvidenceFixture(
   return fixtureRoot;
 }
 
+async function strictGate(root: string) {
+  // The CLI resolves its root from import.meta.dirname, so cwd alone cannot isolate it.
+  await mkdir(resolve(root, "scripts"), { recursive: true });
+  for (const path of ["package.json", "scripts/check-design-qa.ts", "scripts/design-qa-lib.ts", "scripts/miniprogram-package-lib.ts"]) {
+    await cp(resolve(sourceRoot, path), resolve(root, path));
+  }
+  return exec(resolve(sourceRoot, "node_modules/.bin/tsx"), ["scripts/check-design-qa.ts", "--require-passed"], { cwd: root });
+}
+
 afterEach(async () => {
   await Promise.all(temporaryRoots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
 describe("design QA evidence gate", () => {
-  it("binds the honest blocked manifest to the current mini-program hash", async () => {
+  it("validates the real manifest structure and current source binding at every release stage", async () => {
     const status = await evaluateDesignQaEvidence();
+    expect(status.ok).toBe(true);
+    expect(status.structuralErrors).toEqual([]);
+    expect(status.releaseReady).toBe(status.releaseErrors.length === 0);
+  });
+
+  it("blocks incomplete evidence and unresolved critical findings in an isolated package", async () => {
+    const root = await createEvidenceFixture(() => {});
+    const status = await evaluateDesignQaEvidence(root);
     expect(status.ok).toBe(true);
     expect(status.releaseReady).toBe(false);
     expect(status.structuralErrors).toEqual([]);
@@ -200,10 +220,38 @@ describe("design QA evidence gate", () => {
     }
   );
 
-  it("fails the strict release gate while current-source evidence is incomplete", async () => {
-    await expect(exec("./node_modules/.bin/tsx", ["scripts/check-design-qa.ts", "--require-passed"]))
-      .rejects.toMatchObject({ code: 1 });
+  it("reports the incomplete fixture and exits 1 in strict mode", async () => {
+    const root = await createEvidenceFixture(() => {});
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.packageSourceSha256).not.toBe((await inspectMiniProgramPackage(resolve(sourceRoot, "apps/miniprogram"))).actual.sourceSha256);
+    expect(status.releaseErrors).toContain("DESIGN_QA_FINAL_RESULT_NOT_PASSED");
+    await expect(strictGate(root)).rejects.toMatchObject({
+      code: 1, stdout: JSON.stringify(status, null, 2) + "\n"
+    });
   });
+
+  it("allows a complete synthetic matrix through the same strict CLI", async () => {
+    const root = await createEvidenceFixture((manifest) => {
+      manifest.finalResult = "passed";
+      manifest.findings = [];
+      manifest.devtools.networkFailures = 0;
+      manifest.devtools.networkEvidenceFiles = [`docs/evidence/fixture-${manifest.packageSourceSha256.slice(0, 8)}-network.png`];
+      manifest.devices = ["ios", "android"].map(platform => ({
+        platform, result: "passed", evidenceFiles: [`docs/evidence/fixture-${platform}.png`]
+      }));
+      const states = ["default", "loading", "empty", "error", "unauthorized", "long-copy", "keyboard", "modal", "scroll-bottom", "back-restore"];
+      for (const route of manifest.routeCoverage) {
+        route.result = "passed";
+        route.matrixComplete = true;
+        route.states = states.map(state => ({
+          state, applicability: "applicable", result: "passed",
+          evidenceFiles: ["web", "native", "comparisons"].map(kind => `docs/evidence/${kind}/${route.route}/${state}.png`)
+        }));
+      }
+    });
+    const { stdout } = await strictGate(root);
+    expect(JSON.parse(stdout)).toMatchObject({ ok: true, releaseReady: true, structuralErrors: [], releaseErrors: [] });
+  }, 15_000);
 
   it("rejects evidence filed under the wrong DevTools category", async () => {
     const root = await createEvidenceFixture((manifest) => {
