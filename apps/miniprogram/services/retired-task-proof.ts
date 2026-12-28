@@ -1,3 +1,4 @@
+import { cancelLinkNavigation, navigateLink } from "./link-navigation";
 import { currentChromeStyle } from "./layout";
 
 /** Old links return to the existing community tab without reading or mutating a submission. */
@@ -7,9 +8,13 @@ export function retiredTaskProofPage(): WechatMiniprogram.Page.Options<
   return {
     data: { chromeStyle: currentChromeStyle(), returnFailed: false },
     onLoad() { this.returnToCommunity(); },
+    onUnload() { cancelLinkNavigation(this); },
     returnToCommunity() {
       this.setData({ returnFailed: false });
-      wx.switchTab({ url: "/pages/community/index", fail: () => this.setData({ returnFailed: true }) });
+      navigateLink(this,
+        callbacks => wx.switchTab({ url: "/pages/community/index", ...callbacks }),
+        () => this.setData({ returnFailed: true })
+      );
     }
   };
 }

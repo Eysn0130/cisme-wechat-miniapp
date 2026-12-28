@@ -7,9 +7,10 @@
 .management-orders-links{justify-content:space-between;gap:10rpx;flex-wrap:wrap;min-height:44px}
 .management-order-count{flex:1 0 auto;font-weight:500;white-space:nowrap}
 .management-orders-links .text-button,.management-order-dates .text-button{min-height:44px;min-width:44px;padding:0 6rpx;margin:0;color:#603c75}
-.management-order-dates{gap:14rpx;border-bottom:1rpx solid #e3dbe8}
-.management-order-dates picker{flex:1;min-width:0}
-.management-order-dates picker view{display:flex;align-items:center;justify-content:center;min-height:44px;color:#55435f;font-variant-numeric:tabular-nums}
+.management-order-dates{gap:0 10rpx;padding:4rpx 10rpx;border-radius:var(--cisme-radius-control);background:var(--cisme-card)}
+.management-order-dates .text-button{flex:none;white-space:nowrap}
+.management-order-dates picker{flex:1 1 0;min-width:0}
+.management-order-dates picker view{display:flex;align-items:center;justify-content:center;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:center;color:#55435f;font-variant-numeric:tabular-nums}
 @media (max-width:350px){
  .management-orders-links{gap:0 10rpx}
  .management-orders-links .text-button{font-size:.8125rem}
@@ -19,7 +20,4 @@
 .management-orders-page .management-orders-links{gap:8rpx 12rpx}
 .management-orders-page .management-orders-links .text-button{padding:6rpx 12rpx;border-radius:var(--cisme-radius-control);background:var(--cisme-card);font-size:var(--cisme-text-small);font-weight:500}
 .management-orders-page .management-orders-links .order-batch{color:var(--cisme-card);background:var(--cisme-plum)}
-.management-order-dates{flex-wrap:wrap;gap:0 10rpx;padding:4rpx 10rpx;border:0;border-radius:var(--cisme-radius-control);background:var(--cisme-card)}
-.management-order-dates picker{flex:1 1 5rem}
-.management-order-dates picker view{white-space:normal;overflow-wrap:anywhere}
 .management-orders-page .orders-empty{background:transparent;text-align:center;color:var(--cisme-muted);padding:48rpx 0}

@@ -1,13 +1,13 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
-const m=vi.hoisted(()=>({request:vi.fn(),authority:vi.fn()}));
+const m=vi.hoisted(()=>({request:vi.fn(),authority:vi.fn(),login:vi.fn(),clearSuppression:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/api',()=>({request:m.request,requireMemberAccess:()=>true,
- historicalCommerceToken:()=>token,historicalCommerceClosed:()=>false,requireHistoricalCommerceAccess:()=>Boolean(token)}));
+ historicalCommerceToken:()=>token,historicalCommerceClosed:()=>false,requireHistoricalCommerceAccess:()=>{m.login();return Boolean(token)},clearAuthenticationRedirectSuppression:m.clearSuppression}));
 vi.mock('../../apps/miniprogram/services/authority',()=>({authorityProjection:m.authority}));
 vi.mock('../../apps/miniprogram/services/layout',()=>({shouldReduceMotion:()=>false,currentChromeStyle:()=>''}));
 vi.mock('../../apps/miniprogram/services/commerce-command-store',()=>({commerceContextRevision:()=>0}));
 let def:any,token:string;
 const record={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',orderId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',kind:'refund_only',state:'requested',version:1,amountCents:10000,reason:'合成原因',lines:[],resolved:false,refund:null};
-beforeEach(()=>{vi.resetModules();vi.useFakeTimers();token='synthetic';m.request.mockReset().mockResolvedValue({items:[record],nextCursor:null});m.authority.mockReset().mockResolvedValue({version:1,managementAvailable:true,capabilities:['commerce.aftersale.review']});(globalThis as any).Page=(p:any)=>def=p;(globalThis as any).getApp=()=>({globalData:{sessionToken:token}});(globalThis as any).getCurrentPages=()=>[];(globalThis as any).wx={showModal:vi.fn((o:any)=>o.success({confirm:true})),navigateBack:vi.fn(),navigateTo:vi.fn(),redirectTo:vi.fn()};});
+beforeEach(()=>{vi.resetModules();m.login.mockClear();m.clearSuppression.mockClear();vi.useFakeTimers();token='synthetic';m.request.mockReset().mockResolvedValue({items:[record],nextCursor:null});m.authority.mockReset().mockResolvedValue({version:1,managementAvailable:true,capabilities:['commerce.aftersale.review']});(globalThis as any).Page=(p:any)=>def=p;(globalThis as any).getApp=()=>({globalData:{sessionToken:token}});(globalThis as any).getCurrentPages=()=>[];(globalThis as any).wx={showModal:vi.fn((o:any)=>o.success({confirm:true})),navigateBack:vi.fn(),navigateTo:vi.fn(),redirectTo:vi.fn()};});
 afterEach(()=>{vi.clearAllTimers();vi.useRealTimers();});
 async function page(management=false){await import('../../apps/miniprogram/pages/aftersale/index');const p={...def,data:structuredClone(def.data),setData(p:Record<string,unknown>){
  for(const [key,value] of Object.entries(p)){
@@ -232,4 +232,35 @@ it('updates a visible case list without replacing paged results or reading while
  p.onHide();
  await vi.advanceTimersByTimeAsync(12000);
  expect(m.request).toHaveBeenCalledTimes(3);
+});
+
+
+it('lets authentication own the buyer return URL and never stacks a second login redirect',async()=>{
+ token='';
+ const p=await page();
+ expect(m.login).toHaveBeenCalledTimes(1);
+ expect((globalThis as any).wx.redirectTo).not.toHaveBeenCalled();
+ expect(m.request).not.toHaveBeenCalled();
+ expect(p.data).toMatchObject({items:[],selected:null,coreReady:false,loading:false,error:'请先登录查看售后记录。'});
+ expect(m.clearSuppression).not.toHaveBeenCalled();
+ p.retry();
+ expect(m.clearSuppression).toHaveBeenCalledTimes(1);
+ expect(m.login).toHaveBeenCalledTimes(2);
+ expect((globalThis as any).wx.redirectTo).not.toHaveBeenCalled();
+ p.onHide();
+ token='verified';
+ await p.onShow();
+ expect(m.request).toHaveBeenCalledTimes(1);
+ expect(p.data.coreReady).toBe(true);
+ expect(m.login).toHaveBeenCalledTimes(2);
+});
+it('removes private buyer content before requesting a new login',async()=>{
+ const p=await page();
+ p.data.selected=record;
+ p.data.note='不应再显示';
+ token='';
+ m.login.mockImplementationOnce(()=>expect(p.data).toMatchObject({selected:null,items:[],note:'',coreReady:false}));
+ await p.load();
+ expect(m.login).toHaveBeenCalledTimes(1);
+ expect((globalThis as any).wx.redirectTo).not.toHaveBeenCalled();
 });

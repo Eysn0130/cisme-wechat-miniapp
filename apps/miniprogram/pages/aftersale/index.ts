@@ -1,6 +1,6 @@
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { authorityProjection, type Capability } from '../../services/authority';
-import { historicalCommerceClosed, historicalCommerceToken, request, requireHistoricalCommerceAccess } from '../../services/api';
+import { clearAuthenticationRedirectSuppression, historicalCommerceClosed, historicalCommerceToken, request, requireHistoricalCommerceAccess } from '../../services/api';
 import { pageRead, cancelPageReads } from '../../services/page-requests';
 import { currentChromeStyle, shouldReduceMotion } from '../../services/layout';
 import { clientOperationKey, scanShipmentNumber } from '../../services/orders';
@@ -141,8 +141,19 @@ Page({
  },
  clear(){this.clearCopyFeedback();this.setData({returnScanning:false,items:[],selected:null,nextCursor:null,totalCount:0,hasOpenCase:false,capabilities:[],canOrder:false,canChat:false,canFinance:false,pickupOpen:false,pickupLoading:false,pickupSaving:false,pickupError:'',
   pickupAddresses:[{label:'订单收货地址'}],pickupAddressIndex:0,...emptyPickup,pickupAddress:null,available:[],actionId:'',actionTitle:'',note:'',recipientName:'',returnPhone:'',returnRegion:'',returnAddress:'',returnInstructions:'',freightIndex:0,...emptyMail,mailOpen:false,shipmentIndex:0,shipmentOptions:[],shipmentInstruction:null,qualityIndex:0,basisIndex:0,routeOutcomeIndex:0,exceptionIndex:0,exceptionEvidence:'',coreReady:false,busy:false,locked:false});},
- deny(){this.returnScan=null;this.stop();cancelPageReads(this);if(this.pending)this.setData({needsReconcile:true});this.pending=null;this.clear();this.setData({loading:false,error:''});
-  if(!this.visible||this.leaving)return;this.leaving=true;
+ deny(){
+  this.returnScan=null;this.stop();cancelPageReads(this);
+  if(this.pending)this.setData({needsReconcile:true});
+  this.pending=null;this.clear();this.setData({loading:false,error:''});
+  if(!this.visible||this.leaving)return;
+  if(!this.data.management&&!historicalCommerceToken()){
+   // This helper owns both the login navigation and its return URL. A second
+   // redirect would replace the buyer's case with an unrelated login page.
+   this.setData({error:'请先登录查看售后记录。'});
+   requireHistoricalCommerceAccess();
+   return;
+  }
+  this.leaving=true;
   const target=historicalCommerceToken()?(this.data.management?'/pages/management/index':'/pages/orders/index'):'/pages/account/index';
   wx.redirectTo({url:target,fail:()=>wx.switchTab({url:'/pages/profile/index'})});
  },
@@ -229,7 +240,7 @@ Page({
    else if(!this.data.busy&&!this.pending)this.setData({notice:'售后进度暂未更新，请稍后重试。'});
   }}finally{if(this.checking===epoch)this.checking=-1;}
  },
- async load(next=false){if(!this.visible||this.data.busy)return;if(this.data.management?!historicalCommerceToken()||historicalCommerceClosed():!requireHistoricalCommerceAccess()){this.deny();this.setData({loading:false});return;}
+ async load(next=false){if(!this.visible||this.data.busy)return;if(!historicalCommerceToken()||(this.data.management&&historicalCommerceClosed())){this.deny();return;}
   const cursor=next?this.data.nextCursor:null;if(next&&!cursor)return;
   const preserve=this.current()&&this.data.coreReady,previous=preserve?this.data.items:[];
   this.stop();cancelPageReads(this);const epoch=++this.epoch,token=historicalCommerceToken();this.token=token;this.revision=commerceContextRevision();
@@ -580,7 +591,11 @@ Page({
  },
  openFinance(){if(!this.canAct()||!this.data.canFinance||this.pending)return;wx.navigateTo({url:'/pages/management-finance/index?section=issues'});},
  copyOrder(){this.copyCaseValue('order',this.data.selected?.orderNumber??'');},
- retry(){void this.load();},next(){if(this.canAct()&&!this.pending){this.selection='';void this.load(true);}},
+ retry(){
+  if(!this.visible||this.data.busy||this.data.loading)return;
+  if(!this.data.management&&!historicalCommerceToken())clearAuthenticationRedirectSuppression();
+  void this.load();
+ },next(){if(this.canAct()&&!this.pending){this.selection='';void this.load(true);}},
  async openChat(){
   const selection=this.data.selected;
   if(!selection||!this.canAct()||this.pending)return;

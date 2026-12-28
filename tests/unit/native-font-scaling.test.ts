@@ -64,6 +64,32 @@ describe("native system font scaling in source", () => {
     expect(rules).not.toMatch(/(?:font-size|line-height):[\d.]+r?px/);
   });
 
+  it("keeps clear beside two flexible date fields and reflows the full member shortcuts", () => {
+    const orders = "management-orders";
+    expect(declarations(orders, ".management-order-dates")).not.toContain("flex-wrap:wrap");
+    expect(declarations(orders, ".management-order-dates .text-button")).toContain("flex:none");
+    expect(declarations(orders, ".management-order-dates picker")).toContain("flex:110;min-width:0");
+    expect(declarations(orders, ".management-order-dates picker view")).toContain("overflow-wrap:anywhere");
+    const inspector = "management-members/components/member-inspector";
+    expect(declarations(inspector, ".inspector-full .inspector-links")).toContain("flex-wrap:wrap");
+    expect(declarations(inspector, ".inspector-full .inspector-links .inspector-section-link"))
+      .toContain("flex:117rem;min-width:45%;white-space:normal");
+    const warning = read("pages/privacy-rights/index.wxml").match(/class="rights-input-hint">([^<]+)/)?.[1];
+    expect(warning).toMatch(/勿填.*密码.*证件号.*他人资料/);
+    expect(warning!.length).toBeLessThanOrEqual(15);
+  });
+
+  it("only bounds the two campaign cards while preserving full-width proportional images", () => {
+    expect(read("pages/shop/index.wxml")).toContain("item.materials ? 'aspectFill' : 'aspectFit'");
+    expect(declarations("shop", ".shop-product--campaign .shop-product__media")).toContain("width:100%");
+    expect(declarations("shop", ".shop-product__name")).toContain("font-size:var(--cisme-text-action)");
+    const campaign = declarations("shop", ".shop-product--campaign .shop-product__name");
+    expect(campaign).toContain("min(var(--cisme-text-action),19.5px)");
+    expect(campaign).toContain("min(.9375rem,5.25vw)");
+    expect(declarations("shop", ".shop-product--campaign .shop-product__subtitle"))
+      .toContain("min(.8125rem,15.75px,4.4vw)");
+  });
+
   it("keeps amounts and member codes together when the available space shrinks", () => {
     const inspector = "management-members/components/member-inspector";
     expect(declarations(inspector, ".inspector-metrics")).toContain("flex-wrap:wrap");
