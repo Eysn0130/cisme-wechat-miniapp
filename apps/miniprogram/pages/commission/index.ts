@@ -1,3 +1,4 @@
+import { cancelPageScrollRestore, clearPageScroll, pausePageScroll, rememberPageScroll, resumePageScroll } from "../../services/native-scroll-restore";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { loadRecordedCommands, type RecordedGroup } from "../../services/commerce-command-discovery";
 import type { CommerceCommandKind } from "../../services/commerce-command-store";
@@ -42,12 +43,15 @@ Page({
     creditAmount:"",creditRequestKey:"",creditCancelKeys:{} as Record<string,string>,
     loading:true,requestsLoading:false,loadingMore:false,busy:false,error:"",listError:"",actionError:"",actionStatus:"",
     formVisible:false,amount:"",reason:"",requestKey:"",alive:true,epoch:0,navigating:false},
+  onPageScroll(event:{scrollTop:number}){if(this.data.visible)rememberPageScroll(this,event);},
+  cancelScrollRestore(){cancelPageScrollRestore(this);},
+  scrollKey(){return JSON.stringify([this.lastSessionToken,this.lastSessionRevision,this.data.runtimeMode,this.data.status?.membershipState]);},
   onResize(){this.setData({chromeStyle:currentChromeStyle()});},
   onShow(){this.data.alive=true;this.data.visible=true;this.setData({navigating:false});
     this.syncSession();
     if(!requireMemberAccess())return;void this.load();},
   syncSession(){const token=getApp<IAppOption>().globalData.sessionToken;
-    if(token!==this.lastSessionToken||this.lastSessionRevision!==commerceContextRevision()){this.lastSessionToken=token;this.lastSessionRevision=commerceContextRevision();this.data.epoch+=1;
+    if(token!==this.lastSessionToken||this.lastSessionRevision!==commerceContextRevision()){clearPageScroll(this);this.lastSessionToken=token;this.lastSessionRevision=commerceContextRevision();this.data.epoch+=1;
       this.setData({recordedGroups:[],...initialRuntimeView(),recoveryRows:[],recoveryLoading:false,recoveryError:"",coreReady:false,busy:false,isolatedTransfer:false,isolatedCredit:false,status:null,requests:[],totalCount:0,nextCursor:null,formVisible:false,
         amount:"",reason:"",requestKey:"",actionError:"",actionStatus:"",
         creditRows:[],creditTotal:0,creditCursor:null,creditAvailableCents:0,
@@ -60,11 +64,14 @@ Page({
     if(this.confirmationPending)return {confirm:false};this.confirmationPending=true;
     try{return await wx.showModal(options);}catch{return {confirm:false};}finally{this.confirmationPending=false;}
   },
-  onUnload(){this.onHide();this.data.alive=false;this.data.epoch+=1;},
+  onUnload(){this.onHide();clearPageScroll(this);this.data.alive=false;this.data.epoch+=1;},
   current(epoch:number,token:string){return this.data.alive&&this.data.epoch===epoch&&
     token===getApp<IAppOption>().globalData.sessionToken&&this.lastSessionRevision===commerceContextRevision();},
   readCurrent(epoch:number,token:string,readEpoch:number){return this.data.visible&&this.data.readEpoch===readEpoch&&this.current(epoch,token);},
-  onHide(){this.data.visible=false;this.data.readEpoch+=1;this.data.runtimeEpoch+=1;
+  onHide(){
+    if(this.canAct()&&this.data.runtimeState==="ready"&&!this.data.busy)pausePageScroll(this,this.scrollKey());
+    else clearPageScroll(this);
+    this.data.visible=false;this.data.readEpoch+=1;this.data.runtimeEpoch+=1;
     this.data.refreshOnShow=true;cancelPageReads(this);cancelRuntimeRead(this);},
   finishAction(epoch:number,token:string,refreshCore=false){if(!this.current(epoch,token))return;
     this.setData({busy:false});if(this.data.visible&&(refreshCore||this.data.refreshOnShow)){this.data.refreshOnShow=false;void this.load();}else if(this.data.visible)void this.loadRecovery();},
@@ -120,18 +127,23 @@ Page({
         heldLabel:centsToYuan(amounts.paymentHeldCents),settledLabel:centsToYuan(amounts.settledCents),
         recoveryLabel:centsToYuan(amounts.recoveryCents+amounts.reservedRecoveryCents)});
       this.applyRuntime();void this.loadRequests(epoch,token);void this.loadCredits(epoch,token);void this.loadRecovery();this.loadRecordedHistory();
-    }catch(error){if(this.readCurrent(epoch,token,readEpoch))this.setData({status:[401,403,404].includes((error as {status?:number})?.status??0)?null:this.data.status,coreReady:false,loading:false,error:problem(error,"商业会员资格与佣金记录暂时无法加载，请重试。")});}
+    }catch(error){if(this.readCurrent(epoch,token,readEpoch)){clearPageScroll(this);this.setData({status:[401,403,404].includes((error as {status?:number})?.status??0)?null:this.data.status,coreReady:false,loading:false,error:problem(error,"商业会员资格与佣金记录暂时无法加载，请重试。")});}}
   },
   applyRuntime(){const actions=runtimeActions(this.data.runtimeStatus),ready=this.canAct()&&this.data.runtimeState==="ready";
     const isolatedTransfer=ready&&actions.transfer,isolatedCredit=ready&&actions.credit;
     this.setData({isolatedTransfer,isolatedCredit});
+    if(ready){
+      const {epoch,readEpoch,runtimeEpoch}=this.data,key=this.scrollKey();
+      resumePageScroll(this,key,()=>this.canAct()&&this.data.epoch===epoch&&this.data.readEpoch===readEpoch&&
+        this.data.runtimeEpoch===runtimeEpoch&&this.data.runtimeState==="ready"&&!this.data.navigating&&key===this.scrollKey());
+    }
   },
   async loadRuntime(epoch:number,token:string){cancelRuntimeRead(this);const attempt=++this.data.runtimeEpoch,readEpoch=this.data.readEpoch;
     this.setData({runtimeState:"loading",runtimeMode:"unknown",runtimeStatus:null,runtimeCopy:"正在确认操作状态，可先查看佣金记录。",isolatedTransfer:false,isolatedCredit:false});
     try{const status=validateRuntime(await orderRuntimeStatus(runtimeReadOwner(this)));
       if(!this.readCurrent(epoch,token,readEpoch)||attempt!==this.data.runtimeEpoch)return;
       this.setData(runtimeView(status));this.applyRuntime();
-    }catch{if(this.readCurrent(epoch,token,readEpoch)&&attempt===this.data.runtimeEpoch)this.setData({runtimeState:"error",runtimeCopy:"暂时无法确认操作状态，转换与结算暂不可用，请重试。",isolatedTransfer:false,isolatedCredit:false});}
+    }catch{if(this.readCurrent(epoch,token,readEpoch)&&attempt===this.data.runtimeEpoch){clearPageScroll(this);this.setData({runtimeState:"error",runtimeCopy:"暂时无法确认操作状态，转换与结算暂不可用，请重试。",isolatedTransfer:false,isolatedCredit:false});}}
   },
   async loadRequests(epoch:number,token:string,cursor?:string){
     if(!this.data.visible||!this.data.coreReady)return;

@@ -1,3 +1,4 @@
+import { cancelPageScrollRestore, clearPageScroll, pausePageScroll, rememberPageScroll, resumePageScroll } from "../../services/native-scroll-restore";
 import { cancelPageReads, pageRead } from "../../services/page-requests";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {request,requireMemberAccess,retainMemberSnapshot} from '../../services/api';
@@ -13,6 +14,10 @@ function beijingTime(value:unknown){const t=Date.parse(String(value));return Num
 const publicationLabels:Record<string,string>={draft:'未上架',published:'已上架',withdrawn:'已下架'};
 const policyLabels:Record<string,string>={draft:'待复核',active:'生效版本',retired:'历史版本'};
 Page({
+ onPageScroll(event: { scrollTop: number }) {
+   if (this.visible) rememberPageScroll(this, event);
+ },
+ cancelScrollRestore() { cancelPageScrollRestore(this); },
   dismissNativeKeyboardOnTap,
  token:'',context:0,visible:false,epoch:0,target:{memberId:'',redemptionId:''},openedTarget:false,pendingCommand:null as PendingCommand|null,
  data:{suggestionRows:[] as Array<{id:string;memberId:string;name:string;userCode:string;body:string;version:number}>,suggestionError:'',offerSelected:null as any,offerMode:'redeem',offerPoints:'',offerEnabled:true,offerLimit:'0',discountEnabled:true,promoChoice:'daily',promoStarts:'',promoEnds:'',targetMemberId:'',chromeStyle:currentChromeStyle(),authority:null as AuthorityProjection|null,loading:true,busy:false,commandPending:false,error:'',notice:'',canFulfill:false,canPolicy:false,canFeature:false,canProduct:false,
@@ -20,11 +25,18 @@ Page({
   selected:null as Row|null,carrier:'',carrierCode:'',carrierChoices:[] as ShipmentCarrier[],tracking:'',reason:'',postId:'',featureReason:'',policyVersion:'',startsAt:'',ruleFields:[] as Array<{id:string;label:string;value:string}>,policyOpen:false,expandedPolicy:''},
  onLoad(q:Record<string,string|undefined>={}){this.target={memberId:q.memberId||'',redemptionId:q.redemptionId||''};this.setData({targetMemberId:this.target.memberId});if(q.redemptionId)this.setData({state:'all'});},
  onShow(){this.visible=true;this.epoch++;this.token=getApp<IAppOption>().globalData.sessionToken;this.context=commerceContextRevision();if(this.pendingCommand&&(this.pendingCommand.token!==this.token||this.pendingCommand.context!==this.context))this.pendingCommand=null;this.setData({busy:false,policyOpen:false,commandPending:!!this.pendingCommand});if(!retainMemberSnapshot(this))this.setData({authority:null,items:[],policies:[],selected:null,offers:[],reconciliation:[],postId:'',featureReason:'',policyVersion:'',startsAt:'',reason:'',tracking:'',carrier:''});if(!requireMemberAccess())return;void this.load();},
- onHide(){this.visible=false;this.epoch++;cancelPageReads(this);this.setData({suggestionRows:[],offerSelected:null,suggestionError:'',authority:null,selected:null,reason:'',carrier:'',tracking:'',items:[],canFulfill:false,canPolicy:false,canFeature:false,canProduct:false});},onUnload(){this.onHide();this.pendingCommand=null;},onResize(){this.setData({chromeStyle:currentChromeStyle()});},
+ scrollKey() {
+  return JSON.stringify([this.token,this.context,this.target.memberId,this.target.redemptionId,this.data.state,this.data.authority?.capabilities]);
+ },
+ onHide(){
+  if(this.data.authority && !this.data.loading && !this.data.busy && !this.data.error) pausePageScroll(this,this.scrollKey());
+  else clearPageScroll(this);
+  this.visible=false;this.epoch++;cancelPageReads(this);this.setData({suggestionRows:[],offerSelected:null,suggestionError:'',authority:null,selected:null,reason:'',carrier:'',tracking:'',items:[],canFulfill:false,canPolicy:false,canFeature:false,canProduct:false});},onUnload(){this.onHide();clearPageScroll(this);this.pendingCommand=null;},onResize(){this.setData({chromeStyle:currentChromeStyle()});},
  current(epoch:number){return this.visible&&epoch===this.epoch&&this.token===getApp<IAppOption>().globalData.sessionToken&&this.context===commerceContextRevision();},
  revokeAccess(e:unknown){
   const status=(e as {status?:number})?.status;
   if(status!==401&&status!==403)return false;
+  clearPageScroll(this);
   this.epoch++;cancelPageReads(this);
   this.setData({loading:false,busy:false,authority:null,canFulfill:false,canFeature:false,canProduct:false,canPolicy:false,
    selected:null,offerSelected:null,policyOpen:false,items:[],nextCursor:null,suggestionRows:[],suggestionError:'',
@@ -38,8 +50,12 @@ Page({
   const data=await pageRead<any>(this,{path:'/v1/management/points'});if(!this.current(epoch))return;
   const labels:Record<string,string>={daily:'每日护理',note:'有效感受',streak7:'每连续7天',streak30:'每连续30天',post:'体验笔记',featured:'精选加分',comment:'有效评论',questionnaire:'首次基础建档',firstOrder:'首次购物',inviteSponsor:'邀请人奖励',inviteFriend:'好友首购奖励',postWeeklyLimit:'每周计分笔记数',commentDailyLimit:'每日计分评论数',expiryMonths:'有效自然月数',reminderDays:'到期提醒天数',discountBps:'现金订单抵扣比例（万分比）',pointsPerYuan:'抵扣1元所需积分',refundGraceDays:'过期积分退回宽限天数',birthdayMultiplier:'生日购物倍数',taskVersion:'任务规则版本',firstPost:'首次发帖',originalPost:'原创护理心得',originalMonthlyLimit:'原创心得每月上限',experiencePost:'产品体验',experienceMonthlyLimit:'产品体验每月上限',share:'有效内容分享',shareDailyLimit:'内容分享每日上限',suggestion:'有效建议',suggestionMonthlyLimit:'建议每月上限',profile:'首次完善资料',commentMinHan:'评论最少汉字数',postMinHan:'心得最少汉字数',experienceMinHan:'体验最少汉字数',memberDay:'会员日日期',dailyShoppingMultiplier:'日常购物倍率',shoppingPointsPerYuan:'每元实付商品基础积分',awardOnPayment:'有效支付后发放',inviteExclusive:'受邀与首购互斥',shareOrder:'分享下单奖励',shareOrderWindowDays:'分享下单归因天数'};
   this.setData({authority,canPolicy,canFulfill,canFeature,canProduct,offers:data.offers.map((r:any)=>({...r,publicationLabel:publicationLabels[r.publicationStatus]??'待核对'})),firstPurchaseReview:data.firstPurchaseReview??[],reconciliation:data.reconciliation,policies:data.policies.map((p:any)=>({...p,stateLabel:policyLabels[p.state]??'待核对',startsLabel:beijingTime(p.starts_at)})),ruleFields:Object.entries(data.defaultRules).map(([id,value])=>({id,label:labels[id]??id,value:String(value)})),loading:false});
-  if(canFeature)void this.loadSuggestionReview(epoch);if(canFulfill)await this.readRedemptions(false,epoch);
- }catch(e){if(this.current(epoch)&&!this.revokeAccess(e))this.setData({loading:false,authority:null,error:(e as {title?:string}).title||'暂时无法读取积分管理数据。'});}},
+  await Promise.all([canFeature&&this.loadSuggestionReview(epoch),canFulfill&&this.readRedemptions(false,epoch)]);
+  if(!this.current(epoch))return;
+  const key=this.scrollKey();
+  resumePageScroll(this,key,()=>this.current(epoch) && !!this.data.authority && !this.data.selected &&
+    !this.data.error && !this.data.suggestionError && !this.data.loading && key===this.scrollKey());
+ }catch(e){if(this.current(epoch)&&!this.revokeAccess(e)){clearPageScroll(this);this.setData({loading:false,authority:null,error:(e as {title?:string}).title||'暂时无法读取积分管理数据。'});}}},
  async readRedemptions(more=false,epoch=0){epoch=epoch||this.epoch;if(!this.data.canFulfill||more&&!this.data.nextCursor)return;this.setData({loading:true,error:''});try{const next=await pageRead<{items:Row[];nextCursor:string|null}>(this,{path:`/v1/management/points/redemptions?state=${this.data.state}${more?'&cursor='+encodeURIComponent(this.data.nextCursor!):''}${this.target.memberId?'&memberId='+encodeURIComponent(this.target.memberId):''}${this.target.redemptionId?'&redemptionId='+encodeURIComponent(this.target.redemptionId):''}`});if(!this.current(epoch))return;
   const previous=more?this.data.items:[],ids=new Set(previous.map(r=>r.id));this.setData({items:previous.concat(next.items.filter(r=>!ids.has(r.id)).map(r=>({...r,stateLabel:redemptionLabels[r.state]??'待核对'}))),nextCursor:next.nextCursor});if(!this.openedTarget&&this.target.redemptionId){this.openedTarget=true;const row=this.data.items.find(r=>r.id===this.target.redemptionId);if(row)this.setData({selected:row,carrier:'',carrierCode:'',carrierChoices:[],tracking:''});else this.setData({error:'兑换记录不存在或不属于该用户'});}
  }catch(e){if(this.current(epoch)&&!this.revokeAccess(e))this.setData({error:'暂时无法读取兑换记录。'});}finally{if(this.current(epoch))this.setData({loading:false});}},

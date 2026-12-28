@@ -1,6 +1,6 @@
 import {beforeEach,afterEach,it,expect,vi} from 'vitest';
-const m=vi.hoisted(()=>({token:'member-A',request:vi.fn(),club:vi.fn(),points:vi.fn()}));
-vi.mock('../../apps/miniprogram/services/api',()=>({request:m.request,requireMemberAccess:()=>Boolean(m.token),retainMemberSnapshot:()=>true}));
+const m=vi.hoisted(()=>({token:'member-A',retain:vi.fn(),request:vi.fn(),club:vi.fn(),points:vi.fn()}));
+vi.mock('../../apps/miniprogram/services/api',()=>({request:m.request,requireMemberAccess:()=>Boolean(m.token),retainMemberSnapshot:m.retain}));
 vi.mock('../../apps/miniprogram/services/layout',()=>({currentChromeStyle:()=>''}));
 vi.mock('../../apps/miniprogram/services/commerce-command-store',()=>({commerceContextRevision:()=>0}));
 vi.mock('../../apps/miniprogram/services/points-feedback',()=>({confirmCreditOwner:vi.fn()}));
@@ -15,7 +15,7 @@ const pendingDaily={id:'daily',state:'pending',destination:'care',bucket:'2026-1
 let page:any;
 const later=()=>{let resolve!:(v:any)=>void;const promise=new Promise(a=>{resolve=a;});return {promise,resolve};};
 const flush=async()=>{for(let i=0;i<25;i++)await Promise.resolve();};
-beforeEach(async()=>{vi.resetModules();vi.resetAllMocks();vi.useFakeTimers();m.token='member-A';m.request.mockResolvedValue({items:[]});m.club.mockResolvedValue(club);m.points.mockResolvedValue(snapshot(100));vi.stubGlobal('getApp',()=>({globalData:{sessionToken:m.token}}));vi.stubGlobal('wx',{showToast:vi.fn(),switchTab:vi.fn(),navigateTo:vi.fn(),onNetworkStatusChange:vi.fn(),offNetworkStatusChange:vi.fn()});vi.stubGlobal('Page',(def:any)=>{page={...def,data:structuredClone(def.data),setData(p:any){Object.assign(this.data,p);}};});await import('../../apps/miniprogram/pages/points/index');page.onLoad({guide:'1'});page.onShow();await flush();});
+beforeEach(async()=>{vi.resetModules();vi.resetAllMocks();vi.useFakeTimers();m.token='member-A';m.retain.mockReturnValueOnce(false).mockReturnValue(true);m.request.mockResolvedValue({items:[]});m.club.mockResolvedValue(club);m.points.mockResolvedValue(snapshot(100));vi.stubGlobal('getApp',()=>({globalData:{sessionToken:m.token}}));vi.stubGlobal('wx',{showToast:vi.fn(),switchTab:vi.fn(),navigateTo:vi.fn(),onNetworkStatusChange:vi.fn(),offNetworkStatusChange:vi.fn()});vi.stubGlobal('Page',(def:any)=>{page={...def,data:structuredClone(def.data),setData(p:any){Object.assign(this.data,p);}};});await import('../../apps/miniprogram/pages/points/index');page.onLoad({guide:'1'});page.onShow();await flush();});
 afterEach(()=>{page.onUnload();vi.useRealTimers();vi.unstubAllGlobals();});
 it('unlocks after a hidden submission and retries only the original key and exact frozen body',async()=>{
  const delayed=later();m.request.mockImplementation((o:any)=>o.method==='POST'?delayed.promise:Promise.resolve({items:[]}));const body='希望在礼品领取订单里增加按快递状态查找的功能，方便及时查看。';page.setData({suggestionOpen:true,suggestionBody:body});const first=page.submitSuggestion();expect(page.data.suggestionBusy).toBe(true);const command=m.request.mock.calls.find(([o])=>o.method==='POST')![0];page.onHide();page.onShow();await flush();expect(page.data).toMatchObject({suggestionBusy:false,suggestionKey:command.idempotencyKey,suggestionPendingBody:body});page.closeSuggestion();expect(page.data.suggestionOpen).toBe(false);delayed.resolve({id:'synthetic'});await first;expect(page.data.suggestionKey).toBe(command.idempotencyKey);
@@ -117,4 +117,14 @@ it('refreshes task status only for a confirmed positive credit belonging to the 
  expect(page.load).not.toHaveBeenCalled();
  page.refreshAfterCredit({detail:{owner,amount:10}});
  expect(page.load).toHaveBeenCalledOnce();
+});
+
+it('registers the snapshot on first entry and retains it only while the owner still matches',async()=>{
+ expect(m.retain).toHaveBeenCalledWith(page);
+ const original=page.data.points;
+ expect(original?.projection.available).toBe(100);
+ page.onHide();m.points.mockReturnValue(later().promise);page.onShow();
+ expect(page.data.points).toBe(original);
+ page.onHide();m.retain.mockReturnValueOnce(false);page.onShow();
+ expect(page.data.points).toBeNull();
 });

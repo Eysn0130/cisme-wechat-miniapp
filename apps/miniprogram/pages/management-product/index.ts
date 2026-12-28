@@ -1,3 +1,4 @@
+import { cancelPageScrollRestore, clearPageScroll, pausePageScroll, rememberPageScroll, resumePageScroll } from "../../services/native-scroll-restore";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { authorityProjection, hasCapability, type AuthorityProjection } from "../../services/authority";
 import { retainMemberSnapshot } from "../../services/api";
@@ -17,6 +18,10 @@ function problem(error: unknown): string { const candidate = error as { title?: 
 function sessionToken(): string { return getApp<IAppOption>().globalData.sessionToken; }
 
 Page({
+  onPageScroll(event: { scrollTop: number }) {
+    if (this.visible) rememberPageScroll(this, event);
+  },
+  cancelScrollRestore() { cancelPageScrollRestore(this); },
   dismissNativeKeyboardOnTap,
   dirty: false,
   lifecycleEpoch: 0,
@@ -52,8 +57,13 @@ Page({
       if (!canProduct && this.dirty) this.clearSensitiveDraft();
       this.setData({ accessPending: false, authority, canProduct, canQualify, canInventory });
       await this.load("refresh");
+      if (!this.owns(epoch, ownerToken)) return;
+      const key = this.scrollKey();
+      resumePageScroll(this, key, () => this.owns(epoch, ownerToken) && !this.data.accessPending &&
+        !this.data.error && !this.data.loading && !this.data.conflict && key === this.scrollKey());
     } catch (error) {
       if (!this.owns(epoch,ownerToken) || this.accessDenied(error)) return;
+      clearPageScroll(this);
       this.setData({loading:false,refreshing:false,error:"暂时无法核对商品管理权限。"});
     }
   },
@@ -71,12 +81,23 @@ Page({
     this.denyAccess();
     return true;
   },
-  onHide() { this.visible = false; this.lifecycleEpoch += 1; },
-  onUnload() { this.visible = false; this.lifecycleEpoch += 1; if (this.dirty) wx.disableAlertBeforeUnload(); },
+  scrollKey() {
+    const { id, baseRevision, authority } = this.data;
+    return JSON.stringify([sessionToken(), id, baseRevision, authority?.capabilities]);
+  },
+  onHide() {
+    if (!this.data.accessPending && !this.data.saving && !this.data.loading && !this.data.error) {
+      pausePageScroll(this, this.scrollKey());
+    } else clearPageScroll(this);
+    this.visible = false;
+    this.lifecycleEpoch += 1;
+  },
+  onUnload() { clearPageScroll(this); this.visible = false; this.lifecycleEpoch += 1; if (this.dirty) wx.disableAlertBeforeUnload(); },
   owns(epoch: number, ownerToken: string) {
     return this.visible && this.lifecycleEpoch === epoch && sessionToken() === ownerToken;
   },
   clearSensitiveDraft() {
+    clearPageScroll(this);
     this.dirty = false;
     wx.disableAlertBeforeUnload();
     this.setData({

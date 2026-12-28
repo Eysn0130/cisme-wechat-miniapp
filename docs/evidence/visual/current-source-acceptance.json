@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "ea19361129cd645912416440ebcbb2a90d9707336f5cd34db62fb17d97d79785",
+  "packageSourceSha256": "daa281f3be163c90488592330c1b31e0b967ec02207e3535ccaa108a5bf6bf1b",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,7 +316,7 @@
       "reason": "48 native routes still require full route/font/state and current physical-device acceptance. Scoped compliance checks are recorded separately, not full release acceptance."
     }
   ],
-  "note": "2026-12-28 客服退货指引、售后提示、关闭评论、奖励售后和隔离收款核验。保留原验收规则，按经营者本轮确认，真机列为选测，不以模拟器冒充。",
+  "note": "2026-12-28 检查滚动恢复、结算地址、退货指引、关闭评论、奖励售后和隔离收款。按经营者确认，真机列为选测。保留门禁原始结果，模拟器证据单独标记。",
   "previousSourceRecord": {
     "packageSourceSha256": "45d6ad943790c24434c9a6ea4bd2a02ac971bf7c4e28db7162d5ef5e4b9113e5",
     "scope": "0.1.115 的历史截图、对照和体验回执仅对应原包。本轮按更新后源码重新采集。"
