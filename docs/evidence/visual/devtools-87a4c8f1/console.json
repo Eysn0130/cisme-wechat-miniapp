@@ -1,0 +1,25 @@
+{
+  "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
+  "environment": "微信开发者工具，独立本地合成数据",
+  "scope": "本次四个变更页前后两个采样点的过滤记录。未覆盖全量页面、真机或其他时段。",
+  "captures": [
+    {
+      "time": 1798469378964,
+      "phase": "before",
+      "tool": "get_simulator_console",
+      "matches": 0,
+      "filter": "grep -Ein \"uncaught|error|fail|exception\"",
+      "localHits": 0,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "time": 1798469721468,
+      "phase": "after",
+      "tool": "get_simulator_console",
+      "matches": 0,
+      "filter": "grep -Ein \"uncaught|error|fail|exception\"",
+      "localHits": 0,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

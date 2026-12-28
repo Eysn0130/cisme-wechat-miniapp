@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "4401da7f340d92601c147c5fb26a3fa30c392d110f312671c101d24d4c748387",
+  "migrationSetSha256": "2bd11273db64090167e9d4725d2337b105b7d0bcf6e1e7dc97afa15f69677845",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -1674,7 +1674,10 @@
         "points_policy_version",
         "points_birthday_month",
         "points_share_referrer",
-        "points_share_visit_id"
+        "points_share_visit_id",
+        "expiry_attempt_count",
+        "expiry_retry_at",
+        "expiry_last_error_code"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -4905,7 +4908,8 @@
         "reconcile_last_error_code",
         "first_dispatch_started_at",
         "submission_lease_token",
-        "execution_kind"
+        "execution_kind",
+        "reconcile_lease_token"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
@@ -10372,7 +10376,8 @@
         "source_sha256",
         "checked_at",
         "channel",
-        "transfer_movements"
+        "transfer_movements",
+        "recheck_requested"
       ],
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",

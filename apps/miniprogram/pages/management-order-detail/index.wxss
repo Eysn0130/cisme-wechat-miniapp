@@ -48,7 +48,7 @@
   from { transform: rotate(calc(var(--refresh-angle) + var(--release-turn))); }
   to { transform: rotate(calc(var(--refresh-angle) + var(--release-turn) + 360deg)); }
 }
-.management-order-detail{background:#f7f2f8}.admin-detail-card{display:flex;flex-direction:column;gap:14rpx;margin-top:22rpx;padding:24rpx;border:1rpx solid var(--cisme-line);border-radius:26rpx;background:#fff}.admin-detail-card>strong{font-size:var(--cisme-text-body);font-weight:500}.admin-detail-card>text{color:var(--cisme-muted);font-size:var(--cisme-text-small);line-height:1.55}
+.management-order-detail{background:var(--cisme-page)}.admin-detail-card{display:flex;flex-direction:column;gap:14rpx;margin-top:22rpx;padding:24rpx;border:1rpx solid var(--cisme-line);border-radius:26rpx;background:#fff}.admin-detail-card>strong{font-size:var(--cisme-text-body);font-weight:500}.admin-detail-card>text{color:var(--cisme-muted);font-size:var(--cisme-text-small);line-height:1.55}
 
 .shipment-evidence-field{display:flex;flex-direction:column;gap:12rpx;font-size:var(--cisme-text-small);color:var(--cisme-ink)}.shipment-evidence-input{box-sizing:border-box;min-height:92rpx;padding:20rpx;border:1rpx solid var(--cisme-line);border-radius:18rpx;font-size:var(--cisme-text-body);background:var(--cisme-bg,#f7f2f8)}.shipment-card-action{width:100%;margin:0;white-space:normal}
 

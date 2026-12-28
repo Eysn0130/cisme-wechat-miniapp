@@ -45,7 +45,8 @@ export class VerifiedRefundInbox{
       createHash("sha256").update(rawBody).digest("hex"));
   }
 
-  async receiveQueried(channel:WechatPayV3Client,intentId:string){
+  async receiveQueried(channel:WechatPayV3Client,intentId:string,
+    checkOwnership?:(client:pg.PoolClient)=>Promise<void>){
     const intent=(await this.pool.query(`SELECT i.out_refund_no,i.refund_cents,i.payer_refund_cents,
       o.order_number,o.total_cents,p.amount_cents,p.provider_transaction_id,p.merchant_id,
       COALESCE(v.payer_total_cents,p.amount_cents) AS verified_payer_cents
@@ -64,7 +65,7 @@ export class VerifiedRefundInbox{
     if(fact.status==="PROCESSING")
       throw new DomainError("REFUND_QUERY_PROCESSING","渠道退款仍在处理中",409);
     return this.persistRefund({...result,mchid:this.binding.merchantId,
-      refund_status:fact.status},fact.status,`query:${rawSha256}`,rawSha256);
+      refund_status:fact.status},fact.status,`query:${rawSha256}`,rawSha256,checkOwnership);
   }
 
   /** Import an already completed merchant-portal full cash refund. This path
@@ -158,11 +159,17 @@ export class VerifiedRefundInbox{
     return {...receipt,intentId};
   }
 
-  private async persistRefund(source:RefundTransaction,status:"SUCCESS"|"CLOSED"|"ABNORMAL",eventId:string,rawHash:string){
+  private async persistRefund(source:RefundTransaction,status:"SUCCESS"|"CLOSED"|"ABNORMAL",eventId:string,rawHash:string,
+    checkOwnership?:(client:pg.PoolClient)=>Promise<void>){
     const refundNumber=source.out_refund_no;
     if(typeof refundNumber!=="string"||!refundPattern.test(refundNumber))
       throw new DomainError("REFUND_INTENT_UNMATCHED","商户退款单号未匹配",422);
-    return transaction(this.pool,client=>this.persistBoundRefund(client,source,status,eventId,rawHash,refundNumber));
+    return transaction(this.pool,async client=>{
+      // Revalidate the recovery owner after network I/O, under the same row
+      // lock as persistence. Signed callbacks have their own authority.
+      if(checkOwnership)await checkOwnership(client);
+      return this.persistBoundRefund(client,source,status,eventId,rawHash,refundNumber);
+    });
   }
 
   private async persistBoundRefund(client:pg.PoolClient,source:RefundTransaction,status:"SUCCESS"|"CLOSED"|"ABNORMAL",

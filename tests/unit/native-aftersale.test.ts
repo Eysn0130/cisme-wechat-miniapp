@@ -264,3 +264,18 @@ it('removes private buyer content before requesting a new login',async()=>{
  expect(m.login).toHaveBeenCalledTimes(1);
  expect((globalThis as any).wx.redirectTo).not.toHaveBeenCalled();
 });
+
+it.each([false,true])('keeps aftersale product images local for management=%s and falls back for unknown codes',async management=>{
+ const p=await page(management);
+ const line={productName:'合成商品',skuLabel:'合成规格',quantity:1};
+ const result=p.normalize({...record,lines:[
+  {...line,productCode:'aigerong-moisture-shampoo-280',image:null},
+  {...line,productCode:'aigerong-scalp-repair-essence-100',image:'stale'},
+  {...line,productCode:'other',image:null},
+  {...line,productCode:'other',image:'https://example.com/item.jpg'}
+ ]});
+ expect(result.lines.map((item:{image:string})=>item.image)).toEqual([
+  '/pages/aftersale/assets/order-product-1.jpg','/pages/aftersale/assets/order-product-2.jpg',
+  '/assets/icons/spray-bottle-plum.svg','https://example.com/item.jpg'
+ ]);
+});

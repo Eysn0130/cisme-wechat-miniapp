@@ -7,7 +7,7 @@ import { currentChromeStyle, shouldReduceMotion } from '../../services/layout';
 import { clientOperationKey, scanShipmentNumber } from '../../services/orders';
 import { commerceContextRevision } from '../../services/commerce-command-store';
 import { centsToYuan } from '../../services/commerce';
-import { nativeCatalogImage } from '../../services/catalog';
+import { orderThumbnail } from '../../services/catalog';
 import { sectionTabValue } from '../../services/section-tabs';
 import { aftersaleContact, aftersaleSpecification, managementAftersaleActions, managementAftersaleLabels, managementPrimaryActions, pendingRefundDecision, refundApprovalAction, type RefundReviewCase } from '../../services/order-aftersale';
 const caps:Capability[]=['commerce.aftersale.review','commerce.return.receive','commerce.return.inspect'];
@@ -77,11 +77,6 @@ function displayPickup(booking:PickupBooking){
  return {...booking,label:pickupLabels[booking.state]??'进度待核对',windowLabel:pickupWindowLabel(booking.start,booking.end)};
 }
 type ReturnInstruction={version:number;recipientName:string;phone:string;region:string;address:string;freightPayer:string;instructions:string;issuedAt?:string};
-function caseProductImage(code?:string,image?:string){
-  if(code==='aigerong-scalp-repair-essence-100')return '/pages/aftersale/assets/order-product-2.jpg';
-  if(code==='aigerong-moisture-shampoo-280')return '/pages/aftersale/assets/order-product-1.jpg';
-  return nativeCatalogImage(image);
-}
 type BuyerMilestone={id:string;label:string;date:string;note?:string;complete?:boolean};
 type Row=Omit<RefundReviewCase,'lines'>&{orderNumber?:string;fulfillment?:{state:string;canRefundWithoutReturn:boolean};state:string;kind:string;version:number;reason:string;claimBasis:string;supportConversationId:string|null;requestedAt:string;amountCents:number;resolved:boolean;refund:any;returnDestination:ReturnInstruction|null;returnInstructionHistory?:ReturnInstruction[];returnCarrier:string|null;returnTracking:string|null;shippedInstructionVersion:number|null;defaultReturnWarehouse?:Omit<ReturnInstruction,'version'>|null;merchantReturnFreight?:boolean;returnRouteReviewRequired:boolean;routeReviewOutcome:string|null;routeReviewedAt:string|null;canReviewOldRoute?:boolean;qualityResult:string|null;exceptionResolution:null|{kind:string;evidenceReference:string;approvedAt:string};lines:Array<{lineId:string;productName:string;skuLabel:string;quantity:number;specification?:string;productCode?:string;image?:string}>;events?:any[];historyTruncated?:boolean;label?:string;amountLabel?:string;dateLabel?:string;productSummary?:string;fulfillmentLabel?:string;
   terminal?:boolean;reasonLabel?:string;buyerTimeline?:BuyerMilestone[];jdPickup?:{enabled:boolean;booking:PickupBooking|null};pickupActive?:boolean;pickupNeedsSupport?:boolean};
@@ -171,7 +166,7 @@ Page({
   return {...row,
   ...(row.jdPickup?{jdPickup:{enabled:row.jdPickup.enabled,booking:booking?displayPickup(booking):null},pickupActive:activePickup(booking),pickupNeedsSupport:!!booking&&['exception','uncertain','cancel_pending'].includes(booking.state)}:{}),
   dateLabel:dateLabel(row.requestedAt),productSummary:row.lines?.map(line=>`${line.productName} × ${line.quantity}`).join('、')??'',
-  lines:(row.lines??[]).map(line=>({...line,specification:aftersaleSpecification(line.productName??'',line.skuLabel??''),image:caseProductImage(line.productCode,line.image)})),
+  lines:(row.lines??[]).map(line=>({...line,specification:aftersaleSpecification(line.productName??'',line.skuLabel??''),image:orderThumbnail(line.productCode,line.image,'/pages/aftersale/assets')})),
   terminal:row.resolved||row.state==='rejected'||row.state==='cancelled',
   reasonLabel:row.reason?.trim()||reasons[row.claimBasis]||'',
   buyerTimeline:this.data.management?[]:buyerTimeline(row),

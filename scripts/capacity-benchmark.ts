@@ -1,4 +1,4 @@
-import { localPerformanceDatabase, loopbackPopulation, timeoutResponse } from "./performance-measurement.js";
+import { benchmarkBody, failureBudgets, localPerformanceDatabase, loopbackPopulation, timeoutResponse, transportFailure, type RequestFailure } from "./performance-measurement.js";
 import { availableParallelism } from "node:os";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, relative, resolve } from "node:path";
@@ -146,12 +146,15 @@ async function one(index: number, selected: Scenario) {
   try {
     const response = population ? await population.send(`${address}${input.path}`, index, input.init) : await (async () => {
       const value = await fetch(`${address}${input.path}`, { ...input.init, signal: AbortSignal.timeout(12_000) });
-      const body = await value.text(); return { status: value.status, body, bytes: Buffer.byteLength(body) };
+      return benchmarkBody(value);
     })();
-    return { route, latencyMs: performance.now() - started, status: response.status, bytes: response.bytes,
-      timeout: timeoutResponse(response.status, response.body) };
-  } catch {
-    return { route, latencyMs: performance.now() - started, status: 0, bytes: 0, timeout: true };
+    const timeout = timeoutResponse(response.status, response.body);
+    const failure: RequestFailure | null = timeout ? "timeout" : response.status === 0 ? "transport"
+      : response.status < 200 || response.status >= 300 ? "http" : null;
+    return { route, latencyMs: performance.now() - started, status: response.status, bytes: response.bytes, timeout, failure };
+  } catch (error) {
+    const failure = transportFailure(error);
+    return { route, latencyMs: performance.now() - started, status: 0, bytes: 0, timeout: failure === "timeout", failure };
   }
 }
 
@@ -160,7 +163,7 @@ async function load(concurrency: number, targetRequests: number | null, selected
   const latencies: number[] = [], bytes: number[] = [];
   const statuses = new Map<number, number>();
   const byRoute: Record<string, { latencies: number[]; successes: number[]; errors: number; timeouts: number; statuses: Record<string, number> }> = {};
-  let timeoutCount = 0;
+  const failureCounts: Record<RequestFailure, number> = { timeout: 0, transport: 0, responseTooLarge: 0, http: 0 };
   let peakRss = process.memoryUsage().rss, peakPoolTotal = pool.totalCount, peakPoolWaiting = pool.waitingCount;
   const sampler = setInterval(() => {
     peakRss = Math.max(peakRss, process.memoryUsage().rss);
@@ -178,7 +181,7 @@ async function load(concurrency: number, targetRequests: number | null, selected
       if (deadline !== null && performance.now() >= deadline && index >= concurrency) return;
       const result = await one(index, selected);
       latencies.push(result.latencyMs); bytes.push(result.bytes);
-      if (result.timeout) timeoutCount++;
+      if (result.failure) failureCounts[result.failure]++;
       const bucket = byRoute[result.route] ??= { latencies: [], successes: [], errors: 0, timeouts: 0, statuses: {} };
       bucket.latencies.push(result.latencyMs);
       if (result.status < 200 || result.status >= 300) bucket.errors++; else bucket.successes.push(result.latencyMs);
@@ -196,6 +199,8 @@ async function load(concurrency: number, targetRequests: number | null, selected
   const requests = latencies.length;
   const snapshot = runtimeMetrics(pool);
   const errorRate = failures / requests;
+  const timeoutCount = failureCounts.timeout;
+  const budgets = failureBudgets(failures, timeoutCount, requests);
   const routes = Object.fromEntries(Object.entries(byRoute).map(([route, bucket]) => [route, {
     samples: bucket.latencies.length, successfulSamples: bucket.successes.length,
     latencyMs: summarize(bucket.latencies), successfulLatencyMs: bucket.successes.length ? summarize(bucket.successes) : null,
@@ -211,12 +216,12 @@ async function load(concurrency: number, targetRequests: number | null, selected
     cpuMs: round((cpu.user + cpu.system) / 1000), cpuMsPerRequest: round((cpu.user + cpu.system) / 1000 / requests),
     eventLoopUtilization: round(elu.utilization * 100) / 100, rssPeakBytes: peakRss, pool: { peakTotal: peakPoolTotal, peakWaiting: peakPoolWaiting },
     statuses: Object.fromEntries([...statuses].sort(([left], [right]) => left - right).map(([status, count]) => [String(status), count])),
-    failures, errorRate: round(errorRate * 10000) / 10000, timeoutRate: round(timeoutCount / requests * 10000) / 10000,
+    failures, failureCounts, errorRate: round(errorRate * 10000) / 10000, timeoutRate: round(timeoutCount / requests * 10000) / 10000,
     serverErrorRate: round(serverErrorCount / requests * 10000) / 10000, runtime: snapshot,
     slo: {
-      coreApiP95TargetMs: 500, routeTargetsMet, totalErrorRate: errorRate <= .01, latencyP95: latency.p95 <= 400, latencyP99: latency.p99 <= 800, poolWaitP95: snapshot.poolWaitMs.p95 <= 50,
-      sqlP95: snapshot.sqlMs.p95 <= 50, timeoutRate: timeoutCount / requests <= 0.001, serverErrorRate: serverErrorCount / requests <= 0.005,
-      met: errorRate <= .01 && routeTargetsMet && latency.p95 <= 400 && latency.p99 <= 800 && snapshot.poolWaitMs.p95 <= 50 && snapshot.sqlMs.p95 <= 50 && timeoutCount / requests <= 0.001 && serverErrorCount / requests <= 0.005
+      coreApiP95TargetMs: 500, routeTargetsMet, totalErrorRate: budgets.totalErrorRate, latencyP95: latency.p95 <= 400, latencyP99: latency.p99 <= 800, poolWaitP95: snapshot.poolWaitMs.p95 <= 50,
+      sqlP95: snapshot.sqlMs.p95 <= 50, timeoutRate: budgets.timeoutRate, serverErrorRate: serverErrorCount / requests <= 0.005,
+      met: budgets.totalErrorRate && routeTargetsMet && latency.p95 <= 400 && latency.p99 <= 800 && snapshot.poolWaitMs.p95 <= 50 && snapshot.sqlMs.p95 <= 50 && budgets.timeoutRate && serverErrorCount / requests <= 0.005
     }
   };
 }

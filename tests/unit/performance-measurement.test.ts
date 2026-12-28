@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { describe, expect, it } from "vitest";
-import { localPerformanceDatabase, loopbackPopulation, timeoutResponse } from "../../scripts/performance-measurement";
+import { benchmarkBody, failureBudgets, localPerformanceDatabase, loopbackPopulation, timeoutResponse, transportFailure } from "../../scripts/performance-measurement";
 
 describe("performance measurement safety and outcomes", () => {
   it("requires an explicitly named local synthetic database", () => {
@@ -19,6 +19,24 @@ describe("performance measurement safety and outcomes", () => {
     expect(timeoutResponse(429, "{}")).toBe(false);
     expect(timeoutResponse(200, JSON.stringify({ code: "HANDLER_DEADLINE_EXCEEDED" }))).toBe(false);
     expect(timeoutResponse(504, "not json")).toBe(true);
+  });
+  it("separates connection failures, response limits and actual deadlines", async () => {
+    expect(timeoutResponse(0, "")).toBe(false);
+    const disconnected = new Response(new ReadableStream({
+      start(controller) { controller.error(Object.assign(new Error("reset"), { code: "ECONNRESET" })); }
+    }));
+    const timeout = new DOMException("deadline", "TimeoutError");
+    const expired = new Response(new ReadableStream({
+      start(controller) { controller.error(new Error("aborted", { cause: timeout })); }
+    }));
+    const oversized = new Response(new Uint8Array(2 * 1024 * 1024 + 1));
+    const failures = await Promise.all([disconnected, oversized, expired].map(response => benchmarkBody(response).catch(transportFailure)));
+    expect(failures).toEqual(["transport", "responseTooLarge", "timeout"]);
+    expect(transportFailure(new DOMException("cancel", "AbortError"))).toBe("transport");
+    expect(transportFailure({ code: "ETIMEDOUT" })).toBe("timeout");
+    expect(failureBudgets(3, 1, 1000)).toEqual({ totalErrorRate: true, timeoutRate: true });
+    expect(failureBudgets(11, 0, 1000)).toEqual({ totalErrorRate: false, timeoutRate: true });
+    expect(failureBudgets(2, 2, 1000)).toEqual({ totalErrorRate: true, timeoutRate: false });
   });
   it.runIf(process.platform === "linux")("uses real separate loopback sources without spoofing proxy headers", async () => {
     const sources: string[] = [];

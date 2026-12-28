@@ -2801,3 +2801,101 @@ it('offers all remaining goods on an unshipped single-parcel order and rejects a
  expect(await whole.request(owner.memberId,order.id,'whole-request-valid',{kind:'refund_only',reason:'合成整单退款'}))
   .toMatchObject({amountCents:20000});
 });
+
+// Lost POST + lost callback. Recovery uses the signed loopback reader with no
+// submission capability, even when the original merchant number is not found.
+it('recovers unknown refunds with GET only and fences stale reconciliation owners',async()=>{
+  const owner=(await app.inject({method:'POST',url:'/v1/identity/dev',payload:{
+    externalUserId:'recovery-query-only-owner',displayName:'合成退款恢复买家',
+    consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}})).json<TestActor>();
+  await pool.query(`INSERT INTO wechat_identity(member_id,provider,app_id,openid,adapter)
+    VALUES($1,'wechat_miniprogram',$2,'recovery-query-only-openid','wechat')`,[owner.memberId,appId]);
+  const order=await aftersalePaidOrder('refund-query-only',owner);
+  const requested=await aftersalePost(owner,`/v1/me/orders/${order.id}/refund-requests`,
+    {amountCents:10000,reason:'合成查询恢复退款'},'recovery-query-only-request');
+  expect(requested.statusCode,requested.body).toBe(200);
+  const approved=await aftersalePost(operator,`/v1/management/refund-requests/${requested.json().id}/decision`,
+    {decision:'approve',expectedVersion:1,reason:'合成查询恢复核准'},'recovery-query-only-approve');
+  expect(approved.statusCode,approved.body).toBe(200);
+  const {id,outRefundNo}=approved.json().intent as {id:string;outRefundNo:string};
+  const observed:string[]=[];
+  let intercept:(()=>Promise<void>)|undefined;
+  const readOnly:typeof fetch=async(input,init)=>{
+    const url=new URL(String(input));
+    const method=init?.method??'GET';
+    observed.push(method+' '+url.pathname);
+    if(method!=='GET'||url.origin!==baseUrl||!url.pathname.startsWith('/v3/refund/domestic/refunds/'))
+      throw Error('query-only channel cannot write');
+    const response=await fetch(input,init);
+    if(url.pathname.endsWith('/'+outRefundNo)&&intercept)await intercept();
+    return response;
+  };
+  const recovery=new RefundCommandService(pool,new AuthorityService(pool,'test'),
+    new WechatPayV3Client(merchantId,'MERCHANT_CERT_FIXTURE',merchantPrivate,
+      new Map([[serial,platformPublic]]),readOnly,baseUrl),refundInbox,
+    {merchantId,notifyUrl:'https://payment-fixture.invalid/v1/payments/wechat/refund-callback'});
+  const due=()=>pool.query(`UPDATE commission_refund_intent
+    SET submission_next_attempt_at=clock_timestamp()-interval '30 days' WHERE id=$1`,[id]);
+  const status=async()=>(await pool.query(`SELECT state,submission_state,submission_attempt_count,
+    submission_quarantined_at,submission_lease_until,submission_lease_token,reconcile_lease_token,
+    reconcile_lease_until,reconcile_attempt_count,reconcile_last_error_code,submission_next_attempt_at
+    FROM commission_refund_intent WHERE id=$1`,[id])).rows[0];
+  const untouched=async()=>{
+    expect(await recovery.reconcileDispatched(1)).not.toContainEqual(expect.objectContaining({id}));
+    expect(observed.some(call=>call.endsWith('/'+outRefundNo))).toBe(false);
+  };
+  await due();
+  await untouched(); // prepared
+  await pool.query("UPDATE commission_refund_intent SET submission_state='unknown' WHERE id=$1",[id]);
+  await untouched(); // crash before fence
+  await pool.query(`UPDATE commission_refund_intent SET first_dispatch_started_at=clock_timestamp(),
+    submission_lease_until=clock_timestamp()+interval '1 minute',submission_lease_token=gen_random_uuid() WHERE id=$1`,[id]);
+  await untouched(); // writing worker still owns it
+  await pool.query(`UPDATE commission_refund_intent SET submission_lease_until=NULL,
+    submission_quarantined_at=clock_timestamp(),submission_attempt_count=1 WHERE id=$1`,[id]);
+  await untouched(); // manual hold must not be waived
+  await pool.query('UPDATE commission_refund_intent SET submission_quarantined_at=NULL WHERE id=$1',[id]);
+  expect(await recovery.reconcileDispatched(1)).toEqual([{id,state:'retry_scheduled'}]);
+  expect(await status()).toMatchObject({submission_state:'unknown',submission_attempt_count:1,
+    submission_lease_until:null,reconcile_last_error_code:'WECHAT_REFUND_NOT_FOUND'});
+  expect(channelRefunds.has(outRefundNo)).toBe(false);
+
+  const paid=channelOrders.get(order.orderNumber)!;
+  channelRefunds.set(outRefundNo,{outTradeNo:order.orderNumber,transactionId:paid.transactionId,amount:10000,
+    total:paid.amount,status:'PROCESSING',refundId:'ref-'+randomBytes(12).toString('hex'),
+    succeededAt:'',acceptedAt:new Date().toISOString()});
+  await due();
+  expect(await recovery.reconcileDispatched(1)).toEqual([{id,state:'processing'}]);
+  expect(await status()).toMatchObject({state:'prepared',submission_state:'accepted',submission_lease_until:null,
+    reconcile_last_error_code:null});
+  const callback=refundCallback(outRefundNo); // Channel succeeds while no callback is delivered.
+  for(const outcome of ['success','failure','late-terminal']){
+    await due();
+    let newer,reads=0;
+    intercept=async()=>{
+      reads++;
+      if(outcome==='late-terminal'&&reads===1)return;
+      await pool.query(`UPDATE commission_refund_intent SET reconcile_lease_token=gen_random_uuid(),
+        reconcile_lease_until=clock_timestamp()+interval '1 minute',reconcile_last_error_code='NEW_OWNER'
+        WHERE id=$1`,[id]);
+      newer=await status();
+      if(outcome==='failure')throw Error('stale response');
+    };
+    expect(await recovery.reconcileAccepted(1)).toEqual([{id,state:'no_longer_owned'}]);
+    expect(reads).toBe(outcome==='late-terminal'?2:1);
+    expect(await status()).toEqual(newer);
+    expect((await pool.query('SELECT id FROM commission_refund_inbox WHERE refund_intent_id=$1',[id])).rowCount).toBe(0);
+    await pool.query("UPDATE commission_refund_intent SET reconcile_lease_until=clock_timestamp()-interval '1 second' WHERE id=$1",[id]);
+  }
+  intercept=undefined;
+  expect(await recovery.reconcileAccepted(1)).toEqual([{id,state:'verified_fact_pending'}]);
+  expect(await status()).toMatchObject({state:'prepared',reconcile_lease_token:null,reconcile_lease_until:null});
+  const fact=(await pool.query('SELECT id FROM commission_refund_inbox WHERE refund_intent_id=$1',[id])).rows[0];
+  expect(await refundInbox.processOne(fact.id)).toBe('applied');
+  expect((await app.inject({method:'POST',url:'/v1/payments/wechat/refund-callback',
+    headers:{...callback.headers,'Content-Type':'application/json'},payload:callback.raw})).statusCode).toBe(204);
+  expect((await pool.query('SELECT id FROM commission_refund_inbox WHERE refund_intent_id=$1',[id])).rows).toEqual([fact]);
+  expect(await status()).toMatchObject({state:'succeeded'});
+  expect(observed.length).toBeGreaterThan(0);
+  expect(observed.every(call=>call.startsWith('GET /v3/refund/domestic/refunds/'))).toBe(true);
+});

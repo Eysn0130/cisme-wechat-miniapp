@@ -379,6 +379,44 @@ describe("R4-B isolated pending-payment order flow", () => {
     expect(serialized).not.toContain("13800001002"); expect(serialized).not.toContain("合成测试路"); expect(events.rowCount).toBe(2);
   });
 
+  it("isolates a drifting expiry, backs it off across workers and releases the repaired reservation once",async()=>{
+    const owner=await identity("expiry-batch-buyer");
+    const delivery=await address(owner,"5003");
+    const reserve=async(suffix:string,quantity:number)=>{
+      const quoted=await quote(owner,delivery,"expiry-batch-quote-"+suffix,quantity);
+      expect(quoted.statusCode,quoted.body).toBe(200);
+      const created=await createOrder(owner,quoted.json().id,"expiry-batch-order-"+suffix);
+      expect(created.statusCode,created.body).toBe(200);
+      return created.json().id as string;
+    };
+    const first=await reserve("bad",2),second=await reserve("good",1),sku=product.variants[0].id;
+    await pool.query("UPDATE commerce_order SET expires_at=expires_at-interval '1 minute' WHERE id=$1",[first]);
+    // Only the second row has enough reserved stock. The first row must
+    // retain every original reservation until its underlying drift is fixed.
+    await pool.query("UPDATE catalog_inventory_level SET reserved_quantity=1 WHERE sku_id=$1",[sku]);
+    const future=new Date(Date.now()+31*60_000);
+    const state=async(order:string)=>(await pool.query(`SELECT o.status,o.version,o.expiry_attempt_count,
+      o.expiry_last_error_code,o.expiry_retry_at,r.status AS reservation FROM commerce_order o
+      JOIN commerce_inventory_reservation r ON r.order_id=o.id WHERE o.id=$1`,[order])).rows[0];
+    expect(await expirePendingOrders(pool,future,2)).toBe(1);
+    const failed=await state(first);
+    expect(failed).toMatchObject({status:"pending_payment",version:1,reservation:"active",
+      expiry_attempt_count:1,expiry_last_error_code:"INVENTORY_RESERVATION_DRIFT"});
+    expect(+failed.expiry_retry_at).toBeGreaterThan(+future);
+    expect(await state(second)).toMatchObject({status:"expired",version:2,reservation:"released",expiry_attempt_count:0});
+    await pool.query("UPDATE catalog_inventory_level SET reserved_quantity=2 WHERE sku_id=$1",[sku]);
+    expect(await expirePendingOrders(pool,future,2)).toBe(0);
+    expect(await state(first)).toEqual(failed);
+    const retry=new Date(+failed.expiry_retry_at+1);
+    const work=await Promise.all([expirePendingOrders(pool,retry,2),expirePendingOrders(pool,retry,2)]);
+    expect(work[0]+work[1]).toBe(1);
+    expect(await state(first)).toMatchObject({status:"expired",version:2,reservation:"released",
+      expiry_attempt_count:1,expiry_retry_at:null,expiry_last_error_code:null});
+    expect((await pool.query("SELECT reserved_quantity FROM catalog_inventory_level WHERE sku_id=$1",[sku])).rows[0].reserved_quantity).toBe(0);
+    expect((await pool.query(`SELECT aggregate_id FROM outbox_event WHERE aggregate_id=ANY($1::uuid[])
+      AND event_type='commerce.order.expired.v1'`,[[first,second]])).rows.map(r=>r.aggregate_id).sort()).toEqual([first,second].sort());
+  });
+
   it("allows only one buyer to reserve the last available unit", async () => {
     const managed = (await app.inject({ method: "GET", url: `/v1/management/catalog/products/${product.productId}`, headers: auth(operator.sessionToken) })).json();
     const sku = managed.variants[0];

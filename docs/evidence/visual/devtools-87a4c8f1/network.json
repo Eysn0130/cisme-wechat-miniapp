@@ -1,0 +1,34 @@
+{
+  "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
+  "environment": "微信开发者工具，独立本地合成数据",
+  "scope": "仅本地代理，包含一次合成登录，未向正式服务提交操作。",
+  "requests": 56,
+  "status": {
+    "200": 56
+  },
+  "methods": {
+    "POST": 1,
+    "GET": 55
+  },
+  "sourceDigest": "fc335207cfd539d7e81a51ba340c64699fae71d226ef9331cc80b894545e9540",
+  "captures": [
+    {
+      "time": 1798469379885,
+      "phase": "before",
+      "tool": "get_simulator_network",
+      "matches": 0,
+      "filter": "grep -Ein \"ECONN|ERR_|fail|error|status[^0-9]*(0|4[0-9][0-9]|5[0-9][0-9])\"",
+      "localHits": 0,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "time": 1798469722552,
+      "phase": "after",
+      "tool": "get_simulator_network",
+      "matches": 0,
+      "filter": "grep -Ein \"ECONN|ERR_|fail|error|status[^0-9]*(0|4[0-9][0-9]|5[0-9][0-9])\"",
+      "localHits": 0,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

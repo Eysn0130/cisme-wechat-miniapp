@@ -226,7 +226,8 @@ it('runs the named cohort separately, fences enrollment on revocation and keeps 
     WECHAT_OFFICER_SUPPLEMENT_PER_USER_DAILY_CENTS:'200000',WECHAT_OFFICER_SUPPLEMENT_DAILY_CENTS:'5000000'};
   const enabled=loadConfig(env),protocol=formalPaymentProtocol(enabled,pool)!;
   const {enabled:_,cohort:__,...terms}=enabled.wechatOfficerTransfer!;
-  const query={...commandGrant,capabilities:['officer.transfer.query'],officerTransfer:{...terms,sceneId:'1005'}};
+  const query={...commandGrant,capabilities:['officer.transfer.query','profitsharing.query'],
+    profitSharing:{...enabled.wechatProfitSharing,personalOpenid:true,taxReserveBps:300,grossBps:3000},officerTransfer:{...terms,sceneId:'1005'}};
   expect(protocol.officerTransferInbox).toBeDefined();
   expect(()=>protocol.supplementGateway!.authorize()).toThrow();
   await writeFile(commerce,JSON.stringify({...query,capabilities:[...query.capabilities,'officer.transfer.submit']}));
@@ -275,6 +276,14 @@ it('runs the named cohort separately, fences enrollment on revocation and keeps 
   expect(drained).toBe(true);
   const ordinary=startSharingPayments(plain,pool,formalPaymentProtocol(plain,pool))!;
   await vi.advanceTimersByTimeAsync(5*60_000);
+  const beforeRevocation=splits.mock.calls.length;
+  await writeFile(commerce,JSON.stringify(commandGrant));
+  await vi.advanceTimersByTimeAsync(6*15*60_000);
+  expect(splits).toHaveBeenCalledTimes(beforeRevocation);
+  expect(errors).toHaveBeenCalledWith('CISME_SHARING_BILL_FAILED',expect.any(Object));
+  await writeFile(commerce,JSON.stringify(query));
+  await vi.advanceTimersByTimeAsync(15*60_000);
+  expect(splits).toHaveBeenCalledTimes(beforeRevocation+1);
   await ordinary.stop();
   expect(conflicts).toHaveBeenCalledTimes(7);expect(stage).toHaveBeenCalledTimes(1);
   expect(vi.getTimerCount()).toBe(0);expect(network).not.toHaveBeenCalled();

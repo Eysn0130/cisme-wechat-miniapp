@@ -1,6 +1,6 @@
 @import "../../styles/order-product.wxss";
 @import "../../styles/read-loading.wxss";
-.orders-page {background:#f7f2f8;}
+.orders-page {background:var(--cisme-page);}
 .order-list {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:4px auto 16px;max-width:560px;}
 .order-card {display:block;box-sizing:border-box;width:100%;min-width:0;padding:14px;border:1rpx solid var(--cisme-line);border-radius:16px;background:#fff;text-align:left;line-height:1.45;white-space:normal;font-variant-numeric:tabular-nums;}
 .order-card__head,.order-card__foot,.order-amount {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;}

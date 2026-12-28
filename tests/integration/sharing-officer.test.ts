@@ -3817,3 +3817,63 @@ it('retries unavailable operations statements on idle days and matches a late re
   expect((await pool.query("SELECT FROM commission_ledger_entry WHERE order_id=$1 AND kind='settlement'",[s.sale.order.id])).rowCount).toBe(0);
  }finally{await db.end();}
 },20000);
+
+it('keeps local query denials outside the channel budget and audits only one exhausted-day recheck',async()=>{
+ const {requestProfitBillRecheck}=await import('../../services/api/src/sharingProfitBill');
+ const db=testPool();
+ try{
+  await db.query('CREATE TEMP TABLE sharing_profit_bill (LIKE public.sharing_profit_bill INCLUDING ALL)');
+  await db.query('CREATE TEMP TABLE audit_log (LIKE public.audit_log INCLUDING ALL)');
+  await db.query('CREATE TEMP TABLE commission_payment_inbox AS SELECT 1 AS id,$1::text AS merchant_id',[merchantId]);
+  await db.query(`CREATE TEMP TABLE sharing_profit_order AS
+   SELECT 1 AS payment_id,gen_random_uuid() AS order_id,'profit_sharing'::text AS channel,1 AS submissions,
+   'paid'::text AS state,clock_timestamp()-interval '2 days' AS started_at,
+   clock_timestamp()-interval '2 days' AS paid_at,NULL::timestamptz AS transfer_finished_at,NULL::text AS result_sha256`);
+  await db.query('CREATE TEMP TABLE sharing_profit_event (LIKE public.sharing_profit_event)');
+  const day=(await db.query("SELECT (started_at AT TIME ZONE 'Asia/Shanghai')::date::text AS d FROM sharing_profit_order")).rows[0].d;
+  const read=async()=>(await db.query("SELECT * FROM sharing_profit_bill WHERE bill_date=$1",[day])).rows[0];
+  const due=async()=>db.query("UPDATE sharing_profit_bill SET next_at=clock_timestamp() WHERE bill_date=$1",[day]);
+  let denied=true,called=0;
+  const b=new SharingProfitBills(db,config,merchantId,{async downloadProfitSharingBill(value){
+   expect(value).toBe(day);
+   if(denied)throw new DomainError('FORMAL_COMMERCE_NOT_AUTHORIZED','local',503);
+   called++;throw Error('synthetic unavailable');
+  }});
+  for(let n=0;n<6;n++){
+   await expect(b.runOne()).rejects.toMatchObject({code:'FORMAL_COMMERCE_NOT_AUTHORIZED'});
+   expect(await read()).toMatchObject({attempts:0,state:'pending',checked_at:null,lease:null});
+   await due();
+  }
+  denied=false;
+  for(let n=0;n<6;n++){
+   await expect(b.runOne()).rejects.toThrow('SHARING_BILL_UNAVAILABLE');
+   await due();
+  }
+  expect(await b.runOne()).toBe(false);
+  expect(called).toBe(6);
+  const grant=()=>'sample-grant-reference';
+  await expect(requestProfitBillRecheck(db,merchantId,day,6,()=>{throw Error('revoked');})).rejects.toThrow('revoked');
+  expect(await requestProfitBillRecheck(db,'unrelated',day,6,grant)).toBe(false);
+  expect(await requestProfitBillRecheck(db,merchantId,day,7,grant)).toBe(false);
+  expect(await requestProfitBillRecheck(db,merchantId,day,6,grant)).toBe(true);
+  expect(await requestProfitBillRecheck(db,merchantId,day,6,grant)).toBe(false);
+  expect((await db.query("SELECT FROM audit_log WHERE action='sharing.profit_bill.recheck'")).rowCount).toBe(1);
+  denied=true;
+  await expect(b.runOne()).rejects.toMatchObject({code:'FORMAL_COMMERCE_NOT_AUTHORIZED'});
+  expect(await read()).toMatchObject({attempts:6,state:'unavailable',lease:null,recheck_requested:true});
+  denied=false;await due();
+  await expect(b.runOne()).rejects.toThrow('SHARING_BILL_UNAVAILABLE');
+  expect(await read()).toMatchObject({attempts:7,lease:null,recheck_requested:false});
+  await due();expect(await b.runOne()).toBe(false);expect(called).toBe(7);
+  expect(await requestProfitBillRecheck(db,merchantId,day,7,grant)).toBe(true);
+  const future=new Date(Date.now()+91*86400000);
+  await db.query("UPDATE sharing_profit_bill SET lease=gen_random_uuid(),next_at=clock_timestamp()+interval '10 minutes'");
+  expect(await b.runOne(future)).toBe(false);
+  expect((await read()).recheck_requested).toBe(true);
+  await due();
+  expect(await b.runOne(future)).toBe(false);
+  expect(await read()).toMatchObject({attempts:7,state:'unavailable',lease:null,recheck_requested:false});
+  expect(await b.runOne(future)).toBe(false);expect(called).toBe(7);
+  expect((await db.query("SELECT FROM audit_log WHERE action='sharing.profit_bill.recheck_expired'")).rowCount).toBe(1);
+ }finally{await db.end();}
+});

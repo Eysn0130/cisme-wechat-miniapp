@@ -5,6 +5,7 @@ import type {AppConfig} from '@cisme/config';
 import {sharingOfficerAgreement,sharingOfficerProfitAgreement,sharingOfficerWalletAgreement,type Capability} from '@cisme/contracts';
 import {AuthorityService,memberAdministrationCapabilities,matchesMemberAdministrationRoot,requireActiveMemberWithClient} from './authority.js';
 import {transaction,type DbClient} from './db.js';
+import {sharingWalletSql,sharingWalletResult} from './sharingWalletTotals.js';
 import {commissionBuckets,roundedCommissionCents,sharingProfitAmounts} from './commissionPolicy.js';
 import {sharingFail as fail,sharingText as text,sharingId as id,sharingInt as int,sharingPolicyInput} from './sharingOfficerPolicy.js';
 import {pageLimit,pageScope,readPageCursor,finishPage} from './keysetPage.js';
@@ -264,32 +265,10 @@ export const verifiedSharingOrderSql=`s.program='sharing_officer' AND s.source_k
 const customerOrdersSql=`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql}
  AND s.referrer_member_id=$1
  AND (NOT s.attribution_review_pending OR s.attribution_review_cash_cents IS NOT NULL)`;
+const walletSql=sharingWalletSql(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1`);
 export async function sharingWalletTotals(client:DbClient,memberId:string,retired=false){
- const source=(await client.query(`${sharingOrderProjection} WHERE ${verifiedSharingOrderSql} AND s.referrer_member_id=$1`,[memberId])).rows;
- const rows=source.map(row=>sharingOrderView(row,retired));
- let awaitingTransferOrderId:string|null=null,earliestDeadline=Infinity;
- const orderMonths=[...new Set<string>(source.map(row=>new Date(+row.ordered_at+8*3600_000).toISOString().slice(0,7)))].sort().reverse();
- const metrics={attributionReviewCents:0,pendingCents:0,availableCents:0,paymentHeldCents:0,settledCents:0,outstandingRecoveryCents:0,recoveryCashCents:0,recoveryTaxCents:0,
-  paidMerchandiseCents:0,refundedMerchandiseCents:0,orderCount:rows.length};
- const breakdown={creditConvertedCents:0,recoveryCents:0,reservedRecoveryCents:0,netEarnedCents:0};
- for(const row of rows){
-  if(row.profitSharing?.state==='awaiting_confirmation'){
-   const deadline=new Date(row.profitSharing.transferDeadline).getTime();
-   if(deadline<earliestDeadline||(deadline===earliestDeadline&&awaitingTransferOrderId&&row.id<awaitingTransferOrderId)){
-    earliestDeadline=deadline;awaitingTransferOrderId=row.id;
-   }
-  }
-  for(const key of ['availableCents','paymentHeldCents','settledCents','outstandingRecoveryCents','recoveryCashCents','recoveryTaxCents'] as const)metrics[key]+=row[key];
-  for(const key of ['creditConvertedCents','recoveryCents','reservedRecoveryCents','netEarnedCents'] as const)breakdown[key]+=row[key];
-  metrics.attributionReviewCents+=row.attributionReviewCents??0;
-  metrics.pendingCents+=row.pendingCents+row.paymentHeldCents-row.reservedRecoveryCents;
-  metrics.paidMerchandiseCents+=row.cashMerchandiseCents;
-  metrics.refundedMerchandiseCents+=row.refundedMerchandiseCents;
- }
- const paid=(await client.query(`SELECT COALESCE(sum(tax_cents),0)::text AS tax,COALESCE(sum(net_cents),0)::text AS net
-  FROM (SELECT tax_cents,net_cents FROM sharing_settlement_line WHERE member_id=$1 AND state='paid'
-  UNION ALL SELECT tax_cents,net_cents FROM sharing_profit_order WHERE member_id=$1 AND state IN ('paid','closed')) payments`,[memberId])).rows[0];
- return {metrics:{...metrics,settledTaxCents:Number(paid.tax),settledNetCents:Number(paid.net)},breakdown,orderMonths,awaitingTransferOrderId};
+ const {rows}=await client.query(walletSql,[memberId,retired,new Date(Date.now())]);
+ return sharingWalletResult(rows[0]);
 }
 
 export class SharingOfficerService {

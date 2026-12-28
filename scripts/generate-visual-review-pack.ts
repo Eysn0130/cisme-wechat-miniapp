@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { copyFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
 import { inspectMiniProgramPackage } from "./miniprogram-package-lib";
+
+import { digest, evidencePaths, present, rawPath, readFrame, readReviewBase, writeCandidate, type Frame, type Review } from "./visual-review-evidence";
 
 const reviewId = process.argv[2];
 if (!reviewId || !/^[a-z0-9][a-z0-9+._-]{11,119}$/i.test(reviewId)) {
@@ -75,10 +77,6 @@ function csv(value: unknown): string {
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-function slug(route: string): string {
-  return route.replaceAll("/", "__");
-}
-
 const fixtureRouteByPath = new Map<string, { path: string; query: string }>();
 for (const [name, entry] of Object.entries(acceptanceFixture?.routes ?? {})) {
   if (name === "communityDeleted" || fixtureRouteByPath.has(entry.path)) continue;
@@ -130,28 +128,14 @@ async function titleFor(route: string): Promise<string> {
   }
 }
 
-async function exists(path: string): Promise<boolean> {
-  try { return (await stat(path)).isFile(); } catch { return false; }
-}
-
-async function sha256(path: string): Promise<string> {
-  return createHash("sha256").update(await readFile(path)).digest("hex");
-}
-
-async function pngDescriptor(path: string) {
-  const content = await readFile(path);
-  if (content.length < 24 || !content.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
-    throw new Error(`Expected PNG evidence: ${path}`);
-  }
-  const metadata = await stat(path);
-  return {
-    sha256: createHash("sha256").update(content).digest("hex"),
-    bytes: content.length,
-    widthPx: content.readUInt32BE(16),
-    heightPx: content.readUInt32BE(20),
-    capturedAt: metadata.mtime.toISOString()
-  };
-}
+const review: Review = {
+  root: repositoryRoot, directory: outputRoot, sourceSha256: inspection.actual.sourceSha256,
+  fixtureSha256: fixtureSource ? digest(await readFile(resolve(repositoryRoot, fixtureSource))) : null,
+  queries: new Map(routes.map(route => [route, queryFor(route)]))
+};
+const base = await readReviewBase(review);
+if (await present(evidencePaths(review).health)) throw new Error("Existing health record. Use --finalize-only or a new review ID.");
+const bound = await present(join(outputRoot, "source-manifest.json"));
 
 await Promise.all([
   mkdir(screenshotRoot, { recursive: true }),
@@ -164,18 +148,18 @@ const head = git("rev-parse", "HEAD");
 const branch = git("branch", "--show-current") || "DETACHED";
 const porcelain = git("status", "--porcelain=v1").split("\n").filter(Boolean);
 const sourceRevision = `local-worktree:${head.slice(0, 12)}+${inspection.actual.sourceSha256.slice(0, 12)}`;
-const screenshotIndex: Array<{ route: string; path: string; sha256: string; bytes: number; widthPx: number; heightPx: number; capturedAt: string }> = [];
-
+const screenshotIndex: Frame[] = [];
 const routeRows: string[][] = [[
   "route", "query", "page title", "group", "role", "state", "environment", "fixture", "screenshot path",
   "source revision", "device/simulator", "WeChat/base-library/tool version", "capture time", "verification status", "missing reason"
 ]];
 for (const route of routes) {
-  const screenshotRelative = `screenshots/raw/${slug(route)}.png`;
+  const screenshotRelative = rawPath(route);
   const screenshotAbsolute = join(outputRoot, screenshotRelative);
-  const screenshotPresent = await exists(screenshotAbsolute);
-  const screenshot = screenshotPresent ? await pngDescriptor(screenshotAbsolute) : null;
-  if (screenshot) screenshotIndex.push({ route, path: screenshotRelative, ...screenshot });
+  const screenshotPresent = await present(screenshotAbsolute);
+  if (screenshotPresent && !bound) throw new Error("Unbound screenshot directory. Prepare a new review before capture.");
+  const screenshot = screenshotPresent ? await readFrame(review, route) : null;
+  if (screenshot) screenshotIndex.push(screenshot);
   routeRows.push([
     route,
     queryFor(route),
@@ -254,6 +238,7 @@ await Promise.all([
 const sourceManifest = {
   schemaVersion: 1,
   reviewId,
+  fixtureSha256: review.fixtureSha256,
   generatedAt,
   repository: { root: repositoryRoot, branch, head, dirty: porcelain.length > 0, porcelainEntryCount: porcelain.length },
   sourceRevision,
@@ -385,6 +370,9 @@ async function filesUnder(directory: string): Promise<string[]> {
   return nested.flat();
 }
 
+// The capture runner adds native outcomes once every route and its original frame agree.
+if (!process.argv.includes("--prepare-only")) await writeCandidate(review, base, screenshotIndex);
+
 const artifactFiles = (await filesUnder(outputRoot))
   .filter((file) => basename(file) !== "SHA256SUMS")
   .sort((a, b) => a.localeCompare(b));
@@ -395,52 +383,5 @@ for (const file of artifactFiles) {
 }
 await writeFile(join(outputRoot, "SHA256SUMS"), sums.join("\n") + "\n");
 
-const acceptancePath = resolve(repositoryRoot, "docs/evidence/visual/current-source-acceptance.json");
-const acceptance = JSON.parse(await readFile(acceptancePath, "utf8")) as {
-  packageSourceSha256: string;
-  finalResult: string;
-  evidenceIndex: Record<string, unknown>;
-  devtools: unknown;
-  routeCoverage: Array<{ route: string; matrixComplete: boolean; result: string; evidenceFiles: string[];
-    states?: Array<{state:string;result:string;reason?:string;evidenceFiles:string[]}> }>;
-};
-if (acceptance.packageSourceSha256 !== inspection.actual.sourceSha256) throw new Error("Current-source acceptance manifest hash mismatch");
-// Replace prior generated default frames, but keep separately captured states
-// from this exact package. The guest, pre-consent and error frames are not
-// interchangeable with an authenticated healthy-route screenshot.
-const supplementalNative = Object.entries(acceptance.evidenceIndex ?? {}).filter(([path, raw]) => {
-  const descriptor = raw as Record<string, unknown>;
-  return descriptor.kind === "route_native"
-    && descriptor.packageSourceSha256 === inspection.actual.sourceSha256
-    && typeof descriptor.route === "string"
-    && descriptor.state !== "default-entry"
-    && !path.includes("/screenshots/raw/");
-});
-const evidenceIndex: Record<string, unknown> = Object.fromEntries(supplementalNative);
-for (const screenshot of screenshotIndex) {
-  const repositoryPath = relative(repositoryRoot, join(outputRoot, screenshot.path));
-  evidenceIndex[repositoryPath] = { sha256: screenshot.sha256, bytes: screenshot.bytes, mimeType: "image/png", widthPx: screenshot.widthPx,
-    heightPx: screenshot.heightPx, kind: "route_native", packageSourceSha256: inspection.actual.sourceSha256, route: screenshot.route, state: "default-entry",
-    viewport: `${screenshot.widthPx}x${screenshot.heightPx}`, platform: undefined };
-  const coverage = acceptance.routeCoverage.find((entry) => entry.route === screenshot.route);
-  if (coverage) {
-    coverage.evidenceFiles = [...supplementalNative.filter(([, raw]) => (raw as Record<string, unknown>).route === screenshot.route).map(([path]) => path), repositoryPath];
-    coverage.matrixComplete = false;
-    coverage.result = "blocked";
-    // A default frame must be referenced by the default state, never promoted
-    // to every interaction. Supplemental states stay in the route index only.
-    for (const state of coverage.states ?? []) {
-      state.evidenceFiles = state.state === "default" ? [repositoryPath] : [];
-      state.result = "blocked";
-      state.reason = state.state === "default" ? "Current native baseline captured; visual acceptance remains open." : "State-specific native evidence is still required.";
-    }
-  }
-}
-acceptance.evidenceIndex = evidenceIndex;
-// A generator has not executed compile/console/network checks. Only the
-// successful capture runner may publish their observed counts and evidence.
-acceptance.devtools = null;
-acceptance.finalResult = "blocked";
-await writeFile(acceptancePath, JSON.stringify(acceptance, null, 2) + "\n");
 console.log(JSON.stringify({ reviewId, outputRoot, sourceSha256: inspection.actual.sourceSha256, routes: routes.length,
   screenshots: sourceManifest.capture.capturedRawScreenshots, checksums: sums.length }, null, 2));

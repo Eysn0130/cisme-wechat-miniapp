@@ -58,7 +58,13 @@ for (const [icon, variants] of Object.entries(process.argv.includes("--navigatio
       : icon === "plus"
         ? await readFile(resolve(source, "../regular/plus.svg"), "utf8")
         : svg;
-    await writeFile(resolve(destination, `${icon}-${variant}.svg`), sourceSvg.replaceAll("currentColor", color));
+    let output = sourceSvg.replaceAll("currentColor", color);
+    if (icon === "arrow-left" && variant === "ink") {
+      // The compact native back control uses an extra outline in the 256-unit viewBox.
+      if (output.split("<path ").length !== 2) throw new Error("ARROW_LEFT_SOURCE_CHANGED");
+      output = output.replace("<path ", `<path stroke="${color}" stroke-width="8" stroke-linejoin="round" `);
+    }
+    await writeFile(resolve(destination, `${icon}-${variant}.svg`), output);
     count += 1;
   }
 }

@@ -27,6 +27,21 @@ export function formalRefundSubmissionLane(protocol:Pick<NonNullable<ReturnType<
     protocol.authorizeCommerce('refund.submit');
   },run:()=>refunds.processDue(20)};
 }
+
+// The submission path already queries before creating or retrying a refund.
+// When writes are paused, only an independently authorized signed GET may
+// recover an interrupted dispatch. Never fall back after a failed run.
+export function formalRefundRecoveryLane(
+  protocol:Pick<NonNullable<ReturnType<typeof formalPaymentProtocol>>,'authorizeCommerce'|'authorizeRecovery'>,
+  refunds:Pick<RefundCommandService,'processDue'|'reconcileDispatched'>
+){
+  const submission=formalRefundSubmissionLane(protocol,refunds);
+  return {authorize:()=>protocol.authorizeRecovery('refund.query'),run:()=>{
+    try{submission.authorize();}
+    catch{return refunds.reconcileDispatched(20);}
+    return submission.run();
+  }};
+}
 export function startFormalRecoveryWorker(config:AppConfig,pool:pg.Pool,
   protocol:NonNullable<ReturnType<typeof formalPaymentProtocol>>,onError:(error:unknown)=>void){
   const profile=config.commerce.formalProtocol!;
@@ -42,7 +57,7 @@ export function startFormalRecoveryWorker(config:AppConfig,pool:pg.Pool,
       {authorize:()=>protocol.authorizeRecovery('payment.query'),
         run:()=>reconcileExpiredPaymentAttempts(pool,protocol.channel,protocol.inbox,profile)},
       {authorize:()=>{},run:()=>expirePendingOrders(pool,new Date(),20,true)},
-      formalRefundSubmissionLane(protocol,refunds)
+      formalRefundRecoveryLane(protocol,refunds)
     ]);
     if(results.some(r=>r.status==='failed'))onError(new Error('FORMAL_RECOVERY_LANE_FAILED'));
     return false;

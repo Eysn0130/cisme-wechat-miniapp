@@ -62,7 +62,13 @@ export function startSharingPayments(config:AppConfig,pool:pg.Pool,protocol:Retu
   const profitWorker=startWorkerLoop(()=>profitProcessor.runOne(),
     error=>console.error('CISME_SHARING_PROFIT_FAILED',safeFailureFields(error)),5000);
   const profitBills=new SharingProfitBills(pool,config,profile.merchantId,protocol.channel);
-  const billWorker=startWorkerLoop(()=>profitBills.runOne(),
+  const billWorker=startWorkerLoop(async()=>{
+    // Guard the database claim too. The HTTP transport rechecks the live
+    // approval immediately before dispatch, including after a rotation.
+    if(!protocol.authorizeCommerce)return false;
+    protocol.authorizeCommerce('profitsharing.query');
+    return profitBills.runOne();
+  },
     error=>console.error('CISME_SHARING_BILL_FAILED',safeFailureFields(error)),15*60_000);
   return {async stop(){await Promise.all([
     enrollmentWorker?.stop(),transferBillWorker?.stop(),conflictWorker?.stop(),billWorker.stop(),profitWorker.stop()

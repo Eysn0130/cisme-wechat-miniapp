@@ -502,44 +502,81 @@ export class RefundCommandService{
   }
 
   async reconcileAccepted(limit=20){
-    const claimed=(await this.pool.query<{id:string}>(`WITH due AS (
-      SELECT id FROM commission_refund_intent WHERE state='prepared' AND submission_state='accepted'
-        AND submission_next_attempt_at<=clock_timestamp()
-        AND (reconcile_lease_until IS NULL OR reconcile_lease_until<clock_timestamp())
-      ORDER BY submission_next_attempt_at,id LIMIT $1 FOR UPDATE SKIP LOCKED
-    ) UPDATE commission_refund_intent i SET reconcile_lease_until=clock_timestamp()+interval '30 seconds'
-      FROM due WHERE i.id=due.id RETURNING i.id`,[limit])).rows;
+    return this.queryOriginals("accepted",limit);
+  }
+
+  /** Recovery-only grant: no path from here to createRefund, including after
+   * a signed NOT_FOUND. Keep never-dispatched and quarantined intents parked. */
+  async reconcileDispatched(limit=20){
+    return this.queryOriginals("unknown",limit);
+  }
+
+  private async queryOriginals(state:"accepted"|"unknown",limit:number){
+    const dispatched=state==="unknown";
+    // Share the submission lease on unknown rows. A grant change or another
+    // process cannot start a concurrent resubmission on a live query lease.
+    const lease=dispatched?"submission_lease_until":"reconcile_lease_until";
+    const token=dispatched?"submission_lease_token":"reconcile_lease_token";
+    const owned=`id=$1 AND state='prepared' AND submission_state=$2 AND ${token}=$3
+      AND submission_quarantined_at IS NULL AND ${lease}>clock_timestamp()`;
     const results:{id:string;state:string}[]=[];
-    for(const {id:targetId} of claimed){
+    for(let index=0;index<limit;index++){
+      // Start the clock per refund, not for a whole serial batch of network calls.
+      const claim=(await this.pool.query<{id:string;owner:string}>(`WITH due AS (
+        SELECT id FROM commission_refund_intent WHERE state='prepared' AND submission_state=$1
+          AND execution_kind='wechat' AND submission_quarantined_at IS NULL
+          AND ($1='accepted' OR first_dispatch_started_at IS NOT NULL)
+          AND submission_next_attempt_at<=clock_timestamp()
+          AND (${lease} IS NULL OR ${lease}<clock_timestamp())
+          AND NOT(id=ANY($2::uuid[]))
+        ORDER BY submission_next_attempt_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
+      ) UPDATE commission_refund_intent i SET ${lease}=clock_timestamp()+interval '30 seconds',
+          ${token}=gen_random_uuid()
+        FROM due WHERE i.id=due.id RETURNING i.id,i.${token} AS owner`,
+        [state,results.map(item=>item.id)])).rows[0];
+      if(!claim)break;
+      const targetId=claim.id,keys=[targetId,state,claim.owner];
       try{
         const row=(await this.pool.query<IntentRow>(`SELECT i.*,o.order_number,o.total_cents,
           p.provider_transaction_id,p.amount_cents AS paid_cents,p.merchant_id,
-          COALESCE(v.payer_total_cents,p.amount_cents) AS verified_payer_cents,
-          r.reason AS request_reason FROM commission_refund_intent i
+          COALESCE(v.payer_total_cents,p.amount_cents) AS verified_payer_cents
+          FROM commission_refund_intent i
           JOIN commerce_order o ON o.id=i.order_id JOIN commission_payment_inbox p ON p.id=i.payment_inbox_id
           LEFT JOIN commerce_verified_payment_amount v ON v.payment_inbox_id=p.id
-          LEFT JOIN commerce_refund_request r ON r.id=i.request_id WHERE i.id=$1`,[targetId])).rows[0];
-        if(!row||row.state!=="prepared"){
-          results.push({id:targetId,state:"already_terminal"});continue;
+          WHERE i.id=$1 AND i.state='prepared' AND i.submission_state=$2
+            AND i.${token}=$3 AND i.${lease}>clock_timestamp()`,keys)).rows[0];
+        if(!row){
+          results.push({id:targetId,state:"no_longer_owned"});continue;
         }
         const evidence=await this.channel.queryRefundByMerchantRefundNumberWithEvidence(this.binding(row));
+        // Fence stale responses before handing off to the existing verified
+        // inbox. A callback that already closed the intent also wins here.
+        const active=await this.pool.query(`UPDATE commission_refund_intent SET
+          ${lease}=clock_timestamp()+interval '30 seconds' WHERE ${owned}`,keys);
+        if(!active.rowCount){
+          results.push({id:targetId,state:"no_longer_owned"});continue;
+        }
         await this.recordChannelAcceptance(targetId,"signed_query",evidence);
-        const fact=evidence.fact;
-        const terminal=fact.status!=="PROCESSING";
-        if(terminal)await this.inbox.receiveQueried(this.channel,targetId);
-        await this.pool.query(`UPDATE commission_refund_intent SET reconcile_lease_until=NULL,
+        const terminal=evidence.fact.status!=="PROCESSING";
+        if(terminal)await this.inbox.receiveQueried(this.channel,targetId,async client=>{
+          const current=await client.query(`SELECT id FROM commission_refund_intent
+            WHERE ${owned} FOR NO KEY UPDATE`,keys);
+          if(!current.rowCount)throw new DomainError("REFUND_LEASE_LOST","退款核对任务已变更",409);
+        });
+        const updated=await this.pool.query(`UPDATE commission_refund_intent SET
+          ${lease}=NULL,${token}=NULL,submission_state='accepted',submission_last_error_code=NULL,
           reconcile_attempt_count=LEAST(1000,reconcile_attempt_count+1),reconcile_last_error_code=NULL,
           submission_next_attempt_at=clock_timestamp()+
             (LEAST(1800000,60000*POWER(2,LEAST(5,reconcile_attempt_count)))::integer*interval '1 millisecond')
-          WHERE id=$1 AND state='prepared' AND submission_state='accepted'`,[targetId]);
-        results.push({id:targetId,state:terminal?"verified_fact_pending":"processing"});
+          WHERE ${owned}`,keys);
+        results.push({id:targetId,state:!updated.rowCount?"no_longer_owned":terminal?"verified_fact_pending":"processing"});
       }catch(error){
         const code=error instanceof DomainError&&/^[A-Z0-9_]{3,80}$/.test(error.code)?error.code:"CHANNEL_UNAVAILABLE";
-        await this.pool.query(`UPDATE commission_refund_intent SET reconcile_lease_until=NULL,
-          reconcile_attempt_count=LEAST(1000,reconcile_attempt_count+1),reconcile_last_error_code=$2,
+        const updated=await this.pool.query(`UPDATE commission_refund_intent SET ${lease}=NULL,${token}=NULL,
+          reconcile_attempt_count=LEAST(1000,reconcile_attempt_count+1),reconcile_last_error_code=$4,
           submission_next_attempt_at=clock_timestamp()+interval '5 minutes'
-          WHERE id=$1 AND state='prepared' AND submission_state='accepted'`,[targetId,code]);
-        results.push({id:targetId,state:"retry_scheduled"});
+          WHERE ${owned}`,[...keys,code]);
+        results.push({id:targetId,state:updated.rowCount?"retry_scheduled":"no_longer_owned"});
       }
     }
     return results;

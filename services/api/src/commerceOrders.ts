@@ -696,43 +696,69 @@ const expiredPaymentClosable=`(p.state='closed' OR (p.state IN ('prepared','unkn
   AND p.prepay_id IS NULL AND (p.request_lease_until IS NULL OR p.request_lease_until<=clock_timestamp())))`;
 
 export async function expirePendingOrders(pool: pg.Pool, now = new Date(), limit = 50, verified = false): Promise<number> {
-  return transaction(pool,async client=>{
-    const orders=await client.query<OrderRow>(`SELECT o.* FROM commerce_order o WHERE o.status='pending_payment'
-      AND o.transaction_source_kind=$3 AND o.expires_at<=$1
-      ${verified?`AND EXISTS(SELECT 1 FROM commerce_payment_attempt p WHERE p.order_id=o.id AND ${expiredPaymentClosable})
-        AND NOT EXISTS(SELECT 1 FROM commission_payment_inbox f WHERE f.order_id=o.id)`:''}
-      ORDER BY o.expires_at,o.id LIMIT $2 FOR UPDATE OF o SKIP LOCKED`,[now,limit,verified?'verified_commerce':'synthetic_nonproduction']);
-    let expired=0;
-    for(const order of orders.rows){
-      if(verified){
-        const closable=(await client.query<{id:string;state:string}>(`SELECT p.id,p.state FROM commerce_payment_attempt p
-          WHERE p.order_id=$1 AND ${expiredPaymentClosable}
-            AND NOT EXISTS(SELECT 1 FROM commission_payment_inbox f WHERE f.order_id=$1) FOR UPDATE`,[order.id])).rows[0];
-        if(!closable)continue;
-        if(closable.state!=='closed')await client.query(`UPDATE commerce_payment_attempt SET state='closed',
-          request_lease_until=NULL,updated_at=clock_timestamp() WHERE id=$1`,[closable.id]);
-        if(money(order.credit_tender_cents)>0)await releaseReservedCreditForCheckout(client,order.id,Number(order.credit_tender_cents),'worker:order-expiry');
-      }
-      await settleOrderPoints(client,order.id,'release',now);
-      await settlePurchaseCoupon(client,order.id,'release',now);
-      const reservations=await client.query<{id:string;sku_id:string;quantity:number}>("SELECT id,sku_id,quantity FROM commerce_inventory_reservation WHERE order_id=$1 AND status='active' FOR UPDATE",[order.id]);
-      for(const reservation of reservations.rows){
-        const inventory=await client.query<{reserved_quantity:number}>("SELECT reserved_quantity FROM catalog_inventory_level WHERE sku_id=$1 FOR UPDATE",[reservation.sku_id]);
-        if(!inventory.rows[0]||inventory.rows[0].reserved_quantity<reservation.quantity)throw new DomainError("INVENTORY_RESERVATION_DRIFT","Inventory reservation drift",500);
-        await client.query("UPDATE catalog_inventory_level SET reserved_quantity=reserved_quantity-$2,version=version+1,updated_by='worker:order-expiry',updated_at=$3 WHERE sku_id=$1",[reservation.sku_id,reservation.quantity,now]);
-        await client.query("UPDATE commerce_inventory_reservation SET status='released',released_at=$2,release_reason='PAYMENT_WINDOW_EXPIRED' WHERE id=$1",[reservation.id,now]);
-      }
-      const nextVersion=order.version+1;
-      await client.query("UPDATE commerce_order SET status='expired',expired_at=$2,terminal_reason='PAYMENT_WINDOW_EXPIRED',version=$3,updated_at=$2 WHERE id=$1",[order.id,now,nextVersion]);
-      await client.query(`INSERT INTO commerce_order_transition(order_id,from_status,to_status,reason_code,actor_principal_id,order_version,occurred_at)
-        VALUES($1,'pending_payment','expired','PAYMENT_WINDOW_EXPIRED','worker:order-expiry',$2,$3)`,[order.id,nextVersion,now]);
-      await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,before_state,after_state,trace_id)
-        VALUES('worker:order-expiry','commerce.order.expire','commerce_order',$1,'PAYMENT_WINDOW_EXPIRED',$2,$3,gen_random_uuid()::text)`,
-        [order.id,{status:order.status,version:order.version},{status:"expired",version:nextVersion}]);
-      await enqueue(client,{eventType:"commerce.order.expired.v1",aggregateType:"commerce_order",aggregateId:order.id,aggregateVersion:nextVersion,
-        businessKey:`commerce-order:${order.id}:v${nextVersion}`,payload:{orderId:order.id,status:"expired",reasonCode:"PAYMENT_WINDOW_EXPIRED"},occurredAt:now});
-      expired++;
+  const source=verified?'verified_commerce':'synthetic_nonproduction';
+  const attempted:string[]=[];
+  let expired=0;
+  // Keep the payment check, inventory, benefits and outbox atomic for one
+  // order. A broken reservation must never roll back another buyer's expiry.
+  for(let index=0;index<limit;index++){
+    let selected:{id:string;version:number;expiry_attempt_count:number}|undefined;
+    try{
+      const result=await transaction(pool,async client=>{
+        const order=(await client.query<OrderRow & {expiry_attempt_count:number}>(`SELECT o.* FROM commerce_order o
+          WHERE o.status='pending_payment' AND o.transaction_source_kind=$3 AND o.expires_at<=$1
+            AND (o.expiry_retry_at IS NULL OR o.expiry_retry_at<=$1) AND NOT(o.id=ANY($2::uuid[]))
+            ${verified?`AND EXISTS(SELECT 1 FROM commerce_payment_attempt p WHERE p.order_id=o.id AND ${expiredPaymentClosable})
+              AND NOT EXISTS(SELECT 1 FROM commission_payment_inbox f WHERE f.order_id=o.id)`:''}
+          ORDER BY o.expires_at,o.id LIMIT 1 FOR UPDATE OF o SKIP LOCKED`,[now,attempted,source])).rows[0];
+        if(!order)return null;
+        selected=order;
+        attempted.push(order.id);
+        if(verified){
+          const closable=(await client.query<{id:string;state:string}>(`SELECT p.id,p.state FROM commerce_payment_attempt p
+            WHERE p.order_id=$1 AND ${expiredPaymentClosable}
+              AND NOT EXISTS(SELECT 1 FROM commission_payment_inbox f WHERE f.order_id=$1) FOR UPDATE`,[order.id])).rows[0];
+          if(!closable)return false;
+          if(closable.state!=='closed')await client.query(`UPDATE commerce_payment_attempt SET state='closed',
+            request_lease_until=NULL,updated_at=clock_timestamp() WHERE id=$1`,[closable.id]);
+          if(money(order.credit_tender_cents)>0)await releaseReservedCreditForCheckout(client,order.id,Number(order.credit_tender_cents),'worker:order-expiry');
+        }
+        await settleOrderPoints(client,order.id,'release',now);
+        await settlePurchaseCoupon(client,order.id,'release',now);
+        const reservations=await client.query<{id:string;sku_id:string;quantity:number}>("SELECT id,sku_id,quantity FROM commerce_inventory_reservation WHERE order_id=$1 AND status='active' FOR UPDATE",[order.id]);
+        for(const reservation of reservations.rows){
+          const inventory=await client.query<{reserved_quantity:number}>("SELECT reserved_quantity FROM catalog_inventory_level WHERE sku_id=$1 FOR UPDATE",[reservation.sku_id]);
+          if(!inventory.rows[0]||inventory.rows[0].reserved_quantity<reservation.quantity)throw new DomainError("INVENTORY_RESERVATION_DRIFT","Inventory reservation drift",500);
+          await client.query("UPDATE catalog_inventory_level SET reserved_quantity=reserved_quantity-$2,version=version+1,updated_by='worker:order-expiry',updated_at=$3 WHERE sku_id=$1",[reservation.sku_id,reservation.quantity,now]);
+          await client.query("UPDATE commerce_inventory_reservation SET status='released',released_at=$2,release_reason='PAYMENT_WINDOW_EXPIRED' WHERE id=$1",[reservation.id,now]);
+        }
+        const nextVersion=order.version+1;
+        await client.query("UPDATE commerce_order SET status='expired',expired_at=$2,terminal_reason='PAYMENT_WINDOW_EXPIRED',version=$3,updated_at=$2,expiry_retry_at=NULL,expiry_last_error_code=NULL WHERE id=$1",[order.id,now,nextVersion]);
+        await client.query(`INSERT INTO commerce_order_transition(order_id,from_status,to_status,reason_code,actor_principal_id,order_version,occurred_at)
+          VALUES($1,'pending_payment','expired','PAYMENT_WINDOW_EXPIRED','worker:order-expiry',$2,$3)`,[order.id,nextVersion,now]);
+        await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,before_state,after_state,trace_id)
+          VALUES('worker:order-expiry','commerce.order.expire','commerce_order',$1,'PAYMENT_WINDOW_EXPIRED',$2,$3,gen_random_uuid()::text)`,
+          [order.id,{status:order.status,version:order.version},{status:"expired",version:nextVersion}]);
+        await enqueue(client,{eventType:"commerce.order.expired.v1",aggregateType:"commerce_order",aggregateId:order.id,aggregateVersion:nextVersion,
+          businessKey:`commerce-order:${order.id}:v${nextVersion}`,payload:{orderId:order.id,status:"expired",reasonCode:"PAYMENT_WINDOW_EXPIRED"},occurredAt:now});
+        return true;
+      },"READ COMMITTED",1);
+      if(result===null)break;
+      if(result)expired++;
+    }catch(error){
+      if(!selected)throw error;
+      const code=error instanceof DomainError&&/^[A-Z0-9_]{3,80}$/.test(error.code)?error.code:"ORDER_EXPIRY_FAILED";
+      // The failed transaction has rolled back. A concurrent payment,
+      // cancellation, completed expiry or newer retry must win this race.
+      const scheduled=await pool.query(`UPDATE commerce_order SET
+          expiry_attempt_count=LEAST(1000,expiry_attempt_count+1),expiry_last_error_code=$4,
+          expiry_retry_at=GREATEST($1::timestamptz,clock_timestamp())+
+            make_interval(secs=>LEAST(3600,30*power(2,LEAST(expiry_attempt_count,7))))
+        WHERE id=$2 AND version=$3 AND status='pending_payment' AND transaction_source_kind=$5
+          AND expiry_attempt_count=$6 AND (expiry_retry_at IS NULL OR expiry_retry_at<=$1)`,
+        [now,selected.id,selected.version,code,source,selected.expiry_attempt_count]);
+      if(scheduled.rowCount)console.error("CISME_ORDER_EXPIRY_RETRY_SCHEDULED",code);
     }
-    return expired;
-  },"READ COMMITTED",1);
+  }
+  return expired;
 }
