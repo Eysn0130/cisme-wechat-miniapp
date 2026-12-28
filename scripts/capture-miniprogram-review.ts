@@ -216,7 +216,7 @@ if (!resumed) {
 const routesCsvPath = resolve(reviewRoot, "routes.csv");
 const routesCsv = (await readFile(routesCsvPath, "utf8"))
   .replaceAll("CAPTURED_NOT_VISUALLY_ACCEPTED", "HEALTHY_RUNTIME_FRAME_CAPTURED_REVIEW_OPEN")
-  .replaceAll("Route-specific authenticated/default frame captured after health preflight; interaction/device matrices still require review", "API/session/runtime health passed; visual interaction and physical-device matrices remain open");
+  .replaceAll("Route-specific authenticated/default frame captured after health preflight; interaction and responsive matrices still require review", "API/session/runtime health passed; visual interaction and responsive matrices remain open");
 await writeFile(routesCsvPath, routesCsv);
 
 const sourceManifestPath = resolve(reviewRoot, "source-manifest.json");

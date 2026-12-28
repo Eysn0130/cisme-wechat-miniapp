@@ -3929,26 +3929,13 @@
   "devices": [
     {
       "platform": "ios",
-      "result": "blocked",
-      "packageSourceSha256": null,
+      "result": "not_tested",
       "evidenceFiles": []
     },
     {
       "platform": "android",
-      "result": "waived",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "evidenceFiles": [],
-      "ownerWaiver": {
-        "authority": "project_owner",
-        "scope": "android_physical_device",
-        "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-        "decisionDate": "2026-12-28",
-        "question": "这台 Mac 当前没有识别到可操作的 iPhone 或 Android 真机。你现在能提供哪种真机验收条件？可直接用手机微信打开已选的 0.1.115 体验版，录屏后发到这里，也可以把已解锁的手机连接这台 Mac 并告诉我。无需提供账号密码或验证码。",
-        "answer": "真机验收不是必须项，请你自行完成",
-        "currentVersion": "0.1.121",
-        "currentDecision": "已经确认的界面不要重复验收，真机验收不是必须项，缺少的验收凭据全部补齐，发现问题及时修正，不能降低任何验收标准。",
-        "scopeNote": "首轮问答仅供溯源。本版依据经营者在确认 0.1.121 后对 52 项门禁的再次明确指示。只处理 Android，不冒充测试通过。"
-      }
+      "result": "not_tested",
+      "evidenceFiles": []
     }
   ],
   "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
@@ -3957,10 +3944,10 @@
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
       "severity": "P1",
       "status": "blocked",
-      "reason": "本包仍缺完整的逐页独立参考、同状态原生图和对照。Android 按本版经营者决定记录为豁免。未将模拟器记录当成 iOS 真机凭据。"
+      "reason": "本包仍缺逐页同状态、同数据、同文案、同视口和同裁切的完整参考、原生与对照记录。模拟器输入回读和历史截图只证明原有观察范围。"
     }
   ],
-  "note": "原始开发工具回执覆盖 4 个行为变动页。另补 83 个未记录状态的 101 张定向观察，按原图摘要索引。观察范围包括合成数据、只读筛选及内存投影，不能替代独立参考和同状态对照。37 条不适用依据仅覆盖指定路由与状态。",
+  "note": "原始开发工具回执覆盖 4 个行为变动页。另补 83 个未记录状态的 101 张定向观察，按原图摘要索引。观察范围包括合成数据、只读筛选及内存投影，不能替代独立参考和同状态对照。37 条不适用依据仅覆盖指定路由与状态。 iOS 和 Android 真机均为选测，本包均未实测。",
   "previousSourceRecord": {
     "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
     "scope": "0.1.120 对照材料与控制台缓冲区记录保留在原提交。不得自动沿用至当前源码。"

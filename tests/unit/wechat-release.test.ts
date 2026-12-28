@@ -267,9 +267,12 @@ describe("WeChat release preflight", () => {
       const qa = await evaluateDesignQaEvidence();
       const gateError = (error: string) => error.startsWith("DESIGN_QA_") || error.startsWith("MINIPROGRAM_PACKAGE:");
       expect(release.errors.filter(gateError)).toEqual(qa.releaseErrors);
-      expect(release.waivedDeviceTests).toEqual(qa.waivedDeviceTests);
       expect(trial.errors.filter(gateError)).toEqual(qa.structuralErrors);
-      expect(trial.waivedDeviceTests).toEqual([]);
+      for (const receipt of [trial, release]) {
+        expect(receipt.optionalDeviceTests).toEqual(qa.optionalDeviceTests);
+        expect(receipt.legacyEmptyDeviceTests).toEqual(qa.legacyEmptyDeviceTests);
+        expect(receipt.waivedDeviceTests).toEqual(qa.waivedDeviceTests);
+      }
       for (const [receipt, target] of [[trial, "trial"], [release, "release"]] as const) {
         expect(receipt.errors).toContain("PUBLIC_LEGAL_BOOTSTRAP_FAILED:LEGAL_NOT_PUBLISHED");
         expect(receipt.publicLegalProbe).toMatchObject({ origin: miniProgramApiOrigins[target], path: "/v1/legal", ok: false, code: "LEGAL_NOT_PUBLISHED", status: 200 });

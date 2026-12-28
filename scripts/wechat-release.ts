@@ -90,29 +90,24 @@ const errors = command === "upload"
       privacyCheckEnabled:appConfig.__usePrivacyCheck__===true,devtoolsCliAvailable:await exists(devtoolsCli),
       trialApiOrigin:miniProgramApiOrigins.trial,releaseApiOrigin:miniProgramApiOrigins.release})
   : validateWeChatRelease(releaseInput);
-let waivedDeviceTests: string[] = [];
+const designQa = target !== "local" ? await evaluateDesignQaEvidence(root) : null;
+const deviceChecks = {
+  optionalDeviceTests: designQa?.optionalDeviceTests ?? null,
+  legacyEmptyDeviceTests: designQa?.legacyEmptyDeviceTests ?? [],
+  waivedDeviceTests: designQa?.waivedDeviceTests ?? []
+};
 if (target === "preview") {
   errors.push(...validateInternalTestPackageSafety({
     testTargetIsolated: flag("WECHAT_TEST_TARGET_ISOLATED_VERIFIED"),
     capabilitiesApproved: flag("WECHAT_TEST_CAPABILITIES_APPROVED"),
     testMembersConfigured: flag("WECHAT_EXPERIENCE_MEMBERS_CONFIGURED")
   }));
-  const designQa = await evaluateDesignQaEvidence(root);
-  errors.push(...designQa.structuralErrors);
-} else if (command === "upload") {
-  const designQa = await evaluateDesignQaEvidence(root);
-  errors.push(...designQa.structuralErrors,...uploadMainErrors());
-} else if (target === "trial") {
-  const designQa = await evaluateDesignQaEvidence(root);
-  errors.push(...designQa.structuralErrors);
-} else if (target === "release") {
-  const designQa = await evaluateDesignQaEvidence(root);
-  errors.push(...designQa.releaseErrors);
-  waivedDeviceTests = designQa.waivedDeviceTests;
 }
+if (designQa) errors.push(...(target === "release" ? designQa.releaseErrors : designQa.structuralErrors));
+if (command === "upload") errors.push(...uploadMainErrors());
 
 // The configured public endpoint must actually answer before producing another
-// ordinary QR. This does not replace console, device or environment-identity proof.
+// ordinary QR. This does not replace console, optional device or environment-identity proof.
 const publicLegalProbe = command !== "upload" && target !== "local" && !cloudTarget
   ? await probeLegalEndpoint(apiOrigin) : null;
 if (publicLegalProbe && !publicLegalProbe.ok) errors.push(`PUBLIC_LEGAL_BOOTSTRAP_FAILED:${publicLegalProbe.code}`);
@@ -120,10 +115,10 @@ const productionRuntimeProbe = command === "preflight" && formalTarget ? await p
 if (productionRuntimeProbe) errors.push(...productionRuntimeProbe.errors);
 
 if (errors.length) {
-  console.error(JSON.stringify({ ok: false, command, target, errors, waivedDeviceTests, editorialBundledFiles, publicLegalProbe, productionRuntimeProbe }, null, 2));
+  console.error(JSON.stringify({ ok: false, command, target, errors, ...deviceChecks, editorialBundledFiles, publicLegalProbe, productionRuntimeProbe }, null, 2));
   process.exitCode = 1;
 } else if (command === "preflight") {
-  console.log(JSON.stringify({ ok: true, command, target, appid: projectConfig.appid, apiOrigin, waivedDeviceTests, publicLegalProbe, productionRuntimeProbe }, null, 2));
+  console.log(JSON.stringify({ ok: true, command, target, appid: projectConfig.appid, apiOrigin, ...deviceChecks, publicLegalProbe, productionRuntimeProbe }, null, 2));
 } else {
   const evidenceDir = resolve(root, "docs/evidence/wechat");
   await mkdir(evidenceDir, { recursive: true });

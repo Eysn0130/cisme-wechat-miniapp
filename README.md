@@ -32,7 +32,7 @@ npm run lint:contracts
 
 `test:integration`、`db:reset:test` 和原生合成验收会重置目标测试库。默认入口通过 `scripts/disposable-test.mjs` 创建一次性 Docker 目标，生成独立端口、库、角色与重置能力，验证实例归属后传给子进程，退出时仅清理本次目标。手写 URL 不再是重置许可；旧 55432/cisme_test 禁用。定向测试使用 `npm run test:disposable -- ./node_modules/.bin/vitest run tests/integration/文件.test.ts --exclude 'dist/**' --maxWorkers=1`。迁移必须显式指定目标，合成 seed 仅允许一次性实例。原测试数据事故影响仍未知、未恢复。
 
-`design:qa:status` 的结构校验通过不代表正式发布门禁通过；iOS、Android、完整交互状态矩阵和远端 staging 仍需独立证据。
+`design:qa:status` 的结构校验通过不代表正式发布门禁通过；完整交互状态矩阵、原生对照和远端 staging 仍需独立证据。iOS 与 Android 真机均为选测，未测不阻止提审。已发现的问题、无效材料和未通过的检查仍须处理。
 
 ## 审阅入口
 

@@ -15,10 +15,10 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {fetch-depth: 0}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: {node-version: '24.18.0', cache: npm}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: '24.18.0', cache: npm, package-manager-cache: false}
       - name: Diff hygiene
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -273,7 +273,7 @@ jobs:
       - if: always()
         run: docker compose -f infra/compose.yaml logs --no-color > ci-compose.log
       - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: {name: cisme-r0-evidence, path: "ci-compose.log\ndocs/evidence/sbom.cdx.json\ndocs/evidence/LICENSE-REPORT.md\n${{ runner.temp }}/native-validation/"}
   candidate-design-qa:
     needs: verify
@@ -281,9 +281,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: {node-version: '24.18.0', cache: npm}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: '24.18.0', cache: npm, package-manager-cache: false}
       - run: npm ci
       - run: npm run miniprogram:package-gate
       - run: npm run design:qa:gate
@@ -297,9 +297,10 @@ jobs:
       WECHAT_APP_ID: ${{ secrets.WECHAT_APP_ID }}
       WECHAT_PRIVATE_KEY: ${{ secrets.WECHAT_PRIVATE_KEY }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: {node-version: '24.18.0', cache: npm}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        # An explicit cache input would override the automatic caching opt-out.
+        with: {node-version: '24.18.0', package-manager-cache: false}
       - run: npm ci
       - run: npm ci --prefix tools/wechat-ci
       - name: Fail closed when protected credentials are unavailable

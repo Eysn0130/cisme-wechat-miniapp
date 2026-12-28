@@ -25,7 +25,7 @@ const definitions=[
  ['keyboard','Focus actual input with keyboard, selection and multiline text; composer/actions remain reachable.'],
  ['small-screen-large-text','Observe native small-screen/large-text clipping, tap areas, capsule and bottom safe area.'],
  ['storage-loss-write-failure','Cause actual wx storage loss/write failure in disposable app context; do not invent absence-as-failure or unlock.'],
- ['second-device-readonly','Use a second authorized device for same account, discover server facts without replaying commands.']
+ ['second-device-readonly','Use a second isolated authorized client for the same account, discover server facts without replaying commands.']
 ] as const;
 const entries=[];
 for(const route of routes){
@@ -47,12 +47,12 @@ for(const route of routes){
    member:management?'deny without each required capability':'own objects only; another member object denied',
    management:management?'current server capability AND object/action constraints required':'same member scope; management role does not widen consumer ownership'},
   capabilityReferences:capabilities,checks,acceptance:'NOT_RUN',
-  layers:{template:'NOT_RUN',pageBehavior:'NOT_RUN',devtools:'NOT_RUN',ios:'BLOCKED_DEVICE',android:'BLOCKED_DEVICE'}});
+  layers:{template:'NOT_RUN',pageBehavior:'NOT_RUN',devtools:'NOT_RUN',ios:'OPTIONAL_NOT_TESTED',android:'OPTIONAL_NOT_TESTED'}});
 }
 await writeFile('docs/evidence/release-preparation-20260921/native/applicability-matrix.json',JSON.stringify({schemaVersion:1,
  packageSourceSha256:packageInfo.actual.sourceSha256,routeCount:routes.length,
  applicableCases:entries.reduce((n,e)=>n+e.checks.filter(c=>c.applicable).length,0),acceptedCases:0,
- scope:'Executable case specification, not a claim that all roles/states have been exercised. Missing device/target evidence does not waive local implementation.',
+ scope:'Executable case specification, not a claim that all roles/states have been exercised. Optional hardware checks do not waive any interaction or target checks.',
  configuration:'Current source release-environments.json; loopback devtools only, no authorized remote isolated target verified',
  releaseReady:false,entries},null,2)+'\n');
 console.log(JSON.stringify({routes:routes.length,applicable:entries.reduce((n,e)=>n+e.checks.filter(c=>c.applicable).length,0),accepted:0}));

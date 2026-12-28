@@ -176,7 +176,7 @@ for (const route of routes) {
     screenshot?.capturedAt ?? "",
     screenshotPresent ? "CAPTURED_NOT_VISUALLY_ACCEPTED" : "BLOCKED_CAPTURE",
     screenshotPresent
-      ? acceptanceFixture ? "Route-specific authenticated/default frame captured after health preflight; interaction/device matrices still require review" : "Entry result captured after four-second stability window; authenticated success/role/error/interaction/device matrices still required"
+      ? acceptanceFixture ? "Route-specific authenticated/default frame captured after health preflight; interaction and responsive matrices still require review" : "Entry result captured after four-second stability window; authenticated success/role/error/interaction and responsive matrices still required"
       : "simulator_screenshot unavailable; manual raw capture required"
   ]);
 }
@@ -295,7 +295,7 @@ const performanceSummary = {
   sourceRevision,
   targets: { coreContentP95Ms: 2500, hotApiP95Ms: 400, hotApiP99Ms: 800, poolWaitP95Ms: 50, clickFeedbackTargetMs: 100 },
   inheritedLocalR1R2Evidence: { supportFirstMessageP95Ms: 11.76, supportPollP95Ms: 3.16, supportSqlP95Ms: 1.24, scope: "older local parent candidate only" },
-  currentR4B: { integrationBehavior: "NOT_EVALUATED_BY_CAPTURE_GENERATOR", latencyProfile: "UNVERIFIED", remoteStaging: "NOT_EVALUATED_BY_CAPTURE_GENERATOR", deviceE2E: "BLOCKED" },
+  currentR4B: { integrationBehavior: "NOT_EVALUATED_BY_CAPTURE_GENERATOR", latencyProfile: "UNVERIFIED", remoteStaging: "NOT_EVALUATED_BY_CAPTURE_GENERATOR", deviceE2E: "OPTIONAL_NOT_TESTED" },
   methodologyWarning: "Local HTTP or integration-test latency is not a device or public-network result. No current-source device metric is claimed."
 };
 await writeFile(join(outputRoot, "performance-summary.json"), JSON.stringify(performanceSummary, null, 2) + "\n");
@@ -303,8 +303,6 @@ await writeFile(join(outputRoot, "performance-summary.json"), JSON.stringify(per
 const issues = [
   ["issue_id","severity","route/flow","role","source revision","reproduction","evidence","expected","actual","root cause","fix scope","verification","status"],
   ["NATIVE-STATES","MAJOR","all registered native routes","all roles",sourceRevision,"Exercise loading, empty, error, interruption, retry and permission revocation","routes.csv","Source-bound interaction and state evidence","Default frames alone do not prove state coverage","Additional interactions required","Review each route state against its real fixture","Not automatically accepted by this generator","OPEN"],
-  ["DEVICE-IOS","MAJOR","physical iOS flows","all roles",sourceRevision,"Run the exact candidate on an authorized iPhone","source-manifest.json","Physical device evidence","No physical device test executed by this generator","Requires an actual authorized device","Owner-assisted session","0 sessions in this pack","BLOCKED_DEVICE"],
-  ["DEVICE-ANDROID","MAJOR","physical Android flows","all roles",sourceRevision,"Run the exact candidate on an authorized Android device","source-manifest.json","Physical device evidence","No physical device test executed by this generator","Requires an actual authorized device","Owner-assisted session","0 sessions in this pack","BLOCKED_DEVICE"]
 ];
 await writeFile(join(outputRoot, "issues.csv"), issues.map((row) => row.map(csv).join(",")).join("\n") + "\n");
 
@@ -317,7 +315,7 @@ await writeFile(join(outputRoot, "README.md"), `# CISME Visual Review Pack — $
 `- Interaction recordings: 0; iOS sessions: 0; Android sessions: 0.\n` +
 `- Fixture schema: ${acceptanceFixture?.database.migrationCount ?? "not provided"}. Environment checks, when present, are local synthetic checks only.\n` +
 `- Route runtime results are supplied separately by the capture runner. This generator does not turn captured frames into passed interactions or visual review.\n` +
-`- Final visual status: **BLOCKED**. Source/package tests may pass while visual/device evidence remains blocked.\n\n` +
+`- Final visual status: **BLOCKED**. Source and package checks alone cannot prove the interaction and responsive matrices. Hardware sessions are optional.\n\n` +
 `## Contents\n\n` +
 `- \`source-manifest.json\`: source and package binding.\n` +
 `- \`routes.csv\`: one default-entry row for every reachable route, with capture status and missing reason.\n` +
@@ -341,7 +339,7 @@ await writeFile(join(outputRoot, "journeys.md"), `# Review journeys\n\n` +
 `6. Catalog operations: Management → catalog → edit product/SKU/price/qualification/publication/inventory; cover strict money parsing, conflict and unsaved exit.\n` +
 `7. R4-B order: Product → SKU/quantity → Checkout → address → server quote → confirm → pending-payment detail → My Orders → cancel; then create another order and let Worker expire it; verify inventory release and admin redaction.\n` +
 `8. Privacy/settings: Profile → Settings/address/legal/privacy rights; cover keyboard, deny, error, logout and draft-loss confirmation.\n\n` +
-`Required devices/viewports: 375×812, 393×852, 440×956 and Android 427×952, plus increased system text. Required recordings: user support send/retry, admin claim/reply/revoke, catalog edit conflict, and R4-B quote/create/replay/cancel/expiry.\n`);
+`Required viewports in WeChat DevTools: 375×812, 393×852, 440×956 and Android 427×952, plus increased system text. Physical iOS and Android sessions are optional. Record actual results separately. Required recordings: user support send/retry, admin claim/reply/revoke, catalog edit conflict, and R4-B quote/create/replay/cancel/expiry.\n`);
 
 await writeFile(join(outputRoot, "capture-manual.md"), `# Bounded native capture procedure\n\n` +
 `1. This procedure is only for the disposable local synthetic boundary. Start only through scripts/disposable-test.mjs and verify the generated run/instance/db/role/ownership marker. Never use legacy cisme_test or port 55432, staging, production or a real-user database.\n` +
@@ -353,7 +351,7 @@ await writeFile(join(outputRoot, "capture-manual.md"), `# Bounded native capture
 `7. Clear or filter console/network immediately before each journey. Record application errors separately from tool/system warnings; do not erase a failed frame.\n` +
 `8. For recordings, start before the first tap and stop after the authority response is rendered. Add operation steps, timestamps, expected/actual and keyframe paths; never infer app FPS from video FPS.\n` +
 `9. Exclude login QR codes, personal profile data, tokens, complete OpenID/session keys, secrets and real conversations. The acceptance fixture contains only synthetic data.\n` +
-`10. Run the capture finalizer to refresh route status and \`SHA256SUMS\`; stop the local acceptance process after evidence is finalized. Do not mark full visual acceptance passed until interaction, responsive and physical-device checks are reviewed.\n`);
+`10. Run the capture finalizer to refresh route status and \`SHA256SUMS\`; stop the local acceptance process after evidence is finalized. Do not mark full visual acceptance passed until interactions, responsive layouts and any recorded device findings have been reviewed.\n`);
 
 await writeFile(join(outputRoot, "screenshots/README.md"), `# Screenshots\n\n\`raw/\` contains ${screenshotIndex.length}/${routes.length} untouched current-source native default-entry frames. They are source-bound but not automatically visually accepted.\n`);
 await writeFile(join(outputRoot, "contact-sheets/README.md"), "# Contact sheets\n\n`healthy-routes.png` is a navigation aid generated from the authenticated, route-health-checked raw frames. Tile order follows `app.json`; use `routes.csv` for route metadata. It never replaces raw evidence.\n");
