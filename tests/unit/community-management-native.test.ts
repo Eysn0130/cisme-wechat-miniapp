@@ -48,7 +48,7 @@ it('changing accounts inside confirmation cannot delete the previous member post
 });
 it('a stale version refreshes authoritative data without automatically retrying the write',async()=>{
  m.modal.mockResolvedValueOnce({confirm:true,content:'原作品含他人的个人信息'});
- m.change.mockRejectedValueOnce({status:409});m.read.mockResolvedValueOnce(page([row({version:5})]));await p.act(tap('hide'));expect(m.change).toHaveBeenCalledTimes(1);expect(p.data.rows[0].version).toBe(5);expect(p.data.error).toContain('已刷新');
+ m.change.mockRejectedValueOnce({status:409});m.read.mockResolvedValueOnce(page([row({version:5})]));await p.act(tap('hide'));expect(m.change).toHaveBeenCalledTimes(1);expect(p.data.rows[0].version).toBe(5);expect(p.data.error).toBe('帖子已更新，请重新核对');
 });
 it('requires a meaningful reason in the existing takedown confirmation and sends it with the post version',async()=>{
  m.modal.mockResolvedValueOnce({confirm:true,content:'   '});await p.act(tap('hide'));

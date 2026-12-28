@@ -200,7 +200,7 @@ Page({
       void this.loadAvatar(member, attempt, token, snapshot.businessVersion);
     } catch {
       if (this.isCurrentLoad(attempt, token)) {
-        this.setData({ hasCareCycle:false, careUnavailable:false, memberAvatar:defaultMemberAvatar, member:null, points:null, care:null, coreUnavailable:true, avatarState:"unknown", loading:false, error:"会员资料暂未加载，请重试。你仍可进入订单、客服和设置。" });
+        this.setData({ hasCareCycle:false, careUnavailable:false, memberAvatar:defaultMemberAvatar, member:null, points:null, care:null, coreUnavailable:true, avatarState:"unknown", loading:false, error:"会员资料暂未加载，订单、客服和设置仍可用。" });
       }
     } finally { if (this.isCurrentLoad(attempt, token)) this.setData({ loading:false }); }
   },

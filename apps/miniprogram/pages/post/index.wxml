@@ -46,7 +46,7 @@
     <view wx:if="{{!editorialSource}}" class="post-tags"><text class="post-tag">#真实护理</text><text class="post-tag">#护理记录</text><text class="post-tag">#头皮清洁</text></view>
     <view class="post-published"><text>{{editorialSource ? (formalSource ? '发布于 ' : 'CISME 发布于 ') : ''}}{{item.publishedLabel}}</text><text wx:if="{{editorialSource && aiLabel}}" class="post-ai-label">{{aiLabel}}</text><button wx:if="{{!timelineReading && editorialSource && item.sourceUrl}}" class="post-source-link" bindtap="copySource" aria-label="复制原文链接" hover-class="post-control--pressed" hover-start-time="0" hover-stay-time="80">复制原文</button></view>
     <view wx:if="{{editorialSource && !timelineReading}}" id="post-comments" class="post-comments">
-      <view class="post-comments-header"><text class="post-comments-count">{{!commentAuthenticated || commentCount === null || (!commentsEnabled && !commentCount) ? '评论' : '共 ' + commentCount + ' 条评论'}}</text></view>
+      <view wx:if="{{!commentAuthenticated || commentCount !== 0 || !commentsEnabled}}" class="post-comments-header"><text class="post-comments-count">{{!commentAuthenticated || commentCount === null || (!commentsEnabled && !commentCount) ? '评论' : '共 ' + commentCount + ' 条评论'}}</text></view>
       <template wx:if="{{!commentAuthenticated}}" is="comment-login-gate" data="{{loading:loading,viewerHasSession:viewerHasSession}}"/>
       <block wx:else>
       <text wx:if="{{commentsEnabled === false}}" class="comment-empty">{{threads.length ? '这篇文章已关闭评论，已有评论仍可阅读。' : '这篇文章已关闭评论。'}}</text>
@@ -54,7 +54,7 @@
       <view wx:if="{{commentsError && !composerOpen}}" class="comment-error" aria-live="assertive"><text>{{commentsError}}</text><button class="comment-text-action {{commentsLoading || commentsBusy ? 'control--disabled' : ''}}" bindtap="retryEditorialComments" disabled="{{commentsLoading || commentsBusy}}" hover-class="post-control--pressed" hover-start-time="0" hover-stay-time="80">重新加载评论</button></view>
       <text wx:if="{{commentsLoading && !threads.length}}" class="comment-empty" aria-live="polite">正在加载评论…</text>
       <view wx:for="{{threads}}" wx:key="id" class="comment-thread"><template is="community-comment" data="{{comment:item,nested:false,busy:commentsBusy,editorial:true,formal:formalSource,commentsEnabled:commentsEnabled,canModerate:canModerate}}"/><view class="comment-replies"><view wx:for="{{item.replies}}" wx:for-item="reply" wx:key="id"><template is="community-comment" data="{{comment:reply,nested:true,busy:commentsBusy,editorial:true,formal:formalSource,commentsEnabled:commentsEnabled,canModerate:canModerate}}"/></view><button wx:if="{{item.replyCount > 0}}" class="comment-expand" data-id="{{item.id}}" bindtap="expandReplies" hover-class="post-control--pressed" hover-start-time="0" hover-stay-time="80" aria-expanded="{{item.expanded}}"><view class="comment-expand-line" aria-hidden="true"/><text>{{item.expanded ? '收起回复' : '展开 ' + item.replyCount + ' 条回复'}}</text></button></view></view>
-      <text wx:if="{{commentsEnabled && !commentsLoading && !commentsError && !threads.length}}" class="comment-empty">还没有评论，来聊聊吧</text>
+      <text wx:if="{{commentsEnabled && !commentsLoading && !commentsError && !threads.length}}" class="comment-empty">还没有评论</text>
       <text wx:if="{{commentsLoading && threads.length}}" class="comment-load-more" aria-live="polite">正在加载…</text>
       <button wx:if="{{commentHasMore && !commentsLoading}}" class="comment-load-more {{commentsBusy ? 'control--disabled' : ''}}" bindtap="loadMoreEditorialComments" disabled="{{commentsBusy}}" hover-class="post-control--pressed" hover-start-time="0" hover-stay-time="80">加载更多评论</button>
       </block>
@@ -64,13 +64,13 @@
     <view wx:if="{{!timelineReading && !editorialSource && (socialEnabled || !viewerHasSession)}}" id="post-comments" class="post-comments">
       <template wx:if="{{!viewerHasSession}}" is="comment-login-gate" data="{{loading:loading,viewerHasSession:viewerHasSession}}"/>
       <block wx:else>
-      <view class="post-comments-count">共 {{social.commentCount}} 条评论</view>
+      <view wx:if="{{social.commentCount}}" class="post-comments-count">共 {{social.commentCount}} 条评论</view>
       <text wx:if="{{socialLoading}}" class="comment-empty">正在加载评论…</text>
       <view wx:for="{{threads}}" wx:key="id" class="comment-thread">
         <template is="community-comment" data="{{comment:item,nested:false,busy:socialBusy}}"/>
         <view class="comment-replies"><view wx:for="{{item.replies}}" wx:for-item="reply" wx:key="id"><template is="community-comment" data="{{comment:reply,nested:true,busy:socialBusy}}"/></view><button hover-class="post-control--pressed" hover-start-time="0" hover-stay-time="80" wx:if="{{item.replyCount > 1}}" class="comment-expand" data-id="{{item.id}}" bindtap="expandReplies">{{item.expanded ? '收起回复' : '展开其余 ' + item.hiddenCount + ' 条回复'}}</button></view>
       </view>
-      <view wx:if="{{!socialLoading && !socialError && !threads.length}}" class="comment-empty">还没有评论，聊聊你的护理感受吧</view>
+      <view wx:if="{{!socialLoading && !socialError && !threads.length}}" class="comment-empty">还没有评论</view>
       <text wx:if="{{social.truncated}}" class="comment-empty">仅显示前 500 条评论</text>
       <text wx:if="{{previewRuntime}}" class="community-preview-note">互动测试预览 · 新评论审核后才会公开</text>
       </block>

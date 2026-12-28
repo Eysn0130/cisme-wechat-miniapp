@@ -595,7 +595,7 @@ Page({
     const epoch = this.data.lifecycleEpoch, token = getApp<IAppOption>().globalData.sessionToken;
     this.setData({ activationConfirming: true });
     try {
-      const result = await wx.showModal({ title: "从今天开始护理周期？", content: "今天将作为 D1。完成四步护理并记录感受后，即可保存本次记录。", confirmText: "确认开始" });
+      const result = await wx.showModal({ title: "从今天开始护理周期？", content: "今天是第 1 天。完成四步护理后，请记录感受。", confirmText: "确认开始" });
       if (!this.isCurrentUi(epoch, token) || !result.confirm) return;
       if (!this.data.care || this.data.care.id !== care.id || this.data.care.version !== care.version) { this.setData({ error: "护理周期状态已变化，请重新确认。" }); return; }
       await this.act(`/v1/care-cycles/${care.id}/activate`, `care-activate-${care.id}-v${care.version}`, { expectedVersion: care.version });
@@ -768,7 +768,7 @@ Page({
       } else this.setData({ error: rejected
         ? path === careUsagePath || pendingCareCommands.get(this)?.data.dailyUsage ? ["POINTS_DAY_CHANGED", "DAILY_CARE_DAY_CHANGED"].includes((error as { code?: string }).code ?? "") ? "日期已更新，请退出本次护理，重新查看今天的记录。" : (error as { title?: string }).title || "记录已有变化，请退出后查看最新记录。" : isDailyCarePath(path) ? (error as { code?: string }).code === "DAILY_CARE_DAY_CHANGED" ? "日期已更新，请退出本次步骤，重新查看今天的护理记录。" : "记录已有变化，请退出本次步骤，查看最新记录后再操作。" : "本次操作未完成，请查看最新护理安排后再试。"
         : refreshed ? "操作结果尚未确认，请先查看最新护理安排，暂勿再次提交。"
-          : "操作结果尚未确认，最新护理安排也暂时无法加载。请恢复网络后核对，暂勿重复提交。" });
+          : "护理安排暂未更新。请联网核对，勿重复提交。" });
       return null;
     } finally {
       if (current()) { writeOwners.delete(this); this.setData({ working: false }); wx.disableAlertBeforeUnload(); }

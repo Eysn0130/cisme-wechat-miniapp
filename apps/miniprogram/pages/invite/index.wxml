@@ -6,7 +6,7 @@
     <block wx:if="{{invitationReady && !error}}">
       <view class="invite-card">
         <view class="invite-avatar"><member-avatar fill="{{true}}" src="{{memberAvatar}}" kind="{{memberBadge}}" badge-size="{{48}}" placeholder-size-rpx="{{156}}" label="我的头像"/></view>
-        <view class="invite-title"><text class="invite-title-line">邀请朋友一起</text><text class="invite-title-line">记录头皮护理</text></view>
+        <text class="invite-title">好友邀请卡</text>
 
         <view class="invite-validity"><block wx:if="{{shareReady}}"><text>有效至 {{expiryLabel}}</text><text>（北京时间）</text></block><text wx:else>分享链接有效期 30 天</text></view>
         <button wx:if="{{!shareReady}}" class="invite-primary {{loading || preparing || !!error ? 'primary--disabled' : ''}}" bindtap="prepare" disabled="{{loading || preparing || !!error}}"><image class="invite-button-icon" src="/assets/icons/share-network-white.svg" mode="aspectFit"/><text>{{preparing ? '正在准备…' : referralError ? '重新生成' : '生成分享卡片'}}</text></button>
@@ -18,8 +18,8 @@
         <view class="invite-commercial__identity"><text>分享官用户编号</text><text class="invite-commercial__code">{{referralCode || '暂不可用'}}</text></view>
         <button class="text-button {{loading || !referralAvailable || !referralCode ? 'control--disabled' : ''}}" bindtap="copyReferralCode" disabled="{{loading || !referralAvailable || !referralCode}}">复制编号</button>
       </view>
-      <view wx:if="{{!error}}" class="glass invite-history"><view class="invite-history-heading"><text class="invite-history-title">最近的邀请卡</text></view><view wx:if="{{!history.length}}" class="invite-empty">还没有邀请卡</view><view wx:for="{{history}}" wx:key="shareId" class="invite-history-row"><text class="invite-history-code">{{item.code}}</text><text class="invite-history-date">{{item.date}} · {{item.label}}</text></view></view>
-      <button class="invite-confirm-entry" bindtap="openReferralConfirm">查找我的推荐人</button>
+      <view wx:if="{{!error}}" class="glass invite-history"><view class="invite-history-heading"><text class="invite-history-title">邀请记录</text></view><view wx:if="{{!history.length}}" class="invite-empty">还没有邀请卡</view><view wx:for="{{history}}" wx:key="shareId" class="invite-history-row"><text class="invite-history-code">{{item.code}}</text><text class="invite-history-date">{{item.date}} · {{item.label}}</text></view></view>
+      <button class="invite-referrer" bindtap="openReferralConfirm"><text>查找我的推荐人</text><image src="/assets/icons/caret-right-muted.svg" mode="aspectFit" aria-hidden="true"/></button>
     </block>
     <view wx:if="{{error}}" class="state state--error" aria-live="assertive"><text class="state-error__copy">{{error}}</text><button class="text-button state-error__action" bindtap="load">重试</button></view>
   </view>

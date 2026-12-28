@@ -22,14 +22,14 @@
    </block>
    <block wx:elif="{{referrerOnly}}">
     <view class="officer-intro">
-     <text class="officer-heading">{{wallet.relation?wallet.relation.label:'暂无生效的推荐人'}}</text>
+     <text class="officer-heading">{{wallet.relation?wallet.relation.label:'暂无推荐人'}}</text>
      <text wx:if="{{wallet.relation}}" class="officer-code">{{wallet.relation.code}}</text>
     </view>
     <text wx:if="{{wallet.pendingReferrer}}" class="officer-note">{{wallet.pendingReferrer.eligible===false
      ?(wallet.pendingReferrer.label+' 暂不可推广，新订单暂不计推广佣金。')
      :('新订单使用 '+wallet.pendingReferrer.label+' 的推荐，首笔有效成交后更新归属。')}}</text>
     <block wx:if="{{wallet.linkReferrer}}">
-     <text class="officer-note">链接上的分享官是 {{wallet.linkReferrer.label}}。请确认是否由这位分享官推荐。</text>
+     <text class="officer-note">链接推荐人 · {{wallet.linkReferrer.label}}</text>
      <button class="primary {{loading||busy||pending?'primary--disabled':''}}" bindtap="openLinkedReferrer" disabled="{{loading||busy||pending}}">查看并确认</button>
      <button class="action-text {{loading||busy||pending?'control--disabled':''}}" data-sheet="referrer" bindtap="open" disabled="{{loading||busy||pending}}">输入其他编号</button>
     </block>
@@ -53,8 +53,9 @@
       <text wx:if="{{stateLabel}}" class="officer-status">{{stateLabel}}</text>
       <block wx:if="{{wallet.applicationOpen===false||!wallet.policy.enabled||!agreement.effectiveOn}}">
        <view wx:if="{{wallet.applicationOpen!==false&&wallet.policy.enabled&&!agreement}}" class="officer-error"><text>合作协议未加载</text><button class="action-text {{loading||busy?'control--disabled':''}}" bindtap="retry" disabled="{{loading||busy}}">重新加载</button></view>
-       <view wx:else class="officer-closed">
-        <text class="officer-strong">分享官申请暂未开放</text>
+       <view wx:else class="cisme-empty">
+        <image class="cisme-empty__icon" src="/assets/icons/member-seal-plum.svg" aria-hidden="true"/>
+        <text class="cisme-empty__title">分享官申请暂未开放</text>
         <button wx:if="{{agreement&&!agreement.effectiveOn}}" class="action-text {{loading||busy||pending?'control--disabled':''}}" bindtap="openAgreement" disabled="{{loading||busy||pending}}">查看协议草案</button>
        </view>
       </block>
@@ -138,7 +139,7 @@
       </block>
      </view>
      <view wx:if="{{(confirmingProfit||wallet.policy.wechatProfitSharing||wallet.supplement)&&(hasDashboard?rulesOpen:(canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-profit-rule">
-      <view class="rule-heading"><text class="officer-strong">收益计算</text><text>按扣除退款后的商品实付计算</text></view>
+      <view class="rule-heading"><text class="officer-strong">退款后商品实付</text></view>
       <view class="rule-rates" aria-label="税前佣金 30%，减去预留税费 3%，净收益 27%">
        <view><text class="rule-rate">30%</text><text>税前佣金</text></view>
        <text class="rule-operator" aria-hidden="true">−</text>
@@ -147,8 +148,8 @@
        <view class="rule-net"><text class="rule-rate">27%</text><text>净收益</text></view>
       </view>
       <text>新单确认收货即可提取{{wallet.supplement?'，补发订单收货满 7 天可提':''}}。售后处理中暂停提取。未申请不会到账。</text>
-      <text wx:if="{{wallet.policy.wechatProfitSharing}}">微信分账须在买家付款后 30 天内完成，请尽早提取。</text>
-      <text wx:if="{{wallet.supplement}}">如需确认收款，请在微信转账发起后 24 小时内逐笔确认。</text>
+      <text wx:if="{{wallet.policy.wechatProfitSharing}}">微信分账须在买家付款后 30 天内完成。</text>
+      <text wx:if="{{wallet.supplement}}">补发转账发起后，请在 24 小时内逐笔确认收款。</text>
       <text>到账后退款，对应佣金从后续收益中抵扣</text>
      </view>
      <view wx:if="{{confirmingProfit||((canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-application">
@@ -202,7 +203,7 @@
       <button wx:if="{{hasMore}}" class="action-text officer-more {{loading||busy ? 'control--disabled' : ''}}" bindtap="more" disabled="{{loading||busy}}">加载更多</button>
      </block>
      <block wx:elif="{{tab==='orders'}}">
-      <view wx:if="{{!items.length&&!loading&&!error}}" class="officer-empty">{{wallet.metrics.orderCount?'暂无符合条件的订单':'还没有推广订单'}}</view>
+      <view wx:if="{{!items.length&&!loading&&!error}}" class="cisme-empty"><image class="cisme-empty__icon" src="/assets/icons/receipt-plum.svg" mode="aspectFit" aria-hidden="true"/><text class="cisme-empty__title">{{wallet.metrics.orderCount?'暂无符合条件的订单':'还没有推广订单'}}</text></view>
       <block wx:for="{{items}}" wx:key="id">
        <view wx:if="{{item.group}}" class="officer-order-day" aria-role="heading">{{item.group}}</view>
        <button class="officer-record officer-record--order {{busy||loading ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="detail" disabled="{{busy||loading}}" hover-class="officer-pressed">

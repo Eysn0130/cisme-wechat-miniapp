@@ -208,7 +208,7 @@ Page({
   }catch(error){
    if(!current())return;
    if([401,403].includes((error as {status?:number}).status??0))await this.load();
-   else if(fromPull&&this.data.order)wx.showToast({title:"刷新失败，请重试",icon:"none"});
+   else if(fromPull&&this.data.order)wx.showToast({title:"订单暂未更新，请重试",icon:"none"});
   }
  },
  async readAftersale(caseId:string,epoch:number,token:string){

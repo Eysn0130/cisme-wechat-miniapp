@@ -8,7 +8,10 @@
     <view wx:if="{{loading && !activityReady}}" class="page-read-loading" aria-role="status" aria-label="正在加载…"><view class="page-read-loading__indicator"/></view>
     <view wx:if="{{error && !moreFailed}}" class="activity-state activity-state--error" aria-live="assertive"><text>{{error}}</text><button bindtap="retry">重试</button></view>
     <view wx:if="{{activityReady && !error && items.length}}" class="activity-count">共 {{matchingTotal}} 条</view>
-    <view wx:if="{{activityReady && !items.length && !error}}" class="activity-state activity-state--empty">{{section==='comments'?'还没有评论':section==='saves'?'还没有收藏':section==='reports'?'还没有举报记录':section==='appeals'?'还没有内容申诉':'还没有屏蔽的用户'}}</view>
+    <view wx:if="{{activityReady && !items.length && !error}}" class="cisme-empty">
+      <image class="cisme-empty__icon" src="{{section==='comments' ? '/assets/icons/chat-circle-plum.svg' : section==='saves' ? '/assets/icons/bookmark-simple-plum.svg' : section==='blocks' ? '/assets/icons/user-muted.svg' : '/assets/icons/shield-check-plum.svg'}}" mode="aspectFit" aria-hidden="true"/>
+      <text class="cisme-empty__title">{{section==='comments'?'还没有评论':section==='saves'?'还没有收藏':section==='reports'?'暂无举报记录':section==='appeals'?'暂无申诉记录':'没有屏蔽的用户'}}</text>
+    </view>
     <block wx:if="{{section==='comments'}}"><view wx:for="{{items}}" wx:key="id" class="activity-row">
       <view class="activity-row__top"><text class="activity-row__title">{{item.postTitle || '内容暂不可见'}}</text><text class="activity-status">{{item.stateLabel}}</text></view>
       <text class="activity-row__body">{{item.body || '评论已删除'}}</text><text class="activity-row__time">{{item.createdLabel}}</text>

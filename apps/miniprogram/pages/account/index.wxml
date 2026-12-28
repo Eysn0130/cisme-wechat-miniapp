@@ -10,7 +10,7 @@
       <view class="account-hero__copy">
         <text class="account-hero__brand">CISME</text>
         <view class="account-hero__rule" aria-hidden="true"/>
-        <text class="account-hero__title">{{renewalMode?'服务条款更新':loginStage==='avatar'?'设置头像':loginStage==='nickname'?'确认昵称':pendingDestination?'欢迎回来':'留住每次护理'}}</text>
+        <text class="account-hero__title">{{renewalMode?'服务条款更新':loginStage==='avatar'?'设置头像':loginStage==='nickname'?'确认昵称':pendingDestination?'欢迎回来':'会员登录'}}</text>
 
       </view>
     </view>
@@ -27,11 +27,11 @@
           <button class="account-legal-entry {{loading || leaving ? 'control--disabled' : ''}}" bindtap="openTerms" disabled="{{loading || leaving}}" aria-label="查看用户协议">《用户协议》</button>
           <button class="account-legal-entry {{loading || leaving ? 'control--disabled' : ''}}" bindtap="openPrivacy" disabled="{{loading || leaving}}" aria-label="查看隐私保护指引">《隐私保护指引》</button>
         </view>
-        <text wx:if="{{legalAcceptanceStarted || identityCommitStarted || localLegalFixture || !legalTextsReady}}" class="account-row__meta {{legalLoadError ? 'account-legal-status--error' : ''}}" aria-live="polite">{{legalAcceptanceStarted ? '正在确认协议，请稍候。' : identityCommitStarted ? '登录信息已提交，正在确认。' : localLegalFixture ? '本地测试协议，仅用于开发验证' : legalTextsReady ? '' : legalLoading ? '正在加载协议…' : legalLoadError === 'invalid' ? '协议信息暂不可用，请稍后重试' : legalLoadError === 'unreachable' ? '协议暂时无法加载，请重试' : '协议暂未发布，请稍后重试'}}</text>
+        <text wx:if="{{legalAcceptanceStarted || identityCommitStarted || localLegalFixture || !legalTextsReady}}" class="account-row__meta {{legalLoadError ? 'account-legal-status--error' : ''}}" aria-live="polite">{{legalAcceptanceStarted ? '正在确认协议…' : identityCommitStarted ? '登录已提交，正在确认…' : localLegalFixture ? '本地测试协议，仅用于开发验证' : legalTextsReady ? '' : legalLoading ? '正在加载协议…' : legalLoadError === 'invalid' ? '协议信息暂不可用，请稍后重试' : legalLoadError === 'unreachable' ? '协议暂时无法加载，请重试' : '协议暂未发布，请稍后重试'}}</text>
         <view wx:if="{{crossBorderRequired && !renewalMode}}" class="account-cross-border">
           <checkbox-group class="account-agreement__selector" bindchange="toggleCrossBorder"><label class="account-agreement__label"><checkbox class="account-checkbox" value="accepted" checked="{{crossBorderAccepted}}" disabled="{{loading || leaving || !legalTextsReady}}" color="#56306f"/><text class="account-row__title">同意个人信息境外存储</text></label></checkbox-group>
           <button class="account-legal-entry {{loading || leaving ? 'control--disabled' : ''}}" bindtap="openCrossBorder" disabled="{{loading || leaving}}">查看境外存储告知</button>
-          <text class="account-row__meta">单独选择；不同意仍可浏览公开内容。</text>
+          <text class="account-row__meta">不同意仍可浏览公开内容。</text>
         </view>
       </view>
 

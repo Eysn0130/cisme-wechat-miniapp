@@ -14,3 +14,12 @@
  .management-orders-links{gap:0 10rpx}
  .management-orders-links .text-button{font-size:.8125rem}
 }
+
+.management-orders-tools{margin-bottom:0}
+.management-orders-page .management-orders-links{gap:8rpx 12rpx}
+.management-orders-page .management-orders-links .text-button{padding:6rpx 12rpx;border-radius:var(--cisme-radius-control);background:var(--cisme-card);font-size:var(--cisme-text-small);font-weight:500}
+.management-orders-page .management-orders-links .order-batch{color:var(--cisme-card);background:var(--cisme-plum)}
+.management-order-dates{flex-wrap:wrap;gap:0 10rpx;padding:4rpx 10rpx;border:0;border-radius:var(--cisme-radius-control);background:var(--cisme-card)}
+.management-order-dates picker{flex:1 1 5rem}
+.management-order-dates picker view{white-space:normal;overflow-wrap:anywhere}
+.management-orders-page .orders-empty{background:transparent;text-align:center;color:var(--cisme-muted);padding:48rpx 0}

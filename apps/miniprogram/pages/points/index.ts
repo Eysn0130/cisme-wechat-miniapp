@@ -7,7 +7,8 @@ import {currentChromeStyle} from '../../services/layout';
 import {commerceContextRevision} from '../../services/commerce-command-store';
 import {cancelPageReads,pageRead} from '../../services/page-requests';
 import {clientOperationKey,memberAddresses,type CheckoutAddress} from '../../services/orders';
-import {referralPurchaseRule,readMyPoints,readPointsClub,readPointsGifts,readMyRedemptions,redemptionLabels,type PointsTask,type PointRules,type PointsSnapshot,type PointsClub,type PointsGift,type PointsRedemption} from '../../services/points';
+import {pointRuleRows,type RuleRow} from "./rules";
+import {readMyPoints,readPointsClub,readPointsGifts,readMyRedemptions,redemptionLabels,type PointsTask,type PointRules,type PointsSnapshot,type PointsClub,type PointsGift,type PointsRedemption} from '../../services/points';
 import {pendingPointsGift,preparePointsGift,dispatchPointsGift,inspectPointsGift} from '../../services/points-gift-recovery';
 import {nativeCatalogImage} from '../../services/catalog';
 import {beijingDateParts} from '../../services/business-time';
@@ -29,17 +30,6 @@ function guideTaskRow(task:PointsTask):GuideTaskRow{
  if(limit>1)return {...task,complete:false,statusLabel:`${count?'已完成 ':''}${count??0} / ${limit}`,actionLabel:count?'继续完成':'前往完成'};
  return {...task,complete:false,statusLabel:'未完成',actionLabel:'前往完成'};
 }
-function pointRuleRows(r:PointRules){if(r.taskVersion===2)return [
- {title:'每天记录，认真分享',copy:`每日护理${r.daily}分，满10个有效字的感受再得${r.note}分。连续7天${r.streak7}分、30天${r.streak30}分，可循环，中断重计。评论需至少${r.commentMinHan}个汉字，每日最多${r.commentDailyLimit}条。点赞和浏览不计分。`},
- {title:'真实体验同样值得',copy:`首次发帖${r.firstPost}分；原创护理心得每月${r.originalMonthlyLimit}篇，每篇${r.originalPost}分；产品体验需关联商品、使用天数和真实过程/感受，每月${r.experienceMonthlyLimit}篇，每篇${r.experiencePost}分。同篇心得与体验不叠加，首次奖励可叠加。正面、负面反馈一视同仁，重复内容不计分；下架或删除撤回对应奖励。`},
- {title:'购物与分享',copy:`实付商品每满1元计1基础分，不含运费；日常2倍，已配置预售期3倍，两者不叠加。有效支付后到账，退款按原快照冲回。普通首购${r.firstOrder}分。${referralPurchaseRule(r)}积分与分享官佣金分开计算。`},
- {title:'兑换与抵扣',copy:`100积分抵1元。每月${r.memberDay}日可多次抵扣，每笔最多抵可参与商品现金金额的20%，运费不抵。商品范围以结算与后台配置为准。积分兑换单独计价和校验库存，失败不扣分。`},
- {title:'有效期与退款',copy:`获得后${r.expiryMonths}个自然月有效，提前${r.reminderDays}天提醒。取消释放原批次预占；退款按实际商品现金退款比例返还抵扣积分，已到期的退回积分延长${r.refundGraceDays}天。奖励撤回不足时形成欠分，后续所得先冲抵。已发放和已下单事实保留原规则。不可提现、转让。`}
- ];return [{title:'护理与连续记录',copy:`每日首次有效护理记录 ${r.daily} 分；满10个有效字的感受额外 ${r.note} 分。同日多个产品只计一次。每连续满7天加 ${r.streak7} 分，每满30天加 ${r.streak30} 分，可叠加并循环；中断重新计数。不要求每天使用洗发水。`},
-   {title:'建档与社区',copy:`首次完成基础护理建档 ${r.questionnaire} 分，跳过个人情况或拒绝可选授权不影响。安全检查通过的体验笔记 ${r.post} 分，每周最多 ${r.postWeeklyLimit} 篇；官方精选额外 ${r.featured} 分。同日最多 ${r.commentDailyLimit} 条有效评论，每条 ${r.comment} 分。重复或无意义内容不计分，删除或下架计分内容会撤回奖励。`},
-   {title:'购物与邀请',copy:`现金实付商品每满1元基础1分；商品公示3倍时按订单倍率计分，运费不计；首笔有效订单额外 ${r.firstOrder} 分，确认收货后处理。生日当月首单购物积分在商品倍率基础上再乘 ${r.birthdayMultiplier}（3倍商品合计6倍），生日须在下单前填写，每年可设置一次。经邀请分享注册并完成首购收货，邀请人 ${r.inviteSponsor} 分、好友 ${r.inviteFriend} 分。退款会撤回奖励，不重复重置首购资格。`},
-   {title:'使用与有效期',copy:`${r.pointsPerYuan} 积分可抵扣商品价1元，单笔最高 ${(r.discountBps/100).toFixed(0)}%，运费不抵扣；全部正常上架商品均可纯积分兑换。获得后 ${r.expiryMonths} 个自然月内有效，提前 ${r.reminderDays} 天在此提示。取消订单释放预占，已过期部分按原规则失效；实际退款退回原批次，已到期的退回积分延长 ${r.refundGraceDays} 天。不可提现或转让。`},
-   {title:'异常和权益',copy:'新规则仅处理生效后的新事实，每笔奖励有唯一来源。已使用奖励被撤回后形成欠分，后续所得优先冲抵，欠分未清不能使用积分。规则变更提前公示，已到账积分按原权益保留，积分到账后可查看明细，异常可联系客服。'}];}
 Page({
   dismissNativeKeyboardOnTap,
  token:'',context:0,visible:false,syncing:false,readFailures:0,connected:true,trackingAttempt:0,giftRecheckPending:false,
@@ -50,8 +40,8 @@ Page({
   section:'earn',sections:[{id:'earn',label:'赚积分'},{id:'ledger',label:'积分明细'},{id:'gifts',label:'积分兑换'}],
   source:'all',sources:[{id:'all',label:'全部'},{id:'earn',label:'获得'},{id:'spend',label:'使用'},{id:'expiry',label:'失效'},{id:'adjustment',label:'其他变动'}],
   gifts:[] as PointsGift[],redemptions:[] as PointsRedemption[],addresses:[] as CheckoutAddress[],giftSelected:null as PointsGift|null,selectedAddressId:'',
-  rulesOpen:false,giftTracking:null as GiftTrackView|null,
-  redemptionsCursor:null as string|null,redemptionsLoading:false,redemptionsError:'',giftQuantity:1,giftTotal:0,addressesState:'loading',addressError:'',recoveryPending:false,recoveryRetryable:false,recoveryKey:'',expiryDate:'',upcomingRules:[] as Array<{version:string;startsLabel:string;rows:Array<{title:string;copy:string}>}>,rulesRows:[] as Array<{title:string;copy:string}>},
+  expandedRule:"",rulesOpen:false,giftTracking:null as GiftTrackView|null,
+  redemptionsCursor:null as string|null,redemptionsLoading:false,redemptionsError:'',giftQuantity:1,giftTotal:0,addressesState:'loading',addressError:'',recoveryPending:false,recoveryRetryable:false,recoveryKey:'',expiryDate:'',upcomingRules:[] as Array<{version:string;startsLabel:string;rows:RuleRow[]}>,rulesRows:[] as RuleRow[]},
  onLoad(query:Record<string,string|undefined>={}){this.data.pageAlive=true;this.setData({guideMode:query.guide==='1'});},onResize(){this.setData({chromeStyle:currentChromeStyle()});},
  onShow(){this.visible=true;this.data.pageAlive=true;const token=getApp<IAppOption>().globalData.sessionToken,context=commerceContextRevision();
   // 首次进入也要登记快照归属，避免第一次返回时清空同一会员的内容。
@@ -207,7 +197,13 @@ Page({
   try{await request({path:'/v1/me/points/suggestions',method:'POST',idempotencyKey:key,data:{body},cacheTags:['points']});if(!this.current(attempt))return;this.setData({suggestionKey:'',suggestionPendingBody:'',suggestionBody:'',suggestionBusy:false,actionStatus:'建议已提交，审核通过后积分到账'});await this.loadSuggestions();if(this.current(attempt))await this.load();}
   catch(error){if(this.current(attempt)){const status=(error as {status?:number}).status,definite=!!status&&status<500;this.setData({suggestionBusy:false,suggestionError:(error as {title?:string}).title||'结果待确认，请重试原提交',...(definite?{suggestionKey:'',suggestionPendingBody:''}:{})});await this.recheckGiftsWhenIdle();}}
  },
- openRules(){this.setData({rulesOpen:true});},closeRules(){this.setData({rulesOpen:false});},
+ openRules(){this.setData({rulesOpen:true,expandedRule:""});},
+ closeRules(){this.setData({rulesOpen:false,expandedRule:""});},
+ toggleRule(e:WechatMiniprogram.TouchEvent){
+   const key=e.currentTarget.dataset.rule;
+   if(!this.data.rulesOpen||typeof key!=="string"||!key)return;
+   this.setData({expandedRule:this.data.expandedRule===key?"":key});
+ },
  projectRules(){const c=this.data.club;this.setData({rulesRows:c?.policy?pointRuleRows(c.policy.rules):[],upcomingRules:(c?.upcomingPolicies??[]).map(p=>({version:p.version,startsLabel:new Date(Date.parse(p.starts_at)+8*3600000).toISOString().slice(0,16).replace('T',' '),rows:pointRuleRows(p.rules)}))});},
  chooseGift(e:WechatMiniprogram.TouchEvent){if(!this.current()||this.data.loading||this.data.busy||this.data.recoveryPending||this.data.clubError||!this.data.club?.enabled)return;const gift=this.data.gifts.find(g=>g.skuId===e.currentTarget.dataset.id);if(!gift||gift.availableQuantity<1)return;const preferred=this.data.addresses.find(a=>a.isDefault)??this.data.addresses[0];this.setData({giftSelected:gift,giftQuantity:1,giftTotal:gift.points,selectedAddressId:preferred?.id??'',actionError:''});},
  changeGiftQuantity(e:WechatMiniprogram.TouchEvent){const g=this.data.giftSelected;if(!g||this.data.busy)return;const quantity=this.data.giftQuantity+Number(e.currentTarget.dataset.delta);if(!Number.isSafeInteger(quantity)||quantity<1||quantity>Math.min(99,g.availableQuantity))return;this.setData({giftQuantity:quantity,giftTotal:quantity*g.points});},

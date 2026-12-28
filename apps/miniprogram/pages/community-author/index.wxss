@@ -29,12 +29,10 @@
   }
 }
 .author-stories { border-top:1rpx solid var(--cisme-line); }
-.author-stories-head { display:flex; align-items:center; justify-content:space-between; gap:12rpx; min-height:64px; padding:8rpx 10rpx; }
+.author-stories-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12rpx; min-height:64px; padding:8rpx 10rpx; }
 .author-count { color:var(--cisme-ink); font-size:var(--cisme-text-body); font-weight:500; }
-.author-tools { display:flex; align-items:center; }
+.author-tools { display:flex; flex-wrap:wrap; align-items:center; }
 .author-tools button { min-height:var(--cisme-hit-target); padding:8rpx 14rpx; border:0; background:transparent; color:var(--cisme-muted); font-size:var(--cisme-text-small); line-height:1.5; }
-.author-empty { padding:64rpx 20rpx; color:var(--cisme-muted); text-align:center; }
-.author-empty text { display:block; margin-bottom:16rpx; }
 .author-more { display:flex; justify-content:center; padding:24rpx; }
 .author-error { margin:12rpx 8rpx; }
 .author-bio-mask { position:fixed; z-index:90; inset:0; display:flex; align-items:flex-end; background:rgba(31,22,37,.3); }

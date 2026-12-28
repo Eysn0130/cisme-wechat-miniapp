@@ -44,7 +44,7 @@
 .club-sheet-scroll{flex:1;min-height:0;height:0;}.club-sheet-content{padding:8px 22px 22px;}.club-sheet-footer{padding:12px 22px 22px;}.club-sheet-footer .club-primary{margin-top:0;}
 .club-products{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 22px;}.club-product{min-height:48px;margin:0;padding:12px 14px;border:1px solid #cdb6d8;border-radius:12px;color:#56306f;background:transparent;font-size:.875rem;line-height:1.5;}
 .club-product.is-current{color:#fff;background:#56306f;}.club-note{width:100%;min-height:140px;margin-top:12px;padding:14px;border:1px solid #dac7e3;border-radius:14px;color:#352342;font-size:1rem;line-height:1.8;box-sizing:border-box;}
-.club-rule{margin-bottom:22px;}.club-address{display:block;width:100%;min-height:64px;margin-top:12px;padding:14px;border:1px solid #dac7e3;border-radius:14px;color:#594361;background:transparent;text-align:left;font-size:.875rem;line-height:1.8;}.club-address text{display:block;}.club-address.is-current{border:2px solid #56306f;background:#f2eaf5;}
+.club-address{display:block;width:100%;min-height:64px;margin-top:12px;padding:14px;border:1px solid #dac7e3;border-radius:14px;color:#594361;background:transparent;text-align:left;font-size:.875rem;line-height:1.8;}.club-address text{display:block;}.club-address.is-current{border:2px solid #56306f;background:#f2eaf5;}
 
 @media(max-width:350px){.club-gifts{grid-template-columns:minmax(0,1fr);}.club-card{padding:16px;}.club-streak{font-size:.75rem;}}
 
@@ -63,3 +63,12 @@
 .club-sheet--suggestion{top:auto;left:0;right:0;bottom:0;max-height:78vh;padding-bottom:var(--cisme-safe-bottom,0px);border-radius:24px 24px 0 0}.club-sheet--suggestion .club-sheet-scroll{flex:none;height:480rpx;max-height:calc(78vh - 88px)}
 
 .suggestion-placeholder{color:#76647f}.club-sheet--suggestion-history .club-sheet-scroll{height:600rpx}
+
+.club-rule{border-bottom:1rpx solid var(--cisme-line)}
+.rule-toggle{display:flex;align-items:center;gap:10px;min-height:54px;width:100%;margin:0;padding:10px 0;background:transparent;border:0;border-radius:0;text-align:left;white-space:normal;line-height:1.5}
+.rule-toggle--pressed{opacity:.7}
+.rule-name{flex:none;max-width:43%;color:var(--cisme-ink);font-weight:500;font-size:var(--cisme-text-body)}
+.rule-value{flex:1;min-width:0;overflow-wrap:anywhere;text-align:right;color:var(--cisme-plum);font-size:.8125rem;font-variant-numeric:tabular-nums}
+.rule-chevron{flex:none;width:15px;height:15px;transform:rotate(90deg)}
+.rule-chevron--open{transform:rotate(-90deg)}
+.rule-detail{display:block;padding:0 0 14px;color:#615769;font-size:.8125rem;line-height:1.7}

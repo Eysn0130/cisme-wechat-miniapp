@@ -1,3 +1,4 @@
+import { sectionTabValue } from "../../services/section-tabs";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {catalogList} from '../../services/commerce';
 import {confirmCreditOwner,queueContentFeedback} from '../../services/points-feedback';
@@ -269,7 +270,7 @@ Page({
         listTotal:result.matchingTotal,listCursor:result.nextCursor,loading: false });
     } catch (error) { if (this.mediaVisible && epoch === this.data.epoch) this.setData({ loading: false, error: message(error, "我的内容暂时无法加载，请重试。") }); }
   },
-  selectDraftFilter(event:WechatMiniprogram.TouchEvent){const state=String(event.currentTarget.dataset.state||"");
+  selectDraftFilter(event:WechatMiniprogram.TouchEvent){const state=sectionTabValue(event,"state");
     if(this.data.busy||!this.data.draftFilters.some(item=>item.value===state)||state===this.data.draftFilter)return;
     this.setData({draftFilter:state});void this.loadList();},
   onReachBottom(){if(this.data.listMode)void this.loadMoreList();},

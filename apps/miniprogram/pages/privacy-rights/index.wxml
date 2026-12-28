@@ -7,9 +7,8 @@
 <text class="topbar__title">数据与账号权利</text>
 </view>
 <view class="page page--stack rights-page">
-<view class="rights-intro">
+<view wx:if="{{closedRights||!authenticated}}" class="rights-intro">
 <text wx:if="{{closedRights}}" class="rights-meta">注销后仍可申请处理历史资料，查看进度与回复。</text>
-<button wx:if="{{!closedRights && authenticated}}" class="text-button rights-contact {{supportOpening ? 'text-button--disabled' : ''}}" bindtap="openSupport" disabled="{{supportOpening}}">联系客服</button>
 <button wx:if="{{!authenticated}}" class="text-button rights-contact" open-type="contact">无法登录？联系微信客服</button>
 </view>
 <button wx:if="{{closedRights && authenticated}}" class="secondary" bindtap="openHistoricalOrders">查看历史订单与售后</button>
@@ -17,19 +16,22 @@
 <view class="rights-title">历史权益</view>
 <text>可核对金额 ¥{{historicalBalance.available}} · 待确认 ¥{{historicalBalance.pending}}</text>
 <text wx:if="{{historicalBalance.held !== '0.00'}}">处理中 ¥{{historicalBalance.held}}</text>
-<text class="rights-meta">如需处理，请在下方提交申请；金额以最终核对结果为准。</text>
+<text class="rights-meta">可提交处理申请，金额以最终核对为准。</text>
 </view>
 <view wx:if="{{notice}}" class="state" aria-live="polite">{{notice}}</view>
 <view wx:if="{{error}}" class="state state--error" aria-live="polite">{{error}}</view>
 <block wx:if="{{authenticated}}">
 <view class="rights-card rights-form">
-<text class="rights-form-label">申请事项</text>
+<view class="rights-form-head"><text class="rights-title">申请事项</text>
+<button wx:if="{{!closedRights && authenticated}}" class="text-button rights-contact {{supportOpening ? 'text-button--disabled' : ''}}" bindtap="openSupport" disabled="{{supportOpening}}">联系客服</button>
+</view>
 <picker range="{{labels}}" value="{{selected}}" bindchange="choose" disabled="{{busy||replyBusy||exportBusy}}" aria-label="申请事项">
 <view class="rights-picker">
 <text class="rights-picker__value">{{labels[selected]}}</text>
 <image class="rights-picker__caret" src="/assets/icons/caret-right-muted.svg" mode="aspectFit" aria-hidden="true"/>
 </view>
 </picker>
+<text wx:if="{{!closedRights && labels[selected] === '删除个人信息'}}" class="rights-form-label">处理范围</text>
 <picker wx:if="{{!closedRights && labels[selected] === '删除个人信息'}}" range="{{deleteScopes}}" value="{{deleteScopeIndex}}" bindchange="chooseDeleteScope" aria-label="处理范围" disabled="{{busy||replyBusy||exportBusy}}">
 <view class="rights-picker">
 <text class="rights-picker__value">{{deleteScopes[deleteScopeIndex]}}</text>
@@ -43,6 +45,7 @@
 <button class="text-button {{busy||replyBusy||exportBusy ? 'text-button--disabled' : ''}}" bindtap="loadConsents" disabled="{{busy||replyBusy||exportBusy}}">重新读取授权</button>
 </view>
 <text wx:if="{{!closedRights && labels[selected] === '撤回个人信息处理同意' && consentsReady && !consentGrants.length}}" class="rights-meta">暂无可直接撤回的投稿授权，可填写申请说明。</text>
+<text wx:if="{{!closedRights && labels[selected] === '撤回个人信息处理同意' && consentGrants.length}}" class="rights-form-label">要撤回的授权</text>
 <picker wx:if="{{!closedRights && labels[selected] === '撤回个人信息处理同意' && consentGrants.length}}" range="{{consentGrants}}" range-key="label" value="{{consentGrantIndex}}" bindchange="chooseConsentGrant" aria-label="选择要撤回的授权" disabled="{{busy||replyBusy||exportBusy}}">
 <view class="rights-picker">
 <text class="rights-picker__value">{{consentGrants[consentGrantIndex].label}}</text>
@@ -56,12 +59,9 @@
 <view wx:if="{{submitError}}" class="rights-form-error" aria-live="assertive">{{submitError}}</view>
 <button class="primary {{busy||replyBusy||exportBusy||consentsLoading ? 'primary--disabled' : ''}} {{labels[selected] === '申请注销账号' || (!closedRights && labels[selected] === '删除个人信息' && deleteScopeIndex === 0) ? 'rights-destructive' : ''}}" bindtap="submit" loading="{{busy}}" disabled="{{busy||replyBusy||exportBusy||consentsLoading}}">{{labels[selected] === '申请注销账号' ? '申请注销账号' : (!closedRights && labels[selected] === '删除个人信息' && deleteScopeIndex === 0 ? '清除账户资料' : (!closedRights && labels[selected] === '撤回个人信息处理同意' && consentGrants.length ? '撤回所选授权' : '提交申请'))}}</button>
 </view>
-<view class="rights-records-head">
-<view class="rights-title">申请进度</view>
-
-</view>
+<view class="rights-records-head"><text class="rights-title">申请进度</text></view>
 <view wx:if="{{loading}}" class="rights-loading" aria-role="status" aria-live="polite">正在读取申请记录…</view>
-<view wx:if="{{recordsLoaded && !records.length}}" class="state">还没有申请记录</view>
+<view wx:if="{{recordsLoaded && !records.length}}" class="rights-loading">还没有申请记录</view>
 <view wx:for="{{records}}" wx:key="id" class="rights-card">
 <view class="rights-record-title">
 <text class="rights-title">{{item.label}}</text>
@@ -127,8 +127,7 @@
 <button wx:if="{{nextCursor}}" class="text-button rights-more {{loadingMore || loading || busy || replyBusy || exportBusy ? 'text-button--disabled' : ''}}" bindtap="loadMore" loading="{{loadingMore}}" disabled="{{loadingMore || loading || busy || replyBusy || exportBusy}}">{{loadingMore ? '正在加载后续记录…' : '加载更多记录'}}</button>
 </block>
 <block wx:else>
-<view class="state">登录后可提交申请</view>
-<button class="primary" bindtap="login">登录后继续</button>
+<button class="primary" bindtap="login">登录并申请</button>
 </block>
 </view>
 </view>

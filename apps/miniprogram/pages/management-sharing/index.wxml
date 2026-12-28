@@ -57,7 +57,7 @@
    </view>
   </button>
  </block>
- <view wx:if="{{!loading&&!error&&!items.length&&tab!=='policy'&&scope}}" class="officer-empty">{{tab==='officers'&&filter==='pending'?'暂无待审核申请':tab==='officers'&&filter==='reviewed'?'暂无已审核申请':tab==='orders'?'暂无已核验付款的推广订单':'暂无记录'}}</view><button wx:if="{{hasMore}}" class="action-text officer-more {{busy||loading ? 'control--disabled' : ''}}" bindtap="more" disabled="{{busy||loading}}">加载更多</button>
+ <view wx:if="{{!loading&&!error&&!items.length&&tab!=='policy'&&scope}}" class="cisme-empty"><image class="cisme-empty__icon" src="/assets/icons/clipboard-text-active.svg" mode="aspectFit" aria-hidden="true"/><text class="cisme-empty__title">{{tab==='officers'&&filter==='pending'?'暂无待审核申请':tab==='officers'&&filter==='reviewed'?'暂无已审核申请':tab==='orders'?'暂无已核验付款的推广订单':'暂无记录'}}</text></view><button wx:if="{{hasMore}}" class="action-text officer-more {{busy||loading ? 'control--disabled' : ''}}" bindtap="more" disabled="{{busy||loading}}">加载更多</button>
 </view>
 <view wx:if="{{sheet}}" class="officer-mask" bindtap="close">
 <view class="officer-sheet {{sheet==='order'?'bill-sheet':''}} {{sheet==='officer'?'officer-sheet--review':''}}" catchtap="stop">

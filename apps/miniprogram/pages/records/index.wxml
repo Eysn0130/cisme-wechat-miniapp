@@ -3,8 +3,7 @@
   <view class="records-surface {{usageDetail ? 'records-surface--inert' : ''}}" aria-hidden="{{!!usageDetail}}">
     <view class="records-hero">
       <view class="records-nav"><view class="records-nav__row"><button class="records-back {{working || confirmingCycleAction || confirmingDailyDelete ? 'control--disabled' : ''}}" bindtap="backRecords" disabled="{{working || confirmingCycleAction || confirmingDailyDelete}}" aria-label="返回"><image src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button><text class="records-nav__title">护理记录</text><text class="usage-private">仅自己可见</text></view></view>
-      <view wx:if="{{!accessRequired}}" class="usage-heading"><text class="usage-heading__line">护理有迹，</text><text class="usage-heading__line">感受有回应。</text></view>
-      <view wx:if="{{usageReady && !accessRequired}}" class="usage-stats"><view class="usage-stat"><text class="usage-stat__number">{{usageTotal}}</text><text>天已记录</text></view><view wx:if="{{usageStreak !== null}}" class="usage-stat"><text class="usage-stat__number">{{usageStreak}}</text><text>天连续护理</text></view></view>
+      <view wx:if="{{usageReady && !accessRequired}}" class="usage-stats"><view class="usage-stat"><text>累计记录</text><view><text class="usage-stat__number">{{usageTotal}}</text> 天</view></view><view wx:if="{{usageStreak !== null}}" class="usage-stat"><text>连续护理</text><view><text class="usage-stat__number">{{usageStreak}}</text> 天</view></view></view>
     </view>
     <view class="records-content">
       <view wx:if="{{!accessRequired}}" class="usage-primary">
@@ -19,22 +18,21 @@
           </view>
         </view>
         <block wx:if="{{usageReady && usageServerDay}}">
-          <view class="usage-date-heading"><strong>{{usageSelectedDay === usageServerDay ? '今天' : usageSelectedLabel}}</strong><text class="usage-date-heading__date">{{usageSelectedDay}}</text></view>
+          <view class="usage-date-heading"><strong>{{usageSelectedDay === usageServerDay ? '今天' : usageSelectedLabel}}</strong><picker mode="date" value="{{usageSelectedDay}}" end="{{usageServerDay}}" bindchange="pickUsageDate" disabled="{{usageDateLoading || usageLoading || working}}" aria-label="选择护理日期"><view class="usage-history-link"><text>{{usageSelectedDay}}</text><image src="/assets/icons/caret-right-muted.svg" mode="aspectFit" aria-hidden="true"/></view></picker></view>
           <view wx:if="{{usageDateLoading}}" class="usage-status" aria-live="polite">正在读取这一天的记录…</view>
           <view wx:elif="{{usageDateError}}" class="usage-status" aria-live="assertive"><text>{{usageDateError}}</text><button class="text-button" bindtap="retryUsageDate">重新读取这一天</button></view>
           <block wx:else>
             <button wx:for="{{usageVisibleRows}}" wx:key="id" class="usage-entry" data-id="{{item.id}}" bindtap="openUsageRecord" aria-label="查看 {{item.dateLabel}} 产品与感受详情">
-              <view class="usage-entry__head"><text>{{item.updatedTime}} · 已保存</text><text class="usage-entry__reward">{{item.rewardLabel}}</text></view>
+              <view class="usage-entry__head"><text>{{item.updatedTime}}</text><text class="usage-entry__reward">{{item.rewardLabel}}</text></view>
               <view class="usage-entry__title"><strong>{{item.productLabel}}</strong><image src="/assets/icons/caret-right-muted.svg" mode="aspectFit"/></view>
-              <text wx:if="{{item.note}}" class="usage-entry__note">{{item.note}}</text><text wx:else class="usage-entry__note">这一天没有填写护理感受。</text>
-              <text class="usage-entry__private">仅自己可见{{item.canAdjust ? ' · 当日可调整' : ''}}</text>
+              <text wx:if="{{item.note}}" class="usage-entry__note">{{item.note}}</text>
+              <text class="usage-entry__private" wx:if="{{item.canAdjust}}">今天可调整</text>
             </button>
             <view wx:if="{{!usageVisibleRows.length && !usageError}}" class="usage-empty"><text class="usage-empty__copy">这一天还没有护理记录</text><button wx:if="{{usageSelectedDay === usageServerDay}}" class="text-button" bindtap="goHome">前往护理</button></view>
           </block>
-          <picker mode="date" value="{{usageSelectedDay}}" end="{{usageServerDay}}" bindchange="pickUsageDate" disabled="{{usageDateLoading || usageLoading || working}}"><view class="usage-history-link"><view><strong>查看更多日期</strong><text>按日期回看产品记录</text></view><image src="/assets/icons/caret-right-muted.svg" mode="aspectFit"/></view></picker>
         </block>
       </view>
-      <view wx:if="{{accessRequired}}" class="glass records-access" aria-live="polite"><image class="records-access__icon" src="/assets/icons/user-circle-plum.svg" mode="aspectFit"/><strong class="records-access__title">你的护理记录，只为你保存</strong><text class="records-access__copy">登录后，可查看使用过的产品和护理感受。</text><button class="primary records-access__action" bindtap="authenticate" aria-label="登录并返回护理记录">登录并查看记录</button></view>
+      <view wx:if="{{accessRequired}}" class="glass records-access" aria-live="polite"><image class="records-access__icon" src="/assets/icons/user-circle-plum.svg" mode="aspectFit"/><strong class="records-access__title">登录后查看护理记录</strong><button class="primary records-access__action" bindtap="authenticate" aria-label="登录并返回护理记录">微信登录</button></view>
       <view wx:if="{{error && !usageReady}}" id="records-error-summary" class="state state--error records-error" aria-live="assertive" aria-atomic="true"><text class="state-error__copy">{{error}}</text><button class="text-button state-error__action" bindtap="retryLoad" aria-label="重新加载护理记录">重新加载</button></view>
     </view>
   </view>
@@ -46,7 +44,7 @@
       <view class="usage-detail__date">{{usageDetail.dateLabel}}</view><text class="usage-detail__meta">{{usageDetail.careDay}} · {{usageDetail.savedTime}} 保存{{usageDetail.updatedAt !== usageDetail.completedAt ? ' · ' + usageDetail.updatedTime + ' 更新' : ''}} · 仅自己可见</text>
       <view class="usage-detail__section"><text class="usage-detail__label">使用产品</text><view wx:for="{{usageDetail.productNames}}" wx:key="*this" class="usage-detail__product"><image src="/assets/icons/drop-active.svg" mode="aspectFit"/><text>{{item}}</text></view></view>
       <view class="usage-detail__section"><text class="usage-detail__label">护理感受</text><text class="usage-detail__note">{{usageDetail.note || '这一天没有填写护理感受。'}}</text></view>
-      <view class="usage-detail__section"><view class="usage-detail__reward-head"><strong>当日积分</strong><text class="usage-detail__reward-total">{{usageDetail.rewards ? '+' + usageDetail.rewards.pointsGranted : '待确认'}}</text></view><view wx:for="{{usageDetail.rewardItems}}" wx:key="grantId" class="usage-detail__reward-row"><text>{{item.label}}</text><text class="usage-detail__reward-points">+{{item.points}}{{item.reversed ? '（已撤回 ' + item.reversed + '）' : ''}}</text></view><text class="usage-detail__meta">{{usageDetail.rewardLabel}}</text><text wx:if="{{usageDetail.rewards && usageDetail.rewards.pointsGranted}}" class="usage-detail__meta">以上为该日已发奖励，同日调整不重复领取。</text></view>
+      <view class="usage-detail__section"><view class="usage-detail__reward-head"><strong>当日积分</strong><text class="usage-detail__reward-total">{{usageDetail.rewards ? '+' + usageDetail.rewards.pointsGranted : '待确认'}}</text></view><view wx:for="{{usageDetail.rewardItems}}" wx:key="grantId" class="usage-detail__reward-row"><text>{{item.label}}</text><text class="usage-detail__reward-points">+{{item.points}}{{item.reversed ? '（已撤回 ' + item.reversed + '）' : ''}}</text></view><text class="usage-detail__meta">{{usageDetail.rewardLabel}}</text><text wx:if="{{usageDetail.rewards && usageDetail.rewards.pointsGranted}}" class="usage-detail__meta">当天调整不重复发放积分。</text></view>
       <view class="usage-detail__actions"><button wx:if="{{usageDetail.canAdjust}}" class="secondary" bindtap="adjustUsageToday">返回护理页调整</button><button class="text-button" bindtap="openUsagePoints">查看全部积分明细</button></view>
       </view>
     </scroll-view>

@@ -144,7 +144,7 @@ Page({
     const policy=this.data.globalRate.policyKind;
     const formal=policy==="unconfigured"||policy==="approved_rule";
     if(!formal&&policy!=="engineering_fixture"){
-      this.setData({globalRateError:"费率状态暂不可用，请刷新后重试。"});return;}
+      this.setData({globalRateError:"费率暂不可用，请稍后重试。"});return;}
     if(!formal&&!this.data.rateBasisPoints.length){this.setData({globalRateError:"可调整的费率范围尚未设置，请先核对经营规则。"});return;}
     const when=rateDateParts(this.data.globalRate.suggestedEffectiveAt);
     const current=this.data.rateBasisPoints.indexOf(this.data.globalRate.basisPoints??this.data.rateBasisPoints[0]!);
@@ -222,7 +222,7 @@ Page({
       await request({path:`/v1/management/commission-rates/${id}/decision`,method:"POST",idempotencyKey:command.key,
         data:{decision:command.decision,expectedVersion:command.expectedVersion,reason:command.reason}});
       if(current()){this.rateDecisionCommand=null;this.setData({reviewBusy:false});await this.load();}}
-    catch(error){if(current()&&!this.revokeAccess(error))this.setData({reviewError:(error as {title?:string}).title||"结果暂不确定，请重试同一复核编号或刷新核对。"});}
+    catch(error){if(current()&&!this.revokeAccess(error))this.setData({reviewError:(error as {title?:string}).title||"复核结果待确认，重试请用原编号。"});}
     finally{if(current())this.setData({reviewBusy:false});}
   },
   async refreshAuthority(){const projection=await authorityProjection(this).catch(()=>null);if(!projection||!hasCapability(projection,"member.profile.read"))return;void this.load();},

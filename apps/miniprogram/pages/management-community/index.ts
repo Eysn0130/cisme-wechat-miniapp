@@ -96,7 +96,7 @@ Page({
       if(!current())return;
       const status=Number((error as {status?:number})?.status);this.setData({busyId:''});
       if(status===403){await this.load();if(current()&&!this.data.denied)this.setData({error:(error as {title?:string})?.title||'当前操作未获允许'});}
-      else if(status===404||status===409){await this.load();if(current())this.setData({error:'帖子已变化，已刷新列表，请重新核对'});}
+      else if(status===404||status===409){await this.load();if(current())this.setData({error:'帖子已更新，请重新核对'});}
       else{
         // A lost acknowledgement permits a read, never a second moderation command.
         this.setData({detail:null});

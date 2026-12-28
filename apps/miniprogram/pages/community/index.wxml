@@ -8,9 +8,11 @@
   </view>
 
   <block wx:if="{{mode !== 'review'}}">
-  <view wx:if="{{mode === 'recommend' && (!loading || feedReady) && !displayFeedCount && !error && !capabilityError}}" class="state">还没有已发布的护理故事，请稍后再来。</view>
-  <view wx:if="{{mode === 'featured' && (!loading || feedReady) && !displayFeedCount && !error && !capabilityError}}" class="state">还没有精选内容，请稍后再来。</view>
-  <view wx:if="{{mode === 'following' && (!loading || feedReady) && !displayFeedCount && !error && !capabilityError}}" class="state community-following-empty"><text>关注作者后，在这里看新动态。</text><button class="text-button" data-mode="featured" bindtap="selectMode">去精选发现作者</button></view>
+  <view wx:if="{{(!loading || feedReady) && !displayFeedCount && !error && !capabilityError}}" class="cisme-empty {{mode === 'following' ? 'community-following-empty' : ''}}">
+    <image class="cisme-empty__icon" src="{{mode === 'featured' ? '/assets/icons/star-muted.svg' : mode === 'following' ? '/assets/icons/users-muted.svg' : '/assets/icons/note-pencil-plum.svg'}}" mode="aspectFit" aria-hidden="true"/>
+    <text class="cisme-empty__title">{{mode === 'featured' ? '还没有精选内容' : mode === 'following' ? '还没有关注动态' : '还没有护理故事'}}</text>
+    <button wx:if="{{mode === 'following'}}" class="text-button" data-mode="featured" bindtap="selectMode">去精选发现作者</button>
+  </view>
   <template wx:if="{{loading && !feedReady && !displayFeedCount}}" is="communitySkeleton"/>
   <view hidden="{{!loading || !displayFeedCount}}" class="community-refresh" aria-role="status" aria-label="正在更新内容" aria-hidden="{{!loading || !displayFeedCount}}"><view class="page-read-loading__indicator"/></view>
   <view hidden="{{!error && !capabilityError}}" aria-hidden="{{!error && !capabilityError}}" class="state state--error community-sync-error" aria-live="assertive"><text class="state-error__copy">{{error || capabilityError}}</text><button class="text-button state-error__action" bindtap="load">重新加载</button></view>
