@@ -114,10 +114,10 @@ describe("native mini program boundary", () => {
   it("keeps native typography and hit targets on the frozen legibility tokens", async () => {
     const appStyle = await readFile(resolve("apps/miniprogram/app.wxss"), "utf8");
     for (const token of [
-      "--cisme-text-micro: 11px",
-      "--cisme-text-small: 12px",
-      "--cisme-text-body: 14px",
-      "--cisme-text-action: 16px",
+      "--cisme-text-micro: .6875rem",
+      "--cisme-text-small: .75rem",
+      "--cisme-text-body: .875rem",
+      "--cisme-text-action: 1rem",
       "--cisme-hit-target: 44px"
     ]) expect(appStyle).toContain(token);
     expect(appStyle).toMatch(/min-height:\s*var\(--cisme-hit-target\)/);
@@ -244,7 +244,7 @@ describe("native mini program boundary", () => {
       commission: ["back", "load", "retryRuntime", "resolveRecovery", "loadRecovery", "showCreditForm", "closeCreditForm", "submitCredit", "cancelCredit", "retryCredits", "moreCredits", "showForm", "closeForm", "submit", "confirmReceipt", "retryList", "more"],
       "commission/components/officer-supplement": ["action","action"],
       "community-author": ["back", "back", "load", "openSettings", "toggleFollow", "openBio", "openDrafts", "openActivity", "openPost", "openDrafts", "onReachBottom", "closeBio", "saveBio", "reloadBio"],
-      "community-compose": ["back", "showMyPosts", "retryPendingImageEdit", "discardPendingImageEdit", "openComposerMediaSettings", "retryChoosingMedia", "retryLoad", "verifyWriteResult", "reloadRemoteDraft", "startNew", "selectDraftFilter", "openDraft", "deleteListDraft", "loadMoreList", "openPublicationResult", "returnToCommunity", "editPendingPublication", "showMyPosts", "returnToCommunity", "submitAppeal", "retryPreview", "retryImage", "retryPreview", "removeImage", "addContent", "selectRewardKind", "selectRewardKind", "chooseExperienceProduct", "showMyPosts", "returnToCommunity", "refreshPublicGate", "saveDraft", "submit"],
+      "community-compose": ["back", "showMyPosts", "retryPendingImageEdit", "discardPendingImageEdit", "openComposerMediaSettings", "retryChoosingMedia", "retryLoad", "verifyWriteResult", "reloadRemoteDraft", "startNew", "openDraft", "deleteListDraft", "loadMoreList", "openPublicationResult", "returnToCommunity", "editPendingPublication", "showMyPosts", "returnToCommunity", "submitAppeal", "retryPreview", "retryImage", "retryPreview", "removeImage", "addContent", "selectRewardKind", "selectRewardKind", "chooseExperienceProduct", "showMyPosts", "returnToCommunity", "refreshPublicGate", "saveDraft", "submit"],
       "community-post": ["back", "open"],
       "community-review": ["back", "back", "load", "back", "openEditorialArticle", "reviewEditorial", "reviewEditorial", "reviewEditorial", "deleteEditorial", "loadMoreEditorialQueue", "back", "loadGovernance", "openGovernanceTarget", "decideGovernance", "decideGovernance", "decideGovernance", "decideGovernance", "moreGovernance"],
       "community": ["openPointsGuide","selectMode","load","openPost","onReachBottom","openMyPosts","choosePublisherSource","choosePublisherSource","choosePublisherSource","openPublisherMediaSettings","retryPublisherMedia","closePublisherEntry"],
@@ -266,9 +266,9 @@ describe("native mini program boundary", () => {
       "management-support": ["back", "dismiss", "open"],
       "management-support-chat": ["back", "openConversationMenu", "loadOlder", "toggleAftersalePreview", "retry", "openManageAftersale", "selectReplyTarget", "previewImage", "openOrder", "retrySend", "jumpToLatest", "send", "claim", "closeContext", "approveReturn", "selectReturnCase", "openManageAftersale", "sendReturnInstruction", "closeAftersales"],
       "management-points": ["back", "retryCommand", "selectState", "choose", "more", "openOffer", "openOffer", "reviewSuggestion", "reviewSuggestion", "approve", "togglePolicy", "openPolicy", "feature", "close", "scanTracking", "selectCarrier", "fulfill", "propose", "close", "choosePromotion", "choosePromotion", "saveOffer"],
-      "points": ["back","openRules","openLedger","openTask","openCommunity","openShop","openInvite","selectSource","loadMore","recoverGift","recoverGift","recoverGift","chooseGift","copyGiftTracking","loadGiftTracking","giftAction","giftAction","giftAction","openSupport","moreRedemptions","closeRules","closeGift","changeGiftQuantity","changeGiftQuantity","chooseAddress","openAddresses","redeemGift","closeSuggestion","submitSuggestion"],
+      "points": ["back","openRules","openLedger","openTask","openCommunity","openShop","openInvite","selectSource","loadMore","recoverGift","recoverGift","recoverGift","chooseGift","copyGiftTracking","loadGiftTracking","giftAction","giftAction","giftAction","openSupport","moreRedemptions","closeRules","closeGift","changeGiftQuantity","changeGiftQuantity","chooseAddress","openAddresses","redeemGift","closeSuggestion","submitSuggestion","toggleRule"],
       post: ["replyComment", "deleteComment", "likeComment", "loginToViewComments", "back", "load", "openAuthor", "toggleFollow", "loadSocial", "copySource", "retryEditorialComments", "expandReplies", "loadMoreEditorialComments", "expandReplies", "load", "backToCommunity", "loadSocial", "cancelReply", "sendComment", "startComment", "toggleLike", "toggleSave", "openShareDestinations", "sendComment", "toggleLike", "toggleSave", "showComments", "openShareDestinations", "openShareDestinations", "load", "editOwn", "deleteOwn", "@share", "showTimelineGuide", "retryShare", "closeShareOverlay", "closeShareOverlay", "closeEditorialBlocks", "loadEditorialBlocks", "unblockEditorialAuthor", "loadMoreEditorialBlocks"],
-      "privacy-rights": ["back", "openSupport", "@contact", "openHistoricalOrders", "loadConsents", "submit", "startReply", "cancelReply", "sendReply", "viewSupplementary", "viewExport", "revokeExport", "retryExport", "changeManifestPage", "changeManifestPage", "sendManifestPage", "changePart", "changePart", "sendPart", "copyRequestId", "loadMore", "login"],
+      "privacy-rights": ["back", "@contact", "openHistoricalOrders", "openSupport", "loadConsents", "submit", "startReply", "cancelReply", "sendReply", "viewSupplementary", "viewExport", "revokeExport", "retryExport", "changeManifestPage", "changeManifestPage", "sendManifestPage", "changePart", "changePart", "sendPart", "copyRequestId", "loadMore", "login"],
       "product": ["back", "previewGallery", "selectGallery", "load", "openSku", "previewDetail", "load", "back", "openSupport", "buy", "closeSku", "selectSku", "decrease", "increase", "confirmSku"],
       "product/reviews": ["refresh", "action", "action", "loadMore", "publish"],
       "checkout": ["back", "retryLoad", "selectSku", "decrease", "increase", "editAddresses", "selectAddress", "retryLoad", "openCoupons", "loadCoupons", "confirmOrder", "requestQuote", "refreshQuote", "confirmOrder", "closeCoupons", "chooseCoupon", "chooseCoupon", "loadCoupons", "back", "retryLoad"],
@@ -315,6 +315,10 @@ describe("native mini program boundary", () => {
       const buttons=source.match(/<button\b(?:(?!<\/button>)[\s\S])*<\/button>/g)??[];
       for(const button of buttons)expect(button,path).not.toMatch(/刷新|\/refresh\.svg/);
     }
+
+    const composer = resolve(root, "community-compose");
+    expect(await readFile(resolve(composer, "index.wxml"), "utf8")).toMatch(/<section-tabs\b[^>]*bindchange="selectDraftFilter"/);
+    expect(await readFile(resolve(composer, "index.ts"), "utf8")).toContain("selectDraftFilter(");
 
     const component = resolve("apps/miniprogram/components/fulfillment-order-card");
     const card = buttonStartTags(await readFile(resolve(component, "index.wxml"), "utf8"))[0]!;
@@ -461,7 +465,7 @@ describe("native mini program boundary", () => {
       expect(Number(size![1])*(size![2]==="rem"?16:1)).toBe(selector==="post-comment-entry"?16:14);
     }
     expect(profile).toContain(".profile-row{display:flex;align-items:center");
-    expect(profile).toContain(".profile-row__copy strong{color:#403545;font-size:27rpx;font-weight:500}");
+    expect(profile).toContain(".profile-row__copy strong{color:#403545;font-size:var(--cisme-text-body);font-weight:500}");
     expect(points).toMatch(/\.points-shop \{[^}]*display:flex;[^}]*align-items:center;[^}]*justify-content:center;[^}]*min-height:44px;[^}]*font-size:var\(--cisme-text-small\);/);
     expect(customTab).toContain(".bar__item.control--disabled { color:#746979; background:transparent; opacity:.58; }");
     expect(communityCompose).toMatch(/\.composer-media__actions button\s*\{[^}]*width:44px;[^}]*height:44px;/);

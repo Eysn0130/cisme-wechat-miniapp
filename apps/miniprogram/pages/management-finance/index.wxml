@@ -1,20 +1,21 @@
+<page-meta root-font-size="system"/>
 <view class="management-ui management-shell" style="{{chromeStyle}}">
   <view class="topbar"><button class="topbar__back {{navigating?'control--disabled':''}}" bindtap="back" disabled="{{navigating}}" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">{{formalMode?'资金核对':'隔离资金核对'}}</text></view>
   <view class="page page--stack finance-page">
     <view class="page-title">资金工作台</view>
-    <text class="subtitle">{{formalMode?'退款、查单与账单核对':'隔离测试数据，非真实资金'}}</text>
+    <text wx:if="{{!formalMode}}" class="subtitle">隔离测试数据，非真实资金</text>
     <view wx:if="{{sections.length}}" class="page-section-tabs"><section-tabs id="page-tabs" items="{{sections}}" value="{{section}}" label="资金分类" bindchange="selectSection" disabled="{{busy}}"/></view>
     <view wx:if="{{sections.length&&section==='bills'}}" class="finance-bill-import">
       <text>账单日期（次日生成）</text>
       <picker mode="date" value="{{billDate}}" end="{{latestBillDate}}" bindchange="chooseBillDate"><view class="finance-bill-date">{{billDate}} · 选择日期</view></picker>
       <view class="finance-actions"><button class="finance-action {{busy?'control--disabled':''}}" bindtap="importBill" data-type="SUCCESS" disabled="{{busy}}">核对支付账单</button><button class="finance-action {{busy?'control--disabled':''}}" bindtap="importBill" data-type="REFUND" disabled="{{busy}}">核对退款账单</button></view>
-      <text class="subtitle">退款受理与到账结果分别核对。</text>
+      <text class="subtitle">已受理的退款仍需核对到账。</text>
     </view>
     <view wx:if="{{sections.length&&section==='cycles'}}" class="finance-bill-import">
       <text>上海自然月 · 结算候选（仅隔离测试）</text>
       <picker mode="date" fields="month" value="{{cycleMonth}}" end="{{latestCycleMonth}}" bindchange="chooseCycleMonth" disabled="{{busy}}"><view class="finance-bill-date">{{cycleMonth}} · 选择月份</view></picker>
       <button class="finance-action {{busy?'control--disabled':''}}" bindtap="prepareCycle" disabled="{{busy}}" loading="{{busy}}">准备或复查候选</button>
-      <text class="subtitle">每月 15 日起准备上一自然月末来源；税前不足 ¥100 结转，不作失效。准备不等于批准；当前仅用于测试，真实结算尚未开放。</text>
+      <text class="subtitle">仅供测试。每月 15 日起核对上月记录，税前不足 ¥100 自动结转。准备后仍需复核，不会付款。</text>
       <view wx:if="{{cycle}}"><text class="finance-copy">{{cycle.periodEnd}} 候选 · {{cycle.members.length}} 位 · {{cycle.replay?'已保存，不可修改':'本次新建'}}</text><text class="finance-id">准备人 {{cycle.preparedByMemberId}}；须由另一名授权人员复核。</text>
         <view wx:for="{{cycle.members}}" wx:key="memberId" class="finance-row"><view class="finance-row__head"><strong>来源 {{item.orderCount}} 笔 · 税前 ¥{{item.grossLabel}}</strong><text>{{item.requestState||'待独立复核'}}</text></view>
           <text class="finance-id">{{item.memberId}}</text><text wx:if="{{item.requestId}}" class="finance-copy">测试申请 {{item.requestId}} · 扣缴 ¥0.00 仅为测试值</text>
@@ -26,7 +27,7 @@
     <view wx:if="{{actionError}}" class="finance-feedback finance-feedback--error">{{actionError}}</view>
     <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在核验权限并读取待办…"><view class="page-read-loading__indicator"/></view>
     <view wx:if="{{error}}" class="state state--error finance-error"><text>{{error}}</text><button wx:if="{{errorRetryable}}" class="text-button" bindtap="retry">重试</button></view>
-    <text wx:if="{{section!=='cycles'&&!loading&&!error}}" class="finance-count">待处理 {{totalCount}} 项</text>
+    <text wx:if="{{section!=='cycles'&&!loading&&!error&&totalCount>0}}" class="finance-count">待处理 {{totalCount}} 项</text>
     <view wx:for="{{items}}" wx:key="id" class="finance-row">
       <view class="finance-row__head"><strong>{{section==='issues'?item.kindLabel:section==='refund'?'退款申请':section==='fulfillment'?'履约核验':section==='bills'?'交易账单':'结算意向'}}</strong><text>{{item.dateLabel}}</text></view>
       <text wx:if="{{section==='bills'}}" class="finance-copy">{{item.billDate}} · {{item.billType==='SUCCESS'?'支付':'退款受理'}} · {{item.rowCount}} 条中匹配 {{item.matchedCount}}，差异 {{item.exceptionCount}}</text>
@@ -46,7 +47,7 @@
         <button wx:if="{{item.canRedrive&&(!formalMode||moneyEnabled)}}" class="finance-action finance-action--primary {{busy?'control--disabled':''}}" data-id="{{item.id}}" data-action="redrive" bindtap="operateIssue" disabled="{{busy}}">核对后重试</button>
       </view>
     </view>
-    <view wx:if="{{section!=='cycles'&&!loading&&!error&&!items.length}}" class="state">这一类目前没有待办。</view>
+    <view wx:if="{{section!=='cycles'&&!loading&&!error&&!items.length}}" class="cisme-empty"><image class="cisme-empty__icon" src="/assets/icons/list-checks-plum.svg" mode="aspectFit" aria-hidden="true"/><text class="cisme-empty__title">暂无待办</text></view>
     <view wx:if="{{moreError}}" class="finance-feedback finance-feedback--error">{{moreError}}</view>
     <button wx:if="{{nextCursor}}" class="secondary {{loadingMore?'secondary--disabled':''}}" bindtap="loadMore" loading="{{loadingMore}}" disabled="{{loadingMore}}">加载更多</button>
   </view>

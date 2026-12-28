@@ -4,6 +4,7 @@
 .action-text .action-label{font-size:var(--cisme-text-body);font-weight:500;line-height:1.43}
 .action-main.primary--disabled{border:1rpx solid #ded1e3!important;color:#6f6075!important;background:#e9e1ec!important;box-shadow:none!important;opacity:1!important}
 .action-main.primary--disabled .action-label{color:#6f6075}
-.action-pressed{opacity:.82;transform:scale(.98)}
+.action-pressed{opacity:.82;transform:scale(var(--cisme-motion-scale,.98))}
+.action-pressed.primary--disabled,.action-pressed.secondary--disabled,.action-pressed.text-button--disabled{transform:none;opacity:.58}
 .action-main,.action-secondary,.action-text{transition:transform var(--cisme-motion-press) ease-out,opacity var(--cisme-motion-press) ease-out}
 @media(prefers-reduced-motion:reduce){.action-main,.action-secondary,.action-text{transition:none}.action-pressed{transform:none}}

@@ -21,7 +21,7 @@
 }
 .order-product__name {
   color: var(--cisme-ink);
-  font-size: .875rem;
+  font-size:var(--cisme-text-body);
   font-weight: 500;
   line-height: 1.45;
 }
@@ -36,8 +36,12 @@
   text-align: right;
   overflow-wrap: anywhere;
   color: var(--cisme-ink);
-  font-size: .875rem;
+  font-size:var(--cisme-text-body);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .order-product--divided { border-top: 1rpx solid var(--cisme-line); }
+
+.order-lines .order-product,.manage-order-items .order-product { flex-wrap:wrap; }
+.order-lines .order-product__content,.manage-order-items .order-product__content { flex-basis:7.5rem; }
+.order-lines .order-product__amount,.manage-order-items .order-product__amount { max-width:100%; margin-left:auto; }

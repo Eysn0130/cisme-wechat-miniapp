@@ -42,7 +42,7 @@ describe("independent editorial moderation Page",()=>{
  });
  it("keeps the comment visible when deletion outcome is uncertain",async()=>{
   items=[row({status:"published"})];await mount();m.request.mockRejectedValueOnce({status:503});await page.deleteEditorial(event());
-  expect(page.data.queueItems[0].id).toBe(commentId);expect(page.data.error).toContain("删除结果尚未确认");expect(page.data.busy).toBe(false);
+  expect(page.data.queueItems[0].id).toBe(commentId);expect(page.data.error).toBe("删除结果待确认，请稍后查看。");expect(page.data.busy).toBe(false);
  });
 
  it.each([404,503])("reports a failed initial queue GET%s as a read failure without implying an audit or issuing writes",async(status)=>{
@@ -91,7 +91,7 @@ describe("independent editorial moderation Page",()=>{
  });
  it("keeps an unconfirmed POST result distinct from a failed read and never replays that decision",async()=>{
   await mount();const before=structuredClone(page.data.queueItems);m.request.mockRejectedValueOnce({status:503});await page.reviewEditorial(event());
-  expect(page.data).toMatchObject({busy:false,queueItems:before,error:"审核结果尚未确认，请刷新核对。",notice:""});
+  expect(page.data).toMatchObject({busy:false,queueItems:before,error:"审核结果待确认，请稍后查看。",notice:""});
   expect(writes()).toHaveLength(1);expect(writes()[0]).toMatchObject({path:reviewPath,data:{expectedVersion:3}});
   await Promise.resolve();await Promise.resolve();expect(writes()).toHaveLength(1);
  });

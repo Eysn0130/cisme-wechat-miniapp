@@ -1,3 +1,4 @@
+<page-meta root-font-size="system"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="management-ui members-shell" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button><text class="topbar__title">会员管理</text></view>
   <view class="page page--stack members-page">
     <view wx:if="{{membersLoaded && !loading && !error}}" class="members-summary"><view><text class="ux-strong">{{summary.all}}</text><text class="ux-small">全部</text></view><view><text class="ux-strong">{{summary.members}}</text><text class="ux-small">商业会员</text></view><view><text class="ux-strong">{{summary.ordinary}}</text><text class="ux-small">普通用户</text></view></view>

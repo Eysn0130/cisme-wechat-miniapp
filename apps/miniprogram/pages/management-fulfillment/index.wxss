@@ -1,5 +1,26 @@
 @import "../../styles/management-workbench.wxss";
 @import "../../styles/read-loading.wxss";
-.fulfillment-shell{min-height:100vh;background:#f7f2f8}.section-card{padding:28rpx;border:1rpx solid var(--cisme-line);border-radius:24rpx;background:#fff;display:flex;flex-direction:column;gap:20rpx}.section-title{font-size:32rpx;font-weight:500}.filter-choice{min-height:72rpx;display:flex;align-items:center;font-size:28rpx}input{box-sizing:border-box;height:88rpx;padding:0 18rpx;border:1rpx solid var(--cisme-line);border-radius:12rpx;min-height:88rpx;font-size:26rpx}textarea{width:100%;min-height:240rpx;box-sizing:border-box;padding:18rpx;background:#faf7fb;border:1rpx solid var(--cisme-line);border-radius:12rpx;font-size:25rpx}.order{display:flex;flex-direction:column;gap:10rpx;padding:20rpx 0;border-top:1rpx solid var(--cisme-line);font-size:25rpx;overflow-wrap:anywhere}.order-number{font-weight:500}.muted,.hint{color:var(--cisme-muted);font-size:24rpx;line-height:1.65}.confirmation{display:flex;align-items:center;gap:12rpx;font-size:25rpx;line-height:1.6}.primary,.secondary{width:100%;min-height:var(--cisme-hit-target);border-radius:18rpx;font-size:27rpx;display:flex;align-items:center;justify-content:center}.primary{background:#705278;color:#fff}.secondary{background:#f1eaf3;color:#61486c}.control--disabled{opacity:.45}
 
-.import-file{display:flex;flex-direction:column;gap:8rpx;margin:20rpx 0;padding:20rpx;border-radius:20rpx;background:#f2eaf7;color:#5b3c70;font-size:var(--cisme-text-body);line-height:1.6;word-break:break-all}
+.fulfillment-shell{min-height:100vh;background:var(--cisme-page)}
+.fulfillment-shell .section-card{display:flex;flex-direction:column;gap:16rpx;padding:24rpx 28rpx;background:var(--cisme-card)}
+.dispatch-head,.export-row,.order-search,.batch-actions{display:flex;align-items:center;justify-content:space-between;gap:8rpx 16rpx;flex-wrap:wrap}
+.dispatch-head picker{max-width:100%;margin-left:auto}
+.filter-choice{display:flex;align-items:center;gap:10rpx;min-height:var(--cisme-hit-target);color:var(--cisme-plum);font-size:var(--cisme-text-body)}
+.filter-caret{flex:none;width:14px;height:14px;transform:rotate(90deg)}
+.order-search input,.fulfillment-shell textarea{box-sizing:border-box;width:100%;min-width:0;padding:0 18rpx;border:1rpx solid var(--cisme-line);border-radius:var(--cisme-radius-control);background:var(--cisme-page);color:var(--cisme-ink)}
+.order-search input{flex:1 1 9rem;min-height:var(--cisme-hit-target);height:2.5rem}
+.fulfillment-shell textarea{height:6rem;min-height:96px;padding:16rpx 18rpx;line-height:1.55}
+.fulfillment-shell .secondary{width:auto;min-height:var(--cisme-hit-target);margin:0;padding:8rpx 22rpx;border-radius:var(--cisme-radius-control);font-weight:500}
+.order-search .query-action{flex:1 0 4.5rem;color:var(--cisme-card);background:var(--cisme-plum)}
+.export-row .export-action,.dispatch-head .upload-action{margin-left:auto;background:var(--cisme-lilac);color:var(--cisme-plum)}
+.fulfillment-shell .order-empty{margin:0;background:transparent;padding:30rpx 0;color:var(--cisme-muted);text-align:center;font-size:var(--cisme-text-body);line-height:1.5}
+.export-row{padding-top:18rpx;border-top:1rpx solid var(--cisme-line)}
+.order{display:flex;flex-direction:column;gap:6rpx;padding-top:16rpx;border-top:1rpx solid var(--cisme-line);font-size:var(--cisme-text-body);line-height:1.5;overflow-wrap:anywhere}
+.order .text-button{align-self:flex-end;padding-right:0}
+.order-number{font-weight:600;font-variant-numeric:tabular-nums}
+.muted,.hint{color:var(--cisme-muted);font-size:var(--cisme-text-small);line-height:1.55}
+.confirmation{display:flex;align-items:center;gap:12rpx;min-height:var(--cisme-hit-target);font-size:var(--cisme-text-body);line-height:1.5}
+.confirmation checkbox{flex:none}
+.section-card .primary{margin-top:0}
+.batch-actions{justify-content:center}
+.import-file{display:flex;flex-direction:column;gap:8rpx;padding:16rpx 20rpx;border-radius:var(--cisme-radius-control);background:var(--cisme-lilac);color:var(--cisme-plum);font-size:var(--cisme-text-body);line-height:1.6;overflow-wrap:anywhere}

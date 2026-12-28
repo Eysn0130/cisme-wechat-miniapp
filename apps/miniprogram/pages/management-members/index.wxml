@@ -1,4 +1,4 @@
-<page-meta page-style="{{sheet||inspectorVisible?'overflow:hidden':''}}"/>
+<page-meta root-font-size="system" page-style="{{sheet||inspectorVisible?'overflow:hidden':''}}"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root users-root" style="{{chromeStyle}}">
  <view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">用户管理</text></view>
  <view class="users-page">
@@ -19,7 +19,7 @@
     </view>
    </view>
   </scroll-view>
-  <view wx:if="{{!loading&&!error&&!items.length&&!moreError}}" class="users-empty">{{query.q||filtered?'没有匹配的用户':'暂无用户'}}</view>
+  <view wx:if="{{!loading&&!error&&!items.length&&!moreError}}" class="cisme-empty"><image class="cisme-empty__icon" src="/assets/icons/magnifying-glass-ink.svg" mode="aspectFit" aria-hidden="true"/><text class="cisme-empty__title">{{query.q||filtered?'没有匹配的用户':'暂无用户'}}</text></view>
   <view wx:if="{{selecting}}" class="users-selection">已选 {{selected.length}} 人<button class="action-text {{!selected.length||exporting||loading||loadingMore||!scope.export||!resultReady?'control--disabled':''}}" bindtap="exportUsers" disabled="{{!selected.length||exporting||loading||loadingMore||!scope.export||!resultReady}}">导出所选</button></view>
   <view wx:if="{{moreError}}" class="users-error"><text>{{moreError}}</text><button class="action-text {{loading||loadingMore||exporting?'control--disabled':''}}" bindtap="more" disabled="{{loading||loadingMore||exporting}}">重试</button></view>
   <button wx:if="{{nextCursor&&!moreError}}" class="action-text users-more {{loading||loadingMore||exporting?'control--disabled':''}}" bindtap="more" disabled="{{loading||loadingMore||exporting}}" loading="{{loadingMore}}">查看更多</button>

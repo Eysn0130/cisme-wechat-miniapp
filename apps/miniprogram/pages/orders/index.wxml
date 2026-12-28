@@ -1,6 +1,15 @@
+<page-meta root-font-size="system"/>
 <view class="chrome-root" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back {{navigating?'control--disabled':''}}" bindtap="back" disabled="{{navigating}}" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">我的订单</text></view><view class="page page--stack orders-page">
-<view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在加载订单…"><view class="page-read-loading__indicator"/></view><view wx:if="{{error}}" class="state state--error"><text>{{error}}</text><button class="text-button" bindtap="load">重试</button></view>
-<view class="order-list" aria-label="{{refreshing?'订单列表，正在更新':'订单列表'}}"><button wx:for="{{items}}" wx:key="id" class="order-card {{!coreReady||navigating?'control--disabled':''}}" data-id="{{item.id}}" aria-label="{{item.createdLabel}}，{{item.summary}}，{{item.statusLabel}}，{{item.amountLabel}}{{item.amountYuan}}元{{item.refundYuan?'，已退'+item.refundYuan+'元':''}}" bindtap="open" disabled="{{!coreReady||navigating}}">
+<view wx:if="{{loading && !hasSnapshot}}" class="order-list" aria-role="status" aria-label="正在加载订单">
+  <view wx:for="{{[0,1,2]}}" wx:key="*this" class="order-card order-placeholder" aria-hidden="true">
+    <view class="order-card__head"><view class="order-placeholder__line"/><view class="order-placeholder__short"/></view>
+    <view class="order-placeholder__body"><view class="order-card__thumb"/><view class="order-placeholder__copy"><view class="order-placeholder__line"/><view class="order-placeholder__short"/></view></view>
+    <view class="order-card__foot"><view class="order-placeholder__line"/><view class="order-placeholder__short"/></view>
+    <view class="loading-shine"/>
+  </view>
+</view>
+<view hidden="{{!error}}"><view wx:if="{{error}}" class="state state--error"><text>{{error}}</text><button class="text-button" bindtap="load">重试</button></view></view>
+<view wx:if="{{hasSnapshot || items.length}}" class="order-list" aria-label="{{refreshing?'订单列表，正在更新':'订单列表'}}"><button wx:for="{{items}}" wx:key="id" class="order-card {{!coreReady||navigating?'control--disabled':''}}" data-id="{{item.id}}" aria-label="{{item.createdLabel}}，{{item.summary}}，{{item.statusLabel}}，{{item.amountLabel}}{{item.amountYuan}}元{{item.refundYuan?'，已退'+item.refundYuan+'元':''}}" bindtap="open" disabled="{{!coreReady||navigating}}">
  <view class="order-card__head"><text class="order-time">{{item.createdLabel}}</text><text class="order-status order-status--{{item.status}}">{{item.statusLabel}}</text></view>
  <view wx:for="{{item.products}}" wx:for-item="product" wx:key="key" class="order-product order-card__items">
   <image class="order-product__image order-card__thumb" src="{{product.image}}" mode="aspectFill" aria-hidden="true"/>

@@ -44,10 +44,16 @@ describe("role-aware native support UX",()=>{
   expect(view).toContain("!conversation || conversation.status === 'ai_active' || conversation.status === 'resolved'");
   expect(view.match(/人工客服 09:00–22:00/g)).toHaveLength(1);expect(view).toContain("conversation.status === 'waiting_human'");
   expect(style).toContain('min-height: 44px');expect(style).toContain('@media (prefers-reduced-motion: reduce)');
-  const chatFonts={'.support-bubble':'.875rem','.support-message__sender':'.75rem','.support-message__meta':'.6875rem','.support-input':'.875rem','.support-human':'.75rem','.support-system__notice':'.8125rem','.support-presence':'.75rem'};
+  const chatFonts={'.support-bubble':'.875rem','.support-message__sender':'.75rem','.support-message__meta':'.6875rem','.support-human':'.75rem','.support-system__notice':'.8125rem','.support-presence':'12px'};
   for(const [selector,size] of Object.entries(chatFonts)){
-    const declaration=(selector==='.support-input'?composer:style).split(`${selector} {`)[1]?.split('}')[0];
+    const declaration=style.split(`${selector} {`)[1]?.split('}')[0];
     expect(declaration,selector).toMatch(new RegExp(`font-size:\\s*${size.replace('.','\\.')}\\s*;`));
+  }
+  const appStyle=await read("apps/miniprogram/app.wxss");
+  expect(appStyle).toMatch(/--cisme-text-body:\s*\.875rem\s*;/);
+  for(const selector of [".support-input",".support-input__placeholder"]){
+    const declaration=composer.split(`${selector} {`)[1]?.split('}')[0];
+    expect(declaration,selector).toMatch(/font-size:\s*var\(--cisme-text-body\)\s*;/);
   }
   expect(style).not.toContain('.support-bubble--welcome');
  });
@@ -56,7 +62,9 @@ describe("role-aware native support UX",()=>{
   const actionStart=view.indexOf('class="support-composer__actions"'),surfaceStart=view.indexOf('class="support-composer__surface ');
   expect(actionStart).toBeGreaterThan(0);expect(actionStart).toBeLessThan(surfaceStart);
   const actions=view.slice(actionStart,surfaceStart);expect(actions).toContain('bindtap="requestHuman"');expect(actions).not.toContain('resumeAi');expect(actions).not.toContain('support-action-pill');
-  expect(view.slice(0,view.indexOf('support-chat-layout'))).toContain("agentDisplayName + ' · 接待中' : statusLabel");
+  const presence=view.slice(0,view.indexOf('support-chat-layout'));
+  expect(presence).toContain('class="support-presence__label">{{agentDisplayName}}</text><text class="support-presence__active">· 接待中</text>');
+  expect(presence).toContain('wx:else class="support-presence__label">{{statusLabel}}</text>');
   const textarea=view.match(/<textarea\b[^>]*\/>/)?.[0];expect(textarea).toContain('confirm-type="return"');expect(textarea).not.toContain('bindconfirm');expect(textarea).not.toContain('confirm-hold="true"');
   expect(view.match(/bindtap="send"/g)).toHaveLength(1);
   expect(view).not.toContain('support-ai-notice');expect(view).not.toContain('AI 可能出错，请勿发敏感信息。');expect(view).not.toContain('DeepSeek');

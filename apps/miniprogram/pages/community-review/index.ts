@@ -12,7 +12,7 @@ type Candidate = { id: string; authorId: string; state: string; revision: number
   aiUsage: string; rightsConfirmed: boolean; publicConsentConfirmed: boolean; moderationState: string;
   media: Array<{ id: string; state: string; scanVerdict: string | null; scanProvider: string | null; position: number }>;
   lastAction: { decision: string; reason: string } | null };
-const failure = (error: unknown, fallback = "审核结果尚未确认，请刷新核对。") => (error as { title?: string })?.title || fallback;
+const failure = (error: unknown, fallback = "审核结果待确认，请稍后查看。") => (error as { title?: string })?.title || fallback;
 type ReviewContext = { epoch: number; token: string; alive: boolean; shown: boolean };
 type ReviewIntent = { epoch: number; token: string; postId: string; revision: number; version: number };
 const contexts = new WeakMap<object, ReviewContext>();
@@ -24,7 +24,7 @@ function context(page: object): ReviewContext {
 const handledElsewhere = (error: unknown) => [404, 409].includes(Number((error as { status?: number })?.status));
 const reviewStatusLabel=(status:string)=>({pending:"待审核",published:"已公开",rejected:"已退回",hidden:"已隐藏"}[status]||status);
 const reviewSafetyLabel=(state:string)=>({pending:"检查中",safe:"已通过",review:"需核对",risky:"未通过",error:"检查未完成"}[state]||"未完成");
-const commentReviewConflict=(error:unknown)=>(error as {title?:string})?.title||"评论状态已变化，请刷新核对后再操作。";
+const commentReviewConflict=(error:unknown)=>(error as {title?:string})?.title||"评论已更新，请核对后再操作。";
 type ReviewRow=EditorialReviewComment&{dateLabel:string;statusLabel:string;safetyLabel:string;avatar:string;initial:string;identityBadge:ReturnType<typeof communityIdentityBadge>};
 Page({
   reviewVisible:true,editorialOwner:"",editorialQueueEpoch:0,editorialReviewOwner:0,governanceEpoch:0,governanceAction:0,governanceOwner:"",
@@ -101,7 +101,7 @@ Page({
     const decision=String(event.currentTarget.dataset.decision||"");
     if(!row||!(["approve","reject","hide"] as string[]).includes(decision))return;
     if(decision==="hide"?row.status!=="published":row.status!=="pending")return;
-    if(decision==="approve"&&row.safetyState!=="safe"){this.setData({error:"安全检查尚未通过，请稍后刷新核对。"});return;}
+    if(decision==="approve"&&row.safetyState!=="safe"){this.setData({error:"安全检查尚未通过。"});return;}
     const epoch=this.editorialQueueEpoch,token=getApp<IAppOption>().globalData.sessionToken,owner=++this.editorialReviewOwner;
     if(!this.currentEditorialQueue(epoch,token))return;
     const current=()=>owner===this.editorialReviewOwner&&this.currentEditorialQueue(epoch,token)
@@ -143,7 +143,7 @@ Page({
       if(!current())return;
       const status=Number((error as {status?:number})?.status);
       if(status===401||status===403){this.editorialQueueEpoch+=1;this.setData({busy:false,queueItems:[],queueCursor:null,queueHasMore:false,permissionDenied:true,error:"评论管理权限已变化，请返回管理中心。"});}
-      else this.setData({error:failure(error,"删除结果尚未确认，请刷新核对。")});
+      else this.setData({error:failure(error,"删除结果待确认，请稍后查看。")});
     }finally{if(current())this.setData({busy:false});}
   },
   openEditorialArticle(event:WechatMiniprogram.TouchEvent) {

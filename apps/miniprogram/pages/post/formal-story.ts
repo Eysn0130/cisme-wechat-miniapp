@@ -1,8 +1,8 @@
-import {request} from './api';
-import type {CommunityIdentityBadge} from './display-identity';
-import {pageRead} from './page-requests';
-import {editorialIdentifier,type PublishedEditorialArticle,type PublishedEditorialMedia,type EditorialReaction} from './editorial';
-import {confirmedCommentPresentation,type CommentSubmission,type EditorialCommentsPage,type EditorialCommentStatus} from './editorial-comments';
+import {request} from '../../services/api';
+import type {CommunityIdentityBadge} from '../../services/display-identity';
+import {pageRead} from '../../services/page-requests';
+import {editorialIdentifier,type PublishedEditorialArticle,type PublishedEditorialMedia,type EditorialReaction} from '../../services/editorial';
+import {confirmedCommentPresentation,type CommentSubmission,type EditorialCommentsPage,type EditorialCommentStatus} from '../../services/editorial-comments';
 
 const id=(value:string)=>{if(!editorialIdentifier(value))throw new Error('FORMAL_POST_ID_INVALID');return encodeURIComponent(value);};
 function read<T>(page:object|undefined,path:string):Promise<T>{return page?pageRead<T>(page,{path,authMode:'optional'}):request<T>({path,authMode:'optional'});}

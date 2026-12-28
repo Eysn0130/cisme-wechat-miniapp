@@ -3,7 +3,7 @@ import {confirmCreditOwner,currentCreditOwner,queueContentFeedback} from '../../
 import {commerceContextRevision} from '../../services/commerce-command-store';
 import {pageRead} from '../../services/page-requests';
 import {incomingOfficerShare} from '../../services/officer-attribution';
-import {publishedFormalStory,formalStoryMedia,readFormalComments,createFormalComment,likeFormalComment,deleteFormalComment,reactToFormalStory,followFormalAuthor} from "../../services/formal-story";
+import {publishedFormalStory,formalStoryMedia,readFormalComments,createFormalComment,likeFormalComment,deleteFormalComment,reactToFormalStory,followFormalAuthor} from "./formal-story";
 import { readPresentationKey } from "../../services/read-presentation";
 import { defaultMemberAvatar, localMemberAvatar, prepareFeedAuthors } from "../../services/member-avatar";
 import { editorialPublisherAvatar } from "../../services/editorial-publisher";

@@ -1,3 +1,4 @@
+<page-meta root-font-size="system"/>
 <view class="chrome-root" style="{{chromeStyle}}">
 <view class="topbar">
 <button class="topbar__back" bindtap="back" aria-label="返回">
@@ -7,8 +8,13 @@
 </view>
 <view class="page page--stack legal-page">
 <section-tabs items="{{documentTabs}}" value="{{type}}" bindchange="changeDocument" label="协议类型"/>
-<view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在加载协议">
-<view class="page-read-loading__indicator"/>
+<view wx:if="{{loading && !legalDoc}}" aria-role="status" aria-label="正在加载协议">
+  <view class="legal-placeholder" aria-hidden="true">
+    <view class="legal-placeholder__title"/>
+    <view class="legal-placeholder__meta"/>
+    <view wx:for="{{[0,1,2,3,4,5,6,7]}}" wx:key="*this" class="legal-placeholder__line {{item===3||item===7?'legal-placeholder__end':''}}"/>
+    <view class="loading-shine"/>
+  </view>
 </view>
 <view wx:if="{{error}}" class="state state--error" aria-live="polite">
 <text>{{error}}</text>

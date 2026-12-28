@@ -29,7 +29,7 @@
 .status-toast image { flex: none; width: 21px; height: 21px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .status-toast { animation: status-toast-in 140ms ease-out; }
+  .status-toast { animation: status-toast-in var(--cisme-motion-fade,180ms) ease-out; }
 }
 
 @keyframes status-toast-in {

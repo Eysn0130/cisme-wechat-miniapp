@@ -3,7 +3,7 @@
   <view class="body">
     <image class="photo {{amount?'photo--product':''}}" src="{{photo}}" mode="{{cropPhoto ? 'aspectFill' : 'aspectFit'}}" aria-hidden="true"/>
     <view class="copy">
-      <text class="buyer">{{buyer}}<text wx:if="{{buyerCode}}"> · {{buyerCode}}</text></text>
+      <view class="buyer"><text class="buyer-name">{{buyer}}</text><text wx:if="{{buyerCode}}" class="buyer-code">{{buyerCode}}</text></view>
       <text class="spec">{{spec}}</text>
     </view>
     <image class="arrow" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>

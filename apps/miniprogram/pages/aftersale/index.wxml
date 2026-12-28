@@ -15,7 +15,7 @@
   </view>
 
   <block wx:if="{{coreReady && !selected}}">
-    <view wx:if="{{!items.length}}" class="buyer-case-feedback">暂无售后记录</view>
+    <view wx:if="{{!items.length}}" class="cisme-empty"><image class="cisme-empty__icon" src="/assets/icons/package-plum.svg" mode="aspectFit" aria-hidden="true"/><text class="cisme-empty__title">暂无售后记录</text></view>
     <button wx:for="{{items}}" wx:key="id" class="case-summary {{busy || locked ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="open" disabled="{{busy || locked}}">
       <view class="case-summary__head"><text class="case-summary__status">{{item.label}}</text><text class="case-summary__amount">¥{{item.amountLabel}}</text></view>
       <text class="case-summary__product">{{item.productSummary}}</text>

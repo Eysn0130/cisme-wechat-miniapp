@@ -149,7 +149,7 @@ Page({
     const detail=this.data.detail;if(!detail||this.data.busy||!this.data.canManageMembership)return;
     const engineering=detail.membershipPolicy.kind==="engineering_calendar_v2"&&detail.membershipPolicy.termMonths!==null;
     const formal=detail.membershipPolicy.kind==="operator_explicit";
-    if(!engineering&&!formal){this.setData({actionError:"资格规则暂不可用，请刷新后重试。"});return;}
+    if(!engineering&&!formal){this.setData({actionError:"资格规则暂不可用，请稍后重试。"});return;}
     const attempt=this.data.attempt,token=getApp<IAppOption>().globalData.sessionToken,id=detail.member.id,version=detail.member.version;
     const current=()=>this.data.alive&&attempt===this.data.attempt&&token===getApp<IAppOption>().globalData.sessionToken&&
       this.data.detail?.member.id===id&&this.data.detail.member.version===version;
@@ -171,7 +171,7 @@ Page({
     try{if(!current())return;
       await request({path:`/v1/management/members/${id}/membership`,method:"POST",data:{state,...(active&&engineering?{term:"engineering_12_calendar_months"}:{}),...(expiresAt?{expiresAt}:{}),expectedVersion:version,reason}});
       if(current()){this.setData({busy:false,actionStatus:active?"资格已更新，请核对有效期。":"资格已暂停。"});await this.load();}}
-    catch(error){if(current()&&!this.recheckDeniedWrite(error))this.setData({actionError:(error as {title?:string}).title||"资格变更尚未确认，请刷新后核对。"});}
+    catch(error){if(current()&&!this.recheckDeniedWrite(error))this.setData({actionError:(error as {title?:string}).title||"资格变更待确认，请核对结果。"});}
     finally{if(current())this.setData({busy:false});}
   },
   openRateForm(){const detail=this.data.detail;if(!detail||!this.data.canManageRate||this.data.busy)return;

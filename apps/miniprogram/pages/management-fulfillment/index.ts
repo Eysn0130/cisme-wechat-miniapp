@@ -10,7 +10,7 @@ const states=["awaiting_dispatch","shipped","delivered","exception","all"];
 const labels:Record<string,string>={awaiting_dispatch:"待发货",shipped:"已发货",delivered:"快递已签收",exception:"物流异常"};
 type Row={id:string;orderNumber:string;items:string;logisticsState:string;carrierName:string|null;receiptConfirmedAt:string|null;stateLabel?:string};
 type BatchResult={orderId:string;orderNumber?:string;status:"accepted"|"rejected";code?:string;resultLabel?:string};
-const resultCopy:Record<string,string>={ORDER_ALREADY_SHIPPED:"已登记发货，请打开订单核对",SHIPMENT_PAID_ORDER_REQUIRED:"须先确认订单已支付",VERSION_CONFLICT:"订单已变化，请刷新核对",SHIPMENT_REFUND_REVIEW_REQUIRED:"请先处理该订单的退款",SHIPMENT_AFTERSALE_REVIEW_REQUIRED:"请先处理该订单的售后",SHIPMENT_TIME_INVALID:"请核对实际交寄时间"};
+const resultCopy:Record<string,string>={ORDER_ALREADY_SHIPPED:"已登记发货，请打开订单核对",SHIPMENT_PAID_ORDER_REQUIRED:"须先确认订单已支付",VERSION_CONFLICT:"订单已更新，请核对后再操作",SHIPMENT_REFUND_REVIEW_REQUIRED:"请先处理该订单的退款",SHIPMENT_AFTERSALE_REVIEW_REQUIRED:"请先处理该订单的售后",SHIPMENT_TIME_INVALID:"请核对实际交寄时间"};
 Page({
  onPageScroll(event: { scrollTop: number }) {
    if (this.visible) rememberPageScroll(this, event);

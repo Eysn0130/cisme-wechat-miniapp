@@ -1,3 +1,4 @@
+<page-meta root-font-size="system"/>
 <view class="management-ui queue-shell" style="{{chromeStyle}}">
   <view class="topbar">
     <button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button>
@@ -5,7 +6,7 @@
   </view>
   <scroll-view class="queue-list" scroll-y enhanced show-scrollbar="{{false}}" bindscrolltolower="loadMore">
     <view wx:if="{{loading && !items.length}}" class="page-read-loading" aria-role="status" aria-label="正在加载客服会话…"><view class="page-read-loading__indicator"/></view>
-    <view wx:if="{{!loading && !items.length && !error}}" class="state">当前没有客服会话。</view>
+    <view wx:if="{{!loading && !items.length && !error}}" class="cisme-empty"><image class="cisme-empty__icon" src="/assets/icons/chat-circle-plum.svg" mode="aspectFit" aria-hidden="true"/><text class="cisme-empty__title">暂无客服会话</text></view>
     <view wx:for="{{items}}" wx:key="id" class="queue-row-shell">
       <button wx:if="{{swipedId === item.id}}" class="queue-delete {{!!removingId ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="dismiss" disabled="{{!!removingId}}" aria-label="从工作台删除 {{item.memberDisplayName}} 的会话">
         <image src="/assets/icons/trash-danger.svg" mode="aspectFit" aria-hidden="true"/>

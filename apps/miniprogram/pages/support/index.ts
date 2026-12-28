@@ -720,7 +720,7 @@ Page({
         conversation, ...this.confirmedHandoffPatch(conversation), ...this.headerPatch(conversation, this.data.presence),
         ...(sameConversation && result.aiStatus==='pending' && result.message.sequence > boundary
           ? conversation?.status==='waiting_human' || conversation?.status==='human_active'
-            ? {error:"消息已收到，回复暂未确认，请稍后刷新查看。",errorAction:"sync"}
+            ? {error:"消息已收到，回复待确认。",errorAction:"sync"}
             : !this.data.handoffBusy && !this.data.handoffFailed
               ? {error:"消息已收到，AI 回复暂未确认。你可以继续留言，或申请人工客服。",errorAction:"handoff",handoffFailed:false} : {} : {}) });
       if (clearInput) {
@@ -733,7 +733,7 @@ Page({
       this.startPolling();
       if (changedTopic || changedConversation && (priorConversationId || !sameConversation) || result.contextSyncRequired) {
         await this.load();
-        if (this.owns(epoch, ownerToken) && this.data.error) this.setData({ error: "消息已收到，对话暂未同步，请刷新查看。", errorAction: "sync" });
+        if (this.owns(epoch, ownerToken) && this.data.error) this.setData({ error: "消息已收到，对话暂未同步。", errorAction: "sync" });
       }
       await this.markRead();
     } catch (error) {
