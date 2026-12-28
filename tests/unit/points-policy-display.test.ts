@@ -113,3 +113,15 @@ it('removes stale comparisons after revocation and gates the history on member-s
   expect(m.confirm).not.toHaveBeenCalled();
   expect(m.write).not.toHaveBeenCalled();
 });
+
+it.each(['redeem','shopping'])('keeps the %s offer editor within the safe-area shell and closes without saving',async mode=>{
+  await open([current]);
+  page.setData({offerSelected:{name:'测试商品'},offerMode:mode});
+  const sheet=view.dom.querySelector('.management-ui.manager-root > .sheet');
+  expect(sheet).toBeTruthy();
+  expect(sheet.querySelector('.sheet-scroll .offer-sheet-head').textContent).toContain('关闭');
+  expect(sheet.querySelector('.sheet-scroll .primary').textContent).toContain('保存设置');
+  page.close();
+  expect(view.querySelector('.sheet')).toBeFalsy();
+  expect(m.write).not.toHaveBeenCalled();
+});

@@ -1,54 +1,8 @@
 {
   "schemaVersion": 2,
   "finalResult": "blocked",
-  "evidenceIndex": {
-    "docs/evidence/visual/devtools-688e0d33/compile.json": {
-      "kind": "devtools_compile",
-      "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
-      "sha256": "610fcb954bec00063925528fca206a1be32847c3641c49168e3e7907acc11df2",
-      "bytes": 6831,
-      "mimeType": "application/json"
-    },
-    "docs/evidence/visual/devtools-688e0d33/network.json": {
-      "kind": "devtools_network",
-      "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
-      "sha256": "1603897fa5c7199032b03f6766bbdb29917bd646d7297779b28975da73061150",
-      "bytes": 594,
-      "mimeType": "application/json"
-    },
-    "docs/evidence/visual/devtools-688e0d33/console.json": {
-      "kind": "devtools_console",
-      "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
-      "sha256": "9b6a42969687306520b28c272ef7262e766c69fc85be8e51fdcd5b73027ae242",
-      "bytes": 2008,
-      "mimeType": "application/json"
-    },
-    "docs/evidence/visual/devtools-688e0d33/route-runtime-health.json": {
-      "kind": "devtools_route_runtime_health",
-      "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
-      "sha256": "42f25c946c5021391a722c9111211bb80072eb832107a2066c25778fd102f19a",
-      "bytes": 7070,
-      "mimeType": "application/json"
-    }
-  },
-  "devtools": {
-    "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
-    "compileErrors": 0,
-    "compileEvidenceFiles": [
-      "docs/evidence/visual/devtools-688e0d33/compile.json"
-    ],
-    "networkFailures": 0,
-    "networkEvidenceFiles": [
-      "docs/evidence/visual/devtools-688e0d33/network.json"
-    ],
-    "consoleErrors": 3,
-    "consoleEvidenceFiles": [
-      "docs/evidence/visual/devtools-688e0d33/console.json"
-    ],
-    "routeRuntimeHealthFiles": [
-      "docs/evidence/visual/devtools-688e0d33/route-runtime-health.json"
-    ]
-  },
+  "evidenceIndex": {},
+  "devtools": null,
   "routeCoverage": [
     {
       "route": "pages/community/index",
@@ -353,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
+  "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -362,10 +316,10 @@
       "reason": "当前源码需逐项确认原生状态、设计参考与差异。经营者已将真机列为选测，工程检查的设备证据仍单列，模拟器不记作实机。"
     }
   ],
-  "note": "自有页面采用默认字号。地址显示、未读角标、阅读恢复、昵称失焦和会话失效已调整。按包登记开发者工具结果。独立设计对照及未测范围与硬件证据分开。",
+  "note": "积分管理的商品设置面板复用管理工作台的顶部避让和横向内距。常规检查与完整同态设计对照分别核验。",
   "previousSourceRecord": {
-    "packageSourceSha256": "2777b9c68acb18b05b989513b760620ca45eb9b8afed6738877b66e6c98812a9",
-    "scope": "PR #210 的取证摘要保留在 devtools-2777b9c6 中。新版本调整商业会员列表数字和头像布局，原生证据单独核对。"
+    "packageSourceSha256": "688e0d33a7843d201d807fda49c39f9e99175e5de3f325ee6044330e6df70421",
+    "scope": "PR #211 的 48 路由采样与工具记录保留于 devtools-688e0d33。积分管理的商品设置弹层已移入与其他面板相同的导航安全区。旧包截图不计为本包凭据。"
   },
   "pendingSourceRebind": false
 }
