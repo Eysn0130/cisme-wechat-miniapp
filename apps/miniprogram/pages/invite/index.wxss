@@ -3,7 +3,7 @@
 .invite-card { padding:38rpx 32rpx 16rpx; border:1rpx solid var(--cisme-line); border-radius:36rpx; background:linear-gradient(165deg,#fff 5%,#f0e8f4); text-align:center; }
 .invite-avatar { width:168rpx; height:168rpx; margin:0 auto 24rpx; border:6rpx solid #fff; border-radius:50%; background:#eee5f3; }
 .invite-title { color:#392c40; font-family:"Songti SC","STSong",serif; font-size:1.25rem; font-weight:400; line-height:1.5; }
-.invite-validity { display:block; margin-top:8rpx; color:var(--cisme-muted); font-size:var(--cisme-text-small); line-height:1.5; }
+.invite-validity { display:flex; flex-wrap:wrap; justify-content:center; margin-top:8rpx; color:var(--cisme-muted); font-size:var(--cisme-text-small); line-height:1.5; }
 .invite-primary { display:flex; align-items:center; justify-content:center; gap:12rpx; width:100%; min-height:var(--cisme-hit-target); margin:32rpx auto 0; padding:12rpx 16rpx; border:1rpx solid rgba(255,255,255,.83); border-radius:44rpx; color:white; background:linear-gradient(180deg,#6d4c88,#3b284d); font-size:var(--cisme-text-body); line-height:1.5; }
 .invite-button-icon { flex:0 0 36rpx; width:36rpx; height:36rpx; }
 .invite-history { margin-top:26rpx; padding:30rpx; border-radius:30rpx; }

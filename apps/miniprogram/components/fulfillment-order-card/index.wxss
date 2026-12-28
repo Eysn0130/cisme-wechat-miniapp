@@ -6,8 +6,9 @@
 .body { display:flex; align-items:center; gap:16rpx; margin:12rpx 0; }
 .photo { flex:none; width:94rpx; height:108rpx; }
 .copy { min-width:0; flex:1; }
-.buyer { display:block; color:#514359; font-size:.8125rem; line-height:1.6; word-break:break-all; }
-.buyer>text { display:inline-block; max-width:100%; word-break:normal; overflow-wrap:anywhere; color:var(--cisme-muted); font-size:var(--cisme-text-small); }
+.buyer { display:flex; align-items:baseline; flex-wrap:wrap; column-gap:6px; color:#514359; font-size:.8125rem; line-height:1.6; word-break:break-all; }
+.buyer-name { min-width:0; }
+.buyer-code { flex:none; max-width:100%; word-break:normal; overflow-wrap:anywhere; color:var(--cisme-muted); font-size:var(--cisme-text-small); }
 .spec { display:block; overflow-wrap:anywhere; margin-top:7rpx; color:var(--cisme-muted); font-size:var(--cisme-text-small); line-height:1.5; }
 .arrow { width:18px; height:18px; flex:none; }
 .foot { overflow-wrap:anywhere; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8rpx 14rpx; padding-top:14rpx; border-top:1rpx solid var(--cisme-line); color:var(--cisme-muted); font-size:var(--cisme-text-micro); line-height:1.6; font-variant-numeric:tabular-nums; }

@@ -97,7 +97,8 @@
 .order-lines { padding: 0 0 6rpx; }
 .order-lines .order-product { align-items: center; gap: 22rpx; padding: 10rpx 0 10rpx; }
 .order-lines .order-product__image { width: 208rpx; height: 156rpx; }
-.order-lines .order-product__name { font-size: 1.125rem; font-weight: 600; line-height: 1.42; }
+.order-lines .order-product--single { flex-wrap:nowrap; }
+.order-lines .order-product__name { font-size: 1.125rem; font-size:min(1.125rem,26px); font-weight: 600; line-height: 1.42; }
 .order-lines .detail-copy { margin: 10rpx 0; }
 .order-paid, .order-money-row {
   display: flex;
@@ -450,3 +451,5 @@
 .order-paymentbar{position:fixed;z-index:35;right:0;bottom:0;left:0;display:flex;align-items:center;gap:24rpx;padding:16rpx 28rpx calc(env(safe-area-inset-bottom) + 16rpx);border-top:1rpx solid var(--cisme-line);background:#faf7fb}
 .order-paymentbar__amount{flex:none;max-width:52%;overflow-wrap:anywhere;color:var(--cisme-ink);font-size:1.4375rem;font-weight:500;line-height:1.35;font-variant-numeric:tabular-nums}
 .order-paymentbar .primary{flex:1;min-width:0;margin:0;box-shadow:none}
+
+.order-payment-note .payment-unavailable { display:flex; flex-wrap:wrap; column-gap:10px; }

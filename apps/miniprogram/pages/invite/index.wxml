@@ -8,7 +8,7 @@
         <view class="invite-avatar"><member-avatar fill="{{true}}" src="{{memberAvatar}}" kind="{{memberBadge}}" badge-size="{{48}}" placeholder-size-rpx="{{156}}" label="我的头像"/></view>
         <view class="invite-title"><text class="invite-title-line">邀请朋友一起</text><text class="invite-title-line">记录头皮护理</text></view>
 
-        <text class="invite-validity">{{shareReady ? '有效至 '+expiryLabel+'（北京时间）' : '分享链接有效期 30 天'}}</text>
+        <view class="invite-validity"><block wx:if="{{shareReady}}"><text>有效至 {{expiryLabel}}</text><text>（北京时间）</text></block><text wx:else>分享链接有效期 30 天</text></view>
         <button wx:if="{{!shareReady}}" class="invite-primary {{loading || preparing || !!error ? 'primary--disabled' : ''}}" bindtap="prepare" disabled="{{loading || preparing || !!error}}"><image class="invite-button-icon" src="/assets/icons/share-network-white.svg" mode="aspectFit"/><text>{{preparing ? '正在准备…' : referralError ? '重新生成' : '生成分享卡片'}}</text></button>
         <button wx:else class="invite-primary {{loading ? 'control--disabled' : ''}}" open-type="share" disabled="{{loading}}"><image class="invite-button-icon" src="/assets/icons/share-network-white.svg" mode="aspectFit"/><text>分享给朋友</text></button>
         <text wx:if="{{referralError}}" class="invite-commercial__error" aria-live="polite">{{referralError}}</text>

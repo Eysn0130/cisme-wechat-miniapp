@@ -69,8 +69,15 @@ describe("native system font scaling in source", () => {
     expect(declarations(inspector, ".inspector-metrics")).toContain("flex-wrap:wrap");
     expect(declarations(inspector, ".inspector-metric")).toContain("flex:105rem");
     expect(declarations("checkout", ".checkout-card.order-product")).toContain("flex-wrap:wrap");
+    const product = read("styles/order-product.wxss");
+    expect(product).toMatch(/\.order-product\s*\{[^}]*flex-wrap:\s*wrap/);
+    expect(product).toMatch(/\.order-product__amount\s*\{[^}]*max-width:\s*100%/);
+    expect(declarations("invite", ".invite-validity")).toContain("flex-wrap:wrap");
+    expect(declarations("order-detail", ".order-payment-note .payment-unavailable")).toContain("flex-wrap:wrap");
     const card = read("components/fulfillment-order-card/index.wxss");
-    expect(card).toMatch(/\.buyer>text\s*\{[^}]*display:inline-block;[^}]*max-width:100%/);
+    expect(card).toMatch(/\.buyer\s*\{[^}]*flex-wrap:wrap/);
+    expect(card).toMatch(/\.buyer-code\s*\{[^}]*flex:none;[^}]*max-width:100%/);
+    expect(read("components/fulfillment-order-card/index.wxml")).toContain('class="buyer-code">{{buyerCode}}</text>');
     expect(card).not.toMatch(/font-size:\s*[.\d]+r?px/);
   });
 

@@ -41,3 +41,7 @@
   font-variant-numeric: tabular-nums;
 }
 .order-product--divided { border-top: 1rpx solid var(--cisme-line); }
+
+.order-lines .order-product,.manage-order-items .order-product { flex-wrap:wrap; }
+.order-lines .order-product__content,.manage-order-items .order-product__content { flex-basis:7.5rem; }
+.order-lines .order-product__amount,.manage-order-items .order-product__amount { max-width:100%; margin-left:auto; }
