@@ -109,3 +109,23 @@ describe.each(Object.entries(pages))('resume %s', (_name, load) => {
     expect(scroll).not.toHaveBeenCalled();
   });
 });
+
+it.each([false,true])('waits for the auto-height product form to settle without overriding a new gesture (touch %s)', async touch => {
+  const {rememberPageScroll,pausePageScroll,resumePageScroll,cancelPageScrollRestore} =
+    await import('../../apps/miniprogram/services/native-scroll-restore');
+  const {waitForProductForm}=await import('../../apps/miniprogram/pages/management-product/form-layout');
+  const instance={},heights=[1580,1663,1663];
+  Object.assign(wx,{createSelectorQuery:()=>({
+    select:(name:string)=>({boundingClientRect:(read:(value:{height:number})=>void)=>({
+      exec:()=>{expect(name).toBe('.product-admin');read({height:heights.shift()!});}
+    })})
+  })});
+  rememberPageScroll(instance,{scrollTop:878});pausePageScroll(instance,'product');
+  resumePageScroll(instance,'product',()=>true,waitForProductForm);render();
+  vi.advanceTimersByTime(80);
+  expect(scroll).not.toHaveBeenCalled();
+  if(touch)cancelPageScrollRestore(instance);
+  vi.runAllTimers();
+  if(touch)expect(scroll).not.toHaveBeenCalled();
+  else expect(scroll).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({scrollTop:878}));
+});

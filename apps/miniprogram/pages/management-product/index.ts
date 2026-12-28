@@ -1,3 +1,4 @@
+import { waitForProductForm } from "./form-layout";
 import { cancelPageScrollRestore, clearPageScroll, pausePageScroll, rememberPageScroll, resumePageScroll } from "../../services/native-scroll-restore";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { authorityProjection, hasCapability, type AuthorityProjection } from "../../services/authority";
@@ -60,7 +61,7 @@ Page({
       if (!this.owns(epoch, ownerToken)) return;
       const key = this.scrollKey();
       resumePageScroll(this, key, () => this.owns(epoch, ownerToken) && !this.data.accessPending &&
-        !this.data.error && !this.data.loading && !this.data.conflict && key === this.scrollKey());
+        !this.data.error && !this.data.loading && !this.data.conflict && key === this.scrollKey(), waitForProductForm);
     } catch (error) {
       if (!this.owns(epoch,ownerToken) || this.accessDenied(error)) return;
       clearPageScroll(this);

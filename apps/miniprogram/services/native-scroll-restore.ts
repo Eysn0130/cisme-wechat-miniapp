@@ -25,11 +25,11 @@ export function pausePageScroll(page: object, key: string) {
   positions.set(page, { top: position.top, pausedFor: key });
 }
 
-export function resumePageScroll(page: object, key: string, current: () => boolean) {
+export function resumePageScroll(page: object, key: string, current: () => boolean, wait?: (restore: () => void, valid: () => boolean) => void) {
   const position = positions.get(page);
   if (!position?.pausedFor) return;
   if (position.pausedFor !== key || !current()) return clearPageScroll(page);
-  wx.nextTick(() => {
+  const restore = () => {
     // Ignore completions after a second navigation, input or a new page read.
     if (positions.get(page) !== position) return;
     if (!current()) return clearPageScroll(page);
@@ -39,5 +39,10 @@ export function resumePageScroll(page: object, key: string, current: () => boole
       scrollTop: restored.top, duration: 0,
       fail: () => { if (positions.get(page) === restored) clearPageScroll(page); }
     });
+  };
+  wx.nextTick(() => {
+    const valid = () => positions.get(page) === position && current();
+    if (wait && valid()) wait(restore, valid);
+    else restore();
   });
 }
