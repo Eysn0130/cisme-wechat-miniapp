@@ -54,7 +54,9 @@ Page({
   redemptionsCursor:null as string|null,redemptionsLoading:false,redemptionsError:'',giftQuantity:1,giftTotal:0,addressesState:'loading',addressError:'',recoveryPending:false,recoveryRetryable:false,recoveryKey:'',expiryDate:'',upcomingRules:[] as Array<{version:string;startsLabel:string;rows:Array<{title:string;copy:string}>}>,rulesRows:[] as Array<{title:string;copy:string}>},
  onLoad(query:Record<string,string|undefined>={}){this.data.pageAlive=true;this.setData({guideMode:query.guide==='1'});},onResize(){this.setData({chromeStyle:currentChromeStyle()});},
  onShow(){this.visible=true;this.data.pageAlive=true;const token=getApp<IAppOption>().globalData.sessionToken,context=commerceContextRevision();
-  if(this.token!==token||this.context!==context||!retainMemberSnapshot(this)){
+  // 首次进入也要登记快照归属，避免第一次返回时清空同一会员的内容。
+  const retained=retainMemberSnapshot(this);
+  if(this.token!==token||this.context!==context||!retained){
    this.setData({suggestionBusy:false,suggestionOpen:false,suggestionBody:'',suggestionKey:'',suggestionPendingBody:'',suggestions:[],suggestionError:'',taskRows:[],points:null,club:null,gifts:[],redemptions:[],redemptionsCursor:null,redemptionsError:"",redemptionsLoading:false,giftTracking:null,addresses:[],giftSelected:null,balanceClass:'',selectedAddressId:'',addressesState:'loading',addressError:'',recoveryPending:false,recoveryRetryable:false,recoveryKey:'',error:'',clubError:'',giftError:'',actionError:'',actionStatus:'',rulesOpen:false,rulesRows:[],upcomingRules:[]});
   }
   this.token=token;this.context=context;this.readFailures=0;this.connected=true;

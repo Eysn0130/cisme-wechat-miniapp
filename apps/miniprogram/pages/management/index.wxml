@@ -1,4 +1,4 @@
-<view class="management-shell management-ui" style="{{chromeStyle}}">
+<view bindtouchstart="cancelScrollRestore" class="management-shell management-ui" style="{{chromeStyle}}">
 <view class="topbar"><button class="topbar__back {{navigating ? 'control--disabled' : ''}}" bindtap="back" disabled="{{navigating}}" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">管理中心</text></view>
 <view class="page page--stack management-page">
 <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在核验管理权限"><view class="page-read-loading__indicator"/></view>

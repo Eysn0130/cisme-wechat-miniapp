@@ -385,3 +385,17 @@ it.each(['aigerong-moisture-shampoo-280','aigerong-scalp-repair-essence-100'])(
    expect(vi.getTimerCount()).toBe(0);
   }finally{vi.useRealTimers();}
  });
+
+it('distinguishes an unavailable address book from a successful empty address list',async()=>{
+ const page=await checkout();
+ page.loadCoupons=vi.fn().mockResolvedValue(undefined);
+ m.addresses.mockResolvedValueOnce({enabled:false,addresses:[]}).mockResolvedValueOnce({enabled:true,addresses:[]});
+ await page.load();
+ expect(page.data.syncError).toContain('收货地址暂时无法使用');
+ expect(page.data.addresses).toEqual([]);
+ expect(m.order).not.toHaveBeenCalled();
+ await page.load();
+ expect(page.data).toMatchObject({loading:false,addresses:[],syncError:''});
+ const template=readFileSync('apps/miniprogram/components/checkout-addresses/template.wxml','utf8');
+ expect(template).toContain('<view wx:elif="{{!loading && !syncError}}" class="state">{{addressEmptyCopy');
+});

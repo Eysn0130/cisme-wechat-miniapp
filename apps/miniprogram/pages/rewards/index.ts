@@ -21,12 +21,17 @@ type PresentedClaim = ReturnType<typeof presentRewardClaim>;
 type PresentedWallet = Omit<RewardWallet, 'claims'> & {claims: PresentedClaim[]};
 type TrackingEvent = {time: string; label: string; message: string};
 type TrackingReply = {status: 'available' | 'empty' | 'unavailable'; events: TrackingEvent[]};
+// Keep the editable draft intact. The rewards API requires single-line text.
+function returnExplanation(value:string) {
+ const text=value.replace(/[\r\n\t]+/g,' ').trim();
+ return text.length>=3&&text.length<=500&&!/[\u0000-\u001f\u007f]/.test(text)?text:'';
+}
 const trackingReset = {
  trackingState: 'idle' as TrackingReply['status'] | 'idle' | 'loading' | 'error',
  trackingEvents: [] as Array<TrackingEvent & {key: string; date: string}>
 };
 const empty={wallet:null as PresentedWallet|null,selection:null as RewardSelection|null,claim:null as PresentedClaim|null,memberId:'',selectedBundle:'' as RewardBundleCode|'',
- addresses:[] as CheckoutAddress[],selectedAddressId:'',selectedAddress:null as CheckoutAddress|null,surveyOpen:false,rulesOpen:false,returnOpen:false,returnReason:'',returnError:'',
+ addresses:[] as CheckoutAddress[],selectedAddressId:'',selectedAddress:null as CheckoutAddress|null,surveyOpen:false,rulesOpen:false,returnOpen:false,returnReason:'',returnReady:false,returnError:'',
  pending:null as RewardPending|null,unknown:false,newCoupon:false,error:'',productsOpen:false,couponProducts:[] as CouponProduct[],usingCouponId:'',
  selectionOpen:false,redemptionId:'',redemptionImage:'',redemptionName:'',redemptionBundle:'',...trackingReset};
 Page({
@@ -60,7 +65,7 @@ Page({
     if(!uuid.test(this.data.claimId))throw {title:'领取订单链接无效'};
     const claim=await rewardClaim(this,this.data.claimId);if(!this.current(epoch))return;
     this.setData({claim:presentRewardClaim(claim),memberId:claim.memberId,
-      ...(!['placed','shipped','received'].includes(claim.state)?{returnOpen:false,returnReason:'',returnError:''}:{}),stateLabel:presentRewardClaim(claim).label??'状态待更新',claimDate:rewardDate(claim.createdAt),
+      ...(!['placed','shipped','received'].includes(claim.state)?{returnOpen:false,returnReason:'',returnReady:false,returnError:''}:{}),stateLabel:presentRewardClaim(claim).label??'状态待更新',claimDate:rewardDate(claim.createdAt),
       shippedDate:claim.shippedAt ? rewardExpiry(claim.shippedAt) : '', receivedDate:claim.receivedAt ? rewardExpiry(claim.receivedAt) : ''});
    }
    const pending=pendingReward(this.data.memberId);if(!this.current(epoch))return;this.setData({pending,unknown:Boolean(pending)});
@@ -100,9 +105,11 @@ Page({
   if(!c||!this.current()||this.data.busy||this.data.loading||c.id!==this.data.claimId)return;
   if(!(action==='receive'&&c.state==='shipped'||action==='cancel'&&c.state==='placed'||
    action==='request_return'&&this.data.returnOpen&&['placed','shipped','received'].includes(c.state)))return;
+  const reason=action==='request_return'?returnExplanation(this.data.returnReason):'';
+  if(action==='request_return'&&!reason){this.setData({returnReady:false,returnError:'请填写 3 至 500 个字的售后原因'});return;}
   const epoch=this.epoch;this.setData({busy:true,error:'',returnError:''});
-  try{await operateReward(c.id,action,{expectedVersion:c.version,...(action==='request_return'?{reason:this.data.returnReason.trim()}:{})},clientOperationKey(`reward-${action}`));if(!this.current(epoch))return;
-   this.setData({returnOpen:false,returnReason:'',newCoupon:action==='receive',busy:false});await this.load();
+  try{await operateReward(c.id,action,{expectedVersion:c.version,...(action==='request_return'?{reason}:{})},clientOperationKey(`reward-${action}`));if(!this.current(epoch))return;
+   this.setData({returnOpen:false,returnReason:'',returnReady:false,newCoupon:action==='receive',busy:false});await this.load();
   }catch(error){if(this.current(epoch)){
    const denied=[401,403,404].includes((error as {status?:number})?.status??0);
    this.setData(denied?{...empty,error:rewardCopy(error)}:this.data.returnOpen?{returnError:rewardCopy(error)}:{error:rewardCopy(error)});
@@ -123,9 +130,9 @@ Page({
    :{title:'取消这次领取？',content:'兑换券将返还至我的奖励',confirmText:'取消领取'}),
    success:r=>done(r.confirm),fail:()=>done(false)});
  },
- openReturn(){if(this.current()&&!this.data.loading&&!this.data.busy&&this.data.claim)this.setData({returnOpen:true,returnReason:'',returnError:''});},closeReturn(){if(!this.data.busy)this.setData({returnOpen:false});},
- editReturn(event:WechatMiniprogram.Input){if(!this.data.busy)this.setData({returnReason:event.detail.value,returnError:''});},
- submitReturn(){if(this.data.returnReason.trim().length<3){this.setData({returnError:'请至少填写 3 个字'});return;}void this.claimAction('request_return');},
+ openReturn(){if(this.current()&&!this.data.loading&&!this.data.busy&&this.data.claim)this.setData({returnOpen:true,returnReason:'',returnReady:false,returnError:''});},closeReturn(){if(!this.data.busy)this.setData({returnOpen:false,returnReason:'',returnReady:false,returnError:''});},
+ editReturn(event:WechatMiniprogram.Input){if(!this.data.busy)this.setData({returnReason:event.detail.value,returnReady:!!returnExplanation(event.detail.value),returnError:''});},
+ submitReturn(){void this.claimAction('request_return');},
  copyTracking(){if(this.data.claim?.trackingNumber)wx.setClipboardData({data:this.data.claim.trackingNumber});},
  async loadClaimTracking(recoverBinding:unknown=true){
   const claim=this.data.claim;

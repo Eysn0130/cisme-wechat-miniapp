@@ -147,7 +147,9 @@ describe("native detail presentation preserves the authorized comments and sourc
       expect(authenticated).toContain(privateFact);
     const outside=section.replace(branches![0],"");
     expect(outside).not.toMatch(/wx:for="\{\{threads\}\}"|\{\{commentsError\}\}|\{\{commentsNotice\}\}/);
-    expect(section).toContain("!commentAuthenticated || commentCount === null ? '评论'");
+    expect(section).toContain("{{!commentAuthenticated || commentCount === null || (!commentsEnabled && !commentCount) ? '评论' : '共 ' + commentCount + ' 条评论'}}");
+    expect(authenticated).toContain("{{commentsEnabled && !commentsLoading && !commentsError && !threads.length}}");
+    expect(authenticated).toContain("{{threads.length ? '这篇文章已关闭评论，已有评论仍可阅读。' : '这篇文章已关闭评论。'}}");
     for(const removedAction of ['commentMore','openCommentManagement','undoEditorialBlock'])
       expect(markup).not.toContain('bindtap="'+removedAction+'"');
     const deleteButton=markup.match(/<button\b[^>]*bindtap="deleteComment"[^>]*>/)?.[0];

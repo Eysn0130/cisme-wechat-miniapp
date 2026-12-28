@@ -1,3 +1,4 @@
+import { cancelPageScrollRestore, clearPageScroll, pausePageScroll, rememberPageScroll, resumePageScroll } from "../../services/native-scroll-restore";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { loadRecordedCommands, type RecordedGroup } from "../../services/commerce-command-discovery";
 import type { CommerceCommandKind } from "../../services/commerce-command-store";
@@ -42,12 +43,15 @@ Page({
     creditAmount:"",creditRequestKey:"",creditCancelKeys:{} as Record<string,string>,
     loading:true,requestsLoading:false,loadingMore:false,busy:false,error:"",listError:"",actionError:"",actionStatus:"",
     formVisible:false,amount:"",reason:"",requestKey:"",alive:true,epoch:0,navigating:false},
+  onPageScroll(event:{scrollTop:number}){if(this.data.visible&&this.data.coreReady&&this.data.runtimeState==="ready")rememberPageScroll(this,event);},
+  cancelScrollRestore(){cancelPageScrollRestore(this);},
+  scrollKey(){return JSON.stringify([this.lastSessionToken,this.lastSessionRevision,this.data.runtimeMode,this.data.status?.membershipState]);},
   onResize(){this.setData({chromeStyle:currentChromeStyle()});},
   onShow(){this.data.alive=true;this.data.visible=true;this.setData({navigating:false});
     this.syncSession();
     if(!requireMemberAccess())return;void this.load();},
   syncSession(){const token=getApp<IAppOption>().globalData.sessionToken;
-    if(token!==this.lastSessionToken||this.lastSessionRevision!==commerceContextRevision()){this.lastSessionToken=token;this.lastSessionRevision=commerceContextRevision();this.data.epoch+=1;
+    if(token!==this.lastSessionToken||this.lastSessionRevision!==commerceContextRevision()){clearPageScroll(this);this.lastSessionToken=token;this.lastSessionRevision=commerceContextRevision();this.data.epoch+=1;
       this.setData({recordedGroups:[],...initialRuntimeView(),recoveryRows:[],recoveryLoading:false,recoveryError:"",coreReady:false,busy:false,isolatedTransfer:false,isolatedCredit:false,status:null,requests:[],totalCount:0,nextCursor:null,formVisible:false,
         amount:"",reason:"",requestKey:"",actionError:"",actionStatus:"",
         creditRows:[],creditTotal:0,creditCursor:null,creditAvailableCents:0,
@@ -60,11 +64,14 @@ Page({
     if(this.confirmationPending)return {confirm:false};this.confirmationPending=true;
     try{return await wx.showModal(options);}catch{return {confirm:false};}finally{this.confirmationPending=false;}
   },
-  onUnload(){this.onHide();this.data.alive=false;this.data.epoch+=1;},
+  onUnload(){this.onHide();clearPageScroll(this);this.data.alive=false;this.data.epoch+=1;},
   current(epoch:number,token:string){return this.data.alive&&this.data.epoch===epoch&&
     token===getApp<IAppOption>().globalData.sessionToken&&this.lastSessionRevision===commerceContextRevision();},
   readCurrent(epoch:number,token:string,readEpoch:number){return this.data.visible&&this.data.readEpoch===readEpoch&&this.current(epoch,token);},
-  onHide(){this.data.visible=false;this.data.readEpoch+=1;this.data.runtimeEpoch+=1;
+  onHide(){
+    if(this.canAct()&&this.data.runtimeState==="ready"&&!this.data.busy)pausePageScroll(this,this.scrollKey());
+    else clearPageScroll(this);
+    this.data.visible=false;this.data.readEpoch+=1;this.data.runtimeEpoch+=1;
     this.data.refreshOnShow=true;cancelPageReads(this);cancelRuntimeRead(this);},
   finishAction(epoch:number,token:string,refreshCore=false){if(!this.current(epoch,token))return;
     this.setData({busy:false});if(this.data.visible&&(refreshCore||this.data.refreshOnShow)){this.data.refreshOnShow=false;void this.load();}else if(this.data.visible)void this.loadRecovery();},
@@ -72,7 +79,7 @@ Page({
   loadRecordedHistory(){
     if(!this.data.visible||!this.data.coreReady)return;
     const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=getApp<IAppOption>().globalData.sessionToken;
-    void loadRecordedCommands(this,this.recoveryScope(),()=>this.readCurrent(epoch,token,readEpoch));
+    return loadRecordedCommands(this,this.recoveryScope(),()=>this.readCurrent(epoch,token,readEpoch));
   },
   moreRecordedCommands(event:WechatMiniprogram.BaseEvent){
     if(!this.data.visible||!this.data.coreReady)return;
@@ -109,7 +116,7 @@ Page({
     this.data.refreshOnShow=false;cancelPageReads(this);cancelRuntimeRead(this);
     const epoch=++this.data.epoch,readEpoch=++this.data.readEpoch,token=getApp<IAppOption>().globalData.sessionToken;
     this.setData({coreReady:false,isolatedTransfer:false,isolatedCredit:false,loading:!this.data.status,error:""});
-    void this.loadRuntime(epoch,token);
+    const runtime=this.loadRuntime(epoch,token),runtimeEpoch=this.data.runtimeEpoch;
     try{
       const status=await pageRead<MemberStatus>(this,{path:"/v1/me/commercial-membership"});
       if(!this.readCurrent(epoch,token,readEpoch))return;
@@ -119,8 +126,17 @@ Page({
         availableLabel:centsToYuan(amounts.availableCents),pendingLabel:centsToYuan(amounts.pendingCents),
         heldLabel:centsToYuan(amounts.paymentHeldCents),settledLabel:centsToYuan(amounts.settledCents),
         recoveryLabel:centsToYuan(amounts.recoveryCents+amounts.reservedRecoveryCents)});
-      this.applyRuntime();void this.loadRequests(epoch,token);void this.loadCredits(epoch,token);void this.loadRecovery();this.loadRecordedHistory();
-    }catch(error){if(this.readCurrent(epoch,token,readEpoch))this.setData({status:[401,403,404].includes((error as {status?:number})?.status??0)?null:this.data.status,coreReady:false,loading:false,error:problem(error,"商业会员资格与佣金记录暂时无法加载，请重试。")});}
+      this.applyRuntime();
+      // The history groups and the recovery banner change the page height independently.
+      const reads=[runtime,this.loadRequests(epoch,token),this.loadCredits(epoch,token),this.loadRecovery(),this.loadRecordedHistory()];
+      void Promise.all(reads).then(()=>{
+        if(!this.readCurrent(epoch,token,readEpoch))return;
+        const key=this.scrollKey();
+        resumePageScroll(this,key,()=>this.readCurrent(epoch,token,readEpoch)&&this.canAct()&&
+          this.data.runtimeEpoch===runtimeEpoch&&this.data.runtimeState==="ready"&&!this.data.navigating&&
+          !this.data.recoveryError&&!this.data.listError&&!this.data.creditError&&key===this.scrollKey());
+      }).catch(()=>{if(this.readCurrent(epoch,token,readEpoch))clearPageScroll(this);});
+    }catch(error){if(this.readCurrent(epoch,token,readEpoch)){clearPageScroll(this);this.setData({status:[401,403,404].includes((error as {status?:number})?.status??0)?null:this.data.status,coreReady:false,loading:false,error:problem(error,"商业会员资格与佣金记录暂时无法加载，请重试。")});}}
   },
   applyRuntime(){const actions=runtimeActions(this.data.runtimeStatus),ready=this.canAct()&&this.data.runtimeState==="ready";
     const isolatedTransfer=ready&&actions.transfer,isolatedCredit=ready&&actions.credit;
@@ -131,7 +147,7 @@ Page({
     try{const status=validateRuntime(await orderRuntimeStatus(runtimeReadOwner(this)));
       if(!this.readCurrent(epoch,token,readEpoch)||attempt!==this.data.runtimeEpoch)return;
       this.setData(runtimeView(status));this.applyRuntime();
-    }catch{if(this.readCurrent(epoch,token,readEpoch)&&attempt===this.data.runtimeEpoch)this.setData({runtimeState:"error",runtimeCopy:"暂时无法确认操作状态，转换与结算暂不可用，请重试。",isolatedTransfer:false,isolatedCredit:false});}
+    }catch{if(this.readCurrent(epoch,token,readEpoch)&&attempt===this.data.runtimeEpoch){clearPageScroll(this);this.setData({runtimeState:"error",runtimeCopy:"暂时无法确认操作状态，转换与结算暂不可用，请重试。",isolatedTransfer:false,isolatedCredit:false});}}
   },
   async loadRequests(epoch:number,token:string,cursor?:string){
     if(!this.data.visible||!this.data.coreReady)return;
@@ -215,26 +231,30 @@ Page({
   async confirmReceipt(event:WechatMiniprogram.BaseEvent){
     const id=event.currentTarget.dataset.id as string;
     if(!this.canAct()||this.data.busy||!this.data.isolatedTransfer||!this.data.requests.some(row=>row.id===id&&row.canConfirm))return;
-    const epoch=this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
+    const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=getApp<IAppOption>().globalData.sessionToken;
     let launched=false;
     this.setData({busy:true,actionError:"",actionStatus:""});
     try{
-      if(!wx.canIUse("requestMerchantTransfer")){
+      if(!wx.canIUse?.("requestMerchantTransfer")||typeof wx.requestMerchantTransfer!=="function"){
         this.setData({actionError:"当前微信版本不支持确认收款，请更新微信后再试。"});return;
       }
       const confirmation=await request<TransferConfirmation>({path:`/v1/me/commission/settlement-requests/${id}/confirmation`});
       if(!this.current(epoch,token))return;
-      if(confirmation.state!=="WAIT_USER_CONFIRM"||confirmation.appId!==wx.getAccountInfoSync().miniProgram.appId){
+      if(!this.readCurrent(epoch,token,readEpoch)){this.setData({actionStatus:"请核对原申请，再主动打开确认收款。"});return;}
+      if(!this.data.isolatedTransfer||!this.data.requests.some(row=>row.id===id&&row.canConfirm)||
+         confirmation?.requestId!==id||confirmation.simulation!==true||confirmation.state!=="WAIT_USER_CONFIRM"||
+         !confirmation.appId||confirmation.appId!==wx.getAccountInfoSync().miniProgram.appId||
+         typeof confirmation.mchId!=="string"||!confirmation.mchId.trim()||
+         typeof confirmation.package!=="string"||!confirmation.package.trim()){
         this.setData({actionError:"收款确认的原单或小程序身份不匹配，请联系管理员核对。"});return;
       }
-      if(!this.data.visible){this.setData({actionStatus:"请返回此页后核对原申请，再主动打开确认收款。"});return;}
-      launched=true;
       wx.requestMerchantTransfer({mchId:confirmation.mchId,appId:confirmation.appId,
         package:confirmation.package,
         success:()=>{if(this.current(epoch,token))this.setData({actionStatus:"已打开收款确认页，请在原申请查看到账结果。"});},
         fail:()=>{if(this.current(epoch,token))this.setData({actionError:"确认页未完成或已取消，可核对原单后重试。"});},
         complete:()=>{if(this.current(epoch,token)){this.finishAction(epoch,token);void this.loadRequests(epoch,token);}}});
-    }catch(error){launched=false;if(this.current(epoch,token))this.setData({actionError:problem(error,"原转账单暂不可确认，请稍后查看。")});}
+      launched=true;
+    }catch(error){launched=false;if(this.readCurrent(epoch,token,readEpoch))this.setData({actionError:problem(error,"原转账单暂不可确认，请稍后查看。")});}
     finally{if(!launched)this.finishAction(epoch,token);}
   },
   showForm(){if(this.data.isolatedTransfer&&this.data.status?.commission.availableCents&&

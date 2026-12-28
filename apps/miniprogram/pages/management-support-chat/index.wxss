@@ -212,13 +212,18 @@
 
 .operator-system {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
   width: 100%;
   margin: 28rpx 0;
 }
 
-.operator-system text {
-  max-width: 580rpx;
+.operator-system__notice {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-all;
   padding: 10rpx 18rpx;
   border-radius: 999rpx;
   color: #6d6271;
@@ -642,7 +647,27 @@
 .context-done {
   margin-top: 18rpx;
 }
-.return-card{display:flex;flex-direction:column;gap:10rpx;margin-top:14rpx;padding:22rpx;border-radius:20rpx;background:#fff;text-align:left;color:#3f3447;font-size:25rpx;line-height:1.5}
+.return-card {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  gap: 10rpx;
+  padding: 22rpx;
+  border-radius: 20rpx;
+  background: #fff;
+  text-align: left;
+  color: #3f3447;
+  font-size: 25rpx;
+  line-height: 1.5;
+}
+.return-card text {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
 .return-card strong{font-size:27rpx;font-weight:600;color:#56306f}
 .aftersale-sheet{max-height:75vh;box-sizing:border-box}
 .aftersale-sheet__error{display:block;margin:12rpx 0;color:#9b3451;font-size:24rpx}

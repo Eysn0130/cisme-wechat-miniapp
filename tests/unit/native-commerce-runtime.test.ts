@@ -292,12 +292,74 @@ it("never launches native payment UI from a response received while hidden",asyn
   const pending=page.preparePayment();page.onHide();write.resolve({state:"prepared",simulation:false,requestPayment:{}});await pending;
   expect((globalThis as any).wx.requestPayment).not.toHaveBeenCalled();expect(page.data.busy).toBe(false);
 });
-it("never launches transfer confirmation UI from a response received while hidden",async()=>{
+describe("isolated commission receipt confirmation", () => {
+  const valid = {
+    requestId: id, state: "WAIT_USER_CONFIRM", appId: "synthetic-app",
+    mchId: "synthetic-merchant", package: "synthetic-package", simulation: true
+  };
+  const event = { currentTarget: { dataset: { id } } };
+  const path = `/v1/me/commission/settlement-requests/${id}/confirmation`;
+
+  async function prepare(response: Record<string, unknown>) {
+    await loadPage("commission");
+    void page.load(); core.resolve(membership); auxiliary.resolve(runtime); await flush();
+    expect(page.data.isolatedTransfer).toBe(true);
+    page.setData({ requests: [{ id, canConfirm: true }] });
+    const fallback = mocks.request.getMockImplementation()!;
+    mocks.request.mockImplementation(options => options.path === path ? Promise.resolve(response) : fallback(options));
+    const launch = vi.fn();
+    Object.assign((globalThis as any).wx, {
+      canIUse: (name: string) => name === "requestMerchantTransfer",
+      getAccountInfoSync: () => ({ miniProgram: { appId: valid.appId } }),
+      requestMerchantTransfer: launch
+    });
+    return launch;
+  }
+
+  it("opens the matching simulated receipt only once and unlocks on native completion", async () => {
+    const launch = await prepare(valid);
+    await Promise.all([page.confirmReceipt(event), page.confirmReceipt(event)]);
+    expect(mocks.request.mock.calls.filter(([o]) => o.path === path)).toHaveLength(1);
+    expect(launch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      appId: valid.appId, mchId: valid.mchId, package: valid.package
+    }));
+    expect(page.data.busy).toBe(true);
+    launch.mock.calls[0]![0].complete();
+    await flush();
+    expect(page.data.busy).toBe(false);
+    expect(mocks.request.mock.calls.some(([o]) => o.method === "POST")).toBe(false);
+  });
+
+  it.each([
+    { field: "requestId", value: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
+    { field: "simulation", value: false },
+    { field: "simulation", value: "true" },
+    { field: "simulation", value: undefined },
+    { field: "package", value: undefined },
+    { field: "package", value: "   " },
+    { field: "mchId", value: "   " },
+    { field: "mchId", value: undefined },
+    { field: "appId", value: "other-app" },
+    { field: "state", value: "PROCESSING" }
+  ])("rejects $field = $value before opening the native dialog", async ({ field, value }) => {
+    const response: Record<string, unknown> = { ...valid };
+    if (value === undefined) delete response[field];
+    else response[field] = value;
+    const launch = await prepare(response);
+    await page.confirmReceipt(event);
+    expect(mocks.request).toHaveBeenCalledWith(expect.objectContaining({ path }));
+    expect(launch).not.toHaveBeenCalled();
+    expect(page.data.busy).toBe(false);
+    expect(page.data.actionError).not.toBe("");
+    expect(mocks.request.mock.calls.some(([o]) => o.method === "POST")).toBe(false);
+  });
+});
+it.each([false,true])("never launches stale transfer confirmation after hide (reopened %s)",async reopened=>{
   await loadPage("commission");void page.load();core.resolve(membership);auxiliary.resolve(runtime);await flush();
   page.setData({requests:[{id,canConfirm:true}]});const confirmation=deferred(),original=mocks.request.getMockImplementation()!;
   mocks.request.mockImplementation(o=>o.path.endsWith("/confirmation")?confirmation.promise:original(o));
   Object.assign((globalThis as any).wx,{canIUse:()=>true,getAccountInfoSync:()=>({miniProgram:{appId:"synthetic-app"}}),requestMerchantTransfer:vi.fn()});
-  const pending=page.confirmReceipt({currentTarget:{dataset:{id}}});page.onHide();
+  const pending=page.confirmReceipt({currentTarget:{dataset:{id}}});page.onHide();if(reopened)page.onShow();
   confirmation.resolve({requestId:id,state:"WAIT_USER_CONFIRM",appId:"synthetic-app",mchId:"synthetic-merchant",package:"synthetic-package",simulation:true});await pending;
   expect((globalThis as any).wx.requestMerchantTransfer).not.toHaveBeenCalled();expect(page.data.busy).toBe(false);
 });
@@ -407,4 +469,16 @@ it('retains formal historical management reads when new money commands are suspe
  expect(page.data.canFinance).toBe(true);expect(page.data.canSupport).toBe(true);
  const {runtimeActions,validateRuntime}=await import('../../apps/miniprogram/services/commerce-runtime');
  expect(runtimeActions(validateRuntime({...formalRuntime,orderFlowEnabled:false,paymentAvailable:false,paymentOnboarding:'IN_PROGRESS',formalMoneyOperationsAvailable:false}))).toMatchObject({money:false,recovery:true,transfer:false,credit:false});
+});
+
+it("restores the commission position only after the last recovery section has settled",async()=>{
+  await loadPage("commission");void page.load();core.resolve(membership);auxiliary.resolve(runtime);await flush();
+  const scroll=vi.fn(),recorded=deferred();
+  Object.assign((globalThis as any).wx,{nextTick:(fn:()=>void)=>fn(),pageScrollTo:scroll});
+  page.onPageScroll({scrollTop:189});page.onHide();
+  page.loadRecordedHistory=()=>recorded.promise;
+  page.onShow();page.onPageScroll({scrollTop:117});await flush();
+  expect(scroll).not.toHaveBeenCalled();
+  recorded.resolve(undefined);await flush();
+  expect(scroll).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({scrollTop:189,duration:0}));
 });

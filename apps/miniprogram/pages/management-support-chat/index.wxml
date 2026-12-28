@@ -44,7 +44,8 @@
 
     <block wx:for="{{messages}}" wx:key="id">
       <view wx:if="{{item.timeSeparatorLabel}}" class="operator-time-separator"><text>{{item.timeSeparatorLabel}}</text></view>
-      <view wx:if="{{item.senderType === 'system'}}" id="operator-{{item.sequence}}" class="operator-system"><text>{{item.body}}</text>
+      <view wx:if="{{item.senderType === 'system'}}" id="operator-{{item.sequence}}" class="operator-system">
+        <text wx:if="{{!item.returnInstruction}}" class="operator-system__notice">{{item.body}}</text>
         <view wx:if="{{item.returnInstruction}}" class="return-card">
           <strong>本案退货指引 · 第 {{item.returnInstruction.version}} 版</strong>
           <text>{{item.returnInstruction.recipientName}} · {{item.returnInstruction.phone}}</text>
@@ -138,7 +139,7 @@
       <view class="context-handle"></view><strong class="context-title">本会话售后</strong>
       <text class="context-note">退货与退款请在售后单处理</text>
       <text wx:if="{{aftersaleError}}" class="aftersale-sheet__error" aria-live="polite">{{aftersaleError}}</text>
-      <text wx:if="{{!aftersaleCases.length}}" class="context-note">暂无关联售后申请。</text>
+      <text wx:elif="{{!aftersaleCases.length}}" class="context-note" aria-live="polite">{{aftersaleLoaded?'暂无关联售后申请。':'正在读取售后记录…'}}</text>
       <view wx:for="{{aftersaleCases}}" wx:key="id" class="aftersale-sheet__case">
         <text>案件 {{item.id}} · {{item.state==='requested'?'待处理':item.state==='awaiting_instruction'?'待发送退货指引':item.state==='awaiting_return'?'待用户寄回':item.state}}</text>
         <button wx:if="{{assignedToMe && item.kind==='return_refund' && item.state==='requested' && !returnAttempt}}" class="{{busy?'control--disabled':''}}" data-id="{{item.id}}" bindtap="approveReturn" disabled="{{busy}}">确认需退货核对</button>

@@ -57,7 +57,7 @@ page,
 .post-copy__topic { margin-right:2px; color:#133667; font-size:1rem; font-weight:400; line-height:1.625rem; }
 .post-tags { display:flex; flex-wrap:wrap; margin-top:16px; }
 .post-tag { margin-right:2px; color:#13386c; font-size:1rem; font-weight:400; line-height:1.5rem; }
-.post-published { display:flex; align-items:center; min-height:20px; margin-top:12px; color:rgba(51,51,51,.3); font-size:0.875rem; font-weight:400; line-height:1.05rem; }
+.post-published { display:flex; align-items:center; min-height:20px; margin-top:12px; color:#746c78; font-size:0.875rem; font-weight:400; line-height:1.05rem; }
 .post-ai-label { margin-left:8px; color:rgba(51,51,51,.6); font-size:.75rem; line-height:1.125rem; }
 .post-source-link { display:flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; margin:0 0 0 auto; padding:0 4px; border:0; box-shadow:none; color:#707070; background:transparent; font-size:.75rem; line-height:1.125rem; }
 
@@ -72,7 +72,7 @@ page,
 .comment-mine { margin-left:4px; color:rgba(51,51,51,.6); font-size:0.75rem; }
 .comment-body { margin-top:2px; color:#333333; font-size:0.875rem; line-height:1.375rem; white-space:pre-wrap; word-break:break-word; }
 .comment-mention { color:#13386c; }
-.comment-meta { display:flex; align-items:center; flex-wrap:wrap; column-gap:8px; margin-top:2px; color:rgba(51,51,51,.4); font-size:0.75rem; line-height:1.125rem; }
+.comment-meta { display:flex; align-items:center; flex-wrap:wrap; column-gap:8px; margin-top:2px; color:#746c78; font-size:0.75rem; line-height:1.125rem; }
 .comment-date { display:flex; flex-wrap:wrap; gap:6px; }
 .comment-inline-actions { display:flex; align-items:center; gap:0; margin:0; }
 .comment-text-action { display:inline-flex; align-items:center; justify-content:center; height:auto; min-width:44px; min-height:44px; margin:0; padding:0 8px; border:0; color:rgba(51,51,51,.6); background:transparent; font-size:0.75rem; line-height:1.125rem; }

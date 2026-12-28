@@ -1,3 +1,4 @@
+import { cancelPageScrollRestore, clearPageScroll, pausePageScroll, rememberPageScroll, resumePageScroll } from "../../services/native-scroll-restore";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { authorityProjection, hasCapability } from "../../services/authority";
 import { downloadPrivateMedia, request } from "../../services/api";
@@ -11,20 +12,30 @@ type Row={id:string;orderNumber:string;items:string;logisticsState:string;carrie
 type BatchResult={orderId:string;orderNumber?:string;status:"accepted"|"rejected";code?:string;resultLabel?:string};
 const resultCopy:Record<string,string>={ORDER_ALREADY_SHIPPED:"已登记发货，请打开订单核对",SHIPMENT_PAID_ORDER_REQUIRED:"须先确认订单已支付",VERSION_CONFLICT:"订单已变化，请刷新核对",SHIPMENT_REFUND_REVIEW_REQUIRED:"请先处理该订单的退款",SHIPMENT_AFTERSALE_REVIEW_REQUIRED:"请先处理该订单的售后",SHIPMENT_TIME_INVALID:"请核对实际交寄时间"};
 Page({
+ onPageScroll(event: { scrollTop: number }) {
+   if (this.visible) rememberPageScroll(this, event);
+ },
+ cancelScrollRestore() { cancelPageScrollRestore(this); },
   dismissNativeKeyboardOnTap,
  visible:false,epoch:0,lastToken:"",lastRevision:-1,timer:null as ReturnType<typeof setInterval>|null,
  download:null as ReturnType<typeof downloadPrivateMedia>|null,batchKey:"",frozenRows:"",
  data:{chromeStyle:currentChromeStyle(),states:["待发货","已发货","快递已签收","物流异常","全部已支付"],stateIndex:0,orderNumber:"",items:[] as Row[],nextCursor:null as string|null,loadedFilter:"",rows:"",fileName:"",importCount:0,skippedRows:0,completedRows:0,confirmed:false,results:[] as BatchResult[],loading:true,busy:false,coreReady:false,error:"",notice:"",batchLocked:false,batchPending:false,canOrders:false},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
  onShow(){this.visible=true;return this.load();},
- onHide(){this.visible=false;this.epoch++;cancelPageReads(this);this.stopPolling();this.releaseDownload();this.batchKey="";this.frozenRows="";this.setData({items:[],rows:"",fileName:"",importCount:0,skippedRows:0,completedRows:0,orderNumber:"",confirmed:false,results:[],nextCursor:null,coreReady:false,canOrders:false,busy:false,batchLocked:false});},
- onUnload(){this.onHide();},
+ scrollKey() {
+  return JSON.stringify([this.lastToken,this.lastRevision,this.filter(),this.data.canOrders]);
+ },
+ onHide(){
+  if(this.canAct() && !this.data.error && this.data.loadedFilter===this.filter()) pausePageScroll(this,this.scrollKey());
+  else clearPageScroll(this);
+  this.visible=false;this.epoch++;cancelPageReads(this);this.stopPolling();this.releaseDownload();this.batchKey="";this.frozenRows="";this.setData({items:[],rows:"",fileName:"",importCount:0,skippedRows:0,completedRows:0,orderNumber:"",confirmed:false,results:[],nextCursor:null,coreReady:false,canOrders:false,busy:false,batchLocked:false});},
+ onUnload(){this.onHide();clearPageScroll(this);},
  current(epoch?:number,token?:string){epoch ??= this.epoch;token ??= this.lastToken;return this.visible&&epoch===this.epoch&&token===this.lastToken&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision();},
  canAct(){return this.current()&&this.data.coreReady&&!this.data.busy&&!this.data.loading;},
  releaseDownload(){this.download?.abort();this.download=null;},
  stopPolling(){if(this.timer!==null)clearInterval(this.timer);this.timer=null;},
  poll(){this.stopPolling();if(this.visible&&this.data.coreReady)this.timer=setInterval(()=>void this.recheck(),6000);},
- invalidate(message="登录状态或权限已变化，请重新确认。"){this.stopPolling();this.releaseDownload();this.batchKey="";this.frozenRows="";this.setData({items:[],rows:"",fileName:"",importCount:0,skippedRows:0,completedRows:0,results:[],orderNumber:"",nextCursor:null,confirmed:false,batchLocked:false,coreReady:false,canOrders:false,error:message});},
+ invalidate(message="登录状态或权限已变化，请重新确认。"){clearPageScroll(this);this.stopPolling();this.releaseDownload();this.batchKey="";this.frozenRows="";this.setData({items:[],rows:"",fileName:"",importCount:0,skippedRows:0,completedRows:0,results:[],orderNumber:"",nextCursor:null,confirmed:false,batchLocked:false,coreReady:false,canOrders:false,error:message});},
  async recheck(){if(!this.visible||this.data.busy||this.data.loading)return;if(!this.current()){this.invalidate();return;}if(!this.data.coreReady)return;const epoch=this.epoch,token=this.lastToken;try{const a=await authorityProjection(this);if(!this.current(epoch,token)||a.version!==1||!a.managementAvailable||!hasCapability(a,"commerce.fulfillment.manage")){if(this.visible&&epoch===this.epoch)this.invalidate();}}catch{if(this.visible&&epoch===this.epoch)this.invalidate();}},
  filter(){return `state=${states[this.data.stateIndex]||states[0]}&orderNumber=${encodeURIComponent(this.data.orderNumber.trim())}`;},
  async load(next=false){if(!this.visible||this.data.busy)return;const cursor=next?this.data.nextCursor:null;if(next&&(!this.canAct()||!cursor||this.data.loadedFilter!==this.filter()))return;
@@ -34,6 +45,10 @@ Page({
    const result=await pageRead<{items:Row[];nextCursor:string|null}>(this,{path:`/v1/management/shipments?${filter}&limit=50${cursor?`&before=${encodeURIComponent(cursor)}`:""}`});if(!this.current(epoch,token))return;
    this.setData({items:result.items.map(r=>({...r,stateLabel:labels[r.logisticsState]||"待核验"})),nextCursor:result.nextCursor,loadedFilter:filter,coreReady:true,canOrders:hasCapability(a,"commerce.order.read")});
   }catch(e){if(this.visible&&epoch===this.epoch)this.invalidate([401,403].includes((e as {status?:number})?.status??0)?"当前账号没有履约权限，请返回管理中心。":"暂时无法更新订单，请重试或返回管理中心查看履约状态。");}finally{if(this.visible&&epoch===this.epoch){this.setData({loading:false});if(!this.current(epoch,token))this.invalidate();else this.poll();}}
+  if(!next && this.current(epoch,token) && this.canAct()){
+   const key=this.scrollKey();
+   resumePageScroll(this,key,()=>this.current(epoch,token) && this.canAct() && key===this.scrollKey());
+  }
  },
  onState(e:WechatMiniprogram.PickerChange){if(this.canAct()){this.setData({stateIndex:Number(e.detail.value),nextCursor:null});void this.load();}},
  onNumber(e:WechatMiniprogram.Input){if(this.canAct())this.setData({orderNumber:e.detail.value,nextCursor:null});},

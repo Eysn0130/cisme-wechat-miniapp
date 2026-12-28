@@ -64,6 +64,7 @@ Page({
   pollInFlight: false,
   pollFailures: 0,
   lifecycleEpoch: 0,
+  aftersaleRead: 0,
   inputRevision: 0,
   lastScrollTop: 0,
   bottomScrollTop: 0,
@@ -98,7 +99,7 @@ Page({
     canReturnToQueue: false,
     accessDenied: false,
     canViewContext: false,
-    canManageAftersale:false,aftersaleCases:[] as AftersaleCase[],aftersaleOpen:false,aftersaleError:"",returnFormCaseId:"",
+    canManageAftersale:false,aftersaleLoaded:false,aftersaleCases:[] as AftersaleCase[],aftersaleOpen:false,aftersaleError:"",returnFormCaseId:"",
     aftersalePreview:null as AftersalePreview|null,aftersaleExpanded:false,caseContact:false,contactCaseUnavailable:false,
     returnForm:{recipientName:"",phone:"",region:"",address:"",freightPayer:"",instructions:""} as ReturnForm,
     freightOptions:['商家承担','用户承担'],
@@ -170,7 +171,7 @@ Page({
       }
       this.setData({ canAssign, canReply, canViewContext,canManageAftersale,
         ...(!canViewContext ? { contextOpen: false, memberContext: null } : {}),
-        ...(!canManageAftersale?{aftersaleOpen:false,aftersaleCases:[],aftersalePreview:null,aftersaleExpanded:false,returnFormCaseId:"",returnAttempt:null}:{}) });
+        ...(!canManageAftersale?{aftersaleOpen:false,aftersaleLoaded:false,aftersaleCases:[],aftersalePreview:null,aftersaleExpanded:false,returnFormCaseId:"",returnAttempt:null}:{}) });
       const recovered = takeSupportRecovery<OperatorRecovery>(ownerToken, this.readRevision, this.recoveryKey());
       if (canReply && recovered) { this.pendingRecovery = recovered; this.recoveryOwner = ownerToken; this.recoveryRevision = this.readRevision; }
       const contactRead=this.contactCaseId?this.loadContactCase(epoch,ownerToken):null;
@@ -261,7 +262,7 @@ Page({
       canReply: false,
       canReturnToQueue: false,
       canViewContext: false,
-      canManageAftersale:false,aftersaleCases:[],aftersalePreview:null,aftersaleExpanded:false,contactCaseUnavailable:false,aftersaleOpen:false,aftersaleError:"",returnFormCaseId:"",
+      canManageAftersale:false,aftersaleLoaded:false,aftersaleCases:[],aftersalePreview:null,aftersaleExpanded:false,contactCaseUnavailable:false,aftersaleOpen:false,aftersaleError:"",returnFormCaseId:"",
       returnForm:{recipientName:"",phone:"",region:"",address:"",freightPayer:"",instructions:""},returnAttempt:null,
       input: "",
       sendAttempt: null,
@@ -592,10 +593,11 @@ Page({
   },
   async loadAftersales(){
     if(!this.data.canManageAftersale||!this.data.visible||!this.data.id)return;
-    const epoch=this.lifecycleEpoch,token=sessionToken();
+    const epoch=this.lifecycleEpoch,token=sessionToken(),attempt=++this.aftersaleRead;
+    this.setData({aftersaleLoaded:false});
     try{
       const page=await pageRead<{items:AftersaleCase[]}>(this,{path:`/v1/management/support/conversations/${this.data.id}/aftersales`});
-      if(!this.owns(epoch,token))return;
+      if(!this.owns(epoch,token)||attempt!==this.aftersaleRead||!this.data.canManageAftersale)return;
       const current=this.contactCaseId?page.items.find(row=>row.id===this.contactCaseId)
         :page.items.find(row=>!row.resolved&&!['rejected','cancelled'].includes(row.state));
       const aftersalePreview:AftersalePreview|null=current?{
@@ -603,11 +605,11 @@ Page({
         orderNumberTail:current.orderNumber?.slice(-4)??"",summary:current.lines?.map(item=>`${item.productName} × ${item.quantity}`).join("、")??"",
         amount:centsToYuan(current.amountCents??-1),reason:current.reason??""
       }:null;
-      this.setData({aftersaleCases:page.items,aftersalePreview,aftersaleError:"",
+      this.setData({aftersaleLoaded:true,aftersaleCases:page.items,aftersalePreview,aftersaleError:"",
         aftersaleExpanded:Boolean(aftersalePreview&&this.data.aftersalePreview?.id===aftersalePreview.id&&this.data.aftersaleExpanded)});
     }catch(error){if(this.owns(epoch,token)){
-      if([401,403].includes((error as {status?:number})?.status??0))this.setData({canManageAftersale:false,aftersaleCases:[],aftersalePreview:null,aftersaleExpanded:false,aftersaleOpen:false,returnFormCaseId:"",returnAttempt:null});
-      else this.setData({aftersaleError:"暂时无法核对售后记录。"});
+      if([401,403].includes((error as {status?:number})?.status??0))this.setData({canManageAftersale:false,aftersaleLoaded:false,aftersaleCases:[],aftersalePreview:null,aftersaleExpanded:false,aftersaleOpen:false,returnFormCaseId:"",returnAttempt:null});
+      else if(attempt===this.aftersaleRead&&this.data.canManageAftersale)this.setData({aftersaleLoaded:false,aftersaleError:"暂时无法核对售后记录。"});
     }}
   },
   async loadContactCase(epoch:number,token:string){
