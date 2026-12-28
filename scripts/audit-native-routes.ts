@@ -1,5 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { readFile, readdir } from "node:fs/promises";
+import { relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { nativeRouteAccess } from "../apps/miniprogram/services/route-access";
 import { inspectMiniProgramPackage } from "./miniprogram-package-lib";
@@ -27,6 +27,29 @@ function sourceInventory(route: string, logic: string, markup: string) {
   };
 }
 
+// Inventory only. A detached page may still be needed for an external link,
+// so never remove source from a scan or infer intent from missing menu links.
+export async function unregisteredPageSources(root: string, routes: readonly string[]) {
+  const registered = new Set(routes);
+  const files = new Set((await readdir(resolve(root, "pages"), { recursive: true, withFileTypes: true }))
+    .filter(file => file.isFile())
+    .map(file => relative(root, resolve(file.parentPath, file.name)).split(sep).join("/")));
+  const detached: string[] = [];
+  for (const path of files) {
+    if (!path.endsWith(".ts") || path.endsWith(".d.ts")) continue;
+    const name = path.slice(0, -3);
+    if (registered.has(name)) continue;
+    if (files.has(name + ".json")) {
+      const config = JSON.parse(await readFile(resolve(root, name + ".json"), "utf8"));
+      if (config?.component === true) continue;
+      if (files.has(name + ".wxml")) { detached.push(name); continue; }
+    }
+    const code = await readFile(resolve(root, path), "utf8");
+    if (/^\s*Page\s*\(/m.test(code)) detached.push(name);
+  }
+  return detached.sort();
+}
+
 export async function auditNativeRoutes(root = resolve("apps/miniprogram")) {
   const packageResult = await inspectMiniProgramPackage(root);
   if (!packageResult.ok) throw new Error(`MINIPROGRAM_PACKAGE_INVALID:${packageResult.errors.join(",")}`);
@@ -48,6 +71,7 @@ export async function auditNativeRoutes(root = resolve("apps/miniprogram")) {
   }));
   return {
     schemaVersion: 1,
+    unregisteredPageSources: await unregisteredPageSources(root, packageResult.routes),
     packageSourceSha256: packageResult.actual.sourceSha256,
     evidenceManifestMatchesSource: manifest.packageSourceSha256 === packageResult.actual.sourceSha256,
     scope: "Static source tokens and current design-QA gate only; API paths omit imported wrapper internals and do not prove executed requests, permissions, visual states, or device behavior.",

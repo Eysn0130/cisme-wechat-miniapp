@@ -40,7 +40,7 @@ npm run lint:contracts
 - [产品文档索引与生效规则](docs/product/README.md)
 - [当前代码审核及收敛记录](docs/evidence/main-consolidation-20260920/README.md)
 - [Owner 外部门禁与历史台账](docs/evidence/CISME-OWNER-GATE-LEDGER-2026-09-13.md)
-- [Design QA](design-qa.md)
+- [Design QA](design-qa.md) · [当前包验收清单](docs/evidence/visual/current-source-acceptance.json) · [旧版原生检查包与恢复方式](docs/evidence/visual/historical-review-index.md)
 - [Release Audit](RELEASE-AUDIT.md)
 - [历史 27 路由健康合成基线（非当前包验收）](docs/evidence/visual/review-commercial-r4b-healthy-7f5fad5f-20260911T202609+0800/README.md)
 - [第三方许可说明](docs/THIRD-PARTY-NOTICES.md)
