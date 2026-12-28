@@ -1892,9 +1892,9 @@ it('does not admit an invalid kind or missing original money intent',async()=>{
 
 // PRD §8.2 / AFS-01..03. Every payment/refund fact below is signed by this
 // file's disposable loopback channel; it is not a production transaction.
-async function aftersalePaidOrder(suffix:string,owner:TestActor=buyer,target:FastifyInstance=app){
+async function aftersalePaidOrder(suffix:string,owner:TestActor=buyer,target:FastifyInstance=app,quantity=1){
   await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+2 WHERE sku_id=$1',[skuId]);
-  const order=await createOrder(`aftersale-${suffix}`,target,undefined,owner);
+  const order=await createOrder(`aftersale-${suffix}`,target,undefined,owner,quantity);
   const prepared=await target.inject({method:'POST',url:`/v1/me/orders/${order.id}/payment-intent`,headers:auth(owner.sessionToken),payload:{}});
   expect(prepared.statusCode,prepared.body).toBe(200);
   const paid=paidCallback(order.orderNumber);
@@ -2898,4 +2898,74 @@ it('recovers unknown refunds with GET only and fences stale reconciliation owner
   expect(await status()).toMatchObject({state:'succeeded'});
   expect(observed.length).toBeGreaterThan(0);
   expect(observed.every(call=>call.startsWith('GET /v3/refund/domestic/refunds/'))).toBe(true);
+});
+
+// A signed callback or manual query can settle the original number without
+// redriving a quarantined submission. Its audit history must remain intact.
+it.each([
+  {status:'SUCCESS',quantity:1,via:'callback'},
+  {status:'SUCCESS',quantity:2,via:'query'},
+  {status:'CLOSED',quantity:1,via:'query'},
+  {status:'ABNORMAL',quantity:1,via:'query'}
+] as const)('projects a late $status on a quarantined refund ($via, $quantity units)',async({status,quantity,via})=>{
+  const key=`late-${status.toLowerCase()}-${via}`;
+  const owner=(await app.inject({method:'POST',url:'/v1/identity/dev',payload:{externalUserId:key+'-owner',
+    displayName:'隔离退款核对买家',consents:[{documentType:'privacy',version:'test'},{documentType:'terms',version:'test'}]}})).json<TestActor>();
+  await pool.query(`INSERT INTO wechat_identity(member_id,provider,app_id,openid,adapter)
+    VALUES($1,'wechat_miniprogram',$2,$3,'wechat')`,[owner.memberId,appId,key+'-openid']);
+  for(const capability of ['commerce.aftersale.review','commerce.refund.approve','commerce.money.reconcile'])
+    await aftersaleGrant(operator,capability);
+  const order=await aftersalePaidOrder(key,owner,app,quantity);
+  const lineId=(await pool.query('SELECT id FROM commerce_order_line WHERE order_id=$1',[order.id])).rows[0].id;
+  const service=new AftersaleService(pool,new AuthorityService(pool,'test'));
+  const claim=await service.request(owner.memberId,order.id,key+'-claim',
+    {kind:'refund_only',reason:'隔离核对原退款',lines:[{lineId,quantity:1}]});
+  const pending=await service.act(operator.memberId,claim.id,key+'-submit',
+    {action:'request_refund',expectedVersion:1,note:'核对原退款金额'},true,refundCommands);
+  const approved=await refundCommands.decide(operator.memberId,pending.refundRequestId!,key+'-approve',
+    {decision:'approve',expectedVersion:1,reason:'按原支付订单核准退款'});
+  const {id,outRefundNo}=approved.intent!;
+  const original=(await pool.query(`UPDATE commission_refund_intent SET submission_state='unknown',
+    first_dispatch_started_at=clock_timestamp(),submission_attempt_count=1,submission_quarantined_at=clock_timestamp(),
+    submission_last_error_code='WECHAT_REFUND_BALANCE_INSUFFICIENT' WHERE id=$1 RETURNING submission_quarantined_at`,[id])).rows[0];
+  const issue=async()=>{
+    const res=await app.inject({url:'/v1/management/money/issues?limit=50',headers:auth(operator.sessionToken)});
+    expect(res.statusCode).toBe(200);
+    return res.json().items.find((x:{id:string})=>x.id===id);
+  };
+  const detail=()=>service.detail(operator.memberId,claim.id,true);
+  expect(await issue()).toMatchObject({kind:'refund_submission',canRedrive:true,code:'WECHAT_REFUND_BALANCE_INSUFFICIENT'});
+  expect((await detail()).refund).toMatchObject({requiresAttention:true,submissionIssue:'balance_insufficient'});
+  const paid=channelOrders.get(order.orderNumber)!;
+  channelRefunds.set(outRefundNo,{outTradeNo:order.orderNumber,transactionId:paid.transactionId,amount:claim.amountCents,
+    total:paid.amount,status,refundId:'ref-'+randomBytes(12).toString('hex'),
+    succeededAt:status==='SUCCESS'?new Date().toISOString():'',acceptedAt:paid.paidAt});
+  if(via==='callback'){
+    const callback=refundCallback(outRefundNo);
+    expect((await app.inject({method:'POST',url:'/v1/payments/wechat/refund-callback',
+      headers:{...callback.headers,'Content-Type':'application/json'},payload:callback.raw})).statusCode).toBe(204);
+  }else{
+    const queried=await app.inject({method:'POST',url:`/v1/management/money/recheck/refund/${id}`,
+      headers:auth(operator.sessionToken),payload:{}});
+    expect(queried.statusCode,queried.body).toBe(200);
+  }
+  expect(await issue()).toBeDefined(); // The verified inbox has not applied the fact yet.
+  const fact=(await pool.query('SELECT id FROM commission_refund_inbox WHERE refund_intent_id=$1',[id])).rows[0];
+  expect(await refundInbox.processOne(fact.id)).toBe('applied');
+  if(status==='ABNORMAL')expect(await issue()).toMatchObject({code:'WECHAT_REFUND_ABNORMAL',canRedrive:false});
+  else expect(await issue()).toBeUndefined();
+  const view=await detail();
+  expect(view.resolved).toBe(status==='SUCCESS');
+  expect(view.refund).toMatchObject({channelState:status==='SUCCESS'?'succeeded':status.toLowerCase(),requiresAttention:status==='ABNORMAL'});
+  expect(view.refund).not.toHaveProperty('submissionIssue');
+  expect((await pool.query(`SELECT submission_quarantined_at,submission_attempt_count,submission_last_error_code
+    FROM commission_refund_intent WHERE order_id=$1`,[order.id])).rows).toEqual([{...original,
+      submission_attempt_count:1,submission_last_error_code:'WECHAT_REFUND_BALANCE_INSUFFICIENT'}]);
+  if(status==='CLOSED'){
+    const reopened=await service.act(operator.memberId,claim.id,key+'-reopen',
+      {action:'reopen_refund',expectedVersion:view.version,note:'保留原售后案件继续处理'},true);
+    expect(reopened).toMatchObject({state:'requested',refundRequestId:null});
+  }
+  if(status==='SUCCESS'&&quantity===2)
+    expect((await service.availability(owner.memberId,order.id)).lines).toEqual([{lineId,remainingQuantity:1}]);
 });
