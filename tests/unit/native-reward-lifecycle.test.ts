@@ -247,6 +247,22 @@ describe('reward claimant confirmation ownership',()=>{
   wx.showModal.mock.calls[1][0].success({confirm:true});expect(services.operateReward).not.toHaveBeenCalled();
   prompt();wx.showModal.mock.calls[2][0].fail();expect(page.data.busy).toBe(false);page.onUnload();
  });
+ it('checks the normalized reward reason for both button and submission, preserving the draft on errors',async()=>{
+  await mountClaim();page.openReturn();
+  for(const value of ['    ',' 少件 ','\n\t ', '破损\u0000严重','字'.repeat(501)]){
+   page.editReturn({detail:{value}});expect(page.data.returnReady).toBe(false);
+   await page.claimAction('request_return');expect(services.operateReward).not.toHaveBeenCalled();
+  }
+  const draft='  外包装破损\r\n请协助处理  ';
+  page.editReturn({detail:{value:draft}});expect(page.data.returnReady).toBe(true);
+  services.operateReward.mockRejectedValueOnce({status:503});
+  await page.claimAction('request_return');
+  expect(services.operateReward).toHaveBeenCalledExactlyOnceWith(claimId,'request_return',
+    expect.objectContaining({reason:'外包装破损 请协助处理'}),expect.any(String));
+  expect(page.data).toMatchObject({returnOpen:true,returnReason:draft,returnReady:true});
+  page.closeReturn();expect(page.data).toMatchObject({returnReason:'',returnReady:false});
+  page.openReturn();expect(page.data.returnReady).toBe(false);page.onUnload();
+ });
  it('keeps aftersale validation and service errors in the open sheet and drops revoked claim details',async()=>{
   await mountClaim();page.openReturn();page.editReturn({detail:{value:'    '}});page.submitReturn();
   expect(page.data.returnError).toContain('3');expect(services.operateReward).not.toHaveBeenCalled();

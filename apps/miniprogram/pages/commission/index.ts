@@ -219,21 +219,25 @@ Page({
     let launched=false;
     this.setData({busy:true,actionError:"",actionStatus:""});
     try{
-      if(!wx.canIUse("requestMerchantTransfer")){
+      if(!wx.canIUse?.("requestMerchantTransfer")||typeof wx.requestMerchantTransfer!=="function"){
         this.setData({actionError:"当前微信版本不支持确认收款，请更新微信后再试。"});return;
       }
       const confirmation=await request<TransferConfirmation>({path:`/v1/me/commission/settlement-requests/${id}/confirmation`});
       if(!this.current(epoch,token))return;
-      if(confirmation.state!=="WAIT_USER_CONFIRM"||confirmation.appId!==wx.getAccountInfoSync().miniProgram.appId){
+      if(!this.data.isolatedTransfer||!this.data.requests.some(row=>row.id===id&&row.canConfirm)||
+         confirmation?.requestId!==id||confirmation.simulation!==true||confirmation.state!=="WAIT_USER_CONFIRM"||
+         !confirmation.appId||confirmation.appId!==wx.getAccountInfoSync().miniProgram.appId||
+         typeof confirmation.mchId!=="string"||!confirmation.mchId.trim()||
+         typeof confirmation.package!=="string"||!confirmation.package.trim()){
         this.setData({actionError:"收款确认的原单或小程序身份不匹配，请联系管理员核对。"});return;
       }
       if(!this.data.visible){this.setData({actionStatus:"请返回此页后核对原申请，再主动打开确认收款。"});return;}
-      launched=true;
       wx.requestMerchantTransfer({mchId:confirmation.mchId,appId:confirmation.appId,
         package:confirmation.package,
         success:()=>{if(this.current(epoch,token))this.setData({actionStatus:"已打开收款确认页，请在原申请查看到账结果。"});},
         fail:()=>{if(this.current(epoch,token))this.setData({actionError:"确认页未完成或已取消，可核对原单后重试。"});},
         complete:()=>{if(this.current(epoch,token)){this.finishAction(epoch,token);void this.loadRequests(epoch,token);}}});
+      launched=true;
     }catch(error){launched=false;if(this.current(epoch,token))this.setData({actionError:problem(error,"原转账单暂不可确认，请稍后查看。")});}
     finally{if(!launched)this.finishAction(epoch,token);}
   },
