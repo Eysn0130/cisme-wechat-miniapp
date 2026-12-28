@@ -154,7 +154,26 @@ describe('management fallback states describe verified facts',()=>{
  });
  it('wires summary visibility to a completed successful read',()=>{
   const template=readFileSync(new URL('../../apps/miniprogram/pages/management-members/commercial/index.wxml',import.meta.url),'utf8');
-  expect(template).toMatch(/<view\s+wx:if="\{\{membersLoaded && !loading && !error\}\}"\s+class="members-summary"/);
+  expect(template).toMatch(/<view\s+wx:if="\{\{membersLoaded && !loading && !error\}\}"\s+class="members-summary\s+/);
+ });
+ it('keeps all counts readable without hiding digits when the member total grows',()=>{
+  const file=(ext:string)=>readFileSync(new URL(`../../apps/miniprogram/pages/management-members/commercial/index.${ext}`,import.meta.url),'utf8');
+  const template=file('wxml'),css=file('wxss');
+  expect(template).toContain("summary.all >= 100000 ? 'members-summary--rows' : summary.all >= 10000 ? 'members-summary--compact' : ''");
+  for(const field of ['all','members','ordinary'])expect(template).toContain(`>{{summary.${field}}}</text>`);
+  expect(css).toContain('.management-ui .members-summary--compact .ux-strong{font-size:1.25rem}');
+  expect(css).toContain('.members-summary--rows{grid-template-columns:minmax(0,1fr)');
+  expect(css).toMatch(/\.members-summary \.ux-strong\{[^}]*white-space:nowrap/);
+  expect(css).toMatch(/\.management-ui \.members-row__copy \.ux-strong\{[^}]*text-overflow:ellipsis/);
+ });
+ it('sizes the commercial chevron independently and keeps nonstandard order thumbnails uncropped',()=>{
+  const file=(name:string)=>readFileSync(new URL(`../../apps/miniprogram/${name}`,import.meta.url),'utf8');
+  const css=file('pages/management-members/commercial/index.wxss');
+  expect(css).not.toMatch(/\.members-row\s+image\s*\{/);
+  expect(css).toContain('.members-row__chevron{flex:none;width:24rpx;height:24rpx}');
+  expect(file('pages/management-members/commercial/index.wxml')).toContain('<image class="members-row__chevron"');
+  expect(file('pages/management-orders/index.wxml')).not.toContain('crop-photo="{{true}}"');
+  expect(file('components/fulfillment-order-card/index.wxml')).toContain("cropPhoto ? 'aspectFill' : 'aspectFit'");
  });
 });
 
