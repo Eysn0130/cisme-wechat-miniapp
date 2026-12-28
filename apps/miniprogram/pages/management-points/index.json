@@ -1,1 +1,5 @@
-{"navigationStyle":"custom","navigationBarTitleText":"积分管理"}
+{
+  "navigationStyle": "custom",
+  "navigationBarTitleText": "积分管理",
+  "usingComponents": { "section-tabs": "/components/section-tabs/index" }
+}

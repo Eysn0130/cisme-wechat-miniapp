@@ -36,7 +36,7 @@
       <block wx:if="{{!addressEditorOpen}}">
         <view class="detail-head detail-head--addresses">
           <text class="detail-head__title">地址簿</text>
-          <button wx:if="{{addressesEnabled}}" class="inline-action {{addressBusy || addresses.length >= 10 ? 'control--disabled' : ''}}" bindtap="newAddress" disabled="{{addressBusy || addresses.length >= 10}}">新增</button>
+          <button wx:if="{{addressesEnabled && addresses.length && !addressEditorOpen}}" class="inline-action {{addressBusy || addresses.length >= 10 ? 'control--disabled' : ''}}" bindtap="newAddress" disabled="{{addressBusy || addresses.length >= 10}}">新增</button>
         </view>
         <text wx:if="{{addresses.length >= 10}}" class="detail-head__copy">已达 10 个地址上限，删除旧地址后可新增。</text>
       </block>

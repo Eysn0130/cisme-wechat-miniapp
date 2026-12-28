@@ -1,0 +1,85 @@
+{
+  "packageSourceSha256": "9e082148f5e9da6946d40bb06d8a86c52d61b7df25595a4febae2c8112dd961e",
+  "environment": "微信开发者工具 develop，393×852，隔离数据，无正式写入",
+  "scope": "仅记录本地隔离商品编辑和积分管理会话失效、重新核权与旧内容清理。只触发身份检查，不写入商品或积分。",
+  "frames": [
+    {
+      "file": "docs/evidence/visual/devtools-9e082148/workbench/24-expired.png",
+      "scenario": "隔离账号模拟本地会话失效，触发页面身份检查。没有提交商品或设置。",
+      "capturedAt": "2026-12-28T20:12:55.376Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-9e082148/workbench/24-reentry.png",
+      "scenario": "隔离用户重新进入，核权完成，未沿用未提交的商品名称或原操作弹层。",
+      "capturedAt": "2026-12-28T20:12:58.538Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-9e082148/workbench/44-expired.png",
+      "scenario": "隔离账号模拟本地会话失效，触发页面身份检查。没有提交商品或设置。",
+      "capturedAt": "2026-12-28T20:13:02.094Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-9e082148/workbench/44-reentry.png",
+      "scenario": "隔离用户重新进入，核权完成，未沿用未提交的商品名称或原操作弹层。",
+      "capturedAt": "2026-12-28T20:13:05.377Z"
+    }
+  ],
+  "checks": [
+    {
+      "time": "2026-12-28T20:12:58.538Z",
+      "working": "24-sessionEnded",
+      "i": 24,
+      "n": "sessionEnded",
+      "ok": true,
+      "since": 1798488772377
+    },
+    {
+      "time": "2026-12-28T20:13:05.378Z",
+      "working": "44-sessionEnded",
+      "i": 44,
+      "n": "sessionEnded",
+      "ok": true,
+      "since": 1798488778665
+    }
+  ],
+  "measurements": [
+    {
+      "time": "2026-12-28T20:12:54.011Z",
+      "i": 24,
+      "kind": "simulated-expired-session",
+      "blocked": true,
+      "readsStopped": true,
+      "notBusy": true,
+      "permissionRemoved": true,
+      "noRecords": true,
+      "errorText": "登录状态已变化，请重新登录。"
+    },
+    {
+      "time": "2026-12-28T20:12:57.714Z",
+      "i": 24,
+      "kind": "isolated-reentry",
+      "access": true,
+      "ready": true,
+      "cleared": true
+    },
+    {
+      "time": "2026-12-28T20:13:00.745Z",
+      "i": 44,
+      "kind": "simulated-expired-session",
+      "blocked": true,
+      "readsStopped": true,
+      "notBusy": true,
+      "permissionRemoved": true,
+      "noRecords": true,
+      "errorText": "登录状态已变化，请重新登录。"
+    },
+    {
+      "time": "2026-12-28T20:13:04.545Z",
+      "i": 44,
+      "kind": "isolated-reentry",
+      "access": true,
+      "ready": true,
+      "cleared": true
+    }
+  ]
+}

@@ -1,0 +1,227 @@
+{
+  "packageSourceSha256": "1a0b0bc31149c8f3e10d0f4159cb43fe0e3be8fa9e4972334aade79805820c6e",
+  "environment": "微信开发者工具 develop，393×852，隔离数据，无正式写入",
+  "scope": "仅记录本地合成会员、商业会员详情、商品冲突和积分弹层。空分类长文、商品冲突、待核对只投影视图数据，不证明服务端写入。原生动作包括从列表选择后返回、打开两类积分设置并关闭。",
+  "frames": [
+    {
+      "file": "docs/evidence/visual/devtools-1a0b0bc3/workbench/24-choice.png",
+      "scenario": "仅投影本地版本冲突，检查冲突恢复入口与写入守卫，不修改商品",
+      "capturedAt": "2026-12-28T19:58:20.361Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-1a0b0bc3/workbench/31-returnMember.png",
+      "scenario": "成员详情返回后首行身份未变",
+      "capturedAt": "2026-12-28T19:57:35.031Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-1a0b0bc3/workbench/32-badge.png",
+      "scenario": "从会员列表点选带有身份标记的第二位，本地接口返回的姓名、身份、头像来源一致",
+      "capturedAt": "2026-12-28T19:58:13.899Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-1a0b0bc3/workbench/32-fromlist.png",
+      "scenario": "从商业会员列表点选首位，核对成员详情身份与来源匹配",
+      "capturedAt": "2026-12-28T19:57:26.425Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-1a0b0bc3/workbench/32-ordersText.png",
+      "scenario": "本地授权分类，仅展示虚构长文样本，无数据写入",
+      "capturedAt": "2026-12-28T19:57:28.441Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-1a0b0bc3/workbench/32-referralsText.png",
+      "scenario": "本地授权分类，仅展示虚构长文样本，无数据写入",
+      "capturedAt": "2026-12-28T19:57:30.497Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-1a0b0bc3/workbench/44-pending.png",
+      "scenario": "本地仅投影原命令待核对标志，后台无写入，不触发重试",
+      "capturedAt": "2026-12-28T19:58:17.378Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-1a0b0bc3/workbench/44-redeem.png",
+      "scenario": "打开兑换设置，不保存",
+      "capturedAt": "2026-12-28T19:57:41.266Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-1a0b0bc3/workbench/44-shopping.png",
+      "scenario": "打开购物活动，不保存",
+      "capturedAt": "2026-12-28T19:57:39.345Z"
+    }
+  ],
+  "checks": [
+    {
+      "time": "2026-12-28T19:57:35.032Z",
+      "working": "31-identity",
+      "i": 31,
+      "n": "identity",
+      "ok": true,
+      "since": 1798487842714
+    },
+    {
+      "time": "2026-12-28T19:57:41.757Z",
+      "working": "44-offer",
+      "i": 44,
+      "n": "offer",
+      "ok": true,
+      "since": 1798487855160
+    },
+    {
+      "time": "2026-12-28T19:58:13.900Z",
+      "working": "31-avatarBadge",
+      "i": 31,
+      "n": "avatarBadge",
+      "ok": true,
+      "since": 1798487890072
+    },
+    {
+      "time": "2026-12-28T19:58:17.386Z",
+      "working": "44-pendingDesign",
+      "i": 44,
+      "n": "pendingDesign",
+      "ok": true,
+      "since": 1798487894028
+    },
+    {
+      "time": "2026-12-28T19:58:20.364Z",
+      "working": "24-conflictChoose",
+      "i": 24,
+      "n": "conflictChoose",
+      "ok": true,
+      "since": 1798487897514
+    }
+  ],
+  "measurements": [
+    {
+      "time": "2026-12-28T19:57:25.585Z",
+      "i": 32,
+      "kind": "member-selected",
+      "matched": true,
+      "hero": true,
+      "avatarMatch": true,
+      "sourceHadAvatar": true,
+      "hasAccount": true
+    },
+    {
+      "time": "2026-12-28T19:57:27.127Z",
+      "i": 32,
+      "kind": "orders",
+      "name": "orders",
+      "mode": "own-orders",
+      "visible": 0,
+      "ok": true
+    },
+    {
+      "time": "2026-12-28T19:57:29.150Z",
+      "i": 32,
+      "kind": "referrals",
+      "name": "referrals",
+      "mode": "own-orders",
+      "visible": 0,
+      "ok": true
+    },
+    {
+      "time": "2026-12-28T19:57:39.366Z",
+      "i": 44,
+      "kind": "shopping-geometry",
+      "bounds": [
+        [
+          0,
+          393,
+          486,
+          852
+        ],
+        [
+          0,
+          393,
+          504,
+          548
+        ],
+        [
+          0,
+          393,
+          740,
+          852
+        ],
+        [
+          18,
+          375,
+          756,
+          804
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-28T19:57:39.835Z",
+      "i": 44,
+      "kind": "shopping",
+      "sameSku": true,
+      "closeWithoutChange": true
+    },
+    {
+      "time": "2026-12-28T19:57:41.287Z",
+      "i": 44,
+      "kind": "redeem-geometry",
+      "bounds": [
+        [
+          0,
+          393,
+          426,
+          852
+        ],
+        [
+          0,
+          393,
+          444,
+          488
+        ],
+        [
+          0,
+          393,
+          740,
+          852
+        ],
+        [
+          18,
+          375,
+          756,
+          804
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-28T19:57:41.756Z",
+      "i": 44,
+      "kind": "redeem",
+      "sameSku": true,
+      "closeWithoutChange": true
+    },
+    {
+      "time": "2026-12-28T19:58:13.056Z",
+      "i": 32,
+      "kind": "member-badge-selected",
+      "matched": true,
+      "avatarMatch": true,
+      "sourceHadAvatar": true,
+      "hasAccount": true,
+      "identityKindMatch": true
+    },
+    {
+      "time": "2026-12-28T19:58:16.560Z",
+      "i": 44,
+      "kind": "pending-presentation",
+      "behind": 0,
+      "actions": 1,
+      "height": 48,
+      "bottom": 804
+    },
+    {
+      "time": "2026-12-28T19:58:19.525Z",
+      "i": 24,
+      "kind": "draft-conflict-controls",
+      "hasProduct": true,
+      "noSave": true,
+      "canResolve": true
+    }
+  ]
+}

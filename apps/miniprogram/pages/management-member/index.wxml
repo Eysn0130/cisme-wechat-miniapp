@@ -6,15 +6,18 @@
     <view wx:if="{{error}}" class="state state--error" aria-live="assertive"><text>{{error}}</text><button wx:if="{{!id}}" class="text-button" bindtap="back">返回</button><button wx:else class="text-button" bindtap="load">重新加载</button></view>
     <block wx:if="{{detail && !loading}}">
       <view class="member-hero">
-        <text class="ux-strong">{{detail.member.displayName}}</text>
-        <text class="ux-small">{{detail.member.commercialEligible?'商业会员':detail.member.membershipState==='active'?'资格暂不可用':detail.member.membershipState==='suspended'?'资格暂停':detail.member.membershipState==='expired'?'资格到期':'普通用户'}} · {{detail.member.accountStatus==='active'?'账号正常':'账号受限'}}</text>
+        <member-avatar src="{{avatarSrc}}" kind="{{avatarKind}}" commercial="{{detail.member.commercialEligible}}" size="{{52}}" badge-size="{{34}}" decorative="{{true}}"/>
+        <view class="member-hero__copy">
+          <text class="ux-strong" aria-label="{{detail.member.displayName}}">{{detail.member.displayName}}</text>
+          <text class="ux-small">{{detail.member.commercialEligible?'商业会员':detail.member.membershipState==='active'?'资格暂不可用':detail.member.membershipState==='suspended'?'资格暂停':detail.member.membershipState==='expired'?'资格到期':'普通用户'}} · {{detail.member.accountStatus==='active'?'账号正常':'账号受限'}}</text>
+        </view>
       </view>
       <view class="page-section-tabs"><section-tabs id="page-tabs" items="{{sections}}" value="{{section}}" label="成员详情分类" bindchange="selectSection" /></view>
       <view wx:if="{{section==='overview'}}" class="member-panel">
         <view class="member-fact"><text>商业资格</text><text class="ux-strong">{{detail.member.commercialEligible?'有效':detail.member.membershipState==='none'?'未开通':detail.member.membershipState==='suspended'?'已暂停':'未生效或已到期'}}</text></view>
-        <view class="member-fact"><text>资格生效</text><text class="ux-strong">{{effectiveLabel}}</text></view>
-        <view class="member-fact"><text>资格到期</text><text class="ux-strong">{{expiresLabel}}</text></view>
-        <view wx:if="{{detail.scope.referrals}}" class="member-fact"><text>推荐码</text><text class="ux-strong">{{detail.member.referralCode||'尚未生成'}}</text></view>
+        <view wx:if="{{detail.member.effectiveAt || detail.member.membershipState!=='none'}}" class="member-fact"><text>资格生效</text><text class="ux-strong">{{effectiveLabel}}</text></view>
+        <view wx:if="{{detail.member.expiresAt || detail.member.membershipState!=='none'}}" class="member-fact"><text>资格到期</text><text class="ux-strong">{{expiresLabel}}</text></view>
+        <view wx:if="{{detail.scope.referrals && (detail.member.referralCode || detail.member.membershipState!=='none')}}" class="member-fact"><text>推荐码</text><text class="ux-strong">{{detail.member.referralCode||'尚未生成'}}</text></view>
         <view wx:if="{{detail.rate}}" class="member-fact"><text>当前费率</text><text class="ux-strong">{{rateLabel}}</text></view>
         <text wx:if="{{detail.rate}}" class="member-caveat">调整仅影响生效后的新订单，已有订单保留原费率。</text>
         <view wx:if="{{detail.commission}}" class="member-fact"><text>商业会员佣金</text><text class="ux-strong">{{legacyCommission}}{{detail.commission.settlementAvailable?'':' · 暂不可结算'}}</text></view>
@@ -30,14 +33,41 @@
           <button wx:if="{{detail.scope.ownOrders}}" data-mode="own-orders" class="{{orderMode==='own-orders'?'is-active':''}}" bindtap="selectOrderMode">本人购买</button>
           <button wx:if="{{detail.scope.orders}}" data-mode="attributed-orders" class="{{orderMode==='attributed-orders'?'is-active':''}}" bindtap="selectOrderMode">推荐归因</button>
         </view>
-        <text class="member-panel__title ux-strong">{{section==='referrals'?'直接推荐':section==='posts'?'公开内容':orderMode==='own-orders'?'本人订单':'推荐归因订单'}} · {{visibleTotal}} 项（已加载 {{visibleRows.length}}）</text>
-        <text wx:if="{{section==='orders'}}" class="member-caveat">成交与佣金以核实付款和退款记录为准。</text>
+        <view wx:if="{{!sectionLoading && visibleRows.length}}" class="member-list-summary">
+          <text>{{section==='referrals'?'直接推荐 '+visibleTotal+' 人':section==='posts'?'公开内容 '+visibleTotal+' 篇':'共 '+visibleTotal+' 笔'}}</text>
+          <text wx:if="{{visibleCursor}}">已加载 {{visibleRows.length}}</text>
+        </view>
+        <text wx:if="{{section==='orders' && orderMode==='attributed-orders' && visibleRows.length}}" class="member-caveat">成交与佣金以核实付款和退款记录为准。</text>
         <text wx:if="{{sectionLoading}}" class="member-empty">正在加载…</text>
         <text wx:if="{{!sectionLoading && !visibleRows.length && !sectionError}}" class="member-empty">此分类暂无内容。</text>
         <button wx:for="{{visibleRows}}" wx:key="id" class="member-list-row member-list-button" data-id="{{item.id}}" bindtap="openRow">
-          <text class="ux-strong">{{section==='referrals'?item.displayName:section==='posts'?item.title:item.productName||'商品'}}</text>
-          <text class="ux-small">{{section==='referrals'?'已确认直接关系 · 已核实付款 '+item.verifiedOrderCount+' 笔':section==='posts'?'查看公开内容':item.orderNumber+' · '+item.statusLabel+(item.transactionSourceKind==='synthetic_nonproduction'?' · 合成测试':'')}}</text>
-          <text wx:if="{{section==='orders'}}" class="ux-small">{{item.totalLabel}}{{orderMode==='attributed-orders'&&item.rateLabel?' · 订单费率 '+item.rateLabel:''}}{{orderMode==='attributed-orders'&&item.commissionLabel?' · 佣金净流水 '+item.commissionLabel:''}}</text>
+          <view wx:if="{{section==='referrals'}}" class="member-referral">
+            <member-avatar size="{{36}}" kind="{{item.avatarKind}}" decorative="{{true}}"/>
+            <view class="member-referral__identity">
+              <text class="member-row-name" aria-label="{{item.displayName}}">{{item.displayName}}</text>
+              <text wx:if="{{item.dateText}}" class="member-row-meta">{{item.dateText}} 确认</text>
+            </view>
+            <text class="member-referral__count">已核实付款 {{item.verifiedOrderCount}} 笔</text>
+          </view>
+          <block wx:elif="{{section==='orders'}}">
+            <view class="member-order-line">
+              <text class="member-row-name">{{item.productName||'商品'}}</text>
+              <text class="member-order-state">{{item.statusLabel}}</text>
+            </view>
+            <text class="member-row-meta member-order-number">{{item.orderNumber}}</text>
+            <view class="member-order-line">
+              <text class="member-row-meta">{{item.dateText}}<text wx:if="{{item.transactionSourceKind==='synthetic_nonproduction'}}">{{item.dateText?' · ':''}}合成测试</text></text>
+              <text class="member-order-sum" aria-label="订单金额 {{item.totalLabel}}">{{item.totalLabel}}</text>
+            </view>
+            <view wx:if="{{orderMode==='attributed-orders' && (item.rateLabel || item.commissionLabel)}}" class="member-order-line member-order-commission">
+              <text wx:if="{{item.rateLabel}}">订单费率 {{item.rateLabel}}</text>
+              <text wx:if="{{item.commissionLabel}}">佣金净流水 {{item.commissionLabel}}</text>
+            </view>
+          </block>
+          <block wx:else>
+            <text class="member-row-name">{{item.title}}</text>
+            <text wx:if="{{item.dateText}}" class="member-row-meta">{{item.dateText}}</text>
+          </block>
         </button>
         <button wx:if="{{visibleCursor&&!sectionError}}" class="text-button {{sectionLoadingMore?'control--disabled':''}}" bindtap="loadMoreSection" disabled="{{sectionLoadingMore}}" loading="{{sectionLoadingMore}}">加载更多</button>
         <text wx:if="{{sectionError}}" class="state state--error" aria-live="assertive">{{sectionError}}</text><button wx:if="{{sectionError}}" class="text-button" bindtap="retrySection">重试</button>

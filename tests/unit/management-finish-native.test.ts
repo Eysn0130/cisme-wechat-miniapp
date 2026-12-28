@@ -31,8 +31,14 @@ describe("native management layout and operation guards", () => {
   });
   it("keeps points filters scrollable and both per-SKU settings locked during pending writes", () => {
     const source=read("points");
-    expect(source).toContain('scroll-x enhanced show-scrollbar="{{false}}" class="section-tabs"');
-    expect(source).toContain('aria-selected="{{state === item.id}}"');
+    expect(JSON.parse(read('points','json')).usingComponents['section-tabs']).toBe('/components/section-tabs/index');
+    expect(source).toContain('<section-tabs items="{{states}}" value="{{state}}" label="兑换订单状态" fill="{{true}}" disabled="{{loading || busy || commandPending}}" bindchange="selectState"/>');
+    const tabs=readFileSync("apps/miniprogram/components/section-tabs/index.wxml","utf8");
+    expect(tabs).toContain('class="section-tabs" scroll-x enhanced show-scrollbar="{{false}}" scroll-into-view="{{scrollTarget}}"');
+    expect(tabs).toContain('aria-role="tablist" aria-label="{{label}}"');
+    expect(tabs).toContain('aria-role="tab" aria-selected="{{item.selected}}"');
+    expect(tabs).toContain('disabled="{{disabled||item.disabled}}"');
+    expect(tabs).toContain('section-tabs__marker--active');
     expect(source).toContain('wx:if="{{canProduct&&!targetMemberId}}"');
     for (const mode of ["shopping", "redeem"]) {
       expect(source).toContain(`bindtap="openOffer" data-id="{{item.skuId}}" data-mode="${mode}" disabled="{{busy || commandPending}}"`);
@@ -44,11 +50,16 @@ describe("native management layout and operation guards", () => {
     const source=read("product"), style=read("product","wxss");
     for (const [name,max] of [["subtitle",240],["description",4000]] as const) {
       const field=source.match(new RegExp(`<textarea class="product-${name}"[^>]+>`))?.[0];
-      expect(field).toContain(`bindinput="${name}Change" disabled="{{!canProduct}}" maxlength="${max}"`);
+      expect(field).toContain(`bindinput="${name}Change" disabled="{{!canProduct || saving}}" maxlength="${max}"`);
       expect(field).not.toContain("auto-height");
       expect(style).toMatch(new RegExp(`\\.product-${name}\\{height:calc\\([^}]*rem`));
     }
-    expect(source).toContain('disabled="{{!canProduct || saving || conflict}}"');
+    const blocked = "saving || conflict || !canSaveDraft || latestUnavailable || refreshing";
+    expect(source).toContain(`disabled="{{!canProduct || createCodeTaken || ${blocked}}}"`);
+    const commands = source.match(/<button [^>]*bindtap="(?:qualify|publication|inventory)"[^>]*>/g) ?? [];
+    expect(commands).toHaveLength(6);
+    for (const command of commands) expect(command).toContain(`disabled="{{${blocked}}}"`);
+    for (const input of source.match(/<(?:input|textarea) [^>]*>/g) ?? []) expect(input).toMatch(/disabled="{{(?:!canProduct \|\| )?saving}}"/);
     expect(source).toContain('wx:if="{{product && canQualify}}"');
     expect(source).toContain('wx:if="{{product && canInventory}}"');
   });

@@ -138,6 +138,11 @@ describe("native mini program boundary", () => {
     expect(appStyle).toMatch(/\.primary--disabled\s*\{[^}]*opacity:\s*\.38\s*!important;/s);
 
     const root = resolve("apps/miniprogram/pages");
+    const catalogAdd = buttonStartTags(await readFile(resolve(root, "management-catalog/index.wxml"), "utf8"))
+      .filter(tag => attributeValue(tag, "bindtap") === "create");
+    expect(catalogAdd).toHaveLength(1);
+    expect(attributeValue(catalogAdd[0]!, "disabled")).toBe("{{loading||navigating}}");
+    expect(attributeValue(catalogAdd[0]!, "class")).toContain("workbench-link {{loading||navigating ? 'control--disabled' : ''}}");
     const disabledPrimaryByFile = new Map<string, string[]>();
     for (const { path, source } of await pageMarkup(root)) {
       const tags = buttonStartTags(source)
@@ -156,8 +161,7 @@ describe("native mini program boundary", () => {
       "commission/components/officer-supplement/index.wxml": 1,
       "checkout/index.wxml": 4,
       "checkout/components/reward-checkout/index.wxml": 2,
-      "management-catalog/index.wxml": 1,
-      "management-points/index.wxml": 3,
+      "management-points/index.wxml": 4,
       "management-product/index.wxml": 1,
       "order-detail/index.wxml": 3,
       "settings/index.wxml": 1,
@@ -246,7 +250,7 @@ describe("native mini program boundary", () => {
       "community-author": ["back", "back", "load", "openSettings", "toggleFollow", "openBio", "openDrafts", "openActivity", "openPost", "openDrafts", "onReachBottom", "closeBio", "saveBio", "reloadBio"],
       "community-compose": ["back", "showMyPosts", "retryPendingImageEdit", "discardPendingImageEdit", "openComposerMediaSettings", "retryChoosingMedia", "retryLoad", "verifyWriteResult", "reloadRemoteDraft", "startNew", "openDraft", "deleteListDraft", "loadMoreList", "openPublicationResult", "returnToCommunity", "editPendingPublication", "showMyPosts", "returnToCommunity", "submitAppeal", "retryPreview", "retryImage", "retryPreview", "removeImage", "addContent", "selectRewardKind", "selectRewardKind", "chooseExperienceProduct", "showMyPosts", "returnToCommunity", "refreshPublicGate", "saveDraft", "submit"],
       "community-post": ["back", "open"],
-      "community-review": ["back", "back", "load", "back", "openEditorialArticle", "reviewEditorial", "reviewEditorial", "reviewEditorial", "deleteEditorial", "loadMoreEditorialQueue", "back", "loadGovernance", "openGovernanceTarget", "decideGovernance", "decideGovernance", "decideGovernance", "decideGovernance", "moreGovernance"],
+      "community-review": ["back", "back", "load", "openEditorialArticle", "reviewEditorial", "reviewEditorial", "reviewEditorial", "deleteEditorial", "loadMoreEditorialQueue", "back", "loadGovernance", "openGovernanceTarget", "decideGovernance", "decideGovernance", "decideGovernance", "decideGovernance", "moreGovernance", "returnToCommunity"],
       "community": ["openPointsGuide","selectMode","load","openPost","onReachBottom","openMyPosts","choosePublisherSource","choosePublisherSource","choosePublisherSource","openPublisherMediaSettings","retryPublisherMedia","closePublisherEntry"],
       home: ["openSupport", "primaryAction", "openRecords", "retryCareMutation", "closeCareSession", "retryCareMutation", "toggleCareProduct", "continueCareUsage", "advanceCareStep", "selectAssessment", "submitCareSession"],
       invite: ["back", "prepare", "@share", "showPointsRules", "copyReferralCode", "openReferralConfirm", "load", "toggleRuleDetails", "closePointsRules"],
@@ -265,7 +269,7 @@ describe("native mini program boundary", () => {
       "management-finance": ["back", "importBill", "importBill", "prepareCycle", "approveCycleMember", "retry", "openOrder", "decide", "decide", "decide", "operateIssue", "operateIssue", "loadMore"],
       "management-support": ["back", "dismiss", "open"],
       "management-support-chat": ["back", "openConversationMenu", "loadOlder", "toggleAftersalePreview", "retry", "openManageAftersale", "selectReplyTarget", "previewImage", "openOrder", "retrySend", "jumpToLatest", "send", "claim", "closeContext", "approveReturn", "selectReturnCase", "openManageAftersale", "sendReturnInstruction", "closeAftersales"],
-      "management-points": ["back", "retryCommand", "selectState", "choose", "more", "openOffer", "openOffer", "reviewSuggestion", "reviewSuggestion", "approve", "togglePolicy", "toggleHistory", "openPolicy", "feature", "close", "scanTracking", "selectCarrier", "fulfill", "propose", "close", "choosePromotion", "choosePromotion", "saveOffer"],
+      "management-points": ["back", "retryCommand", "choose", "more", "openOffer", "openOffer", "reviewSuggestion", "reviewSuggestion", "approve", "togglePolicy", "toggleHistory", "openPolicy", "feature", "close", "scanTracking", "selectCarrier", "fulfill", "propose", "close", "choosePromotion", "choosePromotion", "retryCommand", "saveOffer"],
       "points": ["back","openRules","openLedger","openTask","openCommunity","openShop","openInvite","selectSource","loadMore","recoverGift","recoverGift","recoverGift","chooseGift","copyGiftTracking","loadGiftTracking","giftAction","giftAction","giftAction","openSupport","moreRedemptions","closeRules","closeGift","changeGiftQuantity","changeGiftQuantity","chooseAddress","openAddresses","redeemGift","closeSuggestion","submitSuggestion","toggleRule"],
       post: ["replyComment", "deleteComment", "likeComment", "loginToViewComments", "back", "load", "openAuthor", "toggleFollow", "loadSocial", "copySource", "retryEditorialComments", "expandReplies", "loadMoreEditorialComments", "expandReplies", "load", "backToCommunity", "loadSocial", "cancelReply", "sendComment", "startComment", "toggleLike", "toggleSave", "openShareDestinations", "sendComment", "toggleLike", "toggleSave", "showComments", "openShareDestinations", "openShareDestinations", "load", "editOwn", "deleteOwn", "@share", "showTimelineGuide", "retryShare", "closeShareOverlay", "closeShareOverlay", "closeEditorialBlocks", "loadEditorialBlocks", "unblockEditorialAuthor", "loadMoreEditorialBlocks"],
       "privacy-rights": ["back", "@contact", "openHistoricalOrders", "openSupport", "loadConsents", "submit", "startReply", "cancelReply", "sendReply", "viewSupplementary", "viewExport", "revokeExport", "retryExport", "changeManifestPage", "changeManifestPage", "sendManifestPage", "changePart", "changePart", "sendPart", "copyRequestId", "loadMore", "login"],

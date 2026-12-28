@@ -1,0 +1,14 @@
+{
+  "packageSourceSha256": "525980d4bbe4d96dcc3e69b43ce1221d0ef1c72a9695bac973736623e05cee41",
+  "environment": "微信开发者工具 develop，393×852，隔离数据，无正式写入",
+  "scope": "仅限本次定向交互后过滤取样。",
+  "captures": [
+    {
+      "tool": "get_simulator_console",
+      "at": 1798488272.287919,
+      "filter": "uncaught|error|exception|fail",
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "matches": 0
+    }
+  ]
+}

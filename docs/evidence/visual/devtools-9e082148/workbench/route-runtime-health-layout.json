@@ -1,0 +1,219 @@
+{
+  "packageSourceSha256": "9e082148f5e9da6946d40bb06d8a86c52d61b7df25595a4febae2c8112dd961e",
+  "environment": "微信开发者工具 develop，393×852，隔离数据，无正式写入",
+  "scope": "隔离环境仅设置展示数据。核对长标题、长评论、长地址边界与固定操作栏。未验证真实订单或内容写入。",
+  "frames": [
+    {
+      "file": "docs/evidence/visual/devtools-9e082148/workbench/14-addressEnd.png",
+      "scenario": "八个虚构长地址，滚到底部后比较末行与固定结算操作区，未下单。",
+      "capturedAt": "2026-12-28T20:14:28.244Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-9e082148/workbench/14-longLayout.png",
+      "scenario": "结算商品规格、8 个多行地址和实际优惠券入口，金额来自本地页面，不提交订单",
+      "capturedAt": "2026-12-28T20:14:26.739Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-9e082148/workbench/38-longLayout.png",
+      "scenario": "18 条合成互动记录，含长标题、连续字符、换行、日期及状态。末条序号 18。",
+      "capturedAt": "2026-12-28T20:14:23.910Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-9e082148/workbench/47-longLayout.png",
+      "scenario": "18 条本地帖子展示样本，长标题、摘要、作者和五位互动计数。仅核对列表，未发布或调整内容。",
+      "capturedAt": "2026-12-28T20:14:21.358Z"
+    }
+  ],
+  "measurements": [
+    {
+      "time": "2026-12-28T20:14:20.532Z",
+      "i": 47,
+      "kind": "long-layout",
+      "fields": [
+        ".post-row__title",
+        ".post-row__excerpt",
+        ".post-row__name",
+        ".post-row__stats",
+        ".post-row__actions"
+      ],
+      "info": [
+        {
+          "count": 18,
+          "first": [
+            105,
+            263,
+            367,
+            311
+          ],
+          "outside": 0
+        },
+        {
+          "count": 18,
+          "first": [
+            105,
+            316,
+            367,
+            360.78125
+          ],
+          "outside": 0
+        },
+        {
+          "count": 18,
+          "first": [
+            54,
+            370.78125,
+            289.203125,
+            392.78125
+          ],
+          "outside": 0
+        },
+        {
+          "count": 18,
+          "first": [
+            26,
+            413.78125,
+            154.65625,
+            443.78125
+          ],
+          "outside": 0
+        },
+        {
+          "count": 18,
+          "first": [
+            205,
+            406.78125,
+            367,
+            450.78125
+          ],
+          "outside": 0
+        }
+      ]
+    },
+    {
+      "time": "2026-12-28T20:14:23.081Z",
+      "i": 38,
+      "kind": "long-layout",
+      "fields": [
+        ".activity-row__title",
+        ".activity-row__body",
+        ".activity-status",
+        ".activity-row__time"
+      ],
+      "info": [
+        {
+          "count": 18,
+          "first": [
+            26,
+            266,
+            322,
+            306.59375
+          ],
+          "outside": 0
+        },
+        {
+          "count": 18,
+          "first": [
+            26,
+            312.59375,
+            367,
+            379.765625
+          ],
+          "outside": 0
+        },
+        {
+          "count": 18,
+          "first": [
+            331,
+            266,
+            367,
+            285.796875
+          ],
+          "outside": 0
+        },
+        {
+          "count": 18,
+          "first": [
+            26,
+            385.765625,
+            367,
+            404.359375
+          ],
+          "outside": 0
+        }
+      ]
+    },
+    {
+      "time": "2026-12-28T20:14:25.914Z",
+      "i": 14,
+      "kind": "long-layout",
+      "fields": [
+        ".order-product__name",
+        ".order-product__spec",
+        ".address-option",
+        ".checkout-coupon__row",
+        ".checkout-action"
+      ],
+      "info": [
+        {
+          "count": 1,
+          "first": [
+            94,
+            135,
+            279.78125,
+            175.59375
+          ],
+          "outside": 0
+        },
+        {
+          "count": 1,
+          "first": [
+            94,
+            177.59375,
+            279.78125,
+            232.15625
+          ],
+          "outside": 0
+        },
+        {
+          "count": 8,
+          "first": [
+            14,
+            529.65625,
+            379,
+            627.65625
+          ],
+          "outside": 0
+        },
+        {
+          "count": 1,
+          "first": [
+            26,
+            1510.046875,
+            367,
+            1562.046875
+          ],
+          "outside": 0
+        },
+        {
+          "count": 1,
+          "first": [
+            0,
+            751,
+            393,
+            852
+          ],
+          "outside": 0
+        }
+      ]
+    },
+    {
+      "time": "2026-12-28T20:14:27.417Z",
+      "i": 14,
+      "kind": "end-of-addresses",
+      "count": 8,
+      "last": 460.65625,
+      "actionTop": 751,
+      "actionBottom": 852
+    }
+  ]
+}

@@ -68,7 +68,7 @@ Page({
    const target=Object.entries(this.target).filter(([key,value])=>key!=='tab'&&value).map(([key,value])=>'&'+key+'='+encodeURIComponent(String(value))).join('');const manager=await rewardManagement(this,query+target);if(!this.current(epoch))return;
    const index=Math.max(0,manager.activities.findIndex(a=>a.id===(manager.selectedActivityId||this.data.activityId))),activity=manager.activities[index]??null;
    const previous=this.data.manager;
-   const mapped:RewardManagement={...manager,vouchers:manager.vouchers.map(r=>({...r,label:rewardState[r.state],date:rewardDate(r.expires_at)})),claims:manager.claims.map(c=>({...c,label:rewardState[c.state],date:rewardDate(c.createdAt),dispatchDueLabel:c.dispatchDueAt?rewardExpiry(c.dispatchDueAt):'',overdue:Boolean(c.dispatchDueAt&&Date.parse(c.dispatchDueAt)<=Date.now())}))};
+   const mapped:RewardManagement={...manager,vouchers:manager.vouchers.map(r=>({...r,label:rewardState[r.state],date:rewardDate(r.expires_at)})),claims:manager.claims.map(c=>({...c,cardNumber:c.cardNumber?.replace(/^No\.\s+/, 'No.')??null,label:rewardState[c.state],date:rewardDate(c.createdAt),dispatchDueLabel:c.dispatchDueAt?rewardExpiry(c.dispatchDueAt):'',overdue:Boolean(c.dispatchDueAt&&Date.parse(c.dispatchDueAt)<=Date.now())}))};
    if(more&&previous){if(this.data.tab==='fulfill')mapped.claims=[...previous.claims,...mapped.claims];else mapped.vouchers=[...previous.vouchers,...mapped.vouchers];}
    const cursor=this.data.tab==='fulfill'?manager.claimNext:manager.voucherNext,pending=pendingRewardShipment(manager.memberId)??pendingReward(manager.memberId);
    this.setData({manager:mapped,memberId:manager.memberId,activityId:activity?.id??'',activityIndex:index,activity,nextCursor:cursor,hasMore:Boolean(cursor),pending});

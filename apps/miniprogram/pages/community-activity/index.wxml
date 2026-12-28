@@ -6,7 +6,7 @@
     <view class="page-section-tabs"><section-tabs id="page-tabs2" items="{{tabs}}" value="{{section}}" label="互动记录分类" bindchange="selectSection" item-key="key"/></view>
     <view wx:if="{{notice}}" class="activity-notice" aria-live="polite">{{notice}}</view>
     <view wx:if="{{loading && !activityReady}}" class="page-read-loading" aria-role="status" aria-label="正在加载…"><view class="page-read-loading__indicator"/></view>
-    <view wx:if="{{error && !moreFailed}}" class="activity-state activity-state--error" aria-live="assertive"><text>{{error}}</text><button bindtap="retry">重试</button></view>
+    <view wx:if="{{error && !moreFailed}}" class="activity-state activity-state--error" aria-live="assertive"><text>{{error}}</text><button class="text-button" bindtap="retry">重试</button></view>
     <view wx:if="{{activityReady && !error && items.length}}" class="activity-count">共 {{matchingTotal}} 条</view>
     <view wx:if="{{activityReady && !items.length && !error}}" class="cisme-empty">
       <image class="cisme-empty__icon" src="{{section==='comments' ? '/assets/icons/chat-circle-plum.svg' : section==='saves' ? '/assets/icons/bookmark-simple-plum.svg' : section==='blocks' ? '/assets/icons/user-muted.svg' : '/assets/icons/shield-check-plum.svg'}}" mode="aspectFit" aria-hidden="true"/>
@@ -15,11 +15,11 @@
     <block wx:if="{{section==='comments'}}"><view wx:for="{{items}}" wx:key="id" class="activity-row">
       <view class="activity-row__top"><text class="activity-row__title">{{item.postTitle || '内容暂不可见'}}</text><text class="activity-status">{{item.stateLabel}}</text></view>
       <text class="activity-row__body">{{item.body || '评论已删除'}}</text><text class="activity-row__time">{{item.createdLabel}}</text>
-      <view class="activity-row__actions"><button wx:if="{{item.postTitle && (source==='ugc' || item.available)}}" data-id="{{item.postId}}" data-source="{{source}}" bindtap="openPost">查看内容</button><button wx:if="{{source==='ugc' && item.state!=='deleted'}}" data-id="{{item.id}}" data-source="{{source}}" bindtap="deleteComment" class="{{loading||busy?'control--disabled':''}}" disabled="{{loading||busy}}">删除评论</button></view>
+      <view wx:if="{{(item.postTitle && (source==='ugc' || item.available)) || (source==='ugc' && item.state!=='deleted')}}" class="activity-row__actions"><button wx:if="{{item.postTitle && (source==='ugc' || item.available)}}" data-id="{{item.postId}}" data-source="{{source}}" bindtap="openPost" class="text-button">查看内容</button><button wx:if="{{source==='ugc' && item.state!=='deleted'}}" data-id="{{item.id}}" data-source="{{source}}" bindtap="deleteComment" class="text-button activity-row__remove {{loading||busy?'control--disabled':''}}" disabled="{{loading||busy}}">删除评论</button></view>
     </view></block>
     <block wx:if="{{section==='saves'}}"><view wx:for="{{items}}" wx:key="id" class="activity-row">
       <view class="activity-row__top"><text class="activity-row__title">{{item.available?item.title:'内容已下架或暂不可见'}}</text></view>
-      <view class="activity-row__actions"><button wx:if="{{item.available}}" data-id="{{item.postId}}" data-source="{{source}}" bindtap="openPost">查看内容</button><button data-id="{{item.postId}}" data-source="{{source}}" bindtap="removeSaved" class="{{loading||busy?'control--disabled':''}}" disabled="{{loading||busy}}">移除收藏</button></view>
+      <view class="activity-row__actions"><button wx:if="{{item.available}}" data-id="{{item.postId}}" data-source="{{source}}" bindtap="openPost" class="text-button">查看内容</button><button data-id="{{item.postId}}" data-source="{{source}}" bindtap="removeSaved" class="text-button {{loading||busy?'control--disabled':''}}" disabled="{{loading||busy}}">移除收藏</button></view>
     </view></block>
     <block wx:if="{{section==='reports'}}"><view wx:for="{{items}}" wx:key="id" class="activity-row">
       <view class="activity-row__top"><text class="activity-row__title">{{item.categoryLabel}} · {{item.targetType==='post'?'帖子':item.targetType==='comment'?'评论':'用户'}}</text><text class="activity-status">{{item.stateLabel}}</text></view>
@@ -28,12 +28,12 @@
     <block wx:if="{{section==='appeals'}}"><view wx:for="{{items}}" wx:key="id" class="activity-row">
       <view class="activity-row__top"><text class="activity-row__title">下架申诉</text><text class="activity-status">{{item.stateLabel}}</text></view>
       <text class="activity-row__body">我的说明：{{item.reason}}</text><text wx:if="{{item.decisionLabel}}" class="activity-row__body">处理结果：{{item.decisionLabel}}</text><text wx:if="{{item.decisionReason}}" class="activity-row__time">处理依据：{{item.decisionReason}}</text>
-      <text class="activity-row__time">{{item.createdLabel}}</text><view wx:if="{{!item.postDeleted}}" class="activity-row__actions"><button data-id="{{item.postId}}" bindtap="openAppealedPost">查看作品</button></view>
+      <text class="activity-row__time">{{item.createdLabel}}</text><view wx:if="{{!item.postDeleted}}" class="activity-row__actions"><button data-id="{{item.postId}}" bindtap="openAppealedPost" class="text-button">查看作品</button></view>
     </view></block>
     <block wx:if="{{section==='blocks'}}"><view wx:for="{{items}}" wx:key="id" class="activity-row activity-row--inline">
-      <text class="activity-row__title">{{item.displayName}}</text><button data-id="{{item.memberId}}" data-source="{{source}}" bindtap="unblock" class="{{loading||busy?'control--disabled':''}}" disabled="{{loading||busy}}">解除屏蔽</button>
+      <text class="activity-row__title">{{item.displayName}}</text><button data-id="{{item.memberId}}" data-source="{{source}}" bindtap="unblock" class="text-button {{loading||busy?'control--disabled':''}}" disabled="{{loading||busy}}">解除屏蔽</button>
     </view></block>
     <text wx:if="{{moreFailed}}" class="activity-state activity-state--error" aria-live="polite">{{error}}</text>
-    <button wx:if="{{nextCursor && (!error || moreFailed)}}" class="activity-more {{loadingMore || loading ? 'control--disabled' : ''}}" bindtap="loadMore" disabled="{{loadingMore || loading}}" loading="{{loadingMore}}">{{moreFailed ? '重试加载更多' : '加载更多'}}</button>
+    <button wx:if="{{nextCursor && (!error || moreFailed)}}" class="text-button activity-more {{loadingMore || loading ? 'control--disabled' : ''}}" bindtap="loadMore" disabled="{{loadingMore || loading}}" loading="{{loadingMore}}">{{moreFailed ? '重试加载更多' : '加载更多'}}</button>
   </view>
 </view>

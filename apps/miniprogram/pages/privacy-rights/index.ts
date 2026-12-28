@@ -63,6 +63,10 @@ function displayRecord(r:any,closedRights=false){
 }
 Page({
   dismissNativeKeyboardOnTap,
+ recordScroll:0,
+ onPageScroll({scrollTop}:WechatMiniprogram.Page.IPageScrollOption){
+  if(this.data.alive&&this.data.recordsLoaded)this.recordScroll=Math.max(0,scrollTop);
+ },
  identityToken:'',
  identityRevision:commerceContextRevision(),
  supplementaryDownload:null as ReturnType<typeof downloadPrivateMedia>|null,
@@ -85,11 +89,13 @@ Page({
   if(changed){clearExportFile();this.hiddenParts=null;this.hiddenRecords=[];this.hiddenRecordToken='';this.hiddenNextCursor=null;}
   this.identityToken=token;this.identityRevision=revision;const closedRights=Boolean(getApp<IAppOption>().globalData.privacyRightsToken && !getApp<IAppOption>().globalData.sessionToken);
   const restore=this.hiddenRecordToken===token&&Boolean(token)&&!this.hiddenParts;
+  const restoreY=restore?this.recordScroll:0;
+  this.recordScroll=0;
   this.setData({authenticated:Boolean(token),closedRights,labels:closedRights?closedLabels:labels,
     ...(restore?{records:this.hiddenRecords,recordToken:token,nextCursor:this.hiddenNextCursor}:{records:[],recordToken:token,nextCursor:null}),
     ...(changed?{selected:0,deleteScopeIndex:0,consentGrantIndex:0,message:'',replyFor:'',replyDraft:'',replyKey:'',notice:'',error:'',submitError:'',consentsReady:false,consentsError:''}:{}),
     ...(this.hiddenParts?{notice:'正在核对上次的数据副本位置…'}:{}),
-    visibleExport:null,visibleParts:null,recordsLoaded:false,busy:false,replyBusy:false,exportBusy:false,exportRequestId:'',supportOpening:false,historicalBalance:null});void this.load();if((closedRights?closedKinds:kinds)[this.data.selected]==='withdraw')void this.loadConsents();if(closedRights&&token)void this.loadHistoricalBalance(token);},
+    visibleExport:null,visibleParts:null,recordsLoaded:false,busy:false,replyBusy:false,exportBusy:false,exportRequestId:'',supportOpening:false,historicalBalance:null});void this.load(restoreY);if((closedRights?closedKinds:kinds)[this.data.selected]==='withdraw')void this.loadConsents();if(closedRights&&token)void this.loadHistoricalBalance(token);},
  onHide(){this.data.alive=false;this.stopTracking();cancelPageReads(this);this.data.loadAttempt+=1;this.data.consentAttempt+=1;this.data.operationAttempt+=1;this.supplementaryDownload?.abort();this.supplementaryDownload=null;
   this.rememberParts();
   this.hiddenRecordToken=this.data.recordToken;this.hiddenRecords=this.data.records;this.hiddenNextCursor=this.data.nextCursor;
@@ -154,7 +160,7 @@ Page({
   },10000);
  },
  readRecords(){return pageRead<PrivacyPage>(this,{path:'/v1/me/privacy-requests?page=1'});},
- async load(){
+ async load(restoreY=0){
   this.stopTracking();
   if(!this.data.alive)return;
   if(!this.data.authenticated){this.clearParts();this.setData({records:[],recordToken:'',nextCursor:null,recordsLoaded:false});return;}
@@ -180,7 +186,14 @@ Page({
   finally{if(this.data.alive&&attempt===this.data.loadAttempt){if(token!==privacyToken()||revision!==commerceContextRevision()){
    this.clearParts();this.hiddenRecords=[];this.hiddenRecordToken='';this.hiddenNextCursor=null;
    this.setData({records:[],recordToken:'',nextCursor:null,visibleExport:null,loading:false,error:'账号已切换，请重新加载记录。'});
-  }else this.setData({loading:false});}}
+  }else this.setData({loading:false},()=>{
+   // Hiding the private rows collapses the page. Restore only the position,
+   // once the current account has reloaded its records without any warning.
+   if(restoreY>0&&this.data.alive&&attempt===this.data.loadAttempt&&token===privacyToken()&&revision===commerceContextRevision()
+     &&this.data.recordsLoaded&&this.data.records.length&&!this.data.error&&!this.data.notice&&!this.data.submitError
+     &&!this.data.consentsError&&!this.data.visibleParts&&!this.actionBusy()&&!this.recordScroll)
+    wx.pageScrollTo({scrollTop:restoreY,duration:0});
+  });}}
  },
  async restoreParts(rows:any[],token:string,attempt:number){
   const pending=this.hiddenParts;

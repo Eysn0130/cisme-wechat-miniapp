@@ -89,3 +89,77 @@ it('does not reapply a pending address read after a concurrent suggestion review
  finish({items:[{id:'private',state:'placed'}]});await request;
  expect(page.data).toMatchObject({items:[],selected:null,authority:null,loading:false,canFulfill:false,canFeature:false});
 });
+
+const oldOffer={skuId:'old-sku',skuVersion:2,productId:'old-product',productVersion:7};
+function selectPrivateOffer(){
+ page.setData({offerSelected:oldOffer,offerMode:'redeem',offerPoints:'450',offerLimit:'2',promoStarts:'old-time',
+  suggestionRows:[{id:'old-review'}],items:[{id:'old-shipment'}],tracking:'old-waybill',policyVersion:'old-version'});
+}
+it.each(['save','retry','read'])('clears the active operator on a token-clearing AUTH_REVOKED response during %s',async operation=>{
+ page.onShow();await flush();
+ selectPrivateOffer();
+ if(operation==='retry'){
+  m.request.mockRejectedValueOnce({status:504});
+  await page.saveOffer();
+  expect(page.data.commandPending).toBe(true);
+ }
+ m.request.mockImplementationOnce(async()=>{m.token='';throw {status:401,code:'AUTH_REVOKED'};});
+ if(operation==='read'){
+  page.setData({canFulfill:true});
+  await page.readRedemptions();
+ }else if(operation==='retry'){page.retryCommand();await flush();}
+ else await page.saveOffer();
+ expect(page.data).toMatchObject({authority:null,offerSelected:null,items:[],offers:[],busy:false,loading:false,
+  commandPending:false,canProduct:false,canFulfill:false,tracking:'',policyVersion:'',offerPoints:'',promoStarts:'',suggestionRows:[]});
+ expect(page.pendingCommand).toBeNull();
+ m.token='member-b';
+ page.onShow();await flush();
+ m.request.mockClear();
+ page.retryCommand();await page.saveOffer();
+ expect(m.request).not.toHaveBeenCalled();
+});
+
+it('does not retain a previous operator’s open editor when show is called without hide',async()=>{
+ page.onShow();await flush();
+ selectPrivateOffer();
+ m.token='member-b';
+ page.onShow();await flush();
+ expect(page.data).toMatchObject({authority:expect.anything(),canProduct:true,offerSelected:null,offerPoints:'',tracking:'',items:[]});
+ m.request.mockClear();
+ await page.saveOffer();
+ expect(m.request).not.toHaveBeenCalled();
+});
+
+it('does not let a late revocation clear a newer session or duplicate a write on re-entry',async()=>{
+ page.onShow();await flush();
+ selectPrivateOffer();
+ let reject!:(e:unknown)=>void;
+ m.request.mockImplementationOnce(()=>new Promise((_,r)=>{reject=r;}));
+ const first=page.saveOffer();
+ const epoch=page.epoch;
+ page.onShow();
+ page.retryCommand();
+ expect(page.epoch).toBe(epoch);
+ expect(page.data.busy).toBe(true);
+ expect(m.request.mock.calls.filter(([o])=>o.method)).toHaveLength(1);
+ m.token='member-b';
+ page.onShow();await flush();
+ page.setData({offerSelected:{skuId:'new'},offerPoints:'600'});
+ reject({status:401,code:'AUTH_REVOKED'});await first;
+ expect(page.data).toMatchObject({canProduct:true,offerSelected:{skuId:'new'},offerPoints:'600',busy:false,error:''});
+});
+
+it('discards an uncertain result before retry if the context changed without replacing the token',async()=>{
+ page.onShow();await flush();
+ selectPrivateOffer();
+ m.request.mockRejectedValueOnce({status:504});
+ await page.saveOffer();
+ expect(page.pendingCommand).toBeTruthy();
+ const {invalidateCommerceRecoveryContext}=await import('../../apps/miniprogram/services/commerce-command-store');
+ invalidateCommerceRecoveryContext();
+ m.request.mockClear();
+ page.retryCommand();await flush();
+ expect(m.request).not.toHaveBeenCalled();
+ expect(page.pendingCommand).toBeNull();
+ expect(page.data).toMatchObject({canProduct:false,authority:null,busy:false,commandPending:false,items:[],offerSelected:null});
+});

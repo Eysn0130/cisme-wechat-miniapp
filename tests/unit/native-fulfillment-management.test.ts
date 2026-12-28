@@ -15,7 +15,7 @@ it('keeps the same immutable key for uncertain batch retries and blocks duplicat
 it('does not register malformed rows or unconfirmed dispatch',async()=>{const p=await page();await p.onShow();p.data.rows=rows;await p.submit();p.data.confirmed=true;p.data.rows='bad';await p.submit();expect(m.request.mock.calls.some(([x])=>x.method==='POST')).toBe(false);});
 it('revocation after download prevents opening and cleans the private file',async()=>{const p=await page();await p.onShow();m.authority.mockResolvedValueOnce({version:1,managementAvailable:false,capabilities:[]});await p.exportExcel();expect((globalThis as any).wx.openDocument).not.toHaveBeenCalled();expect(m.release).toHaveBeenCalled();expect(p.data.coreReady).toBe(false);});
 it('session change while foreground clears drafts and releases downloads on polling',async()=>{const p=await page();await p.onShow();await p.exportExcel();p.data.rows=rows;token='changed';await p.recheck();expect(p.data.rows).toBe('');expect(p.data.coreReady).toBe(false);expect(m.release).toHaveBeenCalled();});
-it('shows per-row partial results without treating Excel as shipping truth',async()=>{const p=await page();await p.onShow();p.data.rows=rows;p.data.confirmed=true;m.request.mockResolvedValueOnce({results:[{orderId:'one',status:'accepted'},{orderId:'two',status:'rejected',code:'SHIPMENT_ALREADY_EXISTS'}]});await p.submit();expect(p.data.results).toHaveLength(2);expect(p.data.notice).toContain('微信同步');expect(p.data.batchPending).toBe(false);});
+it('shows per-row partial results without treating Excel as shipping truth',async()=>{const p=await page();await p.onShow();p.data.rows=rows+'\n'+rows.replace('ORDER1','ORDER2').replace('SF12345','SF23456');p.data.confirmed=true;m.request.mockResolvedValueOnce({results:[{orderId:'one',status:'accepted'},{orderId:'two',status:'rejected',code:'SHIPMENT_ALREADY_EXISTS'}]});await p.submit();expect(p.data.results).toHaveLength(2);expect(p.data.notice).toContain('微信同步');expect(p.data.batchPending).toBe(false);});
 it('does not invent a new retry key after an uncertain request is interrupted by navigation',async()=>{const p=await page();await p.onShow();p.data.rows=rows;p.data.confirmed=true;m.request.mockRejectedValueOnce({status:504});await p.submit();p.onHide();m.request.mockResolvedValueOnce({items:[],nextCursor:null});await p.onShow();p.data.rows=rows;p.data.confirmed=true;await p.submit();expect(m.request.mock.calls.filter(([x])=>x.method==='POST')).toHaveLength(1);expect(p.data.notice).toContain('中断');await p.reconcileBatch();expect(p.data.batchPending).toBe(false);expect(p.data.rows).toBe('');});
 it('processes a workbook larger than 25 rows in stable idempotent chunks and retains partial results',async()=>{
  const p=await page();await p.onShow();p.data.rows=Array.from({length:51},(_,i)=>rows.replace('ORDER1',`ORDER${i}`)).join('\n');p.data.confirmed=true;
@@ -23,5 +23,238 @@ it('processes a workbook larger than 25 rows in stable idempotent chunks and ret
  await p.submit();const writes=m.request.mock.calls.map(([x])=>x).filter(x=>x.method==='POST');
  expect(writes.map(x=>x.data.rows.split('\n').length)).toEqual([25,25,1]);expect(new Set(writes.map(x=>x.idempotencyKey)).size).toBe(3);
  expect(p.data.completedRows).toBe(51);expect(p.data.results).toHaveLength(51);expect(p.data.batchPending).toBe(false);
- await p.submit();expect(m.request.mock.calls.map(([x])=>x).filter(x=>x.method==='POST').slice(3).map(x=>x.idempotencyKey)).toEqual(writes.map(x=>x.idempotencyKey));
+ expect(p.data.confirmed).toBe(false);
+ p.onConfirm({detail:{value:['confirmed']}});
+ expect(p.data.confirmed).toBe(false);
+ p.data.confirmed=true; // stale tap must also fail the method-level guard
+ await p.submit();
+ expect(m.request.mock.calls.map(([x])=>x).filter(x=>x.method==='POST')).toEqual(writes);
+ p.newBatch();
+ expect(p.data).toMatchObject({confirmed:false,rows:'',results:[],batchLocked:false,batchPending:false});
+ expect(p.batchKey).toBe('');
+ expect(p.frozenRows).toBe('');
+});
+
+it('replays a partially acknowledged workbook with identical chunk keys and rows until every answer is known',async()=>{
+ const p=await page();await p.onShow();
+ p.data.rows=Array.from({length:51},(_,i)=>rows.replace('ORDER1',`ORDER${i}`)).join('\n');p.data.confirmed=true;
+ let attempts=0;
+ m.request.mockImplementation(async(o:any)=>{
+  if(o.method!=='POST')return{items:[],nextCursor:null};
+  if(++attempts===3)throw {status:504};
+  return{results:o.data.rows.split('\n').map((row:string)=>({orderId:row.split('\t')[0],status:'accepted'}))};
+ });
+ const posts=()=>m.request.mock.calls.map(([x])=>x).filter(x=>x.method==='POST');
+ await p.submit();
+ expect(p.data).toMatchObject({batchLocked:true,batchPending:true,completedRows:50});
+ expect(p.data.results).toHaveLength(50);
+ const first=posts();
+ expect(first).toHaveLength(3);
+ expect(new Set(first.map(o=>o.idempotencyKey)).size).toBe(3);
+ p.onRows({detail:{value:'changed'}});
+ expect(p.data.rows).toBe(p.frozenRows);
+ await p.submit();
+ expect(posts().slice(3)).toEqual(first);
+ expect(p.data).toMatchObject({batchLocked:true,batchPending:false,confirmed:false,completedRows:51});
+ expect(p.data.results).toHaveLength(51);
+});
+
+it('preserves a draft and requires a matching query and explicit acknowledgment to clear an uncertain batch',async()=>{
+ const p=await page();await p.onShow();
+ p.onRows({detail:{value:rows}});
+ p.newBatch();
+ expect(p.data.rows).toBe(rows);
+ p.onConfirm({detail:{value:['confirmed']}});
+ m.request.mockRejectedValueOnce({status:504});
+ await p.submit();
+ const key=p.batchKey;
+ p.onNumber({detail:{value:'ORDER1'}});
+ await p.reconcileBatch();
+ const modal=(globalThis as any).wx.showModal;
+ expect(modal).not.toHaveBeenCalled();
+ expect(p.data.notice).toContain('先查询订单');
+ expect(p.data.batchPending).toBe(true);
+ expect(p.batchKey).toBe(key);
+ await p.load();
+ modal.mockImplementationOnce((o:any)=>o.success({confirm:false}));
+ await p.reconcileBatch();
+ expect(p.data.batchPending).toBe(true);
+ expect(p.data.rows).toBe(rows);
+ expect(p.batchKey).toBe(key);
+ await p.reconcileBatch();
+ expect(modal).toHaveBeenCalledTimes(2);
+ expect(p.data).toMatchObject({rows:'',batchPending:false,batchLocked:false,confirmed:false});
+ expect(m.request.mock.calls.filter(([x])=>x.method==='POST')).toHaveLength(1);
+});
+
+it.each([
+ {results:[]},
+ {results:[{orderId:'one',status:'accepted'},{orderId:'one',status:'rejected'}]},
+ {results:[{orderId:'one',status:'accepted'},{orderId:'two',status:'unknown'}]}
+])('does not close a batch on incomplete or ambiguous row receipts %#',async receipt=>{
+ const p=await page();await p.onShow();
+ p.data.rows=rows+'\n'+rows.replace('ORDER1','ORDER2').replace('SF12345','SF23456');p.data.confirmed=true;
+ m.request.mockResolvedValueOnce(receipt);
+ await p.submit();
+ expect(p.data).toMatchObject({batchPending:true,batchLocked:true,completedRows:0,results:[]});
+ expect(p.data.notice).toContain('回执不完整');
+ expect(p.batchKey).toBeTruthy();
+ expect(p.frozenRows).toBe(p.data.rows);
+});
+
+function deferred<T>() {
+ let resolve!:(value:T)=>void,reject!:(reason:unknown)=>void;
+ const promise=new Promise<T>((yes,no)=>{resolve=yes;reject=no;});
+ return {promise,resolve,reject};
+}
+const denied={version:1,managementAvailable:false,capabilities:[]};
+it.each(['denied','unavailable'])('ends a 26-row import generation when a slow authority check returns %s',async failure=>{
+ const p=await page();await p.onShow();
+ p.data.rows=Array.from({length:26},(_,i)=>rows.replace('ORDER1',`ORDER${i}`)).join('\n');
+ p.data.confirmed=true;
+ const permission=deferred<typeof denied>();
+ m.authority.mockReturnValueOnce(permission.promise);
+ const poll=p.recheck(),epoch=p.epoch;
+ const first=deferred<unknown>();
+ m.request.mockReturnValueOnce(first.promise);
+ const send=p.submit();
+ const batchKey=p.batchKey;
+ expect(batchKey).toBeTruthy();
+ const writes=()=>m.request.mock.calls.map(([req])=>req).filter(req=>req.method==='POST');
+ expect(writes()[0].idempotencyKey).toBe(batchKey+'-0');
+ expect(p.data.busy).toBe(true);
+ if(failure==='denied')permission.resolve(denied);
+ else permission.reject(new Error('offline'));
+ await poll;
+ expect(p.epoch).toBeGreaterThan(epoch);
+ expect(p.data).toMatchObject({busy:false,loading:false,coreReady:false,batchPending:true,batchLocked:false,
+   rows:'',notice:'',results:[],completedRows:0,confirmed:false});
+ expect(p.batchKey).toBe('');
+ expect(p.frozenRows).toBe('');
+ expect(p.timer).toBeNull();
+ // Re-authorizing while the old write is unresolved must not revive that write.
+ await p.load();
+ expect(p.data.coreReady).toBe(true);
+ await p.reconcileBatch();
+ p.onRows({detail:{value:'next draft'}});
+ first.resolve({results:Array.from({length:25},(_,i)=>({orderId:'old-'+i,status:'accepted'}))});
+ await send;
+ expect(writes()).toHaveLength(1);
+ expect(p.data).toMatchObject({coreReady:true,busy:false,rows:'next draft',results:[],completedRows:0,batchPending:false});
+});
+
+it.each(['revoked','authority error','download error'])('does not let a stale export overwrite or abort the next download after %s',async failure=>{
+ const p=await page();await p.onShow();
+ const oldFile=deferred<string>(),newFile=deferred<string>();
+ const firstAbort=vi.fn(),secondAbort=vi.fn();
+ const first={promise:oldFile.promise,abort:firstAbort},second={promise:newFile.promise,abort:secondAbort};
+ m.download.mockReturnValueOnce(first).mockReturnValueOnce(second);
+ const permission=deferred<typeof denied>();
+ if(failure!=='download error')m.authority.mockReturnValueOnce(permission.promise);
+ const old=p.exportExcel();
+ await Promise.resolve();
+ expect(p.download).toBe(first);
+ if(failure!=='download error'){
+  oldFile.resolve('/tmp/older.xlsx');
+  await Promise.resolve();
+  expect(m.authority).toHaveBeenCalledTimes(2);
+ }
+ p.onHide();
+ expect(firstAbort).toHaveBeenCalledTimes(1);
+ await p.onShow();
+ p.onRows({detail:{value:'new draft'}});
+ const current=p.exportExcel();
+ await Promise.resolve();
+ expect(p.download).toBe(second);
+ if(failure==='download error')oldFile.reject(new Error('old export interrupted'));
+ else if(failure==='authority error')permission.reject(new Error('old authority interrupted'));
+ else permission.resolve(denied);
+ await old;
+ expect(p.download).toBe(second);
+ expect(secondAbort).not.toHaveBeenCalled();
+ expect(p.data).toMatchObject({coreReady:true,busy:true,rows:'new draft',error:'',notice:''});
+ const open=(globalThis as any).wx.openDocument;
+ expect(open).not.toHaveBeenCalled();
+ newFile.resolve('/tmp/newer.xlsx');
+ await current;
+ expect(open).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({filePath:'/tmp/newer.xlsx'}));
+ expect(p.data).toMatchObject({coreReady:true,busy:false,rows:'new draft'});
+});
+
+it.each([true,false])('clears sensitive data and releases reconciliation on identity change even if confirm=%s',async confirm=>{
+ const p=await page();await p.onShow();
+ p.data.rows=rows;p.data.confirmed=true;p.data.orderNumber='ORDER1';
+ m.request.mockRejectedValueOnce({status:504});
+ await p.submit();
+ await p.load();
+ let close!:(r:{confirm:boolean})=>void;
+ (globalThis as any).wx.showModal.mockImplementationOnce((o:any)=>{close=o.success;});
+ const end=p.reconcileBatch();
+ expect(p.data.busy).toBe(true);
+ token='new-session';
+ await p.recheck(); // polling skips a busy page
+ close({confirm});
+ await end;
+ expect(p.data).toMatchObject({coreReady:false,busy:false,loading:false,batchLocked:false,batchPending:true,
+   orderNumber:'',loadedFilter:'',rows:'',results:[],items:[],confirmed:false,notice:''});
+ expect(p.frozenRows).toBe('');
+ expect(p.batchKey).toBe('');
+ expect(p.timer).toBeNull();
+ await p.load();
+ expect(p.data).toMatchObject({coreReady:true,busy:false,rows:'',error:''});
+ expect(m.request.mock.calls.filter(([x])=>x.method==='POST')).toHaveLength(1);
+});
+
+it('never reuses the previous operator query or draft after a session change before a fresh load',async()=>{
+ const p=await page();await p.onShow();
+ p.onNumber({detail:{value:'ORDER1'}});
+ p.onRows({detail:{value:rows}});
+ token='new-session';
+ await p.load();
+ expect(p.data).toMatchObject({coreReady:true,loading:false,busy:false,rows:'',orderNumber:''});
+ expect(m.request.mock.calls.at(-1)![0].path).not.toContain('ORDER1');
+ m.authority.mockResolvedValueOnce(denied);
+ await p.load();
+ expect(p.data).toMatchObject({coreReady:false,loading:false,busy:false});
+ expect(p.data.error).toContain('履约权限');
+});
+
+it.each([[1,26],[25,26],[2,51],[1,2]])('rejects duplicate order rows %i and %i before any chunk and leaves the private draft editable',async(first,last)=>{
+ const p=await page();await p.onShow();
+ const lines=Array.from({length:last},(_,i)=>rows.replace('ORDER1',`ORDER${i+1}`));
+ lines[first-1]=rows.replace('ORDER1','  C_7-m*  ');
+ lines[last-1]=rows.replace('ORDER1','C_7-m* ').replace('SF12345','SF99992');
+ const original=lines.join('\r\n');
+ p.onRows({detail:{value:original}});
+ p.onConfirm({detail:{value:['confirmed']}});
+ m.request.mockClear();
+ await p.submit();
+ expect(m.request).not.toHaveBeenCalled();
+ expect(p.data.notice).toBe(`第 ${first} 行与第 ${last} 行订单号重复。`);
+ expect(p.data).toMatchObject({rows:original,batchLocked:false,batchPending:false,busy:false,results:[]});
+ expect(p.batchKey).toBe('');
+ expect(p.frozenRows).toBe('');
+ expect(p.canEditBatch()).toBe(true);
+});
+
+it('rejects an invalid order column in the last chunk without sending earlier rows',async()=>{
+ const p=await page();await p.onShow();
+ const original=Array.from({length:26},(_,i)=>rows.replace('ORDER1',i===25?'bad order':`ORDER${i}`)).join('\n');
+ p.data.rows=original;p.data.confirmed=true;
+ m.request.mockClear();
+ await p.submit();
+ expect(m.request).not.toHaveBeenCalled();
+ expect(p.data.notice).toBe('第 26 行订单号格式有误。');
+ expect(p.data.rows).toBe(original);
+ expect(p.batchKey).toBe('');
+});
+
+it('honors case-sensitive order keys and does not deduplicate by the shared courier or tracking column',async()=>{
+ const p=await page();await p.onShow();
+ const original=rows+'\n'+rows.replace('ORDER1','order1');
+ p.data.rows=original;p.data.confirmed=true;
+ m.request.mockClear().mockResolvedValueOnce({results:[{orderId:'one',status:'accepted'},{orderId:'two',status:'accepted'}]});
+ await p.submit();
+ expect(m.request).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({method:'POST',data:{rows:original}}));
+ expect(p.data.completedRows).toBe(2);
 });

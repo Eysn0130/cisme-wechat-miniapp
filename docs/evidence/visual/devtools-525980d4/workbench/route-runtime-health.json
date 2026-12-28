@@ -1,0 +1,250 @@
+{
+  "packageSourceSha256": "525980d4bbe4d96dcc3e69b43ce1221d0ef1c72a9695bac973736623e05cee41",
+  "environment": "微信开发者工具 develop，393×852，隔离数据，无正式写入",
+  "scope": "仅记录隔离环境会员选择、推荐和两类订单长文本、积分预售输入、重复单号拦截。空分类和长文仅投影视图数据，输入回读不证明系统键盘遮挡。",
+  "frames": [
+    {
+      "file": "docs/evidence/visual/devtools-525980d4/workbench/07-longBuyer.png",
+      "scenario": "隔离展示样本。长昵称与会员号分列，状态、金额或领取时间单独排版",
+      "capturedAt": "2026-12-28T20:04:10.879Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-525980d4/workbench/25-longBuyer.png",
+      "scenario": "隔离展示样本。长昵称与会员号分列，状态、金额或领取时间单独排版",
+      "capturedAt": "2026-12-28T20:04:07.777Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-525980d4/workbench/31-returnMember.png",
+      "scenario": "成员详情返回后首行身份未变",
+      "capturedAt": "2026-12-28T20:04:04.646Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-525980d4/workbench/32-fromlist.png",
+      "scenario": "从商业会员列表点选首位，核对成员详情身份与来源匹配",
+      "capturedAt": "2026-12-28T20:03:56.042Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-525980d4/workbench/32-ordersText.png",
+      "scenario": "本地授权分类，仅展示虚构长文样本，无数据写入",
+      "capturedAt": "2026-12-28T20:03:58.061Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-525980d4/workbench/32-referralsText.png",
+      "scenario": "本地授权分类，仅展示虚构长文样本，无数据写入",
+      "capturedAt": "2026-12-28T20:04:00.093Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-525980d4/workbench/43-rejectDuplicate.png",
+      "scenario": "模拟器粘贴 26 行本地样本，点选核对并触发重复行保护。隔离代理禁止所有发货写入。",
+      "capturedAt": "2026-12-28T20:04:19.990Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-525980d4/workbench/44-presale.png",
+      "scenario": "模拟器两处预售时间输入，回读一致。仅验证输入和收起后的布局，不代替系统键盘实测。",
+      "capturedAt": "2026-12-28T20:04:14.623Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-525980d4/workbench/44-resetOffer.png",
+      "scenario": "取消未保存的预售设置，重新打开时按原规则显示日常倍数",
+      "capturedAt": "2026-12-28T20:04:16.447Z"
+    }
+  ],
+  "checks": [
+    {
+      "time": "2026-12-28T20:04:04.647Z",
+      "working": "31-identity",
+      "i": 31,
+      "n": "identity",
+      "ok": true,
+      "since": 1798488232260
+    },
+    {
+      "time": "2026-12-28T20:04:07.777Z",
+      "working": "25-longbuyer",
+      "i": 25,
+      "n": "longbuyer",
+      "ok": true,
+      "since": 1798488244775
+    },
+    {
+      "time": "2026-12-28T20:04:10.880Z",
+      "working": "7-longbuyer",
+      "i": 7,
+      "n": "longbuyer",
+      "ok": true,
+      "since": 1798488247904
+    },
+    {
+      "time": "2026-12-28T20:04:16.450Z",
+      "working": "44-presaleDates",
+      "i": 44,
+      "n": "presaleDates",
+      "ok": true,
+      "since": 1798488251138
+    },
+    {
+      "time": "2026-12-28T20:04:19.991Z",
+      "working": "43-zero-write",
+      "i": 43,
+      "n": "zero-write",
+      "ok": true,
+      "since": 1798488256582
+    }
+  ],
+  "measurements": [
+    {
+      "time": "2026-12-28T20:03:55.226Z",
+      "i": 32,
+      "kind": "member-selected",
+      "matched": true,
+      "hero": true,
+      "avatarMatch": true,
+      "sourceHadAvatar": true,
+      "hasAccount": true
+    },
+    {
+      "time": "2026-12-28T20:03:56.744Z",
+      "i": 32,
+      "kind": "orders",
+      "name": "orders",
+      "mode": "own-orders",
+      "visible": 0,
+      "ok": true
+    },
+    {
+      "time": "2026-12-28T20:03:58.762Z",
+      "i": 32,
+      "kind": "referrals",
+      "name": "referrals",
+      "mode": "own-orders",
+      "visible": 0,
+      "ok": true
+    },
+    {
+      "time": "2026-12-28T20:04:06.946Z",
+      "i": 25,
+      "kind": "buyer-bounds",
+      "box": [
+        [
+          120,
+          245,
+          322.25,
+          342.25
+        ],
+        [
+          250,
+          307,
+          323,
+          341
+        ],
+        [
+          26,
+          311,
+          266,
+          311
+        ],
+        [
+          319,
+          367,
+          277.5,
+          299.5
+        ],
+        [
+          26,
+          367,
+          373,
+          404
+        ],
+        [
+          26,
+          367,
+          316,
+          368
+        ],
+        [
+          26,
+          367,
+          266,
+          311
+        ],
+        [
+          94,
+          341,
+          345,
+          363
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-28T20:04:10.077Z",
+      "i": 7,
+      "kind": "buyer-bounds",
+      "box": [
+        [
+          109,
+          245,
+          392.75,
+          412.75
+        ],
+        [
+          250,
+          307,
+          393.5,
+          411.5
+        ],
+        [
+          26,
+          154,
+          355,
+          379
+        ],
+        [
+          319,
+          367,
+          356,
+          378
+        ],
+        [
+          26,
+          367,
+          447,
+          473
+        ],
+        [
+          26,
+          367,
+          385,
+          441
+        ],
+        [
+          26,
+          367,
+          355,
+          379
+        ],
+        [
+          83,
+          341,
+          416.5,
+          434.5
+        ]
+      ]
+    },
+    {
+      "time": "2026-12-28T20:04:13.785Z",
+      "i": 44,
+      "kind": "presale-two-fields",
+      "readback": true
+    },
+    {
+      "time": "2026-12-28T20:04:19.174Z",
+      "i": 43,
+      "kind": "duplicate-native",
+      "busy": false,
+      "locked": false,
+      "pending": false,
+      "notice": "第 1 行与第 26 行订单号重复。",
+      "unchanged": true
+    }
+  ]
+}

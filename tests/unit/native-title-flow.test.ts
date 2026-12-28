@@ -23,7 +23,7 @@ function render(page:string,data:Record<string,unknown>){
   if(page==='management-orders'){
     const card='apps/miniprogram/components/fulfillment-order-card/index';
     runInNewContext(readFileSync(card+'.ts','utf8'),{Component:(definition:object)=>{
-      usingComponents['fulfillment-order-card']=simulate.load({...definition,template:nativePageTemplate(card+'.wxml')});
+      usingComponents['fulfillment-order-card']=simulate.load({...definition,usingComponents:{'member-avatar':usingComponents['member-avatar']},template:nativePageTemplate(card+'.wxml')});
     }});
   }
   view=simulate.render(simulate.load({template,data,usingComponents}));
@@ -85,4 +85,29 @@ it('allows a full community author beside a separate date at large system text s
   expect(style).toMatch(/\.post-row__identity\{flex:115rem;min-width:0/);
   expect(style).toMatch(/\.post-row__date\{flex:none;max-width:100%;margin-left:auto/);
   expect(style).toMatch(/\.post-row__name\{[^}]*overflow-wrap:anywhere/);
+});
+
+it('keeps order identity, number and amount separate and prevents disabled card actions',()=>{
+  const name='旅行洗护体验记录 · 很长很长的昵称';
+  const base='apps/miniprogram/components/fulfillment-order-card/index';
+  let definition:object={};
+  runInNewContext(readFileSync(base+'.ts','utf8'),{Component:(value:object)=>{definition=value;}});
+  const card=view=simulate.render(simulate.load({...definition,usingComponents:nativePageComponents(simulate),
+    template:nativePageTemplate(base+'.wxml')}),{
+    buyer:name,buyerCode:'No.01000',title:'旅行洗护套装',amount:true,
+    orderCode:'CM202612280001',footer:'¥298.00',spec:'100 mL × 1'
+  });
+  card.attach(document.body);
+  expect(card.querySelector('.buyer-name').dom.textContent).toBe(name);
+  expect(card.querySelector('.buyer-code').dom.textContent).toBe('No.01000');
+  expect(card.querySelector('.amount').dom.textContent).toContain('298.00');
+  expect(card.instance.data.buyerIdentity).toBe('');
+  const choose=vi.spyOn(card.instance,'triggerEvent');
+  card.setData({disabled:true});
+  card.instance.choose();
+  expect(choose).not.toHaveBeenCalled();
+  card.setData({disabled:false,buyer:'',buyerCode:''});
+  expect(card.querySelector('.buyer')).toBeFalsy();
+  card.instance.choose();
+  expect(choose).toHaveBeenCalledWith('choose');
 });

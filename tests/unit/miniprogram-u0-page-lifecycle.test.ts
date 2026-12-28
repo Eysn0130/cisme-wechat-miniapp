@@ -36,6 +36,8 @@ function mountedPage(definition: PageDefinition, overrides: Record<string, any> 
     ...fields
   };
   for (const [key, value] of Object.entries(definition)) if (typeof value === "function") context[key] = value;
+  // A mounted product fixture starts after onShow, at the fixture's initial session revision.
+  if ("editorSession" in definition && fields.visible) context.editorSession = { token: session, revision: 0 };
   return context;
 }
 
@@ -797,6 +799,7 @@ it.each([401,403])('revokes product editing and clears sensitive fields after a 
   await page.load();
   expect(page.data).toMatchObject({product:null,name:"",id:"prior",stockReason:"",canProduct:false,
     canInventory:false,canQualify:false,loading:false,dirty:false,accessPending:true});
+  expect(page.data.error).toBe(status===401 ? "登录状态已变化，请重新登录。" : "当前账号没有商品管理权限。");
   await page.save();await page.inventory();
   expect(requestMock).toHaveBeenCalledTimes(1);
 });
@@ -813,4 +816,286 @@ it('hides the same owner draft while authority is unresolved, without losing it 
   page.onHide();
   page.retryRead();
   expect(requestMock).toHaveBeenCalledTimes(1);
+});
+
+describe("商品编辑冲突时的草稿保护", () => {
+  const modal = () => (globalThis as any).wx.showModal;
+  async function editor() {
+    await vi.importActual("../../apps/miniprogram/pages/management-product/index");
+    const product = {
+      productId: "serum", version: 2, name: "最新商品名称", code: "serum", subtitle: "", description: "", image: "",
+      variants: [{ id: "sku", version: 2, priceVersion: 2, priceCents: 29800, code: "serum-100", label: "100 mL" }]
+    };
+    return mountedPage(capturedPage!, {
+      id: product.productId, product, canProduct: true, loading: false, accessPending: false,
+      authority: { version: 1, managementAvailable: true, capabilities: ["commerce.product.manage"] },
+      baseRevision: "serum:1:sku:1:1", dirty: true, name: "未保存名称", priceYuan: "100.00",
+      conflict: true, canSaveDraft: false, error: "商品已更新"
+    }, { dirty: true, lifecycleEpoch: 1, visible: true });
+  }
+
+  it("同一处冲突只弹一次，确认后才替换为已核实的商品及规格，不写入服务端", async () => {
+    const page = await editor();
+    modal().mockResolvedValueOnce({ confirm: true });
+    const pending = page.loadRemoteDraft();
+    await page.loadRemoteDraft();
+    await pending;
+    expect(modal()).toHaveBeenCalledTimes(1);
+    expect(modal()).toHaveBeenCalledWith(expect.objectContaining({
+      content: expect.stringContaining("未保存的修改将无法恢复"), confirmText: "放弃草稿", cancelText: "取消"
+    }));
+    expect(page.data).toMatchObject({ dirty: false, conflict: false, canSaveDraft: true, name: "最新商品名称",
+      priceYuan: "298.00", skuLabel: "100 mL", baseRevision: "serum:2:sku:2:2", error: "" });
+    expect((globalThis as any).wx.disableAlertBeforeUnload).toHaveBeenCalledTimes(1);
+    expect(requestMock).not.toHaveBeenCalled();
+  });
+
+  it("取消、系统弹窗失败后仍能保留本地修改，不重复弹窗", async () => {
+    const page = await editor();
+    modal().mockResolvedValueOnce({ confirm: false }).mockRejectedValueOnce(new Error("interrupted"));
+    await page.loadRemoteDraft();
+    await page.loadRemoteDraft();
+    expect(modal()).toHaveBeenCalledTimes(2);
+    expect(page.data).toMatchObject({ dirty: true, name: "未保存名称", conflict: true, canSaveDraft: false });
+    page.keepLocalDraft();
+    expect(page.data).toMatchObject({ dirty: true, name: "未保存名称", conflict: false, canSaveDraft: true, error: "" });
+    expect((globalThis as any).wx.disableAlertBeforeUnload).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "页面隐藏", "页面卸载", "会话切换", "身份上下文重建", "权限撤回", "权限核验中", "页面商品变更",
+    "远端版本变更", "规格价格版本变更", "本地基线变更", "编辑后改回", "编辑值变更", "请求未完成"
+  ])("确认返回时已发生%s，不覆盖当前内容", async reason => {
+    const page = await editor();
+    const { invalidateCommerceRecoveryContext } = await import("../../apps/miniprogram/services/commerce-command-store");
+    modal().mockResolvedValueOnce({ confirm: true });
+    const pending = page.loadRemoteDraft();
+    switch (reason) {
+      case "页面隐藏": page.onHide(); page.visible = true; break;
+      case "页面卸载": page.onUnload(); break;
+      case "会话切换": session = "member-b"; break;
+      case "身份上下文重建": invalidateCommerceRecoveryContext(); break;
+      case "权限撤回": page.data.authority.capabilities = []; break;
+      case "权限核验中": page.data.accessPending = true; break;
+      case "页面商品变更": page.data.id = "other"; break;
+      case "远端版本变更": page.data.product.version++; break;
+      case "规格价格版本变更": page.data.product.variants[0].priceVersion++; break;
+      case "本地基线变更": page.data.baseRevision = "different"; break;
+      case "编辑后改回": page.mark({ name: "新名字" }); page.mark({ name: "未保存名称" }); break;
+      case "编辑值变更": page.data.priceYuan = "123.00"; break;
+      case "请求未完成": page.data.refreshing = true; break;
+    }
+    const snapshot = structuredClone(page.data);
+    await pending;
+    expect(modal()).toHaveBeenCalledTimes(1);
+    if (reason === "会话切换" || reason === "身份上下文重建") {
+      expect(page.data).toMatchObject({product:null,authority:null,accessPending:true,dirty:false,name:"",canProduct:false});
+      expect(page.dirty).toBe(false);
+    } else {
+      expect(page.data).toEqual(snapshot);
+      expect(page.dirty).toBe(true);
+    }
+    expect(requestMock).not.toHaveBeenCalled();
+  });
+
+  it("写入冲突后最新版本拉取失败，不把旧资料作为最新版提供", async () => {
+    const page = await editor();
+    page.setData({ conflict: false, canSaveDraft: true });
+    requestMock.mockRejectedValueOnce({ status: 409, code: "CATALOG_VERSION_CONFLICT" }).mockRejectedValueOnce({ status: 503 });
+    await page.save();
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    expect(page.data).toMatchObject({ latestUnavailable: true, conflict: true, dirty: true, canSaveDraft: false,
+      name: "未保存名称", error: "未能读取最新商品，草稿已保留。" });
+    page.keepLocalDraft();
+    await page.loadRemoteDraft();
+    expect(modal()).not.toHaveBeenCalled();
+    expect(page.data).toMatchObject({ conflict: true, dirty: true, canSaveDraft: false, name: "未保存名称" });
+    requestMock.mockResolvedValueOnce({ ...page.data.product, name: "新一版", version: 3 });
+    await page.load("refresh");
+    expect(page.data).toMatchObject({ latestUnavailable: false, dirty: true, name: "未保存名称" });
+    modal().mockResolvedValueOnce({ confirm: true });
+    await page.loadRemoteDraft();
+    expect(page.data).toMatchObject({ conflict: false, dirty: false, name: "新一版" });
+  });
+
+  async function editable() {
+    const page = await editor();
+    page.setData({ conflict: false, canSaveDraft: true, error: "", baseRevision: productEditableRevision(page.data.product),
+      code: "serum", skuLabel: "100 mL", skuCode: "serum-100", canQualify: true, canInventory: true,
+      qualificationReason: "已核验", qualificationEvidence: "登记一", publicationReason: "上架原因", stockDelta: "2", stockReason: "补货" });
+    return page;
+  }
+
+  it.each(["load", "save", "publication", "qualify", "inventory"])("商品页 %s 前切号不发送上位操作者的资料", async operation => {
+    const page = await editable();
+    session = "other-user";
+    if (operation === "publication" || operation === "qualify") {
+      await page[operation]({ currentTarget: { dataset: { action: "publish", status: "eligible" } } });
+    } else await page[operation]();
+    expect(requestMock).not.toHaveBeenCalled();
+    expect(page.data.error).toBe("登录状态已变化，请重新核验。");
+    expect(page.data).toMatchObject({ product:null, authority:null, name:"", accessPending:true, saving:false, loading:false,
+      qualificationEvidence:"", stockReason:"", canProduct:false, canQualify:false, canInventory:false });
+  });
+
+  it.each(["load", "save", "publication", "qualify", "inventory"])("商品页 %s 回调前 AUTH_REVOKED 清空凭据，必须收起当前草稿", async operation => {
+    const page = await editable();
+    requestMock.mockImplementationOnce(async () => {
+      session = "";
+      throw {status:401,code:"AUTH_REVOKED"};
+    });
+    if (operation === "publication" || operation === "qualify") {
+      await page[operation]({ currentTarget: { dataset: { action: "publish", status: "eligible" } } });
+    } else await page[operation]();
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    page.nameChange({detail:{value:"迟到的原昵称"}});
+    page.stockReasonChange({detail:{value:"迟到的原操作"}});
+    expect(page.data).toMatchObject({ product:null, authority:null, name:"", dirty:false, loading:false, saving:false,
+      refreshing:false, accessPending:true, qualificationEvidence:"", publicationReason:"", stockReason:"" });
+    expect(page.data.error).toBe("登录状态已变化，请重新登录。");
+  });
+
+  it("商品页凭据文本相同但身份上下文变化，不能沿用旧权限", async () => {
+    const page = await editable();
+    const { invalidateCommerceRecoveryContext } = await import("../../apps/miniprogram/services/commerce-command-store");
+    invalidateCommerceRecoveryContext();
+    await page.save();
+    expect(requestMock).not.toHaveBeenCalled();
+    expect(page.data).toMatchObject({ product:null, accessPending:true, dirty:false, canProduct:false });
+  });
+
+  it("上一会话被撤销的迟到回执不能擦掉重新核权后的另一份草稿", async () => {
+    const page = await editable();
+    let rejectOld!: (e:unknown) => void;
+    requestMock.mockImplementationOnce(() => new Promise((_, reject) => { rejectOld = reject; }));
+    const original = page.save();
+    const updated = {...page.data.product,version:4,name:"新会话商品"};
+    page.onHide();
+    session = "other-user";
+    requestMock.mockResolvedValueOnce({version:1,managementAvailable:true,capabilities:["commerce.product.manage"]});
+    requestMock.mockResolvedValueOnce(updated);
+    await page.onShow();
+    page.nameChange({detail:{value:"新会话未保存名称"}});
+    const snapshot = structuredClone(page.data);
+    rejectOld({status:401,code:"AUTH_REVOKED"});
+    await original;
+    expect(page.data).toEqual(snapshot);
+    expect(page.data).toMatchObject({name:"新会话未保存名称",product:{version:4},dirty:true,canProduct:true,accessPending:false});
+  });
+
+  function delayedReply() {
+    let finish!: (result: unknown) => void;
+    requestMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    return (result: unknown) => finish(result);
+  }
+
+  it.each(["新建", "维护"])("%s时保留在途输入，接续已保存的版本和价格，下一次只更新原商品", async mode => {
+    const page = await editable();
+    const saved = { ...page.data.product, name: "第一次提交", version: 3 };
+    if (mode === "新建") page.setData({ product: null, id: "", baseRevision: "" });
+    const finish = delayedReply();
+    const pending = page.save();
+    expect(page.data.saving).toBe(true);
+    page.nameChange({detail:{value:"后续名称"}});
+    page.priceChange({detail:{value:"129.00"}});
+    await page.save();
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    expect(requestMock.mock.calls[0]?.[0].data).toMatchObject({ name: "未保存名称", sku: {priceCents:10000} });
+    finish(saved);
+    await pending;
+    expect(page.data).toMatchObject({ name:"后续名称", priceYuan:"129.00", id:"serum", saving:false, dirty:true,
+      baseRevision:"serum:3:sku:2:2", product:{version:3, name:"第一次提交"} });
+    expect((globalThis as any).wx.disableAlertBeforeUnload).not.toHaveBeenCalled();
+    requestMock.mockResolvedValueOnce({ ...saved, version: 4, name: "后续名称" });
+    await page.save();
+    expect(requestMock.mock.calls[1]?.[0]).toMatchObject({ method:"PUT", data:{ expectedVersion:3, name:"后续名称", sku:{priceCents:12900} } });
+    expect(page.data).toMatchObject({dirty:false, saving:false, product:{version:4}});
+  });
+
+  it("资质与上下架请求成功只清空当次已提交且未再改动的字段", async () => {
+    const page = await editable();
+    const qualify = delayedReply();
+    const first = page.qualify({currentTarget:{dataset:{status:"eligible"}}});
+    page.qualificationReasonChange({detail:{value:"后续核对"}});
+    page.qualificationEvidenceChange({detail:{value:"登记二"}});
+    qualify({...page.data.product, version:3});
+    await first;
+    expect(requestMock.mock.calls[0]?.[0].data).toMatchObject({reason:"已核验",evidenceRef:"登记一"});
+    expect(page.data).toMatchObject({ qualificationReason:"后续核对", qualificationEvidence:"登记二" });
+    const publish = delayedReply();
+    const second = page.publication({currentTarget:{dataset:{action:"publish"}}});
+    page.publicationReasonChange({detail:{value:"后续操作"}});
+    publish({...page.data.product, version:4});
+    await second;
+    expect(requestMock.mock.calls[1]?.[0].data).toMatchObject({reason:"上架原因",expectedVersion:3});
+    expect(page.data).toMatchObject({publicationReason:"后续操作",dirty:true,name:"未保存名称"});
+    requestMock.mockResolvedValueOnce({...page.data.product, version:5});
+    await page.qualify({currentTarget:{dataset:{status:"blocked"}}});
+    expect(page.data).toMatchObject({qualificationReason:"",qualificationEvidence:"",publicationReason:"后续操作"});
+  });
+
+  it("库存写入后保留新数量和原因，重读发现并发商品更新时不绕过冲突", async () => {
+    const page = await editable();
+    const finish = delayedReply();
+    requestMock.mockResolvedValueOnce({ ...page.data.product, version: 3, name:"另一位操作者更新" });
+    const pending = page.inventory();
+    page.stockReasonChange({detail:{value:"新原因"}});
+    page.stockDeltaChange({detail:{value:"4"}});
+    finish({adjustmentId:"stock"});
+    await pending;
+    expect(requestMock.mock.calls[0]?.[0].data).toMatchObject({delta:2, reason:"补货"});
+    expect(page.data).toMatchObject({stockDelta:"4",stockReason:"新原因",conflict:true,canSaveDraft:false,name:"未保存名称"});
+  });
+
+  it("商品冲突未处理时不能从资质、上下架或库存调整绕过，明确保留后才能提交",async()=>{
+    const page = await editable();
+    page.setData({conflict:true,canSaveDraft:false});
+    await page.save();
+    await page.qualify({currentTarget:{dataset:{status:"eligible"}}});
+    await page.publication({currentTarget:{dataset:{action:"publish"}}});
+    await page.inventory();
+    expect(requestMock).not.toHaveBeenCalled();
+    page.keepLocalDraft();
+    requestMock.mockResolvedValueOnce({...page.data.product,version:3});
+    await page.publication({currentTarget:{dataset:{action:"publish"}}});
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    expect(page.data).toMatchObject({publicationReason:"",dirty:true,conflict:false});
+  });
+
+  it("重复商品编码不能发起第二次创建，改为新编码后允许本人重新保存", async () => {
+    const page = await editable();
+    const created = { ...page.data.product, productId: "new-product", code: "different" };
+    page.setData({ product:null, id:"", baseRevision:"" });
+    requestMock.mockRejectedValueOnce({ status:409, code:"IDEMPOTENCY_CONFLICT" });
+    await page.save();
+    expect(page.data).toMatchObject({ dirty:true, name:"未保存名称", createCodeTaken:true, conflict:false, canSaveDraft:true, product:null });
+    await page.save();
+    page.codeChange({detail:{value:" SERUM "}});
+    await page.save();
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    page.codeChange({detail:{value:"different"}});
+    requestMock.mockResolvedValueOnce(created);
+    await page.save();
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    expect(requestMock.mock.calls[1]?.[0]).toMatchObject({method:"POST",data:{code:"different"}});
+    expect(page.data).toMatchObject({ id:"new-product", createCodeTaken:false,dirty:false,conflict:false });
+  });
+
+  it.each([true,false])("普通 409 保留可编辑资料，不显示版本选择，创建模式 %s", async creating => {
+    const page = await editable();
+    if (creating) page.setData({ product:null, id:"", baseRevision:"" });
+    requestMock.mockRejectedValueOnce({status:409,code:"CATALOG_ACTIVE_SKU_REQUIRED"});
+    await page.save();
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    expect(page.data).toMatchObject({ conflict:false, name:"未保存名称", dirty:true, saving:false, canSaveDraft:true });
+    expect(page.data.error).toBeTruthy();
+  });
+
+  it.each([2,3])("同一账号编辑被拒后只为真实版本变更提供冲突选择，本次版本 %i",async version=>{
+    const page = await editable();
+    requestMock.mockRejectedValueOnce({status:409,code:"IDEMPOTENCY_CONFLICT"}).mockResolvedValueOnce({...page.data.product,version});
+    await page.save();
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    expect(page.data).toMatchObject({dirty:true, conflict:version===3,canSaveDraft:version===2,name:"未保存名称"});
+  });
 });

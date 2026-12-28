@@ -35,7 +35,7 @@ Page({
         :(orderPaymentReviewLabel(item)??labels[item.status]??"状态待核对");
       return {...item,statusLabel,totalYuan:centsToYuan(item.totalCents),
         cardTitle:first?.productName??'商品订单',cardImage:orderThumbnail(first?.productCode,first?.image,'/pages/management-orders/assets'),cardSpec:spec,
-        buyerCode:item.buyerNumber?`No. ${item.buyerNumber.padStart(5,'0')}`:''};
+        buyerCode:item.buyerNumber?`No.${item.buyerNumber.padStart(5,'0')}`:''};
     });
   },
   readCurrent(attempt:number,token:string){

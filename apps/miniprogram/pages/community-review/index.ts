@@ -1,3 +1,4 @@
+import { cancelLinkNavigation, navigateLink } from "../../services/link-navigation";
 import{sectionTabValue}from'../../services/section-tabs';
 import { request, requireMemberAccess } from "../../services/api";
 import { pageRead,cancelPageReads } from "../../services/page-requests";
@@ -8,51 +9,64 @@ import { currentChromeStyle } from "../../services/layout";
 import { localMemberAvatar } from "../../services/member-avatar";
 import { communityIdentityBadge } from "../../services/display-identity";
 
-type Candidate = { id: string; authorId: string; state: string; revision: number; publishedRevision: number | null; version: number; title: string; body: string;
-  aiUsage: string; rightsConfirmed: boolean; publicConsentConfirmed: boolean; moderationState: string;
-  media: Array<{ id: string; state: string; scanVerdict: string | null; scanProvider: string | null; position: number }>;
-  lastAction: { decision: string; reason: string } | null };
 const failure = (error: unknown, fallback = "审核结果待确认，请稍后查看。") => (error as { title?: string })?.title || fallback;
-type ReviewContext = { epoch: number; token: string; alive: boolean; shown: boolean };
-type ReviewIntent = { epoch: number; token: string; postId: string; revision: number; version: number };
+type ReviewContext = { alive: boolean; shown: boolean };
 const contexts = new WeakMap<object, ReviewContext>();
 function context(page: object): ReviewContext {
   let value = contexts.get(page);
-  if (!value) { value = { epoch: 0, token: "", alive: true, shown: false }; contexts.set(page, value); }
+  if (!value) { value = { alive: true, shown: false }; contexts.set(page, value); }
   return value;
 }
-const handledElsewhere = (error: unknown) => [404, 409].includes(Number((error as { status?: number })?.status));
 const reviewStatusLabel=(status:string)=>({pending:"待审核",published:"已公开",rejected:"已退回",hidden:"已隐藏"}[status]||status);
 const reviewSafetyLabel=(state:string)=>({pending:"检查中",safe:"已通过",review:"需核对",risky:"未通过",error:"检查未完成"}[state]||"未完成");
 const commentReviewConflict=(error:unknown)=>(error as {title?:string})?.title||"评论已更新，请核对后再操作。";
-type ReviewRow=EditorialReviewComment&{dateLabel:string;statusLabel:string;safetyLabel:string;avatar:string;initial:string;identityBadge:ReturnType<typeof communityIdentityBadge>};
+type ReviewRow=EditorialReviewComment&{dateLabel:string;statusLabel:string;safetyLabel:string;avatar:string;identityBadge:ReturnType<typeof communityIdentityBadge>};
 Page({
   reviewVisible:true,editorialOwner:"",editorialQueueEpoch:0,editorialReviewOwner:0,governanceEpoch:0,governanceAction:0,governanceOwner:"",
-  data: { moderationSource:false,governanceTab:"reports" as "reports"|"appeals",governanceItems:[] as any[],governanceCursor:null as string|null,governanceTotal:null as number|null,governancePublicEnabled:false,candidateStateLabels:{draft:'草稿',pending_review:'待审核',published:'已公开',rejected:'已退回',hidden:'已下架',deleted:'已删除'},mediaStateLabels:{authorized:'待上传',uploaded:'已上传',scanning:'检测中',approved:'已通过',rejected:'已退回',deleting:'删除中',deleted:'已删除'},reviewDecisionLabels:{approve:'通过审核',reject:'退回修改',publish:'公开',hide:'下架',restore:'恢复'},editorialSource:false,articleId:"",queueState:"published" as EditorialCommentReviewState,queueItems:[] as ReviewRow[],queueCursor:null as string|null,queueHasMore:false,queueTabs:[{id:"published",label:"已公开"},{id:"reported",label:"被举报"},{id:"pending",label:"历史待审"},{id:"rejected",label:"已退回"},{id:"hidden",label:"已隐藏"}],chromeStyle: currentChromeStyle(), postId: "", candidate: null as Candidate | null,
-    media: [] as Array<{ id: string; state: string; scanVerdict: string; src: string; position: number }>,
-    loading: true, busy: false, error: "", notice: "", handled: false, permissionDenied: false },
+  data: { moderationSource:false,governanceTab:"reports" as "reports"|"appeals",governanceItems:[] as any[],governanceCursor:null as string|null,governanceTotal:null as number|null,governancePublicEnabled:false,
+    editorialSource:false,articleId:"",queueState:"published" as EditorialCommentReviewState,queueItems:[] as ReviewRow[],queueCursor:null as string|null,queueHasMore:false,queueTabs:[{id:"published",label:"已公开"},{id:"reported",label:"被举报"},{id:"pending",label:"历史待审"},{id:"rejected",label:"已退回"},{id:"hidden",label:"已隐藏"}],chromeStyle: currentChromeStyle(),
+    loading: true, busy: false, error: "", notice: "", permissionDenied: false, returnFailed: false, invalidArticle: false },
   onLoad(query: Record<string, string | undefined>) {
-    const id = String(query.id || "");const ctx=context(this);ctx.alive=true;ctx.token=getApp<IAppOption>().globalData.sessionToken;
-    const articleId=String(query.articleId||"");
-    this.setData({ postId: id,editorialSource:query.source==="editorial",articleId });
+    context(this).alive=true;
+    const editorial = query.source === "editorial";
+    const articleId = editorial ? String(query.articleId || "") : "";
+    this.setData({ editorialSource: editorial, articleId });
     if(query.source==="moderation"){this.setData({moderationSource:true});if(requireMemberAccess("/pages/community-review/index?source=moderation"))void this.loadGovernance();return;}
-    if(query.source==="editorial"){
-      if(articleId&&!editorialIdentifier(articleId)){this.setData({loading:false,error:"文章链接无效。"});return;}
+    if(editorial){
+      if(articleId&&!editorialIdentifier(articleId)){this.setData({loading:false,invalidArticle:true,error:"文章链接无效。"});return;}
       if(requireMemberAccess(this.editorialReviewReturnUrl()))void this.loadEditorialQueue();return;
     }
-    wx.switchTab({url:"/pages/community/index"});
+    this.returnToCommunity();
   },
-  onShow() { this.reviewVisible=true;const ctx=context(this);if(this.data.moderationSource){if(ctx.shown)void this.loadGovernance();ctx.shown=true;return;}if(this.data.editorialSource){if(ctx.shown)void this.loadEditorialQueue();ctx.shown=true;return;}if(ctx.shown&&(!this.data.handled||ctx.token!==getApp<IAppOption>().globalData.sessionToken))void this.load();else ctx.shown=true; },
-  onHide() {this.reviewVisible=false;this.clearGovernance();context(this).epoch+=1;this.editorialQueueEpoch+=1;this.editorialReviewOwner+=1;cancelPageReads(this);this.setData({busy:false});},
-  onUnload() { this.reviewVisible=false;this.clearGovernance();this.editorialQueueEpoch+=1;this.editorialReviewOwner+=1;cancelPageReads(this);const ctx=context(this);ctx.alive=false;ctx.epoch+=1; },
+  returnToCommunity() {
+    if (this.data.editorialSource || this.data.moderationSource || !this.reviewVisible || !context(this).alive) return;
+    this.setData({ returnFailed: false });
+    navigateLink(this,
+      callbacks => wx.switchTab({ url: "/pages/community/index", ...callbacks }),
+      () => this.setData({ returnFailed: true })
+    );
+  },
+  onShow() {
+    this.reviewVisible=true;
+    const ctx=context(this);
+    if(ctx.shown && !this.data.returnFailed) void this.load();
+    ctx.shown=true;
+  },
+  onHide() {
+    this.reviewVisible=false;this.clearGovernance();this.editorialQueueEpoch+=1;this.editorialReviewOwner+=1;
+    cancelPageReads(this);this.setData({busy:false});
+  },
+  onUnload() {
+    this.reviewVisible=false;context(this).alive=false;
+    cancelLinkNavigation(this);
+    this.clearGovernance();this.editorialQueueEpoch+=1;this.editorialReviewOwner+=1;cancelPageReads(this);
+  },
   onResize() { this.setData({ chromeStyle: currentChromeStyle() }); },
-  denyCapability(error:unknown) {
-    if((error as {code?:string})?.code!=="CAPABILITY_REQUIRED")return false;
-    this.setData({candidate:null,media:[],loading:false,busy:false,handled:false,notice:"",permissionDenied:true,
-      error:"当前账号没有内容审核权限，请返回社区。"});
-    return true;
+  async load() {
+    if(this.data.moderationSource)await this.loadGovernance();
+    else if(this.data.editorialSource)await this.loadEditorialQueue();
+    else this.returnToCommunity();
   },
-  async load() { if(this.data.moderationSource)await this.loadGovernance();else if(this.data.editorialSource)await this.loadEditorialQueue();else wx.switchTab({url:"/pages/community/index"}); },
   editorialReviewReturnUrl() {return `/pages/community-review/index?source=editorial${this.data.articleId?`&articleId=${encodeURIComponent(this.data.articleId)}`:""}`;},
   currentEditorialQueue(epoch:number,token:string) {
     return this.reviewVisible&&context(this).alive&&this.data.editorialSource&&epoch===this.editorialQueueEpoch
@@ -60,12 +74,12 @@ Page({
   },
   async loadEditorialQueue(append=false) {
     if(!this.reviewVisible||!context(this).alive)return;
-    if(this.data.articleId&&!editorialIdentifier(this.data.articleId)){this.setData({loading:false,error:"文章链接无效。"});return;}
+    if(this.data.articleId&&!editorialIdentifier(this.data.articleId)){this.setData({loading:false,invalidArticle:true,error:"文章链接无效。"});return;}
     const identity=this.governanceIdentity();
     const more=append===true&&identity===this.editorialOwner;
     if(more&&(!this.data.queueHasMore||!this.data.queueCursor||this.data.loading||this.data.busy))return;
     const epoch=++this.editorialQueueEpoch,token=getApp<IAppOption>().globalData.sessionToken;
-    this.editorialReviewOwner+=1;context(this).token=token;
+    this.editorialReviewOwner+=1;
     if(identity!==this.editorialOwner)this.setData({notice:""});
     this.editorialOwner=identity;
     this.setData({loading:true,busy:false,error:"",permissionDenied:false,...(!more?{queueItems:[],queueCursor:null,queueHasMore:false}: {})});
@@ -76,7 +90,7 @@ Page({
       const byId=new Map((more?this.data.queueItems:[]).map(item=>[item.id,item]));
       for(const item of result.items){
         const author=result.authors[item.authorId],name=author?.name||item.authorName;
-        byId.set(item.id,{...item,authorName:name,avatar:await localMemberAvatar(author?.avatar,author?.avatarRevision),identityBadge:communityIdentityBadge(author?.identityBadge,item.authorId),initial:Array.from(name)[0]||"C",dateLabel:new Date(item.createdAt).toLocaleString("zh-CN"),statusLabel:reviewStatusLabel(item.status),safetyLabel:reviewSafetyLabel(item.safetyState)});
+        byId.set(item.id,{...item,authorName:name,avatar:await localMemberAvatar(author?.avatar,author?.avatarRevision),identityBadge:communityIdentityBadge(author?.identityBadge,item.authorId),dateLabel:new Date(item.createdAt).toLocaleString("zh-CN"),statusLabel:reviewStatusLabel(item.status),safetyLabel:reviewSafetyLabel(item.safetyState)});
       }
       if(!this.currentEditorialQueue(epoch,token))return;
       this.setData({queueItems:[...byId.values()],queueCursor:result.nextCursor,queueHasMore:result.hasMore,loading:false});
@@ -149,10 +163,6 @@ Page({
   openEditorialArticle(event:WechatMiniprogram.TouchEvent) {
     const id=String(event.currentTarget.dataset.articleId||"");if(!this.reviewVisible||!editorialIdentifier(id)||this.editorialOwner!==this.governanceIdentity()||!this.data.queueItems.some(item=>item.articleId===id))return;
     wx.navigateTo({url:`/pages/post/index?id=${encodeURIComponent(id)}&source=editorial`,fail:()=>{if(this.reviewVisible)wx.showToast({title:"文章暂时无法打开",icon:"none"});}});
-  },
-  preview(event: WechatMiniprogram.TouchEvent) {
-    const src = String(event.currentTarget.dataset.src || ""), urls = this.data.media.map(item => item.src).filter(Boolean);
-    if (src && urls.length) wx.previewImage({ current: src, urls });
   },
   governanceIdentity(){const g=getApp<IAppOption>().globalData;return JSON.stringify([g.sessionToken,g.apiBaseUrl,commerceContextRevision(),g.cloudFunction?.env,g.cloudFunction?.name]);},
   clearGovernance(){this.governanceEpoch++;this.governanceAction++;if(this.data.moderationSource)this.setData({governanceItems:[],governanceCursor:null,governanceTotal:null,busy:false,loading:false,notice:""});},
