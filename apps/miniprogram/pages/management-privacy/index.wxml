@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="management-ui" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">隐私请求</text></view>
 <view class="page page--stack privacy-management">
 <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在加载申请…"><view class="page-read-loading__indicator"/></view>

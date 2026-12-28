@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <import src="../../templates/fulfillment-policy.wxml"/>
 <import src="../../templates/shipment-tracking.wxml"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back {{busy||navigating?'control--disabled':''}}" bindtap="back" disabled="{{busy||navigating}}" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">订单详情</text></view><view class="page page--stack detail-page {{!closedRights&&order.status==='pending_payment'&&!order.paymentReview&&isolatedPayment?'detail-page--payable':''}}"><view wx:if="{{loading && !order}}" class="page-read-loading" aria-role="status" aria-label="正在加载订单…"><view class="page-read-loading__indicator"/></view><view wx:if="{{error}}" class="state state--error"><text>{{error}}</text><button wx:if="{{invalidId}}" class="text-button" bindtap="back">返回</button></view>

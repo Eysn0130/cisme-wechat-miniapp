@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root" style="{{chromeStyle}}">
   <view class="topbar settings-topbar">
     <button class="topbar__back {{leaving || !!workingConsentId || confirmingLogout || loggingOut || profileBusy || avatarBusy || phoneBusy || addressBusy || leavePromptOpen ? 'control--disabled' : ''}}" bindtap="back" disabled="{{leaving || !!workingConsentId || confirmingLogout || loggingOut || profileBusy || avatarBusy || phoneBusy || addressBusy || leavePromptOpen}}" aria-label="返回"><image aria-hidden="true" class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button>

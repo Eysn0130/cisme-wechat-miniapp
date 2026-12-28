@@ -41,6 +41,15 @@ Page({
           image:orderThumbnail(line.productCode,line.image,'/pages/orders/assets')}))};
     });
   },
+  readCurrent(attempt:number,token:string){
+    if(this.current(attempt,token))return true;
+    // The transport can invalidate the session before rejecting this exact read.
+    if(this.data.pageAlive&&this.data.visible&&attempt===this.data.loadAttempt&&token===this.lastToken){
+      this.syncSession();
+      this.setData({loading:false,refreshing:false,error:"身份已变化，请重新登录后查看订单。"});
+    }
+    return false;
+  },
   async load(event?:WechatMiniprogram.TouchEvent){
     if(!this.data.visible||!this.data.pageAlive)return;
     if(event?.type)clearAuthenticationRedirectSuppression();this.syncSession();
@@ -48,20 +57,20 @@ Page({
     cancelPageReads(this);const attempt=++this.data.loadAttempt,token=this.lastToken;
     this.setData({loading:!this.data.hasSnapshot,refreshing:this.data.hasSnapshot,coreReady:false,loadingMore:false,error:""});
     try{
-      const page=await myOrders(undefined,this);if(!this.current(attempt,token))return;
+      const page=await myOrders(undefined,this);if(!this.readCurrent(attempt,token))return;
       this.setData({items:this.normalize(page.items),nextCursor:page.nextCursor,hasSnapshot:true,loading:false,refreshing:false,coreReady:true});
-    }catch(error){if(this.current(attempt,token)){
+    }catch(error){if(this.readCurrent(attempt,token)){
       const denied=[401,403,404].includes((error as {status?:number})?.status??0);
       this.setData({loading:false,refreshing:false,coreReady:false,hasSnapshot:!denied&&this.data.hasSnapshot,items:denied?[]:this.data.items,nextCursor:denied?null:this.data.nextCursor,error:(error as {title?:string})?.title??"订单暂时无法更新，请重新加载后再操作。"});}}
   },
   async loadMore(){const cursor=this.data.nextCursor;if(!this.canOpen()||this.data.loadingMore||!cursor)return;
     const attempt=this.data.loadAttempt,token=this.lastToken;this.setData({loadingMore:true});
-    try{const page=await myOrders(cursor,this);if(!this.current(attempt,token)||this.data.nextCursor!==cursor)return;
+    try{const page=await myOrders(cursor,this);if(!this.readCurrent(attempt,token)||this.data.nextCursor!==cursor)return;
       const seen=new Set(this.data.items.map(item=>item.id));this.setData({items:[...this.data.items,...this.normalize(page.items).filter((item: { id: string })=>!seen.has(item.id))],nextCursor:page.nextCursor});
-    }catch(error){if(this.current(attempt,token)){
+    }catch(error){if(this.readCurrent(attempt,token)){
       if([401,403,404].includes((error as {status?:number})?.status??0))this.setData({hasSnapshot:false,items:[],nextCursor:null,coreReady:false,error:"暂时无法查看订单，请重新确认身份后重试。"});
       else wx.showToast({title:"更多订单暂时无法加载",icon:"none"});}}
-    finally{if(this.current(attempt,token))this.setData({loadingMore:false});}
+    finally{if(this.readCurrent(attempt,token))this.setData({loadingMore:false});}
   },
   open(event:WechatMiniprogram.TouchEvent){if(!this.canOpen())return;const id=String(event.currentTarget.dataset.id??"");if(!this.data.items.some(item=>item.id===id))return;
     const attempt=this.data.loadAttempt,token=this.lastToken;

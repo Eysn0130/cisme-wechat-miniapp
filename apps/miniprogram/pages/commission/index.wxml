@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <import src="../../templates/recorded-commands.wxml"/>
 <view bindtouchstart="cancelScrollRestore" capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root" style="{{chromeStyle}}">
   <view class="topbar"><button class="topbar__back {{navigating?'control--disabled':''}}" bindtap="back" disabled="{{navigating}}" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">商业会员与佣金</text></view>

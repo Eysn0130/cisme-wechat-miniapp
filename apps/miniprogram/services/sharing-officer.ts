@@ -2,6 +2,25 @@ import {request} from './api';
 import {pageRead} from './page-requests';
 import {clientOperationKey} from './orders';
 import {commerceUuid} from './commerce-command-store';
+export const fulfillmentOptions=[{id:'',label:'全部状态'},{id:'unshipped',label:'待发货'},{id:'shipped',label:'待收货'},{id:'received',label:'已收货'}];
+export const allOrderMonths={id:'',label:'全部月份'};
+export function orderMonths(walletMonths:unknown){
+ const months=Array.isArray(walletMonths)?walletMonths.filter((month):month is string=>typeof month==='string'&&/^20\d\d-(0[1-9]|1[0-2])$/.test(month)):[];
+ return [allOrderMonths,...months.map(id=>({id,label:id.slice(0,4)+'年'+Number(id.slice(5))+'月'}))];
+}
+export function timelineQuery(limit:number,month:string|undefined,fulfillmentIndex:number){
+ const query=['limit='+limit,'view=timeline'];
+ const fulfillment=fulfillmentOptions[fulfillmentIndex]?.id;
+ if(month)query.push('month='+month);
+ if(fulfillment)query.push('fulfillment='+fulfillment);
+ return query;
+}
+export function orderDay(date:string,withYear:boolean){
+ if(!date)return '';
+ const [year,month,day]=date.split('-');
+ return (withYear?year+'年':'')+Number(month)+'月'+Number(day)+'日';
+}
+
 export const officerLabels:Record<string,string>={pending:'待审核',rejected:'未通过',active:'已开通',promotion_only:'已开通推广',suspended:'已暂停',terminated:'已终止',prepared:'未审核',reviewed:'已审核',paying:'已锁款待核对',unknown:'结果待查',paid:'已付款',voided:'已撤销'};
 export const officerMoney=(value:number|null|undefined)=>value==null?'—':(value/100).toFixed(2);
 export function officerSupplement(s:any){
@@ -99,7 +118,7 @@ export async function officerCommand<T=any>(owner:string,action:string,input:Rec
  catch(error){const status=Number((error as {status?:number})?.status);if(status>=400&&status<500&&status!==408&&status!==429)clearOfficerPending(p);throw error;}
 }
 export async function resolveOfficerPending(p:OfficerPending,abandon=false){
- const result=await request<{state:string}>({path:`/v1/me/sharing-officer/commands/${p.key}${abandon?'/abandon':''}`,...(abandon?{method:'POST' as const}:{})});
+ const result=await request<{state:string;redacted?:boolean}>({path:`/v1/me/sharing-officer/commands/${p.key}${abandon?'/abandon':''}`,...(abandon?{method:'POST' as const}:{})});
  if(result.state==='completed'||result.state==='abandoned')clearOfficerPending(p);return result;
 }
 export function officerRead<T=any>(page:object,path:string){return pageRead<T>(page,{path});}

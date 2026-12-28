@@ -1,3 +1,4 @@
+import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { authorityProjection, type Capability } from '../../services/authority';
 import { clearAuthenticationRedirectSuppression, historicalCommerceClosed, historicalCommerceToken, request, requireHistoricalCommerceAccess } from '../../services/api';
@@ -129,7 +130,7 @@ Page({
   await this.load();
   this.applyReturnScan();
  },
- onHide(){if(this.returnScan)this.returnScan.hidden=true;this.visible=false;this.setData({motionActive:false});this.epoch++;this.stop();cancelPageReads(this);if(this.pending)this.setData({needsReconcile:true});this.pending=null;this.pickupAttempt=null;this.setData({reconciliationReady:false});this.clear();},
+ onHide(){stopWatchingSessionRejection(this);if(this.returnScan)this.returnScan.hidden=true;this.visible=false;this.setData({motionActive:false});this.epoch++;this.stop();cancelPageReads(this);if(this.pending)this.setData({needsReconcile:true});this.pending=null;this.pickupAttempt=null;this.setData({reconciliationReady:false});this.clear();},
  onUnload(){this.returnScan=null;this.onHide();},
  current(epoch?:number,token?:string){epoch ??= this.epoch;token ??= this.token;return this.visible&&this.epoch===epoch&&this.token===token&&token===historicalCommerceToken()&&this.revision===commerceContextRevision();},
  canAct(){return this.current()&&this.data.coreReady&&!this.data.busy&&!this.data.pickupSaving&&!this.data.loading&&!this.data.error;},
@@ -141,11 +142,18 @@ Page({
  },
  clear(){this.clearCopyFeedback();this.setData({returnScanning:false,items:[],selected:null,nextCursor:null,totalCount:0,hasOpenCase:false,capabilities:[],canOrder:false,canChat:false,canFinance:false,pickupOpen:false,pickupLoading:false,pickupSaving:false,pickupError:'',
   pickupAddresses:[{label:'订单收货地址'}],pickupAddressIndex:0,...emptyPickup,pickupAddress:null,available:[],actionId:'',actionTitle:'',note:'',recipientName:'',returnPhone:'',returnRegion:'',returnAddress:'',returnInstructions:'',freightIndex:0,...emptyMail,mailOpen:false,shipmentIndex:0,shipmentOptions:[],shipmentInstruction:null,qualityIndex:0,basisIndex:0,routeOutcomeIndex:0,exceptionIndex:0,exceptionEvidence:'',coreReady:false,busy:false,locked:false});},
- deny(){
+ clearRejectedCases(token:string){
+  if(!this.visible||this.token!==token||historicalCommerceToken())return;
+  // Invalidate finally blocks before cancelling reads: a rejected session must not start a second login.
+  this.epoch++;this.token='';this.revision=-1;this.pickupAttempt=null;this.requestedAction='';
+  this.deny(false);
+  this.setData({notice:'',reconciliationReady:false,error:'登录状态已失效，请重新登录查看售后记录。'});
+ },
+ deny(redirect=true){
   this.returnScan=null;this.stop();cancelPageReads(this);
   if(this.pending)this.setData({needsReconcile:true});
   this.pending=null;this.clear();this.setData({loading:false,error:''});
-  if(!this.visible||this.leaving)return;
+  if(!redirect||!this.visible||this.leaving)return;
   if(!this.data.management&&!historicalCommerceToken()){
    // This helper owns both the login navigation and its return URL. A second
    // redirect would replace the buyer's case with an unrelated login page.
@@ -244,6 +252,7 @@ Page({
   const cursor=next?this.data.nextCursor:null;if(next&&!cursor)return;
   const preserve=this.current()&&this.data.coreReady,previous=preserve?this.data.items:[];
   this.stop();cancelPageReads(this);const epoch=++this.epoch,token=historicalCommerceToken();this.token=token;this.revision=commerceContextRevision();
+  watchSessionRejection(this,rejected=>this.clearRejectedCases(rejected));
   this.setData({loading:true,error:'',coreReady:preserve,...(!preserve?{items:[],selected:null,available:[]}:{}),qualityIndex:this.pending?this.data.qualityIndex:0});
   try{
    if(this.data.management){const a=await authorityProjection(this);if(!this.current(epoch,token))return;if(a.version!==1||!a.managementAvailable||!caps.some(c=>a.capabilities.includes(c)))throw {status:403};

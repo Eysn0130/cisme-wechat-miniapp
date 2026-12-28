@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <view class="shop-page" style="{{chromeStyle}}">
   <view class="shop-head">
     <view class="shop-title-row"><text class="shop-title" aria-role="heading">商城</text></view>

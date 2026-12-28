@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <template name="community-comment">
   <view id="post-comment-{{comment.id}}" class="comment-entry {{nested ? 'comment-entry--reply' : ''}}">
     <view class="comment-avatar-wrap"><member-avatar fill="{{true}}" src="{{comment.avatar}}" kind="{{comment.identityBadge}}" badge-size="{{nested ? 18 : 26}}" image-class="comment-avatar"/></view>

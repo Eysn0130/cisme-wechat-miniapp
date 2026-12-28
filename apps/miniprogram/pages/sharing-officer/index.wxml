@@ -1,4 +1,4 @@
-<page-meta root-font-size="system" page-style="{{agreementOpen || sheet ? 'overflow: hidden;' : ''}}"/>
+<page-meta root-font-size="16px" page-style="{{agreementOpen || sheet ? 'overflow: hidden;' : ''}}"/>
 <import src="/templates/officer-product.wxml"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root officer-root {{giftMode?'officer-root--gift':''}}" style="{{chromeStyle}}">
  <view class="topbar" aria-hidden="{{agreementOpen||!!sheet}}"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">{{giftMode?'体验装分享':referrerOnly?'我的推荐人':'分享官'}}</text></view>

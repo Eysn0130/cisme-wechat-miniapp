@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <view class="chrome-root" style="{{chromeStyle}}">
   <view class="topbar" aria-hidden="{{rulesOpen}}"><button class="topbar__back {{leaving ? 'control--disabled' : ''}}" disabled="{{leaving}}" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button><text class="topbar__title">邀请与分享</text></view>
   <view class="page page--stack invite-page" aria-hidden="{{rulesOpen}}">

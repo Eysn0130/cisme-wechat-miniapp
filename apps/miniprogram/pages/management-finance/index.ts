@@ -1,6 +1,7 @@
 import{sectionTabValue}from'../../services/section-tabs';
 import {validateRuntime,runtimeActions} from "../../services/commerce-runtime";
 import { request } from "../../services/api";
+import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
 import { authorityProjection,hasCapability,type AuthorityProjection } from "../../services/authority";
 import { currentChromeStyle } from "../../services/layout";
 import { clientOperationKey,orderRuntimeStatus } from "../../services/orders";
@@ -62,11 +63,29 @@ Page({
   onLoad(query:Record<string,string|undefined>){if(query.section==="refund"||query.section==="issues")this.setData({section:query.section});},
   onShow(){this.data.alive=true;this.setData({navigating:false,latestBillDate:yesterdayShanghai(),
     latestCycleMonth:lastCycleMonth()});void this.establish();},
-  onHide(){this.data.alive=false;this.data.epoch+=1;this.actorToken="";this.setData({authority:null,sections:[],items:[],cycle:null,cycleDecisionKeys:{},moneyEnabled:false,canReadOrders:false,busy:false});},
+  onHide(){this.data.alive=false;this.clearFinance();},
+  clearFinance(error=""){
+    stopWatchingSessionRejection(this);
+    this.data.epoch++;this.actorToken="";this.actorContext=-1;
+    this.setData({authority:null,sections:[],items:[],totalCount:0,nextCursor:null,cycle:null,cycleDecisionKeys:{},
+      moneyEnabled:false,canReadOrders:false,loading:false,loadingMore:false,busy:false,navigating:false,
+      actionStatus:"",actionError:"",moreError:"",error,errorRetryable:!!error});
+  },
+  denied(epoch:number,error:unknown){
+    if(!this.data.alive||this.data.epoch!==epoch)return true;
+    const {status,code}=(error??{}) as {status?:number;code?:string};
+    if(!this.ownsSnapshot())return true;
+    if(status!==401&&code!=="CAPABILITY_REQUIRED"&&!(status===403&&!code))return false;
+    this.clearFinance("登录状态或资金权限已变化，请重新核验。");
+    return true;
+  },
   onUnload(){this.onHide();},
   async establish(){
     const epoch=++this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
     this.actorToken=token;this.actorContext=commerceContextRevision();
+    watchSessionRejection(this,owner=>{
+      if(this.data.alive&&this.actorToken===owner)this.clearFinance("身份已变化，请重新核验资金权限。");
+    });
     this.setData({authority:null,sections:[],items:[],totalCount:0,nextCursor:null,
       cycle:null,cycleDecisionKeys:{},canReadOrders:false,busy:false,loadingMore:false,loading:true,error:"",
       errorRetryable:false,actionError:"",actionStatus:""});
@@ -83,13 +102,14 @@ Page({
       if(!available.length){this.setData({loading:false,error:"当前账号没有资金核对权限。"});return;}
       const section=available.some(item=>item.id===this.data.section)?this.data.section:available[0]!.id;
       this.setData({authority,sections:available,section,canReadOrders:hasCapability(authority,"commerce.order.read")});void this.load();
-    }catch(error){if(current())this.setData({loading:false,errorRetryable:true,
+    }catch(error){if(this.denied(epoch,error))return;
+      if(current())this.setData({loading:false,errorRetryable:true,
       error:(error as {title?:string}).title||"资金权限暂时无法核验。"});}
   },
   ownsSnapshot(){
     if(!this.data.alive)return false;
     if(this.actorToken&&this.actorToken===getApp<IAppOption>().globalData.sessionToken&&this.actorContext===commerceContextRevision())return true;
-    this.data.epoch++;this.actorToken="";this.setData({authority:null,sections:[],items:[],cycle:null,cycleDecisionKeys:{},canReadOrders:false,moneyEnabled:false,loading:false,busy:false,error:"身份已变化，请重新核验资金权限。",errorRetryable:true});return false;
+    this.clearFinance("身份已变化，请重新核验资金权限。");return false;
   },
   openOrder(event:WechatMiniprogram.TouchEvent){
     if(!this.ownsSnapshot()||this.data.busy||this.data.navigating||!this.data.canReadOrders)return;
@@ -115,7 +135,8 @@ Page({
     try{const result=await request<PageResult>({path:`${paths[section]}?limit=20`});
       if(current())this.setData({items:result.items.map(format),totalCount:result.totalCount,
         nextCursor:result.nextCursor,loading:false});
-    }catch(error){if(current())this.setData({items:[],loading:false,errorRetryable:true,
+    }catch(error){if(this.denied(epoch,error))return;
+      if(current())this.setData({items:[],loading:false,errorRetryable:true,
       error:(error as {title?:string}).title||"待办暂时无法加载，请重试。"});}
   },
   async loadMore(){
@@ -126,11 +147,12 @@ Page({
     this.setData({loadingMore:true,moreError:""});
     try{const result=await request<PageResult>({path:`${paths[section]}?limit=20&cursor=${encodeURIComponent(cursor)}`});
       if(!this.data.alive||this.data.epoch!==epoch||this.data.section!==section||
-        token!==getApp<IAppOption>().globalData.sessionToken||this.data.nextCursor!==cursor)return;
+        !this.ownsSnapshot()||this.data.nextCursor!==cursor)return;
       const seen=new Set(this.data.items.map(row=>row.id));
       this.setData({items:[...this.data.items,...result.items.filter(row=>!seen.has(row.id)).map(format)],
         totalCount:result.totalCount,nextCursor:result.nextCursor,loadingMore:false});
-    }catch(error){if(this.data.alive&&this.data.epoch===epoch&&token===getApp<IAppOption>().globalData.sessionToken&&this.actorContext===commerceContextRevision())
+    }catch(error){if(this.denied(epoch,error))return;
+      if(this.data.alive&&this.data.epoch===epoch&&token===getApp<IAppOption>().globalData.sessionToken&&this.actorContext===commerceContextRevision())
       this.setData({loadingMore:false,moreError:(error as {title?:string}).title||"更多待办暂未加载。"});}
   },
   async decide(event:WechatMiniprogram.TouchEvent){
@@ -159,7 +181,8 @@ Page({
       await request({path:base,method:"POST",idempotencyKey:clientOperationKey("finance-decision"),
         data:{decision,expectedVersion:version,reason}});
       if(current()){this.setData({busy:false,actionStatus:"处理已提交，正在同步最新待办。"});await this.load();}
-    }catch(error){if(current())this.setData({busy:false,
+    }catch(error){if(this.denied(epoch,error))return;
+      if(current())this.setData({busy:false,
       actionError:(error as {title?:string}).title||"处理未完成，请核对状态后重试。"});}
     finally{if(this.data.alive&&this.data.epoch===epoch)this.setData({busy:false});}
   },
@@ -183,7 +206,8 @@ Page({
         this.data.cycleMonth===month&&token===getApp<IAppOption>().globalData.sessionToken&&this.actorContext===commerceContextRevision())
         this.setData({cycle:{...cycle,members:cycle.members.map(row=>({...row,
           grossLabel:(row.grossCents/100).toFixed(2)}))},busy:false});
-    }catch(error){if(this.data.alive&&this.data.epoch===epoch)this.setData({busy:false,
+    }catch(error){if(this.denied(epoch,error))return;
+      if(this.data.alive&&this.data.epoch===epoch)this.setData({busy:false,
       actionError:(error as {title?:string}).title||"结算候选暂不能核对。"});}
     finally{if(this.data.alive&&this.data.epoch===epoch)this.setData({busy:false});}
   },
@@ -191,12 +215,12 @@ Page({
     if(!this.ownsSnapshot())return;
     if(this.data.busy||this.data.section!=="cycles"||
       !this.data.sections.some(item=>item.id==="cycles"))return;
-    const periodEnd=cyclePeriodEnd(this.data.cycleMonth);
+    const epoch=this.data.epoch,month=this.data.cycleMonth,periodEnd=cyclePeriodEnd(month);
     if(!periodEnd||this.data.cycleMonth>this.data.latestCycleMonth){
       this.setData({actionError:"请选择已结束的上海自然月。"});return;}
     const answer=await wx.showModal({title:"核对结算候选？",
       content:`${periodEnd} 前释放、目前仍可结算的来源按会员汇总。未满税前 ¥100 结转；生成候选不批准、不发款。每月须到 15 日才可准备。`,confirmText:"读取候选"});
-    if(answer.confirm)void this.loadCycle();
+    if(answer.confirm&&this.data.epoch===epoch&&this.data.cycleMonth===month&&this.ownsSnapshot())void this.loadCycle();
   },
   async approveCycleMember(event:WechatMiniprogram.TouchEvent){
     if(!this.ownsSnapshot())return;
@@ -209,7 +233,7 @@ Page({
       content:`收款人 ${memberId} · 税前 ¥${row.grossLabel} · ${row.orderCount} 笔。这是测试批次，零扣缴是模拟值，不代表真实税务结果或付款。准备人与复核人须为不同人员。`,
       editable:true,placeholderText:"输入至少 4 字复核依据",confirmText:"批准测试批次"});
     if(!answer.confirm||!this.data.alive||this.data.epoch!==epoch||
-      token!==getApp<IAppOption>().globalData.sessionToken)return;
+      token!==this.actorToken||!this.ownsSnapshot()||this.data.cycle?.id!==cycle.id)return;
     const reason=String(answer.content??"").trim();
     if(Array.from(reason).length<4){this.setData({actionError:"请输入至少 4 字复核依据。"});return;}
     const keyId=`${cycle.id}:${memberId}`,decisionKey=this.data.cycleDecisionKeys[keyId]||
@@ -219,12 +243,13 @@ Page({
     try{await request({path:`/v1/management/commission/settlement-cycles/${cycle.id}/approve-member`,
       method:"POST",idempotencyKey:decisionKey,
       data:{memberId,reason,taxPolicyVersion:"isolated-synthetic-zero-withholding-v1"}});
-      if(this.data.alive&&this.data.epoch===epoch&&this.data.section==="cycles"){
+      if(this.data.alive&&this.data.epoch===epoch&&this.data.section==="cycles"&&this.ownsSnapshot()){
         const keys={...this.data.cycleDecisionKeys};delete keys[keyId];
         this.setData({busy:false,cycleDecisionKeys:keys,
           actionStatus:"测试批次已复核，相关来源金额已预留。渠道确认前不代表已付款。"});
         await this.loadCycle();}
-    }catch(error){if(this.data.alive&&this.data.epoch===epoch)this.setData({busy:false,
+    }catch(error){if(this.denied(epoch,error))return;
+      if(this.data.alive&&this.data.epoch===epoch)this.setData({busy:false,
       actionError:(error as {title?:string}).title||"批次复核未完成，请核对状态。"});}
     finally{if(this.data.alive&&this.data.epoch===epoch)this.setData({busy:false});}
   },
@@ -261,7 +286,8 @@ Page({
     try{if(!current())return;
       await request({path,method:"POST",data});
       if(current()){this.setData({busy:false,actionStatus:"已按原单核对或安排重试，请查看最新状态。"});await this.load();}
-    }catch(error){if(current()){
+    }catch(error){if(this.denied(epoch,error))return;
+      if(current()){
       const problem=error as {code?:string;title?:string};
       const missingRefund=item.kind==="refund_submission"&&problem.code==="WECHAT_REFUND_NOT_FOUND";
       this.setData({busy:false,actionError:missingRefund?"微信支付暂未查到这笔退款。请在当前任务核对后重试。":
@@ -292,7 +318,8 @@ Page({
       path:"/v1/management/money/trade-bills/import",method:"POST",data:{billDate:date,billType:type}});
       if(current()){this.setData({busy:false,actionStatus:`${result.replayed?"已核对过的账单":"账单已记录"}：${result.rowCount} 条，匹配 ${result.matchedCount} 条，差异 ${result.exceptionCount} 条。`});
         await this.load();}}
-    catch(error){if(current())this.setData({busy:false,
+    catch(error){if(this.denied(epoch,error))return;
+      if(current())this.setData({busy:false,
       actionError:(error as {title?:string}).title||"账单暂时无法核对，请稍后重试。"});}
     finally{if(this.data.alive&&this.data.epoch===epoch)this.setData({busy:false});}
   },

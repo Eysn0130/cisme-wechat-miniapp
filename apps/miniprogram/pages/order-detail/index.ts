@@ -1,3 +1,4 @@
+import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
 import {watchVisibleParcel,stopWatchingParcel,retryVisibleRead} from '../../services/parcel-refresh';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {currentCreditOwner} from '../../services/points-feedback';
@@ -156,7 +157,7 @@ Page({
   },
   current(epoch:number,token:string){return this.data.pageAlive&&this.data.epoch===epoch&&token===historicalCommerceToken()&&this.lastSessionRevision===commerceContextRevision();},
   readCurrent(epoch:number,token:string,readEpoch:number){return this.data.visible&&this.data.readEpoch===readEpoch&&this.current(epoch,token);},
-  onHide(){stopWatchingParcel(this);this.data.visible=false;this.data.readEpoch+=1;this.data.runtimeEpoch+=1;this.receiptQueryAttempt+=1;this.trackingAttempt+=1;
+  onHide(){stopWatchingSessionRejection(this);stopWatchingParcel(this);this.data.visible=false;this.data.readEpoch+=1;this.data.runtimeEpoch+=1;this.receiptQueryAttempt+=1;this.trackingAttempt+=1;
     this.stopQualificationMoment();
     this.stopPaymentFollowup();
     this.stopSheetPoll();this.sheetReadEpoch+=1;this.data.refreshOnShow=true;this.setData({isolatedPayment:false,paymentRecovery:false,receiptQueryLoading:false,trackingSheetOpen:false,tracking:null,trackingLoading:false,trackingError:'',sheetKeyboardHeight:0});cancelPageReads(this);cancelRuntimeRead(this);},
@@ -228,8 +229,18 @@ Page({
   async retryRuntime(){if(this.data.closedRights||!this.data.visible||this.data.busy||this.confirmationPending)return;
     if(this.lastSessionToken!==historicalCommerceToken()){void this.load();return;}
     await this.loadRuntime(this.data.epoch,historicalCommerceToken());},
+  clearRejectedOrder(token:string){
+    if(!this.data.pageAlive||!this.data.visible||this.lastSessionToken!==token||historicalCommerceToken())return;
+    stopWatchingParcel(this);
+    this.data.readEpoch+=1;this.data.runtimeEpoch+=1;this.trackingAttempt+=1;this.shipmentAttempt+=1;
+    this.syncSession();
+    cancelPageReads(this);cancelRuntimeRead(this);
+    this.setData({loading:false,navigating:false,rewardOwner:"",qualificationPurchase:false,
+      refundLoading:false,refundMoreLoading:false,refundError:"",error:"登录状态已失效，请重新登录查看订单。"});
+  },
   async load(){
     this.syncSession();
+    if(this.data.visible)watchSessionRejection(this,token=>this.clearRejectedOrder(token));
     if(!this.data.visible||this.data.busy){this.data.refreshOnShow=true;return;}
     this.data.refreshOnShow=false;this.stopPaymentFollowup();cancelPageReads(this);cancelRuntimeRead(this);
     // A reload invalidates the previous receipt read. Its late response can no

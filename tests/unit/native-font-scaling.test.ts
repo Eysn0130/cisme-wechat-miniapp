@@ -17,7 +17,7 @@ function declarations(page: string, selector: string) {
   return bodies.join(";");
 }
 
-describe("native system font scaling in source", () => {
+describe("fixed native type scale across all page roots", () => {
   it("includes the main package, subpackages, nested pages and retired redirects", () => {
     expect(new Set(routes).size).toBe(48);
     expect(routes).toEqual(expect.arrayContaining([
@@ -26,12 +26,12 @@ describe("native system font scaling in source", () => {
     ]));
   });
 
-  it.each(routes)("%s opts in once, on the first node of the page", route => {
+  it.each(routes)("%s pins the default 16px root once, before any rendered node", route => {
     const source = read(route + ".wxml").replace(/<!--[\s\S]*?-->/g, "").trimStart();
     const metas = source.match(/<page-meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/g) ?? [];
     expect(metas).toHaveLength(1);
     expect(source.startsWith(metas[0]!)).toBe(true);
-    expect(metas[0]).toMatch(/\sroot-font-size="system"(?=\s|\/?>)/);
+    expect(metas[0]).toMatch(/\sroot-font-size="16px"(?=\s|\/?>)/);
     expect(metas[0]!.match(/\sroot-font-size\s*=/g)).toHaveLength(1);
     expect(metas[0]).not.toMatch(/wx:(if|elif|for)=/);
   });
@@ -129,7 +129,7 @@ describe("native system font scaling in source", () => {
   });
 });
 
-it("keeps member names and column headings on one line while scaling the aligned scrollable table", () => {
+it("keeps member names and column headings on one line in the aligned scrollable table", () => {
   const view = read("pages/management-members/index.wxml");
   const css = read("pages/management-members/index.wxss");
   expect(css).toMatch(/\.users-name\{[^}]*white-space:nowrap[^}]*text-overflow:ellipsis/);

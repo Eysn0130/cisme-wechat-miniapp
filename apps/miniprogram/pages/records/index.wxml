@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <view class="records-page records-page--usage" style="{{chromeStyle}}">
   <view class="records-surface {{usageDetail ? 'records-surface--inert' : ''}}" aria-hidden="{{!!usageDetail}}">
     <view class="records-hero">

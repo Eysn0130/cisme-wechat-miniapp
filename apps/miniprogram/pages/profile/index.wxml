@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <view class="page profile-page {{reducedMotion || !motionActive ? 'loading--still' : ''}}" style="{{chromeStyle}}">
   <view class="profile-bar" aria-hidden="true"/>
   <view wx:if="{{loading && !member}}" class="profile-skeleton" aria-role="status" aria-label="正在读取会员资料" aria-live="polite"><view class="skeleton-line skeleton-line--short loading-bone"></view><view class="skeleton-block loading-bone"></view><view class="skeleton-block skeleton-block--list loading-bone"></view></view>

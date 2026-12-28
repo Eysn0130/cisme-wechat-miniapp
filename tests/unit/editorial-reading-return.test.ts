@@ -95,21 +95,22 @@ describe("native editorial reading return revalidates before restoring a viewpor
     await returnFromHidden({...article(),media:[changed]});flushNextTicks();expect(restoredOffsets()).not.toContain(800);
   });
 
-  it.each(["width","fontSizeSetting","fontSizeScaleFactor"])("does not restore against changed layout:%s",async(kind)=>{
-    await mount();leaveAt800();if(kind==="width")windowInfo.windowWidth=375;else if(kind==="fontSizeSetting")baseInfo.fontSizeSetting=20;else{baseInfo.fontSizeScaleFactor=1.25;windowInfo.fontSizeScaleFactor=1.25;}
+  it("discards saved reading position after a viewport width change",async()=>{
+    await mount();leaveAt800();windowInfo.windowWidth=375;
     await returnFromHidden();flushNextTicks();expect(restoredOffsets()).not.toContain(800);
   });
 
-  it.each(["getWindowInfo","getAppBaseInfo"])("does not guess layout eligibility when%s is unavailable",async(api)=>{
-    delete wxMock[api];await mount();leaveAt800();await returnFromHidden();flushNextTicks();expect(restoredOffsets()).not.toContain(800);
+  it("requires a measurable viewport to restore reading position",async()=>{
+    delete wxMock.getWindowInfo;await mount();leaveAt800();await returnFromHidden();flushNextTicks();expect(restoredOffsets()).not.toContain(800);
   });
 
-  it("supports the actual setting-only font API without inventing a scale factor",async()=>{
-    delete baseInfo.fontSizeScaleFactor;delete windowInfo.fontSizeScaleFactor;await mount();leaveAt800();await returnFromHidden();flushNextTicks();expect(restoredOffsets()).toContain(800);
-  });
-
-  it("does not guess a layout when neither supported font setting is known",async()=>{
-    delete baseInfo.fontSizeSetting;delete baseInfo.fontSizeScaleFactor;await mount();leaveAt800();await returnFromHidden();flushNextTicks();expect(restoredOffsets()).not.toContain(800);
+  it.each(["fontSizeSetting","scale","noFontInfo","noAppBaseInfo"])("keeps the fixed layout and offset with %s changes",async(kind)=>{
+    await mount();leaveAt800();
+    if(kind==="fontSizeSetting")baseInfo.fontSizeSetting=26;
+    if(kind==="scale"){baseInfo.fontSizeScaleFactor=1.5;windowInfo.fontSizeScaleFactor=1.5;}
+    if(kind==="noFontInfo"){delete baseInfo.fontSizeScaleFactor;delete baseInfo.fontSizeSetting;}
+    if(kind==="noAppBaseInfo")delete wxMock.getAppBaseInfo;
+    await returnFromHidden();flushNextTicks();expect(restoredOffsets()).toContain(800);
   });
 
   it.each(["onHide","onUnload"])("drops a matching response delivered after%s",async(lifecycle)=>{

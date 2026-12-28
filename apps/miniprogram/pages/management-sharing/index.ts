@@ -68,8 +68,13 @@ Page({
  onUnload(){this.onHide();this.stopSync();this.alive=false;this.setData({...empty});},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
  current(epoch?:number){return this.alive&&this.visible&&(epoch===undefined||epoch===this.epoch)&&this.session===getApp<IAppOption>().globalData.sessionToken&&this.context===commerceContextRevision();},
+ checkOwner(epoch:number){
+  if(this.current(epoch))return true;
+  if(this.alive&&this.visible&&epoch===this.epoch)this.clearAccess('登录状态已变化，请重新登录');
+  return false;
+ },
  async load(more=false){if(!this.current())return;const epoch=++this.epoch;this.setData({loading:true,error:''});try{
-  const authority=await authorityProjection(this);if(!this.current(epoch))return;const has=(c:string)=>authority.capabilities.includes(c as any),tabs=[];
+  const authority=await authorityProjection(this);if(!this.checkOwner(epoch))return;const has=(c:string)=>authority.capabilities.includes(c as any),tabs=[];
   if(has('member.manage')||has('commission.read'))tabs.push({id:'officers',label:'分享官'});if(has('commission.rate.manage'))tabs.push({id:'policy',label:'规则'});if(has('commission.read')||has('commission.settlement.approve'))tabs.push({id:'orders',label:'推广订单'});
   if(this.target.memberId){const allowed=new Set(['officers','orders']);for(let i=tabs.length-1;i>=0;i--)if(!allowed.has(tabs[i]!.id))tabs.splice(i,1);}
   if(!tabs.length)throw {code:'CAPABILITY_REQUIRED',title:'当前账号没有分享官管理权限'};const tab=tabs.some(t=>t.id===this.data.tab)?this.data.tab:tabs[0]!.id;
@@ -77,10 +82,10 @@ Page({
   this.setData({tabs,tab});
   const section=tab;
   const orderId=section==='orders'?this.target.orderId:'';
-  const result=await officerRead(this,`/v1/management/sharing-officer?section=${section}&limit=20${tab==='officers'?'&filter='+this.data.filter:''}${more&&this.data.nextCursor?'&cursor='+encodeURIComponent(this.data.nextCursor):''}${this.target.memberId?'&memberId='+encodeURIComponent(this.target.memberId):''}${orderId?'&orderId='+encodeURIComponent(orderId):''}`);if(!this.current(epoch))return;
+  const result=await officerRead(this,`/v1/management/sharing-officer?section=${section}&limit=20${tab==='officers'?'&filter='+this.data.filter:''}${more&&this.data.nextCursor?'&cursor='+encodeURIComponent(this.data.nextCursor):''}${this.target.memberId?'&memberId='+encodeURIComponent(this.target.memberId):''}${orderId?'&orderId='+encodeURIComponent(orderId):''}`);if(!this.checkOwner(epoch))return;
   const page:any[]=result.items??[];
   const rows=tab==='officers'?await Promise.all(page.map(prepareOfficerRow)):page.map(viewRow);
-  if(!this.current(epoch))return;
+  if(!this.checkOwner(epoch))return;
   const items=more?(tab==='officers'?[...new Map([...this.data.items,...rows].map(row=>[row.memberId,row])).values()]:[...this.data.items,...rows]):rows;
   const policy=result.policy?{...result.policy,fixedRate:fixedCommission(result.policy)}:null;
   this.setData({loading:false,memberId:result.memberId,scope:result.scope,policy,items,officerGroups:tab==='officers'?groupOfficerRows(items):[],nextCursor:result.nextCursor??null,hasMore:Boolean(result.hasMore),pending:officerPending(result.memberId)});
@@ -93,11 +98,15 @@ Page({
     this.selectOfficer({currentTarget:{dataset:{id:this.target.memberId}}} as any);
    }
   }
- }catch(e){if(this.current(epoch)){
-   if(revoked(e))this.setData({...empty,error:officerError(e)});
+ }catch(e){if(this.checkOwner(epoch)){
+   if(revoked(e))this.clearAccess(officerError(e));
    else this.setData({error:officerError(e)});
-  }}finally{if(this.current(epoch))this.setData({loading:false,busy:false});wx.stopPullDownRefresh();}},
- retry(){if(!this.data.busy)void this.load();},
+  }}finally{if(this.checkOwner(epoch))this.setData({loading:false,busy:false});wx.stopPullDownRefresh();}},
+ retry(){
+  if(!this.alive||!this.visible||this.data.busy)return;
+  if(!this.current())this.onShow();
+  else void this.load();
+ },
  onPullDownRefresh(){if(this.data.customerPanel){this.selectComponent('#customerManager')?.refresh();return;}if(!this.data.busy&&!this.data.sheet)void this.load();else wx.stopPullDownRefresh();},
  more(){if(!this.data.loading&&!this.data.busy&&this.data.hasMore)void this.load(true);},
  changeTab(e:unknown){const tab=sectionTabValue(e);if(this.data.busy||this.data.pending||this.data.sheet||!this.data.tabs.some(t=>t.id===tab)||tab===this.data.tab)return;cancelPageReads(this);this.epoch++;this.setData({tab,items:[],officerGroups:[],nextCursor:null,hasMore:false});void this.load();},
@@ -128,7 +137,7 @@ Page({
   const selected=this.data.selected;
   if(!this.current()||this.data.sheet!=='officer'||!selected||this.data.reviewLoading)return;
   const epoch=this.epoch,attempt=++this.reviewAttempt;
-  const current=()=>this.current(epoch)&&this.reviewAttempt===attempt&&this.data.sheet==='officer'&&this.data.selected?.memberId===selected.memberId;
+  const current=()=>this.reviewAttempt===attempt&&this.checkOwner(epoch)&&this.data.sheet==='officer'&&this.data.selected?.memberId===selected.memberId;
   this.setData({reviewLoading:true,reviewError:'',reviewStale:false});
   try{
    const result=await officerRead(this,`/v1/management/sharing-officer?section=officer-detail&memberId=${encodeURIComponent(selected.memberId)}&version=${selected.version}`);
@@ -139,7 +148,7 @@ Page({
    }
    this.setData({review:officerReviewView(result.detail)});
   }catch(error){if(current()){
-   if(revoked(error)){this.setData({...empty,error:officerError(error)});return;}
+   if(revoked(error)){this.clearAccess(officerError(error));return;}
    this.setData({reviewError:officerError(error),reviewStale:(error as {code?:string}).code==='VERSION_CONFLICT'});
   }}finally{if(current())this.setData({reviewLoading:false});}
  },
@@ -182,7 +191,7 @@ Page({
   const selected=this.data.selected;
   if(!this.current()||!selected||this.data.sheet!=='order'||this.data.historyLoading||this.data.busy)return;
   const epoch=this.epoch,attempt=++this.historyAttempt;
-  const current=()=>this.current(epoch)&&attempt===this.historyAttempt&&this.data.sheet==='order'&&this.data.selected?.id===selected.id&&(!quiet||!this.data.busy);
+  const current=()=>attempt===this.historyAttempt&&this.checkOwner(epoch)&&this.data.sheet==='order'&&this.data.selected?.id===selected.id&&(!quiet||!this.data.busy);
   this.stopSync();
   if(!quiet)this.setData({historyLoading:true,historyError:'',error:''});
   try{
@@ -215,7 +224,7 @@ Page({
     ...(quiet&&prior.length?{}:{historyCursor:data.nextCursor??null,historyMore:!!data.hasMore})});
   }catch(e){
    if(!current())return;
-   if(revoked(e))this.setData({...empty,error:officerError(e)});
+   if(revoked(e))this.clearAccess(officerError(e));
    else{
     const issue=e as {status?:number;code?:string};
     const transient=issue?.code==='NETWORK_ERROR'||issue?.code==='NETWORK_TIMEOUT'||[502,503,504].includes(issue?.status??0);
@@ -333,7 +342,43 @@ Page({
    this.closeAll();
    const title=action==='retry_profit'?'已提交核验':action==='officer_state'&&result.state==='active'?(selected.state==='suspended'?'资格已恢复':'分享官已开通'):'已保存';
    wx.showToast({title,icon:'none'});await this.load();
-  }catch(error){if(this.current(epoch))this.setData({error:officerError(error),pending:officerPending(this.data.memberId)});}finally{if(this.current(epoch))this.setData({busy:false});}},
- async recover(e:WechatMiniprogram.TouchEvent){const p=this.data.pending;if(!p||this.data.busy)return;const epoch=this.epoch;this.setData({busy:true,error:''});try{const r=await resolveOfficerPending(p,e.currentTarget.dataset.abandon===true);if(!this.current(epoch))return;if(r.state==='not_found')this.setData({error:'尚未执行，可结束这次请求后重新填写。'});else{this.closeAll();this.setData({pending:null});await this.load();}}catch(e){if(this.current(epoch))this.setData({error:officerError(e)});}finally{if(this.current(epoch))this.setData({busy:false});}},
+  }catch(error){this.commandFailed(epoch,error);}
+  finally{if(this.current(epoch))this.setData({busy:false});}
+ },
+ clearAccess(message:string){
+  this.stopSync();
+  this.epoch++;this.reviewAttempt++;this.historyAttempt++;
+  cancelPageReads(this);
+  this.setData({...empty,loading:false,busy:false,decisionLabel:'',decisionState:'',error:message});
+ },
+ commandFailed(epoch:number,error:unknown){
+  // A 401 can clear the token before the request rejects. Never discard a newer page's data.
+  if(!this.alive||!this.visible||epoch!==this.epoch)return;
+  const {status,code}=(error??{}) as {status?:number;code?:string};
+  if(!this.current(epoch)||status===401||code==='AUTH_REVOKED'){
+   this.clearAccess('登录状态已变化，请重新登录');
+   return;
+  }
+  // Self-review and beneficiary conflicts also return 403 without revoking the operator's grant.
+  if(code==='CAPABILITY_REQUIRED'||(status===403&&!code)){
+   this.clearAccess('分享官管理权限已变化，请重新核对');
+   return;
+  }
+  this.setData({error:officerError(error),pending:officerPending(this.data.memberId)});
+ },
+ async recover(e:WechatMiniprogram.TouchEvent){
+  const p=this.data.pending;
+  if(!p||this.data.busy||this.data.loading||!this.current())return;
+  const epoch=this.epoch;
+  this.setData({busy:true,error:''});
+  try{
+   const r=await resolveOfficerPending(p,e.currentTarget.dataset.abandon===true);
+   if(!this.current(epoch))return;
+   if(r.redacted){this.clearAccess('操作已完成，当前账号无权查看结果');return;}
+   if(r.state==='not_found')this.setData({error:'尚未执行，可结束这次请求后重新填写。'});
+   else{this.closeAll();this.setData({pending:null});await this.load();}
+  }catch(error){this.commandFailed(epoch,error);}
+  finally{if(this.current(epoch))this.setData({busy:false});}
+ },
 
 });

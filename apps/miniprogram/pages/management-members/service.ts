@@ -41,7 +41,7 @@ export function rowView(r:UserRow,fields:Column[],selected:string[]=[]){
  return {...r,selected:selected.includes(r.id),cells:fields.map(f=>({...f,value:values[f.id]??'—'}))};}
 
 // Size a numeric column once for every visible row. The template scales these
-// design widths with the same system root font as the header and values.
+// design widths with the same fixed root as the header and values.
 export function memberTable(rows:UserRow[],columns:Column[],selected:string[]){
   const fields=columns.map(field=>({...field}));
   const items=rows.map(row=>rowView(row,fields,selected));

@@ -1,5 +1,7 @@
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
-import { authorityProjection, requireCapability } from "../../services/authority";
+import { authorityProjection } from "../../services/authority";
+import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
+import { commerceContextRevision } from "../../services/commerce-command-store";
 import { centsToYuan } from "../../services/commerce";
 import { orderThumbnail } from "../../services/catalog";
 import { shipmentCarriers, matchShipmentCarrier, scanShipmentNumber, type ShipmentCarrier, clientOperationKey, orderLineSummary, orderPaymentReviewLabel, orderSkuLabel, type CommerceOrder, type ManagementOrderAddress, type NoCourierDelivery, type OrderShipment } from "../../services/orders";
@@ -57,7 +59,7 @@ function chooseNoCourierDelivery():Promise<NoCourierDelivery|null>{
 }
 Page({
   dismissNativeKeyboardOnTap,
- lastReadToken:"",
+ lastReadToken:"",lastRevision:-1,
  capabilities:[] as string[],
  refreshTimer:null as ReturnType<typeof setInterval>|null,
  refreshInFlight:null as Promise<void>|null,
@@ -82,37 +84,56 @@ Page({
    this.scanReady=true;
    this.applyScan();
   }
-  if(this.data.pageAlive&&!this.refreshTimer)this.refreshTimer=setInterval(()=>void this.recheckOrder(),10_000);
  },
  onHide(){
+  this.data.pageAlive=false;
   this.scanReady=false;
   if(this.dispatchScan)this.dispatchScan.hidden=true;
+  this.clearOrderView();
+ },
+ clearOrderView(){
+  stopWatchingSessionRejection(this);
   if(this.refreshTimer!==null)clearInterval(this.refreshTimer);
   this.refreshTimer=null;this.refreshInFlight=null;this.pullRefreshAttempt+=1;this.pullSample=null;
-  this.data.pageAlive=false;this.data.epoch+=1;this.pendingDispatch=null;this.capabilities=[];cancelPageReads(this);
+  this.data.epoch+=1;this.pendingDispatch=null;this.capabilities=[];cancelPageReads(this);
   this.caseSnapshot=null;
   this.resetCaseImages();
   this.setData({carriers:[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersLoading:false,carriersError:"",order:null,shipment:null,deliveryAddress:null,
+   shipmentLabel:"",shippedLabel:"",syncLabel:"",messageLabel:"",scanError:"",loading:false,navigating:false,
    canReadShipment:false,canDispatch:false,canOpenAftersale:false,...emptyAftersale,decisionBusy:false,decisionRetry:false,decisionFeedback:"",
    form:emptyForm(),correcting:false,shippingQueryPending:false,autoCarrier:false,manualCarrier:false,carrierSuggestions:[],dispatchBusy:false,dispatchRecovery:false,dispatchMessage:"",shipmentLoading:false,shipmentError:"",refreshing:false,...idleOrderPull});
  },
  onUnload(){this.onHide();this.dispatchScan=null;this.pendingDecision=null;this.pendingShippingQuery=null;},
- current(epoch:number,token:string){return this.data.pageAlive&&this.data.epoch===epoch&&token===getApp<IAppOption>().globalData.sessionToken;},
+ revokeOrderAccess(epoch:number){
+  if(!this.data.pageAlive||epoch!==this.data.epoch)return;
+  this.clearOrderView();
+  this.dispatchScan=null;this.pendingDecision=null;this.pendingShippingQuery=null;
+  this.setData({error:"登录状态或订单权限已变化，请重新核验。"});
+ },
+ current(epoch:number,token:string){
+  if(!this.data.pageAlive||this.data.epoch!==epoch||this.lastReadToken&&this.lastReadToken!==token)return false;
+  if(token===getApp<IAppOption>().globalData.sessionToken&&(this.lastRevision<0||this.lastRevision===commerceContextRevision()))return true;
+  if(this.lastReadToken===token)this.revokeOrderAccess(epoch);
+  return false;
+ },
  normalize(order:CommerceOrder<ManagementOrderAddress>){return {...order,statusLabel:order.aftersale?aftersaleLabels[order.aftersale.phase]:order.status==="paid"&&(order.refundedCents??0)>0?(order.refundedCents!>=order.totalCents?"已退款":"部分退款"):(orderPaymentReviewLabel(order)??labels[order.status]??order.status),totalYuan:centsToYuan(order.totalCents),creditYuan:centsToYuan(order.creditTenderCents),cashYuan:centsToYuan(order.cashPayableCents),createdLabel:beijingDateTimeLabel(order.createdAt),lines:order.lines.map(line=>({...line,skuLabel:orderSkuLabel(line),image:orderThumbnail(line.productCode,line.image,'/pages/management-order-detail/assets'),unitPriceYuan:centsToYuan(line.unitPriceCents),totalYuan:centsToYuan(line.totalCents)})),addressSummary:order.address?`${order.address.province}${order.address.city===order.address.province?'':order.address.city}${order.address.district}`:""};},
  async load(){
   if(this.data.dispatchBusy||this.data.decisionBusy)return;
   const epoch=++this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
-  if(this.lastReadToken!==token){this.pendingDecision=null;this.pendingShippingQuery=null;}
-  this.lastReadToken=token;
+  const revision=commerceContextRevision();
+  if(this.lastReadToken!==token||this.lastRevision!==revision){this.pendingDecision=null;this.pendingShippingQuery=null;this.dispatchScan=null;}
+  this.lastReadToken=token;this.lastRevision=revision;
+  watchSessionRejection(this,()=>this.revokeOrderAccess(epoch));
   this.pendingDispatch=null;this.capabilities=[];this.caseSnapshot=null;
   this.resetCaseImages();
   this.setData({order:null,shipment:null,deliveryAddress:null,canReadShipment:false,canDispatch:false,canOpenAftersale:false,...emptyAftersale,
    decisionRetry:false,decisionFeedback:"",scanError:"",correcting:false,autoCarrier:false,manualCarrier:false,form:emptyForm(),carrierSuggestions:[],shippingQueryPending:!!this.pendingShippingQuery,loading:true,error:"",shipmentError:"",dispatchRecovery:false,dispatchMessage:this.pendingShippingQuery?"上次查询结果待核对。":""});
   if(this.data.invalidId){if(this.current(epoch,token))this.setData({loading:false,error:"请从订单列表选择一笔订单。"});return;}
-  const allowed=await requireCapability("commerce.order.read");
-  if(!this.current(epoch,token))return;
-  if(!allowed){this.setData({loading:false,error:"当前账号没有订单查看权限。"});return;}
-  try{const order=await managementOrder(this.data.id,this);
+  try{
+   const allowed=await authorityProjection(this);
+   if(!this.current(epoch,token))return;
+   if(!allowed?.capabilities.includes("commerce.order.read")){this.setData({loading:false,error:"当前账号没有订单查看权限。"});return;}
+   const order=await managementOrder(this.data.id,this);
    if(!this.current(epoch,token))return;
    if(order.id!==this.data.id)throw Error("Invalid order details");
    this.capabilities=allowed.capabilities;
@@ -126,7 +147,12 @@ Page({
     canReadShipment?this.readShipment(epoch,token):undefined,
     canOpenAftersale&&caseId?this.readAftersale(caseId,epoch,token):undefined
    ]);
-  }catch(error){if(this.current(epoch,token))this.setData({loading:false,error:(error as {title?:string}).title??"暂时无法查看订单详情，请重试或返回列表。"});}
+   if(this.current(epoch,token)&&!this.refreshTimer)this.refreshTimer=setInterval(()=>void this.recheckOrder(),10_000);
+  }catch(error){
+   if(!this.current(epoch,token))return;
+   if([401,403].includes((error as {status?:number})?.status??0))this.revokeOrderAccess(epoch);
+   else this.setData({loading:false,error:(error as {title?:string}).title??"暂时无法查看订单详情，请重试或返回列表。"});
+  }
  },
  canRefreshOrder(){
   return this.data.pageAlive&&!this.data.invalidId&&!this.data.loading&&!this.data.shipmentLoading&&!this.data.navigating
@@ -207,7 +233,7 @@ Page({
    if(caseId&&this.data.canOpenAftersale)await this.readAftersale(caseId,epoch,token);
   }catch(error){
    if(!current())return;
-   if([401,403].includes((error as {status?:number}).status??0))await this.load();
+   if([401,403].includes((error as {status?:number}).status??0))this.revokeOrderAccess(epoch);
    else if(fromPull&&this.data.order)wx.showToast({title:"订单暂未更新，请重试",icon:"none"});
   }
  },
@@ -439,7 +465,8 @@ Page({
    return true;
   }catch(error){if(this.current(epoch,token)){const status=(error as {status?:number}).status;
    const denied=status===401||status===403||status===404;
-   if(!background||denied)this.setData({shipment:null,deliveryAddress:null,canDispatch:false,shipmentError:(error as {title?:string}).title??"暂时无法核验履约状态，请稍后重试。",...(denied?{canReadShipment:false,order:null,form:emptyForm(),error:"登录状态或履约权限已变化，请返回管理中心重试。"}:{})});}
+   if(denied)this.revokeOrderAccess(epoch);
+   else if(!background)this.setData({shipment:null,deliveryAddress:null,canDispatch:false,shipmentError:(error as {title?:string}).title??"暂时无法核验履约状态，请稍后重试。"});}
    return false;
   }finally{if(!background&&this.current(epoch,token))this.setData({shipmentLoading:false});}
  },
@@ -465,8 +492,8 @@ Page({
    this.setData({carriers:result.carriers,carrierLabels:["请选择快递公司",...result.carriers.map(r=>r.name)],carrierIndex:result.carriers.findIndex(r=>r.id===this.data.form.carrierCode)+1});
   }catch(error){if(this.current(epoch,token)){
    const denied=[401,403].includes((error as {status?:number})?.status??0);
-   this.setData({carriers:[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersError:denied?"履约权限已变化，请重新打开订单":"快递列表暂未读取，可重试或手动填写",
-    ...(denied?{canReadShipment:false,canDispatch:false,order:null,shipment:null,deliveryAddress:null,form:emptyForm(),error:"登录状态或履约权限已变化，请返回管理中心重试。"}:{})});
+   if(denied)this.revokeOrderAccess(epoch);
+   else this.setData({carriers:[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersError:"快递列表暂未读取，可重试或手动填写"});
   }}finally{if(this.current(epoch,token))this.setData({carriersLoading:false});}
  },
  toggleManualCarrier(){
@@ -592,7 +619,7 @@ Page({
   }catch(error){if(this.current(epoch,token)){
    const status=(error as {status?:number}).status;
    if(status&&status<500){this.pendingShippingQuery=null;this.setData({shippingQueryPending:false});}
-   if(status===401||status===403)this.setData({order:null,shipment:null,deliveryAddress:null,canReadShipment:false,canDispatch:false,form:emptyForm(),error:"登录状态或履约权限已变化，请返回管理中心重试。"});
+   if(status===401||status===403)this.revokeOrderAccess(epoch);
    else if(status===409){this.setData({correcting:false,dispatchMessage:(error as {title?:string}).title??"订单或运单状态已更新，请重新核对。"});await this.readShipment(epoch,token);}
    else this.setData({dispatchMessage:this.pendingShippingQuery?"查询结果待核对，重试会沿用原记录。":(error as {title?:string}).title??"暂时无法核对微信结果。"});
   }}finally{if(this.current(epoch,token))this.setData({dispatchBusy:false});}
@@ -632,7 +659,7 @@ Page({
   }catch(error){if(this.current(epoch,token)){
    const problem=error as {status?:number;code?:string;title?:string};
    if(!this.pendingDispatch){this.setData({dispatchMessage:'确认窗口暂时无法打开，已保留待填写的信息。'});}
-   else if(problem.status===401||problem.status===403){this.pendingDispatch=null;this.setData({order:null,shipment:null,deliveryAddress:null,canReadShipment:false,canDispatch:false,form:emptyForm(),dispatchRecovery:false,error:"登录状态或履约权限已变化，请返回管理中心重试。"});}
+   else if(problem.status===401||problem.status===403)this.revokeOrderAccess(epoch);
    else if(problem.status===422){this.pendingDispatch=null;this.setData({dispatchRecovery:false,dispatchMessage:problem.title??"发货信息未通过校验，请核对后重试。"});}
    else if(problem.status===409){this.setData({dispatchBusy:false});await this.load();
     if(this.current(this.data.epoch,token)&&this.data.order)this.setData({dispatchMessage:problem.title??'订单状态已变化，请核对最新记录。'});}

@@ -89,7 +89,7 @@ Component({
    const epoch=runtime(this).epoch,target=this.properties.memberId;this.setData({copyBusy:true});
    try{let text='';
     if(kind==='wechat'){const r=await userRead<any>(this,'/v1/management/users/'+target+'/sections/profile');text=r.data?.wechatHandle||'';}
-    else{const r=await request<any>({path:'/v1/management/users/'+target+'/contact',method:'POST',data:{kind,...(addressId?{addressId}:{})}});const a=r.address;text=kind==='phone'?r.phone||'':a?[a.recipientName+' · '+a.phone,[a.province,a.city,a.district,a.detail].filter(Boolean).join(' ')].join('\n'):'';}
+    else{const r=await request<any>({path:'/v1/management/users/'+target+'/contact',method:'POST',data:{kind,...(addressId?{addressId}:{})}});const a=r.address;text=kind==='phone'?r.phone||'':a?[a.recipientName+' · '+a.phone,[a.province,a.city===a.province?'':a.city,a.district,a.detail].filter(Boolean).join(' ')].join('\n'):'';}
     if(!this.current(epoch))return;if(!text){wx.showToast({title:'暂无可复制内容',icon:'none'});return;}
     await wx.setClipboardData({data:text});
    }catch(e){if(this.current(epoch)){if([401,403,404].includes((e as {status?:number}).status??0))this.setData({...clean,error:userError(e)});else wx.showToast({title:userError(e),icon:'none'});}}

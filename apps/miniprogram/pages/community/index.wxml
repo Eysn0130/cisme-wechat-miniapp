@@ -1,4 +1,4 @@
-<page-meta root-font-size="system" page-style="{{publishEntryOpen?'overflow:hidden;':''}}"/>
+<page-meta root-font-size="16px" page-style="{{publishEntryOpen?'overflow:hidden;':''}}"/>
 <import src="../../templates/community-feed.wxml"/>
 <view class="page community-page {{!motionActive || reducedMotion ? 'loading--still' : ''}} {{reducedMotion ? 'community-page--reduced' : ''}}" style="{{chromeStyle}}">
   <view class="community-head" aria-hidden="{{publishEntryOpen}}">

@@ -1844,3 +1844,30 @@ it('distinguishes the current and original terms without giving an early claim i
  expect(detail).toContain('买家确认收货后需等待 {{order.releaseDays}} 天');
  expect(detail).not.toMatch(/立即申请|立即提取|policy.releaseDays|刷新/);
 });
+
+it('removes visible earnings, QR assets and order details when the session is revoked, even before a refresh finishes',async()=>{
+ const {recordSessionRejection,requestEnvironment}=await import('../../apps/miniprogram/services/session-rejection');
+ const stale=deferred();m.read.mockReturnValueOnce(stale.promise);
+ const p=await mount('consumer');p.onShow();await flush();
+ p.setData({wallet:approvedReview,items:[{id:'order'}],selected:{id:'order'},history:[{id:'private-history'}],
+  memberId:owner,share:{path:'private'},assets:{qr:'private'},hasDashboard:true,sheet:'detail',requestingAll:true,busy:true});
+ const token=m.token,revision=m.context,environment=requestEnvironment();
+ m.token='';m.context++;
+ recordSessionRejection({token,environment,revision,mayRedirect:false});await flush();
+ expect(p.data).toMatchObject({wallet:null,items:[],selected:null,memberId:'',history:[],hasDashboard:false,requestingAll:false,busy:false,loading:false,assets:null,share:null,sheet:''});
+ expect(p.data.error).toContain('登录');
+ expect(wx.navigateTo).not.toHaveBeenCalled();
+ stale.resolve(approvedReview);await flush();
+ expect(p.data.wallet).toBeNull();expect(p.data.selected).toBeNull();
+ p.onHide();
+});
+
+it('does not apply an old rejection after the sharing page switches owner',async()=>{
+ const {recordSessionRejection,requestEnvironment}=await import('../../apps/miniprogram/services/session-rejection');
+ const p=await mount('consumer');m.read.mockResolvedValue(wallet);p.onShow();await flush();
+ const token=m.token,revision=m.context,environment=requestEnvironment();
+ m.token='';m.context++;recordSessionRejection({token,environment,revision,mayRedirect:false});
+ p.onHide();m.token='new-owner';p.onShow();await flush();
+ expect(p.data.wallet).not.toBeNull();expect(p.data.error).toBe('');
+ p.onHide();
+});

@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <view class="chrome-root" style="{{chromeStyle}}">
   <view class="product-nav" aria-hidden="{{sheetOpen}}"><view class="topbar product-topbar"><button class="topbar__back {{leaving ? 'control--disabled' : ''}}" bindtap="back" disabled="{{leaving}}" aria-label="返回商城"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button><text class="topbar__title">商品详情</text></view>
     <view class="product-tabs"><section-tabs id="page-tabs" items="{{[{id:'goods',label:'商品'},{id:'details',label:'详情'},{id:'reviews',label:'评价'}]}}" value="{{anchor}}" label="商品详情分类" bindchange="jumpAnchor" reselect="{{true}}"/></view>

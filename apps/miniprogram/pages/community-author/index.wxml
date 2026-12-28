@@ -1,4 +1,4 @@
-<page-meta root-font-size="system" page-style="{{bioOpen ? 'overflow:hidden;' : ''}}"/>
+<page-meta root-font-size="16px" page-style="{{bioOpen ? 'overflow:hidden;' : ''}}"/>
 <import src="../../templates/community-feed.wxml"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root" style="{{chromeStyle}}">
   <view class="topbar" aria-hidden="{{bioOpen}}"><button class="topbar__back {{bioBusy ? 'control--disabled' : ''}}" bindtap="back" disabled="{{bioBusy}}" aria-label="返回上一页"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button><text class="topbar__title">{{mine || author.isMine ? '我的社区' : '社区作者'}}</text></view>
