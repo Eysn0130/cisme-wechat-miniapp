@@ -305,3 +305,19 @@ it.each(['scope','operator'])('never writes or shares a stale CSV after losing %
  expect(writeFileSync).not.toHaveBeenCalled();expect(shareFileMessage).not.toHaveBeenCalled();
  expect(page.data.exporting).toBe(cause==='operator');
 });
+
+it('aligns member headers and body columns even when a later row has very large totals', async()=>{
+ const {memberTable,columns}=await import('../../apps/miniprogram/pages/management-members/service');
+ const available=columns('profile',{...scope,moderate:false}).slice(0,3);
+ const values=[row,{...row,id:other,displayName:'长昵称'.repeat(12),userCode:'CMZZZZZZZZZZ',points:{...row.points,available:12345678}}];
+ const {fields,items}=memberTable(values as Parameters<typeof memberTable>[0],available,[other]);
+ // Four 12px glyphs plus 8px horizontal padding and a rounding allowance.
+ expect(fields.find(field=>field.label==='已付订单')!.width).toBeGreaterThanOrEqual(4*12+8+2);
+ expect(available.reduce((sum,field)=>sum+field.width,150+44)).toBeLessThanOrEqual(361-24);
+ expect(48+5.25*26+(available[0]!.width+available[1]!.width)*26/16).toBeLessThanOrEqual(361-24);
+ expect(fields[0]!.width).toBeGreaterThan(available[0]!.width);
+ expect(items[1]).toMatchObject({displayName:values[1]!.displayName,userCode:'CMZZZZZZZZZZ',selected:true});
+ for(const item of items)expect(item.cells.map(cell=>cell.width)).toEqual(fields.map(field=>field.width));
+ expect(items[1]!.cells[0]!.value).toBe('12,345,678');
+ expect(memberTable([],available,[]).fields).toEqual(available);
+});

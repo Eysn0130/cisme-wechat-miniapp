@@ -1,14 +1,27 @@
 <template name="recorded-commands">
-  <view class="state" aria-live="polite">
-    <view wx:if="{{!compact}}">历史处理记录</view>
-    <view wx:if="{{!compact}}">付款及到账情况以订单和收款账户为准。</view>
-    <view wx:for="{{recordedGroups}}" wx:key="kind" wx:for-item="group">
-      <view>{{group.title}}</view>
-      <view wx:for="{{group.rows}}" wx:key="id" wx:for-item="fact"><view>{{fact.createdLabel}} · {{fact.label}}</view><text selectable="{{true}}">记录编号 {{fact.id}}</text></view>
-      <text wx:if="{{group.loading}}">正在核对…</text>
-      <text wx:elif="{{group.error}}">{{group.error}}</text>
-      <text wx:elif="{{!group.rows.length}}">暂无记录。</text>
-      <button wx:if="{{group.nextCursor}}" class="text-button" data-kind="{{group.kind}}" bindtap="moreRecordedCommands" disabled="{{group.loading}}">继续查看{{group.title}}</button>
+  <view wx:if="{{recordedChecking||recordedGroups.length}}" class="commission-section">
+    <view class="commission-section__heading">
+      <strong aria-role="heading">历史处理记录</strong>
+      <text wx:if="{{recordedChecking}}" aria-role="status" aria-live="polite">正在核对…</text>
+      <text wx:elif="{{recordedEmpty}}" aria-role="status" aria-live="polite">暂无记录</text>
+    </view>
+    <text class="commission-muted">付款及到账情况以订单和收款账户为准。</text>
+    <block wx:for="{{recordedGroups}}" wx:key="kind" wx:for-item="group">
+      <view wx:if="{{group.rows.length||group.nextCursor||(group.error&&!recordedFailure)}}" class="recorded-group">
+        <text class="recorded-title" aria-role="heading">{{group.title}}</text>
+        <view wx:for="{{group.rows}}" wx:key="id" wx:for-item="fact" class="recorded-item">
+          <text>{{fact.label}}</text>
+          <text class="recorded-meta">{{fact.createdLabel}}</text>
+          <text class="recorded-meta" selectable="{{true}}">记录编号 {{fact.id}}</text>
+        </view>
+        <text wx:if="{{group.error&&(group.nextCursor||!recordedFailure)}}" class="recorded-error" aria-role="alert" aria-live="assertive">{{group.error}}</text>
+        <button wx:if="{{group.nextCursor}}" class="text-button recorded-action {{group.loading?'text-button--disabled':''}}" data-kind="{{group.kind}}" bindtap="moreRecordedCommands" disabled="{{group.loading}}" aria-live="polite">{{group.loading?'正在核对…':group.error?'重试加载'+group.title:'继续查看'+group.title}}</button>
+      </view>
+    </block>
+    <view wx:if="{{recordedFailure}}" class="recorded-group">
+      <text class="recorded-title">{{recordedFailure.title}}</text>
+      <text class="recorded-error" aria-role="alert" aria-live="assertive">{{recordedFailure.message}}</text>
+      <button class="text-button recorded-action" bindtap="loadRecordedHistory">重新查询全部记录</button>
     </view>
   </view>
 </template>

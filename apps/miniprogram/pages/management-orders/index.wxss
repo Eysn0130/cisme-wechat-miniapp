@@ -5,7 +5,8 @@
 .management-orders-tools{margin-bottom:18rpx}
 .management-orders-links,.management-order-dates{display:flex;align-items:center;color:var(--cisme-ink-muted,#6e6074);font-size:var(--cisme-text-small)}
 .management-orders-links{justify-content:space-between;gap:10rpx;flex-wrap:wrap;min-height:44px}
-.management-order-count{flex:1 0 auto;font-weight:500;white-space:nowrap}
+.management-order-count{font-weight:500;white-space:nowrap}
+.management-orders-actions{display:flex;flex:none;flex-wrap:wrap;justify-content:flex-end;gap:8rpx 12rpx;max-width:100%;margin-left:auto}
 .management-orders-links .text-button,.management-order-dates .text-button{min-height:44px;min-width:44px;padding:0 6rpx;margin:0;color:#603c75}
 .management-order-dates{gap:0 10rpx;padding:4rpx 10rpx;border-radius:var(--cisme-radius-control);background:var(--cisme-card)}
 .management-order-dates .text-button{flex:none;white-space:nowrap}

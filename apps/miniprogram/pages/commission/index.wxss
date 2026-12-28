@@ -20,3 +20,11 @@
 .commission-credit__action{margin-top:18rpx}.commission-credit__row>view{min-width:0}.commission-credit__row small{font-variant-numeric:tabular-nums}
 .commission-section__heading .commission-credit{color:var(--cisme-plum);font-size:var(--cisme-text-action);font-weight:600;font-variant-numeric:tabular-nums}
 .commission-section button{white-space:normal;overflow-wrap:anywhere}
+.recorded-group{margin-top:20rpx;padding-top:20rpx;border-top:1rpx solid var(--cisme-line);overflow-wrap:anywhere}
+.recorded-title{display:block;color:var(--cisme-ink);font-size:var(--cisme-text-body);font-weight:600}
+.recorded-item{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4rpx 12rpx;padding-top:16rpx;color:var(--cisme-plum);font-size:var(--cisme-text-body)}
+.recorded-item+.recorded-item{margin-top:16rpx;border-top:1rpx solid var(--cisme-line)}
+.recorded-meta{min-width:0;color:var(--cisme-muted);font-size:var(--cisme-text-small);font-variant-numeric:tabular-nums}
+.recorded-meta:last-child{flex-basis:100%}
+.recorded-error{display:block;margin-top:12rpx;color:var(--cisme-danger);font-size:var(--cisme-text-body)}
+.recorded-action{max-width:100%;min-height:var(--cisme-hit-target);margin:8rpx 0 0;padding:0;font-size:var(--cisme-text-body)}

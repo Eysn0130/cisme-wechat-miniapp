@@ -21,7 +21,8 @@
 .post-row__excerpt{color:var(--cisme-muted);font-size:var(--cisme-text-body);line-height:1.6}
 .post-row__author,.post-row__footer{flex-wrap:wrap;justify-content:space-between;color:var(--cisme-muted);font-size:var(--cisme-text-small);line-height:1.5}
 .post-row__author{margin:20rpx 0}
-.post-row__identity{flex:1 1 9rem;min-width:0}
+.post-row__identity{flex:1 1 5rem;min-width:0}
+.post-row__date{flex:none;max-width:100%;margin-left:auto}
 .post-row__name{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--cisme-ink)}
 .post-row__date,.post-row__stats{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .post-row__footer{gap:0 12rpx;padding-top:6rpx;border-top:1rpx solid var(--cisme-line)}

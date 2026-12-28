@@ -2,8 +2,16 @@ import { requireGuestCommunityAccess, requireMemberAccess } from "../../services
 import { cancelPageReads } from "../../services/page-requests";
 import {retainReadPresentation} from "../../services/read-presentation";
 import {catalogList} from "../../services/commerce";
-import {commerceShopItems} from "../../services/commerce-content";
+import {commerceShopItems as shopCatalog} from "../../services/commerce-content";
 import {currentChromeStyle} from "../../services/layout";
+
+// Only the display spans change. Keep product names and catalog identifiers intact.
+function volumeParts(text:string){
+  return text.split(/(\d{1,4}(?:\.\d{1,2})? ?(?:ml|l|毫升|升)(?![a-z]))/i);
+}
+function commerceShopItems(items:Parameters<typeof shopCatalog>[0]){
+  return shopCatalog(items).map(item=>({...item,nameParts:volumeParts(item.name),subtitleParts:volumeParts(item.subtitle||'')}));
+}
 
 Page({
   data:{chromeStyle:currentChromeStyle(),items:commerceShopItems([]),catalogLoaded:false,loading:true,navigating:false,loadAttempt: 0,pageAlive:true,error:""},
