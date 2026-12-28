@@ -32,11 +32,8 @@ const storyShareMenus = ['shareAppMessage', 'shareTimeline'];
 function readingBaseLayoutIdentity():string|null {
   try{
     const width=wx.getWindowInfo().windowWidth;
-    const base=wx.getAppBaseInfo();
-    const fontSize=Number.isFinite(base.fontSizeSetting)&&base.fontSizeSetting>0?base.fontSizeSetting:null;
-    const fontScale=Number.isFinite(base.fontSizeScaleFactor)&&base.fontSizeScaleFactor>0?base.fontSizeScaleFactor:null;
-    if(!Number.isFinite(width)||width<=0||(fontSize===null&&fontScale===null))return null;
-    return JSON.stringify([width,fontSize,fontScale]);
+    // The page uses a fixed 16px root. Only a viewport change invalidates the base geometry.
+    return Number.isFinite(width)&&width>0?String(width):null;
   }catch{return null;}
 }
 

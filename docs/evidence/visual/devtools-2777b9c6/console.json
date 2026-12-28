@@ -1,0 +1,53 @@
+{
+  "packageSourceSha256": "2777b9c68acb18b05b989513b760620ca45eb9b8afed6738877b66e6c98812a9",
+  "environment": "微信开发者工具，隔离数据",
+  "scope": "微信字号设置 26、用户管理与积分规则检查后抽查开发工具缓冲区。仅统计错误堆栈命中，不覆盖其他时段、注入故障及真机。",
+  "baseline": [
+    {
+      "time": "2026-12-28T10:24:34.969722+00:00",
+      "project": "sim",
+      "packageSourceSha256": "2777b9c68acb18b05b989513b760620ca45eb9b8afed6738877b66e6c98812a9",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lines": 0,
+      "categories": {},
+      "read": true,
+      "filter": "grep -i error"
+    }
+  ],
+  "observedStack": "clickCheckTask，TypeError，读取 null 的 0 属性，__dev__/WAServiceMainContext.js。该样本未见应用代码路径，未确认原因。",
+  "captures": [
+    {
+      "at": "2026-12-28T10:27:10.961912+00:00",
+      "filter": "grep -i error",
+      "packageSourceSha256": "2777b9c68acb18b05b989513b760620ca45eb9b8afed6738877b66e6c98812a9",
+      "bufferDigest": "6416e38e5bccc1672c0b25065956ab15e059cf4a9596d6a0ad00b99c8f35a086",
+      "lines": 5,
+      "counts": {
+        "TypeError": 3,
+        "200": 3,
+        "127.0.0.1": 3
+      },
+      "stackMarkers": {
+        "__dev__": 6,
+        "WAServiceMainContext.js": 6,
+        "clickCheckTask": 3
+      },
+      "scope": "开发者工具缓冲区抽查，可能含同一窗口早先测试。命中数量仅作诊断，未匹配不证明没有错误。"
+    }
+  ],
+  "classifications": [
+    {
+      "time": "2026-12-28T10:26:42.193199+00:00",
+      "project": "sim",
+      "packageSourceSha256": "2777b9c68acb18b05b989513b760620ca45eb9b8afed6738877b66e6c98812a9",
+      "sha256": "6416e38e5bccc1672c0b25065956ab15e059cf4a9596d6a0ad00b99c8f35a086",
+      "lines": 5,
+      "categories": {
+        "clickCheckTask": 3,
+        "other": 2
+      },
+      "read": true,
+      "filter": "grep -i error"
+    }
+  ]
+}

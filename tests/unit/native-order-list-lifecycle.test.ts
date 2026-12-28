@@ -22,6 +22,21 @@ describe.each(["orders","management-orders"])("owned list reads: %s",name=>{
   it("does not start retry or pagination while hidden",async()=>{await load();read.resolve({items:[item],nextCursor:"cursor"});await flush();page.onHide();m.request.mockClear();await page.load();await page.loadMore();expect(m.request).not.toHaveBeenCalled();});
   it("retains last verified display while refreshing but closes navigation until fresh facts",async()=>{await load();read.resolve({items:[item],nextCursor:null});await flush();read=later();void page.onShow();await flush();expect(page.data.items[0]?.totalYuan).toBe("12.34");page.open({currentTarget:{dataset:{id:item.id}}});expect(wx.navigateTo).not.toHaveBeenCalled();read.reject(new Error("synthetic unavailable"));await flush();expect(page.data.items[0]?.totalYuan).toBe("12.34");expect(page.data.error).not.toBe("");});
   it("clears retained sensitive display on forbidden refresh",async()=>{await load();read.resolve({items:[item],nextCursor:null});await flush();read=later();void page.onShow();await flush();read.reject({status:403,title:"synthetic revoked"});await flush();expect(page.data.items).toEqual([]);expect(page.data.nextCursor).toBeNull();});
+  it.each(["refresh","more"])("clears the old list when the transport dropped the token before a 401 during %s",async kind=>{
+    await load();read.resolve({items:[item],nextCursor:"cursor",totalCount:2});await flush();
+    read=later();const request=kind==="more"?page.loadMore():page.onShow();await flush();
+    expect(page.data.items[0].orderNumber).toBe("SYNTHETIC");
+    m.token="";read.reject({status:401,code:"AUTH_REVOKED"});await request;
+    expect(page.data).toMatchObject({coreReady:false,hasSnapshot:false,items:[],nextCursor:null,loading:false,refreshing:false,loadingMore:false});
+    if(name==="management-orders")expect(page.data).toMatchObject({totalCount:null,canRewards:false,canAftersale:false});
+    expect(page.data.error).toBeTruthy();
+  });
+  it("ignores an old 401 after a different operator has already loaded a fresh list",async()=>{
+    await load();const old=read;page.onHide();m.token="member-b";read=later();
+    const fresh=page.onShow();await flush();read.resolve({items:[{...item,orderNumber:"FRESH"}],nextCursor:null});await fresh;
+    old.reject({status:401,code:"AUTH_REVOKED"});await flush();
+    expect(page.data).toMatchObject({coreReady:true,hasSnapshot:true,items:[{orderNumber:"FRESH"}],error:""});
+  });
   it("blocks navigation immediately after account change even before onShow",async()=>{await load();read.resolve({items:[item],nextCursor:null});await flush();m.token="member-b";page.open({currentTarget:{dataset:{id:item.id}}});expect(wx.navigateTo).not.toHaveBeenCalled();});
   it("ignores an old page after unload and allows fresh reads after show",async()=>{await load();const old=read;page.onUnload();read=later();void page.onShow();await flush();old.resolve({items:[item],nextCursor:"obsolete"});await flush();expect(page.data.items).toEqual([]);read.resolve({items:[{...item,orderNumber:"FRESH"}],nextCursor:null});await flush();expect(page.data.items[0].orderNumber).toBe("FRESH");});
   it("keeps the explicit paid display instead of an internal state label",async()=>{await load();read.resolve({items:[item],nextCursor:null});await flush();expect(page.data.items[0].statusLabel).toBe(name==="management-orders"?"待发货":"已付款");});

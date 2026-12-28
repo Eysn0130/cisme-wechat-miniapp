@@ -5,6 +5,8 @@ const read=(path:string)=>readFile(path,"utf8");
 describe("role-aware native support UX",()=>{
  it("replaces the care account chip with the semantic support icon and one unread badge",async()=>{
   const [view,logic]=await Promise.all([read("apps/miniprogram/pages/home/index.wxml"),read("apps/miniprogram/pages/home/index.ts")]);
+  const style=await read("apps/miniprogram/pages/home/index.wxss");
+  expect(style).toMatch(/\.home-support\s*\{[^}]*overflow:\s*visible/);
   expect(view).toContain("chat-circle-plum.svg");expect(view).toContain("home-support__badge");expect(view).not.toContain(">会员账号</button>");
   expect(logic).toContain('requireMemberAccess("/pages/support/index")');expect(logic).toContain('/v1/me/support/summary');
   expect(logic).toContain("care: null, supportUnread: null");
@@ -32,7 +34,7 @@ describe("role-aware native support UX",()=>{
  });
  it('keeps one local topic-head welcome separate from real messages, thinking and human request status',async()=>{
   const [view,style,composer]=await Promise.all([read('apps/miniprogram/pages/support/index.wxml'),read('apps/miniprogram/pages/support/index.wxss'),read('apps/miniprogram/styles/support-chat-layout.wxss')]);
-  expect(view.startsWith('<page-meta root-font-size="system"/>')).toBe(true);
+  expect(view.startsWith('<page-meta root-font-size="16px"/>')).toBe(true);
   const welcome=view.match(/<view wx:if="([^"]+)" class="support-message[^"\n]*support-welcome-message"/);
   expect(welcome?.[1]).toContain('historyLoaded');expect(welcome?.[1]).toContain('historyStartLoaded');expect(welcome?.[1]).toContain('!closedRights');
   for(const transient of ['messages.length','pendingMessage','error','conversation.status','loading'])expect(welcome?.[1]).not.toContain(transient);

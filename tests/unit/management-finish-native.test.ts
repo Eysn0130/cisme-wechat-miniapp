@@ -7,7 +7,7 @@ const read = (page: string, ext="wxml") =>
 describe("native management layout and operation guards", () => {
   it.each(["fulfillment","points","product","catalog","orders","rewards"])("keeps %s balanced and scalable", page => {
     const source = read(page);
-    expect(source.startsWith('<page-meta root-font-size="system"')).toBe(true);
+    expect(source.startsWith('<page-meta root-font-size="16px"')).toBe(true);
     expect(read(page,"wxss")).toContain("var(--cisme-");
     const stack: string[] = [];
     for (const [tag,end,name] of source.matchAll(/<(\/?)([a-z][\w-]*)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)) {

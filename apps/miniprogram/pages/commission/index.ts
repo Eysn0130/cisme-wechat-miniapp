@@ -7,6 +7,7 @@ import { acknowledgeCommerceCommand, executeCommerceCommand, readCommerceRecover
 import { cancelPageReads, pageRead } from "../../services/page-requests";
 import { cancelRuntimeRead, initialRuntimeView, runtimeActions, runtimeReadOwner, runtimeView, validateRuntime } from "../../services/commerce-runtime";
 import { request, requireMemberAccess } from "../../services/api";
+import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
 import { centsToYuan } from "../../services/commerce";
 import { currentChromeStyle } from "../../services/layout";
 import { clientOperationKey, orderRuntimeStatus } from "../../services/orders";
@@ -53,6 +54,8 @@ Page({
   syncSession(){const token=getApp<IAppOption>().globalData.sessionToken;
     if(token!==this.lastSessionToken||this.lastSessionRevision!==commerceContextRevision()){clearPageScroll(this);this.lastSessionToken=token;this.lastSessionRevision=commerceContextRevision();this.data.epoch+=1;
       this.setData({recordedGroups:[],recordedEmpty:false,recordedChecking:false,recordedFailure:null,...initialRuntimeView(),recoveryRows:[],recoveryLoading:false,recoveryError:"",coreReady:false,busy:false,isolatedTransfer:false,isolatedCredit:false,status:null,requests:[],totalCount:0,nextCursor:null,formVisible:false,
+        availableLabel:"",pendingLabel:"",heldLabel:"",settledLabel:"",recoveryLabel:"",
+        requestsLoading:false,loadingMore:false,listError:"",creditLoading:false,creditMoreLoading:false,creditError:"",
         amount:"",reason:"",requestKey:"",actionError:"",actionStatus:"",
         creditRows:[],creditTotal:0,creditCursor:null,creditAvailableCents:0,
         creditAvailableLabel:"0.00",creditAmount:"",creditRequestKey:"",creditCancelKeys:{},
@@ -69,6 +72,7 @@ Page({
     token===getApp<IAppOption>().globalData.sessionToken&&this.lastSessionRevision===commerceContextRevision();},
   readCurrent(epoch:number,token:string,readEpoch:number){return this.data.visible&&this.data.readEpoch===readEpoch&&this.current(epoch,token);},
   onHide(){
+    stopWatchingSessionRejection(this);
     if(this.canAct()&&this.data.runtimeState==="ready"&&!this.data.busy)pausePageScroll(this,this.scrollKey());
     else clearPageScroll(this);
     this.data.visible=false;this.data.readEpoch+=1;this.data.runtimeEpoch+=1;
@@ -126,6 +130,13 @@ Page({
     void this.loadRuntime(this.data.epoch,getApp<IAppOption>().globalData.sessionToken);},
   async load(){
     this.syncSession();
+    if(this.data.visible)watchSessionRejection(this,token=>{
+      if(!this.data.alive||!this.data.visible||this.lastSessionToken!==token)return;
+      this.syncSession();
+      this.data.readEpoch++;this.data.runtimeEpoch++;
+      cancelPageReads(this);cancelRuntimeRead(this);
+      this.setData({loading:false,refreshOnShow:false,error:"登录状态已失效，请重新登录查看佣金记录。"});
+    });
     if(!this.data.visible||this.data.busy){this.data.refreshOnShow=true;return;}
     this.data.refreshOnShow=false;cancelPageReads(this);cancelRuntimeRead(this);
     const epoch=++this.data.epoch,readEpoch=++this.data.readEpoch,token=getApp<IAppOption>().globalData.sessionToken;

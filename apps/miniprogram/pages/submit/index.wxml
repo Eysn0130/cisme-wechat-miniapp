@@ -1,2 +1,2 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <view class="page" style="{{chromeStyle}}"><view wx:if="{{returnFailed}}" class="state state--error" aria-live="assertive"><text>暂时无法返回社区，请重试。</text><button class="text-button" bindtap="returnToCommunity">返回社区</button></view><view wx:else class="page-read-loading" aria-role="status" aria-label="正在返回社区"><view class="page-read-loading__indicator"/></view></view>

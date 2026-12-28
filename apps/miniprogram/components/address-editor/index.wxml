@@ -25,7 +25,7 @@
   </label>
   <view id="address-field-region" class="field-label">所在地区
     <picker mode="region" value="{{draft.region}}" bindchange="emitRegion" disabled="{{busy}}" aria-label="选择省、市、区县">
-      <view class="field-input picker-value {{draft.region.length ? '' : 'picker-value--empty'}} {{fieldErrors.region ? 'field-input--error' : ''}}"><text>{{draft.regionText || '选择省、市、区县'}}</text><image class="picker-caret" src="/assets/icons/caret-right-muted.svg" mode="aspectFit" aria-hidden="true"/></view>
+      <view class="field-input picker-value {{draft.region.length ? '' : 'picker-value--empty'}} {{fieldErrors.region ? 'field-input--error' : ''}}"><text>{{draft.region[0] && draft.region[0]===draft.region[1] ? draft.region[0]+(draft.region[2]?' '+draft.region[2]:'') : draft.regionText || '选择省、市、区县'}}</text><image class="picker-caret" src="/assets/icons/caret-right-muted.svg" mode="aspectFit" aria-hidden="true"/></view>
     </picker>
     <text wx:if="{{draft.regionNeedsConfirmation && !fieldErrors.region}}" class="field-help">请再选择一次省、市、区县，确认所在地区。</text>
     <text wx:if="{{fieldErrors.region}}" class="field-error">{{fieldErrors.region}}</text>

@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <view bindtouchstart="cancelScrollRestore" capture-bind:tap="dismissNativeKeyboardOnTap" class="management-ui management-shell" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">{{id ? '维护商品' : '新建商品'}}</text></view><view class="page page--stack product-admin">
   <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在读取商品…"><view class="page-read-loading__indicator"/></view><view wx:if="{{refreshing}}" class="state">正在核对最新内容…</view><view wx:if="{{error}}" class="state state--error" aria-live="polite">{{error}}<button wx:if="{{!saving && !loading && (accessPending || (id && !product))}}" class="text-button" bindtap="retryRead">重试</button></view>
   <view wx:if="{{!accessPending && conflict}}" class="draft-conflict" aria-live="assertive"><strong>商品已更新</strong><text>本地草稿已保留</text><view><button bindtap="keepLocalDraft">保留当前草稿</button><button bindtap="loadRemoteDraft">加载最新内容</button></view></view>

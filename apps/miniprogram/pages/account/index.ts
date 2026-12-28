@@ -301,7 +301,13 @@ Page({
     this.loginFlowToken=token;
     await this.advanceLogin();
   },
-  editLoginName(event:WechatMiniprogram.Input){if(!this.data.loading)this.setData({loginName:event.detail.value,loginNameInvalid:false,error:''});},
+  editLoginName(event:WechatMiniprogram.Input){
+    const loginName=event.detail.value;
+    if(this.data.loading||typeof loginName!=='string'||loginName===this.data.loginName)return;
+    // A blur can repeat the nickname after a failed review. Saving trims it too.
+    if(loginName.trim()===this.data.loginName.trim()){this.setData({loginName});return;}
+    this.setData({loginName,loginNameInvalid:false,error:''});
+  },
   reviewLoginName(event:WechatMiniprogram.CustomEvent){if(event.detail.pass===false)this.setData({loginNameInvalid:true,error:'请换一个昵称'});},
   async advanceLogin(){
     const token=this.loginFlowToken;if(!token||token!==getApp<IAppOption>().globalData.sessionToken||!this.data.pageAlive||!this.data.pageVisible||this.data.leaving)return;

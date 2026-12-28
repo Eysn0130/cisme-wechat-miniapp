@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <view class="chrome-root" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back {{navigating?'control--disabled':''}}" bindtap="back" disabled="{{navigating}}" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">我的订单</text></view><view class="page page--stack orders-page">
 <view wx:if="{{loading && !hasSnapshot}}" class="order-list" aria-role="status" aria-label="正在加载订单">
   <view wx:for="{{[0,1,2]}}" wx:key="*this" class="order-card order-placeholder" aria-hidden="true">

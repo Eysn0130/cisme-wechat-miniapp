@@ -69,9 +69,14 @@ describe("published gallery locks one bounded first-image canvas",()=>{
   it("reuses verified dimensions for an identical context but still requires a fresh article GET",async()=>{
     await mount();page.onHide();await show();flushTicks();expect(m.request).toHaveBeenCalledTimes(2);expect(wxMock.getImageInfo).toHaveBeenCalledOnce();expect(page.data.galleryHeight).toBe(1000);
   });
-  it.each(["actor","version","order","width","font"])("does not reuse a sizing cache across%s changes",async(kind)=>{
-    await mount();page.onHide();const next=article();if(kind==="actor")m.token="different-reader";else if(kind==="version")next.version=4;else if(kind==="order")next.media.reverse();else if(kind==="width")windowInfo.windowWidth=375;else baseInfo.fontSizeSetting=20;
+  it.each(["actor","version","order","width"])("does not reuse a sizing cache across%s changes",async(kind)=>{
+    await mount();page.onHide();const next=article();if(kind==="actor")m.token="different-reader";else if(kind==="version")next.version=4;else if(kind==="order")next.media.reverse();else windowInfo.windowWidth=375;
     m.request.mockResolvedValue(next);wxMock.getImageInfo.mockImplementation((options:any)=>options.success({width:1000,height:1000,orientation:"up"}));await show();expect(wxMock.getImageInfo).toHaveBeenCalledTimes(2);expect(page.data.galleryHeight).toBe(750);
+  });
+  it("keeps verified media geometry across a system font change and revalidates the article",async()=>{
+    await mount();page.onHide();baseInfo.fontSizeSetting=26;await show();flushTicks();
+    expect(m.request).toHaveBeenCalledTimes(2);expect(wxMock.getImageInfo).toHaveBeenCalledOnce();
+    expect(page.data.galleryHeight).toBe(1000);
   });
   it("keeps one group canvas when neighbor images load or the selected image changes",async()=>{
     await mount();page.mediaLoaded(imageLoad(1,2000,500));expect(page.data.galleryHeight).toBe(1000);page.onMediaChange(swipe(1));expect(page.data.mediaIndex).toBe(1);

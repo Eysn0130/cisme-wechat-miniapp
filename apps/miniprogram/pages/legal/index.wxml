@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <view class="chrome-root" style="{{chromeStyle}}">
 <view class="topbar">
 <button class="topbar__back" bindtap="back" aria-label="返回">

@@ -1,4 +1,4 @@
-<page-meta root-font-size="system" page-style="{{sheet?'overflow: hidden;':''}}"/>
+<page-meta root-font-size="16px" page-style="{{sheet?'overflow: hidden;':''}}"/>
 <import src="/templates/officer-product.wxml"/>
 <customer-manager wx:if="{{customerPanel}}" id="customerManager" officer-id="{{customerOfficerId}}" buyer-id="{{customerBuyerId}}" bindexit="exitCustomers"/>
 <view wx:else capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root officer-root" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">分享官管理</text></view>

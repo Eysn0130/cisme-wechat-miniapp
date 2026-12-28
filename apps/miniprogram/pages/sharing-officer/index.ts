@@ -1,9 +1,10 @@
-import {legacyGross,officerOrderFacts,officerProfit,officerSupplement} from '../../services/sharing-officer';
+import {fulfillmentOptions,allOrderMonths,orderMonths,timelineQuery,orderDay,legacyGross,officerOrderFacts,officerProfit,officerSupplement} from '../../services/sharing-officer';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {officerRewardOffers,prepareOfficerRewardShare,type OfficerRewardOffers} from '../../services/rewards';
 import {prepareRewardDetailImages} from '../../services/reward-images';
 import {clientOperationKey} from '../../services/orders';
 import {requireMemberAccess,request} from '../../services/api';
+import {watchSessionRejection,stopWatchingSessionRejection} from '../../services/session-rejection';
 import {currentChromeStyle,shouldReduceMotion} from '../../services/layout';
 import {cancelPageReads} from '../../services/page-requests';
 import {commerceContextRevision} from '../../services/commerce-command-store';
@@ -18,24 +19,6 @@ import {identityLabel,memberIdentityBadge} from '../../services/display-identity
 import {localMemberAvatar} from '../../services/member-avatar';
 
 const tabs=[{id:'overview',label:'推广'},{id:'orders',label:'推广订单'},{id:'customers',label:'我的客户'}];
-const fulfillmentOptions=[{id:'',label:'全部状态'},{id:'unshipped',label:'待发货'},{id:'shipped',label:'待收货'},{id:'received',label:'已收货'}];
-const allOrderMonths={id:'',label:'全部月份'};
-function orderMonths(walletMonths:unknown){
- const months=Array.isArray(walletMonths)?walletMonths.filter((month):month is string=>typeof month==='string'&&/^20\d\d-(0[1-9]|1[0-2])$/.test(month)):[];
- return [allOrderMonths,...months.map(id=>({id,label:id.slice(0,4)+'年'+Number(id.slice(5))+'月'}))];
-}
-function timelineQuery(limit:number,month:string|undefined,fulfillmentIndex:number){
- const query=['limit='+limit,'view=timeline'];
- const fulfillment=fulfillmentOptions[fulfillmentIndex]?.id;
- if(month)query.push('month='+month);
- if(fulfillment)query.push('fulfillment='+fulfillment);
- return query;
-}
-function orderDay(date:string,withYear:boolean){
- if(!date)return '';
- const [year,month,day]=date.split('-');
- return (withYear?year+'年':'')+Number(month)+'月'+Number(day)+'日';
-}
 type SharedProfile={
  cardNumber?:string|null;
  nickname?:string|null;
@@ -198,22 +181,35 @@ Page({
   }
   this.session=session;
   this.context=context;
+  watchSessionRejection(this,token=>{
+   if(!this.alive||!this.visible||token!==this.session)return;
+   this.stopVisibleWork();
+   this.resumeOrder='';this.resumePurchases='';this.receiptCheck='';
+   this.session='';
+   discardQualificationPurchase(this.qualificationKey);this.qualificationKey='';
+   this.setData({...cleared,rulesOpen:false,requestingAll:false,loading:false,busy:false,detailBusy:false,
+    stateLabel:'',hasDashboard:false,error:'登录已失效，请重新登录'});
+  });
   const resumingReview=this.isReviewPending();
   this.setData({reviewMotion:!shouldReduceMotion(),...(resumingReview?{loading:false,busy:false,error:''}:{})});
   if(requireMemberAccess())void this.load(false,resumingReview);
  },
- onHide(){
+ stopVisibleWork(){
   wx.hideShareMenu();
-  this.visible=false;
+  stopWatchingSessionRejection(this);
   this.epoch++;
   this.stopProfitPolling();
-  if(this.data.sheet==='detail'&&this.data.selected)this.resumeOrder=this.data.selected.id;
   this.stopReviewPolling();
   this.stopReviewApproval();
   cancelPageReads(this);
   this.cleanupQr();
   this.stopAgreementTimers();
   this.agreementConsent=null;
+ },
+ onHide(){
+  this.visible=false;
+  if(this.data.sheet==='detail'&&this.data.selected)this.resumeOrder=this.data.selected.id;
+  this.stopVisibleWork();
   this.setData({requestingAll:false,...(this.data.wallet?{wallet:{...this.data.wallet,claimableCount:0,supplement:null}}:{})});
   this.setData({...emptyRecords,sheet:'',busy:false,assets:null,giftShare:null,giftShareBusy:false,detailBusy:false,agreementChecked:false,qualificationMotion:'',qualificationOpening:false,reviewMotion:false,reviewApproved:false,...agreementReset});
  },
@@ -404,7 +400,11 @@ Page({
    if(this.current()&&key===this.qualificationKey)this.setData({qualificationOpening:false,error:'商品页暂时无法打开，请重试。'});
   }});
  },
- retry(){if(!this.data.busy)void this.load();},
+ retry(){
+  if(!this.alive||!this.visible||this.data.busy)return;
+  if(!this.current()||!this.session){this.onShow();return;}
+  void this.load();
+ },
  onPullDownRefresh(){if(!this.data.busy&&!this.data.sheet&&!this.data.agreementOpen&&!this.isReviewPending()&&!this.data.reviewApproved)void this.load();else wx.stopPullDownRefresh();},
  more(){if(!this.data.loading&&!this.data.busy&&this.data.hasMore)void this.load(true);},
  onReachBottom(){if(['orders','customers'].includes(this.data.tab)&&!this.data.error&&!this.data.sheet)this.more();},

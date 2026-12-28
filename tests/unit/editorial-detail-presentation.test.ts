@@ -64,15 +64,17 @@ const editorialBar=()=>{
 };
 
 describe("native detail presentation preserves the authorized comments and source contracts",()=>{
-  it("uses a declarative system root font without navigation, authentication bindings or events",()=>{
+  it("uses a fixed default root font without navigation, authentication bindings or events",()=>{
     const metas=[...markup.matchAll(/<page-meta\b(?:[^>"']|"[^"]*"|'[^']*')*\/?\s*>/g)].map(match=>match[0]);
     expect(metas).toHaveLength(1);expect(markup.trimStart().startsWith(metas[0]!)).toBe(true);
     expect([...metas[0]!.matchAll(/\b([\w-]+)\s*=/g)].map(match=>match[1])).toEqual(["root-font-size"]);
-    expect(attribute(metas[0]!,"root-font-size")).toBe("system");
+    expect(attribute(metas[0]!,"root-font-size")).toBe("16px");
     expect(metas[0]).not.toMatch(/\{\{|\bbind|\bcatch|session|token|auth|url|route/i);
   });
 
-  it("keeps the reference type sizes at16px while text scales with the system root",()=>{
+  it("preserves the article type ramp for every WeChat text setting",()=>{
+    const meta=markup.match(/<page-meta[^>]*>/)![0];
+    const declared=attribute(meta,"root-font-size")!;
     const typography:[string,number,number?][]=[
       [".post-title",18,28],[".post-copy",16,26],[".post-copy__topic",16,26],
       [".post-action-count",14,16.1],[".post-comment-label",14,16.1],[".post-comment-entry__label",16,22],
@@ -81,9 +83,12 @@ describe("native detail presentation preserves the authorized comments and sourc
     ];
     for(const [selector,font,line]of typography){
       const style=propertiesFor(selector);expect(style["font-size"],selector).toMatch(/rem$/);
-      expect(sizePx(style["font-size"]!),selector).toBeCloseTo(font);
-      expect(sizePx(style["font-size"]!,20),selector).toBeCloseTo(font*1.25);
-      if(line){expect(style["line-height"],selector).toMatch(/rem$/);expect(sizePx(style["line-height"]!),selector).toBeCloseTo(line);expect(sizePx(style["line-height"]!,20),selector).toBeCloseTo(line*1.25);}
+      if(line)expect(style["line-height"],selector).toMatch(/rem$/);
+      for(const setting of [14,16,20,26]){
+        const root=declared==="system"?setting:sizePx(declared);
+        expect(sizePx(style["font-size"]!,root),selector).toBeCloseTo(font);
+        if(line)expect(sizePx(style["line-height"]!,root),selector).toBeCloseTo(line);
+      }
     }
     expect(propertiesFor(".post-title")["font-weight"]).toBe("500");
     expect(propertiesFor(".post-copy__topic").color).toBe("#133667");
@@ -197,7 +202,7 @@ describe("native detail presentation preserves the authorized comments and sourc
     expect(sizePx(share["padding-left"]!)+24+sizePx(share["padding-right"]!)).toBeLessThanOrEqual(touchWidth);
   });
 
-  it("grows the footer row and reserved body space together when the system text grows",()=>{
+  it("keeps the 40px footer and its reserve aligned, including fallback layout ratios",()=>{
     const row=propertiesFor(".post-bottom-actions"),page=propertiesFor(".post-page");
     const safe="var(--cisme-safe-bottom,env(safe-area-inset-bottom))";
     expect(page.padding).toContain(safe);

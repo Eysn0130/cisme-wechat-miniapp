@@ -50,7 +50,7 @@ interface AddressView {
 const addressLabels: Record<AddressLabel, string> = { home: "家", company: "公司", other: "其他" };
 const addressDraftStorageKey = "cisme.addressDraft.v1";
 function addressView(item: Omit<AddressView, "labelText" | "summary">): AddressView {
-  return { ...item, labelText: addressLabels[item.label] ?? "其他", summary: `${item.province}${item.city}${item.district} ${item.detail}` };
+  return { ...item, labelText: addressLabels[item.label] ?? "其他", summary: `${item.province}${item.city===item.province?'':item.city}${item.district} ${item.detail}` };
 }
 
 Page({

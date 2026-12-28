@@ -7,7 +7,9 @@ vi.mock('../../apps/miniprogram/services/page-requests',()=>({cancelPageReads:vi
 vi.mock('../../apps/miniprogram/services/commerce-command-store',()=>({commerceContextRevision:()=>m.context}));
 vi.mock('../../apps/miniprogram/services/commerce',()=>({catalogList:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/orders',()=>({clientOperationKey:()=> 'synthetic-owned-gift-link'}));
-vi.mock('../../apps/miniprogram/services/sharing-officer',()=>({officerRead:m.read,officerPending:()=>null,officerMoney:()=> '0.00',officerLabels:{active:'已开通'}}));
+vi.mock('../../apps/miniprogram/services/sharing-officer',async importOriginal=>({
+ ...await importOriginal<typeof import('../../apps/miniprogram/services/sharing-officer')>(),
+ officerRead:m.read,officerPending:()=>null,officerMoney:()=> '0.00',officerLabels:{active:'已开通'}}));
 vi.mock('../../apps/miniprogram/services/rewards',()=>({officerRewardOffers:m.offers,prepareOfficerRewardShare:m.prepare}));
 vi.mock('../../apps/miniprogram/services/reward-images',()=>({prepareRewardDetailImages:vi.fn()}));
 let page:any;const member='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',activity='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';

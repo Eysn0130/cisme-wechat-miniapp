@@ -173,7 +173,7 @@ it.each(['close','onHide','onUnload'])('cancels the scheduled read on %s',async 
  expect(page.data).toMatchObject({sheet:'',selected:null,history:[]});
 });
 
-it('ignores a pending silent result after the operator changes',async()=>{
+it('drops the previous operator’s selection and ignores pending silent results on account change',async()=>{
  let resolve!:(data:unknown)=>void;
  const pending=new Promise(done=>{resolve=done;});
  api.read.mockResolvedValueOnce({order,items:[]}).mockReturnValueOnce(pending);
@@ -182,7 +182,8 @@ it('ignores a pending silent result after the operator changes',async()=>{
  token='another-operator';
  resolve({order:paid,items:[{id:'private'}]});
  await vi.advanceTimersByTimeAsync(180000);
- expect(page.data).toMatchObject({selected:{payment:'待分账'},history:[]});
+ expect(page.data).toMatchObject({selected:null,history:[],items:[],scope:null,memberId:'',sheet:'',busy:false});
+ expect(page.data.error).toContain('登录');
  expect(api.read).toHaveBeenCalledTimes(2);
  expect(api.command).not.toHaveBeenCalled();
 });

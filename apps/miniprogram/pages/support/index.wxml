@@ -1,4 +1,4 @@
-<page-meta root-font-size="system"/>
+<page-meta root-font-size="16px"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="support-shell" style="{{chromeStyle}}">
   <view class="topbar support-topbar">
     <button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button>

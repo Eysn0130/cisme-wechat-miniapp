@@ -38,6 +38,15 @@ Page({
         buyerCode:item.buyerNumber?`No. ${item.buyerNumber.padStart(5,'0')}`:''};
     });
   },
+  readCurrent(attempt:number,token:string){
+    if(this.current(attempt,token))return true;
+    // The transport can invalidate the session before rejecting this exact read.
+    if(this.data.pageAlive&&this.data.visible&&attempt===this.data.loadAttempt&&token===this.lastToken){
+      this.syncSession();
+      this.setData({loading:false,refreshing:false,error:"身份已变化，请重新登录后查看订单。"});
+    }
+    return false;
+  },
   async load(event?:WechatMiniprogram.TouchEvent){
     if(!this.data.visible||!this.data.pageAlive)return;
     if(event?.type)clearAuthenticationRedirectSuppression();this.syncSession();
@@ -46,23 +55,23 @@ Page({
     this.setData({loading:!this.data.hasSnapshot,refreshing:this.data.hasSnapshot,coreReady:false,loadingMore:false,error:""});
     try{
       const authority=await authorityProjection(this);
-      if(!this.current(attempt,token))return;
+      if(!this.readCurrent(attempt,token))return;
       if(authority.version!==1||authority.managementAvailable!==true||!Array.isArray(authority.capabilities)||!authority.capabilities.includes("commerce.order.read"))throw {status:403,title:"当前账号没有订单查看权限。"};
       this.setData({canRewards:authority.capabilities.includes('commerce.fulfillment.manage'),
-        canAftersale:authority.capabilities.some(capability=>['commerce.aftersale.review','commerce.return.receive','commerce.return.inspect'].includes(capability))});const page=await managementOrders(undefined,this,{stage:this.data.stage,from:this.data.from,through:this.data.through});if(!this.current(attempt,token))return;
+        canAftersale:authority.capabilities.some(capability=>['commerce.aftersale.review','commerce.return.receive','commerce.return.inspect'].includes(capability))});const page=await managementOrders(undefined,this,{stage:this.data.stage,from:this.data.from,through:this.data.through});if(!this.readCurrent(attempt,token))return;
       this.setData({totalCount:page.totalCount??null,items:this.normalize(page.items),nextCursor:page.nextCursor,hasSnapshot:true,loading:false,refreshing:false,coreReady:true});
-    }catch(error){if(this.current(attempt,token)){
+    }catch(error){if(this.readCurrent(attempt,token)){
       const denied=[401,403,404].includes((error as {status?:number})?.status??0);
       this.setData({loading:false,refreshing:false,coreReady:false,...(denied?noOrders:{}),error:(error as {title?:string})?.title??"暂时无法更新订单，请重试后核对最新状态。"});}}
   },
   async loadMore(){const cursor=this.data.nextCursor;if(!this.canOpen()||this.data.loadingMore||!cursor)return;
     const attempt=this.data.loadAttempt,token=this.lastToken;this.setData({loadingMore:true});
-    try{const page=await managementOrders(cursor,this,{stage:this.data.stage,from:this.data.from,through:this.data.through});if(!this.current(attempt,token)||this.data.nextCursor!==cursor)return;
+    try{const page=await managementOrders(cursor,this,{stage:this.data.stage,from:this.data.from,through:this.data.through});if(!this.readCurrent(attempt,token)||this.data.nextCursor!==cursor)return;
       const seen=new Set(this.data.items.map(item=>item.id));this.setData({items:[...this.data.items,...this.normalize(page.items).filter((item: { id: string })=>{if(seen.has(item.id))return false;seen.add(item.id);return true;})],nextCursor:page.nextCursor});
-    }catch(error){if(this.current(attempt,token)){
+    }catch(error){if(this.readCurrent(attempt,token)){
       if([401,403,404].includes((error as {status?:number})?.status??0))this.setData({...noOrders,error:"暂时无法确认订单访问权限，请重试。"});
       else wx.showToast({title:"更多订单暂时无法加载",icon:"none"});}}
-    finally{if(this.current(attempt,token))this.setData({loadingMore:false});}
+    finally{if(this.readCurrent(attempt,token))this.setData({loadingMore:false});}
   },
   selectStage(event:WechatMiniprogram.TouchEvent){const stage=sectionTabValue(event,'stage');if(this.data.navigating||!this.data.stages.some(x=>x.id===stage)||stage===this.data.stage)return;this.setData({stage,hasSnapshot:false,items:[],nextCursor:null,totalCount:null});void this.load();},
   selectDate(event:WechatMiniprogram.CustomEvent<{value:string}>){const field=String(event.currentTarget.dataset.field);if(this.data.navigating||!['from','through'].includes(field))return;const from=field==='from'?event.detail.value:this.data.from,through=field==='through'?event.detail.value:this.data.through;if(from&&through&&from>through){wx.showToast({title:'结束日期不能早于开始日期',icon:'none'});return;}this.setData({from,through,hasSnapshot:false,items:[],nextCursor:null,totalCount:null});void this.load();},
