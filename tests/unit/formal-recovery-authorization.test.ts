@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach,expect,it,vi } from 'vitest';
 import type { AppConfig } from '@cisme/config';
 import { protectedText,recoveryAuthorization,recoveryTransport } from '../../services/api/src/formalPaymentAuthorization';
-import { runFormalRecoveryCycle,formalRefundSubmissionLane } from '../../services/worker/src/formalRecovery';
+import { runFormalRecoveryCycle,formalRefundRecoveryLane,formalRefundSubmissionLane } from '../../services/worker/src/formalRecovery';
 const roots:string[]=[];
 afterEach(async()=>{vi.unstubAllGlobals();await Promise.all(roots.splice(0).map(root=>rm(root,{recursive:true,force:true})));});
 async function fixture(){
@@ -70,4 +70,31 @@ it('requires a fresh refund submission grant while preserving independent callba
  await runFormalRecoveryCycle([lane]);expect(authorizeCommerce).toHaveBeenCalledWith('refund.submit');expect(processDue).toHaveBeenCalledWith(20);
  authorizeCommerce.mockImplementation(()=>{throw Error('REVOKED');});
  await runFormalRecoveryCycle([lane,{authorize:()=>true,run:callback}]);expect(processDue).toHaveBeenCalledTimes(1);expect(callback).toHaveBeenCalledTimes(2);
+});
+
+it('recovers only dispatched refunds on read-only grants and never falls through after a command failure',async()=>{
+ const processDue=vi.fn(async()=>[]),reconcileDispatched=vi.fn(async()=>[]);
+ const authorizeRecovery=vi.fn(()=>'fixture-query'),authorizeCommerce=vi.fn(()=>'fixture-submit');
+ const refunds={processDue,reconcileDispatched};
+ const onlyRead=formalRefundRecoveryLane({authorizeRecovery},refunds);
+ expect(await runFormalRecoveryCycle([onlyRead])).toEqual([{status:'processed'}]);
+ expect(authorizeRecovery).toHaveBeenCalledWith('refund.query');
+ expect(reconcileDispatched).toHaveBeenCalledWith(20);
+ expect(processDue).not.toHaveBeenCalled();
+
+ const lane=formalRefundRecoveryLane({authorizeRecovery,authorizeCommerce},refunds);
+ authorizeCommerce.mockImplementationOnce(()=>{throw Error('expired');});
+ await runFormalRecoveryCycle([lane]);
+ expect(reconcileDispatched).toHaveBeenCalledTimes(2);
+ expect(processDue).not.toHaveBeenCalled();
+ authorizeRecovery.mockImplementationOnce(()=>{throw Error('query revoked');});
+ expect(await runFormalRecoveryCycle([lane])).toEqual([{status:'not_authorized'}]);
+ expect(authorizeCommerce).toHaveBeenCalledTimes(1);
+ expect(processDue).not.toHaveBeenCalled();
+
+ processDue.mockRejectedValueOnce(Error('interrupted command'));
+ expect(await runFormalRecoveryCycle([lane])).toEqual([{status:'failed'}]);
+ expect(authorizeCommerce).toHaveBeenCalledWith('refund.submit');
+ expect(processDue).toHaveBeenCalledWith(20);
+ expect(reconcileDispatched).toHaveBeenCalledTimes(2);
 });
