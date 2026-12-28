@@ -22,8 +22,8 @@
           <image class="shop-product__image" src="{{item.image}}" mode="{{item.materials ? 'aspectFill' : 'aspectFit'}}" aria-hidden="true"/>
         </view>
         <view class="shop-product__copy">
-          <text class="shop-product__name">{{item.name}}</text>
-          <text wx:if="{{item.subtitle}}" class="shop-product__subtitle">{{item.subtitle}}</text>
+          <view class="shop-product__name"><text wx:for="{{item.nameParts}}" wx:key="index" wx:for-item="part" class="{{index % 2 ? 'shop-volume' : ''}}">{{part}}</text></view>
+          <view wx:if="{{item.subtitle}}" class="shop-product__subtitle"><text wx:for="{{item.subtitleParts}}" wx:key="index" wx:for-item="part" class="{{index % 2 ? 'shop-volume' : ''}}">{{part}}</text></view>
           <view class="shop-product__bottom">
             <view class="shop-product__offer">
               <text class="shop-product__price">¥{{item.displayPrice}}</text>

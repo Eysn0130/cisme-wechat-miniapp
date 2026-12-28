@@ -33,16 +33,24 @@
    <block wx:else>
     <block wx:for="{{records}}" wx:key="id">
      <button wx:if="{{item.commerce}}" class="inspector-order" bindtap="openRecord" data-id="{{item.id}}" hover-class="inspector-order--pressed">
-      <view class="inspector-record-head">
-       <text class="inspector-when">{{item.when}}</text>
+      <view class="inspector-order-head">
+       <text class="inspector-order-date">{{item.when}}</text>
        <text class="inspector-order-status">{{item.kind==='aftersale'?item.title+' · ':''}}{{item.stateLabel}}</text>
       </view>
-      <view wx:for="{{item.products}}" wx:for-item="line" wx:key="key" class="inspector-product">
-       <image class="inspector-photo" src="{{line.photo}}" mode="aspectFill" aria-hidden="true"/>
-       <view class="inspector-product-copy"><text class="inspector-record-title">{{line.name}}</text><text wx:if="{{line.spec}}" class="inspector-spec">{{line.spec}}</text></view>
-       <image wx:if="{{!index}}" class="inspector-arrow" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+      <view wx:for="{{item.products}}" wx:for-item="line" wx:for-index="lineIndex" wx:key="key" class="order-product inspector-product">
+       <image class="order-product__image inspector-photo" src="{{line.photo}}" mode="aspectFill" aria-hidden="true"/>
+       <view class="order-product__content">
+        <text class="order-product__name">{{line.name}}</text>
+        <text wx:if="{{line.spec}}" class="order-product__spec">{{line.spec}}</text>
+       </view>
+       <image wx:if="{{!lineIndex&&item.navigable}}" class="inspector-arrow" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
       </view>
-      <view class="inspector-order-summary"><text class="inspector-when">{{item.number}}</text><text class="inspector-record-amount">{{item.amountLabel}} {{item.amount}}</text></view>
+      <view class="inspector-order-summary">
+       <text class="inspector-order-number">{{item.number}}</text>
+       <view wx:if="{{item.amount}}" class="inspector-order-amount">
+        <text>{{item.amountLabel}}</text><text class="inspector-order-value">{{item.amount}}</text>
+       </view>
+      </view>
       <view wx:if="{{item.details.length}}" class="inspector-breakdown"><text wx:for="{{item.details}}" wx:for-item="detail" wx:key="*this">{{detail}}</text></view>
       <text wx:if="{{item.body}}" class="inspector-record-body">{{item.body}}</text>
      </button>

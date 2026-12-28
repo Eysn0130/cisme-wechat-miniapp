@@ -307,7 +307,7 @@
       "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "9b1f6c763347d0b88ecf33a6db98779ea27300207303a8efaaac69c95956bbc6",
+  "packageSourceSha256": "43db25441c3a9f7c68f3e003149b14ca9bfacf8499b33921d6684e713bf684d9",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
@@ -316,7 +316,7 @@
       "reason": "当前源码需逐项确认原生状态、设计参考与差异。经营者已将真机列为选测，工程检查的设备证据仍单列，模拟器不记作实机。"
     }
   ],
-  "note": "更新商业会员历史、用户资料读取失败、积分管理历史版本。未在本版重新实测的状态保留待核对，模拟器与真机记录分开。",
+  "note": "核对用户管理列表、详情与订单、商业会员历史、积分管理、商城、个人页、管理订单和社区作者排版。按当前源码记录，历史截图只作参考。",
   "previousSourceRecord": {
     "packageSourceSha256": "60b9e9ded62e35ee296681f4d3269811923731a35ae7db881bcbc74f7f5438bb",
     "scope": "0.1.117 的同页观察、字号、动效和回执仅用于回归对照，未作为本次源码的验收。"

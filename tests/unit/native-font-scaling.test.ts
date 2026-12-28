@@ -128,3 +128,15 @@ describe("native system font scaling in source", () => {
     expect(action).not.toMatch(/(?:^|;)(?:height|line-height):[\d.]+r?px/);
   });
 });
+
+it("keeps member names and column headings on one line while scaling the aligned scrollable table", () => {
+  const view = read("pages/management-members/index.wxml");
+  const css = read("pages/management-members/index.wxss");
+  expect(css).toMatch(/\.users-name\{[^}]*white-space:nowrap[^}]*text-overflow:ellipsis/);
+  expect(view).toMatch(/aria-label="[^"]*item.displayName[^"]*"/);
+  expect(css).toMatch(/\.users-table-head \.users-cell\{[^}]*white-space:nowrap/);
+  expect(css).toMatch(/\.users-identity\{[^}]*position:sticky[^}]*calc\(\d+px \+ [\d.]+rem\)/);
+  expect(view).toContain('class="users-table" scroll-x="{{true}}"');
+  expect(view).toContain('width:{{item.width / 16}}rem');
+  expect(view).toContain('width:{{cell.width / 16}}rem');
+});

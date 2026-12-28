@@ -21,7 +21,7 @@ export const queryString=(q:UserQuery)=>Object.entries(q).filter(([,v])=>v!==und
 export function allowedViews(s:UserScope){return views.filter(v=>v.id==='profile'||v.id==='commerce'&&s.orders||v.id==='activity'&&s.care||v.id==='assets'&&s.points||v.id==='sharing'&&s.sharing);}
 export type Column={id:string;label:string;width:number};
 export function columns(view:string,s:UserScope):Column[]{const list:Column[]=[];const add=(allowed:boolean,id:string,label:string,width=78)=>{if(allowed)list.push({id,label,width});};
- if(view==='profile'){add(s.points,'points','积分',60);add(s.orders,'orders','已付订单',56);add(true,'onboarding','建档',60);add(true,'account','账号',60);add(true,'phone','手机',112);add(true,'registered','注册时间',126);}
+ if(view==='profile'){add(s.points,'points','积分',44);add(s.orders,'orders','已付订单',60);add(true,'onboarding','建档',52);add(true,'account','账号',60);add(true,'phone','手机',112);add(true,'registered','注册时间',126);}
  if(view==='commerce'){add(s.orders,'paid','实付',98);add(s.orders,'refunds','退款',98);add(s.orders,'net','净消费',98);add(s.orders,'orders','已付订单');add(s.orders,'aftersales','售后');}
  if(view==='activity'){add(s.care,'care','护理天数');add(s.care,'streak','连续天数');add(true,'posts','公开内容');add(true,'recent','最近记录',126);}
  if(view==='assets'){add(s.points,'points','可用积分',90);add(s.points,'frozen','冻结');add(s.points,'reserved','预占');add(s.points,'debt','待抵扣');add(s.rewards,'coupons','正装券');add(s.rewards,'rewards','活动奖励');}
@@ -39,6 +39,23 @@ export function rowView(r:UserRow,fields:Column[],selected:string[]=[]){
  const referrerName=assignedName||sourceName||'—';
  const values:Record<string,string>={points:number(r.points?.available),frozen:number(r.points?.frozen),reserved:number(r.points?.reserved),debt:number(r.points?.debt),orders:number(r.commerce?.paidOrderCount),paid:money(r.commerce?.paidCents),refunds:money(r.commerce?.refundedCents),net:money(r.commerce?.netCents),aftersales:number(r.commerce?.openAftersales),onboarding:labels[r.onboarding]||r.onboarding,account:labels[r.accountStatus]||r.accountStatus,phone:r.phoneMasked||'未绑定',registered:date(r.createdAt,true),care:number(r.activity.careDays),streak:number(r.activity.streak),posts:number(r.activity.publicPosts),recent:date(r.activity.recentAt,true),coupons:number(r.rewards?.availableCoupons),rewards:number(r.rewards?.unclaimedRewards),officer:r.sharing?.state==='active'?'已开通':labels[r.sharing?.state]||'未申请',assignedOfficer:referrerName,referrer:referrerName,direct:number(r.sharing?.directCount)};
  return {...r,selected:selected.includes(r.id),cells:fields.map(f=>({...f,value:values[f.id]??'—'}))};}
+
+// Size a numeric column once for every visible row. The template scales these
+// design widths with the same system root font as the header and values.
+export function memberTable(rows:UserRow[],columns:Column[],selected:string[]){
+  const fields=columns.map(field=>({...field}));
+  const items=rows.map(row=>rowView(row,fields,selected));
+  for(const item of items){
+    item.cells.forEach((cell,index)=>{
+      if(!/^[¥-]?[0-9][0-9,.]*$/.test(cell.value))return;
+      const field=fields[index]!;
+      field.width=Math.max(field.width,10+cell.value.length*9);
+    });
+  }
+  for(const item of items)item.cells.forEach((cell,index)=>{cell.width=fields[index]!.width;});
+  return {fields,items};
+}
+
 export const sections=[{id:'orders',label:'订单',scope:'orders'},{id:'aftersales',label:'售后',scope:'orders'},{id:'care',label:'护理记录',scope:'care'},{id:'points',label:'积分明细',scope:'points'},{id:'vouchers',label:'券与兑换',scope:'rewardsOrPoints'},{id:'sharing',label:'分享官与归属',scope:'sharing'},{id:'sharing-orders',label:'推广订单',scope:'commission'},{id:'posts',label:'公开内容',scope:'profile'},{id:'comments',label:'公开评论',scope:'profile'},{id:'support',label:'客服',scope:'support'},{id:'addresses',label:'地址',scope:'contact'},{id:'privacy',label:'隐私请求',scope:'privacy'}];
 export function allowedSections(s:UserScope){return sections.filter(v=>v.scope==='rewardsOrPoints'?s.rewards||s.points:s[v.scope as keyof UserScope]);}
 const emptySections:Record<string,string>={orders:'暂无本人订单',aftersales:'暂无售后记录',care:'暂无护理记录',points:'暂无积分明细',vouchers:'暂无券与兑换记录',
