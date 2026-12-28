@@ -111,14 +111,13 @@ const unfreezeDaySql=`LEFT JOIN LATERAL (
   ORDER BY e.id DESC LIMIT 1
  ) unfreeze ON true`;
 
-async function claimBill(pool:pg.Pool,merchantId:string,asOf:Date,channel:Channel){
-  // Include dispatch days even if a crash left no receipt. The operation
-  // account also covers days with no local completion, so orphan debits surface.
-  return (await pool.query(`WITH dates AS (
-    SELECT (($2::timestamptz AT TIME ZONE 'Asia/Shanghai')-interval '10 hours 15 minutes')::date AS today
+// Claims and recovery requests must agree on merchant, channel, dispatch
+// interval and the Shanghai statement window. A late receipt may shorten it.
+const billDatesSql=`WITH dates AS (
+    SELECT ((COALESCE($2::timestamptz,statement_timestamp()) AT TIME ZONE 'Asia/Shanghai')-interval '10 hours 15 minutes')::date AS today
    ), activity AS (
     SELECT LEAST((w.started_at AT TIME ZONE 'Asia/Shanghai')::date,unfreeze.day) AS start_day,
-       COALESCE(unfreeze.day,(COALESCE(w.transfer_finished_at,w.paid_at,last_event.at,$2::timestamptz)
+       COALESCE(unfreeze.day,(COALESCE(w.transfer_finished_at,w.paid_at,last_event.at,COALESCE($2::timestamptz,statement_timestamp()))
          AT TIME ZONE 'Asia/Shanghai')::date) AS end_day,
        COALESCE(last_event.at,w.started_at) AS latest
     FROM sharing_profit_order w JOIN commission_payment_inbox p ON p.id=w.payment_id
@@ -133,6 +132,21 @@ async function claimBill(pool:pg.Pool,merchantId:string,asOf:Date,channel:Channe
     LEFT JOIN activity a ON d.day::date BETWEEN a.start_day AND a.end_day
     WHERE a.start_day IS NOT NULL OR ($3='merchant_transfer' AND d.day::date>=(SELECT min(start_day) FROM activity))
     GROUP BY 1
+   )`;
+
+async function claimBill(pool:pg.Pool,merchantId:string,asOf:Date,channel:Channel){
+  // Include dispatch days even if a crash left no receipt. The operation
+  // account also covers days with no local completion, so orphan debits surface.
+  return (await pool.query(`${billDatesSql}, retired AS (
+    UPDATE sharing_profit_bill b SET recheck_requested=false,lease=NULL
+    WHERE $3='profit_sharing' AND b.channel=$3 AND b.recheck_requested AND b.state='unavailable'
+      AND (b.lease IS NULL OR b.next_at<=clock_timestamp()) AND EXISTS(SELECT FROM activity)
+      AND NOT EXISTS(SELECT FROM due WHERE day=b.bill_date)
+    RETURNING b.bill_date,b.attempts
+   ), logged AS (
+    INSERT INTO audit_log(principal_id,action,object_type,reason_code,after_state,trace_id)
+    SELECT 'worker:profit_sharing','sharing.profit_bill.recheck_expired','sharing_profit_bill',
+      'NO_LONGER_ELIGIBLE',jsonb_build_object('day',bill_date,'attempts',attempts),gen_random_uuid()::text FROM retired
    ) INSERT INTO sharing_profit_bill(channel,bill_date,lease,next_at,attempts)
    SELECT $3,due.day,gen_random_uuid(),clock_timestamp()+interval '10 minutes',1 FROM due
    LEFT JOIN sharing_profit_bill b ON b.channel=$3 AND b.bill_date=due.day
@@ -164,18 +178,18 @@ async function releaseDeniedBill(pool:pg.Pool,channel:Channel,job:{day:string;le
 
 // Operator-only recovery for an already exhausted date. Never reset the
 // counter, alter a matched statement, or call a payment API from here.
-export async function requestProfitBillRecheck(pool:pg.Pool,day:string,expectedAttempts:number,authorize:()=>string){
- if(!/^20\d\d-\d\d-\d\d$/.test(day)||!Number.isSafeInteger(expectedAttempts)||expectedAttempts<6)
+export async function requestProfitBillRecheck(pool:pg.Pool,merchantId:string,day:string,expectedAttempts:number,authorize:()=>string){
+ if(!merchantId||!/^20\d\d-\d\d-\d\d$/.test(day)||!Number.isSafeInteger(expectedAttempts)||expectedAttempts<6)
    throw new Error('INVALID_BILL_RECHECK');
  return transaction(pool,async c=>{
   const approval=authorize();
   if(!approval)throw new Error('BILL_QUERY_GRANT_REQUIRED');
-  const requested=await c.query(`UPDATE sharing_profit_bill SET recheck_requested=true
-    WHERE channel='profit_sharing' AND bill_date=$1::date AND state='unavailable' AND attempts=$2
+  const requested=await c.query(`${billDatesSql} UPDATE sharing_profit_bill SET recheck_requested=true
+    WHERE channel=$3 AND bill_date=$4::date AND state='unavailable' AND attempts=$5
       AND lease IS NULL AND NOT recheck_requested AND next_at<=clock_timestamp()
-      AND bill_date BETWEEN ((clock_timestamp() AT TIME ZONE 'Asia/Shanghai')::date-88)
-       AND (((clock_timestamp() AT TIME ZONE 'Asia/Shanghai')-interval '10 hours 15 minutes')::date-1)
-    RETURNING bill_date`,[day,expectedAttempts]);
+      AND bill_date>=(statement_timestamp() AT TIME ZONE 'Asia/Shanghai')::date-88
+      AND bill_date IN (SELECT day FROM due WHERE latest IS NOT NULL)
+    RETURNING bill_date`,[merchantId,null,'profit_sharing',day,expectedAttempts]);
   if(!requested.rowCount)return false;
   await c.query(`INSERT INTO audit_log(principal_id,action,object_type,reason_code,after_state,trace_id)
     VALUES ('db:'||session_user,'sharing.profit_bill.recheck','sharing_profit_bill','EXHAUSTED_QUERY',

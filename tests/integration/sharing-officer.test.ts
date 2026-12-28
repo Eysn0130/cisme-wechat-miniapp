@@ -3852,10 +3852,11 @@ it('keeps local query denials outside the channel budget and audits only one exh
   expect(await b.runOne()).toBe(false);
   expect(called).toBe(6);
   const grant=()=>'sample-grant-reference';
-  await expect(requestProfitBillRecheck(db,day,6,()=>{throw Error('revoked');})).rejects.toThrow('revoked');
-  expect(await requestProfitBillRecheck(db,day,7,grant)).toBe(false);
-  expect(await requestProfitBillRecheck(db,day,6,grant)).toBe(true);
-  expect(await requestProfitBillRecheck(db,day,6,grant)).toBe(false);
+  await expect(requestProfitBillRecheck(db,merchantId,day,6,()=>{throw Error('revoked');})).rejects.toThrow('revoked');
+  expect(await requestProfitBillRecheck(db,'unrelated',day,6,grant)).toBe(false);
+  expect(await requestProfitBillRecheck(db,merchantId,day,7,grant)).toBe(false);
+  expect(await requestProfitBillRecheck(db,merchantId,day,6,grant)).toBe(true);
+  expect(await requestProfitBillRecheck(db,merchantId,day,6,grant)).toBe(false);
   expect((await db.query("SELECT FROM audit_log WHERE action='sharing.profit_bill.recheck'")).rowCount).toBe(1);
   denied=true;
   await expect(b.runOne()).rejects.toMatchObject({code:'FORMAL_COMMERCE_NOT_AUTHORIZED'});
@@ -3864,5 +3865,15 @@ it('keeps local query denials outside the channel budget and audits only one exh
   await expect(b.runOne()).rejects.toThrow('SHARING_BILL_UNAVAILABLE');
   expect(await read()).toMatchObject({attempts:7,lease:null,recheck_requested:false});
   await due();expect(await b.runOne()).toBe(false);expect(called).toBe(7);
+  expect(await requestProfitBillRecheck(db,merchantId,day,7,grant)).toBe(true);
+  const future=new Date(Date.now()+91*86400000);
+  await db.query("UPDATE sharing_profit_bill SET lease=gen_random_uuid(),next_at=clock_timestamp()+interval '10 minutes'");
+  expect(await b.runOne(future)).toBe(false);
+  expect((await read()).recheck_requested).toBe(true);
+  await due();
+  expect(await b.runOne(future)).toBe(false);
+  expect(await read()).toMatchObject({attempts:7,state:'unavailable',lease:null,recheck_requested:false});
+  expect(await b.runOne(future)).toBe(false);expect(called).toBe(7);
+  expect((await db.query("SELECT FROM audit_log WHERE action='sharing.profit_bill.recheck_expired'")).rowCount).toBe(1);
  }finally{await db.end();}
 });

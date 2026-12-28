@@ -14,6 +14,6 @@ const pool=createPool(config.databaseUrl,config.database);
 try{
  const authorize=formalPaymentProtocol(config,pool)?.authorizeCommerce;
  if(!authorize)throw new Error('BILL_QUERY_GRANT_REQUIRED');
- const queued=await requestProfitBillRecheck(pool,day,Number(count),()=>authorize('profitsharing.query'));
+ const queued=await requestProfitBillRecheck(pool,profile.merchantId,day,Number(count),()=>authorize('profitsharing.query'));
  console.log(JSON.stringify({day,queued}));
 }finally{await pool.end();}
