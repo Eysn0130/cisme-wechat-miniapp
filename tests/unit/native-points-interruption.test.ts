@@ -7,7 +7,9 @@ vi.mock('../../apps/miniprogram/services/points-feedback',()=>({confirmCreditOwn
 vi.mock('../../apps/miniprogram/services/orders',()=>({clientOperationKey:()=> 'synthetic-suggestion-key',memberAddresses:async()=>({addresses:[]})}));
 vi.mock('../../apps/miniprogram/services/points-gift-recovery',()=>({pendingPointsGift:()=>null,preparePointsGift:vi.fn(),dispatchPointsGift:vi.fn(),inspectPointsGift:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/catalog',()=>({nativeCatalogImage:(s:string)=>s}));
-vi.mock('../../apps/miniprogram/services/points',()=>({readMyPoints:m.points,readPointsClub:m.club,readPointsGifts:async()=>({items:[]}),readMyRedemptions:async()=>({items:[],nextCursor:null}),redemptionLabels:{}}));
+vi.mock('../../apps/miniprogram/services/points',async (importOriginal)=>({
+ ...await importOriginal<typeof import('../../apps/miniprogram/services/points')>(),
+ readMyPoints:m.points,readPointsClub:m.club,readPointsGifts:async()=>({items:[]}),readMyRedemptions:async()=>({items:[],nextCursor:null}),redemptionLabels:{}}));
 const owner='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const club={memberId:owner,policy:{version:'synthetic',rules:{}},tasks:[],pendingRewardSources:0};
 const snapshot=(available:number)=>({projection:{available},entries:[],expiring:{earliestAt:null}});

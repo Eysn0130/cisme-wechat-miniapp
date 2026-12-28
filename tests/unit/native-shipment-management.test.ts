@@ -109,7 +109,7 @@ it('rests after a failed refresh and clears private delivery details when author
  await page.onShow();page.data.form={...form};
  calls.shipment.mockRejectedValueOnce({status:503});
  await page.refreshOrder();
- expect(wx.showToast).toHaveBeenCalledWith({title:'刷新失败，请重试',icon:'none'});
+ expect(wx.showToast).toHaveBeenCalledWith({title:'订单暂未更新，请重试',icon:'none'});
  expect(page.data).toMatchObject({refreshing:false,order:{id:fixture.id},form,deliveryAddress:{detail:'示例路'}});
  calls.shipment.mockRejectedValueOnce({status:403});
  await page.refreshOrder();

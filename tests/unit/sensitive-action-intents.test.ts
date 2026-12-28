@@ -63,7 +63,7 @@ it("does not turn an unconfigured formal commercial policy into a client-side fe
     rateBasisPoints:[]});
   list.openGlobalRateForm();
   expect(list.data.globalRateFormVisible).toBe(false);
-  expect(list.data.globalRateError).toContain("费率状态暂不可用");
+  expect(list.data.globalRateError).toBe("费率暂不可用，请稍后重试。");
   expect(requestMock).not.toHaveBeenCalled();
 });
 
