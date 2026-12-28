@@ -149,3 +149,10 @@ it('clears private comments when the session expires on a subsequent page',async
  cursor='next';await mount();m.request.mockRejectedValueOnce({status:401});await page.loadMoreEditorialQueue();
  expect(page.data).toMatchObject({queueItems:[],queueCursor:null,queueHasMore:false,busy:false,permissionDenied:true});
 });
+
+it('only invites a first comment for an open article and keeps existing comments readable',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const view=await readFile('apps/miniprogram/pages/post/index.wxml','utf8');
+ expect(view).toContain("threads.length ? '这篇文章已关闭评论，已有评论仍可阅读。' : '这篇文章已关闭评论。'");
+ expect(view).toContain('wx:if="{{commentsEnabled && !commentsLoading && !commentsError && !threads.length}}"');
+});

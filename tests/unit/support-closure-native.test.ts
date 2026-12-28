@@ -157,3 +157,14 @@ describe('operator aftersale list recovery',()=>{
   expect(p.data).toMatchObject({aftersaleLoaded:true,aftersaleError:''});
  });
 });
+
+it('keeps the return address inside the operator conversation without nesting notice styles',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const base='apps/miniprogram/pages/management-support-chat/index.';
+ const [wxml,style]=await Promise.all(['wxml','wxss'].map(ext=>readFile(base+ext,'utf8')));
+ expect(wxml).toContain('wx:if="{{!item.returnInstruction}}" class="operator-system__notice"');
+ expect(wxml).toContain('wx:if="{{item.returnInstruction}}" class="return-card"');
+ expect(style).not.toMatch(/\.operator-system\s+text\s*\{/);
+ expect(style).toMatch(/\.return-card\s*\{[^}]*box-sizing:\s*border-box;[^}]*width:\s*100%/);
+ expect(style).toMatch(/\.return-card text\s*\{[^}]*overflow-wrap:\s*anywhere/);
+});
