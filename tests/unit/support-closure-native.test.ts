@@ -131,3 +131,29 @@ describe('native support resolution and modal recovery',()=>{
     replyTarget:target,input:'新事项的人工回复草稿',assignedToMe:true,contextVersion,busy:false});
  });
 });
+
+describe('operator aftersale list recovery',()=>{
+ it('distinguishes a failed read from a confirmed empty list and closes when access is revoked',async()=>{
+  const p=operator();
+  m.read.mockRejectedValueOnce({status:503});
+  await p.loadAftersales();
+  expect(p.data).toMatchObject({aftersaleLoaded:false,aftersaleCases:[],aftersaleError:'暂时无法核对售后记录。'});
+  m.read.mockResolvedValueOnce({items:[]});
+  await p.loadAftersales();
+  expect(p.data).toMatchObject({aftersaleLoaded:true,aftersaleCases:[],aftersaleError:''});
+  p.data.aftersaleOpen=true;
+  m.read.mockRejectedValueOnce({status:403});
+  await p.loadAftersales();
+  expect(p.data).toMatchObject({aftersaleOpen:false,aftersaleLoaded:false,canManageAftersale:false});
+ });
+ it('ignores a delayed failure after a newer successful read',async()=>{
+  const p=operator();
+  let reject!:(reason:unknown)=>void;
+  m.read.mockImplementationOnce(()=>new Promise((_,fail)=>{reject=fail;})).mockResolvedValueOnce({items:[]});
+  const stale=p.loadAftersales();
+  expect(p.data.aftersaleLoaded).toBe(false);
+  await p.loadAftersales();
+  reject({status:503});await stale;
+  expect(p.data).toMatchObject({aftersaleLoaded:true,aftersaleError:''});
+ });
+});
