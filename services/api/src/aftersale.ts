@@ -152,8 +152,9 @@ export class AftersaleService{
   private async view(client:DbClient,row:CaseRow,operator?:string,canIssueInstruction=false){
     const refund=row.refund_request_id?(await client.query(`SELECT r.state,r.version AS review_version,r.decided_at,i.state AS refund_state,
       i.submission_state,i.execution_kind,i.finalized_at,i.submission_last_error_code,
-      (i.submission_quarantined_at IS NOT NULL OR EXISTS(SELECT 1 FROM commission_refund_inbox f
-        WHERE f.refund_intent_id=i.id AND f.state='exception' AND f.quarantined_at IS NOT NULL)) AS requires_attention
+      COALESCE(i.state='prepared' AND i.submission_quarantined_at IS NOT NULL,false) AS submission_held,
+      EXISTS(SELECT 1 FROM commission_refund_inbox f
+        WHERE f.refund_intent_id=i.id AND f.state='exception' AND f.quarantined_at IS NOT NULL) AS inbox_held
       FROM commerce_refund_request r
       LEFT JOIN commission_refund_intent i ON i.request_id=r.id WHERE r.id=$1`,[row.refund_request_id])).rows[0]:null;
     const order=(await client.query<{order_number:string;status:string;transaction_source_kind:string;has_shipment:boolean;refund_beneficiary:boolean;merchant_return_freight:boolean;product_images:Record<string,{productCode:string;image:string}>}>(`SELECT o.order_number,o.status,o.transaction_source_kind,
@@ -194,8 +195,9 @@ export class AftersaleService{
       exceptionResolution:row.exception_kind?{kind:row.exception_kind,evidenceReference:row.exception_evidence_reference,
         approvedAt:row.exception_approved_at}:null,
       refundRequestId:row.refund_request_id,refund:refund?{reviewState:refund.state,channelState:refund.refund_state??null,
-        submissionState:refund.submission_state??null,executionKind:refund.execution_kind??null,requiresAttention:refund.requires_attention,
-        ...(operator&&refund.requires_attention&&refund.submission_last_error_code==='WECHAT_REFUND_BALANCE_INSUFFICIENT'
+        submissionState:refund.submission_state??null,executionKind:refund.execution_kind??null,
+        requiresAttention:refund.submission_held||refund.inbox_held||refund.refund_state==='abnormal',
+        ...(operator&&refund.submission_held&&refund.submission_last_error_code==='WECHAT_REFUND_BALANCE_INSUFFICIENT'
           ?{submissionIssue:'balance_insufficient' as const}:{}),
         approvedAt:refund.state==='approved'?refund.decided_at??null:null,
         completedAt:refund.refund_state==='succeeded'?refund.finalized_at??null:null,
