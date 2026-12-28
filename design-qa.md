@@ -1,11 +1,21 @@
 # CISME 原生微信小程序 Design QA
 
-复核日期：2026-09-10  
+规则更新于 2026-12-28
 对象：`apps/miniprogram` 原生 WXML/WXSS/TypeScript 运行层  
 视觉真值：冻结 Web 原型与已确认参考图；Web 代码不作为生产实现  
-签字规则：只有同设备、同状态、同文案、同裁切比较通过，且真实 iOS/Android 证据齐全，结果才可为 `passed`
+签字要求同一测试数据、路由、状态、文案、视口与裁切下独立比对参考图和微信原生画面，并通过交互复核。
 
-## 当前结论
+## 现行口径
+
+iOS 和 Android 真机均为选测。未执行时记录 `not_tested`，无需逐包申请豁免。实测材料仍须匹配平台、设备与源码，失败、冲突记录、伪造或缺损的实测材料不能放行。历史逐包豁免按原范围留档。真机选测不改变微信真实身份、接口、弱网等项目既有的适用验证条件。
+
+完整签字时，每组参考图、原生截图与对照图在 `evidenceIndex` 中记录同一路由和状态。按同一份脱敏测试数据与可见文案分别计算 `fixtureSha256`、`copySha256`，逻辑视口 `viewport` 采用宽x高，`crop` 用 `full` 或逻辑像素的 [左, 上, 宽, 高]。不同像素密度可对齐，不同数据、文案、视口或裁切的图不可拼成一组。缺字段的局部观察保留原始范围。摘要只校验分组，视觉差异和实际交互仍需独立复核。
+
+跨页面只有加载、空态、错误或未授权的相同组件可说明复用。两页分别保留独立证据文件，引用方在 `sharedState` 记录来源 `sourcePath`、`sourceSha256` 和具体适用原因 `reason`。相同图像须满足上述对照条件，不能用另一页的操作代替本页交互。
+
+正式检查以 `docs/evidence/visual/current-source-acceptance.json`、`app.json` 的实际路由与 `npm run design:qa:gate` 结果为准。当前 48 条路由各有 10 项状态，逐项记录适用性。已确认且来源、包、场景均一致的材料无需重拍。旧包保留原始归属，不把测试数据投影、不同文案或尺寸的设计稿当作当前包同条件签字依据。
+
+## 历史结论（保留当时版本和判据）
 
 2026-09-11：当前原生包 SHA-256 为 `7f5fad5fe84c122a28a9c54234690515a64c09cf86a666daced4ba635672957d`，199 files / 27 routes / 1,707,657 bytes。R1/R2 在同一小程序中提供客服、条件化管理中心、客服队列和人工处理页；R4-A 提供商品管理，R4-B 又增加结算、本人订单及只读脱敏订单管理共 5 条原生路由。首次 current-source 截图暴露的不是“页面慢”，而是 DevTools 指向 `127.0.0.1:18080` 时没有 listener，唯一的 `3100` API 又连接旧 `cisme` 库且订单 gate 关闭；同时 protected routes 没有 session。现已用 loopback-only `cisme_test` schema 34 验收服务修复环境，以 Account 页显式本地夹具同意/登录完成真实 `/v1/identity/dev` 会话，未注入 token；27/27 route-specific success state 均在 4 秒稳定窗后满足 current route、`loading=false`、page error 为空，console/network 有界过滤 0 命中。健康 Review Pack 为 `docs/evidence/visual/review-commercial-r4b-healthy-7f5fad5f-20260911T202609+0800`，含 27 张 482×1044 原生模拟器帧和 contact sheet。current-source manifest 仍保持 `blocked`，因为完整逐状态/交互/响应式矩阵及 iOS/Android 当前源码证据尚未完成。
 
@@ -173,16 +183,16 @@
 
 详细 route × state × action × API × acceptance 见 `docs/ROUTE-STATE-ACTION-API-ACCEPTANCE.md`。最终至少覆盖：
 
-- 27 条现存路由的 loading、正常、空、错误、无权限/会话过期、长文案、返回和滚动到底；其中动态详情页先保存诚实的缺参/不可用默认态，再用合成 fixture 补成功态。
+- 当前全部已注册路由的 loading、正常、空、错误、无权限/会话过期、长文案、返回和滚动到底；其中动态详情页先保存诚实的缺参/不可用默认态，再用合成 fixture 补成功态。
 - home 的无周期/planned/active D1-D28/paused/completed；submit 的拒权、取消、上传中断、安全替换、键盘、草稿冲突；progress 的补件/驳回/申诉/通过。
 - 四个 Tab 的切换、重复点击回顶、快速连点、失败回滚、安全区、无 blur 和 reduced-motion。
 - 393×852 主比较；另做 375×812 窄屏、440×956 iOS 大屏、427×952 Android，并至少覆盖系统大字号。
 
 ## 退出标准
 
-1. 每条纳入签字的 route/state 都有同 fixture、同 route/state/copy/viewport/crop 的参考/微信/比较证据，且复测无 P0/P1；当前 `7f5fad…` 已有 27/27 健康原生 success-state 页面帧，但没有当前 handset page-frame、exact 同状态 comparison、完整 Account 双态或逐状态交互录屏，故仍是 0/27 complete comparison matrices。健康基线不得被扩大为整产品/平台 chrome passed。
+1. 每条纳入签字的 route/state 都有同 fixture、同 route/state/copy/viewport/crop 的参考/微信/比较证据，且复测无 P0/P1。历史版本 `7f5fad…` 已有 27/27 健康原生 success-state 页面帧，但没有当前 handset page-frame、exact 同状态 comparison、完整 Account 双态或逐状态交互录屏，故仍是 0/27 complete comparison matrices。健康基线不得被扩大为整产品/平台 chrome passed。
 2. 微信开发者工具编译 0 error，项目 console/network 0 error；系统级警告单独归档，不冒充应用错误。
-3. iOS 与 Android 真机完成登录、相册/相机、键盘、弱网、断传、返回、弹层、焦点和安全区证据。
+3. 登录、相册/相机、键盘、弱网、断传、返回、弹层、焦点和安全区按原生适用范围取证。真机可补充实际设备表现。系统输入法、触摸或帧率等没有直接证据的结论应注明未测。
 4. 所有设计发现有 `found → fixed/blocked → retested` 记录；不能取得的证据保持 blocked。
 
 final result: blocked

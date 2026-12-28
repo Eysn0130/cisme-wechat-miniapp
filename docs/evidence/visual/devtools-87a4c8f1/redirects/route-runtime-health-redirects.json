@@ -1,0 +1,438 @@
+{
+  "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
+  "environment": "微信开发者工具 develop，375×812，访客，无账号写入",
+  "frames": [
+    {
+      "sha256": "4ff0b32486396c0be327a1f1b760194d664f23c50d45bd79a5d28447ce30b22e",
+      "state": "default",
+      "path": "docs/evidence/visual/devtools-87a4c8f1/redirects/03-guest-login.png",
+      "logicalViewport": [
+        375,
+        812
+      ],
+      "runtime": {
+        "ctx": true,
+        "guest": true,
+        "noCloud": true,
+        "staging": true,
+        "route": "pages/account/index",
+        "viewport": [
+          375,
+          812
+        ],
+        "notice": false,
+        "legal": true,
+        "check": false,
+        "stage": "login",
+        "loading": false
+      }
+    },
+    {
+      "sha256": "36cba5d6652282338cd12f88a9fcade1d4ce9e62a8503895f060006f3d43c684",
+      "state": "loading",
+      "path": "docs/evidence/visual/devtools-87a4c8f1/redirects/08-interrupt.png",
+      "logicalViewport": [
+        375,
+        812
+      ],
+      "runtime": {
+        "ctx": true,
+        "guest": true,
+        "noCloud": true,
+        "staging": true,
+        "route": "pages/task/index",
+        "viewport": [
+          375,
+          812
+        ],
+        "failed": false,
+        "notice": false,
+        "legal": false,
+        "check": false,
+        "loading": false
+      }
+    },
+    {
+      "sha256": "f3740b16d5e1000e856e1e334fc8c5ec2ea63ecf0acd01f7884229172246188e",
+      "state": "error",
+      "path": "docs/evidence/visual/devtools-87a4c8f1/redirects/08-retry.png",
+      "logicalViewport": [
+        375,
+        812
+      ],
+      "runtime": {
+        "ctx": true,
+        "guest": true,
+        "noCloud": true,
+        "staging": true,
+        "route": "pages/task/index",
+        "viewport": [
+          375,
+          812
+        ],
+        "failed": true,
+        "notice": false,
+        "legal": false,
+        "check": false,
+        "loading": false
+      }
+    },
+    {
+      "sha256": "5b05b10ef9152f5b0f2fef13229057ff88463d5b85742deb07239f49d24a6912",
+      "state": "loading",
+      "path": "docs/evidence/visual/devtools-87a4c8f1/redirects/09-interrupt.png",
+      "logicalViewport": [
+        375,
+        812
+      ],
+      "runtime": {
+        "ctx": true,
+        "guest": true,
+        "noCloud": true,
+        "staging": true,
+        "route": "pages/submit/index",
+        "viewport": [
+          375,
+          812
+        ],
+        "failed": false,
+        "notice": false,
+        "legal": false,
+        "check": false,
+        "loading": false
+      }
+    },
+    {
+      "sha256": "22d34088d1974c731f2d6b4fda3f094617549976c289871078edc7c444ed9880",
+      "state": "error",
+      "path": "docs/evidence/visual/devtools-87a4c8f1/redirects/09-retry.png",
+      "logicalViewport": [
+        375,
+        812
+      ],
+      "runtime": {
+        "ctx": true,
+        "guest": true,
+        "noCloud": true,
+        "staging": true,
+        "route": "pages/submit/index",
+        "viewport": [
+          375,
+          812
+        ],
+        "failed": true,
+        "notice": false,
+        "legal": false,
+        "check": false,
+        "loading": false
+      }
+    },
+    {
+      "sha256": "885574864c3c6e5f5aae4400aa292ccd848c56ecd8161a02b309f356db2f8220",
+      "state": "loading",
+      "path": "docs/evidence/visual/devtools-87a4c8f1/redirects/10-interrupt.png",
+      "logicalViewport": [
+        375,
+        812
+      ],
+      "runtime": {
+        "ctx": true,
+        "guest": true,
+        "noCloud": true,
+        "staging": true,
+        "route": "pages/progress/index",
+        "viewport": [
+          375,
+          812
+        ],
+        "failed": false,
+        "notice": false,
+        "legal": false,
+        "check": false,
+        "loading": false
+      }
+    },
+    {
+      "sha256": "4d175f99aa5c1d377d0ab19417f45bba946552eed0436a3d732eea8b96121487",
+      "state": "error",
+      "path": "docs/evidence/visual/devtools-87a4c8f1/redirects/10-retry.png",
+      "logicalViewport": [
+        375,
+        812
+      ],
+      "runtime": {
+        "ctx": true,
+        "guest": true,
+        "noCloud": true,
+        "staging": true,
+        "route": "pages/progress/index",
+        "viewport": [
+          375,
+          812
+        ],
+        "failed": true,
+        "notice": false,
+        "legal": false,
+        "check": false,
+        "loading": false
+      }
+    }
+  ],
+  "journeys": [
+    {
+      "target": "pages/task/index",
+      "events": [
+        {
+          "time": 1798480125.351109,
+          "stage": "mock switchTab without callbacks to test 8-second recovery"
+        },
+        {
+          "time": 1798480127.769006,
+          "stage": "interrupt",
+          "state": {
+            "ctx": true,
+            "guest": true,
+            "noCloud": true,
+            "staging": true,
+            "route": "pages/task/index",
+            "viewport": [
+              375,
+              812
+            ],
+            "failed": false,
+            "notice": false,
+            "legal": false,
+            "check": false,
+            "loading": false
+          }
+        },
+        {
+          "time": 1798480132.891468,
+          "stage": "requestDestination",
+          "intercepted": [
+            "pages/task/index",
+            "/pages/community/index"
+          ]
+        },
+        {
+          "time": 1798480133.755048,
+          "stage": "restored original API"
+        },
+        {
+          "time": 1798480135.171666,
+          "stage": "recovery state",
+          "state": {
+            "ctx": true,
+            "guest": true,
+            "noCloud": true,
+            "staging": true,
+            "route": "pages/task/index",
+            "viewport": [
+              375,
+              812
+            ],
+            "failed": true,
+            "notice": false,
+            "legal": false,
+            "check": false,
+            "loading": false
+          }
+        },
+        {
+          "time": 1798480142.9622452,
+          "stage": "retry native button, actual destination",
+          "state": {
+            "ctx": true,
+            "guest": true,
+            "noCloud": true,
+            "staging": true,
+            "route": "pages/community/index",
+            "viewport": [
+              375,
+              812
+            ],
+            "notice": false,
+            "legal": false,
+            "check": false,
+            "loading": false
+          }
+        }
+      ]
+    },
+    {
+      "target": "pages/submit/index",
+      "events": [
+        {
+          "time": 1798480156.327162,
+          "stage": "mock switchTab without callbacks to test 8-second recovery"
+        },
+        {
+          "time": 1798480158.9684522,
+          "stage": "interrupt",
+          "state": {
+            "ctx": true,
+            "guest": true,
+            "noCloud": true,
+            "staging": true,
+            "route": "pages/submit/index",
+            "viewport": [
+              375,
+              812
+            ],
+            "failed": false,
+            "notice": false,
+            "legal": false,
+            "check": false,
+            "loading": false
+          }
+        },
+        {
+          "time": 1798480163.9431858,
+          "stage": "requestDestination",
+          "intercepted": [
+            "pages/submit/index",
+            "/pages/community/index"
+          ]
+        },
+        {
+          "time": 1798480164.9910789,
+          "stage": "restored original API"
+        },
+        {
+          "time": 1798480166.173525,
+          "stage": "recovery state",
+          "state": {
+            "ctx": true,
+            "guest": true,
+            "noCloud": true,
+            "staging": true,
+            "route": "pages/submit/index",
+            "viewport": [
+              375,
+              812
+            ],
+            "failed": true,
+            "notice": false,
+            "legal": false,
+            "check": false,
+            "loading": false
+          }
+        },
+        {
+          "time": 1798480174.168073,
+          "stage": "retry native button, actual destination",
+          "state": {
+            "ctx": true,
+            "guest": true,
+            "noCloud": true,
+            "staging": true,
+            "route": "pages/community/index",
+            "viewport": [
+              375,
+              812
+            ],
+            "notice": false,
+            "legal": false,
+            "check": false,
+            "loading": false
+          }
+        }
+      ]
+    },
+    {
+      "target": "pages/progress/index",
+      "events": [
+        {
+          "time": 1798480176.331062,
+          "stage": "mock switchTab without callbacks to test 8-second recovery"
+        },
+        {
+          "time": 1798480178.7937129,
+          "stage": "interrupt",
+          "state": {
+            "ctx": true,
+            "guest": true,
+            "noCloud": true,
+            "staging": true,
+            "route": "pages/progress/index",
+            "viewport": [
+              375,
+              812
+            ],
+            "failed": false,
+            "notice": false,
+            "legal": false,
+            "check": false,
+            "loading": false
+          }
+        },
+        {
+          "time": 1798480183.692491,
+          "stage": "requestDestination",
+          "intercepted": [
+            "pages/progress/index",
+            "/pages/community/index"
+          ]
+        },
+        {
+          "time": 1798480184.6196249,
+          "stage": "restored original API"
+        },
+        {
+          "time": 1798480186.138499,
+          "stage": "recovery state",
+          "state": {
+            "ctx": true,
+            "guest": true,
+            "noCloud": true,
+            "staging": true,
+            "route": "pages/progress/index",
+            "viewport": [
+              375,
+              812
+            ],
+            "failed": true,
+            "notice": false,
+            "legal": false,
+            "check": false,
+            "loading": false
+          }
+        },
+        {
+          "time": 1798480193.661092,
+          "stage": "retry native button, actual destination",
+          "state": {
+            "ctx": true,
+            "guest": true,
+            "noCloud": true,
+            "staging": true,
+            "route": "pages/community/index",
+            "viewport": [
+              375,
+              812
+            ],
+            "notice": false,
+            "legal": false,
+            "check": false,
+            "loading": false
+          }
+        }
+      ]
+    }
+  ],
+  "scenario": "只模拟第一个 switchTab 无回调，恢复真实 API 后点返回社区。触发 8 秒保护。仅核对访客、导航和可见区域。",
+  "fixture": {
+    "guest": true,
+    "call": "wx.switchTab",
+    "to": "/pages/community/index",
+    "fault": "callback withheld",
+    "timeoutMs": 8000
+  },
+  "errorCopy": [
+    "暂时无法返回社区，请重试。",
+    "返回社区"
+  ],
+  "loadingCopy": [],
+  "digestFormat": "UTF-8 JSON，两空格缩进，按记录字段顺序，末尾 LF。文案仅计可见应用内容。",
+  "finding": "失败提示背景与胶囊相交。重试按钮可操作。"
+}

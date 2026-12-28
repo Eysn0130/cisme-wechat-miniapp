@@ -25,11 +25,25 @@ export interface RouteHealth {
   route: string;
   query: string;
   currentPage: string;
+  windowInfo?: { source: "wx.getWindowInfo"; windowWidth: number; windowHeight: number };
   loading: boolean | "not_exposed";
   error: string;
-  screenshot: string;
-  sha256: string;
-  result: "PASS_LOCAL_SYNTHETIC" | "PASS_EXPECTED_MONEY_DISABLED" | "PASS_EXPECTED_EDITORIAL_RETIRED";
+  screenshot: string | null;
+  sha256: string | null;
+  redirect?: { entered: string; settled: string; stackDepth: number; replaced: boolean };
+  result: "PASS_RETIRED_REDIRECT" | "PASS_LOCAL_SYNTHETIC" | "PASS_EXPECTED_MONEY_DISABLED" | "PASS_EXPECTED_EDITORIAL_RETIRED";
+}
+
+export function isRetiredRedirect(route: string, query: string | undefined) {
+  return query === "" && ["pages/task/index", "pages/submit/index", "pages/progress/index"].includes(route);
+}
+
+export function verifyRedirect(row: RouteHealth) {
+  check(isRetiredRedirect(row.route, row.query) && row.result === "PASS_RETIRED_REDIRECT"
+    && row.redirect?.entered === row.route && row.redirect.settled === "pages/community/index"
+    && row.redirect.stackDepth === 1 && row.redirect.replaced === true && row.currentPage === row.redirect.settled
+    && row.screenshot === null && row.sha256 === null && row.windowInfo === undefined
+    && row.loading === false && row.error === "", "REVIEW_REDIRECT_INVALID");
 }
 
 export function evidencePaths(review: Review) {
@@ -107,6 +121,7 @@ function observedState(row: RouteHealth) {
 export async function verifyFrames(review: Review, frames: Frame[]) {
   const seen = new Set<string>();
   for (const frame of frames) {
+    check(!isRetiredRedirect(frame.route, review.queries.get(frame.route)), "REVIEW_REDIRECT_FRAME_INVALID");
     check(!seen.has(frame.route), "REVIEW_DUPLICATE_FRAME");
     seen.add(frame.route);
     const actual = await readFrame(review, frame.route);
@@ -121,23 +136,41 @@ export async function verifyHealth(review: Review) {
   const report = JSON.parse(await readFile(paths.health, "utf8"));
   const source = JSON.parse(await readFile(join(review.directory, "source-manifest.json"), "utf8"));
   const size = review.queries.size;
+  const frameCount = [...review.queries].filter(([route, query]) => !isRetiredRedirect(route, query)).length;
   check(size && report.schemaVersion === 2 && report.sourceSha256 === review.sourceSha256 &&
     source.miniProgram?.sourceSha256 === review.sourceSha256 && `review-${source.reviewId}` === basename(review.directory) &&
     report.reviewId === source.reviewId && Boolean(review.fixtureSha256) && report.fixtureSha256 === review.fixtureSha256 &&
     source.fixtureSha256 === review.fixtureSha256 && report.result === `PASS_LOCAL_SYNTHETIC_${size}_OF_${size}` &&
-    Array.isArray(source.screenshotIndex) && source.screenshotIndex.length === size &&
+    Array.isArray(source.screenshotIndex) && source.screenshotIndex.length === frameCount &&
     Array.isArray(report.routes) && report.routes.length === size, "REVIEW_HEALTH_BINDING_INVALID");
 
   const frames: Frame[] = source.screenshotIndex;
   const routes: RouteHealth[] = report.routes;
   const byRoute = new Map(frames.map(frame => [frame.route, frame]));
   const states = new Map<string, string>();
+  const viewports = new Map<string, string>();
   for (const row of routes) {
     const frame = byRoute.get(row.route);
-    check(frame && !states.has(row.route) && review.queries.has(row.route) && review.queries.get(row.route) === row.query &&
-      row.currentPage === row.route && (row.loading === false || row.loading === "not_exposed") &&
+    check(!states.has(row.route) && review.queries.has(row.route) && review.queries.get(row.route) === row.query,
+      "REVIEW_ROUTE_HEALTH_INVALID");
+    if (isRetiredRedirect(row.route, row.query)) {
+      verifyRedirect(row);
+      check(!frame && !await present(join(review.directory, rawPath(row.route))), "REVIEW_REDIRECT_FRAME_INVALID");
+      states.set(row.route, "redirect-only");
+      continue;
+    }
+    check(frame && row.redirect === undefined && row.currentPage === row.route && (row.loading === false || row.loading === "not_exposed") &&
       row.screenshot === rawPath(row.route) && frame.path === row.screenshot && frame.sha256 === row.sha256,
       "REVIEW_ROUTE_HEALTH_INVALID");
+    // Logical window size belongs to this route and capture, not the bitmap
+    // or the simulator that happens to be open when a run is resumed.
+    if (row.windowInfo !== undefined) {
+      const info = row.windowInfo;
+      check(info?.source === "wx.getWindowInfo"
+        && Number.isSafeInteger(info.windowWidth) && info.windowWidth > 0
+        && Number.isSafeInteger(info.windowHeight) && info.windowHeight > 0, "REVIEW_WINDOW_INFO_INVALID");
+      viewports.set(row.route, `${info.windowWidth}x${info.windowHeight}`);
+    }
     states.set(row.route, observedState(row));
   }
   for (const kind of ["compile", "console", "network"] as const) {
@@ -149,12 +182,13 @@ export async function verifyHealth(review: Review) {
       check(log.result === "PASS_LOCAL_SYNTHETIC" && log.routeCount === size && Array.isArray(log.routes) &&
         log.routes.length === size && routes.every(({ route, query }, index) => {
           const opened = log.routes[index];
-          return opened?.route === route && opened.query === query && opened.result === "success";
+          return opened?.route === route && opened.query === query && opened.result === "success"
+            && JSON.stringify(opened.redirect) === JSON.stringify(routes[index]?.redirect);
         }), "REVIEW_ROUTE_OPEN_FAILED");
     } else check(log.result === "PASS_BOUNDED_FILTER" && log.matches === 0, "REVIEW_FILTER_NOT_CLEAN");
   }
   await verifyFrames(review, frames);
-  return { frames, routes, states };
+  return { frames, routes, states, viewports };
 }
 
 export async function atomicJson(path: string, value: unknown) {
@@ -172,6 +206,15 @@ export async function writeCandidate(review: Review, base: Awaited<ReturnType<ty
   const verified = input === "verified" ? await verifyHealth(review) : null;
   const frames = input === "verified" ? verified!.frames : input;
   if (!verified) await verifyFrames(review, frames);
+  const fixture = join(review.directory, "acceptance-fixture.json");
+  const hasFixture = await present(fixture);
+  if (hasFixture) {
+    const stat = await lstat(fixture);
+    check(stat.isFile() && stat.nlink === 1 && await realpath(fixture) === fixture
+      && digest(await readFile(fixture)) === review.fixtureSha256, "REVIEW_FIXTURE_MISMATCH");
+  }
+  const fixtureSha256 = verified || hasFixture ? review.fixtureSha256 : null;
+  check(fixtureSha256 === null || /^[a-f0-9]{64}$/.test(fixtureSha256), "REVIEW_FIXTURE_MISMATCH");
   for (const frame of frames) {
     const path = relative(review.root, join(review.directory, frame.path));
     const state = verified?.states.get(frame.route) ?? "default-entry";
@@ -179,8 +222,10 @@ export async function writeCandidate(review: Review, base: Awaited<ReturnType<ty
     check(matches.length === 1 && !manifest.evidenceIndex[path], "REVIEW_ROUTE_OR_PATH_CONFLICT");
     const entry = matches[0]!;
     const { route, sha256, bytes, widthPx, heightPx } = frame;
+    const viewport = verified?.viewports.get(route);
     manifest.evidenceIndex[path] = { route, sha256, bytes, widthPx, heightPx, state, kind: "route_native",
-      mimeType: "image/png", viewport: `${widthPx}x${heightPx}`, packageSourceSha256: review.sourceSha256 };
+      mimeType: "image/png", packageSourceSha256: review.sourceSha256,
+      ...(viewport ? { viewport } : {}), ...(fixtureSha256 ? { fixtureSha256 } : {}) };
     entry.evidenceFiles.push(path);
     if (entry.states?.length) {
       // Preserve existing state references and outcomes. A supplemental capture
@@ -193,6 +238,12 @@ export async function writeCandidate(review: Review, base: Awaited<ReturnType<ty
     entry.matrixComplete = false;
   }
   if (verified) {
+    for (const row of verified.routes.filter(row => row.redirect)) {
+      const matches = manifest.routeCoverage.filter(entry => entry.route === row.route);
+      check(matches.length === 1, "REVIEW_ROUTE_OR_PATH_CONFLICT");
+      matches[0]!.matrixComplete = false;
+      matches[0]!.result = "blocked";
+    }
     const paths = evidencePaths(review);
     const tools = manifest.devtools ??= { packageSourceSha256: review.sourceSha256, compileErrors: 0,
       consoleErrors: 0, networkFailures: 0, environment: "local_devtools_synthetic_nonproduction" };
@@ -210,7 +261,7 @@ export async function writeCandidate(review: Review, base: Awaited<ReturnType<ty
       tools[key] = [...existing, path];
     }
   }
-  if (frames.length) manifest.finalResult = "blocked";
+  if (frames.length || verified) manifest.finalResult = "blocked";
   check(digest(await readFile(base.path)) === base.sha256, "REVIEW_BASE_CHANGED");
   await atomicJson(join(review.directory, "candidate-acceptance.json"), manifest);
 }

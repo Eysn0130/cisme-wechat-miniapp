@@ -161,3 +161,108 @@ it.each(["old-package", "old-fixture", "duplicate", "missing", "query", "route",
   expect(await read(paths.health)).toEqual(report);
   expect(await read(original)).toEqual(manifest);
 });
+
+it("emits a logical viewport only for its verified route and never infers crop or copy from an image", async () => {
+  const { root, review, paths, base, candidate, directory } = await finished();
+  const report = await read(paths.health);
+  report.routes[0].windowInfo = { source: "wx.getWindowInfo", windowWidth: 375, windowHeight: 812 };
+  await atomicJson(paths.health, report);
+  await writeCandidate(review, base, "verified");
+  const saved = await read(candidate);
+  const frame = (route: string) => saved.evidenceIndex[relative(root, join(directory, rawPath(route)))];
+  expect(frame(home)).toMatchObject({ widthPx: 320, heightPx: 480, viewport: "375x812", fixtureSha256: review.fixtureSha256 });
+  expect(frame(finance)).not.toHaveProperty("viewport");
+  expect(frame(finance).fixtureSha256).toBe(review.fixtureSha256);
+  for (const route of [home, finance]) {
+    expect(frame(route)).not.toHaveProperty("crop");
+    expect(frame(route)).not.toHaveProperty("copySha256");
+  }
+  expect(saved.finalResult).toBe("blocked");
+});
+
+it.each([
+  { source: "image", windowWidth: 320, windowHeight: 480 },
+  { source: "wx.getWindowInfo", windowWidth: 0, windowHeight: 812 },
+  { source: "wx.getWindowInfo", windowWidth: 375, windowHeight: "812" }
+])("rejects invalid window measurements without replacing the previous candidate", async info => {
+  const { review, base, paths, candidate } = await finished();
+  const report = await read(paths.health);
+  report.routes[0].windowInfo = info;
+  await atomicJson(paths.health, report);
+  await writeFile(candidate, "prior");
+  await expect(writeCandidate(review, base, "verified")).rejects.toThrow("REVIEW_WINDOW_INFO_INVALID");
+  expect(await readFile(candidate, "utf8")).toBe("prior");
+});
+
+it("checks the actual fixture before binding an unreviewed raw capture", async () => {
+  const { review, base, capture, directory, candidate, root } = await fixture();
+  const file = join(directory, "acceptance-fixture.json");
+  const path = relative(root, join(directory, rawPath(home)));
+  const raw = await capture(home);
+  await writeCandidate(review, base, [raw]);
+  const entry = (await read(candidate)).evidenceIndex[path];
+  expect(entry).not.toHaveProperty("viewport");
+  expect(entry).not.toHaveProperty("fixtureSha256");
+  const content = Buffer.from('{"synthetic":true}\n');
+  await writeFile(file, content);
+  review.fixtureSha256 = digest(content);
+  await writeCandidate(review, base, [raw]);
+  expect((await read(candidate)).evidenceIndex[path].fixtureSha256).toBe(digest(content));
+  const previous = await readFile(candidate);
+  await writeFile(file, "{}");
+  await expect(writeCandidate(review, base, [raw])).rejects.toThrow("REVIEW_FIXTURE_MISMATCH");
+  expect(await readFile(candidate)).toEqual(previous);
+});
+
+it("requires both redirect events, never imports the destination image and leaves the three retired routes blocked", async () => {
+  const { review, paths, base, candidate, directory } = await finished();
+  const report = await read(paths.health), compile = await read(paths.compile);
+  const original = await read(base.path);
+  const retired = ["task", "submit", "progress"].map(name => `pages/${name}/index`);
+  const target = "pages/community/index";
+  for (const route of retired) {
+    review.queries.set(route, "");
+    const redirect = { entered: route, settled: target, stackDepth: 1, replaced: true };
+    report.routes.push({ route, query: "", currentPage: target, redirect, screenshot: null, sha256: null,
+      loading: false, error: "", result: "PASS_RETIRED_REDIRECT" });
+    compile.routes.push({ route, query: "", result: "success", redirect });
+    original.routeCoverage.push({ route, matrixComplete: false, result: "blocked", evidenceFiles: [] });
+  }
+  await atomicJson(base.path, original);
+  const fresh = await readReviewBase(review);
+  report.result = "PASS_LOCAL_SYNTHETIC_5_OF_5";
+  compile.routeCount = 5;
+  await atomicJson(paths.compile, compile);
+  report.checksums.compile = digest(await readFile(paths.compile));
+  await atomicJson(paths.health, report);
+  await writeCandidate(review, fresh, "verified");
+  const saved = await read(candidate);
+  expect(saved.routeCoverage.slice(2)).toEqual(original.routeCoverage.slice(2));
+  expect(saved.finalResult).toBe("blocked");
+  expect(Object.values(saved.evidenceIndex).filter((entry: any) => retired.includes(entry.route))).toEqual([]);
+  const prior = await readFile(candidate);
+  for (const invalid of [
+    { redirect: null }, { redirect: { ...report.routes[2].redirect, entered: target } },
+    { redirect: { ...report.routes[2].redirect, settled: home } }, { query: "id=x" },
+    { redirect: { ...report.routes[2].redirect, replaced: false } }, { currentPage: home }, { loading: true },
+    { screenshot: rawPath(home) }, { result: "PASS_LOCAL_SYNTHETIC" }
+  ]) {
+    const changed = structuredClone(report);
+    Object.assign(changed.routes[2], invalid);
+    await atomicJson(paths.health, changed);
+    await expect(writeCandidate(review, fresh, "verified")).rejects.toThrow();
+    expect(await readFile(candidate)).toEqual(prior);
+  }
+  await atomicJson(paths.health, report);
+  await writeFile(join(directory, rawPath(retired[0]!)), "not a source frame");
+  await expect(verifyHealth(review)).rejects.toThrow("REVIEW_REDIRECT_FRAME_INVALID");
+});
+
+it("still requires real source frames for nonempty queries and every unrelated route", async () => {
+  const { isRetiredRedirect } = await import("../../scripts/visual-review-evidence");
+  expect(isRetiredRedirect("pages/task/index", "from=community")).toBe(false);
+  expect(isRetiredRedirect("pages/progress/index", undefined)).toBe(false);
+  expect(isRetiredRedirect("pages/submit/index", " ")).toBe(false);
+  expect(isRetiredRedirect("pages/task/index/extra", "")).toBe(false);
+  expect(isRetiredRedirect(home, "")).toBe(false);
+});

@@ -1,220 +1,254 @@
 {
   "schemaVersion": 2,
+  "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
   "finalResult": "blocked",
   "evidenceIndex": {
-    "docs/evidence/visual/devtools-87a4c8f1/compile.json": {
-      "kind": "devtools_compile",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "sha256": "ea3960be431dc5cc1fb58f644868c8893da79c1cc84ac791f214572cba70df80",
-      "bytes": 6843,
-      "mimeType": "application/json"
+    "docs/evidence/visual/devtools-79d84741/redirects/08-interrupt.png": {
+      "kind": "route_native",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "9ba76bd8375d4af0163e3f1bfc9776b860bab4739a284ce856941cbd25d346e3",
+      "bytes": 19919,
+      "mimeType": "image/png",
+      "state": "loading",
+      "route": "pages/task/index",
+      "widthPx": 638,
+      "heightPx": 1382,
+      "viewport": "375x812",
+      "crop": "full",
+      "scope": "devtools-guest-interrupted-switchTab",
+      "capturedAt": "2026-12-28T17:51:31.249267+00:00",
+      "fixtureSha256": "4ec9e580a8edea32ee91633f6ff027324495d0ed37da62e6f5293078f7c60acc",
+      "copySha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/console.json": {
-      "kind": "devtools_console",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "sha256": "f3282c39c0bd54f4fee59f7ffabb78080848b7fac8814785d1e85428021756b5",
-      "bytes": 895,
-      "mimeType": "application/json"
+    "docs/evidence/visual/devtools-79d84741/redirects/08-retry.png": {
+      "kind": "route_native",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "769d0efe85ca65ebdecfa0f75b06e4b33946d5566af131ce7a141dc7db1a861c",
+      "bytes": 26794,
+      "mimeType": "image/png",
+      "state": "error",
+      "route": "pages/task/index",
+      "widthPx": 638,
+      "heightPx": 1382,
+      "viewport": "375x812",
+      "crop": "full",
+      "scope": "devtools-guest-interrupted-switchTab",
+      "capturedAt": "2026-12-28T17:51:38.599154+00:00",
+      "fixtureSha256": "4ec9e580a8edea32ee91633f6ff027324495d0ed37da62e6f5293078f7c60acc",
+      "copySha256": "1fdb76f7b5eb0d453a421459bb4d6bde1cac5739ed0c8639e644c7a3c4d47cbf"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/network.json": {
-      "kind": "devtools_network",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "sha256": "f00ff5040864994148df45de6fd75cfe649c81aeda103efd5329457f64b74237",
-      "bytes": 1117,
-      "mimeType": "application/json"
+    "docs/evidence/visual/devtools-79d84741/redirects/09-interrupt.png": {
+      "kind": "route_native",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "2283d35dcae7bbcf25d109a0118805cb3702edcff52a71dd6aef84aca9eff2b0",
+      "bytes": 19829,
+      "mimeType": "image/png",
+      "state": "loading",
+      "route": "pages/submit/index",
+      "widthPx": 638,
+      "heightPx": 1382,
+      "viewport": "375x812",
+      "crop": "full",
+      "scope": "devtools-guest-interrupted-switchTab",
+      "capturedAt": "2026-12-28T17:51:51.498609+00:00",
+      "fixtureSha256": "4ec9e580a8edea32ee91633f6ff027324495d0ed37da62e6f5293078f7c60acc",
+      "copySha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/route-runtime-health.json": {
+    "docs/evidence/visual/devtools-79d84741/redirects/09-retry.png": {
+      "kind": "route_native",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "4a313ea1f24fadbbc709cd3fed8a39cd004ea751e9b2cdb8fc397d7b2180fd1f",
+      "bytes": 26668,
+      "mimeType": "image/png",
+      "state": "error",
+      "route": "pages/submit/index",
+      "widthPx": 638,
+      "heightPx": 1382,
+      "viewport": "375x812",
+      "crop": "full",
+      "scope": "devtools-guest-interrupted-switchTab",
+      "capturedAt": "2026-12-28T17:51:58.949415+00:00",
+      "fixtureSha256": "4ec9e580a8edea32ee91633f6ff027324495d0ed37da62e6f5293078f7c60acc",
+      "copySha256": "1fdb76f7b5eb0d453a421459bb4d6bde1cac5739ed0c8639e644c7a3c4d47cbf"
+    },
+    "docs/evidence/visual/devtools-79d84741/redirects/10-interrupt.png": {
+      "kind": "route_native",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "2e52d98c18e907ae68078c5104790385ca30576571b13d16d2cc4fc2d372544a",
+      "bytes": 20234,
+      "mimeType": "image/png",
+      "state": "loading",
+      "route": "pages/progress/index",
+      "widthPx": 638,
+      "heightPx": 1382,
+      "viewport": "375x812",
+      "crop": "full",
+      "scope": "devtools-guest-interrupted-switchTab",
+      "capturedAt": "2026-12-28T17:52:12.833782+00:00",
+      "fixtureSha256": "4ec9e580a8edea32ee91633f6ff027324495d0ed37da62e6f5293078f7c60acc",
+      "copySha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "docs/evidence/visual/devtools-79d84741/redirects/10-retry.png": {
+      "kind": "route_native",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "8c1334c7fd32e4f51ec43247891881cbd5d339442707855247c7d25626b9b9a2",
+      "bytes": 27039,
+      "mimeType": "image/png",
+      "state": "error",
+      "route": "pages/progress/index",
+      "widthPx": 638,
+      "heightPx": 1382,
+      "viewport": "375x812",
+      "crop": "full",
+      "scope": "devtools-guest-interrupted-switchTab",
+      "capturedAt": "2026-12-28T17:52:19.647847+00:00",
+      "fixtureSha256": "4ec9e580a8edea32ee91633f6ff027324495d0ed37da62e6f5293078f7c60acc",
+      "copySha256": "1fdb76f7b5eb0d453a421459bb4d6bde1cac5739ed0c8639e644c7a3c4d47cbf"
+    },
+    "docs/evidence/visual/devtools-79d84741/redirects/route-runtime-health-redirects.json": {
       "kind": "devtools_route_runtime_health",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "sha256": "eb2c2beae7b77cd73abae32d22e501930868db502f039c441e1956f34bc062bb",
-      "bytes": 17639,
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "1e608291a53a85e1a5d9221e4bb63601316dca81da745545186d1eaf87308ae9",
+      "bytes": 13223,
       "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/gaps/07-empty-6673a6165745.png": {
-      "sha256": "6673a6165745e4085a6dc1335cbad33b591d80a4e9f88dee0d1e43e59cb6e54b",
-      "bytes": 147092,
-      "mimeType": "image/png",
-      "widthPx": 638,
-      "heightPx": 1382,
-      "kind": "route_native",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "route": "pages/management-rewards/index",
-      "state": "empty",
-      "viewport": "375x812",
-      "scope": "local-devtools-synthetic",
-      "capturedAt": "2026-12-28T16:04:36.592Z"
+    "docs/evidence/visual/devtools-79d84741/redirects/console-redirects.json": {
+      "kind": "devtools_console",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "08ba7b8ad03e4be316ee87ded9d60284132fa56dfa5963d352f020a1207a314c",
+      "bytes": 815,
+      "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/gaps/07-empty-56d48c3c488d.png": {
-      "sha256": "56d48c3c488d3db0fd150f709301bc3f3f6d6e7b5e6f6795f5af6fb5dba39e06",
-      "bytes": 50875,
-      "mimeType": "image/png",
-      "widthPx": 638,
-      "heightPx": 1382,
-      "kind": "route_native",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "route": "pages/management-rewards/index",
-      "state": "empty",
-      "viewport": "375x812",
-      "scope": "local-devtools-synthetic",
-      "capturedAt": "2026-12-28T16:04:38.087Z"
+    "docs/evidence/visual/devtools-79d84741/redirects/network-redirects.json": {
+      "kind": "devtools_network",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "a88100ae1e51f5c4a604db50a37e5f29d9938173afc8aa2c5cdf8054e2e38eb0",
+      "bytes": 881,
+      "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/gaps/07-empty-2c7b2c19bf6a.png": {
-      "sha256": "2c7b2c19bf6af12244eb73e39020714a8f18b3cf1c59ca69712823c7c0172bcc",
-      "bytes": 61736,
-      "mimeType": "image/png",
-      "widthPx": 638,
-      "heightPx": 1382,
-      "kind": "route_native",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "route": "pages/management-rewards/index",
-      "state": "empty",
-      "viewport": "375x812",
-      "scope": "local-devtools-synthetic",
-      "capturedAt": "2026-12-28T16:04:39.589Z"
+    "docs/evidence/visual/devtools-79d84741/redirects/route-runtime-health-normal.json": {
+      "kind": "devtools_route_runtime_health",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "ced6160d456c7b89357d691b6c210464068e75af3c3328b53e802781a3e1a9b3",
+      "bytes": 3404,
+      "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/gaps/18-modal-2ae760a7e17a.png": {
-      "sha256": "2ae760a7e17afd6aecb10fed1cb6a31b314b88715d8b7fda076be4ece10e9c02",
-      "bytes": 113232,
-      "mimeType": "image/png",
-      "widthPx": 638,
-      "heightPx": 1382,
-      "kind": "route_native",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "route": "pages/invite/index",
-      "state": "modal",
-      "viewport": "375x812",
-      "scope": "local-devtools-synthetic",
-      "capturedAt": "2026-12-28T16:01:36.834Z"
+    "docs/evidence/visual/devtools-79d84741/redirects/console-normal.json": {
+      "kind": "devtools_console",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "717db49bd6525ecfb7498bcf2bcddf82e4f80aaad35bda67b7150cf67ba3a227",
+      "bytes": 539,
+      "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/gaps/18-modal-28da145b6796.png": {
-      "sha256": "28da145b6796afe31c1d78dfa8e71a72d97d1a64b431aa6f78edb32790e78b90",
-      "bytes": 136531,
-      "mimeType": "image/png",
-      "widthPx": 638,
-      "heightPx": 1382,
-      "kind": "route_native",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "route": "pages/invite/index",
-      "state": "modal",
-      "viewport": "375x812",
-      "scope": "local-devtools-synthetic",
-      "capturedAt": "2026-12-28T16:01:38.288Z"
+    "docs/evidence/visual/devtools-79d84741/redirects/network-normal.json": {
+      "kind": "devtools_network",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "a28c8dcf236498361d7316e43907ed82008fc0ec7b350deadbbedee3e82d68f0",
+      "bytes": 573,
+      "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/gaps/25-empty-55a4d71dca25.png": {
-      "sha256": "55a4d71dca2560257d935e205e0ccf847eae8ded5e13a2aa3bfd7067d3efc295",
-      "bytes": 53700,
-      "mimeType": "image/png",
-      "widthPx": 638,
-      "heightPx": 1382,
-      "kind": "route_native",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "route": "pages/management-orders/index",
-      "state": "empty",
-      "viewport": "375x812",
-      "scope": "local-devtools-synthetic",
-      "capturedAt": "2026-12-28T16:05:24.227Z"
+    "docs/evidence/visual/devtools-79d84741/redirects/compile.json": {
+      "kind": "devtools_compile",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "c6ec69f5f1a16011a9e897cd21e15413c6a2c278b5c0296d6410d8cdcae5f211",
+      "bytes": 6862,
+      "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/gaps/25-empty-e5746d9892fd.png": {
-      "sha256": "e5746d9892fdb442364e1b2867be9eda270de232a5c9fa108152a47e863aa65e",
-      "bytes": 58623,
-      "mimeType": "image/png",
-      "widthPx": 638,
-      "heightPx": 1382,
+    "docs/evidence/visual/devtools-79d84741/redirects/08-393-retry.png": {
       "kind": "route_native",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "route": "pages/management-orders/index",
-      "state": "empty",
-      "viewport": "375x812",
-      "scope": "local-devtools-synthetic",
-      "capturedAt": "2026-12-28T16:05:26.023Z"
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "661be6638eb3c68f079e415fd15eb8ac866bdca886ee5f847af654d0335f16bb",
+      "bytes": 28046,
+      "mimeType": "image/png",
+      "route": "pages/task/index",
+      "state": "error",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "viewport": "393x852",
+      "crop": "full",
+      "fixtureSha256": "4ec9e580a8edea32ee91633f6ff027324495d0ed37da62e6f5293078f7c60acc",
+      "copySha256": "1fdb76f7b5eb0d453a421459bb4d6bde1cac5739ed0c8639e644c7a3c4d47cbf",
+      "scope": "devtools-guest-interrupted-switchTab",
+      "capturedAt": "2026-12-28T18:03:09.844002+00:00"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/gaps/29-empty-480c4de6fba2.png": {
-      "sha256": "480c4de6fba2dd5933cc22b213797a191990518c20774ca1488db092302e4757",
-      "bytes": 67064,
-      "mimeType": "image/png",
-      "widthPx": 638,
-      "heightPx": 1382,
+    "docs/evidence/visual/devtools-79d84741/redirects/09-393-retry.png": {
       "kind": "route_native",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "route": "pages/management-members/index",
-      "state": "empty",
-      "viewport": "375x812",
-      "scope": "local-devtools-synthetic",
-      "capturedAt": "2026-12-28T16:05:47.661Z"
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "2bc68d5e2c1ee931946ab70f425088fc24fbacec87f4fad5e45e1c502ee7277c",
+      "bytes": 28164,
+      "mimeType": "image/png",
+      "route": "pages/submit/index",
+      "state": "error",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "viewport": "393x852",
+      "crop": "full",
+      "fixtureSha256": "4ec9e580a8edea32ee91633f6ff027324495d0ed37da62e6f5293078f7c60acc",
+      "copySha256": "1fdb76f7b5eb0d453a421459bb4d6bde1cac5739ed0c8639e644c7a3c4d47cbf",
+      "scope": "devtools-guest-interrupted-switchTab",
+      "capturedAt": "2026-12-28T18:03:25.960443+00:00"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/gaps/31-empty-ccc2b6080356.png": {
-      "sha256": "ccc2b6080356f49b34aeca27e5773db0dfc217dcb049cce5d4c7559ac83439be",
-      "bytes": 73934,
-      "mimeType": "image/png",
-      "widthPx": 638,
-      "heightPx": 1382,
+    "docs/evidence/visual/devtools-79d84741/redirects/10-393-retry.png": {
       "kind": "route_native",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "route": "pages/management-members/commercial/index",
-      "state": "empty",
-      "viewport": "375x812",
-      "scope": "local-devtools-synthetic",
-      "capturedAt": "2026-12-28T16:05:51.774Z"
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "8ec670962253960a86b95dc809d5e5affa2654814edb73b58bcb2627a7d34b9b",
+      "bytes": 28020,
+      "mimeType": "image/png",
+      "route": "pages/progress/index",
+      "state": "error",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "viewport": "393x852",
+      "crop": "full",
+      "fixtureSha256": "4ec9e580a8edea32ee91633f6ff027324495d0ed37da62e6f5293078f7c60acc",
+      "copySha256": "1fdb76f7b5eb0d453a421459bb4d6bde1cac5739ed0c8639e644c7a3c4d47cbf",
+      "scope": "devtools-guest-interrupted-switchTab",
+      "capturedAt": "2026-12-28T18:03:42.960111+00:00"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/gaps/35-empty-fbe76e62127e.png": {
-      "sha256": "fbe76e62127e259bc9c86ac40ae25397e1eba56b2dba37b9a2c12daf6ed8dcef",
-      "bytes": 28776,
-      "mimeType": "image/png",
-      "widthPx": 638,
-      "heightPx": 1382,
-      "kind": "route_native",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "route": "pages/community-post/index",
-      "state": "empty",
-      "viewport": "375x812",
-      "scope": "local-devtools-synthetic",
-      "capturedAt": "2026-12-28T16:07:21.526Z"
+    "docs/evidence/visual/devtools-79d84741/redirects/route-runtime-health-widths.json": {
+      "kind": "devtools_route_runtime_health",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "36047d0e513eb93b75a2215273eed0892b426382b0f415d2f92764ab9dc3b0d7",
+      "bytes": 8351,
+      "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/gaps/47-empty-12e6849436d6.png": {
-      "sha256": "12e6849436d6b9c88befb9db1691eaccdf6e8e9c29a3ec58080539b69e85ced6",
-      "bytes": 61226,
-      "mimeType": "image/png",
-      "widthPx": 638,
-      "heightPx": 1382,
-      "kind": "route_native",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "route": "pages/management-community/index",
-      "state": "empty",
-      "viewport": "375x812",
-      "scope": "local-devtools-synthetic",
-      "capturedAt": "2026-12-28T16:06:17.043Z"
+    "docs/evidence/visual/devtools-79d84741/redirects/console-widths.json": {
+      "kind": "devtools_console",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "cb346ef0ca26c26521cc64a2c5acdbfae92d144095c89c1e1dde264e29588108",
+      "bytes": 545,
+      "mimeType": "application/json"
     },
-    "docs/evidence/visual/devtools-87a4c8f1/gaps/47-empty-94eeaa7383b5.png": {
-      "sha256": "94eeaa7383b58d188c48bb4714e359c6148175dfdaa5ee239a5f15388fbeab12",
-      "bytes": 58922,
-      "mimeType": "image/png",
-      "widthPx": 638,
-      "heightPx": 1382,
-      "kind": "route_native",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "route": "pages/management-community/index",
-      "state": "empty",
-      "viewport": "375x812",
-      "scope": "local-devtools-synthetic",
-      "capturedAt": "2026-12-28T16:06:18.855Z"
+    "docs/evidence/visual/devtools-79d84741/redirects/network-widths.json": {
+      "kind": "devtools_network",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "sha256": "0501c424cc1a38c4ec92d9d997d3cb756c90d89ea695a368102d0d470fead113",
+      "bytes": 577,
+      "mimeType": "application/json"
     }
   },
   "devtools": {
-    "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
+    "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
     "compileErrors": 0,
     "compileEvidenceFiles": [
-      "docs/evidence/visual/devtools-87a4c8f1/compile.json"
+      "docs/evidence/visual/devtools-79d84741/redirects/compile.json"
     ],
     "consoleErrors": 0,
-    "networkFailures": 0,
     "consoleEvidenceFiles": [
-      "docs/evidence/visual/devtools-87a4c8f1/console.json"
+      "docs/evidence/visual/devtools-79d84741/redirects/console-redirects.json",
+      "docs/evidence/visual/devtools-79d84741/redirects/console-normal.json",
+      "docs/evidence/visual/devtools-79d84741/redirects/console-widths.json"
     ],
+    "networkFailures": 0,
     "networkEvidenceFiles": [
-      "docs/evidence/visual/devtools-87a4c8f1/network.json"
+      "docs/evidence/visual/devtools-79d84741/redirects/network-redirects.json",
+      "docs/evidence/visual/devtools-79d84741/redirects/network-normal.json",
+      "docs/evidence/visual/devtools-79d84741/redirects/network-widths.json"
     ],
     "routeRuntimeHealthFiles": [
-      "docs/evidence/visual/devtools-87a4c8f1/route-runtime-health.json"
+      "docs/evidence/visual/devtools-79d84741/redirects/route-runtime-health-redirects.json",
+      "docs/evidence/visual/devtools-79d84741/redirects/route-runtime-health-normal.json",
+      "docs/evidence/visual/devtools-79d84741/redirects/route-runtime-health-widths.json"
     ]
   },
   "routeCoverage": [
@@ -258,11 +292,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "c8f6176bb61a09d9d5c949791c2b8a36a973556528f912aa209d8c61cc57b535"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -314,11 +344,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "99280698dd4c5d88482ea54e55d21e6ed502c1e5dcaeeb9da4898d7edd6c5c9f"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -336,11 +362,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "4485c256d9270fa5b3b4826b57f63b0dc35b9b62d5861e589cbb29fdf4149185"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -390,11 +412,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "cd3b017d9bba1b446139c383e184a46da571c05f68df35d8fb0c028b9eb32ca2"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -534,11 +552,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "f4bc44543dc169ad8de20db751a6050129fb5618c364b13e97af8afdd16adc02"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -556,11 +570,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "d3935f2ec39c26e01238f99c49ca31e7c56e8c6a6d1b213c1afe6bb82d77c080"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -630,11 +640,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "274d952f6e404645bfa8d29499de3a356255ad06fcd5ec554bc4ed79bca3bf16"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -704,11 +710,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "93fa450de1b7cf6f7eb263a548d13cc6e188f6d3eb2934d4f72c74ff1641aaac"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -758,17 +760,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-87a4c8f1/gaps/07-empty-6673a6165745.png",
-            "docs/evidence/visual/devtools-87a4c8f1/gaps/07-empty-56d48c3c488d.png",
-            "docs/evidence/visual/devtools-87a4c8f1/gaps/07-empty-2c7b2c19bf6a.png"
-          ],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "6673a6165745e4085a6dc1335cbad33b591d80a4e9f88dee0d1e43e59cb6e54b",
-            "56d48c3c488d3db0fd150f709301bc3f3f6d6e7b5e6f6795f5af6fb5dba39e06",
-            "2c7b2c19bf6af12244eb73e39020714a8f18b3cf1c59ca69712823c7c0172bcc"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -786,21 +778,13 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "9024eb1408669fb9b8342b16f06223027ebbb091e0cae5326d98beb7b31b8f10"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "模拟器输入与回读，未观察系统输入法",
-          "observationSha256": [
-            "d7ea15ca9a175b9d464ae72fbf1cd0fdb2141063de13c7afc1ae08e8ca4b2f45"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "modal",
@@ -838,7 +822,9 @@
           "state": "loading",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": []
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-79d84741/redirects/08-interrupt.png"
+          ]
         },
         {
           "state": "empty",
@@ -852,7 +838,10 @@
           "state": "error",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": []
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-79d84741/redirects/08-retry.png",
+            "docs/evidence/visual/devtools-79d84741/redirects/08-393-retry.png"
+          ]
         },
         {
           "state": "unauthorized",
@@ -916,7 +905,9 @@
           "state": "loading",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": []
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-79d84741/redirects/09-interrupt.png"
+          ]
         },
         {
           "state": "empty",
@@ -930,7 +921,10 @@
           "state": "error",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": []
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-79d84741/redirects/09-retry.png",
+            "docs/evidence/visual/devtools-79d84741/redirects/09-393-retry.png"
+          ]
         },
         {
           "state": "unauthorized",
@@ -994,7 +988,9 @@
           "state": "loading",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": []
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-79d84741/redirects/10-interrupt.png"
+          ]
         },
         {
           "state": "empty",
@@ -1008,7 +1004,10 @@
           "state": "error",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": []
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-79d84741/redirects/10-retry.png",
+            "docs/evidence/visual/devtools-79d84741/redirects/10-393-retry.png"
+          ]
         },
         {
           "state": "unauthorized",
@@ -1078,12 +1077,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "206f1349754df9f46c61ac73428adaa9860e4aeae7e2bdfc8833d76659ce7e34",
-            "d240ea7c3f67040efbed36785153974fcb7ed8be44cdeb85dcfa94dd7d3302a5"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1101,21 +1095,13 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "f369c246f6f41fa631984cb107e3db1f46656e72d312fa11348a9df6b6c7bf99"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "模拟器输入与回读，未观察系统输入法",
-          "observationSha256": [
-            "de99cf704b7c34ceb7c1f9ac9952d389566c78cf7242f1b8fde2762d324a3288"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "modal",
@@ -1159,12 +1145,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "3b99f610244ae7668360e3e0c832b0ad6d642745a04d8229429778f50beab124",
-            "5ed272403f5fe27b41d31c85e939559e3561cc835637ac1f2c9e058921d32077"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1182,11 +1163,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "f6cb0bc97a6bf00aef9ae510b20a87589f8b5f257a3655637f2b8ad1cea9b94b"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -1236,13 +1213,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "a36524ccae72a80d93d1a878f063aa2d1d291aa407d84481b4a7935afa7da828",
-            "cc8704f05485974960c81069874a58eab20ca068906501c439d215b4bd90792c",
-            "e1584a9b066507da921b0b3cf2d6d1ae8d010992186ed0a456f1591c6bf1cc3b"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1260,11 +1231,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "b5c03ee5fcb119c3a457ba0ced87b76465906823a1b93212a487d29e58f4ed90"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -1314,13 +1281,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "21ba96cec4fb745828c9c2ad4b642a3e5a26aff66019748a2a4736c8f4e4d315",
-            "f0397646d1f938c8d1b7b12602cd26fa5950c7f8a8f2a6887eea568d60978fb2",
-            "aad80740c55a1bdb3eec445a3ffe0cf8e199b3d4daf61a3c0aceac2faf5aa0e6"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1338,11 +1299,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "befb47e84dc96421a9ae4258ee00ce6bed59e83366d14730d97f58abab71fb5b"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -1392,12 +1349,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "020b17b58af921fa8091d27f079ff6cca0e3cbd43e4cc3fd329dbcfc4e84b22f",
-            "e30dfc6d81b155b69c2d628b037db1fc0fba513676b97dad294514e0878eb3a6"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1415,11 +1367,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "97fcbcd0aad934b78fd5878fdb22e12799681ed2cbfab5950c3b036da1c4e619"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -1473,12 +1421,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "088eac9133a684f255e5e7065b45544e89ea30bcf0738d284d5b61ad870a2720",
-            "5487bd5927172083bf2a1712711aadcabdeb3a0b6c8f0c5100ee3c42795a5216"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1496,11 +1439,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "3b3fdfba25894a655921ae65337ad2b879a38f202eccd5e62dd7612f589f15f5"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -1550,11 +1489,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "d3694f077558da78a683d63fda62f7a6d7a23aca9b0b0cd159a095cbf3a8594f"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1572,21 +1507,13 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "7a6af8935b631b6b04c35d95ee9dba7b9c0cda6ed944e354da372f9e50df187c"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "模拟器输入与回读，未观察系统输入法",
-          "observationSha256": [
-            "dd4dff091af79fc4535140bf9a00c5cb13eca3b2beae74f113bdc1e2d30c310e"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "modal",
@@ -1630,12 +1557,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "c2329343d74a59df54b4e1b82a640329fcca7029acd6db43a9958f460eaa99f6",
-            "a1010e34d232a823714b7aebbcd794a7905227f1d3acaa11f0d8fe931b2ff61b"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1653,11 +1575,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "a6591405b896100a87a02e40759919b96de3ec2c50b192a621f95770cf38d03d"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -1671,15 +1589,7 @@
           "state": "modal",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-87a4c8f1/gaps/18-modal-2ae760a7e17a.png",
-            "docs/evidence/visual/devtools-87a4c8f1/gaps/18-modal-28da145b6796.png"
-          ],
-          "observationOnly": "本地只读打开、展开、收起和关闭邀请规则",
-          "observationSha256": [
-            "2ae760a7e17afd6aecb10fed1cb6a31b314b88715d8b7fda076be4ece10e9c02",
-            "28da145b6796afe31c1d78dfa8e71a72d97d1a64b431aa6f78edb32790e78b90"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "scroll-bottom",
@@ -1717,11 +1627,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "协议缺失时的错误提示，不能替代正常空表",
-          "observationSha256": [
-            "8d33aee75dfcfb7253fbb4d0cc435a0a3066023799f94c9177770b12a2ed628e"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1739,11 +1645,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "协议缺失时的错误提示，不能替代正常空表",
-          "observationSha256": [
-            "803b67ec01f5f9542edc1a01fb66354337e0b7c6b28460bfc6d5a18f54a7085f"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -1797,12 +1699,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "62d1999a2f804c44f18e31824692328dcd2d6aec7fa876bc709ef068aea98a90",
-            "27fdce5d10c5c5d3c13f9ef5ac756865231b178274b8f770c930cb0f30862eb7"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1820,11 +1717,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "3640deb91e761270e26644109f2af8d79392556c65bf62d74263be470076d7b1"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -1874,12 +1767,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "715c965139ad22ac554c659e56633bed69c43fa6e0bd12068298e7b50e9ccfed",
-            "717a401aa0700b3c51acabd5aed8d99477017ec3ffe1018730b45820aa2685f7"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1897,11 +1785,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "3be6d2b1b00b1dcf0eea84d3af77e7e64b89a0d831e34fdfd4dbc8fa5a1ca92a"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -1951,11 +1835,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "b69ecf8dd7e53e262c828dd2cf7456951b426575c8bf8fcdf88f46212a40a86e"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1973,11 +1853,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "c2a846b2ec6e76a70fa90c38cb524a277fae725ed342fed22b236b569d810ad7"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -2031,11 +1907,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "ded5ff52c187f8c101d1b79e39010679077d386125ac38cc34845447bdf260cd"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -2053,11 +1925,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "4ab22786da526e0ab1998055be80d31e90d31e9c4a7294c3bcde8e4aca1766b5"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -2111,11 +1979,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "9eb796fcb800277bfe9950107916a44f032a45e3f6a59ad220bf590718b4cf97"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -2133,11 +1997,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "1d856a5817b234134805c2d9a343793aef2ed56fba1a84706c17e46c0948041d"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -2187,15 +2047,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-87a4c8f1/gaps/25-empty-55a4d71dca25.png",
-            "docs/evidence/visual/devtools-87a4c8f1/gaps/25-empty-e5746d9892fd.png"
-          ],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "55a4d71dca2560257d935e205e0ccf847eae8ded5e13a2aa3bfd7067d3efc295",
-            "e5746d9892fdb442364e1b2867be9eda270de232a5c9fa108152a47e863aa65e"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -2213,11 +2065,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "a9cd92b93f5f382aad360825c4fb0bfe01b8d8eb0a73a7a1488b2e52e4dfd70d"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -2269,11 +2117,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "f2006564e2b882c6b436a65960cfce768142582dcf907def914a562e50b980bb"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -2291,11 +2135,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "e6eb7cdc50f375722dffe79b73e526749930eead5fa6c482fdfc896f11e94e21"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -2345,11 +2185,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "0a9e0e7286409208ac458ab6113a4a3a33332c82526e2065f9917470574895a3"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -2367,11 +2203,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "22742e859b96c8f618cb5730cb7b789dad78be55de95a39a3eea4652f89e2e90"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -2423,12 +2255,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "25870f1dd4fd64b646053299a78b97804efa78d07f33e72d97e7fd0e722f00c2",
-            "8c01046773a4bd2a1428cc99dbae644ae041b7b2a74daeab0c0976f661946e0d"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -2446,21 +2273,13 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "d1688d23aecd333513afb8771fdd773408044dddb05e6691fd20f9ae72f2040d"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "模拟器输入与回读，未观察系统输入法",
-          "observationSha256": [
-            "840d59a7127a23ff530fd0ccd7a8b356482868b0b2a41985c04d6faf40fb33f4"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "modal",
@@ -2504,13 +2323,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-87a4c8f1/gaps/29-empty-480c4de6fba2.png"
-          ],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "480c4de6fba2dd5933cc22b213797a191990518c20774ca1488db092302e4757"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -2578,11 +2391,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "8dea953cf8a856d8778de51d61f02d394498d8cae667ee1fbf78070ef169a260"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -2652,13 +2461,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-87a4c8f1/gaps/31-empty-ccc2b6080356.png"
-          ],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "ccc2b6080356f49b34aeca27e5773db0dfc217dcb049cce5d4c7559ac83439be"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -2682,11 +2485,7 @@
           "state": "keyboard",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "模拟器输入与回读，未观察系统输入法",
-          "observationSha256": [
-            "ff055d3a4d23a580ae5fed7413707cb60cbaab0ededc49bdf1df8177d28c0664"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "modal",
@@ -2730,11 +2529,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "1d9135c49dd3e85b95961f3191d83175705b5e8157fb6c37f6a5973061a2707c"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -2752,21 +2547,13 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "b4a426898d45d29cb17f0bf8b346034fd34e94d95a300e265adb0e21985127bd"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "模拟器输入与回读，未观察系统输入法",
-          "observationSha256": [
-            "d4128eaab62a9072fdae7bbe3596daa17794a46c21b97a07c0bedfc7496dc20c"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "modal",
@@ -2810,11 +2597,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "abd4736c146a7f8fe574fc3b4bb84a13b387a5fcc10d141a6c9cf313d32267f5"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -2832,11 +2615,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "a3981225c8d852aeace43ec183b96a6e18f7398e2386bdf004e69f6a4165c7f6"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -2904,11 +2683,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "7f8bfea3dc097748e3af1bd9ad38591a9eed5538f64c8842899f3a2eb74dd9d4"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -2958,13 +2733,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-87a4c8f1/gaps/35-empty-fbe76e62127e.png"
-          ],
-          "observationOnly": "缺少帖子参数时的错误与返回入口，未将无效链接当成一般空列表",
-          "observationSha256": [
-            "fbe76e62127e259bc9c86ac40ae25397e1eba56b2dba37b9a2c12daf6ed8dcef"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -3040,12 +2809,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "1c1650131dbdf9b6a4026fae536128768d3f8fcfe7946182887a6f326308809b",
-            "1d09fc81d119628e162d0917e92fb4f2a7fc8f43a27be82ed0e2659bd84aaa52"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -3063,21 +2827,13 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "c79debb8c3079f44d6f571d755e81df4b31d366821dd4b19217f7e12d788ccf2"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "模拟器输入与回读，未观察系统输入法",
-          "observationSha256": [
-            "e30fd210df3fc65db95ea0311fd6616256b8239556cd07bf3857cb49d21bb754"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "modal",
@@ -3139,11 +2895,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "e5bd0c8fb19b31ad7520c89a30ac818c11cecfd358dfbe85b7921aada0b6d080"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3211,11 +2963,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "53abc3530197b88fcccd41630f8c0d854e56777ec8b47be414c3a0223f314dc3"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3285,11 +3033,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "394e26368ef72a6a137afdd50d30022cea1bf6fe98160d3c5ee72a0b9932c059"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3339,11 +3083,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "8d4ef2c2a95b1aab73d8a0b8fdf18560e73c5a08d818fe1c6aea69850ff37cf4"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -3361,11 +3101,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "b60931adb5ec32fff2724370a6db194d012f866183129df8ed81e2a535de12c5"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3415,11 +3151,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "cf57eec8d29b8427696cd0d0efd115ff067c71363cfb3a92947e1bfe5be7c496"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -3437,21 +3169,13 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "abf27f5934fa58509057d7718c51c64548b193108b7f37e258d31e4e4965ad38"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "模拟器输入与回读，未观察系统输入法",
-          "observationSha256": [
-            "bce1f0aceb22191bca00eaaa0ca76728e7001031dbc66e06cca00de22c8a01e5"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "modal",
@@ -3513,11 +3237,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "f68a16e8a4aa5072e085a725b7f159103a7fb281fa84503210cc8628ebb99ad7"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3567,11 +3287,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "8c200b57050aae6292fed7173408fa5a860247a0e2e47cc2af938e62a07ca66c"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -3589,11 +3305,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "95201f84dd7d5b5110ea89effcedd93436f4a332c60e5b9765ac515d4c566757"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3643,11 +3355,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "bc6f8515675294ee7fd21684081f0a9bcfde87eb373940df93d01b48279468d3"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -3665,11 +3373,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "a6ab157b50a228a18702419b704acd295ed1630fa425efbff3edecd5d7c306ba"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3737,11 +3441,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "eea39cba8877ddef124d40952d8b21a2ce677d324c8e3cde0481736ca588d791"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3809,21 +3509,13 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "00267f167a91b22b7364bf63a1ed72b5213fa1d4ddafd6cc03477915f7495821"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "模拟器输入与回读，未观察系统输入法",
-          "observationSha256": [
-            "f4958a30c5976ae234647b7999cfeda34413d7a8b63cb90379713c754c0edb0f"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "modal",
@@ -3867,15 +3559,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-87a4c8f1/gaps/47-empty-12e6849436d6.png",
-            "docs/evidence/visual/devtools-87a4c8f1/gaps/47-empty-94eeaa7383b5.png"
-          ],
-          "observationOnly": "隔离空态样本，含只读筛选或页面数据投影",
-          "observationSha256": [
-            "12e6849436d6b9c88befb9db1691eaccdf6e8e9c29a3ec58080539b69e85ced6",
-            "94eeaa7383b58d188c48bb4714e359c6148175dfdaa5ee239a5f15388fbeab12"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -3893,11 +3577,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [],
-          "observationOnly": "仅合成长文布局投影",
-          "observationSha256": [
-            "24d61005bdda081a845445b359dbcc1b4950248d375212bfb5ecbad4a1efba5a"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3929,41 +3609,36 @@
   "devices": [
     {
       "platform": "ios",
-      "result": "blocked",
-      "packageSourceSha256": null,
+      "result": "not_tested",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
       "evidenceFiles": []
     },
     {
       "platform": "android",
-      "result": "waived",
-      "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-      "evidenceFiles": [],
-      "ownerWaiver": {
-        "authority": "project_owner",
-        "scope": "android_physical_device",
-        "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
-        "decisionDate": "2026-12-28",
-        "question": "这台 Mac 当前没有识别到可操作的 iPhone 或 Android 真机。你现在能提供哪种真机验收条件？可直接用手机微信打开已选的 0.1.115 体验版，录屏后发到这里，也可以把已解锁的手机连接这台 Mac 并告诉我。无需提供账号密码或验证码。",
-        "answer": "真机验收不是必须项，请你自行完成",
-        "currentVersion": "0.1.121",
-        "currentDecision": "已经确认的界面不要重复验收，真机验收不是必须项，缺少的验收凭据全部补齐，发现问题及时修正，不能降低任何验收标准。",
-        "scopeNote": "首轮问答仅供溯源。本版依据经营者在确认 0.1.121 后对 52 项门禁的再次明确指示。只处理 Android，不冒充测试通过。"
-      }
+      "result": "not_tested",
+      "packageSourceSha256": "79d847417e506e684e5bb80163c09387419c8d443db02fad52911a872c82183a",
+      "evidenceFiles": []
     }
   ],
-  "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
   "findings": [
     {
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
       "severity": "P1",
       "status": "blocked",
-      "reason": "本包仍缺完整的逐页独立参考、同状态原生图和对照。Android 按本版经营者决定记录为豁免。未将模拟器记录当成 iOS 真机凭据。"
+      "reason": "本包仍缺逐页同状态、同数据、同文案、同视口和同裁切的完整参考、原生与对照记录。模拟器输入回读和历史截图只证明原有观察范围。"
+    },
+    {
+      "id": "RETIRED_LINK_CAPSULE",
+      "severity": "P2",
+      "status": "fixed",
+      "reason": "三个旧入口在 375×812、393×852、412×923、430×932 模拟器中均实测。提示区位于胶囊下方，按钮高度至少 44px。375×812 另实测三次中断后重试及三次普通跳转，均回到社区。"
     }
   ],
-  "note": "原始开发工具回执覆盖 4 个行为变动页。另补 83 个未记录状态的 101 张定向观察，按原图摘要索引。观察范围包括合成数据、只读筛选及内存投影，不能替代独立参考和同状态对照。37 条不适用依据仅覆盖指定路由与状态。",
   "previousSourceRecord": {
-    "packageSourceSha256": "f583b01fea7305ed9cbe9e9fe4d1a44d757ab240699941babeee8a2b166faa13",
-    "scope": "0.1.120 对照材料与控制台缓冲区记录保留在原提交。不得自动沿用至当前源码。"
+    "packageSourceSha256": "87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b",
+    "path": "docs/evidence/visual/source-acceptance-87a4c8f16567f64d330133d0b78afa2000c9cf241773f178bd9c38a26d4e1c5b-386dea4c10383f3f38d5d2aca2dabcab34800b905dca0cd0ccbf0c46f1a5b5de.json",
+    "sha256": "386dea4c10383f3f38d5d2aca2dabcab34800b905dca0cd0ccbf0c46f1a5b5de",
+    "bytes": 137985
   },
-  "pendingSourceRebind": false
+  "note": "仅旧任务、投稿、进度入口的容器采用现有顶部安全间距。三个入口复测中断、错误提示避让和点击恢复。旧版观察与原图按原包摘要归档，未迁移通过结论。其余 45 页源码无变化，三个旧入口无新增数据、文案或控件，复核沿用 37 个不适用项。iOS、Android 真机可选，均未测。"
 }

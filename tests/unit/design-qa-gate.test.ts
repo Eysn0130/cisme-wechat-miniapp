@@ -156,7 +156,9 @@ async function createEvidenceFixture(
       heightPx: height,
       kind,
       packageSourceSha256: kind === "route_reference" ? null : actual.sourceSha256,
-      ...(routeEntry ? { route: routeEntry.route, state: stateEntry?.state ?? "default", viewport: "320x480@1x" } : {}),
+      ...(routeEntry ? { route: routeEntry.route, state: stateEntry?.state ?? "default", viewport: "320x480@1x",
+        fixtureSha256: createHash("sha256").update("isolated-data").digest("hex"),
+        copySha256: createHash("sha256").update("isolated-copy").digest("hex"), crop: "full" } : {}),
       ...(deviceEntry ? {
         platform: deviceEntry.platform,
         state: "device-smoke",
@@ -203,17 +205,108 @@ describe("design QA evidence gate", () => {
     expect(status.structuralErrors).toEqual([]);
     expect(status.releaseErrors).toContain("DESIGN_QA_ROUTE_MATRIX_INCOMPLETE:pages/home/index");
     expect(status.releaseErrors).toContain("DESIGN_QA_OPEN_P0_OR_P1");
-    expect(status.releaseErrors).toContain("DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:ios");
-    expect(status.releaseErrors).toContain("DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:android");
+    expect(status.releaseErrors.some(error => error.startsWith("DESIGN_QA_DEVICE_"))).toBe(false);
     expect(status.waivedDeviceTests).toEqual([]);
+    expect(status.optionalDeviceTests).toEqual({ ios: "not_tested", android: "not_tested" });
   });
 
-  it("requires both devices when no owner waiver exists", async () => {
-    const root = await createEvidenceFixture(() => {});
+  it("reports a missing device section as optional without bypassing console and route checks", async () => {
+    const root = await createEvidenceFixture(() => {}, manifest => { delete manifest.devices; });
     const status = await evaluateDesignQaEvidence(root);
+    expect(status.optionalDeviceTests).toEqual({ ios: "not_tested", android: "not_tested" });
     expect(status.waivedDeviceTests).toEqual([]);
-    expect(status.releaseErrors).toContain("DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:ios");
-    expect(status.releaseErrors).toContain("DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:android");
+    expect(status.legacyEmptyDeviceTests).toEqual([]);
+    expect(status.structuralErrors).toEqual([]);
+    expect(status.releaseErrors).toContain("DESIGN_QA_CURRENT_NETWORK_EVIDENCE_REQUIRED");
+    expect(status.releaseErrors).toContain(`DESIGN_QA_ROUTE_MATRIX_INCOMPLETE:${home}`);
+  });
+
+  it("recognizes only the historical empty blocked slots as untested and reports their origin", async () => {
+    const root = await createEvidenceFixture(manifest => {
+      manifest.devices = [
+        { platform: "ios", result: "blocked", evidenceFiles: [], packageSourceSha256: null },
+        { platform: "android", result: "blocked", evidenceFiles: [] }
+      ];
+    });
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.optionalDeviceTests).toEqual({ ios: "not_tested", android: "not_tested" });
+    expect(status.legacyEmptyDeviceTests).toEqual(["ios", "android"]);
+    expect(status.releaseErrors.some(error => error.startsWith("DESIGN_QA_DEVICE_"))).toBe(false);
+    expect(status.structuralErrors).toEqual([]);
+  });
+
+  it("retains explicit failures and blocked observations even when hardware is optional", async () => {
+    const root = await createEvidenceFixture(manifest => {
+      manifest.devices = [
+        { platform: "ios", result: "blocked", evidenceFiles: [], reason: "Unresolved keyboard occlusion." },
+        { platform: "android", result: "failed", evidenceFiles: [] }
+      ];
+    });
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.optionalDeviceTests).toEqual({ ios: "blocked", android: "failed" });
+    expect(status.legacyEmptyDeviceTests).toEqual([]);
+    expect(status.releaseErrors).toContain("DESIGN_QA_DEVICE_TEST_FAILED:ios");
+    expect(status.releaseErrors).toContain("DESIGN_QA_DEVICE_TEST_FAILED:android");
+  });
+
+  it("never downgrades a blocked device that has a capture or an explicit package binding", async () => {
+    const root = await createEvidenceFixture(manifest => {
+      manifest.devices = [
+        { platform: "ios", result: "blocked", evidenceFiles: ["docs/evidence/ios-blocked.png"] },
+        { platform: "android", result: "blocked", evidenceFiles: [], packageSourceSha256: manifest.packageSourceSha256 }
+      ];
+    });
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.optionalDeviceTests).toEqual({ ios: "blocked", android: "blocked" });
+    expect(status.legacyEmptyDeviceTests).toEqual([]);
+    expect(status.releaseErrors).toContain("DESIGN_QA_DEVICE_TEST_FAILED:ios");
+    expect(status.releaseErrors).toContain("DESIGN_QA_DEVICE_TEST_FAILED:android");
+  });
+
+  it("rejects contradictory untested entries and claims without hardware evidence", async () => {
+    const root = await createEvidenceFixture(manifest => {
+      manifest.devices = [
+        { platform: "ios", result: "not_tested", evidenceFiles: ["docs/evidence/ios.png"] },
+        { platform: "android", result: "passed", evidenceFiles: [] }
+      ];
+    });
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.optionalDeviceTests).toEqual({ ios: "invalid", android: "invalid" });
+    expect(status.structuralErrors).toContain("DESIGN_QA_DEVICE_RESULT_INVALID:ios");
+    expect(status.structuralErrors).toContain("DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:android");
+  });
+
+  it.each(["platform", "hardware", "binding", "os", "state"])(
+    "checks every attached device image when one is valid but another has an invalid %s", async fault => {
+      const valid = "docs/evidence/ios-1.png", other = "docs/evidence/ios-2.png";
+      const root = await createEvidenceFixture(manifest => {
+        manifest.devices = [{ platform: "ios", result: "passed", evidenceFiles: [valid, other] }];
+      }, manifest => {
+        const proof = manifest.evidenceIndex[other];
+        if (fault === "platform") proof.platform = "android";
+        if (fault === "hardware") proof.hardware = false;
+        if (fault === "binding") proof.packageSourceSha256 = "0".repeat(64);
+        if (fault === "os") proof.osVersion = " ";
+        if (fault === "state") delete proof.state;
+      });
+      const status = await evaluateDesignQaEvidence(root);
+      expect(status.optionalDeviceTests).toEqual({ ios: "invalid", android: "not_tested" });
+      expect(status.structuralErrors).toContain("DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:ios");
+    }
+  );
+
+  it("never credits one capture to both physical platforms", async () => {
+    const ios = "docs/evidence/ios.png", android = "docs/evidence/android.png";
+    const root = await createEvidenceFixture(manifest => {
+      manifest.devices = [
+        { platform: "ios", result: "passed", evidenceFiles: [ios] },
+        { platform: "android", result: "passed", evidenceFiles: [android] }
+      ];
+    });
+    await replaceEvidence(root, android, await readFile(resolve(root, ios)), "image/png");
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.structuralErrors).toContain("DESIGN_QA_EVIDENCE_ROLE_COLLISION:android:device-smoke");
+    expect(status.optionalDeviceTests).toEqual({ ios: "invalid", android: "invalid" });
   });
 
   it("records a source-bound Android waiver without passing other acceptance gates", async () => {
@@ -231,8 +324,8 @@ describe("design QA evidence gate", () => {
     const status = await evaluateDesignQaEvidence(root);
     expect(status.ok).toBe(true);
     expect(status.waivedDeviceTests).toEqual(["android"]);
-    expect(status.releaseErrors).not.toContain("DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:android");
-    expect(status.releaseErrors).toContain("DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:ios");
+    expect(status.optionalDeviceTests).toEqual({ ios: "not_tested", android: "waived" });
+    expect(status.releaseErrors.some(error => error.startsWith("DESIGN_QA_DEVICE_"))).toBe(false);
     expect(status.releaseErrors).toContain("DESIGN_QA_ROUTE_MATRIX_INCOMPLETE:pages/home/index");
     expect(status.releaseReady).toBe(false);
   });
@@ -275,20 +368,64 @@ describe("design QA evidence gate", () => {
     });
   });
 
-  it("allows a complete synthetic matrix through the same strict CLI", async () => {
+  it.each(["not_tested", "passed"])("allows a complete synthetic matrix through the strict CLI with both devices %s", async result => {
     const root = await createEvidenceFixture((manifest) => {
       manifest.finalResult = "passed";
       manifest.findings = [];
       manifest.devtools.networkFailures = 0;
       manifest.devtools.networkEvidenceFiles = [`docs/evidence/fixture-${manifest.packageSourceSha256.slice(0, 8)}-network.png`];
       manifest.devices = ["ios", "android"].map(platform => ({
-        platform, result: "passed", evidenceFiles: [`docs/evidence/fixture-${platform}.png`]
+        platform, result, evidenceFiles: result === "passed" ? [`docs/evidence/fixture-${platform}.png`] : []
       }));
       manifest.routeCoverage.forEach(fillRoute);
     });
     const { stdout } = await strictGate(root);
-    expect(JSON.parse(stdout)).toMatchObject({ ok: true, releaseReady: true, structuralErrors: [], releaseErrors: [] });
+    expect(JSON.parse(stdout)).toMatchObject({
+      ok: true, releaseReady: true, structuralErrors: [], releaseErrors: [],
+      optionalDeviceTests: { ios: result, android: result }, waivedDeviceTests: [], legacyEmptyDeviceTests: []
+    });
   }, 15_000);
+
+  it("pairs only matching data, copy, logical viewport and crop for each route state", async () => {
+    const root = await createEvidenceFixture(fillHome, manifest => {
+      const ref = (state: string) => manifest.evidenceIndex[routeEvidence(home, state)[0]!];
+      ref("default").viewport = "393x852";
+      ref("loading").fixtureSha256 = "b".repeat(64);
+      ref("empty").copySha256 = "d".repeat(64);
+      ref("error").crop = [0, 44, 320, 436];
+      ref("unauthorized").crop = [0, 44, 320, 480];
+      delete ref("long-copy").copySha256;
+      ref("keyboard").viewport = "320x480@2x";
+      ref("keyboard").crop = [0, 0, 320, 480];
+    });
+    const status = await evaluateDesignQaEvidence(root);
+    for (const name of ["default", "loading", "empty", "error", "unauthorized", "long-copy"]) {
+      expect(status.releaseErrors).toContain(`DESIGN_QA_ROUTE_STATE_EVIDENCE_INCOMPLETE:${home}:${name}`);
+    }
+    expect(status.releaseErrors.some(e => e.endsWith(":keyboard"))).toBe(false);
+  });
+
+  it("rejects an unresolved additional state on a supposedly complete page", async () => {
+    const root = await createEvidenceFixture(manifest => {
+      fillHome(manifest);
+      homeCoverage(manifest).states.push({ state: "retry", applicability: "applicable", result: "blocked", evidenceFiles: [] });
+    });
+    expect((await evaluateDesignQaEvidence(root)).releaseErrors).toContain(`DESIGN_QA_ROUTE_STATE_BLOCKED:${home}:retry`);
+  });
+
+  it("rejects malformed collections and findings without throwing or interpreting strings as booleans", async () => {
+    const root = await createEvidenceFixture(() => {});
+    const path = resolve(root, "docs/evidence/visual/current-source-acceptance.json");
+    const m = JSON.parse(await readFile(path, "utf8"));
+    for (const fault of [null, { ...m, routeCoverage: [null] }, { ...m, findings: [{ ...m.findings[0], severity: "p0" }] },
+      { ...m, routeCoverage: [{ ...m.routeCoverage[0], matrixComplete: "false" }] },
+      { ...m, devtools: { ...m.devtools, consoleEvidenceFiles: 1 } }]) {
+      await writeFile(path, JSON.stringify(fault));
+      expect(await evaluateDesignQaEvidence(root)).toMatchObject({
+        ok: false, releaseReady: false, structuralErrors: ["DESIGN_QA_MANIFEST_COLLECTIONS_INVALID"]
+      });
+    }
+  });
 
   it("keeps a partial native capture available without completing a route", async () => {
     const root = await createEvidenceFixture(manifest => {
@@ -498,4 +635,117 @@ describe("design QA evidence gate", () => {
     expect(status.releaseReady).toBe(false);
     expect(status.releaseErrors).toContain("DESIGN_QA_ROUTE_STATE_MISSING:pages/home/index:default");
   });
+});
+
+describe("design QA independent evidence files", () => {
+  const shop = "pages/shop/index";
+  const twoPages = (manifest: Record<string, any>) => {
+    fillHome(manifest);
+    fillRoute(manifest.routeCoverage.find((row: { route: string }) => row.route === shop));
+  };
+
+  it("does not let a path alias supply a second capture of a restored page", async () => {
+    const original = routeEvidence(home, "default")[1]!;
+    const alias = original.replace("docs/", "docs/./");
+    const root = await createEvidenceFixture(fillHome, manifest => {
+      const restored = homeCoverage(manifest).states.find((row: { state: string }) => row.state === "back-restore");
+      delete manifest.evidenceIndex[restored.evidenceFiles[1]];
+      restored.evidenceFiles[1] = alias;
+      manifest.evidenceIndex[alias] = { ...manifest.evidenceIndex[original], state: "back-restore" };
+    });
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.structuralErrors).toContain(`DESIGN_QA_EVIDENCE_REUSED:${alias}`);
+  });
+
+  it("rejects an entire set of screenshots reused under another page's default state", async () => {
+    const root = await createEvidenceFixture(twoPages);
+    const copies = routeEvidence(shop, "default");
+    for (const [i, path] of routeEvidence(home, "default").entries()) {
+      await replaceEvidence(root, copies[i]!, await readFile(resolve(root, path)), "image/png");
+    }
+    const status = await evaluateDesignQaEvidence(root);
+    for (const copy of copies) expect(status.structuralErrors).toContain(`DESIGN_QA_ROUTE_CAPTURE_REUSED:${copy}`);
+  });
+
+  it.each(["valid", "digest", "path", "reason", "viewport", "state", "fixture", "missing"])(
+    "checks a shared loading state against a distinct file regardless of manifest order (%s)", async fault => {
+      const original = routeEvidence(shop, "loading")[1]!;
+      const copy = routeEvidence(home, fault === "state" ? "error" : "loading")[1]!;
+      const root = await createEvidenceFixture(twoPages, manifest => {
+        const from = manifest.evidenceIndex[original], to = manifest.evidenceIndex[copy];
+        if (fault === "valid") to.crop = [0, 0, 320, 480];
+        if (fault === "viewport") to.viewport = "375x812";
+        if (fault === "fixture") to.fixtureSha256 = "d".repeat(64);
+        if (fault !== "missing") to.sharedState = {
+          sourcePath: fault === "path" ? copy : original,
+          sourceSha256: fault === "digest" ? "f".repeat(64) : from.sha256,
+          reason: fault === "reason" ? " " : "Both pages show the same full-screen loader before their own content arrives."
+        };
+      });
+      const bytes = await readFile(resolve(root, original));
+      const tagged = Buffer.concat([
+        bytes.subarray(0, -12), pngChunk("tEXt", Buffer.from("Comment\0separate capture")), bytes.subarray(-12)
+      ]);
+      await replaceEvidence(root, copy, tagged, "image/png");
+      const status = await evaluateDesignQaEvidence(root);
+      if (fault === "valid") expect(status.structuralErrors).toEqual([]);
+      else expect(status.structuralErrors.some(error => error.startsWith("DESIGN_QA_ROUTE_CAPTURE_REUSED:"))).toBe(true);
+    }
+  );
+
+  it("decodes DevTools screenshots before accepting them as separate categories", async () => {
+    const root = await createEvidenceFixture(() => {});
+    const { devtools } = JSON.parse(await readFile(resolve(root, "docs/evidence/visual/current-source-acceptance.json"), "utf8"));
+    const bytes = await readFile(resolve(root, devtools.compileEvidenceFiles[0]));
+    await replaceEvidence(root, devtools.consoleEvidenceFiles[0], Buffer.concat([
+      bytes.subarray(0, -12), pngChunk("tEXt", Buffer.from("Comment\0different category")), bytes.subarray(-12)
+    ]), "image/png");
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.structuralErrors).toContain(`DESIGN_QA_EVIDENCE_ROLE_COLLISION:${devtools.consoleEvidenceFiles[0]}`);
+  });
+
+  it("rejects a valid PNG container with undecodable DevTools pixels", async () => {
+    const root = await createEvidenceFixture(() => {});
+    const { devtools } = JSON.parse(await readFile(resolve(root, "docs/evidence/visual/current-source-acceptance.json"), "utf8"));
+    const path = devtools.compileEvidenceFiles[0];
+    const image = validPng(10);
+    await replaceEvidence(root, path, Buffer.concat([
+      image.subarray(0, 33), pngChunk("IDAT", Buffer.from("not a valid compressed scanline")), image.subarray(-12)
+    ]), "image/png");
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.structuralErrors).toContain(`DESIGN_QA_EVIDENCE_IMAGE_STRUCTURE_INVALID:${path}`);
+  });
+});
+
+it("rejects stale or contradictory DevTools JSON receipts and a copied receipt used for another category", async () => {
+  const root = await createEvidenceFixture(manifest => {
+    manifest.devtools.networkEvidenceFiles = [`docs/evidence/fixture-${manifest.packageSourceSha256.slice(0, 8)}-network.json`];
+    manifest.devtools.networkFailures = 0;
+  });
+  const { devtools, packageSourceSha256 } = JSON.parse(await readFile(resolve(root, "docs/evidence/visual/current-source-acceptance.json"), "utf8"));
+  const compile = devtools.compileEvidenceFiles[0], consoleFile = devtools.consoleEvidenceFiles[0], network = devtools.networkEvidenceFiles[0];
+  const receipt = { packageSourceSha256, captures: [{ tool: "get_simulator_console", matches: 0 }] };
+  await replaceEvidence(root, compile, Buffer.from(JSON.stringify({ packageSourceSha256: "f".repeat(64), failed: 1 })), "application/json");
+  await replaceEvidence(root, consoleFile, Buffer.from(JSON.stringify(receipt)), "application/json");
+  await replaceEvidence(root, network, Buffer.from(JSON.stringify(receipt, null, 2)), "application/json");
+  const status = await evaluateDesignQaEvidence(root);
+  expect(status.structuralErrors).toEqual(expect.arrayContaining([
+    `DESIGN_QA_DEVTOOLS_RECEIPT_INVALID:${compile}`,
+    `DESIGN_QA_EVIDENCE_ROLE_COLLISION:${network}`,
+    `DESIGN_QA_DEVTOOLS_RECEIPT_INVALID:${network}`
+  ]));
+  expect(status.structuralErrors.some(error => error.endsWith(consoleFile))).toBe(false);
+});
+
+it("checks both generator and capture-batch metadata in DevTools JSON", async () => {
+  const root = await createEvidenceFixture(() => {});
+  const manifest = JSON.parse(await readFile(resolve(root, "docs/evidence/visual/current-source-acceptance.json"), "utf8"));
+  const name = manifest.devtools.consoleEvidenceFiles[0];
+  const clean = { sourceSha256: manifest.packageSourceSha256, tool: "wechatide 1 get_simulator_console", matches: 0 };
+  for (const change of [{ matches: 2 }, { sourceSha256: "a".repeat(64) }, { tool: "wechatide 1 get_simulator_network" },
+    { result: "FAILED_CAPTURE" }, { captures: [{ tool: "get_simulator_console", matches: 7 }] }, {}]) {
+    await replaceEvidence(root, name, Buffer.from(JSON.stringify({ ...clean, ...change })), "application/json");
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.structuralErrors.includes(`DESIGN_QA_DEVTOOLS_RECEIPT_INVALID:${name}`)).toBe(!!Object.keys(change).length);
+  }
 });

@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import {beforeEach,it,expect,vi} from "vitest";
 import {PlatformService} from "../../services/api/src/platformService";
 import {FormalUgcService} from "../../services/api/src/formalUgc";
@@ -26,4 +27,12 @@ it.each(["task","submit","progress"])("returns old %s links to Community without
   expect(Object.keys(page.data).sort()).toEqual(["chromeStyle","returnFailed"]);
   native.switchTab.mock.calls[0][0].fail();expect(page.data.returnFailed).toBe(true);
   page.returnToCommunity();expect(native.switchTab).toHaveBeenCalledTimes(2);expect(page.data.returnFailed).toBe(false);
+});
+
+it.each(["task","submit","progress"])("positions %s failure recovery below the measured capsule", name => {
+  const markup = readFileSync(`apps/miniprogram/pages/${name}/index.wxml`, "utf8");
+  const globalStyle = readFileSync("apps/miniprogram/app.wxss", "utf8");
+  expect(markup).toContain('<view class="page page--stack" style="{{chromeStyle}}">');
+  expect(globalStyle).toMatch(/\.page--stack\s*\{[^}]*padding-top:\s*var\(--cisme-stack-top/);
+  expect(markup).toContain('bindtap="returnToCommunity"');
 });

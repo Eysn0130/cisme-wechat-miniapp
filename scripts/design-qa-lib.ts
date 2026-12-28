@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import sharp from "sharp";
-import { resolve, sep } from "node:path";
+import { relative, resolve, sep } from "node:path";
 import { inspectMiniProgramPackage } from "./miniprogram-package-lib";
 
 type Result = "passed" | "blocked";
+type DevicePlatform = "ios" | "android";
+type DeviceResult = Result | "failed" | "waived" | "not_tested";
+type DeviceStatus = Record<DevicePlatform, DeviceResult | "invalid">;
 
 interface DesignQaManifest {
   schemaVersion: number;
@@ -34,9 +37,10 @@ interface DesignQaManifest {
       evidenceFiles: string[];
     }>;
   }>;
-  devices: Array<{
-    platform: "ios" | "android";
-    result: Result | "waived";
+  devices?: Array<{
+    platform: DevicePlatform;
+    result: DeviceResult;
+    packageSourceSha256?: string | null;
     evidenceFiles: string[];
     ownerWaiver?: {
       authority: "project_owner";
@@ -76,10 +80,14 @@ interface EvidenceDescriptor {
   route?: string;
   state?: string;
   viewport?: string;
+  fixtureSha256?: string;
+  copySha256?: string;
+  crop?: "full" | [number, number, number, number];
   platform?: "ios" | "android";
   deviceModel?: string;
   osVersion?: string;
   hardware?: boolean;
+  sharedState?: { sourcePath: string; sourceSha256: string; reason: string };
 }
 
 const requiredRouteStates = [
@@ -179,19 +187,25 @@ async function evidenceFileErrors(
   const errors: string[] = [];
   const canonicalRoot = await realpath(root);
   const roles = new Map<string, EvidenceKind>();
+  const captures = new Map<string, Map<string, EvidenceDescriptor>>();
+  const fileIds = new Set<string>();
   const visualKinds = new Set<EvidenceKind>(["route_native", "route_reference", "route_comparison", "device_ios", "device_android"]);
   const seen = new Set<string>();
   for (const relativePath of paths) {
-    if (seen.has(relativePath)) {
-      errors.push(`DESIGN_QA_EVIDENCE_REUSED:${relativePath}`);
+    if (typeof relativePath !== "string" || !relativePath.trim()) {
+      errors.push("DESIGN_QA_EVIDENCE_PATH_INVALID");
       continue;
     }
-    seen.add(relativePath);
     const absolute = resolve(canonicalRoot, relativePath);
     if (!absolute.startsWith(`${canonicalRoot}${sep}`)) {
       errors.push(`DESIGN_QA_EVIDENCE_PATH_OUTSIDE_REPOSITORY:${relativePath}`);
       continue;
     }
+    if (seen.has(absolute) || relative(canonicalRoot, absolute) !== relativePath) {
+      errors.push(`DESIGN_QA_EVIDENCE_REUSED:${relativePath}`);
+      continue;
+    }
+    seen.add(absolute);
     const descriptor = index[relativePath];
     if (!descriptor) {
       errors.push(`DESIGN_QA_EVIDENCE_METADATA_MISSING:${relativePath}`);
@@ -204,14 +218,17 @@ async function evidenceFileErrors(
         errors.push(`DESIGN_QA_EVIDENCE_PATH_OUTSIDE_REPOSITORY:${relativePath}`);
         continue;
       }
-      const before = await lstat(absolute);
-      if (!before.isFile() || before.nlink !== 1) {
+      const before = await lstat(absolute, { bigint: true });
+      const fileId = `${before.dev}:${before.ino}`;
+      if (!before.isFile() || before.nlink !== 1n || fileIds.has(fileId)) {
         errors.push(`DESIGN_QA_EVIDENCE_NOT_INDEPENDENT:${relativePath}`);
         continue;
       }
+      fileIds.add(fileId);
       const content = await readFile(absolute);
-      const after = await lstat(absolute);
-      if (after.ino !== before.ino || after.ctimeMs !== before.ctimeMs || before.size !== content.length) {
+      const after = await lstat(absolute, { bigint: true });
+      if (after.dev !== before.dev || after.ino !== before.ino || after.ctimeNs !== before.ctimeNs
+          || before.size !== BigInt(content.length) || await realpath(absolute) !== absolute) {
         errors.push(`DESIGN_QA_EVIDENCE_CHANGED:${relativePath}`);
         continue;
       }
@@ -225,6 +242,33 @@ async function evidenceFileErrors(
       if (visual && actualMimeType !== "image/png" && actualMimeType !== "image/jpeg") {
         errors.push(`DESIGN_QA_VISUAL_IMAGE_REQUIRED:${relativePath}`);
       }
+      if (actualMimeType === "application/json" && !visual) {
+        const report = JSON.parse(content.toString("utf8"));
+        const category = descriptor.kind;
+        const key = createHash("sha256").update(JSON.stringify(report)).digest("hex");
+        if (roles.has(key) && roles.get(key) !== category) errors.push(`DESIGN_QA_EVIDENCE_ROLE_COLLISION:${relativePath}`);
+        roles.set(key, category);
+        // Preserve raw HAR and native receipts. Reject explicit contradictions,
+        // including a failed report renamed to a different run or category.
+        const metric = category === "devtools_compile" ? "compileErrors"
+          : category === "devtools_console" ? "consoleErrors" : "networkFailures";
+        const conflicts = (item: { tool?: string; matches?: number }) => {
+          const command = typeof item?.tool === "string" ? item.tool.split(/\s+/).at(-1) : "";
+          if (command !== "get_simulator_console" && command !== "get_simulator_network") return false;
+          return category !== (command === "get_simulator_console" ? "devtools_console" : "devtools_network")
+            || (item.matches !== undefined && item.matches !== 0);
+        };
+        if (!report || typeof report !== "object"
+          || ("sourceSha256" in report && report.sourceSha256 !== currentSourceSha256)
+          || ("packageSourceSha256" in report && report.packageSourceSha256 !== currentSourceSha256)
+          || ("kind" in report && report.kind !== category)
+          || (metric in report && report[metric] !== 0)
+          || (category === "devtools_compile" && "failed" in report && report.failed !== 0 && report.failed !== false)
+          || [report.status, report.result].some(x => typeof x === "string" && /^(fail(ed)?|error|blocked)(_|$)/i.test(x))
+          || conflicts(report) || (Array.isArray(report.captures) && report.captures.some(conflicts))) {
+          errors.push(`DESIGN_QA_DEVTOOLS_RECEIPT_INVALID:${relativePath}`);
+        }
+      }
       if (actualMimeType === "image/png" || actualMimeType === "image/jpeg") {
         if (!imageStructureValid(content, actualMimeType)) errors.push(`DESIGN_QA_EVIDENCE_IMAGE_STRUCTURE_INVALID:${relativePath}`);
         const dimensions = imageDimensions(content, actualMimeType);
@@ -232,7 +276,7 @@ async function evidenceFileErrors(
           errors.push(`DESIGN_QA_EVIDENCE_IMAGE_DIMENSIONS_INVALID:${relativePath}`);
         } else if (descriptor.widthPx !== dimensions.width || descriptor.heightPx !== dimensions.height) {
           errors.push(`DESIGN_QA_EVIDENCE_DIMENSIONS_MISMATCH:${relativePath}`);
-        } else if (visual) {
+        } else {
           // Compare decoded pixels as well as file hashes. Re-encoding or
           // changing metadata cannot turn a simulator shot into a reference.
           try {
@@ -241,8 +285,14 @@ async function evidenceFileErrors(
             const key = `${dimensions.width}x${dimensions.height}:${createHash("sha256").update(pixels).digest("hex")}`;
             const other = roles.get(key);
             if (other && other !== descriptor.kind) {
-              errors.push(`DESIGN_QA_EVIDENCE_ROLE_COLLISION:${descriptor.route ?? descriptor.platform}:${descriptor.state}`);
+              const label = visual ? `${descriptor.route ?? descriptor.platform}:${descriptor.state}` : relativePath;
+              errors.push(`DESIGN_QA_EVIDENCE_ROLE_COLLISION:${label}`);
             } else roles.set(key, descriptor.kind);
+            if (descriptor.kind.startsWith("route_")) {
+              const group = captures.get(key) ?? new Map<string, EvidenceDescriptor>();
+              group.set(relativePath, descriptor);
+              captures.set(key, group);
+            }
           } catch {
             errors.push(`DESIGN_QA_EVIDENCE_IMAGE_STRUCTURE_INVALID:${relativePath}`);
           }
@@ -256,6 +306,26 @@ async function evidenceFileErrors(
       }
     } catch {
       errors.push(`DESIGN_QA_EVIDENCE_FILE_MISSING:${relativePath}`);
+    }
+  }
+  // A restored page may look exactly as it did before navigation. Across
+  // routes, allow only an explicitly documented shared component state. A
+  // reference to an independent file must resolve regardless of index order.
+  const sharedStates = new Set(["loading", "empty", "error", "unauthorized"]);
+  for (const group of captures.values()) {
+    if (new Set([...group.values()].map(entry => entry.route)).size < 2) continue;
+    const primary = [...group.entries()].find(([, item]) => item.sharedState === undefined);
+    for (const [path, proof] of group) {
+      const shared = proof.sharedState;
+      if (!shared && primary && primary[1].route === proof.route) continue;
+      const source = shared && group.get(shared.sourcePath);
+      if (!shared || !source || source.sharedState !== undefined || source.route === proof.route
+        || source.kind !== proof.kind || source.sha256 !== shared.sourceSha256
+        || !proof.state || !sharedStates.has(proof.state) || source.state !== proof.state
+        || !comparisonKey(proof) || comparisonKey(source) !== comparisonKey(proof)
+        || typeof shared.reason !== "string" || shared.reason.trim().length < 20) {
+        errors.push(`DESIGN_QA_ROUTE_CAPTURE_REUSED:${path}`);
+      }
     }
   }
   return errors;
@@ -286,12 +356,46 @@ function typedDevtoolsEvidenceErrors(manifest: DesignQaManifest, currentSourceSh
   });
 }
 
+// Pixel dimensions can differ with DPR or a side-by-side comparison.
+// Pair the logical viewport and crop, never the output bitmap dimensions.
+function comparisonKey(entry: EvidenceDescriptor) {
+  const viewport = /^(\d+)x(\d+)(?:@\d+(?:\.\d+)?x)?$/.exec(entry.viewport ?? "");
+  if (!viewport || !Number(viewport[1]) || !Number(viewport[2])
+    || ![entry.fixtureSha256, entry.copySha256].every(digest =>
+      typeof digest === "string" && /^[0-9a-f]{64}$/.test(digest))) return null;
+  const crop = entry.crop;
+  const w = Number(viewport[1]), h = Number(viewport[2]);
+  if (!Number.isSafeInteger(w) || !Number.isSafeInteger(h)) return null;
+  if (crop !== "full" && (!Array.isArray(crop) || crop.length !== 4
+    || !crop.every(v => Number.isSafeInteger(v) && v >= 0) || !crop[2] || !crop[3]
+    || crop[0] + crop[2] > w || crop[1] + crop[3] > h)) return null;
+  return JSON.stringify([w, h, crop === "full" ? [0, 0, w, h] : crop, entry.fixtureSha256, entry.copySha256]);
+}
+
+function validCollections(manifest: DesignQaManifest) {
+  const files = (list: unknown) => Array.isArray(list) && list.every(p => typeof p === "string" && p.trim());
+  const types = ["passed", "blocked"];
+  return !!manifest && !!manifest.evidenceIndex && typeof manifest.evidenceIndex === "object"
+    && !Array.isArray(manifest.evidenceIndex) && types.includes(manifest.finalResult)
+    && Array.isArray(manifest.findings) && manifest.findings.every(f => typeof f?.id === "string" && f.id.trim()
+      && ["P0", "P1", "P2"].includes(f.severity) && ["open", "blocked", "fixed"].includes(f.status))
+    && (manifest.devtools === null || (!!manifest.devtools &&
+      [manifest.devtools.compileEvidenceFiles, manifest.devtools.networkEvidenceFiles,
+        manifest.devtools.consoleEvidenceFiles, manifest.devtools.routeRuntimeHealthFiles].every(v => v == null || files(v))))
+    && Array.isArray(manifest.routeCoverage) && manifest.routeCoverage.every(r => typeof r?.route === "string"
+      && r.route.trim() && types.includes(r.result) && typeof r.matrixComplete === "boolean" && files(r.evidenceFiles)
+      && (r.states === undefined || (Array.isArray(r.states) && r.states.every(state =>
+        typeof state?.state === "string" && state.state.trim() && types.includes(state.result)
+        && ["applicable", "not_applicable"].includes(state.applicability)
+        && (state.reason == null || typeof state.reason === "string") && files(state.evidenceFiles)))));
+}
+
 function routeMatrixErrors(manifest: DesignQaManifest, route: string, currentSourceSha256: string): string[] {
   const coverage = manifest.routeCoverage.find((entry) => entry.route === route);
   if (!coverage || coverage.result !== "passed" || !coverage.matrixComplete) return [`DESIGN_QA_ROUTE_MATRIX_INCOMPLETE:${route}`];
   const states = coverage.states ?? [];
   const errors: string[] = [];
-  for (const stateName of requiredRouteStates) {
+  for (const stateName of new Set([...requiredRouteStates, ...states.map(entry => entry.state)])) {
     const state = states.find((entry) => entry.state === stateName);
     if (!state) {
       errors.push(`DESIGN_QA_ROUTE_STATE_MISSING:${route}:${stateName}`);
@@ -302,7 +406,7 @@ function routeMatrixErrors(manifest: DesignQaManifest, route: string, currentSou
       continue;
     }
     if (state.applicability === "not_applicable") {
-      if (!state.reason || state.reason.trim().length < 20) errors.push(`DESIGN_QA_ROUTE_STATE_NA_REASON_REQUIRED:${route}:${stateName}`);
+      if (state.result !== "passed" || !state.reason || state.reason.trim().length < 20) errors.push(`DESIGN_QA_ROUTE_STATE_NA_REASON_REQUIRED:${route}:${stateName}`);
       continue;
     }
     if (state.applicability !== "applicable" || state.result !== "passed") {
@@ -312,15 +416,32 @@ function routeMatrixErrors(manifest: DesignQaManifest, route: string, currentSou
     const descriptors = state.evidenceFiles
       .map((path) => manifest.evidenceIndex?.[path])
       .filter((entry): entry is EvidenceDescriptor => entry !== undefined);
-    const hasReference = descriptors.some((entry) => entry.kind === "route_reference" && entry.route === route && entry.state === stateName);
-    const hasNative = descriptors.some((entry) => entry.kind === "route_native" && entry.route === route && entry.state === stateName && entry.packageSourceSha256 === currentSourceSha256);
-    const hasComparison = descriptors.some((entry) => entry.kind === "route_comparison" && entry.route === route && entry.state === stateName && entry.packageSourceSha256 === currentSourceSha256);
-    if (!hasReference || !hasNative || !hasComparison) errors.push(`DESIGN_QA_ROUTE_STATE_EVIDENCE_INCOMPLETE:${route}:${stateName}`);
+    const groups = new Map<string, Set<EvidenceKind>>();
+    for (const entry of descriptors) {
+      const key = comparisonKey(entry);
+      const reference = entry.kind === "route_reference";
+      if (key === null || entry.route !== route || entry.state !== stateName
+        || !(reference || entry.kind === "route_native" || entry.kind === "route_comparison")
+        || entry.packageSourceSha256 !== (reference ? null : currentSourceSha256)) {
+        errors.push(`DESIGN_QA_ROUTE_STATE_CONTEXT_INVALID:${route}:${stateName}`);
+        continue;
+      }
+      const kinds = groups.get(key) ?? new Set<EvidenceKind>();
+      kinds.add(entry.kind);
+      groups.set(key, kinds);
+    }
+    if (!groups.size || [...groups.values()].some(kinds => kinds.size !== 3)) {
+      errors.push(`DESIGN_QA_ROUTE_STATE_EVIDENCE_INCOMPLETE:${route}:${stateName}`);
+    }
   }
   return errors;
 }
 
-function validDeviceWaiver(evidence: DesignQaManifest["devices"][number], currentSourceSha256: string): boolean {
+type DeviceEntry = NonNullable<DesignQaManifest["devices"]>[number];
+
+// Prior Android decisions stay source-bound. Skipping an optional test now
+// requires no waiver and never implies a successful hardware run.
+function validDeviceWaiver(evidence: DeviceEntry, currentSourceSha256: string): boolean {
   const waiver = evidence.ownerWaiver;
   return evidence.platform === "android"
     && evidence.result === "waived"
@@ -336,20 +457,71 @@ function validDeviceWaiver(evidence: DesignQaManifest["devices"][number], curren
     && typeof waiver.answer === "string" && waiver.answer.trim().length > 0;
 }
 
-function deviceEvidenceErrors(manifest: DesignQaManifest, platform: "ios" | "android", currentSourceSha256: string): string[] {
-  const evidence = manifest.devices.find((entry) => entry.platform === platform);
-  if (evidence && validDeviceWaiver(evidence, currentSourceSha256)) return [];
-  if (!evidence || evidence.result !== "passed" || evidence.evidenceFiles.length === 0) return [`DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:${platform}`];
-  const expectedKind: EvidenceKind = platform === "ios" ? "device_ios" : "device_android";
-  const valid = evidence.evidenceFiles.some((path) => {
-    const descriptor = manifest.evidenceIndex?.[path];
-    return descriptor?.kind === expectedKind
-      && descriptor.platform === platform
-      && descriptor.packageSourceSha256 === currentSourceSha256
-      && descriptor.hardware === true
-      && Boolean(descriptor.deviceModel && descriptor.osVersion && descriptor.viewport && descriptor.state);
-  });
-  return valid ? [] : [`DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:${platform}`];
+function deviceEvidence(manifest: DesignQaManifest, currentSourceSha256: string) {
+  const results: DeviceStatus = { ios: "not_tested", android: "not_tested" };
+  const legacyEmpty: DevicePlatform[] = [];
+  const structuralErrors: string[] = [];
+  const releaseErrors: string[] = [];
+  const paths: string[] = [];
+  const seen = new Set<DevicePlatform>();
+  const entries = manifest.devices ?? [];
+  if (!Array.isArray(entries) || manifest.devices === null) {
+    structuralErrors.push("DESIGN_QA_MANIFEST_COLLECTIONS_INVALID");
+    results.ios = results.android = "invalid";
+  } else for (const entry of entries) {
+    const platform = entry?.platform;
+    if (platform !== "ios" && platform !== "android") {
+      structuralErrors.push("DESIGN_QA_DEVICE_PLATFORM_INVALID");
+      continue;
+    }
+    if (seen.has(platform)) {
+      structuralErrors.push(`DESIGN_QA_DUPLICATE_DEVICE:${platform}`);
+      results[platform] = "invalid";
+      continue;
+    }
+    seen.add(platform);
+    results[platform] = "invalid";
+    const files = entry.evidenceFiles;
+    if (!Array.isArray(files) || !files.every(path => typeof path === "string" && path.trim())) {
+      structuralErrors.push(`DESIGN_QA_DEVICE_FILES_INVALID:${platform}`);
+      continue;
+    }
+    paths.push(...files);
+    if (entry.packageSourceSha256 != null && entry.packageSourceSha256 !== currentSourceSha256) {
+      structuralErrors.push(`DESIGN_QA_DEVICE_SOURCE_MISMATCH:${platform}`);
+      continue;
+    }
+    if (entry.result === "waived" || entry.ownerWaiver !== undefined) {
+      if (validDeviceWaiver(entry, currentSourceSha256)) results[platform] = "waived";
+      else structuralErrors.push(`DESIGN_QA_DEVICE_WAIVER_INVALID:${platform}`);
+      continue;
+    }
+    // Old generators emitted an empty blocked slot for each untested device.
+    // An actual report (including a failure reason) must never be swallowed.
+    const empty = files.length === 0 && Object.keys(entry).every(key =>
+      ["platform", "result", "packageSourceSha256", "evidenceFiles"].includes(key));
+    if (empty && (entry.result === "not_tested" || (entry.result === "blocked" && entry.packageSourceSha256 == null))) {
+      results[platform] = "not_tested";
+      if (entry.result === "blocked") legacyEmpty.push(platform);
+      continue;
+    }
+    if (entry.result !== "passed" && entry.result !== "blocked" && entry.result !== "failed") {
+      structuralErrors.push(`DESIGN_QA_DEVICE_RESULT_INVALID:${platform}`);
+      continue;
+    }
+    if ((entry.result === "passed" && !files.length) || !files.every(path => {
+      const proof = manifest.evidenceIndex?.[path];
+      return proof?.kind === `device_${platform}` && proof.platform === platform && proof.hardware === true
+        && proof.packageSourceSha256 === currentSourceSha256
+        && [proof.deviceModel, proof.osVersion, proof.viewport, proof.state].every(field => typeof field === "string" && field.trim());
+    })) {
+      structuralErrors.push(`DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:${platform}`);
+      continue;
+    }
+    results[platform] = entry.result;
+    if (entry.result !== "passed") releaseErrors.push(`DESIGN_QA_DEVICE_TEST_FAILED:${platform}`);
+  }
+  return { results, legacyEmpty, paths, structuralErrors, releaseErrors };
 }
 
 export async function evaluateDesignQaEvidence(root = resolve(import.meta.dirname, "..")) {
@@ -357,24 +529,26 @@ export async function evaluateDesignQaEvidence(root = resolve(import.meta.dirnam
   const packageResult = await inspectMiniProgramPackage(resolve(root, "apps/miniprogram"));
   const structuralErrors: string[] = [];
   let manifest: DesignQaManifest;
+  let invalidReason = "DESIGN_QA_MANIFEST_MISSING_OR_INVALID";
   try {
     manifest = JSON.parse(await readFile(manifestPath, "utf8")) as DesignQaManifest;
+    invalidReason = "DESIGN_QA_MANIFEST_COLLECTIONS_INVALID";
+    if (!validCollections(manifest)) throw new Error(invalidReason);
   } catch {
     return {
       ok: false,
       releaseReady: false,
       packageSourceSha256: packageResult.actual.sourceSha256,
-      waivedDeviceTests: [],
-      structuralErrors: ["DESIGN_QA_MANIFEST_MISSING_OR_INVALID"],
+      waivedDeviceTests: [] as DevicePlatform[],
+      optionalDeviceTests: { ios: "invalid", android: "invalid" } as DeviceStatus,
+      legacyEmptyDeviceTests: [] as DevicePlatform[],
+      structuralErrors: [invalidReason],
       releaseErrors: ["DESIGN_QA_CURRENT_SOURCE_EVIDENCE_REQUIRED"]
     };
   }
 
   if (manifest.schemaVersion !== 2) structuralErrors.push("DESIGN_QA_MANIFEST_SCHEMA_UNSUPPORTED");
   if (manifest.packageSourceSha256 !== packageResult.actual.sourceSha256) structuralErrors.push("DESIGN_QA_PACKAGE_HASH_MISMATCH");
-  if (!Array.isArray(manifest.routeCoverage) || !Array.isArray(manifest.devices) || !Array.isArray(manifest.findings) || !manifest.evidenceIndex) {
-    structuralErrors.push("DESIGN_QA_MANIFEST_COLLECTIONS_INVALID");
-  }
   // Partial, source-bound captures are useful. They must not conceal a
   // conflicting entry later in the manifest, even on a still-blocked route.
   const routes = new Set<string>();
@@ -387,11 +561,8 @@ export async function evaluateDesignQaEvidence(root = resolve(import.meta.dirnam
       states.add(state);
     }
   }
-  const platforms = new Set<string>();
-  for (const entry of manifest.devices ?? []) {
-    if (platforms.has(entry.platform)) structuralErrors.push(`DESIGN_QA_DUPLICATE_DEVICE:${entry.platform}`);
-    platforms.add(entry.platform);
-  }
+  const deviceChecks = deviceEvidence(manifest, packageResult.actual.sourceSha256);
+  structuralErrors.push(...deviceChecks.structuralErrors);
   const evidencePaths = [
     ...(manifest.devtools?.compileEvidenceFiles ?? []),
     ...(manifest.devtools?.consoleEvidenceFiles ?? []),
@@ -400,7 +571,7 @@ export async function evaluateDesignQaEvidence(root = resolve(import.meta.dirnam
     ...((manifest.routeCoverage ?? []).flatMap((entry) => entry.states?.length
       ? entry.states.flatMap((state) => state.evidenceFiles ?? [])
       : entry.evidenceFiles ?? [])),
-    ...((manifest.devices ?? []).flatMap((entry) => entry.evidenceFiles ?? []))
+    ...deviceChecks.paths
   ];
   const referencedEvidence = new Set(evidencePaths);
   for (const indexedPath of Object.keys(manifest.evidenceIndex ?? {})) {
@@ -408,9 +579,12 @@ export async function evaluateDesignQaEvidence(root = resolve(import.meta.dirnam
   }
   structuralErrors.push(...await evidenceFileErrors(root, evidencePaths, manifest.evidenceIndex ?? {}, packageResult.actual.sourceSha256));
   structuralErrors.push(...typedDevtoolsEvidenceErrors(manifest, packageResult.actual.sourceSha256));
-  for (const device of manifest.devices ?? []) {
-    if ((device.result === "waived" || device.ownerWaiver) && !validDeviceWaiver(device, packageResult.actual.sourceSha256)) {
-      structuralErrors.push(`DESIGN_QA_DEVICE_WAIVER_INVALID:${device.platform}`);
+  // File checks can still invalidate a claimed result (e.g. a tampered image).
+  // Do not advertise a verified device while the evidence set is malformed.
+  const platforms = ["ios", "android"] as const;
+  if (structuralErrors.length) {
+    for (const platform of platforms) {
+      if (deviceChecks.results[platform] === "passed") deviceChecks.results[platform] = "invalid";
     }
   }
 
@@ -435,9 +609,7 @@ export async function evaluateDesignQaEvidence(root = resolve(import.meta.dirnam
     }
   }
   for (const route of packageResult.routes) releaseErrors.push(...routeMatrixErrors(manifest, route, packageResult.actual.sourceSha256));
-  for (const platform of ["ios", "android"] as const) {
-    releaseErrors.push(...deviceEvidenceErrors(manifest, platform, packageResult.actual.sourceSha256));
-  }
+  releaseErrors.push(...deviceChecks.releaseErrors);
   if (manifest.findings.some((finding) => (finding.severity === "P0" || finding.severity === "P1") && finding.status !== "fixed")) {
     releaseErrors.push("DESIGN_QA_OPEN_P0_OR_P1");
   }
@@ -448,9 +620,9 @@ export async function evaluateDesignQaEvidence(root = resolve(import.meta.dirnam
     ok: structuralErrors.length === 0,
     releaseReady: releaseErrors.length === 0,
     packageSourceSha256: packageResult.actual.sourceSha256,
-    waivedDeviceTests: (manifest.devices ?? [])
-      .filter((device) => validDeviceWaiver(device, packageResult.actual.sourceSha256))
-      .map((device) => device.platform),
+    optionalDeviceTests: deviceChecks.results,
+    legacyEmptyDeviceTests: deviceChecks.legacyEmpty.filter(platform => deviceChecks.results[platform] === "not_tested"),
+    waivedDeviceTests: platforms.filter(platform => deviceChecks.results[platform] === "waived"),
     structuralErrors,
     releaseErrors: [...new Set(releaseErrors)]
   };

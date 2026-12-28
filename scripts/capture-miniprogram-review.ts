@@ -5,7 +5,7 @@ import { basename, join, relative, resolve } from "node:path";
 import { inspectMiniProgramPackage } from "./miniprogram-package-lib.js";
 
 import { atomicJson, digest, evidencePaths, present, rawPath, readFrame, readReviewBase, verifyHealth, writeCandidate,
-  type Review, type RouteHealth } from "./visual-review-evidence.js";
+  isRetiredRedirect, verifyRedirect, type Review, type RouteHealth } from "./visual-review-evidence.js";
 
 const reviewId = process.argv[2];
 const fixtureFlag = process.argv.indexOf("--fixture");
@@ -107,12 +107,41 @@ if (liveSession.status !== 200 || liveSession.member !== true) {
 }
 runtime.liveSessionHttpStatus = liveSession.status;
 
-const opened: Array<{ route: string; query: string; result: string }> = [];
+const opened: Array<{ route: string; query: string; result: string; redirect?: RouteHealth["redirect"] }> = [];
 const routeHealth: RouteHealth[] = resumed?.routes ?? [];
 if (!resumed) {
   execFileSync(resolve(root, "node_modules/.bin/tsx"), ["scripts/generate-visual-review-pack.ts", reviewId, "--fixture", fixtureSource, "--prepare-only"], { cwd: root, stdio: "inherit", env: { ...process.env, CISME_WECHATIDE_VERSION: wechatideVersion } });
   for (const route of routes) {
     const query = queryFor(route);
+    if (isRetiredRedirect(route, query)) {
+      // Observe the real entry and automatic switchTab in one runtime call.
+      // The community frame belongs only to its own query, never this source.
+      const redirect = wechatide("project-action", "automation_evaluate", ["--fn-source",
+        `function(){
+          var prior=getCurrentPages().slice(-1)[0];
+          return new Promise(function(resolve){
+            wx.reLaunch({url:${JSON.stringify("/" + route)}, fail:function(){resolve(null)},success:function(){
+              var entry=getCurrentPages().slice(-1)[0];
+              setTimeout(function(){
+                var stack=getCurrentPages(), last=stack[stack.length-1];
+                resolve({entered:entry&&entry.route,settled:last&&last.route,stackDepth:stack.length,
+                  replaced:entry!==prior&&entry!==last&&last!==prior});
+              },1300);
+            }});
+          });
+        }`
+      ]).result.result.result;
+      const currentPage = wechatide("project-action", "automation_runtime_info", ["--action", "currentPage"]).result.currentPage.path;
+      const loading = pageData("loading"), error = pageData("error");
+      if (loading !== false || error !== "") throw new Error("Community destination not healthy");
+      const row: RouteHealth = { route, query, currentPage, redirect, loading, error, screenshot: null, sha256: null,
+        result: "PASS_RETIRED_REDIRECT" };
+      verifyRedirect(row);
+      opened.push({ route, query, result: "success", redirect });
+      routeHealth.push(row);
+      console.log(JSON.stringify({ event: "MINIPROGRAM_ROUTE_REDIRECT", route, redirect }));
+      continue;
+    }
     const openArguments = ["--page", route, ...(query ? ["--query", query] : [])];
     wechatide("project-action", "simulator_open_page", openArguments);
     const screenshot = resolve(reviewRoot, rawPath(route));
@@ -122,6 +151,24 @@ if (!resumed) {
     if (!(captured.imageWidth >= 320 && captured.imageHeight >= 480)) {
       throw new Error(`Native capture resolution too small (${captured.imageWidth}x${captured.imageHeight}); increase the IDE simulator display scale and capture again.`);
     }
+    // Sample each screenshot separately. A resumed review must keep the old
+    // measurements even when the current simulator uses a different viewport.
+    const info = wechatide("project-action", "automation_evaluate", ["--fn-source",
+      `function(){
+        var pages=getCurrentPages(),page=pages[pages.length-1];
+        if (!page || typeof wx.getWindowInfo !== "function") return null;
+        try {
+          var w=wx.getWindowInfo();
+          return {route:page.route,windowWidth:w.windowWidth,windowHeight:w.windowHeight};
+        } catch (_) { return null; }
+      }`
+    ]).result.result.result as { route?: string; windowWidth?: number; windowHeight?: number } | null;
+    if (info?.route && info.route !== route) throw new Error(`Viewport sample route changed for ${route}`);
+    const windowInfo = info?.route === route && typeof info.windowWidth === "number" && typeof info.windowHeight === "number"
+      && Number.isSafeInteger(info.windowWidth) && Number.isSafeInteger(info.windowHeight)
+      && info.windowWidth > 0 && info.windowHeight > 0
+      ? { source: "wx.getWindowInfo" as const, windowWidth: info.windowWidth, windowHeight: info.windowHeight }
+      : undefined;
     const current = wechatide("project-action", "automation_runtime_info", ["--action", "currentPage"]).result.currentPage as { path?: string };
     const loadingValue = pageData("loading");
     const errorValue = pageData("error");
@@ -152,7 +199,8 @@ if (!resumed) {
     const result = guardedFinance ? "PASS_EXPECTED_MONEY_DISABLED" : retiredEditorial ? "PASS_EXPECTED_EDITORIAL_RETIRED" : "PASS_LOCAL_SYNTHETIC";
     const frame = await readFrame(review, route);
     if (captured.imageWidth !== frame.widthPx || captured.imageHeight !== frame.heightPx) throw new Error("Capture dimensions changed");
-    routeHealth.push({ route, query, currentPage: current.path, loading, error, screenshot: frame.path, sha256: frame.sha256, result });
+    routeHealth.push({ route, query, currentPage: current.path, loading, error, screenshot: frame.path, sha256: frame.sha256, result,
+      ...(windowInfo ? { windowInfo } : {}) });
     console.log(JSON.stringify({ event: "MINIPROGRAM_ROUTE_HEALTH", route, query, result }));
   }
   execFileSync(resolve(root, "node_modules/.bin/tsx"), ["scripts/generate-visual-review-pack.ts", reviewId, "--fixture", fixtureSource, "--prepare-only"], { cwd: root, stdio: "inherit", env: { ...process.env, CISME_WECHATIDE_VERSION: wechatideVersion } });
@@ -171,7 +219,7 @@ if (!resumed) {
     writeFile(compilePath, JSON.stringify({
       schemaVersion: 1,
       sourceSha256: inspection.actual.sourceSha256,
-      tool: `wechatide ${wechatideVersion} simulator_open_page`,
+      tool: `wechatide ${wechatideVersion} simulator_open_page and wx.reLaunch for retired redirects`,
       project,
       routeCount: routes.length,
       routes: opened,
@@ -215,19 +263,21 @@ if (!resumed) {
 
 const routesCsvPath = resolve(reviewRoot, "routes.csv");
 const routesCsv = (await readFile(routesCsvPath, "utf8"))
+  .replaceAll("REDIRECT_PENDING", "REDIRECT_VERIFIED_NO_SOURCE_FRAME")
   .replaceAll("CAPTURED_NOT_VISUALLY_ACCEPTED", "HEALTHY_RUNTIME_FRAME_CAPTURED_REVIEW_OPEN")
-  .replaceAll("Route-specific authenticated/default frame captured after health preflight; interaction/device matrices still require review", "API/session/runtime health passed; visual interaction and physical-device matrices remain open");
+  .replaceAll("Route-specific authenticated/default frame captured after health preflight; interaction and responsive matrices still require review", "API/session/runtime health passed; visual interaction and responsive matrices remain open");
 await writeFile(routesCsvPath, routesCsv);
 
 const sourceManifestPath = resolve(reviewRoot, "source-manifest.json");
 const sourceManifest = JSON.parse(await readFile(sourceManifestPath, "utf8"));
 sourceManifest.capture.runtimeHealthyRoutes = routeHealth.filter(row => row.result === "PASS_LOCAL_SYNTHETIC").length;
 sourceManifest.capture.runtimeGuardedRoutes = routeHealth.filter(row => row.result.startsWith("PASS_EXPECTED_")).length;
+sourceManifest.capture.runtimeRedirects = routeHealth.filter(row => row.redirect).length;
 sourceManifest.capture.runtimeHealthEvidence = basename(routeHealthPath);
 sourceManifest.capture.result = "AUTHENTICATED_HEALTHY_NATIVE_BASELINE_CAPTURED_VISUAL_ACCEPTANCE_BLOCKED";
 await writeFile(sourceManifestPath, JSON.stringify(sourceManifest, null, 2) + "\n");
 
-const rawScreenshots = routes.map((route) => resolve(reviewRoot, rawPath(route)));
+const rawScreenshots = routeHealth.flatMap(row => row.screenshot ? [resolve(reviewRoot, row.screenshot)] : []);
 execFileSync("magick", ["montage", "-font", "/System/Library/Fonts/HelveticaNeue.ttc", ...rawScreenshots, "-thumbnail", "181x392", "-tile", "5x", "-geometry", "+4+4", resolve(reviewRoot, "contact-sheets/healthy-routes.png")]);
 
 async function filesUnder(directory: string): Promise<string[]> {
