@@ -43,18 +43,20 @@ describe('officer wallet payout projections',()=>{
   expect(sharingProfitAgreement(date,'V2.0.5').digest).not.toEqual(sharingProfitAgreement(date).digest);
   expect(()=>sharingProfitAgreement(date,'V2.0.6')).toThrow('结算协议版本需核对');
  });
- it('finds the earliest eligible confirmation across months without counting it as received',async()=>{
-  const baseline=Date.now();
-  const base={accrued:3000,released:3000,reversed:0,paid:0,held:3000,recovered:0,order_status:'paid',
-   profit_state:'processing',profit_basis:10000,profit_channel:'merchant_transfer',transfer_state:'WAIT_USER_CONFIRM',refunded:0,cash_merchandise_cents:10000,
-   disputed:false,transfer_confirmable:true,profit_gross:3000,profit_tax:300,profit_net:2700,profit_offset:0};
-  const orders=[{order_id:'newer',ordered_at:new Date('2026-12-26'),transfer_deadline:new Date(baseline+600000)},
-   {order_id:'disputed',ordered_at:new Date('2026-09-01'),transfer_deadline:new Date(baseline+60000),disputed:true},
-   {order_id:'expired',ordered_at:new Date('2026-08-01'),transfer_deadline:new Date(baseline-1)},
-   {order_id:'older',ordered_at:new Date('2026-10-11'),transfer_deadline:new Date(baseline+300000)}];
-  const client={query:async(sql:string)=>({rows:sql.includes('AS tax,')?[{net:'0',tax:'0'}]:orders.map(order=>({...base,...order}))})} as DbClient;
+ it('binds the verified beneficiary and reads one aggregate without treating reservations as receipts',async()=>{
+  const calls:unknown[][]=[];
+  const result={issue:null,orderMonths:['2026-12','2026-10','2026-09','2026-08'],awaitingTransferOrderId:'older',
+   orderCount:'4',attributionReviewCents:'0',pendingCents:'12000',availableCents:'0',paymentHeldCents:'12000',
+   settledCents:'0',settledTaxCents:'0',settledNetCents:'0',outstandingRecoveryCents:'0',recoveryCashCents:'0',
+   recoveryTaxCents:'0',paidMerchandiseCents:'40000',refundedMerchandiseCents:'0',recoveryCents:'0',
+   reservedRecoveryCents:'0',netEarnedCents:'12000'};
+  const client={query:async(sql:string,values:unknown[])=>{calls.push([sql,values]);return {rows:[result]};}} as DbClient;
   expect(await sharingWalletTotals(client,'owner',true)).toMatchObject({awaitingTransferOrderId:'older',
-   metrics:{settledNetCents:0,paymentHeldCents:12000,orderCount:4}});
+   orderMonths:result.orderMonths,metrics:{settledNetCents:0,paymentHeldCents:12000,orderCount:4},
+   breakdown:{creditConvertedCents:0,netEarnedCents:12000}});
+  expect(calls).toEqual([[expect.stringContaining('s.referrer_member_id=$1'),['owner',true,expect.any(Date)]]]);
+  result.netEarnedCents='9007199254740992';
+  await expect(sharingWalletTotals(client,'owner')).rejects.toMatchObject({code:'COMMISSION_LEDGER_AMOUNT_INVALID'});
  });
  it('only offers confirmation to the beneficiary of a current actionable merchant transfer',()=>{
   const row={accrued:3000,released:3000,reversed:0,paid:0,held:3000,recovered:0,order_status:'paid',

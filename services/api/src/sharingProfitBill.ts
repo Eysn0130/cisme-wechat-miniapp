@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import {transaction} from './db.js';
 import {officerBillNumber} from './wechatOfficerTransferProtocol.js';
+import {DomainError} from '@cisme/domain';
 import type {AppConfig} from '@cisme/config';
 import type pg from 'pg';
 import {openSharingPayload} from './sharingOfficerCrypto.js';
@@ -136,7 +137,7 @@ async function claimBill(pool:pg.Pool,merchantId:string,asOf:Date,channel:Channe
    SELECT $3,due.day,gen_random_uuid(),clock_timestamp()+interval '10 minutes',1 FROM due
    LEFT JOIN sharing_profit_bill b ON b.channel=$3 AND b.bill_date=due.day
    WHERE b.bill_date IS NULL OR b.next_at<=clock_timestamp() AND
-      (b.lease IS NOT NULL OR due.latest>b.checked_at
+      (b.lease IS NOT NULL OR b.recheck_requested OR (b.attempts=0 AND b.state='pending') OR due.latest>b.checked_at
        -- A return can post on a day with no local activity. Retry an unavailable
        -- operations statement on the same bounded schedule even without a new event.
        OR b.attempts<6 AND b.state<>'matched' AND
@@ -145,6 +146,43 @@ async function claimBill(pool:pg.Pool,merchantId:string,asOf:Date,channel:Channe
    ON CONFLICT(channel,bill_date) DO UPDATE SET lease=EXCLUDED.lease,next_at=EXCLUDED.next_at,attempts=sharing_profit_bill.attempts+1
      WHERE sharing_profit_bill.next_at<=clock_timestamp()
    RETURNING bill_date::text AS day,lease,transfer_movements,source_sha256`,[merchantId,asOf,channel])).rows[0];
+}
+
+// A local denial can race the initial grant check. The existing bill
+// evidence and any authorized one-shot recheck must survive that race.
+async function releaseDeniedBill(pool:pg.Pool,channel:Channel,job:{day:string;lease:string},error:unknown){
+ const denied=error instanceof DomainError
+  ?['FORMAL_COMMERCE_NOT_AUTHORIZED','FORMAL_PAYMENT_RECOVERY_NOT_AUTHORIZED','FORMAL_PAYMENT_CAPABILITY_NOT_AUTHORIZED'].includes(error.code)
+  :error instanceof Error&&['FAIL_CLOSED:FORMAL_RECOVERY_GRANT_INVALID','FAIL_CLOSED:FORMAL_RECOVERY_GRANT_BINDING',
+    'FAIL_CLOSED:FORMAL_WECHAT_PAY_MERCHANT_CERTIFICATE_REQUIRED'].includes(error.message);
+ if(!denied)return;
+ await pool.query(`UPDATE sharing_profit_bill SET lease=NULL,attempts=attempts-1,
+    next_at=clock_timestamp()+interval '15 minutes'
+  WHERE channel=$1 AND bill_date=$2 AND lease=$3 AND attempts>0`,[channel,job.day,job.lease]);
+ throw error;
+}
+
+// Operator-only recovery for an already exhausted date. Never reset the
+// counter, alter a matched statement, or call a payment API from here.
+export async function requestProfitBillRecheck(pool:pg.Pool,day:string,expectedAttempts:number,authorize:()=>string){
+ if(!/^20\d\d-\d\d-\d\d$/.test(day)||!Number.isSafeInteger(expectedAttempts)||expectedAttempts<6)
+   throw new Error('INVALID_BILL_RECHECK');
+ return transaction(pool,async c=>{
+  const approval=authorize();
+  if(!approval)throw new Error('BILL_QUERY_GRANT_REQUIRED');
+  const requested=await c.query(`UPDATE sharing_profit_bill SET recheck_requested=true
+    WHERE channel='profit_sharing' AND bill_date=$1::date AND state='unavailable' AND attempts=$2
+      AND lease IS NULL AND NOT recheck_requested AND next_at<=clock_timestamp()
+      AND bill_date BETWEEN ((clock_timestamp() AT TIME ZONE 'Asia/Shanghai')::date-88)
+       AND (((clock_timestamp() AT TIME ZONE 'Asia/Shanghai')-interval '10 hours 15 minutes')::date-1)
+    RETURNING bill_date`,[day,expectedAttempts]);
+  if(!requested.rowCount)return false;
+  await c.query(`INSERT INTO audit_log(principal_id,action,object_type,reason_code,after_state,trace_id)
+    VALUES ('db:'||session_user,'sharing.profit_bill.recheck','sharing_profit_bill','EXHAUSTED_QUERY',
+      jsonb_build_object('day',$1::text,'attempts',$2::int,'approval',$3::text),gen_random_uuid()::text)`,
+    [day,expectedAttempts,approval]);
+  return true;
+ });
 }
 
 export class SharingProfitBills{
@@ -189,12 +227,13 @@ export class SharingProfitBills{
     }
     return {...row,receiver};
    }));
-   await this.pool.query(`UPDATE sharing_profit_bill SET lease=NULL,state=$3,local_count=$4,provider_count=$5,
+   await this.pool.query(`UPDATE sharing_profit_bill SET recheck_requested=false,lease=NULL,state=$3,local_count=$4,provider_count=$5,
     mismatches=$6,source_sha256=$7,checked_at=clock_timestamp(),next_at=clock_timestamp()+interval '4 hours'
      WHERE channel='profit_sharing' AND bill_date=$1 AND lease=$2`,[job.day,job.lease,mismatches?'mismatch':'matched',localCount,providerCount,mismatches,bill.sourceSha256]);
    if(mismatches)console.error('CISME_SHARING_BILL_MISMATCH',job.day,mismatches);
-  }catch{
-   await this.pool.query(`UPDATE sharing_profit_bill SET state='unavailable',lease=NULL,checked_at=clock_timestamp(),
+  }catch(error){
+   await releaseDeniedBill(this.pool,'profit_sharing',job,error);
+   await this.pool.query(`UPDATE sharing_profit_bill SET recheck_requested=false,state='unavailable',lease=NULL,checked_at=clock_timestamp(),
     next_at=clock_timestamp()+interval '4 hours' WHERE channel='profit_sharing' AND bill_date=$1 AND lease=$2`,[job.day,job.lease]);
    throw new Error('SHARING_BILL_UNAVAILABLE');
   }
@@ -345,8 +384,9 @@ export class SharingOfficerTransferBills{
     return changed.rows.reduce((sum,r)=>sum+r.mismatches,0);
    });
    if(mismatches)console.error('CISME_OFFICER_TRANSFER_BILL_MISMATCH',job.day,mismatches);
-  }catch{
-   await this.pool.query(`UPDATE sharing_profit_bill SET state='unavailable',lease=NULL,checked_at=clock_timestamp(),
+  }catch(error){
+   await releaseDeniedBill(this.pool,'merchant_transfer',job,error);
+   await this.pool.query(`UPDATE sharing_profit_bill SET recheck_requested=false,state='unavailable',lease=NULL,checked_at=clock_timestamp(),
      next_at=clock_timestamp()+interval '4 hours' WHERE channel='merchant_transfer' AND bill_date=$1 AND lease=$2`,
     [job.day,job.lease]);
    throw new Error('OFFICER_TRANSFER_BILL_UNAVAILABLE');

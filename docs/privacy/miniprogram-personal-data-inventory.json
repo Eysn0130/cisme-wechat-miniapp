@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "inventoryDate": "2026-12-10",
+  "inventoryDate": "2026-12-28",
   "wechatApis": [
     "wx.base64ToArrayBuffer",
     "wx.canIUse",
@@ -933,7 +933,7 @@
       "state": "implemented; provider preflight and current-source native acceptance pending"
     }
   ],
-  "migrationSetSha256": "2f0f11206da626b15a311dda17c6e49d46cc60b149001e1031159f44f5c7e943",
+  "migrationSetSha256": "5b0b215843e96a6c53d60757382b667af7b5567b934405efa0d980030eaef6ea",
   "egressSignatureSha256": "930b5b3d863264b1e67d18e6d5329f63a2dd03ccf91275db4689c27b7812f133",
   "performanceRepairReview": {
     "date": "2026-09-20",
@@ -1681,5 +1681,22 @@
     "supplement": "One-time merchant commission transfers use a protected, non-public set of 33 payment and recipient fingerprints. Confirm the separate V2.0.5 document and an explicit personal claim before submission. Keep signed receipts, beneficiary binding and audit digests separate from ordinary V2.0.4 profit sharing. Never send the cohort or unrelated orders to the client.",
     "rollout": "Merchant activation, publication of applicable notices, application of the approved effective date and real device and payment acceptance remain separate from this source review.",
     "reconciliation": "The worker reconciles WeChat Pay transaction and recipient data in memory. Daily checks retain channel, date, counts, mismatch results, source hash, check time and retry state. Merchant transfer entries retain a joint SHA-256 digest of both bill references, direction and integer cents only. No downloaded bill, receipt package or transfer movement list in the mini program or member exports."
+  },
+  "commerceRecoveryReview20261228": {
+    "reviewedAt": "2026-12-28",
+    "excludedFields": {
+      "commerce_order": [
+        "expiry_attempt_count",
+        "expiry_retry_at",
+        "expiry_last_error_code"
+      ],
+      "commission_refund_intent": [
+        "reconcile_lease_token"
+      ],
+      "sharing_profit_bill": [
+        "recheck_requested"
+      ]
+    },
+    "scope": "订单到期重试、退款对账租约和按日账单复核。调度数据限服务端使用，不新增小程序接口或对外导出字段。复核沿用受限操作审计。"
   }
 }
