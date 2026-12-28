@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { lstat, readFile, realpath } from "node:fs/promises";
+import sharp from "sharp";
 import { resolve, sep } from "node:path";
 import { inspectMiniProgramPackage } from "./miniprogram-package-lib";
 
@@ -176,6 +177,9 @@ async function evidenceFileErrors(
   currentSourceSha256: string
 ): Promise<string[]> {
   const errors: string[] = [];
+  const canonicalRoot = await realpath(root);
+  const roles = new Map<string, EvidenceKind>();
+  const visualKinds = new Set<EvidenceKind>(["route_native", "route_reference", "route_comparison", "device_ios", "device_android"]);
   const seen = new Set<string>();
   for (const relativePath of paths) {
     if (seen.has(relativePath)) {
@@ -183,8 +187,8 @@ async function evidenceFileErrors(
       continue;
     }
     seen.add(relativePath);
-    const absolute = resolve(root, relativePath);
-    if (!absolute.startsWith(`${root}${sep}`)) {
+    const absolute = resolve(canonicalRoot, relativePath);
+    if (!absolute.startsWith(`${canonicalRoot}${sep}`)) {
       errors.push(`DESIGN_QA_EVIDENCE_PATH_OUTSIDE_REPOSITORY:${relativePath}`);
       continue;
     }
@@ -194,13 +198,33 @@ async function evidenceFileErrors(
       continue;
     }
     try {
+      // Resolve the repository itself once (macOS /var can be an alias).
+      // A linked parent must not allow reading a file outside the repository.
+      if (await realpath(absolute) !== absolute) {
+        errors.push(`DESIGN_QA_EVIDENCE_PATH_OUTSIDE_REPOSITORY:${relativePath}`);
+        continue;
+      }
+      const before = await lstat(absolute);
+      if (!before.isFile() || before.nlink !== 1) {
+        errors.push(`DESIGN_QA_EVIDENCE_NOT_INDEPENDENT:${relativePath}`);
+        continue;
+      }
       const content = await readFile(absolute);
+      const after = await lstat(absolute);
+      if (after.ino !== before.ino || after.ctimeMs !== before.ctimeMs || before.size !== content.length) {
+        errors.push(`DESIGN_QA_EVIDENCE_CHANGED:${relativePath}`);
+        continue;
+      }
       const actualSha256 = createHash("sha256").update(content).digest("hex");
       const actualMimeType = detectMimeType(content);
       if (content.byteLength < 64) errors.push(`DESIGN_QA_EVIDENCE_FILE_TOO_SMALL:${relativePath}`);
       if (descriptor.bytes !== content.byteLength) errors.push(`DESIGN_QA_EVIDENCE_SIZE_MISMATCH:${relativePath}`);
       if (descriptor.sha256 !== actualSha256) errors.push(`DESIGN_QA_EVIDENCE_DIGEST_MISMATCH:${relativePath}`);
       if (!actualMimeType || descriptor.mimeType !== actualMimeType) errors.push(`DESIGN_QA_EVIDENCE_MIME_MISMATCH:${relativePath}`);
+      const visual = visualKinds.has(descriptor.kind);
+      if (visual && actualMimeType !== "image/png" && actualMimeType !== "image/jpeg") {
+        errors.push(`DESIGN_QA_VISUAL_IMAGE_REQUIRED:${relativePath}`);
+      }
       if (actualMimeType === "image/png" || actualMimeType === "image/jpeg") {
         if (!imageStructureValid(content, actualMimeType)) errors.push(`DESIGN_QA_EVIDENCE_IMAGE_STRUCTURE_INVALID:${relativePath}`);
         const dimensions = imageDimensions(content, actualMimeType);
@@ -208,6 +232,20 @@ async function evidenceFileErrors(
           errors.push(`DESIGN_QA_EVIDENCE_IMAGE_DIMENSIONS_INVALID:${relativePath}`);
         } else if (descriptor.widthPx !== dimensions.width || descriptor.heightPx !== dimensions.height) {
           errors.push(`DESIGN_QA_EVIDENCE_DIMENSIONS_MISMATCH:${relativePath}`);
+        } else if (visual) {
+          // Compare decoded pixels as well as file hashes. Re-encoding or
+          // changing metadata cannot turn a simulator shot into a reference.
+          try {
+            const pixels = await sharp(content, { failOn: "warning", limitInputPixels: 24_000_000 })
+              .ensureAlpha().raw().toBuffer();
+            const key = `${dimensions.width}x${dimensions.height}:${createHash("sha256").update(pixels).digest("hex")}`;
+            const other = roles.get(key);
+            if (other && other !== descriptor.kind) {
+              errors.push(`DESIGN_QA_EVIDENCE_ROLE_COLLISION:${descriptor.route ?? descriptor.platform}:${descriptor.state}`);
+            } else roles.set(key, descriptor.kind);
+          } catch {
+            errors.push(`DESIGN_QA_EVIDENCE_IMAGE_STRUCTURE_INVALID:${relativePath}`);
+          }
         }
       }
       if (descriptor.kind !== "route_reference" && descriptor.packageSourceSha256 !== currentSourceSha256) {
@@ -259,11 +297,15 @@ function routeMatrixErrors(manifest: DesignQaManifest, route: string, currentSou
       errors.push(`DESIGN_QA_ROUTE_STATE_MISSING:${route}:${stateName}`);
       continue;
     }
+    if (stateName === "default" && state.applicability !== "applicable") {
+      errors.push(`DESIGN_QA_DEFAULT_STATE_REQUIRED:${route}`);
+      continue;
+    }
     if (state.applicability === "not_applicable") {
       if (!state.reason || state.reason.trim().length < 20) errors.push(`DESIGN_QA_ROUTE_STATE_NA_REASON_REQUIRED:${route}:${stateName}`);
       continue;
     }
-    if (state.result !== "passed") {
+    if (state.applicability !== "applicable" || state.result !== "passed") {
       errors.push(`DESIGN_QA_ROUTE_STATE_BLOCKED:${route}:${stateName}`);
       continue;
     }
@@ -332,6 +374,23 @@ export async function evaluateDesignQaEvidence(root = resolve(import.meta.dirnam
   if (manifest.packageSourceSha256 !== packageResult.actual.sourceSha256) structuralErrors.push("DESIGN_QA_PACKAGE_HASH_MISMATCH");
   if (!Array.isArray(manifest.routeCoverage) || !Array.isArray(manifest.devices) || !Array.isArray(manifest.findings) || !manifest.evidenceIndex) {
     structuralErrors.push("DESIGN_QA_MANIFEST_COLLECTIONS_INVALID");
+  }
+  // Partial, source-bound captures are useful. They must not conceal a
+  // conflicting entry later in the manifest, even on a still-blocked route.
+  const routes = new Set<string>();
+  for (const entry of manifest.routeCoverage ?? []) {
+    if (routes.has(entry.route)) structuralErrors.push(`DESIGN_QA_DUPLICATE_ROUTE:${entry.route}`);
+    routes.add(entry.route);
+    const states = new Set<string>();
+    for (const { state } of entry.states ?? []) {
+      if (states.has(state)) structuralErrors.push(`DESIGN_QA_DUPLICATE_STATE:${entry.route}:${state}`);
+      states.add(state);
+    }
+  }
+  const platforms = new Set<string>();
+  for (const entry of manifest.devices ?? []) {
+    if (platforms.has(entry.platform)) structuralErrors.push(`DESIGN_QA_DUPLICATE_DEVICE:${entry.platform}`);
+    platforms.add(entry.platform);
   }
   const evidencePaths = [
     ...(manifest.devtools?.compileEvidenceFiles ?? []),

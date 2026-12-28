@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -31,19 +31,63 @@ function pngChunk(type: string, payload: Buffer): Buffer {
   return Buffer.concat([length, typeBytes, payload, crc]);
 }
 
-function validPng(width = 1200, height = 768): Buffer {
+const width = 320, height = 480;
+function validPng(sequence: number): Buffer {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
-  header[8] = 8;
-  header[9] = 6;
-  const scanlines = Buffer.alloc((width * 4 + 1) * height);
+  // Separate, opaque one-bit grayscale images. Encode the file number in
+  // visible pixels so the fixture does not rely on metadata for uniqueness.
+  header[8] = 1;
+  header[9] = 0;
+  const row = Buffer.alloc(1 + width / 8);
+  for (let i = 1; i < row.length; i += 2) row.writeUInt16BE(sequence, i);
+  const scanlines = Buffer.alloc(row.length * height, row);
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     pngChunk("IHDR", header),
     pngChunk("IDAT", deflateSync(scanlines)),
     pngChunk("IEND", Buffer.alloc(0))
   ]);
+}
+
+const states = ["default", "loading", "empty", "error", "unauthorized", "long-copy", "keyboard", "modal", "scroll-bottom", "back-restore"];
+const home = "pages/home/index";
+function routeEvidence(route: string, state: string) {
+  return ["web", "native", "comparisons"].map(kind => `docs/evidence/${kind}/${route}/${state}.png`);
+}
+
+function homeCoverage(manifest: Record<string, any>) {
+  return manifest.routeCoverage.find((entry: { route: string }) => entry.route === home);
+}
+
+function fillRoute(route: Record<string, any>) {
+  route.matrixComplete = true;
+  route.result = "passed";
+  route.states = states.map(state => ({
+    state, applicability: "applicable", result: "passed", evidenceFiles: routeEvidence(route.route, state)
+  }));
+}
+
+function fillHome(manifest: Record<string, any>) {
+  fillRoute(homeCoverage(manifest));
+}
+
+// Change the bytes and all corresponding metadata together. A rejection
+// must come from the evidence semantics, not an out-of-date file digest.
+async function replaceEvidence(root: string, path: string, content: Buffer, mimeType: string) {
+  const manifestPath = resolve(root, "docs/evidence/visual/current-source-acceptance.json");
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  const descriptor = manifest.evidenceIndex[path];
+  descriptor.sha256 = createHash("sha256").update(content).digest("hex");
+  descriptor.bytes = content.length;
+  descriptor.mimeType = mimeType;
+  if (mimeType === "application/json") {
+    delete descriptor.widthPx;
+    delete descriptor.heightPx;
+  }
+  await writeFile(resolve(root, path), content);
+  await writeFile(manifestPath, JSON.stringify(manifest));
 }
 
 async function createEvidenceFixture(
@@ -89,9 +133,8 @@ async function createEvidenceFixture(
       : entry.evidenceFiles),
     ...currentManifest.devices.flatMap((entry: Record<string, any>) => entry.evidenceFiles)
   ].filter((path: unknown): path is string => typeof path === "string");
-  // One synthetic PNG fixture for testing manifest links, never a visual acceptance artifact.
-  const content = validPng();
-  for (const path of evidencePaths) {
+  for (const [i, path] of evidencePaths.entries()) {
+    const content = validPng(i + 1);
     const target = resolve(fixtureRoot, path);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, content);
@@ -109,15 +152,15 @@ async function createEvidenceFixture(
       sha256: createHash("sha256").update(content).digest("hex"),
       bytes: content.byteLength,
       mimeType: "image/png",
-      widthPx: 1200,
-      heightPx: 768,
+      widthPx: width,
+      heightPx: height,
       kind,
       packageSourceSha256: kind === "route_reference" ? null : actual.sourceSha256,
-      ...(routeEntry ? { route: routeEntry.route, state: stateEntry?.state ?? "default", viewport: "375x812@2x" } : {}),
+      ...(routeEntry ? { route: routeEntry.route, state: stateEntry?.state ?? "default", viewport: "320x480@1x" } : {}),
       ...(deviceEntry ? {
         platform: deviceEntry.platform,
         state: "device-smoke",
-        viewport: "390x844@3x",
+        viewport: "320x480@1x",
         deviceModel: "fixture-device",
         osVersion: "fixture-os",
         hardware: true
@@ -135,6 +178,8 @@ async function strictGate(root: string) {
   for (const path of ["package.json", "scripts/check-design-qa.ts", "scripts/design-qa-lib.ts", "scripts/miniprogram-package-lib.ts"]) {
     await cp(resolve(sourceRoot, path), resolve(root, path));
   }
+  await mkdir(resolve(root, "node_modules"), { recursive: true });
+  await symlink(resolve(sourceRoot, "node_modules/sharp"), resolve(root, "node_modules/sharp"), "dir");
   return exec(resolve(sourceRoot, "node_modules/.bin/tsx"), ["scripts/check-design-qa.ts", "--require-passed"], { cwd: root });
 }
 
@@ -239,19 +284,114 @@ describe("design QA evidence gate", () => {
       manifest.devices = ["ios", "android"].map(platform => ({
         platform, result: "passed", evidenceFiles: [`docs/evidence/fixture-${platform}.png`]
       }));
-      const states = ["default", "loading", "empty", "error", "unauthorized", "long-copy", "keyboard", "modal", "scroll-bottom", "back-restore"];
-      for (const route of manifest.routeCoverage) {
-        route.result = "passed";
-        route.matrixComplete = true;
-        route.states = states.map(state => ({
-          state, applicability: "applicable", result: "passed",
-          evidenceFiles: ["web", "native", "comparisons"].map(kind => `docs/evidence/${kind}/${route.route}/${state}.png`)
-        }));
-      }
+      manifest.routeCoverage.forEach(fillRoute);
     });
     const { stdout } = await strictGate(root);
     expect(JSON.parse(stdout)).toMatchObject({ ok: true, releaseReady: true, structuralErrors: [], releaseErrors: [] });
   }, 15_000);
+
+  it("keeps a partial native capture available without completing a route", async () => {
+    const root = await createEvidenceFixture(manifest => {
+      homeCoverage(manifest).states = [{
+        state: "default", applicability: "applicable", result: "blocked", evidenceFiles: [routeEvidence(home, "default")[1]]
+      }];
+    });
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.structuralErrors).toEqual([]);
+    expect(status.releaseErrors).toContain(`DESIGN_QA_ROUTE_MATRIX_INCOMPLETE:${home}`);
+  });
+
+  it("rejects duplicate routes, states and device rows even if the first entry would win", async () => {
+    const root = await createEvidenceFixture(manifest => {
+      fillHome(manifest);
+      homeCoverage(manifest).states.push({ state: "default", applicability: "applicable", result: "blocked", evidenceFiles: [] });
+      manifest.routeCoverage.push({ route: home, matrixComplete: false, result: "blocked", evidenceFiles: [] });
+      manifest.devices = [
+        { platform: "ios", result: "passed", evidenceFiles: ["docs/evidence/fixture-ios.png"] },
+        { platform: "ios", result: "blocked", evidenceFiles: [] }
+      ];
+    });
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.structuralErrors).toEqual(expect.arrayContaining([
+      `DESIGN_QA_DUPLICATE_ROUTE:${home}`, `DESIGN_QA_DUPLICATE_STATE:${home}:default`, "DESIGN_QA_DUPLICATE_DEVICE:ios"
+    ]));
+  });
+
+  it("does not accept a route whose entire matrix is marked inapplicable", async () => {
+    const root = await createEvidenceFixture(manifest => {
+      fillHome(manifest);
+      homeCoverage(manifest).states = states.map(state => ({
+        state, applicability: "not_applicable", result: "passed", evidenceFiles: [],
+        reason: "Long but invalid when applied to the default state of a real page."
+      }));
+    });
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.releaseErrors).toContain(`DESIGN_QA_DEFAULT_STATE_REQUIRED:${home}`);
+  });
+
+  it("refuses JSON in place of route captures, comparisons and hardware evidence", async () => {
+    const device = "docs/evidence/fixture-ios.png";
+    const root = await createEvidenceFixture(manifest => {
+      fillHome(manifest);
+      manifest.devices = [{ platform: "ios", result: "passed", evidenceFiles: [device] }];
+    });
+    const paths = [...routeEvidence(home, "default"), device];
+    for (const path of paths) {
+      const content = Buffer.from(JSON.stringify({ path, detail: "Synthetic JSON alone does not demonstrate any visual state." }));
+      await replaceEvidence(root, path, content, "application/json");
+    }
+    const status = await evaluateDesignQaEvidence(root);
+    for (const path of paths) expect(status.structuralErrors).toContain(`DESIGN_QA_VISUAL_IMAGE_REQUIRED:${path}`);
+  });
+
+  it.each([[0, 1], [1, 2], [0, 2]])("refuses the same bytes for roles %i and %i of a state", async (from, to) => {
+    const root = await createEvidenceFixture(fillHome);
+    const paths = routeEvidence(home, "default");
+    await replaceEvidence(root, paths[to]!, await readFile(resolve(root, paths[from]!)), "image/png");
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.structuralErrors).toContain(`DESIGN_QA_EVIDENCE_ROLE_COLLISION:${home}:default`);
+  });
+
+  it("compares decoded pixels when file metadata differs between a reference and capture", async () => {
+    const root = await createEvidenceFixture(fillHome);
+    const [reference, native] = routeEvidence(home, "default");
+    const original = await readFile(resolve(root, reference!));
+    const edited = Buffer.concat([
+      original.subarray(0, -12), pngChunk("tEXt", Buffer.from("Comment\0synthetic fixture")), original.subarray(-12)
+    ]);
+    await replaceEvidence(root, native!, edited, "image/png");
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.structuralErrors).toEqual([`DESIGN_QA_EVIDENCE_ROLE_COLLISION:${home}:default`]);
+  });
+
+  it("retains a documented optional state and a restored page matching its original appearance", async () => {
+    const root = await createEvidenceFixture(manifest => {
+      fillHome(manifest);
+      const keyboard = homeCoverage(manifest).states.find((item: { state: string }) => item.state === "keyboard");
+      Object.assign(keyboard, {
+        applicability: "not_applicable", reason: "This isolated fixture has no editable controls or keyboard intent.",
+        evidenceFiles: []
+      });
+    });
+    const original = await readFile(resolve(root, routeEvidence(home, "default")[1]!));
+    await replaceEvidence(root, routeEvidence(home, "back-restore")[1]!, original, "image/png");
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.structuralErrors).toEqual([]);
+    expect(status.releaseErrors.filter(item => item.includes(home))).toEqual([]);
+  });
+
+  it("refuses a linked directory leading to visual evidence outside the repository", async () => {
+    const root = await createEvidenceFixture(fillHome);
+    const outside = await mkdtemp(resolve(tmpdir(), "cisme-external-qa-"));
+    temporaryRoots.push(outside);
+    const path = routeEvidence(home, "default")[1]!;
+    const folder = dirname(resolve(root, path));
+    await cp(folder, outside, { recursive: true });
+    await rm(folder, { recursive: true });
+    await symlink(outside, folder, "dir");
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.structuralErrors).toContain(`DESIGN_QA_EVIDENCE_PATH_OUTSIDE_REPOSITORY:${path}`);
+  });
 
   it("rejects evidence filed under the wrong DevTools category", async () => {
     const root = await createEvidenceFixture((manifest) => {
@@ -296,8 +436,8 @@ describe("design QA evidence gate", () => {
     const path = manifest.devtools.compileEvidenceFiles[0] as string;
     const fake = Buffer.alloc(128);
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(fake, 0);
-    fake.writeUInt32BE(1200, 16);
-    fake.writeUInt32BE(768, 20);
+    fake.writeUInt32BE(width, 16);
+    fake.writeUInt32BE(height, 20);
     await writeFile(resolve(root, path), fake);
     manifest.evidenceIndex[path].sha256 = createHash("sha256").update(fake).digest("hex");
     manifest.evidenceIndex[path].bytes = fake.length;

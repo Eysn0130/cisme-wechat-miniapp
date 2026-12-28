@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { isPublicHttpsOrigin, isRealWeChatAppId, validateInternalTestPackageSafety, validateWeChatCiPreview, validateWeChatRelease, validateWeChatSourceUpload } from "../../scripts/wechat-release-lib";
 import { bundledUnapprovedEditorialFiles } from "../../scripts/editorial-release-gate";
+import { evaluateDesignQaEvidence } from "../../scripts/design-qa-lib";
 import {
   isPrivateLanHttpOrigin,
   isTemporaryRemoteDebugHttpsOrigin,
@@ -260,10 +261,15 @@ describe("WeChat release preflight", () => {
       const release = JSON.parse((releaseFailure as { stderr: string }).stderr);
       expect(release.errors).toContain("MINIPROGRAM_FILING_REQUIRED");
       expect(release.errors).toContain("PRODUCTION_SELLABLE_CATALOG_EMPTY");
-      expect(release.errors).toContain("DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:ios");
-      expect(release.errors).toContain("DESIGN_QA_DEVICE_EVIDENCE_REQUIRED:android");
-      expect(release.waivedDeviceTests).toEqual([]);
-      expect(release.errors.some((error: string) => error.startsWith("DESIGN_QA_ROUTE_MATRIX_INCOMPLETE"))).toBe(true);
+      // The CLI must forward the current package's entire gate result, including
+      // valid owner decisions. Missing-device and missing-state cases use
+      // isolated fixtures in design-qa-gate.test.ts.
+      const qa = await evaluateDesignQaEvidence();
+      const gateError = (error: string) => error.startsWith("DESIGN_QA_") || error.startsWith("MINIPROGRAM_PACKAGE:");
+      expect(release.errors.filter(gateError)).toEqual(qa.releaseErrors);
+      expect(release.waivedDeviceTests).toEqual(qa.waivedDeviceTests);
+      expect(trial.errors.filter(gateError)).toEqual(qa.structuralErrors);
+      expect(trial.waivedDeviceTests).toEqual([]);
       for (const [receipt, target] of [[trial, "trial"], [release, "release"]] as const) {
         expect(receipt.errors).toContain("PUBLIC_LEGAL_BOOTSTRAP_FAILED:LEGAL_NOT_PUBLISHED");
         expect(receipt.publicLegalProbe).toMatchObject({ origin: miniProgramApiOrigins[target], path: "/v1/legal", ok: false, code: "LEGAL_NOT_PUBLISHED", status: 200 });
