@@ -3,7 +3,7 @@ import {approveSharingOrderAttribution} from './sharingOfficerOrderAttribution.j
 import {randomUUID} from 'node:crypto';
 import type {DbClient} from './db.js';
 import {transaction} from './db.js';
-import {requireActiveMemberWithClient} from './authority.js';
+import {memberAdministrationCapabilities,requireActiveMemberWithClient} from './authority.js';
 import {SharingOfficerService,sharingOrderProjection,sharingOrderView,currentSharingPolicySql,officerPolicyView,verifiedSharingOrderSql} from './sharingOfficer.js';
 import {sharingMemberCards,sharingReviewDetail,sharingReviewQueue} from './sharingOfficerReview.js';
 import {sharingAdminCustomers} from './sharingOfficerCustomerAdmin.js';
@@ -35,17 +35,20 @@ export class SharingOfficerFinance {
  }
  async management(actorId:string|undefined,query:{section?:string;cursor?:unknown;limit?:unknown;filter?:string;batchId?:string;lineId?:string;memberId?:string;version?:string;customerFilter?:string;orderId?:string}={}){
   return transaction(this.service.pool,async client=>{
-   const actor=await requireActiveMemberWithClient(client,actorId),capabilities=await this.service.authority.projection(actor);
-   const canManage=capabilities.capabilities.includes('member.manage'),canConfigure=capabilities.capabilities.includes('commission.rate.manage'),
-    canRead=capabilities.capabilities.includes('commission.read'),canFinance=capabilities.capabilities.includes('commission.settlement.approve');
+   const actor=await requireActiveMemberWithClient(client,actorId),authority=this.service.authority;
+   const capabilities=await memberAdministrationCapabilities(client,authority.environment,actor);
+   const canManage=capabilities.includes('member.manage'),canConfigure=capabilities.includes('commission.rate.manage'),
+    canRead=capabilities.includes('commission.read'),canFinance=capabilities.includes('commission.settlement.approve');
    if(!canManage&&!canConfigure&&!canRead&&!canFinance)fail('CAPABILITY_REQUIRED','没有分享官管理权限',403);
    const section=query.section??'officers',limit=pageLimit(query.limit),scope=pageScope(['sharing-admin',actor,section==='officers'?'officers-by-event':section,query.filter??'',query.batchId??'',query.lineId??'',query.memberId??'',query.orderId??'']);
    const cursor=section==='customers'?null:readPageCursor(query.cursor,scope);
    const target=query.memberId?id(query.memberId).toLowerCase():null;
-   const profile=capabilities.capabilities.includes('member.profile.read'),canReadPoints=profile&&capabilities.capabilities.includes('commerce.money.reconcile');
-   const authority=this.service.authority;
+   const profile=capabilities.includes('member.profile.read'),canReadPoints=profile&&capabilities.includes('commerce.money.reconcile');
    const adjustCustomers=canManage&&profile&&(await this.service.customerAccess(client,actor)).adjustCustomers;
-   const p=(await client.query(currentSharingPolicySql)).rows[0],result={memberId:actor,scope:{manage:canManage,customers:canManage&&profile,adjustCustomers,configure:canConfigure,read:canRead,finance:canFinance},policy:officerPolicyView(p,this.service.wechatProfitSharingEnabled,this.service.bankPayoutRetired,this.service.wechatOfficerTransferEnabled)};
+   const p=(await client.query(currentSharingPolicySql)).rows[0],result={memberId:actor,
+    scope:{manage:canManage,customers:canManage&&profile,adjustCustomers,configure:canConfigure,read:canRead,finance:canFinance,
+     profile,points:canReadPoints},
+    policy:officerPolicyView(p,this.service.wechatProfitSharingEnabled,this.service.bankPayoutRetired,this.service.wechatOfficerTransferEnabled)};
    if(section==='customers'){
     await authority.requireWithClient(client,actor,'member.manage');
     await authority.requireWithClient(client,actor,'member.profile.read');
@@ -63,7 +66,7 @@ export class SharingOfficerFinance {
     if(!canManage&&(detail||!canRead))fail('CAPABILITY_REQUIRED','没有分享官资料查看权限',403);
     await authority.requireWithClient(client,actor,canManage?'member.manage':'commission.read');
     const points=!detail&&canReadPoints;
-    const orders=detail&&profile&&capabilities.capabilities.includes('commerce.order.read');
+    const orders=detail&&profile&&capabilities.includes('commerce.order.read');
     const commission=detail&&profile&&(canRead||canFinance);
     if(profile)await authority.requireWithClient(client,actor,'member.profile.read');
     if(points)await authority.requireWithClient(client,actor,'commerce.money.reconcile');
@@ -112,8 +115,9 @@ export class SharingOfficerFinance {
  async orderDetail(actorId:string|undefined,orderInput:string,management=false,query:{cursor?:unknown;limit?:unknown}={},principalId?:string){
   return transaction(this.service.pool,async client=>{
    const actor=await requireActiveMemberWithClient(client,actorId),orderId=id(orderInput);
-   const finance=management&&await this.service.authority.has(actor,'commission.settlement.approve');
-   if(management&&!finance&&!await this.service.authority.has(actor,'commission.read'))fail('CAPABILITY_REQUIRED','没有佣金订单查看权限',403);
+   const grants=management?await memberAdministrationCapabilities(client,this.service.authority.environment,actor):[];
+   const finance=grants.includes('commission.settlement.approve');
+   if(management&&!finance&&!grants.includes('commission.read'))fail('CAPABILITY_REQUIRED','没有佣金订单查看权限',403);
    const raw=(await client.query(`${sharingOrderProjection} WHERE s.order_id=$1 AND ${verifiedSharingOrderSql}
     AND ($2::boolean OR s.referrer_member_id=$3)`,[orderId,management,actor])).rows[0];
    if(!raw)fail('SHARING_ORDER_NOT_FOUND','推广订单不存在',404);
@@ -152,7 +156,8 @@ export class SharingOfficerFinance {
    }
    const retry=finance&&this.service.wechatProfitSharingEnabled&&view.profitSharing&&raw.profit_can_retry&&
     actor!==raw.buyer_member_id&&!(await client.query('SELECT 1 FROM effective_commission_order_snapshot WHERE order_id=$1 AND referrer_member_id=$2',[orderId,actor])).rowCount;
-   return {order:retry?{...view,profitSharing:{...view.profitSharing,canRetry:true}}:view,...page,items:page.items.map(({cursorAt:_,...r})=>r),...(attributionReview?{attributionReview}:{})};
+   return {order:retry?{...view,profitSharing:{...view.profitSharing,canRetry:true}}:view,...page,items:page.items.map(({cursorAt:_,...r})=>r),
+    ...(management?{scope:{finance}}:{}),...(attributionReview?{attributionReview}:{})};
   },'REPEATABLE READ');
  }
  async command(actorId:string|undefined,key:string,action:string,input:Row){

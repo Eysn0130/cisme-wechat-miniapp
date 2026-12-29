@@ -321,20 +321,14 @@ export class SharingOfficerService {
    if(customer&&!customer.adjustCustomers)fail('CAPABILITY_REQUIRED','仅最高管理员可调整客户归属',403);
    const prior=(await client.query('SELECT request_hash,response FROM sharing_command WHERE actor_id=$1 AND request_key=$2',[actor,key])).rows[0];
    if(prior){
+    // The original grant can expire while waiting for the first request.
+    if(required)await this.require(client,actor,required);
     if(prior.request_hash!==fingerprint)fail('IDEMPOTENCY_CONFLICT','同一请求编号对应了不同内容');
     if(customer&&!customer.finance&&(prior.response?.transferCount||prior.response?.paidCount))
      fail('CAPABILITY_REQUIRED','查看佣金调整结果需要结算审批权限',403);
     return prior.response;
    }
    const result=await operation(client,actor);
-   // Row locks prevent revocations while a write is in flight, but a grant
-   // can also expire during an order or relation lock wait.
-   if(customer){
-    await this.require(client,actor,'member.manage');
-    await this.require(client,actor,'member.profile.read');
-    const receipt=result as Row;
-    if(receipt.transferCount||receipt.paidCount)await this.require(client,actor,'commission.settlement.approve');
-   }
    await client.query('INSERT INTO sharing_command(actor_id,request_key,request_hash,response,required_capability) VALUES($1,$2,$3,$4,$5)',[actor,key,fingerprint,JSON.stringify(result),required]);
    const application=action==='apply' ? result as {version:number;agreement?:AgreementAcceptance;rootException?:boolean} : undefined;
    const evidence={requestHash:fingerprint,...(application?.agreement?{applicationVersion:application.version-(application.rootException?1:0),agreement:application.agreement}:{}),
@@ -344,6 +338,14 @@ export class SharingOfficerService {
     ...(action==='confirm_profit'||action==='confirm_supplement'?{agreement:(result as Row).agreement}:{})};
    await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
     VALUES($1,$2,'sharing_officer',$3,$4,$5)`,[`member:${actor}`,`sharing.${action}`,actor,evidence,key]);
+   // Row locks serialize withdrawal, but not expiry while a business write waits.
+   // Include the receipt and audit in the rollback if authority has lapsed.
+   if(customer){
+    await this.require(client,actor,'member.profile.read');
+    const receipt=result as Row;
+    if(receipt.transferCount||receipt.paidCount)await this.require(client,actor,'commission.settlement.approve');
+   }
+   if(required)await this.require(client,actor,required);
    return result;
   },freshAfterLock?'READ COMMITTED':'SERIALIZABLE');
  }
@@ -411,10 +413,13 @@ export class SharingOfficerService {
    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`sharing-command:${actor}:${key}`]);
    const prior=(await client.query('SELECT request_hash,response,required_capability FROM sharing_command WHERE actor_id=$1 AND request_key=$2',[actor,key])).rows[0];
    if(prior){
-    let allowed=!prior.required_capability||await this.authority.has(actor,prior.required_capability,client);
+    let allowed=true;
     if(prior.response?.transferred===true||typeof prior.response?.removed==='boolean'){
      const access=await customerAccess(client,this.config,actor);
      allowed=access.adjustCustomers&&(access.finance||!(prior.response.transferCount||prior.response.paidCount));
+    }else if(prior.required_capability){
+     // now() is fixed at BEGIN. Use the locked grants and current database clock.
+     allowed=(await memberAdministrationCapabilities(client,this.authority.environment,actor)).includes(prior.required_capability);
     }
     return {state:prior.request_hash==='abandoned'?'abandoned':'completed',...(allowed?{result:prior.response}:{redacted:true})};
    }
