@@ -12,14 +12,22 @@ Page({
   onLoad(query:Record<string,string|undefined>){sessionOwners.set(this,getApp<IAppOption>().globalData.sessionToken);
     this.setData({code:normalized(String(query.code||""))});},
   onResize(){this.setData({chromeStyle:currentChromeStyle()});},
-  onShow(){this.data.alive=true;const token=getApp<IAppOption>().globalData.sessionToken;
-    if(sessionOwners.get(this)!==token){sessionOwners.set(this,token);this.setData({key:confirmationKey(),busy:false,confirmed:false,preview:null,error:"",status:""});}},
+  onShow(){this.data.alive=true;this.syncSession();},
+  syncSession(){
+    if(!this.data.alive)return false;
+    const token=getApp<IAppOption>().globalData.sessionToken,previous=sessionOwners.get(this);
+    if(previous===token)return true;
+    sessionOwners.set(this,token);
+    // Only a guest's first login may carry the code across a session boundary.
+    this.setData({code:!previous&&token?this.data.code:"",key:confirmationKey(),busy:false,confirmed:false,preview:null,error:"",status:""});
+    return false;
+  },
   onHide(){this.data.alive=false;
     if(this.data.busy)this.setData({busy:false,key:confirmationKey(),preview:null});},
   onUnload(){this.data.alive=false;},
-  editCode(event:WechatMiniprogram.Input){if(this.data.confirmed)return;this.setData({code:normalized(event.detail.value),key:confirmationKey(),busy:false,confirmed:false,preview:null,error:"",status:""});},
+  editCode(event:WechatMiniprogram.Input){if(!this.syncSession()||this.data.confirmed)return;this.setData({code:normalized(event.detail.value),key:confirmationKey(),busy:false,confirmed:false,preview:null,error:"",status:""});},
   async preview(){
-    if(this.data.busy||this.data.confirmed||this.data.preview)return;
+    if(!this.syncSession()||this.data.busy||this.data.confirmed||this.data.preview)return;
     const code=this.data.code;if(!/^CM[A-HJ-NP-Z2-9]{10}$/.test(code)){this.setData({error:"请输入完整的 12 位会员推荐码。"});return;}
     const token=getApp<IAppOption>().globalData.sessionToken;
     if(!token){resumeAuthentication(`/pages/referral/index?code=${code}`);return;}
@@ -35,7 +43,7 @@ Page({
     catch(error){if(current())this.setData({busy:false,error:(error as {title?:string}).title||"暂时查不到推荐人，请重试。"});}
   },
   async confirm(){
-    if(this.data.busy||this.data.confirmed||!this.data.preview)return;
+    if(!this.syncSession()||this.data.busy||this.data.confirmed||!this.data.preview)return;
     const code=this.data.code;
     if(!/^CM[A-HJ-NP-Z2-9]{10}$/.test(code)){this.setData({error:"请输入完整的 12 位会员推荐码。"});return;}
     const token=getApp<IAppOption>().globalData.sessionToken;

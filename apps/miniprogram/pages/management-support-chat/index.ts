@@ -4,6 +4,7 @@ import { stageSupportRecovery, takeSupportRecovery } from '../../services/suppor
 import { defaultMemberAvatar } from '../../services/member-avatar';
 import { memberIdentity } from '../../services/member-identity';
 import { pageRead, cancelPageReads } from "../../services/page-requests";
+import { requestEnvironment } from "../../services/session-rejection";
 import { commerceContextRevision } from "../../services/commerce-command-store";
 import { authorityProjection, hasCapability } from "../../services/authority";
 import { downloadPrivateMedia, request, retainMemberSnapshot } from "../../services/api";
@@ -41,7 +42,7 @@ type Presence = { agentDisplayName: string; operatorOnline: boolean; operatorTyp
 type HumanRequest = { generation: number; status: "waiting_human" | "human_active"; anchorKnown: boolean; anchorMessageId: string | null; anchorSequence: number | null; anchorSummary: string | null };
 type ReplyTarget = { id: string; sequence: number | null; summary: string; generation: number; contextVersion: number; aftersale?:true };
 type SendAttempt = { id: string; body: string; replyToMessageId: string|null; aftersaleCaseId?:string; expectedHumanRequestGeneration: number; contextVersion: number };
-type OperatorRecovery = { conversationId: string; contextVersion: number; humanGeneration: number; input: string; replyTarget: ReplyTarget | null; attempt: SendAttempt | null };
+type OperatorRecovery = { environment: string; expiresAt: number; contextStart: number; conversationId: string; contextVersion: number; humanGeneration: number; input: string; replyTarget: ReplyTarget | null; attempt: SendAttempt | null };
 type AftersaleCase = {id:string;state:string;kind:string;version:number;orderId:string;orderNumber?:string;canReview?:boolean;returnDestination:null|{version:number};claimBasis:string;
   reason?:string;amountCents?:number;resolved?:boolean;fulfillment?:{state:string};lines?:Array<{productName:string;quantity:number}>};
 type AftersalePreview = {id:string;label:string;orderNumberTail:string;summary:string;amount:string;reason:string};
@@ -57,6 +58,8 @@ Page({
   recoveryOwner: "",
   recoveryRevision: -1,
   viewOwner: "",
+  viewEnvironment: "",
+  restoredAttempt: null as {id:string;expiresAt:number}|null,
   readRevision:commerceContextRevision(),
   contactCaseId:"",
   contactCase:null as AftersaleCase|null,
@@ -137,7 +140,10 @@ Page({
   },
   async onShow() {
     this.stopPolling();
-    this.readRevision=commerceContextRevision();
+    const revision=commerceContextRevision(), environment=requestEnvironment();
+    const switched=this.viewOwner && (this.viewOwner!==sessionToken() || this.viewEnvironment!==environment || this.readRevision!==revision);
+    this.viewEnvironment=environment;
+    this.readRevision=revision;
     this.lifecycleEpoch += 1;
     const epoch = this.lifecycleEpoch;
     this.data.pageAlive = true;
@@ -147,12 +153,16 @@ Page({
     const ownerToken = sessionToken();
     this.viewOwner = ownerToken;
     if (this.recoveryOwner && (this.recoveryOwner !== ownerToken || this.recoveryRevision !== this.readRevision)) this.pendingRecovery = null;
-    if (!preserve) {
+    if (switched) {
+      this.pendingRecovery=null;
+      takeSupportRecovery(ownerToken,revision,this.recoveryKey());
+    }
+    if (!preserve || switched) {
       this.inputRevision += 1;
       this.clearSensitiveThread();
     }
     this.setData({ loading: true, busy: false, accessDenied: false,
-      ...(!this.data.conversation ? { statusLabel: "正在加载", statusTone: "neutral" } : {}) });
+      ...(!this.data.conversation ? { statusLabel: "正在加载", statusTone: "neutral", error: "" } : {}) });
     try {
       const authority = await authorityProjection(this);
       if (!this.owns(epoch, ownerToken)) return;
@@ -187,11 +197,25 @@ Page({
         && (!this.contactCaseId || this.contactCase)) this.restoreRecovery();
     } catch (error) {
       if (!this.rejectRead(error, epoch, ownerToken) && this.owns(epoch, ownerToken)) {
+        if (this.data.sendAttempt) this.parkReply();
         this.clearSensitiveThread();
         this.data.visible = false;
-        this.setData({ loading:false, error:"客服权限或会话暂时无法核验，请重试或返回列表。" });
+        this.setData({ loading:false, error:"暂时无法核验客服权限，请重试。" });
       }
+    } finally {
+      if (this.lifecycleEpoch===epoch && this.data.pageAlive) this.dropChangedOwner();
     }
+  },
+  dropChangedOwner() {
+    if (!this.viewOwner || (this.viewOwner===sessionToken() && this.readRevision===commerceContextRevision()
+      && this.viewEnvironment===requestEnvironment())) return false;
+    this.stopPolling();
+    this.pendingRecovery=null;
+    takeSupportRecovery(sessionToken(),commerceContextRevision(),this.recoveryKey());
+    this.clearSensitiveThread();
+    this.data.visible=false;
+    this.setData({loading:false,accessDenied:true,error:"登录已变化，请返回列表。"});
+    return true;
   },
   onHide() {
     cancelPageReads(this);
@@ -205,14 +229,25 @@ Page({
     this.abortDownloads();
     this.setData({ composerFocused: false, keyboardHeight: 0 });
   },
+  parkReply() {
+    const {conversation,contextVersion,contextStartSequence,humanRequest,input,replyTarget,sendAttempt:attempt}=this.data;
+    if (!this.viewOwner || sessionToken()!==this.viewOwner || this.readRevision!==commerceContextRevision()
+      || this.viewEnvironment!==requestEnvironment() || !conversation || conversation.id!==this.data.id
+      || !this.data.canReply || !this.data.assignedToMe || conversation.status!=="human_active" || !(input.trim()||attempt)) return;
+    if (attempt && (!replyTarget || attempt.expectedHumanRequestGeneration!==(humanRequest?.generation??0)
+      || replyTarget.generation!==attempt.expectedHumanRequestGeneration || replyTarget.contextVersion!==contextVersion
+      || attempt.contextVersion!==contextVersion || this.data.replyTargetNeedsRefresh)) return;
+    // A second outage must not restart the ten-minute in-memory handoff.
+    const expiresAt=attempt && this.restoredAttempt?.id===attempt.id ? this.restoredAttempt.expiresAt : Date.now()+10*60_000;
+    if (expiresAt>Date.now()) stageSupportRecovery<OperatorRecovery>(this.viewOwner,this.readRevision,this.recoveryKey(),{
+      environment:this.viewEnvironment,expiresAt,contextStart:contextStartSequence,conversationId:conversation.id,
+      contextVersion,humanGeneration:humanRequest?.generation??0,input,replyTarget,attempt });
+  },
   onUnload() { cancelPageReads(this);
-    if(sessionToken()===this.viewOwner&&this.readRevision===commerceContextRevision()){
-      if (this.pendingRecovery) stageSupportRecovery(sessionToken(),this.readRevision,this.recoveryKey(),this.pendingRecovery);
-      else if (this.data.conversation && (this.data.input.trim() || this.data.sendAttempt))
-        stageSupportRecovery<OperatorRecovery>(sessionToken(),this.readRevision,this.recoveryKey(),{
-          conversationId:this.data.conversation.id,contextVersion:this.data.contextVersion,humanGeneration:this.data.humanRequest?.generation??0,
-          input:this.data.input,replyTarget:this.data.replyTarget,attempt:this.data.sendAttempt });
-    }
+    if (this.pendingRecovery && this.pendingRecovery.expiresAt>Date.now() && this.recoveryOwner===sessionToken()
+      && this.recoveryRevision===commerceContextRevision() && this.pendingRecovery.environment===requestEnvironment())
+      stageSupportRecovery(this.recoveryOwner,this.recoveryRevision,this.recoveryKey(),this.pendingRecovery);
+    else this.parkReply();
     void this.publishPresence(false, false, true);
     this.data.pageAlive = false;
     this.data.visible = false;
@@ -223,7 +258,8 @@ Page({
   },
 
   owns(epoch: number, ownerToken: string) {
-    return this.data.pageAlive && this.data.visible && this.lifecycleEpoch === epoch && sessionToken() === ownerToken && this.readRevision === commerceContextRevision();
+    return this.data.pageAlive && this.data.visible && this.lifecycleEpoch === epoch && sessionToken() === ownerToken && this.readRevision === commerceContextRevision()
+      && (!this.viewEnvironment || this.viewEnvironment === requestEnvironment());
   },
   abortDownloads() {
     const downloads = this.mediaDownloads ?? [];
@@ -235,6 +271,7 @@ Page({
     this.presenceTimer = null;
   },
   clearSensitiveThread() {
+    this.restoredAttempt=null;
     this.contactCase=null;
     this.identityCache?.reset();
     this.setData({ ownAvatar: defaultMemberAvatar, ownDisplayName: "CISME 会员", ownBadge: "", memberAvatar: defaultMemberAvatar, memberBadge: "", agentAvatar: defaultMemberAvatar, agentBadge: "", identityMemberKey: "", identityAgentKey: "" });
@@ -297,14 +334,23 @@ Page({
     const saved=this.pendingRecovery,conversation=this.data.conversation;
     if(!saved||!conversation)return;
     this.pendingRecovery=null;
-    if(saved.conversationId!==conversation.id||saved.contextVersion!==this.data.contextVersion){
+    const {attempt,replyTarget:target,humanGeneration:g,contextVersion:v}=saved;
+    if(this.recoveryOwner!==sessionToken() || this.recoveryRevision!==commerceContextRevision()
+      || saved.environment!==requestEnvironment() || !(saved.expiresAt>Date.now())
+      || !this.data.canReply || !this.data.assignedToMe || conversation.status!=="human_active"
+      || this.data.input || this.data.sendAttempt || this.data.replyTargetNeedsRefresh) return;
+    if(saved.conversationId!==conversation.id || conversation.id!==this.data.id || v!==this.data.contextVersion
+      || saved.contextStart!==this.data.contextStartSequence || g!==(this.data.humanRequest?.generation??0)
+      || (target && (target.generation!==g || target.contextVersion!==v
+        || (target.aftersale ? target.id!==this.contactCase?.id : !!this.contactCaseId)))
+      || (attempt && (!target || attempt.contextVersion!==v || attempt.expectedHumanRequestGeneration!==g
+        || attempt.body!==saved.input.trim() || (target.aftersale ? attempt.aftersaleCaseId!==target.id : attempt.replyToMessageId!==target.id)))) {
       this.setData({error:"聊天已更新，原草稿或待核对回复不再属于当前对话。"});return;
     }
-    const changed=saved.humanGeneration!==(this.data.humanRequest?.generation??0);
-    this.setData({input:saved.input,sendAttempt:saved.attempt,replyTarget:changed?null:saved.replyTarget,
-      replyTargetNeedsRefresh:changed&&!saved.attempt,composerSendEnabled:!saved.attempt&&!changed&&this.data.canReply&&this.data.assignedToMe&&Boolean(saved.input.trim()&&saved.replyTarget),
-      ...(saved.attempt?{pendingMessage:this.pendingFrom(saved.attempt,'unknown'),error:"回复是否发送成功还未确认，请核对原回复。"}
-        :changed?{error:"人工事项已变化，草稿已保留，正在核对回复对象。"}:{})});
+    this.restoredAttempt=attempt?{id:attempt.id,expiresAt:saved.expiresAt}:null;
+    this.setData({input:saved.input,sendAttempt:attempt,replyTarget:target,
+      composerSendEnabled:!attempt&&Boolean(saved.input.trim()&&target),
+      ...(attempt?{pendingMessage:this.pendingFrom(attempt,'unknown'),error:"回复是否发送成功还未确认，请核对原回复。"}:{})});
   },
   identityPage(page: any) {
     const epoch = this.lifecycleEpoch, token = sessionToken();
@@ -961,9 +1007,9 @@ Page({
   async send() {
     const previous = this.data.sendAttempt;
     const body = previous?.body ?? this.data.input.trim();
-    if (!body || !this.data.canReply || this.data.busy || !this.data.conversation
-      || (this.contactCaseId&&(!this.contactCase||previous&&previous.aftersaleCaseId!==this.contactCase.id))
-      || !previous && (!this.data.assignedToMe || this.data.conversation.status !== "human_active")) return;
+    if (!body || this.dropChangedOwner() || !this.data.visible || (previous && this.data.loading) || !this.data.canReply || this.data.busy
+      || !this.data.assignedToMe || this.data.conversation?.status!=="human_active"
+      || (this.contactCaseId&&(!this.contactCase||previous&&previous.aftersaleCaseId!==this.contactCase.id))) return;
     const target = this.data.replyTarget;
     if (!previous && (!target || this.data.replyTargetNeedsRefresh || target.contextVersion !== this.data.contextVersion || target.generation !== (this.data.humanRequest?.generation ?? 0))) {
       this.setData({ composerSendEnabled: false, error: this.data.replyTargetNeedsRefresh ? "人工事项已变化，正在核对回复对象。" : "请先点选要回复的用户消息。" }); return;
@@ -1006,6 +1052,7 @@ Page({
       if (clearDraft) this.inputRevision += 1;
       await this.markRead();
     } catch (error) {
+      if (this.rejectRead(error,epoch,ownerToken)) return;
       if (this.owns(epoch, ownerToken) && contextVersion === this.data.contextVersion && this.data.sendAttempt?.id === sendAttempt.id) {
         if ((error as {code?:string})?.code === "SUPPORT_ASSIGNMENT_REQUIRED") {
           this.setData({ sendAttempt: null, pendingMessage: null, composerSendEnabled: false, error: "当前接待人已变化，原回复未发送，草稿已保留。" });
@@ -1117,7 +1164,11 @@ Page({
     const id = String(event.currentTarget.dataset.id ?? "");
     if (id) wx.navigateTo({ url: `/pages/management-order-detail/index?id=${encodeURIComponent(id)}` });
   },
-  retry() { if(!this.data.busy&&!this.data.loading)return this.onShow(); },
+  retry() {
+    if(!this.data.pageAlive||this.dropChangedOwner()||this.data.busy||this.data.loading||this.data.accessDenied||
+      !this.data.id||!this.viewOwner||this.viewOwner!==sessionToken())return;
+    return this.onShow();
+  },
   back() {
     wx.navigateBack({ fail: () => wx.redirectTo({ url: "/pages/management-support/index" }) });
   }

@@ -28,6 +28,19 @@ beforeEach(async()=>{
 afterEach(()=>{if(component)definition.lifetimes.detached.call(component);vi.unstubAllGlobals();});
 async function loaded(){await page.load();page.setData({selectedBundle:'moisture'});}
 describe('native reward interruption and result ownership',()=>{
+ it('uses a masked reward address without replacing the delivery ID or version in the quote',async()=>{
+  const entry={id:owner,version:7,isDefault:true,phone:'021-12345678'};
+  reads.pageRead.mockResolvedValueOnce({addresses:[entry]});
+  await loaded();
+  expect(page.data.addresses[0]).toMatchObject({id:owner,version:7,phoneLabel:'****5678'});
+  expect(page.data.addresses[0]).not.toHaveProperty('phone');
+  expect(entry.phone).toBe('021-12345678');
+  await page.confirm();
+  const request=services.rewardQuote.mock.calls[0]![0];
+  expect(request).toMatchObject({addressId:owner,addressVersion:7});
+  expect(request).not.toHaveProperty('phone');
+  expect(request).not.toHaveProperty('phoneLabel');
+ });
  it('never preselects the recommended bundle on initial load',async()=>{await page.load();expect(page.data.selection.survey.recommendation).toBe('moisture');expect(page.data.selectedBundle).toBe('');});
  it('ignores a selection response after navigation away and cancels read ownership',async()=>{
   const read=deferred<any>();services.rewardSelection.mockReturnValueOnce(read.promise);const loading=page.load();page.onHide();read.resolve(selection());await loading;

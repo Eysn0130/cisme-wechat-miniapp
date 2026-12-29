@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 type Board = { id:number; route:string; states:Record<string,string>; variants:Record<string,unknown> };
 type Renderer = {
   loadBoards(): Board[];
-  drawBoard(view:unknown, width?:number, height?:number): {
+  drawBoard(view:unknown, width?:number, height?:number, bottom?:boolean, transitionMs?:number): {
     svg:string; abbreviated:string[]; overflow:number; designContentSha256:string
   };
   exportBoards(dst:string, width?:number):Promise<unknown>
@@ -14,6 +14,23 @@ type Renderer = {
 const renderer = "../../scripts/native-reference.mjs";
 const { loadBoards, drawBoard, exportBoards }: Renderer = await import(renderer);
 const pages = loadBoards();
+
+it("keeps the short retired-link recovery distinct from the story recovery", () => {
+  for (const id of [8,9,10]) {
+    const { variants }=pages[id]!;
+    const failure=drawBoard(variants.error);
+    expect(failure.svg).toContain("跳转中断");
+    expect(failure.svg).toContain("返回社区");
+    expect(failure.svg).not.toContain("重新打开");
+    const start=drawBoard(variants.loading);
+    const during=drawBoard(variants.loading,393,852,false,200);
+    expect(during.designContentSha256).toBe(start.designContentSha256);
+    expect(during.svg).toContain("rotate(90)");
+    expect(()=>drawBoard(variants.loading,393,852,false,-1)).toThrow("Invalid transition time");
+  }
+  expect(drawBoard(pages[35]!.variants.error).svg).toContain("重新打开");
+  expect(drawBoard(pages[35]!.variants.empty).svg).toContain("帖子链接无效。");
+});
 
 it("maps every applicable state to an independent design without accepting a test or filling excluded cases", () => {
   const manifest = JSON.parse(readFileSync("docs/evidence/visual/current-source-acceptance.json", "utf8"));

@@ -1,3 +1,4 @@
+import {checkoutAddressView} from "../../address-view";
 import {resumeAuthentication} from '../../../../services/api';
 import {cancelPageReads,pageRead} from '../../../../services/page-requests';
 import {commerceContextRevision} from '../../../../services/commerce-command-store';
@@ -12,7 +13,7 @@ const bundleDetails={
  dandruff:{title:'净屑洗护礼遇',benefit:'控油净屑 · 洗后清爽',shampoo:'控油净屑洗发水',conditioner:'柔光强韧护发乳',image:rewardDetailPhotos.dandruff,pair:"/pages/checkout/assets/travel-dandruff-pair-v3.png"}
 };
 const states=new WeakMap<object,Runtime>();
-const empty={selection:null as RewardSelection|null,memberId:'',addresses:[] as CheckoutAddress[],selectedAddressId:'',selectedBundle:'' as RewardBundleCode|'',selectedItem:null as RewardBundle|null,draftBundle:'' as RewardBundleCode|'',bundleSheetOpen:true,
+const empty={selection:null as RewardSelection|null,memberId:'',addresses:[] as ReturnType<typeof checkoutAddressView>[],selectedAddressId:'',selectedBundle:'' as RewardBundleCode|'',selectedItem:null as RewardBundle|null,draftBundle:'' as RewardBundleCode|'',bundleSheetOpen:true,
  pending:null as RewardPending|null,unknown:false,error:'',loading:true,busy:false,detailLoading:false,navigating:false,syncError:'',surveyOpen:false,expiry:'',redemptionId:'',redemptionName:'',redemptionBundle:'',redemptionImage:'',completedId:'',addressReadOnly:false,addressEmptyCopy:'添加收货地址'};
 function current(c:any,epoch?:number){const r=states.get(c);return Boolean(r&&r.alive&&r.visible&&c.properties.active&&(epoch===undefined||r.epoch===epoch)&&r.token===getApp<IAppOption>().globalData.sessionToken&&r.context===commerceContextRevision()&&r.voucher===c.properties.voucher);}
 function stop(c:any,update=true){const r=states.get(c);if(r){r.epoch++;r.reading=null;}cancelPageReads(c);if(update){c.setData({busy:false,detailLoading:false,navigating:false});c.triggerEvent('busychange',{busy:false});}}
@@ -34,7 +35,7 @@ Component({
     const selected=book.addresses.find(a=>a.id===this.data.selectedAddressId)??book.addresses.find(a=>a.isDefault)??book.addresses[0]??null;
     const item=selection.bundles.find(b=>b.code===this.data.selectedBundle&&b.stockConfirmed&&(b.availableQuantity??0)>0)??null;
     const draft=selection.bundles.find(b=>b.code===this.data.draftBundle&&b.stockConfirmed&&(b.availableQuantity??0)>0)??item;
-    confirmCreditOwner(selection.memberId);this.setData({selection,memberId:selection.memberId,addresses:book.addresses,selectedAddressId:selected?.id??'',selectedBundle:item?.code??'',selectedItem:item??null,draftBundle:draft?.code??'',bundleSheetOpen:selection.voucher.state==='unused'&&(this.data.bundleSheetOpen||!item),expiry:rewardExpiry(selection.voucher.expiresAt)});
+    confirmCreditOwner(selection.memberId);this.setData({selection,memberId:selection.memberId,addresses:book.addresses.map(checkoutAddressView),selectedAddressId:selected?.id??'',selectedBundle:item?.code??'',selectedItem:item??null,draftBundle:draft?.code??'',bundleSheetOpen:selection.voucher.state==='unused'&&(this.data.bundleSheetOpen||!item),expiry:rewardExpiry(selection.voucher.expiresAt)});
     const pending=pendingReward(selection.memberId);this.setData({pending,unknown:Boolean(pending),addressReadOnly:Boolean(pending)||selection.voucher.state!=='unused',bundleSheetOpen:pending?false:this.data.bundleSheetOpen});
     if(pending){const receipt=await rewardReceipt(this,pending.key);if(!current(this,epoch))return;
      if(receipt.status==='abandoned'){forgetReward(pending);this.setData({pending:null,unknown:false,addressReadOnly:false});}

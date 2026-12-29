@@ -1,3 +1,4 @@
+import { checkoutAddressView } from "./address-view";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {validateRuntime} from "../../services/commerce-runtime";
 import {catalogSkuLabel,nativeCatalogImage} from "../../services/catalog";
@@ -11,7 +12,7 @@ import {
   requestStillOwned,
   type QuoteClock
 } from "../../services/checkout-state";
-import { clientOperationKey, createCheckoutQuote, isolatedCreditSummary, memberAddresses, orderRuntimeStatus, type CheckoutAddress, type CheckoutQuote } from "../../services/orders";
+import { clientOperationKey, createCheckoutQuote, isolatedCreditSummary, memberAddresses, orderRuntimeStatus, type CheckoutQuote } from "../../services/orders";
 import { pendingCheckoutQuote, submitCheckoutOrder, checkoutQuoteRejected } from '../../services/commerce-command-recovery';
 import { currentChromeStyle } from "../../services/layout";
 import {eligibleCoupons,rewardExpiry,type EligibleCoupon} from '../../services/rewards';
@@ -64,7 +65,7 @@ Page({
     pointsMaximum:null as number|null,
     fulfillmentOpen:false,
     chromeStyle: currentChromeStyle(), productCode: "", requestedSkuId: "", quantity: 1, product: null as CatalogProduct | null,
-    selectedSku: null as CatalogSku | null, addresses: [] as CheckoutAddress[], selectedAddressId: "", runtimeEnabled: false,
+    selectedSku: null as CatalogSku | null, addresses: [] as ReturnType<typeof checkoutAddressView>[], selectedAddressId: "", runtimeEnabled: false,
     formalPayment:false,isolatedPayment:false,creditEnabled:false,creditAvailableCents:0,creditAvailableYuan:"0.00",
     creditInput:"",creditReadError:"",
     loading: true, busy: false, navigating: false, authenticationRequired: false, missingProduct: false,
@@ -178,7 +179,7 @@ Page({
       const effectiveQuantity = selected ? Math.min(this.data.quantity, Math.max(1, selected.availableQuantity)) : 1;
       const changedSku=requested&&!selected?'原规格暂不可用，请重新选择。':'';
       const changedQuantity=selected&&effectiveQuantity!==this.data.quantity?'库存已变化，请确认当前数量。':'';
-      const addresses = addressBook.addresses;
+      const addresses = addressBook.addresses.map(checkoutAddressView);
       const current = addresses.find((item) => item.id === this.data.selectedAddressId);
       const preferred = current ?? addresses.find((item) => item.isDefault) ?? addresses[0] ?? null;
       const quoteAddress = this.data.quote ? addresses.find((item) => item.id === this.data.quote!.addressId) : null;

@@ -81,7 +81,7 @@ function wrap(text, width, size) {
 const tabs = { 1: "护理", 2: "商城", 0: "社区", 4: "我的" };
 const iconNames = ["drop-muted", "storefront-plum", "users-muted", "user-muted"];
 
-export function drawBoard(layout, width = 393, height = 852, bottom = false) {
+export function drawBoard(layout, width = 393, height = 852, bottom = false, transitionMs = 0) {
   const { id, title, blocks, sheet, footer, selected = 0 } = layout;
   const copy = [], files = {}, layers = [], abbreviated = [];
   const C = tokens;
@@ -96,7 +96,8 @@ export function drawBoard(layout, width = 393, height = 852, bottom = false) {
   const hit = units("hit-target"), rowHeight = units("list-row-min");
   const left = pad, content = width - pad * 2;
   const x = left + inside, space = content - 2 * inside;
-  const bar = width===375 ? 95 : 103;
+  const bar = width===375 ? 95 : width===393 ? 98 : 103;
+  const retired = [8,9,10].includes(id);
   const home = Object.hasOwn(tabs, id);
   let y = 0, serial = 0;
   const put = s => layers.push(s);
@@ -135,28 +136,27 @@ export function drawBoard(layout, width = 393, height = 852, bottom = false) {
     box(width-49,19,23,11,"none",3,muted);
     box(width-47,21,18,7,ink,1.5);
     for (let i=0;i<4;i++) box(width-77+i*4,27-i*2,3,3+i*2,ink,1);
-    if (!home) {
+    if (!home && !retired) {
       box(12,bar-45,40,40,C.card,20);
       icon("arrow-left-ink",22,bar-35,20);
     }
-    text(title,width/2,bar-18,17,ink,600,"middle",width-209);
+    const headline=id===35 ? (width<390 ? 19 : 21) : 17;
+    text(title,width/2,bar-16,headline,ink,id===35?400:600,"middle",width-209);
     box(width-95,bar-41,87,32,C.card,16,line);
     for (let i=0;i<3;i++) box(width-83+6*i,bar-27,4,4,ink,2);
-    rule(0,bar,width);
+    if (!retired) rule(0,bar,width);
     box(width-38,bar-33,16,16,"none",8,ink);box(width-33,bar-28,6,6,ink,3);
     y = bar+8;
     if (layout.tabs?.length) {
       const names = layout.tabs;
       const focus = Math.max(0, Math.min(names.length-1, selected));
-      const lengths=names.map(t=>lengthOf(t,body));
-      let offset = pad;
-      const span=lengths.slice(0,focus+1).reduce((a,b)=>a+b+24,0)-24;
-      if (span>content) offset-=span-content;
+      const cell=Math.max(content/names.length,hit,...names.map(t=>lengthOf(t,body)+16));
+      let offset = pad - Math.max(0,(focus+1)*cell-content);
       for(let i=0;i<names.length;i++){
-        const mid=offset+lengths[i]/2;
+        const mid=offset+cell/2;
         text(names[i],mid,y+23,body,i===focus?plum:muted,i===focus?600:400,"middle");
         if(i===focus) box(mid-11,y+32,22,2.5,plum,2);
-        offset+=lengths[i]+24;
+        offset+=cell;
       }
       y+=hit+4;
     }
@@ -166,6 +166,15 @@ export function drawBoard(layout, width = 393, height = 852, bottom = false) {
     switch (kind) {
     case "empty": {
       const mid = width / 2;
+      if (id===35) {
+        const top = bar+12+height*.17;
+        box(mid-34,top,68,68,C.lilac,34);
+        icon(c,mid-16,top+18,32);
+        text(a,mid,top+100,action,ink,500,"middle",space);
+        if (b) cta(b,mid-103,top+134,206);
+        y=top+196;
+        break;
+      }
       y += 40;
       icon(c || "note-pencil-plum",mid-21,y,42);
       y += 66;
@@ -266,8 +275,8 @@ export function drawBoard(layout, width = 393, height = 852, bottom = false) {
       text(d,x+space,y+132,action,plum,600,"end",space);y+=160;break;
     }
     case "product": {
-      const start=d?x+68:x;
-      if(d)picture(d,x,y+12,56,56,units("radius-control"),"meet");
+      const start=d?x+66:x;
+      if(d)picture(d,x,y+12,54,54,units("radius-control"),"meet");
       const room=x+space-start;
       text(a,start,y+29,body,ink,600,"start",room);
       const wide=lengthOf(b,small)+lengthOf(c,body)>room-10;
@@ -319,12 +328,17 @@ export function drawBoard(layout, width = 393, height = 852, bottom = false) {
     }
     case "redirect":
       if(a==="loading") {
-        put(`<circle cx="${width/2}" cy="${y+25}" r="8" fill="none" stroke="${plum}" stroke-width="2" stroke-dasharray="31 19"/>`);
-        y+=hit;
+        if (!Number.isFinite(transitionMs) || transitionMs<0) throw Error("Invalid transition time");
+        const mid=width/2, center=bar+33, angle=(transitionMs%800)*360/800;
+        put(`<g transform="translate(${mid} ${center}) rotate(${angle})"><circle r="8" fill="none" stroke="${line}" stroke-width="2"/><path d="M -5.657 -5.657 A 8 8 0 0 1 5.657 -5.657" stroke="${plum}" stroke-width="2" fill="none"/></g>`);
+        y=center+18;
       }else{
-        box(left,y,content,64,"#f8e8ed",units("radius-control"));
-        text("暂时无法返回社区，请重试。",x,y+37,small,C.danger);
-        text("返回社区",width-left-inside,y+37,body,plum,500,"end");y+=72;
+        y=bar+24;
+        box(left,y,content,48,C.card,units("radius-control"));
+        text("跳转中断",left+14,y+29,body,ink,400);
+        text("返回社区",width-left-34,y+28,small,plum,400,"end");
+        icon("caret-right-muted",width-left-28,y+17,14);
+        y+=60;
       }
       break;
     default: throw Error("Unsupported block " + kind);
@@ -378,7 +392,7 @@ export function drawBoard(layout, width = 393, height = 852, bottom = false) {
     sheetOverflow=Math.max(0,Math.ceil(y+top+66+extra-height));
     box(0,top,width,height-top+30,"#fcf9fd",23);
     box(width/2-15,top+9,30,3,"#d2c6d6",2);
-    text(sheet.title,pad,top+44,17,ink,600,"start",content-40);
+    text(sheet.title,width/2,top+44,17,ink,600,"middle",content-56);
     icon("close-plum",width-pad-20,top+26,20);
     put(`<clipPath id="sheet"><rect x="0" y="${top+60}" width="${width}" height="${height-top-60-extra}"/></clipPath><g clip-path="url(#sheet)"><g transform="translate(0,${top+60-(bottom?sheetOverflow:0)})">${items.join("")}</g></g>`);
     if(sheet.footer)cta(sheet.footer,pad,height-82,content);

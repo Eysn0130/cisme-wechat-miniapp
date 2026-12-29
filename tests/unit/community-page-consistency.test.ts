@@ -24,11 +24,19 @@ afterEach(() => { view?.detach(); });
 
 describe("community source, privacy and recovery surfaces", () => {
   it("keeps the care detail limited to the actual products and separates earned from pending points", () => {
-    const usageDetail={productNames:["净润洗发水","净屑洗发水","护理精华"],note:"仅自己可见的感受",rewards:null};
+    const usageDetail={productNames:["净润洗发水","净屑洗发水","护理精华"],note:"仅自己可见的感受",rewards:null,rewardLabel:"积分状态待确认"};
     const page=render("records",{usageDetail});
     expect(page.querySelectorAll(".usage-detail__products .usage-detail__product")).toHaveLength(3);
     expect(page.querySelectorAll(".usage-detail__product--divided")).toHaveLength(2);
     expect(page.querySelector(".usage-detail__reward-total").dom.textContent).toBe("待确认");
+    expect(page.querySelector(".usage-detail").dom.textContent.match(/待确认/g)).toHaveLength(1);
+    page.setData({usageDetail:{...usageDetail,rewards:{pending:true,pointsGranted:0},rewardLabel:"积分处理中"}});
+    expect(page.querySelector(".usage-detail__reward-total").dom.textContent).toBe("处理中");
+    expect(page.querySelector(".usage-detail").dom.textContent.match(/处理中/g)).toHaveLength(1);
+    for(const [status,notice] of [[{pending:true},"部分处理中"],[{pointsReversed:5},"已撤回 5 分"],[{debtOffset:5},"含冲抵 5 分"]] as const){
+      page.setData({usageDetail:{...usageDetail,rewards:{pointsGranted:15,...status},rewardLabel:"当日已发 15 分 · "+notice}});
+      expect(page.querySelector(".usage-detail").dom.textContent).toContain(notice);
+    }
     expect(page.querySelectorAll(".usage-detail__actions .text-button")).toHaveLength(1);
     page.setData({usageDetail:{...usageDetail,productNames:["护理精华"],rewards:{pointsGranted:15},canAdjust:true}});
     expect(page.querySelectorAll(".usage-detail__product")).toHaveLength(1);
@@ -68,15 +76,28 @@ describe("community source, privacy and recovery surfaces", () => {
 
   it("aligns the stock limit with quantity and keeps the selected address unique", () => {
     const selectedSku={id:"size",label:"100 mL",availableQuantity:14,active:true,inStock:true};
-    const addresses=[{id:"first",recipientName:"甲"},{id:"other",recipientName:"乙"}];
+    const addresses=[{id:"first",recipientName:"甲",phoneLabel:"138****1357",phone:"13800001357"},{id:"other",recipientName:"乙"}];
     const page=render("checkout",{product:{variants:[selectedSku]},selectedSku,addresses,selectedAddressId:"first",
       unitPriceYuan:"298",quantity:1,runtimeEnabled:true,formalPayment:true});
     expect(page.querySelector(".quantity-title .quantity__limit").dom.textContent).toBe("最多 14 件");
     expect(page.querySelector(".order-product__amount").dom.textContent).toBe("¥298/件");
     expect(page.querySelectorAll(".address-check")).toHaveLength(1);
+    expect(page.querySelector(".address-option").dom.textContent).toContain("138****1357");
+    expect(page.querySelector(".address-option").dom.textContent).not.toContain("13800001357");
     page.setData({selectedSku:{...selectedSku,availableQuantity:103},selectedAddressId:""});
     expect(page.querySelector(".quantity__limit").dom.textContent).toBe("最多 99 件");
     expect(page.querySelectorAll(".address-check")).toHaveLength(0);
+  });
+
+  it("keeps following and editing exclusive on the author page", () => {
+    const author={name:"测试作者",canFollow:true,following:false};
+    const page=render("community-author",{author,feedColumns:[[],[]]});
+    expect(page.querySelector(".author-follow").dom.textContent).toBe("关注");
+    page.setData({author:{...author,following:true}});
+    expect(page.querySelector(".author-follow--active").dom.textContent).toBe("已关注");
+    page.setData({author:{...author,isMine:true}});
+    expect(page.querySelector(".author-follow")).toBeFalsy();
+    expect(page.querySelector(".author-edit")).toBeTruthy();
   });
 
   it("distinguishes an invalid old article from a temporary navigation fault", async () => {

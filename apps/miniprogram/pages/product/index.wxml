@@ -4,7 +4,7 @@
     <view class="product-tabs"><section-tabs id="page-tabs" items="{{[{id:'goods',label:'商品'},{id:'details',label:'详情'},{id:'reviews',label:'评价'}]}}" value="{{anchor}}" label="商品详情分类" bindchange="jumpAnchor" reselect="{{true}}"/></view>
   </view>
   <view class="product-page" aria-hidden="{{sheetOpen}}">
-    <view wx:if="{{loading && !item}}" class="page-read-loading" aria-role="status" aria-label="正在加载商品资料…"><view class="page-read-loading__indicator"/></view>
+    <view wx:if="{{loading && !item}}" class="page-read-loading page-read-loading--inline" aria-role="status" aria-label="正在加载商品资料…"><view class="page-read-loading__indicator"/></view>
     <block wx:if="{{item}}">
       <view id="goods" class="product-gallery {{item.materials ? 'product-gallery--square' : ''}}">
         <swiper class="product-cover" current="{{galleryIndex}}" circular="{{gallery.length>1}}" autoplay="{{false}}" duration="{{galleryDuration}}" bindchange="galleryChange" bindanimationfinish="galleryFinish"
