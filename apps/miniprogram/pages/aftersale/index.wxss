@@ -62,7 +62,7 @@
   font-size: var(--cisme-text-body);
   line-height: 1.5;
 }
-.buyer-case-feedback .text-button { flex: none; }
+
 .buyer-case-choice { display: flex; align-items: center; justify-content: space-between; min-height: var(--cisme-hit-target); font-size: var(--cisme-text-body); color: var(--cisme-plum); }
 .buyer-case-choice image,
 .buyer-case-link image { width: 12px; height: 12px; flex: none; }

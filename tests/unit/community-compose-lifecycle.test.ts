@@ -548,7 +548,7 @@ describe('publication completion navigation',()=>{
  it('offers navigation retry without making a second publication',async()=>{
   const page=editor();page.mediaVisible=true;wxMock.redirectTo.mockImplementationOnce(({fail}:any)=>fail());
   m.request.mockImplementation(async({method}:any)=>method==='PUT'?draft({version:2,body:page.data.body}):published());
-  await page.submit();expect(page.data).toMatchObject({publicationComplete:true,error:'帖子已发布，暂时未能打开，请重试查看。'});
+  await page.submit();expect(page.data).toMatchObject({publicationComplete:true,error:'帖子已发布，可稍后查看。'});
   await page.submit();await page.saveDraft();page.openPublicationResult();
   expect(wxMock.redirectTo).toHaveBeenCalledTimes(2);expect(m.request).toHaveBeenCalledTimes(2);
  });
@@ -567,4 +567,24 @@ describe('publication completion navigation',()=>{
   await vi.advanceTimersByTimeAsync(2000);expect(wxMock.redirectTo).toHaveBeenCalledOnce();
   expect(m.request.mock.calls.filter(([r])=>r.method==='POST')).toHaveLength(1);
  });
+});
+
+it.each(['recovered','hidden','revoked','changed','expired'])('keeps automatic preview renewal read-only when %s',async kind=>{
+ vi.useFakeTimers();
+ try{
+  const page=editor({epoch:6,files:[{id:image,localPath:'',previewUrl:'stale-preview',size:100,state:'uploaded',progress:100,error:''}]});
+  page.mediaVisible=true;
+  m.request.mockImplementation(async({path,method}:any)=>{
+    expect(path).toBe(`/v1/me/ugc/posts/${post}/media/${image}/preview-url`);expect(method).toBeUndefined();
+    if(kind==='revoked')throw {status:403};
+    return {url:'renewed-preview',expiresAt:new Date(Date.now()+(kind==='expired'?-100:60000)).toISOString()};
+  });
+  const event={currentTarget:{dataset:{id:image,epoch:6,preview:'stale-preview',round:0}}};
+  page.previewFailed(event);page.previewFailed(event);
+  if(kind==='hidden')page.onHide();if(kind==='changed')m.token='another';
+  await vi.advanceTimersByTimeAsync(6000);await flush();
+  expect(m.request).toHaveBeenCalledTimes(['hidden','changed'].includes(kind)?0:kind==='expired'?2:1);
+  expect(page.data.files[0].previewUrl).toBe(kind==='recovered'?'renewed-preview':'');
+  expect(m.upload).not.toHaveBeenCalled();
+ }finally{vi.useRealTimers();}
 });

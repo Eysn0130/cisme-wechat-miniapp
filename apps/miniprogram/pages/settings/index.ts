@@ -62,6 +62,7 @@ Page({
   requestedAddressSection: false,
   requestedProfileSection: false,
   addressRecoverySnapshot: null as StoredAddressDraft | null,
+  addressOwnerEpoch: 0,
   clipboardAttempt: 0,
   deletingAddress:false,
   addressImportAttempt: 0,
@@ -92,6 +93,7 @@ Page({
     if (this.data.avatarBusy) this.setData({ avatarBusy: false });
   },
   clearMemberSnapshot() {
+    this.addressOwnerEpoch++;
     this.setData({careProfileOpen:false});
     this.profileSessionToken = "";
     this.addressRecoverySnapshot = null;
@@ -310,6 +312,12 @@ Page({
     if(result.confirm){this.profileSessionToken="";this.setData({profileDirty:false,profileReady:false});this.syncUnloadGuard();}
     return result.confirm;
   },
+  addressOwner() {
+    const token=getApp<IAppOption>().globalData.sessionToken,revision=commerceContextRevision();
+    const epoch=this.addressOwnerEpoch,memberId=this.data.memberId;
+    return ()=>this.data.pageAlive&&epoch===this.addressOwnerEpoch&&revision===commerceContextRevision()
+      &&!!token&&token===getApp<IAppOption>().globalData.sessionToken&&(!memberId||memberId===this.data.memberId);
+  },
   async loadAddresses() {
     const token = getApp<IAppOption>().globalData.sessionToken;
     const attempt = ++this.data.addressAttempt;
@@ -365,9 +373,19 @@ Page({
     if(this.data.editingAddresses){this.checkAddressDraftRecovery();if(!this.data.addressesReady)void this.loadAddresses();}
   },
   async newAddress(){
-    if(this.data.addressBusy || !this.data.addressesEnabled)return;
+    if(this.data.addressBusy || this.data.leavePromptOpen || this.data.addressEditorOpen || !this.data.addressesEnabled)return;
     if(this.data.addresses.length>=10){wx.showToast({title:"最多保存 10 个地址",icon:"none"});return;}
-    if(this.data.addressRecoveryAvailable){const answer=await wx.showModal({title:"发现未完成的地址",content:"可以恢复上次草稿，或丢弃后填写新地址。",confirmText:"恢复草稿",cancelText:"填写新的"}).catch(()=>({confirm:false,cancel:false}));if(answer.confirm){this.restoreAddressDraft();return;}if(!answer.cancel)return;this.clearAddressDraftRecovery();}
+    if(this.data.addressRecoveryAvailable){
+      const current=this.addressOwner(),stored=this.addressRecoverySnapshot;
+      this.setData({leavePromptOpen:true});
+      const answer=await wx.showModal({title:"发现未完成的地址",content:"可以恢复上次草稿，或丢弃后填写新地址。",confirmText:"恢复草稿",cancelText:"填写新的"}).catch(()=>({confirm:false,cancel:false}));
+      if(!current())return;
+      this.setData({leavePromptOpen:false});
+      if(!this.profileVisible||this.data.addressBusy||this.data.addressEditorOpen||stored!==this.addressRecoverySnapshot)return;
+      if(answer.confirm){this.restoreAddressDraft();return;}
+      if(!answer.cancel)return;
+      this.clearAddressDraftRecovery();
+    }
     this.setData({addressEditorOpen:true,addressDirty:false,addressDraft:{...emptyAddressDraft(),isDefault:this.data.addresses.length===0},addressQuickInput:"",addressParseStatus:"idle",addressParseSummary:"",addressParseWarnings:[],addressFieldErrors:{},addressConflict:false});
   },
   editAddress(event:WechatMiniprogram.TouchEvent){
@@ -378,6 +396,7 @@ Page({
     this.setData({addressEditorOpen:true,addressDirty:false,addressDraft:{...emptyAddressDraft(),id:item.id,recipientName:item.recipientName,phone:item.phone,region:[item.province,item.city,item.district],regionText:[item.province,item.city,item.district].join(" "),regionCodes:codes,regionSource:"server",regionNeedsConfirmation:codes.some(code=>!code),detail:item.detail,postalCode:item.postalCode||"",nationalCode:item.nationalCode||item.districtCode||"",label:item.label,isDefault:item.isDefault,expectedVersion:item.version,clientRequestKey:""},addressQuickInput:"",addressParseStatus:"idle",addressParseSummary:"",addressParseWarnings:codes.some(code=>!code)?["这条旧地址的地区信息不完整，请重新选择所在地区后保存。"]:[],addressFieldErrors:{},addressConflict:false});
   },
   updateAddressDraft(next:AddressDraft,clearedField?:AddressField) {
+    if(this.data.addressBusy||!this.data.addressEditorOpen)return;
     const errors={...this.data.addressFieldErrors};if(clearedField)delete errors[clearedField];
     this.setData({addressDraft:next,addressDirty:true,addressConflict:false,addressFieldErrors:errors},()=>this.persistAddressDraft());this.syncUnloadGuard();
   },
@@ -387,25 +406,37 @@ Page({
     if(!["recipientName","phone","detail","postalCode"].includes(field))return;
     this.updateAddressDraft(touchAddressField(this.data.addressDraft,field as AddressField,String(detail.value??"")),field as AddressField);
   },
-  editAddressQuickInput(event:WechatMiniprogram.CustomEvent){const value=String((event.detail as unknown as {value?:string}).value??"").slice(0,500);this.setData({addressQuickInput:value,addressDirty:true,addressParseStatus:"idle",addressParseSummary:"",addressParseWarnings:[]},()=>this.persistAddressDraft());this.syncUnloadGuard();},
+  editAddressQuickInput(event:WechatMiniprogram.CustomEvent){
+    if(this.data.addressBusy||!this.data.addressEditorOpen)return;
+    const value=String((event.detail as unknown as {value?:string}).value??"").slice(0,500);
+    this.setData({addressQuickInput:value,addressDirty:true,addressParseStatus:"idle",addressParseSummary:"",addressParseWarnings:[]},()=>this.persistAddressDraft());this.syncUnloadGuard();},
   recognizeAddressText(){
-    if(this.data.addressBusy || this.data.addressParsing)return;
+    if(this.data.addressBusy || this.data.addressParsing || !this.data.addressEditorOpen)return;
+    const current=this.addressOwner(),draft=this.data.addressDraft,text=this.data.addressQuickInput;
     this.setData({addressParsing:true,addressParseSummary:"正在本机识别…",addressParseWarnings:[]},()=>{
-      const result=parseQuickAddress(this.data.addressQuickInput);
-      const next=mergeAddressDraft(this.data.addressDraft,result.patch,true);
+      if(!current())return;
+      if(!this.data.addressEditorOpen||this.data.addressBusy||draft!==this.data.addressDraft||text!==this.data.addressQuickInput){
+        this.setData({addressParsing:false,addressParseSummary:""});return;
+      }
+      const result=parseQuickAddress(text);
+      const next=mergeAddressDraft(draft,result.patch,true);
       const summary=result.recognized.length?`已识别：${result.recognized.join("、")}`:"没有识别出可填写的地址，请手动补充。";
       this.setData({addressDraft:next,addressDirty:true,addressParsing:false,addressParseStatus:result.status,addressParseSummary:summary,addressParseWarnings:[...result.warnings,...(result.missing.length?[`仍需补充：${result.missing.join("、")}`]:[])]},()=>this.persistAddressDraft());
       this.syncUnloadGuard();
     });
   },
   pasteAndRecognizeAddress(){
-    if(this.data.addressBusy || this.data.addressParsing)return;
-    const token=getApp<IAppOption>().globalData.sessionToken,ownerId=this.data.memberId;
+    if(this.data.addressBusy || this.data.addressParsing||!this.data.addressEditorOpen||!this.profileVisible)return;
+    const sameMember=this.addressOwner(),draft=this.data.addressDraft,text=this.data.addressQuickInput;
     const attempt=this.clipboardAttempt=(this.clipboardAttempt??0)+1;
-    const current=()=>this.data.pageAlive&&token===getApp<IAppOption>().globalData.sessionToken&&ownerId===this.data.memberId&&attempt===this.clipboardAttempt;
+    const current=()=>sameMember()&&attempt===this.clipboardAttempt&&this.data.addressEditorOpen&&!this.data.addressBusy&&!this.data.leaving&&this.data.addressDraft===draft;
     wx.getClipboardData({
-      success:(result)=>{if(!current())return;this.setData({addressQuickInput:String(result.data||"").slice(0,500)},()=>{if(current())this.recognizeAddressText();});},
-      fail:(error)=>{if(current() && !String(error.errMsg||"").includes("cancel"))this.setData({addressParseStatus:"failed",addressParseSummary:"未能读取剪贴板",addressParseWarnings:["你仍可在文本框中长按粘贴，或直接手工填写"]});}
+      success:(result)=>{
+        if(!current()||text!==this.data.addressQuickInput)return;
+        const value=String(result.data||"").slice(0,500);
+        this.setData({addressQuickInput:value},()=>{if(current()&&value===this.data.addressQuickInput)this.recognizeAddressText();});
+      },
+      fail:(error)=>{if(current() && text===this.data.addressQuickInput&&!String(error.errMsg||"").includes("cancel"))this.setData({addressParseStatus:"failed",addressParseSummary:"未能读取剪贴板",addressParseWarnings:["你仍可在文本框中长按粘贴，或直接手工填写"]});}
     });
   },
   changeAddressRegion(event:WechatMiniprogram.CustomEvent){
@@ -437,31 +468,40 @@ Page({
     });
   },
   async confirmAddressLeave():Promise<boolean>{
+    if(this.data.addressBusy||this.data.leavePromptOpen)return false;
     if(!this.data.addressDirty)return true;
+    const current=this.addressOwner(),draft=this.data.addressDraft,text=this.data.addressQuickInput;
+    this.setData({leavePromptOpen:true});
     const result=await wx.showModal({title:"地址尚未保存",content:"现在离开将放弃本次地址修改。",confirmText:"放弃修改",cancelText:"继续编辑"}).catch(()=>({confirm:false}));
+    if(!current())return false;
+    this.setData({leavePromptOpen:false});
+    if(!this.profileVisible||this.data.addressBusy||this.data.addressDraft!==draft||this.data.addressQuickInput!==text)return false;
     if(result.confirm){this.clearAddressDraftRecovery();this.setData({addressDirty:false,addressEditorOpen:false,addressDraft:emptyAddressDraft(),addressQuickInput:"",addressFieldErrors:{},addressConflict:false});this.syncUnloadGuard();}
     return result.confirm;
   },
   async cancelAddressEdit(){if(this.data.addressBusy)return;if(await this.confirmAddressLeave()){this.setData({addressEditorOpen:false,addressDraft:emptyAddressDraft(),addressQuickInput:"",addressFieldErrors:{},addressConflict:false});}},
   async saveAddress(){
-    if(this.data.addressBusy || !this.data.addressesEnabled)return;
+    if(this.data.addressBusy||this.data.leavePromptOpen||!this.data.addressEditorOpen||!this.data.addressesEnabled)return;
     const draft=this.data.addressDraft;
     const validation=validateAddressDraft(draft);
     if(!validation.valid){this.setData({addressFieldErrors:validation.errors,addressesError:"地址尚未通过校验，请核对标记字段。"});wx.pageScrollTo({selector:`#address-field-${validation.firstField}`,duration:motionDuration(180)});return;}
-    const token=getApp<IAppOption>().globalData.sessionToken;
+    const current=this.addressOwner();
+    if(!current())return;
     this.setData({addressBusy:true,addressesError:"",operationStatus:"正在安全保存收货地址…"});this.syncUnloadGuard();
     const data={recipientName:draft.recipientName,phone:draft.phone,province:draft.region[0],city:draft.region[1],district:draft.region[2],detail:draft.detail,postalCode:draft.postalCode,nationalCode:draft.regionCodes[2]||draft.nationalCode,provinceCode:draft.regionCodes[0],cityCode:draft.regionCodes[1],districtCode:draft.regionCodes[2],label:draft.label,isDefault:draft.isDefault,...(draft.id?{expectedVersion:draft.expectedVersion}:{})};
     try{
       await request({path:draft.id?`/v1/me/addresses/${draft.id}`:"/v1/me/addresses",method:draft.id?"PUT":"POST",...(draft.id?{}:{idempotencyKey:draft.clientRequestKey}),data});
-      if(!this.data.pageAlive || token!==getApp<IAppOption>().globalData.sessionToken)return;
+      if(!current())return;
       this.clearAddressDraftRecovery();this.setData({addressDirty:false,addressEditorOpen:false,addressDraft:emptyAddressDraft(),addressQuickInput:"",addressFieldErrors:{},addressConflict:false,operationStatus:"收货地址已保存"});this.syncUnloadGuard();await this.loadAddresses();
-    }catch(error){if(this.data.pageAlive && token===getApp<IAppOption>().globalData.sessionToken){const problem=error as {title?:string;code?:string};this.setData({addressesError:problem.code==="DELIVERY_ADDRESS_CHANGED"?"这条地址已在其他页面更新。可以加载最新地址，或将当前内容另存为新地址。":problem.title||"地址暂未保存，填写的内容已保留，可以重试。",addressConflict:problem.code==="DELIVERY_ADDRESS_CHANGED",operationStatus:""});this.persistAddressDraft();}}
-    finally{if(this.data.pageAlive){this.setData({addressBusy:false});this.syncUnloadGuard();}}
+    }catch(error){if(current()){const problem=error as {title?:string;code?:string};this.setData({addressesError:problem.code==="DELIVERY_ADDRESS_CHANGED"?"这条地址已在其他页面更新。可以加载最新地址，或将当前内容另存为新地址。":problem.title||"地址暂未保存，填写的内容已保留，可以重试。",addressConflict:problem.code==="DELIVERY_ADDRESS_CHANGED",operationStatus:""});this.persistAddressDraft();}}
+    finally{if(current()){this.setData({addressBusy:false});this.syncUnloadGuard();}}
   },
   async loadConflictedAddress(){
     const id=this.data.addressDraft.id;if(!id||this.data.addressBusy)return;
+    const current=this.addressOwner();
     this.setData({addressBusy:true,operationStatus:"正在加载最新地址…"});
     await this.loadAddresses();
+    if(!current())return;
     if(!this.data.addressesReady){this.setData({addressBusy:false,operationStatus:"",addressesError:"暂时无法加载最新地址，当前填写的内容仍保留在本机。"});this.syncUnloadGuard();return;}
     const item=this.data.addresses.find(address=>address.id===id);
     if(item){const codes=[item.provinceCode||"",item.cityCode||"",item.districtCode||item.nationalCode||""];this.clearAddressDraftRecovery();this.setData({addressDraft:{...emptyAddressDraft(),id:item.id,recipientName:item.recipientName,phone:item.phone,region:[item.province,item.city,item.district],regionText:[item.province,item.city,item.district].join(" "),regionCodes:codes,regionSource:"server",regionNeedsConfirmation:codes.some(code=>!code),detail:item.detail,postalCode:item.postalCode||"",nationalCode:item.nationalCode||"",label:item.label,isDefault:item.isDefault,expectedVersion:item.version,clientRequestKey:""},addressDirty:false,addressConflict:false,addressFieldErrors:{},addressesError:"",operationStatus:"已加载最新地址"});}
@@ -469,25 +509,37 @@ Page({
     this.setData({addressBusy:false});this.syncUnloadGuard();
   },
   saveConflictedAsNew(){
-    if(this.data.addressBusy || this.data.addresses.length>=10)return;
+    if(this.data.addressBusy || !this.data.addressEditorOpen||!this.data.addressConflict||this.data.addresses.length>=10)return;
+    const current=this.addressOwner();
     const fresh=emptyAddressDraft();
     const draft={...this.data.addressDraft,id:"",expectedVersion:0,clientRequestKey:fresh.clientRequestKey,isDefault:false};
-    this.setData({addressDraft:draft,addressConflict:false,addressesError:"",addressDirty:true},()=>{this.persistAddressDraft();void this.saveAddress();});
+    this.setData({addressDraft:draft,addressConflict:false,addressesError:"",addressDirty:true},()=>{
+      if(!current()||!this.profileVisible||!this.data.addressEditorOpen||this.data.addressDraft.clientRequestKey!==draft.clientRequestKey)return;
+      this.persistAddressDraft();void this.saveAddress();
+    });
   },
   async setDefaultAddress(event:WechatMiniprogram.TouchEvent){
     if(this.data.addressBusy)return;const item=this.data.addresses.find(address=>address.id===String(event.currentTarget.dataset.id||""));if(!item||item.isDefault)return;
+    const current=this.addressOwner();
+    if(!current())return;
     this.setData({addressBusy:true,addressesError:"",operationStatus:"正在更新默认地址…"});this.syncUnloadGuard();
-    try{await request({path:`/v1/me/addresses/${item.id}/default`,method:"POST",data:{expectedVersion:item.version}});if(this.data.pageAlive){this.setData({operationStatus:"默认地址已更新"});await this.loadAddresses();}}
-    catch(error){if(this.data.pageAlive){this.setData({addressesError:(error as {title?:string}).title||"默认地址未更新，请稍后重试。",operationStatus:""});await this.loadAddresses();}}
-    finally{if(this.data.pageAlive){this.setData({addressBusy:false});this.syncUnloadGuard();}}
+    try{await request({path:`/v1/me/addresses/${item.id}/default`,method:"POST",data:{expectedVersion:item.version}});if(current()){this.setData({operationStatus:"默认地址已更新"});await this.loadAddresses();}}
+    catch(error){
+      if(!current())return;
+      this.setData({operationStatus:""});
+      await this.loadAddresses();
+      if(!current())return;
+      if(this.data.addressesReady&&this.data.addresses.some(a=>a.id===item.id&&a.isDefault))this.setData({operationStatus:"默认地址已更新"});
+      else if(!this.data.addressesError)this.setData({addressesError:(error as {title?:string}).title||"默认地址更新未确认，请核对当前状态。"});
+    }
+    finally{if(current()){this.setData({addressBusy:false});this.syncUnloadGuard();}}
   },
   async deleteAddress(event:WechatMiniprogram.TouchEvent){
     if(this.deletingAddress||!this.profileVisible||this.data.addressBusy||this.data.addressesLoading||!this.data.addressesReady)return;
     const item=this.data.addresses.find(address=>address.id===String(event.currentTarget.dataset.id||""));
-    const token=getApp<IAppOption>().globalData.sessionToken,revision=commerceContextRevision();
-    if(!item||!token)return;
+    const sameMember=this.addressOwner();
+    if(!item||!sameMember())return;
     const attempt=this.data.addressAttempt,screen=this.data.loadAttempt,version=item.version;
-    const sameMember=()=>this.data.pageAlive&&token===getApp<IAppOption>().globalData.sessionToken&&revision===commerceContextRevision();
     this.deletingAddress=true;
     try{
       const result=await wx.showModal({title:"删除这个收货地址？",content:"只删除这条收货地址，账号和历史订单不会删除。",confirmText:"删除",confirmColor:"#8b3f5c"}).catch(()=>({confirm:false}));
@@ -496,7 +548,14 @@ Page({
     }finally{this.deletingAddress=false;}
     this.setData({addressBusy:true,addressesError:"",operationStatus:"正在删除收货地址…"});this.syncUnloadGuard();
     try{await request({path:`/v1/me/addresses/${item.id}`,method:"DELETE",data:{expectedVersion:version}});if(sameMember()){this.setData({operationStatus:"收货地址已删除"});await this.loadAddresses();}}
-    catch(error){if(sameMember()){this.setData({addressesError:(error as {title?:string}).title||"地址删除结果未确认，请核对当前状态。",operationStatus:""});await this.loadAddresses();}}
+    catch(error){
+      if(!sameMember())return;
+      this.setData({operationStatus:""});
+      await this.loadAddresses();
+      if(!sameMember()||this.data.addressesError)return;
+      if(this.data.addressesReady&&this.data.addressesEnabled&&!this.data.addresses.some(a=>a.id===item.id))this.setData({operationStatus:"收货地址已删除"});
+      else this.setData({addressesError:(error as {title?:string}).title||"地址删除结果未确认，请核对当前状态。"});
+    }
     finally{if(sameMember()){this.setData({addressBusy:false});this.syncUnloadGuard();}}
   },
   copyMemberId(){if(/^[A-Z0-9]{12}$/.test(this.data.memberCode))wx.setClipboardData({data:this.data.memberCode});},

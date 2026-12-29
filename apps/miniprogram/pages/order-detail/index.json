@@ -1,6 +1,6 @@
 {
   "navigationStyle": "custom",
-  "usingComponents": {
+  "usingComponents": {"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index",
     "points-celebration": "../../components/points-celebration/index"
   }
 }

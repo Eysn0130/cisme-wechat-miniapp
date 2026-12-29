@@ -14,12 +14,11 @@
     <button wx:if="{{mode === 'following'}}" class="text-button" data-mode="featured" bindtap="selectMode">去精选发现作者</button>
   </view>
   <template wx:if="{{loading && !feedReady && !displayFeedCount}}" is="communitySkeleton"/>
-  <view hidden="{{!loading || !displayFeedCount}}" class="community-refresh" aria-role="status" aria-label="正在更新内容" aria-hidden="{{!loading || !displayFeedCount}}"><view class="page-read-loading__indicator"/></view>
-  <view hidden="{{!error && !capabilityError}}" aria-hidden="{{!error && !capabilityError}}" class="state state--error community-sync-error" aria-live="assertive"><text class="state-error__copy">{{error || capabilityError}}</text><button class="text-button state-error__action" bindtap="load">重新加载</button></view>
+  <view class="community-sync-error" hidden="{{!error && !capabilityError}}" aria-hidden="{{!error && !capabilityError}}"><read-notice message="{{error || capabilityError}}" busy="{{loading}}" read-key="{{(!feedReady && !publishEntryOpen) ? 'load' : ''}}" bind:recover="load"/></view>
 
   <template is="communityFeed" data="{{feedColumns, navigating}}"/>
-  <view wx:if="{{moreError}}" class="state state--error" aria-live="polite"><text>{{moreError}}</text><button class="text-button {{formalLoadingMore ? 'control--disabled' : ''}}" bindtap="onReachBottom" disabled="{{formalLoadingMore}}">重试加载更多</button></view>
-  <view wx:if="{{formalLoadingMore}}" class="community-loading" aria-live="polite">正在加载更多内容…</view>
+  <read-notice wx:if="{{moreError}}" message="{{moreError}}" disabled="{{formalLoadingMore}}" busy="{{formalLoadingMore}}" read-key="{{(formalLoadingMore === false && !!moreError) ? 'onReachBottom' : ''}}" bind:recover="onReachBottom"/>
+  <view wx:if="{{formalLoadingMore}}" class="community-loading" aria-live="polite" aria-role="status" aria-label="正在加载更多内容"><read-skeleton shape="hint"/></view>
   </block>
   <view wx:if="{{publishEntryOpen}}" class="community-publisher-mask" catchtap="closePublisherEntry" catchtouchmove="holdPublisherEntry">
     <view class="community-publisher-sheet" catchtap="holdPublisherEntry" aria-role="dialog" aria-modal="{{true}}" aria-label="选择创作方式">

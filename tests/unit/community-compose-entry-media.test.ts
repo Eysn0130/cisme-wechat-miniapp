@@ -293,7 +293,7 @@ it('requires handling the image candidate before saving, submitting, or navigati
   const files=[image(first),image(middle),image(last)],page=editor({files,publicGateEnabled:true,publicVersionActive:true});await failedSingleEdit(page);m.request.mockClear();
   await page.saveDraft();await page.submit();page.openPublishedPost();
   expect(m.request).not.toHaveBeenCalled();expect(wxMock.navigateTo).not.toHaveBeenCalled();expect(page.data.files).toEqual(files);
-  expect(page.data.error).toContain('先重试使用修改后的图片');expect(page.pendingImageEdit).not.toBeNull();
+  expect(page.data.error).toBe('请先应用修改或放弃图片修改。');expect(page.pendingImageEdit).not.toBeNull();
 });
 it('explicitly discards only the pending modification and permits saving the retained original assets',async()=>{
   const files=[image(first),image(middle),image(last)],page=editor({files});await failedSingleEdit(page);await page.saveDraft();

@@ -27,7 +27,7 @@ it("replaces the cold order skeleton with one stable list, including a failed ba
   expect(view.querySelector(".order-card").dom).toBe(first);
   expect(view.querySelector(".order-placeholder")).toBeFalsy();
   view.setData({refreshing:false,error:"连接中断"});
-  expect(view.querySelector(".state--error").dom.textContent).toContain("连接中断");
+  expect(view.dom.querySelector(".read-notice__copy").textContent).toContain("连接中断");
   expect(view.querySelector(".order-card").dom).toBe(first);
   view.setData({hasSnapshot:false,items:[],error:"请重新登录"});
   expect(view.querySelector(".order-card")).toBeFalsy();
@@ -42,7 +42,7 @@ it("keeps the legal navigation available while waiting and removes the placehold
   expect(view.querySelector(".legal-document")).toBeFalsy();
   view.setData({loading:false,error:"请稍后再试"});
   expect(view.querySelector(".legal-placeholder")).toBeFalsy();
-  expect(view.querySelector(".state--error").dom.textContent).toContain("请稍后再试");
+  expect(view.dom.querySelector(".read-notice__copy").textContent).toContain("请稍后再试");
   view.setData({error:"",loading:true});
   view.setData({loading:false,legalDoc:{title:"用户协议",version:"A"}});
   expect(view.querySelector(".legal-placeholder")).toBeFalsy();

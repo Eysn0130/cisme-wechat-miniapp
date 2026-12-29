@@ -14,11 +14,11 @@
       <view class="centered-products" aria-label="{{usageToday ? '今天实际用过的产品' : '可记录的护理产品'}}">
         <view wx:for="{{centerProducts}}" wx:key="id" class="centered-product {{index > 0 ? 'centered-product--divided' : ''}}"><image src="/assets/icons/drop-active.svg" mode="aspectFit" aria-hidden="true"/><text>{{item.label}}</text></view>
       </view>
-      <button class="care-cta {{loading || working || activationConfirming || sessionMounted || onboardingOpen || giftOpen || (!authorityAvailable && !needsAuthentication) || !view.actionable ? 'control--disabled' : ''}}" loading="{{working}}" disabled="{{loading || working || activationConfirming || sessionMounted || onboardingOpen || giftOpen || (!authorityAvailable && !needsAuthentication) || !view.actionable}}" bindtap="primaryAction" hover-class="care-cta--pressed"><text class="care-cta__label">{{working ? '正在提交…' : mutationState === 'unknown' ? '重试操作' : centerAction}}</text></button>
+      <button class="care-cta {{loading || working || activationConfirming || sessionMounted || onboardingOpen || giftOpen || (!authorityAvailable && !needsAuthentication) || !view.actionable ? 'control--disabled' : ''}}" loading="{{working}}" disabled="{{loading || working || activationConfirming || sessionMounted || onboardingOpen || giftOpen || (!authorityAvailable && !needsAuthentication) || !view.actionable}}" bindtap="primaryAction" hover-class="care-cta--pressed"><text class="care-cta__label">{{working ? '正在提交…' : mutationState === 'unknown' ? '继续本次护理' : centerAction}}</text></button>
       <view wx:if="{{usageReady && !needsAuthentication}}" class="centered-continuity" aria-live="polite"><text wx:if="{{rewardLabel}}" class="centered-reward">{{rewardLabel}}</text><text>已连续记录 <text class="centered-continuity__number">{{usageStreak}}</text> 天</text></view>
     </block>
-    <view wx:elif="{{loading}}" class="home-care-skeleton" aria-role="status" aria-label="正在读取今日护理"><view class="home-care-skeleton__date"/><view class="centered-title">今日护理</view><view class="home-care-skeleton__products"><view/><view/><view/></view><view class="home-care-skeleton__action"/></view>
-    <view wx:else class="home-authority-state" aria-live="assertive">护理状态暂不可用。</view>
+    <view wx:elif="{{loading}}" class="home-care-skeleton" aria-role="status" aria-label="正在读取今日护理"><view class="home-care-skeleton__date loading-bone"/><view class="centered-title">今日护理</view><view class="home-care-skeleton__products"><view class="loading-bone"/><view class="loading-bone"/><view class="loading-bone"/></view><view class="home-care-skeleton__action loading-bone"/></view>
+    <read-notice wx:elif="{{error && !sessionMounted && mutationState === 'idle'}}" title="护理状态暂不可用" message="{{error}}"/><view wx:else class="home-authority-state" aria-live="assertive">护理状态暂不可用。</view>
   </view>
   </view>
   </scroll-view>
@@ -27,7 +27,7 @@
     <view class="care-signal__copy"><strong class="care-signal__title">{{needsAuthentication ? '你的护理记录' : usageReady ? (usageToday ? '今日的护理已记录' : '今天还没有护理记录') : loading ? '护理记录同步中' : '今日记录暂未确认'}}</strong></view>
     <button class="care-signal__details {{accountOpening || sessionMounted || onboardingOpen || giftOpen ? 'control--disabled' : ''}}" bindtap="openRecords" disabled="{{accountOpening || sessionMounted || onboardingOpen || giftOpen}}" hover-class="care-signal__details--pressed" aria-label="{{needsAuthentication ? '登录后查看护理记录' : '查看护理记录详情'}}"><text>详情</text><image src="/assets/icons/caret-right-muted.svg" mode="aspectFit" aria-hidden="true"/></button>
   </view>
-  <view wx:if="{{error && !sessionMounted}}" class="home-error" aria-live="assertive"><text class="home-error__copy">{{error}}</text><button wx:if="{{mutationState === 'unknown'}}" class="text-button {{working || loading ? 'control--disabled' : ''}}" bindtap="retryCareMutation" disabled="{{working || loading}}">重试操作</button></view>
+  <view wx:if="{{error && !sessionMounted && (authorityAvailable || needsAuthentication || loading || mutationState !== 'idle')}}" class="home-error" aria-live="assertive"><text class="home-error__copy">{{error}}</text><button wx:if="{{mutationState === 'unknown'}}" class="text-button {{working || loading ? 'control--disabled' : ''}}" bindtap="retryCareMutation" disabled="{{working || loading}}">继续本次护理</button></view>
 
   <view wx:if="{{sessionMounted}}" class="care-session {{sessionVisible ? 'care-session--visible' : ''}} {{sessionClosing ? 'care-session--closing' : ''}} {{reducedMotion ? 'care-session--reduced' : ''}}" catchtap="closeCareSession" aria-label="本次护理步骤" aria-role="dialog" aria-modal="true">
     <view class="care-session__sheet" catchtap="stopPropagation">
@@ -35,7 +35,7 @@
       <view class="care-session__topline"><view class="care-session__summary"><text class="care-session__milestone">{{sessionLabel}}</text><text wx:if="{{sessionStage !== 'usage'}}" class="care-session__progress" aria-live="polite">{{sessionProgressLabel}}</text></view><button class="care-session__close sheet-dismiss {{working ? 'control--disabled' : ''}}" bindtap="closeCareSession" disabled="{{working}}" aria-label="关闭本次护理">关闭</button></view>
       <view wx:if="{{error || mutationState === 'unknown'}}" class="session-error" aria-live="assertive">
         <text>{{error || '保存结果尚未确认，请先查看最新记录。'}}</text>
-        <button wx:if="{{mutationState === 'unknown'}}" class="text-button {{working || loading ? 'control--disabled' : ''}}" bindtap="retryCareMutation" disabled="{{working || loading}}">重试保存</button>
+        <button wx:if="{{mutationState === 'unknown'}}" class="text-button {{working || loading ? 'control--disabled' : ''}}" bindtap="retryCareMutation" disabled="{{working || loading}}">确认保存</button>
       </view>
       <view wx:if="{{sessionStage !== 'usage'}}" class="session-rail">
         <view class="session-rail__line"><view class="session-rail__fill" style="{{sessionProgressStyle}}"></view></view>

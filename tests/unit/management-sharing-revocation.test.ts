@@ -153,3 +153,86 @@ it('clears a forbidden list response and permits another authority check',async(
  for(let i=0;i<15;i++)await Promise.resolve();
  expect(page.data).toMatchObject({memberId:owner,scope:{manage:true},loading:false,error:''});
 });
+
+it('discards richer officer cards before a narrower continuation can fail',async()=>{
+ page.setData({sheet:'',selected:null,memberId:owner,scope:{manage:true,profile:true,points:true},
+  items:[{...selected,points:'1,200',avatar:'private'}],nextCursor:'old',hasMore:true});
+ m.read.mockRejectedValueOnce({status:503,title:'列表暂不可用'});
+ await page.load(true);
+ expect(m.read.mock.calls[0]![1]).not.toContain('cursor=old');
+ expect(page.data).toMatchObject({items:[],officerGroups:[],scope:null,selected:null,nextCursor:null,error:'列表暂不可用'});
+});
+
+it('drops a sheet if the detail response no longer permits the profile which was shown on its source list',async()=>{
+ page.setData({sheet:'officer',scope:{manage:true,profile:true,points:true}});
+ const reduced={manage:true,profile:false,points:false};
+ m.read.mockResolvedValueOnce({memberId:owner,scope:reduced,detail:{officer:selected,member:null}})
+  .mockResolvedValueOnce({memberId:owner,scope:reduced,items:[]});
+ await page.readOfficerReview();
+ expect(page.data).toMatchObject({items:[],selected:null,review:null,sheet:'',scope:reduced});
+ expect(m.request).not.toHaveBeenCalled();
+});
+
+it('drops finance-only controls even when the order itself remains readable',async()=>{
+ page.setData({sheet:'order',tab:'orders',scope:{read:true,finance:true},selected:{id:'order',officerCode:'A'}});
+ m.read.mockResolvedValueOnce({order:{id:'order',officerCode:'A'},items:[],scope:{finance:false}})
+  .mockResolvedValueOnce({memberId:owner,scope:{read:true,finance:false},items:[]});
+ await page.readHistory();
+ expect(page.data).toMatchObject({selected:null,sheet:'',reference:'',orderDetail:null,scope:{finance:false}});
+ expect(m.request).not.toHaveBeenCalled();
+});
+
+it('preserves the original key across an interrupted write, hide, re-entry and one receipt read',async()=>{
+ let reject!:(error:unknown)=>void;
+ m.request.mockImplementationOnce(()=>new Promise((_,fail)=>{reject=fail;}));
+ const write=page.operate(action);
+ await page.operate(action);
+ expect(storage).toEqual([pending]);
+ page.onHide();
+ reject({status:503});
+ await write;
+ m.read.mockResolvedValue({memberId:owner,scope:{manage:true},items:[]});
+ page.onShow();
+ for(let i=0;i<15;i++)await Promise.resolve();
+ expect(page.data.pending).toEqual(pending);
+ m.request.mockResolvedValueOnce({state:'completed',result:{state:'active'}});
+ await Promise.all([page.recover(action),page.recover(action)]);
+ expect(m.request.mock.calls.map(([request])=>[request.method||'GET',request.path])).toEqual([
+  ['POST','/v1/management/sharing-officer/commands'],['GET','/v1/me/sharing-officer/commands/synthetic-command']]);
+ expect(storage).toEqual([]);
+ expect(page.data).toMatchObject({pending:null,sheet:'',busy:false});
+});
+
+it('ignores delayed native input events once a form is hidden or the operation is unresolved',()=>{
+ const input=(field:string,value:string)=>({currentTarget:{dataset:{field}},detail:{value}});
+ page.setData({pending});
+ page.edit(input('reason','late change'));
+ expect(page.data.reason).toBe('合成审核依据');
+ page.onHide();
+ page.edit(input('reference','sensitive reference'));
+ page.pick(input('durationIndex','1'));
+ page.toggle({detail:{value:true}});
+ expect(page.data).toMatchObject({reference:'',durationIndex:0,enabled:false});
+});
+
+it('keeps an inconclusive operation locked to its original receipt until it is definitively resolved',async()=>{
+ storage=[pending];
+ page.setData({pending,sheet:''});
+ m.request.mockResolvedValueOnce({state:'processing'});
+ await page.recover(action);
+ expect(page.data.pending).toEqual(pending);
+ expect(page.data.error).toBeTruthy();
+ expect(m.read).not.toHaveBeenCalled();
+ await page.operate(action);
+ expect(m.request).toHaveBeenCalledTimes(1);
+ expect(storage).toEqual([pending]);
+ m.request.mockResolvedValueOnce({state:'not_found'});
+ await page.recover(action);
+ expect(page.data.pending).toEqual(pending);
+ m.request.mockResolvedValueOnce({state:'abandoned'});
+ m.read.mockResolvedValueOnce({memberId:owner,scope:{manage:true},items:[]});
+ await page.recover({currentTarget:{dataset:{abandon:true}}});
+ expect(m.request.mock.calls[2]![0]).toMatchObject({method:'POST',path:'/v1/me/sharing-officer/commands/synthetic-command/abandon'});
+ expect(storage).toEqual([]);
+ expect(page.data.pending).toBeNull();
+});

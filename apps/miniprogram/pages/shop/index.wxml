@@ -11,12 +11,9 @@
     </view>
   </view>
   <view class="shop-content">
-    <view wx:if="{{error}}" class="shop-sync" aria-live="polite">
-      <text>{{error}}</text>
-      <button class="text-button" bindtap="load">重试</button>
-    </view>
+    <view hidden="{{!error}}" aria-hidden="{{!error}}"><read-notice message="{{error}}" busy="{{loading}}" read-key="{{(!catalogLoaded) ? 'load' : ''}}" bind:recover="load"/></view>
     <view class="shop-catalog">
-      <view wx:if="{{loading}}" class="page-read-loading shop-read-loading" aria-role="status" aria-label="正在更新商品信息"><view class="page-read-loading__indicator"/></view>
+      <view wx:if="{{loading}}" class="page-read-loading shop-read-loading" aria-role="status" aria-label="正在更新商品信息"><read-skeleton shape="hint"/></view>
       <button wx:for="{{items}}" wx:key="id" class="shop-product {{item.materials ? 'shop-product--campaign' : ''}} {{navigating ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="openProduct" disabled="{{navigating}}" aria-label="{{item.name}}，{{item.displayPrice}} 元{{catalogLoaded && !item.purchaseEnabled ? '，'+item.availability : ''}}，查看商品">
         <view class="shop-product__media">
           <image class="shop-product__image" src="{{item.image}}" mode="{{item.materials ? 'aspectFill' : 'aspectFit'}}" aria-hidden="true"/>
@@ -26,7 +23,7 @@
           <view wx:if="{{item.subtitle}}" class="shop-product__subtitle"><text wx:for="{{item.subtitleParts}}" wx:key="index" wx:for-item="part" class="{{index % 2 ? 'shop-volume' : ''}}">{{part}}</text></view>
           <view class="shop-product__bottom">
             <view class="shop-product__offer">
-              <text class="shop-product__price">¥{{item.displayPrice}}</text>
+              <text class="shop-product__price" wx:if="{{catalogLoaded||!loading}}">¥{{item.displayPrice}}</text><view wx:else class="shop-price-placeholder" aria-hidden="true"><read-skeleton shape="line"/></view>
               <text wx:if="{{catalogLoaded && !item.purchaseEnabled}}" class="shop-product__availability">{{item.availability}}</text>
               <text wx:elif="{{item.qualifier==='首批预售价' && item.purchaseEnabled}}" class="shop-product__availability">{{item.qualifier}}</text>
             </view>

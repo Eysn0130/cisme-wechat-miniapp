@@ -125,7 +125,8 @@
     "pages/profile/index": {
       "network": "wifi",
       "packages": [
-        "pages/support"
+        "pages/support",
+        "pages/orders"
       ]
     },
     "pages/product/index": {

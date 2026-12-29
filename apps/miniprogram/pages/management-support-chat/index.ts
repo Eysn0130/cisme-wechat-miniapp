@@ -1,3 +1,5 @@
+import { transientReadFailure } from "../../services/read-recovery";
+import { readSupportImages } from "../../services/support-media-read";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { SupportIdentityCache, supportOwnIdentity, type SupportSender } from '../../services/support-identity';
 import { stageSupportRecovery, takeSupportRecovery } from '../../services/support-draft-handoff';
@@ -28,7 +30,7 @@ import {
   type SupportThreadState
 } from "../../services/support-thread-state";
 
-type Attachment = { id: string; mimeType: string; sizeBytes: number; previewPath: string; localPath?: string };
+type Attachment = { id: string; mimeType: string; sizeBytes: number; previewPath: string; localPath?: string; previewFailed?: boolean };
 type OrderCard = { orderId: string; orderNumberTail: string; status: string; currency: "CNY"; totalCents: number; productName: string; productImage: string | null; itemSummary: string; statusLabel?: string; totalYuan?: string };
 type RawMessage = { id: string; sequence: number; senderType: "user" | "ai" | "admin" | "system"; body: string; contentType?: string; createdAt?: string; attachments?: Attachment[]; orderCard?: OrderCard | null;
   replyToMessageId?: string | null; sender?: SupportSender; avatarPath?: string;
@@ -62,6 +64,7 @@ Page({
   restoredAttempt: null as {id:string;expiresAt:number}|null,
   readRevision:commerceContextRevision(),
   contactCaseId:"",
+  contactRead:0,contactRetryScope:"",
   contactCase:null as AftersaleCase|null,
   pollTimer: null as ReturnType<typeof setTimeout> | null,
   pollInFlight: false,
@@ -103,7 +106,7 @@ Page({
     accessDenied: false,
     canViewContext: false,
     canManageAftersale:false,aftersaleLoaded:false,aftersaleCases:[] as AftersaleCase[],aftersaleOpen:false,aftersaleError:"",returnFormCaseId:"",
-    aftersalePreview:null as AftersalePreview|null,aftersaleExpanded:false,caseContact:false,contactCaseUnavailable:false,
+    aftersalePreview:null as AftersalePreview|null,aftersaleExpanded:false,caseContact:false,contactCaseUnavailable:false,contactRetryable:false,contactChecking:false,
     returnForm:{recipientName:"",phone:"",region:"",address:"",freightPayer:"",instructions:""} as ReturnForm,
     freightOptions:['商家承担','用户承担'],
     returnAttempt:null as {key:string;caseId:string;payload:Record<string,unknown>}|null,
@@ -193,6 +196,8 @@ Page({
         this.startPolling();
       }
       await contactRead;
+      if(this.owns(epoch,ownerToken)&&this.data.contactRetryable&&this.data.conversation?.id===this.data.id)
+        this.contactRetryScope=this.contactScope();
       if (this.owns(epoch, ownerToken) && !this.data.error && this.data.conversation
         && (!this.contactCaseId || this.contactCase)) this.restoreRecovery();
     } catch (error) {
@@ -271,6 +276,7 @@ Page({
     this.presenceTimer = null;
   },
   clearSensitiveThread() {
+    this.contactRead++;this.contactRetryScope="";
     this.restoredAttempt=null;
     this.contactCase=null;
     this.identityCache?.reset();
@@ -299,7 +305,7 @@ Page({
       canReply: false,
       canReturnToQueue: false,
       canViewContext: false,
-      canManageAftersale:false,aftersaleLoaded:false,aftersaleCases:[],aftersalePreview:null,aftersaleExpanded:false,contactCaseUnavailable:false,aftersaleOpen:false,aftersaleError:"",returnFormCaseId:"",
+      canManageAftersale:false,aftersaleLoaded:false,aftersaleCases:[],aftersalePreview:null,aftersaleExpanded:false,contactCaseUnavailable:false,contactRetryable:false,contactChecking:false,aftersaleOpen:false,aftersaleError:"",returnFormCaseId:"",
       returnForm:{recipientName:"",phone:"",region:"",address:"",freightPayer:"",instructions:""},returnAttempt:null,
       input: "",
       sendAttempt: null,
@@ -634,7 +640,7 @@ Page({
       await this.markRead();
       if (assignedToMe && conversation.status === "human_active") void this.publishPresence(true, Boolean(this.data.input.trim()), true);
     } catch (error) {
-      if (!this.rejectRead(error, epoch, ownerToken) && this.owns(epoch, ownerToken)) this.setData({ loading: false, statusLabel: "", statusTone: "neutral", error: "会话暂时无法同步，请返回列表重试。" });
+      if (!this.rejectRead(error, epoch, ownerToken) && this.owns(epoch, ownerToken)) this.setData({ loading: false, statusLabel: "", statusTone: "neutral", error: "会话暂时无法同步，可返回列表。" });
     }
   },
   async loadAftersales(){
@@ -658,23 +664,44 @@ Page({
       else if(attempt===this.aftersaleRead&&this.data.canManageAftersale)this.setData({aftersaleLoaded:false,aftersaleError:"暂时无法核对售后记录。"});
     }}
   },
-  async loadContactCase(epoch:number,token:string){
-    this.contactCase=null;
-    this.setData({contactCaseUnavailable:false,composerSendEnabled:false});
-    if(!this.data.canManageAftersale||!this.data.canReply){
-      return;
-    }
+  contactScope(){
+    const d=this.data;
+    return JSON.stringify([this.lifecycleEpoch,d.id,this.contactCaseId,d.conversation?.id,d.contextVersion,
+      d.contextStartSequence,d.humanRequest?.generation,d.assignedToMe]);
+  },
+  async recoverContactCase(){
+    const d=this.data,epoch=this.lifecycleEpoch,token=this.viewOwner,scope=this.contactRetryScope;
+    if(!scope||scope!==this.contactScope()||!token||!this.owns(epoch,token)||!d.contactCaseUnavailable||
+      !d.contactRetryable||d.loading||d.busy||d.accessDenied||!d.canManageAftersale||!d.canReply||
+      !this.contactCaseId||!d.conversation||d.id!==d.conversation.id)return;
+    // Recheck this exact case only. Do not restart thread polling, receipts or presence.
+    await this.loadContactCase(epoch,token,scope);
+    if(this.owns(epoch,token)&&scope===this.contactScope()&&this.contactCase&&!this.data.error)this.restoreRecovery();
+  },
+  async loadContactCase(epoch:number,token:string,scope=""){
+    const caseId=this.contactCaseId,id=this.data.id,attempt=++this.contactRead;
+    this.contactCase=null;this.contactRetryScope="";
+    this.setData({contactCaseUnavailable:Boolean(scope),contactRetryable:false,contactChecking:!!scope,composerSendEnabled:false});
+    if(!id||!caseId||!this.data.canManageAftersale||!this.data.canReply)return;
+    const current=()=>this.owns(epoch,token)&&attempt===this.contactRead&&this.contactCaseId===caseId&&this.data.id===id&&
+      this.data.canManageAftersale&&this.data.canReply&&!this.data.accessDenied&&(!scope||this.contactScope()===scope);
     try{
       const page=await pageRead<{items:AftersaleCase[]}>(this,{
-        path:`/v1/management/support/conversations/${this.data.id}/aftersales?caseId=${this.contactCaseId}`
+        path:`/v1/management/support/conversations/${id}/aftersales?caseId=${caseId}`
       });
-      if(!this.owns(epoch,token))return;
-      const row=page.items.find(item=>item.id===this.contactCaseId&&item.canReview!==false&&item.orderNumber);
+      if(!current())return;
+      const row=page.items.find(item=>item.id===caseId&&item.canReview!==false&&item.orderNumber);
       if(!row){this.setData({contactCaseUnavailable:true});return;}
       this.contactCase=row;
-      if(this.data.conversation)this.setData(this.replyContextPatch({humanRequest:this.data.humanRequest},this.data.messages,this.data.contextVersion));
-    }catch{
-      if(this.owns(epoch,token))this.setData({contactCaseUnavailable:true});
+      this.setData({contactCaseUnavailable:false,...(this.data.conversation?
+        this.replyContextPatch({humanRequest:this.data.humanRequest},this.data.messages,this.data.contextVersion):{})});
+    }catch(error){
+      if(!current())return;
+      const contactRetryable=transientReadFailure(error);
+      if(scope&&contactRetryable)this.contactRetryScope=scope;
+      this.setData({contactCaseUnavailable:true,contactRetryable});
+    }finally{
+      if(scope&&attempt===this.contactRead&&this.owns(epoch,token))this.setData({contactChecking:false});
     }
   },
   toggleAftersalePreview(){
@@ -784,7 +811,7 @@ Page({
       if(page.conversation?.id!==this.data.id)throw Error("Invalid support conversation");
       const topic = this.topicMetadata(page);
       if (topic.stale) return;
-      if (!topic.changed && this.olderConversationMetadata(page)) { this.mergeOlderConversationMessages(page); this.pollFailures = 0; await this.markRead(); return; }
+      if (!topic.changed && this.olderConversationMetadata(page)) { this.mergeOlderConversationMessages(page); if (revalidating || this.pollFailures) this.downloadMedia(this.data.messages); this.pollFailures = 0; await this.markRead(); return; }
       if (this.staleHumanRequest(page)) return;
       this.identityPage(page);
       const conversation = newestSupportConversation(this.data.conversation, page.conversation) as Conversation;
@@ -817,7 +844,9 @@ Page({
         newMessagesBelowCount: shouldFollow || topic.changed ? 0 : (this.data.newMessagesBelowCount ?? 0) + freshCount,
         newMessagesBelow: shouldFollow || topic.changed ? false : this.data.newMessagesBelow || freshCount > 0
       });
-      if (incoming.length) this.downloadMedia(incoming);
+      // A successful empty sync can follow onHide aborting an older attachment.
+      if (revalidating || this.pollFailures) this.downloadMedia(this.data.messages);
+      else if (incoming.length) this.downloadMedia(incoming);
       if (freshCount&&incoming.some(item=>item.aftersaleCard||item.aftersaleDecision||item.returnInstruction))void this.loadAftersales();
       this.pollFailures = 0;
       if (this.data.error === "消息同步中断，请检查网络。") this.setData({ error: "" });
@@ -1130,34 +1159,23 @@ Page({
   stopPropagation() {},
 
   downloadMedia(messages: readonly RawMessage[]) {
-    const epoch = this.lifecycleEpoch;
-    const ownerToken = sessionToken();
-    const contextVersion = this.data.contextVersion;
-    const downloads = this.mediaDownloads ?? [];
-    this.mediaDownloads = downloads;
-    for (const message of messages) for (const attachment of message.attachments ?? []) {
-      if (attachment.localPath || !attachment.previewPath) continue;
-      const download = downloadPrivateMedia(attachment.previewPath);
-      const abort = () => download.abort();
-      downloads.push(abort);
-      void download.promise.then((localPath) => {
-        if (!this.owns(epoch, ownerToken) || contextVersion !== this.data.contextVersion) return;
-        const messageIndex = this.data.messages.findIndex((item) => item.id === message.id);
-        const attachmentIndex = this.data.messages[messageIndex]?.attachments?.findIndex((item) => item.id === attachment.id) ?? -1;
-        if (messageIndex < 0 || attachmentIndex < 0) return;
-        this.data.messages[messageIndex]!.attachments![attachmentIndex]!.localPath = localPath;
-        this.setData({ [`messages[${messageIndex}].attachments[${attachmentIndex}].localPath`]: localPath });
-      }).catch(() => {}).finally(() => { this.mediaDownloads = this.mediaDownloads.filter((candidate) => candidate !== abort); });
-    }
+    const epoch = this.lifecycleEpoch, token = sessionToken(), version = this.data.contextVersion;
+    const conversationId = this.data.id;
+    this.mediaDownloads ??= [];
+    readSupportImages(this, messages,
+      () => this.owns(epoch, token) && !this.data.accessDenied && /^[a-z0-9_-]+$/i.test(conversationId) && conversationId === this.data.id && version === this.data.contextVersion,
+      path => downloadPrivateMedia(path), `/v1/management/support/conversations/${conversationId}/media/`);
   },
   previewImage(event: WechatMiniprogram.TouchEvent) {
+    const token=sessionToken();
+    if (this.viewOwner !== token || !this.owns(this.lifecycleEpoch, token)) return;
     const id = String(event.currentTarget.dataset.mediaId ?? "");
-    const attachments = this.data.messages.flatMap((message) => message.attachments ?? []).filter((attachment) => attachment.localPath);
-    const current = attachments.find((attachment) => attachment.id === id)?.localPath;
-    if (!current) {
-      wx.showToast({ title: "图片仍在加载，请稍后重试", icon: "none" });
-      return;
-    }
+    const message = this.data.messages.find(item => item.attachments?.some(media => media.id === id));
+    const file = message?.attachments?.find(media => media.id === id);
+    if (!file || !message) return;
+    const current = file.localPath;
+    if (!current) return;
+    const attachments = this.data.messages.flatMap(item => item.attachments ?? []).filter(media => media.localPath);
     wx.previewImage({ current, urls: attachments.map((attachment) => attachment.localPath!) });
   },
   openOrder(event: WechatMiniprogram.TouchEvent) {

@@ -1,3 +1,4 @@
+@import "/styles/read-loading.wxss";
 @import "../../styles/sheet-dismiss.wxss";
 page{--cisme-text-micro:.6875rem;--cisme-text-small:.75rem;--cisme-text-body:.875rem;--cisme-text-action:1rem}
 .home-page{position:fixed;inset:0;z-index:1;width:100vw;height:100vh;overflow:hidden;color:#30233d;background:linear-gradient(180deg,#f1eaf7,#f5eff8)}

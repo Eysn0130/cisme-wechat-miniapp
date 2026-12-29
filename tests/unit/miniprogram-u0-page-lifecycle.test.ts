@@ -113,8 +113,9 @@ describe("U0 native page lifecycle regressions", () => {
     await vi.importActual("../../apps/miniprogram/pages/support/index");
     const abort = vi.fn();
     downloadPrivateMediaMock.mockReturnValueOnce({ promise: new Promise(() => {}), abort });
-    const page = mountedPage(capturedPage!, { closedRights: true }, { mediaDownloads: [] });
-    page.downloadMedia([{ id: "message", attachments: [{ id: "image", previewPath: "/v1/me/support/media/owned" }] }]);
+    const messages = [{id:"message",attachments:[{id:"owned",previewPath:"/v1/me/support/media/owned"}]}];
+    const page = mountedPage(capturedPage!, { closedRights:true, pageAlive:true, visible:true, messages }, { mediaDownloads: [] });
+    page.downloadMedia(messages);
     expect(downloadPrivateMediaMock).toHaveBeenCalledWith("/v1/me/support/media/owned", true);
     page.abortDownloads();
     expect(abort).toHaveBeenCalledOnce();

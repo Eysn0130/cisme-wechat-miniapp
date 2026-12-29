@@ -1,6 +1,6 @@
 {
   "navigationStyle": "custom",
-  "usingComponents": {
+  "usingComponents": {"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index",
     "section-tabs": "../../components/section-tabs/index",
     "fulfillment-order-card": "/components/fulfillment-order-card/index"
   }

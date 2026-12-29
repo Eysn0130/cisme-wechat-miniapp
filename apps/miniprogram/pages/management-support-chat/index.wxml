@@ -19,16 +19,18 @@
   <view class="support-chat-history" bindtap="dismissComposerKeyboard">
   <scroll-view class="operator-thread" scroll-y enhanced show-scrollbar="{{false}}" scroll-into-view="{{anchor}}" bindscroll="onThreadScroll" bindscrolltolower="onThreadBottom" lower-threshold="36">
     <view class="operator-thread__content">
-    <view wx:if="{{loading && !conversation}}" class="operator-state" aria-live="polite">正在加载聊天记录…</view>
+    <view wx:if="{{loading && !conversation}}" aria-role="status" aria-label="正在读取会话"><read-skeleton shape="chat"/></view>
     <button wx:if="{{olderCursor !== null}}" class="text-button {{loading || loadingOlder ? 'text-button--disabled' : ''}}" bindtap="loadOlder" disabled="{{loading || loadingOlder}}" loading="{{loadingOlder}}">查看更早消息</button>
 
-    <view wx:if="{{aftersalePreview || contactCaseUnavailable}}" class="operator-case-preview">
+    <read-notice wx:if="{{contactCaseUnavailable}}" message="{{contactRetryable || contactChecking ? '关联售后暂未加载' : '当前售后暂不可关联'}}"
+      read-key="{{contactRetryable && conversation && canManageAftersale && canReply && !accessDenied ? 'contactCase' : ''}}"
+      read-path="/v1/management/support/conversations/{{id}}/aftersales" busy="{{loading || busy || contactChecking}}" bind:recover="recoverContactCase"/>
+    <view wx:if="{{aftersalePreview}}" class="operator-case-preview">
       <view class="operator-case-preview__row">
         <button wx:if="{{aftersalePreview}}" class="operator-case-preview__toggle" bindtap="toggleAftersalePreview" aria-expanded="{{aftersaleExpanded}}">
           <text class="operator-case-preview__title">{{aftersalePreview.label}}</text>
           <text class="operator-case-preview__control">{{aftersaleExpanded ? '收起' : '展开'}}</text>
         </button>
-        <button wx:if="{{contactCaseUnavailable}}" class="text-button operator-case-preview__link" bindtap="retry">重新关联</button>
       </view>
       <view wx:if="{{aftersaleExpanded && aftersalePreview}}">
         <view class="operator-case-preview__facts">
@@ -67,9 +69,11 @@
           </button>
           <view wx:elif="{{item.body}}" class="operator-bubble">{{item.body}}</view>
           <view wx:if="{{item.attachments.length}}" class="operator-media-grid">
-            <button wx:for="{{item.attachments}}" wx:for-item="media" wx:key="id" class="operator-media" data-media-id="{{media.id}}" bindtap="previewImage" aria-label="预览会员图片">
-              <image src="{{media.localPath || '/assets/icons/images-plum.svg'}}" mode="aspectFill" lazy-load="true"/>
-              <text wx:if="{{!media.localPath}}">图片加载中</text>
+            <button wx:for="{{item.attachments}}" wx:for-item="media" wx:key="id" class="operator-media {{!media.localPath ? 'control--disabled' : ''}}" data-media-id="{{media.id}}" bindtap="previewImage" disabled="{{!media.localPath}}" aria-label="{{media.localPath?'预览图片':media.previewFailed||!media.previewPath?'图片暂不可用':'正在读取图片'}}">
+              <image wx:if="{{media.localPath}}" src="{{media.localPath}}" mode="aspectFill" lazy-load="true"/>
+              <image wx:elif="{{media.previewFailed}}" src="/assets/icons/images-plum.svg" mode="aspectFit"/>
+              <image wx:elif="{{!media.previewPath}}" src="/assets/icons/images-plum.svg" mode="aspectFit"/>
+              <read-skeleton wx:else shape="media"/>
             </button>
           </view>
           <button wx:if="{{item.orderCard}}" class="operator-order-card" data-id="{{item.orderCard.orderId}}" bindtap="openOrder" aria-label="打开订单尾号 {{item.orderCard.orderNumberTail}}">
@@ -89,7 +93,7 @@
         <view class="operator-bubble">{{pendingMessage.body}}</view>
         <view class="operator-message__meta operator-message__meta--{{pendingMessage.deliveryLabel === '发送失败' ? 'failed' : 'pending'}}">
           <text>{{pendingMessage.timeLabel}} · {{pendingMessage.deliveryLabel}}</text>
-          <button wx:if="{{pendingMessage.deliveryLabel === '发送失败' || pendingMessage.deliveryLabel === '结果待核对'}}" class="{{busy || !canReply ? 'control--disabled' : ''}}" bindtap="retrySend" disabled="{{busy || !canReply}}">{{canReply ? '重试核对' : '需要回复权限'}}</button>
+          <button wx:if="{{pendingMessage.deliveryLabel === '发送失败' || pendingMessage.deliveryLabel === '结果待核对'}}" class="{{busy || !canReply ? 'control--disabled' : ''}}" bindtap="retrySend" disabled="{{busy || !canReply}}">{{canReply ? '核对并发送' : '需要回复权限'}}</button>
         </view>
       </view>
     </view>
@@ -98,10 +102,7 @@
       <view class="operator-avatar-wrap"><view class="operator-avatar operator-avatar--member {{memberAvatar !== '/assets/icons/user-circle-plum.svg' ? 'operator-avatar--photo' : ''}}"><member-avatar fill="{{true}}" src="{{memberAvatar}}" kind="{{identityMemberKey ? memberBadge : ''}}" placeholder-size-rpx="{{35}}" data-key="{{identityMemberKey}}" bind:avatarerror="onAvatarError"/></view></view>
       <view class="operator-typing__body"><view class="operator-typing__dots"><view class="operator-typing__dot"></view><view class="operator-typing__dot operator-typing__dot--two"></view><view class="operator-typing__dot operator-typing__dot--three"></view></view><text class="operator-typing__copy">{{memberDisplayName}}正在输入…</text></view>
     </view>
-    <view wx:if="{{error}}" class="operator-error" aria-live="assertive">
-      <text class="operator-error__message">{{error}}</text>
-      <button wx:if="{{id && !conversation && !accessDenied && !busy && !loading}}" class="text-button operator-retry" bindtap="retry" aria-label="重新核验客服权限与会话">重试</button>
-    </view>
+    <read-notice wx:if="{{error}}" message="{{error}}"/>
       <view id="support-chat-end" class="operator-end" aria-hidden="true"></view>
     </view>
   </scroll-view>
@@ -144,8 +145,9 @@
     <scroll-view class="context-sheet aftersale-sheet" scroll-y enhanced show-scrollbar="{{false}}" catchtap="stopPropagation">
       <view class="context-handle"></view><strong class="context-title">本会话售后</strong>
       <text class="context-note">退货与退款请在售后单处理</text>
-      <text wx:if="{{aftersaleError}}" class="aftersale-sheet__error" aria-live="polite">{{aftersaleError}}</text>
-      <text wx:elif="{{!aftersaleCases.length}}" class="context-note" aria-live="polite">{{aftersaleLoaded?'暂无关联售后申请。':'正在读取售后记录…'}}</text>
+      <read-notice wx:if="{{aftersaleError}}" message="{{aftersaleError}}"/>
+      <view wx:elif="{{!aftersaleCases.length && !aftersaleLoaded}}" aria-live="polite" aria-role="status" aria-label="正在读取售后记录"><read-skeleton shape="brief"/></view>
+      <text wx:elif="{{!aftersaleCases.length}}" class="context-note" aria-live="polite">暂无关联售后申请。</text>
       <view wx:for="{{aftersaleCases}}" wx:key="id" class="aftersale-sheet__case">
         <text>案件 {{item.id}} · {{item.state==='requested'?'待处理':item.state==='awaiting_instruction'?'待发送退货指引':item.state==='awaiting_return'?'待用户寄回':item.state}}</text>
         <button wx:if="{{assignedToMe && item.kind==='return_refund' && item.state==='requested' && !returnAttempt}}" class="{{busy?'control--disabled':''}}" data-id="{{item.id}}" bindtap="approveReturn" disabled="{{busy}}">确认需退货核对</button>
@@ -160,7 +162,7 @@
         <textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" aria-label="详细地址" placeholder="详细地址" maxlength="300" value="{{returnForm.address}}" data-field="address" bindinput="editReturnField" disabled="{{busy||returnAttempt}}"/>
         <picker range="{{freightOptions}}" bindchange="chooseFreight" disabled="{{busy||returnAttempt}}"><view class="choice">运费：{{returnForm.freightPayer==='merchant'?'商家承担':returnForm.freightPayer==='member'?'用户承担':'请选择承担方'}}</view></picker>
         <textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" aria-label="寄回说明" placeholder="必要的寄回说明（选填）" maxlength="500" value="{{returnForm.instructions}}" data-field="instructions" bindinput="editReturnField" disabled="{{busy||returnAttempt}}"/>
-        <button class="primary support-primary context-done {{busy?'primary--disabled':''}}" bindtap="sendReturnInstruction" disabled="{{busy}}"><text class="action-label">{{returnAttempt?'重试发送':'确认并发送退货指引'}}</text></button>
+        <button class="primary support-primary context-done {{busy?'primary--disabled':''}}" bindtap="sendReturnInstruction" disabled="{{busy}}"><text class="action-label">{{returnAttempt?'确认发送原指引':'确认并发送退货指引'}}</text></button>
       </view>
       <button class="primary support-primary context-done {{busy?'primary--disabled':''}}" bindtap="closeAftersales" disabled="{{busy}}"><text class="action-label">关闭</text></button>
     </scroll-view>

@@ -1,0 +1,6305 @@
+{
+  "packageSourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "首读或查询期间的画面对照。只认可列明范围，缺少切换、权限、恢复等后续动作的条目保留待验证。",
+  "pairs": [
+    {
+      "i": 0,
+      "route": "pages/community/index",
+      "name": "loading",
+      "native": "sim/frames/00-probe-loading.png",
+      "prefix": "00-loading",
+      "context": {
+        "fixtureSha256": "d29a38a2fd4d869ff68f96eeecb04a81ef60c2024ecca221d937adf45bb81687",
+        "copySha256": "c33512cf95143277961d905f2966edb4c4f296ecaef6799affb454d7c469e621",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "0e99860e7079119a038452cc6494e1b4d6d03c984a32e1bd8b955bd2e5474514",
+      "comparison": "4b677d34157a62c3bfc365a87d68173ca03a2684b34ed13c8a6ee492477da19e",
+      "nativeHash": "2bfaa7b6441c6aa74c3e15aa8bb359b1aa56c28e40cc393f85bd8ec458b87f1a",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/community/index",
+        "state": "loading",
+        "phase": "await-access",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/community/featured",
+        "fixtureStage": "slow",
+        "selection": "cba5dbacd95599a39e546d1ff5e6a6ebcd31842f0683401cba6088c512669b94"
+      },
+      "copy": [
+        "CISME",
+        "社区",
+        "精选",
+        "关注",
+        "积分攻略",
+        "护理",
+        "商城",
+        "社区",
+        "我的"
+      ],
+      "geometry": [
+        [
+          [
+            9,
+            150,
+            184,
+            166
+          ],
+          [
+            -93,
+            150,
+            184,
+            166
+          ],
+          [
+            9,
+            323,
+            184,
+            212
+          ],
+          [
+            -93,
+            323,
+            184,
+            212
+          ],
+          [
+            9,
+            543,
+            184,
+            212
+          ],
+          [
+            -93,
+            543,
+            184,
+            212
+          ],
+          [
+            201,
+            150,
+            184,
+            191
+          ],
+          [
+            99,
+            150,
+            184,
+            191
+          ],
+          [
+            201,
+            349,
+            184,
+            226
+          ],
+          [
+            99,
+            349,
+            184,
+            226
+          ],
+          [
+            201,
+            583,
+            184,
+            226
+          ],
+          [
+            99,
+            583,
+            184,
+            226
+          ]
+        ],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。积分攻略并排，未核实推荐权限时只列基础频道，双列首图预留高低差。",
+      "interaction": "首次打开精选，保留频道位置与首图占位。快速切换频道后，旧请求不得改写当前列表。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:55:53.490Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "bea28cb6f6a1955df9807167ae84d6d8510589dc53cfde603802a6b30db64243",
+          "pixelsExcludingClock": 71330,
+          "manualObservation": "精选页签和社区底栏高亮。双列卡首排左短右长，第三排滑入导航栏后方。"
+        },
+        "marker": "双列封面与行文",
+        "findings": "精选页签和社区底栏高亮。双列卡首排左短右长，第三排滑入导航栏后方。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "61fac03909d5ff421fff13f57178ce029f6f7394499aad7a562563c3779e3ea6",
+        "metricAfterSha256": "6086049cc776ee6a3c3ce3c6b16b02d5916c7825b5c036bc78f10dce6630bf97",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            9,
+            150,
+            184,
+            166
+          ],
+          [
+            9,
+            323,
+            184,
+            212
+          ],
+          [
+            9,
+            543,
+            184,
+            212
+          ],
+          [
+            201,
+            150,
+            184,
+            191
+          ],
+          [
+            201,
+            349,
+            184,
+            226
+          ],
+          [
+            201,
+            583,
+            184,
+            226
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/community/featured",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          247
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "ED-READ-01",
+        "COMM-FOLLOW-01",
+        "COMM-FOLLOW-03",
+        "COMM-FOLLOW-05",
+        "COMPOSE-FAB-01",
+        "COMM-STORY-IDENTITY-01"
+      ]
+    },
+    {
+      "i": 1,
+      "route": "pages/home/index",
+      "name": "loading",
+      "native": "sim/frames/01-probe-loading.png",
+      "prefix": "01-loading",
+      "context": {
+        "fixtureSha256": "7415aa1912abbd281388a7a7484b104e2d0f0ac256d2fab95117716ecd288083",
+        "copySha256": "5c7080aefcc1a8ff5b548162da7ff6e9bc1a479c786a1562ef383c08b9b33b71",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "de2e83d40d883fcab389fdf6719fff7e9b41988504b837095a4f2e559d752c89",
+      "comparison": "63762d1b11d1c9369f3f7ec32307c7d2afbbd048bc8624eb64769199d69c9a86",
+      "nativeHash": "312ebd47c43c5b661f782a18cc8af1be27d0d6376a1f10b6ad8db8cc106bd263",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/home/index",
+        "state": "loading",
+        "phase": "routine",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/bootstrap/home",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "CISME",
+        "40+ 头皮养护",
+        "了解爱格荣",
+        "今日护理",
+        "护理记录同步中",
+        "详情",
+        "护理",
+        "商城",
+        "社区",
+        "我的"
+      ],
+      "geometry": [
+        [
+          [
+            139,
+            368,
+            116,
+            14
+          ],
+          [
+            70,
+            462,
+            68,
+            56
+          ],
+          [
+            163,
+            462,
+            68,
+            56
+          ],
+          [
+            256,
+            462,
+            68,
+            56
+          ],
+          [
+            28,
+            550,
+            338,
+            50
+          ]
+        ],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。示例品牌轮播已就绪，日期、今日产品和操作尚在读取。不得推定已记录或未记录。",
+      "interaction": "服务端日期或当日记录未返回时，禁止按未记录状态覆盖已有护理。轮播图就绪前保留高度。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:55:55.591Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "63d9441a7b3cf7401a2d4887fc0aded7b4a1285b3bc0c8aa15748c8e774d7133",
+          "pixelsExcludingClock": 120616,
+          "manualObservation": "首张轮播图与护理记录同步行可见，三个步骤和主操作还在占位。"
+        },
+        "marker": "轮播后日期、护理步骤与主操作占位",
+        "findings": "首张轮播图与护理记录同步行可见，三个步骤和主操作还在占位。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "2336d211b2bfdfa258720c331264b2dfb3e9553cf7a09e2a8b7a98578220e69a",
+        "metricAfterSha256": "2336d211b2bfdfa258720c331264b2dfb3e9553cf7a09e2a8b7a98578220e69a",
+        "flagsBefore": [
+          "usageLoading",
+          "dailyLoading",
+          "loading"
+        ],
+        "flagsAfter": [
+          "usageLoading",
+          "dailyLoading",
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            139,
+            368,
+            116,
+            14
+          ],
+          [
+            70,
+            462,
+            68,
+            56
+          ],
+          [
+            163,
+            462,
+            68,
+            56
+          ],
+          [
+            256,
+            462,
+            68,
+            56
+          ],
+          [
+            28,
+            550,
+            338,
+            50
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/bootstrap/home",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          270
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "CARE-CENTER-01",
+        "CARE-CENTER-02",
+        "CARE-CENTER-03",
+        "CARE-CAMPAIGN-01",
+        "CARE-CAMPAIGN-02",
+        "CARE-CAMPAIGN-03",
+        "CARE-ENTRY-01"
+      ]
+    },
+    {
+      "i": 3,
+      "route": "pages/account/index",
+      "name": "loading",
+      "native": "sim/frames/03-probe-loading.png",
+      "prefix": "03-loading",
+      "context": {
+        "fixtureSha256": "7311c62aa8b83b73262d0a1ea4c0f1edcca0306224ef8fc96a296a59d84b5868",
+        "copySha256": "b458f9ee5e23de8b4e5a60730dbbb6714abc006d85e4e9b7fd2a8d433c246c13",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "845f4c9d2145221e37e0812aafffe5ac9190b1293f0cc126ccb2011ec7ff6e3c",
+      "comparison": "8e93ec10f45f6d0345d32737f3d42afc6eb5a22a6d771b1ab6c94ff93db0c3db",
+      "nativeHash": "1c0880feda9236adf05d46c6c54a740b5563a761fd160e114c5c8c1be79bbc1b",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/account/index",
+        "state": "loading",
+        "phase": "legal-pending",
+        "role": "guest",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/legal",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "CISME",
+        "会员登录",
+        "我已阅读并同意",
+        "《用户协议》",
+        "《隐私保护指引》",
+        "正在读取协议…",
+        "暂不登录，浏览社区"
+      ],
+      "geometry": [
+        [],
+        [
+          [
+            13,
+            466,
+            367,
+            50
+          ],
+          [
+            13,
+            521,
+            367,
+            44
+          ]
+        ],
+        [],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。单行勾选未选中，已由按钮表达协议读取，不重复增加加载文案。",
+      "interaction": "协议读取中禁用登录。返回原入口不提交同意。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:55:59.731Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "4796c20b245e3c1ff06857a30024662212ab3c6fe9b264c789a2cabc54e51033",
+          "pixelsExcludingClock": 4474,
+          "manualObservation": "协议勾选框保持空白，链接同排。登录按钮提示读取中，访客入口在下方。"
+        },
+        "marker": "主按钮正在读取协议",
+        "findings": "协议勾选框保持空白，链接同排。登录按钮提示读取中，访客入口在下方。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "6ab66119c05fe65475ed3b40eaac553bb1653b1af745de9ae5445473ff4dd22d",
+        "metricAfterSha256": "6ab66119c05fe65475ed3b40eaac553bb1653b1af745de9ae5445473ff4dd22d",
+        "flagsBefore": [
+          "legalLoading"
+        ],
+        "flagsAfter": [
+          "legalLoading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 1,
+        "stableBounds": [
+          [
+            13,
+            466,
+            367,
+            50
+          ],
+          [
+            13,
+            521,
+            367,
+            44
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/legal",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          258
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "AUTH-REG-01",
+        "AUTH-PRIVACY-01",
+        "AUTH-GUEST-COMMUNITY-02",
+        "AUTH-PROFILE-CONFIRM-02"
+      ]
+    },
+    {
+      "i": 4,
+      "route": "pages/profile/index",
+      "name": "loading",
+      "native": "sim/frames/04-probe-loading.png",
+      "prefix": "04-loading",
+      "context": {
+        "fixtureSha256": "5ea77bb4d93ef3bf2ae391fbf8955b7279217f9e0e8eba52f750258eaddf2332",
+        "copySha256": "f7189fe86ae03515dcf20be19f9aacc383a4613fae97075fb5688e58dcd8ab08",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "ff77552ce7ce2e202f6aaf4ebf3a00b948c02b1f973c2bcaadfd6e2ab70218e1",
+      "comparison": "0a3c70a12f1b70dffd8bafbf782c3494d3bc55127fa695c0e44243aca1df1d54",
+      "nativeHash": "dfc1c16d457f559eb4f7a85a52fc27a859a9376b429c3c33645e1dbfbab6b5b5",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/profile/index",
+        "state": "loading",
+        "phase": "member",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/bootstrap/profile",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "护理",
+        "商城",
+        "社区",
+        "我的"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            111,
+            190,
+            36
+          ],
+          [
+            14,
+            161,
+            365,
+            162
+          ],
+          [
+            14,
+            337,
+            365,
+            178
+          ]
+        ],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。身份、卡面和服务列表保留轮廓，不展示上次会员号或金额。",
+      "interaction": "首次读取仅保留会员卡轮廓，不显示他人的编号和余额。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:02.166Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "f45fd0e06feb5906830a0d7692b13ee5529c9602184fcf9127d604107442c431",
+          "pixelsExcludingClock": 239742,
+          "manualObservation": "顶部短条下方两张卡片占位，未显示账户数据。我的底部页签选中。"
+        },
+        "marker": "标题条与会员卡、菜单块",
+        "findings": "顶部短条下方两张卡片占位，未显示账户数据。我的底部页签选中。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "7020ec96c409b7e0838aa6d43470eca4a00d5882cec182e91e2d4d86fa57c1f3",
+        "metricAfterSha256": "7020ec96c409b7e0838aa6d43470eca4a00d5882cec182e91e2d4d86fa57c1f3",
+        "flagsBefore": [
+          "dailyStatusLoading",
+          "loading"
+        ],
+        "flagsAfter": [
+          "dailyStatusLoading",
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            111,
+            190,
+            36
+          ],
+          [
+            14,
+            161,
+            365,
+            162
+          ],
+          [
+            14,
+            337,
+            365,
+            178
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/bootstrap/profile",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          300
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "ME-01",
+        "PROFILE-SYNC-01",
+        "MEMBER-CODE-01",
+        "PTS-FEEDBACK-02"
+      ],
+      "reviewedScope": "会员卡和菜单仅有轮廓，无上位用户身份、编号、资产。底栏高亮正确。"
+    },
+    {
+      "i": 5,
+      "route": "pages/records/index",
+      "name": "loading",
+      "native": "sim/frames/05-probe-loading.png",
+      "prefix": "05-loading",
+      "context": {
+        "fixtureSha256": "0cc823b580d02ca6bde3ba91098226df6e3cb27f6408bd4739dbc5ad4bc4b280",
+        "copySha256": "3d52642a54e9c77ac62f9b789278a31b35b0b9435527c03db2036d5e3e0da07b",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "1b91148b5df6b2ef8be448be624b1f6bf531738c389aa29627f7ff4217ec3e31",
+      "comparison": "5bda1260f4454a8bfdec4cd00acb85e9f60ee72bb8f35abbcc1940d7ea4dc770",
+      "nativeHash": "55ccbe08a233742840b1f1eb22cae58ebf3096a63bbe7ee849e953b0ebe56bb2",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/records/index",
+        "state": "loading",
+        "phase": "calendar",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/care-usage-records",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "护理记录",
+        "仅自己可见"
+      ],
+      "geometry": [
+        [
+          [
+            24,
+            116,
+            345,
+            167
+          ]
+        ],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。统计、日期与记录分组有固定位置，无数据前不显示漏记标记。",
+      "interaction": "服务端日期及覆盖范围未确认时不把无标记的日期算作漏记。加载完成后显示真实记录天数。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:04.261Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "b7cf40867c198644c0ba875ad5e24716436dea1124e51fb399870f53f3a2645b",
+          "pixelsExcludingClock": 111659,
+          "manualObservation": "仅自己可见位于标题右侧，七个日期占位等距排列，记录有两行摘要。"
+        },
+        "marker": "七格日期占位",
+        "findings": "仅自己可见位于标题右侧，七个日期占位等距排列，记录有两行摘要。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "b2ac07a1aaf94e4181f0c7f57b9667250c3982d5542ca83c1b9ca96f26b6f0e3",
+        "metricAfterSha256": "b2ac07a1aaf94e4181f0c7f57b9667250c3982d5542ca83c1b9ca96f26b6f0e3",
+        "flagsBefore": [
+          "usageLoading",
+          "dailyLoading",
+          "loading"
+        ],
+        "flagsAfter": [
+          "usageLoading",
+          "dailyLoading",
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            24,
+            116,
+            345,
+            167
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/care-usage-records",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          284
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "CARE-USAGE-REVIEW-01",
+        "CARE-USAGE-REVIEW-02",
+        "CARE-DAY-CALENDAR-02",
+        "CARE-DAY-CALENDAR-03"
+      ]
+    },
+    {
+      "i": 6,
+      "route": "pages/rewards/index",
+      "name": "loading",
+      "native": "sim/frames/06-probe-loading.png",
+      "prefix": "06-loading",
+      "context": {
+        "fixtureSha256": "8b209cc7ed0bf2bd1a1e4781b848409d3ac3d151174a24d898b85d9906e636c8",
+        "copySha256": "928342439269fafb45cbca19041dee61aa4d714fb0db639a6cd9968b15e6cd40",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "962516d41bae8fcf44c9c9c87e06911a7dd81097e75f80935ecfae08bc616a5b",
+      "comparison": "8cd2f2812062ecf842f68015d2a99da4722cc4ed316b6dc517c5061e1a5faa69",
+      "nativeHash": "3501cad4ef4467adde145ed6d1fc01f97d42a0c0f3e4020faa5c55df762ae4de",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/rewards/index",
+        "state": "loading",
+        "phase": "tickets",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/rewards",
+        "fixtureStage": "slow",
+        "selection": "0f1ef9ead34d3209ecee2148d3444b73a40af343a99d192badf367e6fd43baec"
+      },
+      "copy": [
+        "我的奖励"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            408
+          ],
+          [
+            14,
+            110,
+            365,
+            408
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "当前会员的奖励券面与领取记录。分类已可用时保留页签，核权阶段不填过往赠品。",
+      "interaction": "进入奖励页时保留分类页签，读取本人的券与领取记录，未返回前禁用领取。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:06.371Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "dcddd9d93ff231b9816f765b8640296529f8a1913abc21c5330935dec6974c79",
+          "pixelsExcludingClock": 262761,
+          "manualObservation": "页面标题下有一条摘要和两块宽券面，未显示金额、领取或兑换按钮。"
+        },
+        "marker": "分类条与票券占位",
+        "findings": "页面标题下有一条摘要和两块宽券面，未显示金额、领取或兑换按钮。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "22138b6ff96f4663e8ed7107d619b1336c5eccf3482163ae65d32e4f950a717f",
+        "metricAfterSha256": "22138b6ff96f4663e8ed7107d619b1336c5eccf3482163ae65d32e4f950a717f",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            408
+          ],
+          [
+            14,
+            110,
+            365,
+            408
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/rewards",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          256
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "TRV-SHARE-07",
+        "TRV-SHARE-08",
+        "TRV-FULFILL-01",
+        "TRV-08"
+      ]
+    },
+    {
+      "i": 7,
+      "route": "pages/management-rewards/index",
+      "name": "loading",
+      "native": "sim/frames/07-probe-loading.png",
+      "prefix": "07-loading",
+      "context": {
+        "fixtureSha256": "e0325135cd7e2cba9090739de8812a72af72184e2d4425ff81e456790730e5d6",
+        "copySha256": "e7fb436401cddc4d49ffeeafe273c4eab8d9022e6cfa8e723ed347dfe98b7eb6",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "db0c302651d526a995e4e7faa10033bb937d178876fa06e1ba481a92942d156b",
+      "comparison": "67c42b2dcf34dcda7aef4dc0868e03f65b196bb8c621bb352cc501aa9fcb5d91",
+      "nativeHash": "4affb74e5cec02b6bd7ed13026beeee9f079a28c45d538ec5a83ef0f8689a2c5",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-rewards/index",
+        "state": "loading",
+        "phase": "campaign",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/management/rewards",
+        "fixtureStage": "slow",
+        "selection": "72e6a77dab52bf337dba6d9c5673357e4d10235086a22bf36243fc9bb984276c"
+      },
+      "copy": [
+        "活动奖励"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            116,
+            241,
+            45
+          ],
+          [
+            14,
+            173,
+            365,
+            52
+          ],
+          [
+            14,
+            233,
+            365,
+            131
+          ],
+          [
+            14,
+            372,
+            365,
+            131
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "活动与库存占位独立，未返回前没有领取人与履约操作。",
+      "interaction": "选活动后先清理旧活动单据，列表读取完成前禁用发货和导出。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:08.424Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "9764280fe92f1a931271e70be5a7ab36d4cce1636489dff3aa8917b56bf775b6",
+          "pixelsExcludingClock": 4045,
+          "manualObservation": "筛选和菜单留位各一层，下方纵向排列两张同宽奖励卡。"
+        },
+        "marker": "两条筛选位置及两张活动卡",
+        "findings": "筛选和菜单留位各一层，下方纵向排列两张同宽奖励卡。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "96cb1f560bca8bc9089ece7765259e94a8e6337c475c3e5c3af628bf3e94e221",
+        "metricAfterSha256": "96cb1f560bca8bc9089ece7765259e94a8e6337c475c3e5c3af628bf3e94e221",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            116,
+            241,
+            45
+          ],
+          [
+            14,
+            173,
+            365,
+            52
+          ],
+          [
+            14,
+            233,
+            365,
+            131
+          ],
+          [
+            14,
+            372,
+            365,
+            131
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/management/rewards",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          317
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "TRV-SHARE-04",
+        "TRV-FULFILL-02",
+        "TRV-FULFILL-03",
+        "TRV-BATCH-01",
+        "TRV-BATCH-02"
+      ]
+    },
+    {
+      "i": 11,
+      "route": "pages/points/index",
+      "name": "loading",
+      "native": "sim/frames/11-probe-loading.png",
+      "prefix": "11-loading",
+      "context": {
+        "fixtureSha256": "52e47548aea204e51d5f7ab8572b253be4ac7b82bb5759ea12bfef294bef9d7a",
+        "copySha256": "0f3a83dc8245fcb434c7318c295f0d4f912c1d89ccdfe56af14e40cc3a5bcd37",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "99803e2fed18352b04e95a6392213816eb0eea8b2a5dab1f740744f1019addf1",
+      "comparison": "35e87c450170e921f0ee3004d1c617dd206257e1299e9b100f83f21481ca5d74",
+      "nativeHash": "c4e204f0e243693f4250b35ece9a2315c6aeee9d2f5bc114df408f85a7c8147f",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/points/index",
+        "state": "loading",
+        "phase": "points",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/points/club",
+        "fixtureStage": "slow",
+        "selection": "835f42b8e639b781fb660ad2d1e7ad975e36ec9c8dc257fe71f72edcb692aff1"
+      },
+      "copy": [
+        "我的积分",
+        "规则"
+      ],
+      "geometry": [
+        [
+          [
+            12,
+            110,
+            369,
+            538
+          ],
+          [
+            12,
+            110,
+            369,
+            538
+          ]
+        ],
+        [],
+        [
+          [
+            131,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。200px 余额区、分类与单行任务分开等待。规则入口独立 44px，余额和奖励分值不预填。",
+      "interaction": "积分账户与任务分开读取，未返回的余额不写成零。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:10.509Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "c37788a3fe1e57534d9514c06496b0d4a3fc8cf9d2465dd6cd6f6b38e614af2a",
+          "pixelsExcludingClock": 950,
+          "manualObservation": "积分规则靠近标题右侧，顶部大卡下有分类短条和四条明细。"
+        },
+        "marker": "余额卡和任务列表",
+        "findings": "积分规则靠近标题右侧，顶部大卡下有分类短条和四条明细。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "9174889203752cfcebd7318762ac6cc084f88eb4f9c7524adee9784d1362676d",
+        "metricAfterSha256": "9174889203752cfcebd7318762ac6cc084f88eb4f9c7524adee9784d1362676d",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            12,
+            110,
+            369,
+            538
+          ],
+          [
+            12,
+            110,
+            369,
+            538
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/points/club",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          281
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "P12",
+        "PTS-GUIDE-01",
+        "PTS-TASK-03",
+        "PTS-LEDGER-01",
+        "PTS-REDEEM-01"
+      ],
+      "reviewedScope": "积分账户和任务延迟返回，规则可见。余额与任务保持分区，不显示预置余额。"
+    },
+    {
+      "i": 12,
+      "route": "pages/post/index",
+      "name": "loading",
+      "native": "sim/frames/12-probe-loading.png",
+      "prefix": "12-loading",
+      "context": {
+        "fixtureSha256": "6acc1cf6f22a1879a10e8ee656fcc7f7df751414137652bc8963a5898b66d7b3",
+        "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "5980f9c3e3b1ab6c7263a8aad807bb0759804031bea8b162365afebea1987030",
+      "comparison": "0c65f8b6798441c231d539a63b0e2a7678771ef7d96319f2610a7d38eb68614f",
+      "nativeHash": "84c997338aa3564bbd3357047bba12ecffdbb60dd536e2ec4867eb9a0fd75682",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/post/index",
+        "state": "loading",
+        "phase": "story",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/ugc/posts/ID",
+        "fixtureStage": "slow",
+        "selection": "6bccef8ce59cf60950c594cf370cd6ad2e3b1e45cfcbaa564598eb104c614191"
+      },
+      "copy": [
+        "护理故事"
+      ],
+      "geometry": [
+        [
+          [
+            0,
+            98,
+            393,
+            347
+          ],
+          [
+            0,
+            98,
+            393,
+            347
+          ]
+        ],
+        [],
+        [
+          [
+            161,
+            63,
+            72,
+            25
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。头像、标题、正文图片和多行内容各自留位，不展示未经核实的作者。",
+      "interaction": "先验证帖子来源和标识，正文与评论分开读取。评论慢时仍能阅读正文，首图未到时不跳动。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:12.601Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "f10a773aea61098316687d1d0135fcdb33a876b9477bba3c30cda8032d73d384",
+          "pixelsExcludingClock": 71,
+          "manualObservation": "作者信息双行，头像和首图靠近屏幕左边，标题后有三条正文。"
+        },
+        "marker": "头像、横图、正文占位",
+        "findings": "作者信息双行，头像和首图靠近屏幕左边，标题后有三条正文。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "ca8af497f927b59334cd925be74d407a8755e6a96412c06f302058202ff31a63",
+        "metricAfterSha256": "ca8af497f927b59334cd925be74d407a8755e6a96412c06f302058202ff31a63",
+        "flagsBefore": [
+          "loading",
+          "errorKind"
+        ],
+        "flagsAfter": [
+          "loading",
+          "errorKind"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            0,
+            98,
+            393,
+            347
+          ],
+          [
+            0,
+            98,
+            393,
+            347
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/ugc/posts/ID",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          281
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "ED-DETAIL-01",
+        "ED-READ-02",
+        "ED-READ-04",
+        "ED-READ-05",
+        "COMMENT-ACCESS-01",
+        "COMMENT-LAYOUT-01",
+        "COMM-STORY-DETAIL-01",
+        "COMM-STORY-COMMENT-01"
+      ]
+    },
+    {
+      "i": 13,
+      "route": "pages/product/index",
+      "name": "loading",
+      "native": "sim/frames/13-probe-loading.png",
+      "prefix": "13-loading",
+      "context": {
+        "fixtureSha256": "ecbb2f2300a2f91dc79018e5ed278d20fde7caca02056a6c8807f3bbf132e7bc",
+        "copySha256": "9a6a3b4a5138ad105a21949d25c2e9b7c63a8eb5c9f7cf6c77a09ec70e4da779",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "ae94c39df41d96b7eab2b0a52c7f561d98bddb1f4a46497a2386c55999d32047",
+      "comparison": "a38b46969d7559bec234968d1ab2f799da2ab9db3b89a7bd7da436785d9c97b6",
+      "nativeHash": "908df24a3a0beb5668b69e28c3d97b3b3c52ba01528e0b5bcb0802b01e75f69a",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/product/index",
+        "state": "loading",
+        "phase": "product",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/catalog/synthetic-acceptance-serum",
+        "fixtureStage": "slow",
+        "selection": "459d6c1cb886ad352e5233e186c025491a643ad7c34eebd7dd4ed843935e2444"
+      },
+      "copy": [
+        "商品详情",
+        "商品",
+        "详情",
+        "评价"
+      ],
+      "geometry": [
+        [
+          [
+            0,
+            158,
+            393,
+            431
+          ],
+          [
+            0,
+            158,
+            393,
+            431
+          ]
+        ],
+        [],
+        [
+          [
+            165,
+            65,
+            64,
+            23
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。先保留商品页签、主图与价格位置，规格不可提前确认。",
+      "interaction": "商品资料、价格和库存尚未核实时保留图片区域，不能确认上一件商品的规格。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:14.678Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "dbc643eae1faf69f90ed561909c5b18df42f1256093d0806e6925b0826eb725b",
+          "pixelsExcludingClock": 97053,
+          "manualObservation": "默认选中商品，主图近乎贴边。主图下两条等宽摘要的间距偏紧。"
+        },
+        "marker": "商品页签和图文区",
+        "findings": "默认选中商品，主图近乎贴边。主图下两条等宽摘要的间距偏紧。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "79aaa69cf308ab0bcbf5845ed8d8ece750c164e5601b122f86e03fceed3229d5",
+        "metricAfterSha256": "79aaa69cf308ab0bcbf5845ed8d8ece750c164e5601b122f86e03fceed3229d5",
+        "flagsBefore": [
+          "loading",
+          "errorKind"
+        ],
+        "flagsAfter": [
+          "loading",
+          "errorKind"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            0,
+            158,
+            393,
+            431
+          ],
+          [
+            0,
+            158,
+            393,
+            431
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/catalog/synthetic-acceptance-serum",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          271
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "SHOP-NAV-01",
+        "SHOP-MEDIA-01",
+        "COM-DISPATCH-30",
+        "AFTERSALE-RETURN-01"
+      ],
+      "reviewedScope": "首图预留，页签可见。价格、库存未知时没有可提交的旧规格。"
+    },
+    {
+      "i": 14,
+      "route": "pages/checkout/index",
+      "name": "loading",
+      "native": "sim/frames/14-probe-loading.png",
+      "prefix": "14-loading",
+      "context": {
+        "fixtureSha256": "b4fbe3c8702d47764c2f14d035c7d6d7bc5b70df198413fda852905254320b2b",
+        "copySha256": "11bc11df3d743ccb7880a9180619666b93ad7dfeadefa59b1a5316c16eb0fafc",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "d08db644d7e3f986053ddf4e3c897c4d506453d20b6a37dadd11a31c605feb6a",
+      "comparison": "ddc524b03f61fcab3a5d8cb31a1c11a99516516fe82748673be6a18484eece0c",
+      "nativeHash": "1da1a1c166fa36d38b7627ba99820011562ac1e9d072f1ce215efbe4a472dac5",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/checkout/index",
+        "state": "loading",
+        "phase": "checkout",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/commerce/orders/status",
+        "fixtureStage": "slow",
+        "selection": "66a3d93ccc6980ac309a9a0c09f47a47eb8654003f473cf8b9a4d8fa6facbfa7"
+      },
+      "copy": [
+        "确认订单"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            325
+          ],
+          [
+            14,
+            110,
+            365,
+            325
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。商品、规格、地址与权益分段占位，没有价格或默认支付动作。",
+      "interaction": "地址、商品与报价分步核验。金额计算期间禁用提交，过期总价不得继续使用。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:16.735Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "bd8bb843d0fe8b5633c018d1eb8e79ca3b5f4652e955ebcf17469532d7378681",
+          "pixelsExcludingClock": 98218,
+          "manualObservation": "订单信息与商品、金额分为三张白卡。未显示实际付款按钮或历史地址。"
+        },
+        "marker": "地址、商品和三行金额",
+        "findings": "订单信息与商品、金额分为三张白卡。未显示实际付款按钮或历史地址。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "f6d5f47ee61f80093c4ba0ae32cbf127df88dfd3030f6ddd2f0845c0bd775e48",
+        "metricAfterSha256": "f6d5f47ee61f80093c4ba0ae32cbf127df88dfd3030f6ddd2f0845c0bd775e48",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            325
+          ],
+          [
+            14,
+            110,
+            365,
+            325
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/commerce/orders/status",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          304
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "COMMERCE-UX-POINTS-01",
+        "COMMERCE-UX-COPY-02",
+        "COM-DISPATCH-30",
+        "AFTERSALE-RETURN-01",
+        "COM-C01"
+      ]
+    },
+    {
+      "i": 15,
+      "route": "pages/orders/index",
+      "name": "loading",
+      "native": "sim/frames/15-probe-loading.png",
+      "prefix": "15-loading",
+      "context": {
+        "fixtureSha256": "e358e284f4b50dd84836992062ad5b6270f2de2c2e724403c2b70177a1bc3e12",
+        "copySha256": "7a92dc5fc1aa8a71a19a919437abffe5f1ddc03fcc6345bd59bc799b3583a3b1",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "de78c2f8148dbf3545a149ebeded6d2e98a700d732bdf8f6535c38753f3e8ff1",
+      "comparison": "7ff387c9c98d3cc49afd9860f1198f1e8669b0532cad33c576e2a0ae2e9bedd6",
+      "nativeHash": "58ba896fd062556e76c8c2bbcfa8a2d4d82027998ce7cc3d007c8fbdb719ac4a",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/orders/index",
+        "state": "loading",
+        "phase": "orders",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/orders",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "我的订单"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            114,
+            365,
+            143
+          ],
+          [
+            -181,
+            114,
+            365,
+            143
+          ],
+          [
+            14,
+            265,
+            365,
+            143
+          ],
+          [
+            -181,
+            265,
+            365,
+            143
+          ],
+          [
+            14,
+            415,
+            365,
+            143
+          ],
+          [
+            -181,
+            415,
+            365,
+            143
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。三张双层订单轮廓，保留缩略图、规格和金额位置。",
+      "interaction": "打开本人订单时保留页头，首次加载不显示空订单提示或旧账号记录。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:18.740Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "2ed2a742661db1b699a16d7714910e6dcb1639a93eacc12207f37c6c798e151b",
+          "pixelsExcludingClock": 44357,
+          "manualObservation": "三张完整订单卡。每张有标题栏，商品缩略图及双行文字，底部汇总区由细线分隔。"
+        },
+        "marker": "三张含缩略图的完整订单框",
+        "findings": "三张完整订单卡。每张有标题栏，商品缩略图及双行文字，底部汇总区由细线分隔。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "4a690ff716c8c0cb72bf2f034424eb781c5d4a5e18e277ba8d3cdc36e5324a62",
+        "metricAfterSha256": "2c4d26a1d4d64267bc0547efebbb767a207160dd1a49abd88446f78e44abf56e",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            114,
+            365,
+            143
+          ],
+          [
+            14,
+            265,
+            365,
+            143
+          ],
+          [
+            14,
+            415,
+            365,
+            143
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/orders",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          268
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "COM-DISPATCH-30",
+        "AFTERSALE-DIRECT-01",
+        "ORD-LOG-MSG-02"
+      ],
+      "reviewedScope": "原生三张图文订单占位，未把等待当做空订单或显示上一账号的信息。"
+    },
+    {
+      "i": 16,
+      "route": "pages/order-detail/index",
+      "name": "loading",
+      "native": "sim/frames/16-probe-loading.png",
+      "prefix": "16-loading",
+      "context": {
+        "fixtureSha256": "936a5a18a154a10c2a3f65dc7687e368e2d2e3c44ceb5d4edddabaeb34fe60ff",
+        "copySha256": "74d28482a680ee191a66e4d8b361f025a6d590188008639f86db49a89594f407",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "ba0411c5a456ff2533e9f72f911ecc92899b10a2eecee8c0a4e0b1c756cd0d58",
+      "comparison": "edba10524571fab5e33fe98ba7ccfde89986075558bce024674c07e8e1db5476",
+      "nativeHash": "9ed186ad3c52eed7ecc4ca3e68937ecc1a17e39fe1398e2481e7687cbb610568",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/order-detail/index",
+        "state": "loading",
+        "phase": "detail",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/orders/ID",
+        "fixtureStage": "slow",
+        "selection": "db7b6e8e481051c4a828cd973a67efe6b1d1bb86714fcd4745453e45e47ae497"
+      },
+      "copy": [
+        "订单详情"
+      ],
+      "geometry": [
+        [
+          [
+            18,
+            110,
+            357,
+            325
+          ],
+          [
+            18,
+            110,
+            357,
+            325
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "买家详情先保留付款期限和商品位置，不开放支付。",
+      "interaction": "读取订单详情时暂不显示上笔物流及付款操作，查询完成才按状态开放操作。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:20.771Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "0f3a34aa3bd9c2a58b8020eb7335676c5527dc60c1d96d571979ceb18bf2c56e",
+          "pixelsExcludingClock": 75905,
+          "manualObservation": "订单摘要位于第一张白卡，商品及三行明细分两层，不展示过期付款状态。"
+        },
+        "marker": "三张信息、商品、金额卡",
+        "findings": "订单摘要位于第一张白卡，商品及三行明细分两层，不展示过期付款状态。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "800397ea73a8a9963374b5dd01e89eb3737f97b5700d1365fbc4b0d1a3e41d41",
+        "metricAfterSha256": "800397ea73a8a9963374b5dd01e89eb3737f97b5700d1365fbc4b0d1a3e41d41",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            18,
+            110,
+            357,
+            325
+          ],
+          [
+            18,
+            110,
+            357,
+            325
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/orders/ID",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          274
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "COM-DISPATCH-30",
+        "ORD-LOG-MSG-02",
+        "AFTERSALE-RETURN-01",
+        "AFTERSALE-DIRECT-01"
+      ]
+    },
+    {
+      "i": 17,
+      "route": "pages/settings/index",
+      "name": "loading",
+      "native": "sim/frames/17-probe-loading.png",
+      "prefix": "17-loading",
+      "context": {
+        "fixtureSha256": "a79e1d964d3df5f265a5593cb2d0c8eba997e158fad8c68f3f33861939c78efb",
+        "copySha256": "d1f7990b8220eb9a1cba510d3e1bc30bdc71105b9f3bf2f594a7e25b4de165a9",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "9c774a90721913126fab149feb39ffcb143770e5dfec2268a2eacd08dc0b3000",
+      "comparison": "b8f72cbaa1620d7882b23aaa3e9a50093b699c715aace503bf3ca68ee581c43e",
+      "nativeHash": "5059f5acb9e30ea3df4f3225b9b3e275186dd1441830da1cf6388a08eb24e19a",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/settings/index",
+        "state": "loading",
+        "phase": "fields",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/bootstrap/settings",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "设置",
+        "个人资料",
+        "用户编号",
+        "复制",
+        "头像与昵称",
+        "护理档案",
+        "收货地址",
+        "隐私与账号",
+        "内容使用授权",
+        "隐私政策与用户协议",
+        "数据与账号权利",
+        "退出当前账号"
+      ],
+      "geometry": [
+        [
+          [
+            234,
+            166,
+            92,
+            12
+          ],
+          [
+            234,
+            166,
+            92,
+            12
+          ],
+          [
+            248,
+            218,
+            92,
+            12
+          ],
+          [
+            248,
+            218,
+            92,
+            12
+          ],
+          [
+            248,
+            322,
+            92,
+            12
+          ],
+          [
+            248,
+            322,
+            92,
+            12
+          ],
+          [
+            59,
+            439,
+            92,
+            12
+          ],
+          [
+            59,
+            439,
+            92,
+            12
+          ]
+        ],
+        [
+          [
+            14,
+            756,
+            365,
+            50
+          ]
+        ],
+        [
+          [
+            175,
+            61,
+            44,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。行名和原操作保留，未读编号、资料、地址、授权仅以短条代替。",
+      "interaction": "资料与地址独立读取，不用空地址数量替代加载状态。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:22.822Z",
+        "method": "本次原图与冻结已审原图逐像素比对，仅排除系统时钟；本次网络和状态独立核对。",
+        "transcription": {
+          "method": "本次原图与冻结已审原图逐像素比对，仅排除系统时钟；本次网络和状态独立核对。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "8055528446b1df16a46051bf43ea128212f20a738369cf6eedd4b3868ed6fa78",
+          "pixelsExcludingClock": 0,
+          "manualObservation": null
+        },
+        "marker": "四个未读字段",
+        "findings": "个人资料与隐私分组清晰，用户编号、昵称和收货地址均为占位，退出入口在底部。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "ff05f57d12f3650a5bebd67628958d624a3668e6179b946f9285b61fea22b7da",
+        "metricAfterSha256": "ff05f57d12f3650a5bebd67628958d624a3668e6179b946f9285b61fea22b7da",
+        "flagsBefore": [
+          "phoneLoading",
+          "addressesLoading",
+          "addressFieldErrors",
+          "loading",
+          "errorAction"
+        ],
+        "flagsAfter": [
+          "phoneLoading",
+          "addressesLoading",
+          "addressFieldErrors",
+          "loading",
+          "errorAction"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            234,
+            166,
+            92,
+            12
+          ],
+          [
+            234,
+            166,
+            92,
+            12
+          ],
+          [
+            248,
+            218,
+            92,
+            12
+          ],
+          [
+            248,
+            218,
+            92,
+            12
+          ],
+          [
+            248,
+            322,
+            92,
+            12
+          ],
+          [
+            248,
+            322,
+            92,
+            12
+          ],
+          [
+            59,
+            439,
+            92,
+            12
+          ],
+          [
+            59,
+            439,
+            92,
+            12
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/bootstrap/settings",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          318
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "P20",
+        "MEMBER-CODE-01",
+        "PROFILE-SYNC-01",
+        "LIC-01"
+      ],
+      "reviewedScope": "资料、地址和授权记录分开留位，上次资料或零地址没有提前呈现。"
+    },
+    {
+      "i": 18,
+      "route": "pages/invite/index",
+      "name": "loading",
+      "native": "sim/frames/18-probe-loading.png",
+      "prefix": "18-loading",
+      "context": {
+        "fixtureSha256": "798e96c5840ce27f8049a9220eeb7ef16240defc65677a01b16ecab7bb06d099",
+        "copySha256": "92c35742a0a05434cb094bc627f3dd2ee1617607775d3dbfa17df32f1cbe5edf",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "53a2009c136f8f0fe44e75332245e94c723f3d91b92d3bc0851c9d8355adfbb3",
+      "comparison": "a1ddbf1aeda48b30555b019267ca3c3d3aec797e261228e2214f92c8f7155b9d",
+      "nativeHash": "d038a1931f53b04da7b8f4daac9bc8bc6f762f71bdd904ced958a12a580c44e8",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/invite/index",
+        "state": "loading",
+        "phase": "invite",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/shares",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "邀请与分享"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            422
+          ],
+          [
+            14,
+            110,
+            365,
+            422
+          ]
+        ],
+        [],
+        [
+          [
+            142,
+            61,
+            110,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。邀请卡及历史记录分区，未知有效期不预填，也不提供分享链接。",
+      "interaction": "邀请资料准备期间不启用分享，不能带上次账号的链接。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:24.942Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "fd1ee7041f2c10ec06189ef46400b4d8f2efcf86cdc59c67dde3f310c2f0ac21",
+          "pixelsExcludingClock": 99906,
+          "manualObservation": "通栏摘要下方有四行记录，标题和右侧数字都为空，没有分享按钮。"
+        },
+        "marker": "邀请卡与记录行",
+        "findings": "通栏摘要下方有四行记录，标题和右侧数字都为空，没有分享按钮。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "f5e8eb45cd51ed457744a104f010ba2c6cf62b609370fd559440bc676ff62ade",
+        "metricAfterSha256": "f5e8eb45cd51ed457744a104f010ba2c6cf62b609370fd559440bc676ff62ade",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            422
+          ],
+          [
+            14,
+            110,
+            365,
+            422
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/shares",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          249
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "P13",
+        "SHARE-01",
+        "ATTR-01",
+        "PTS-ORDER-02"
+      ]
+    },
+    {
+      "i": 19,
+      "route": "pages/legal/index",
+      "name": "loading",
+      "native": "sim/frames/19-probe-loading.png",
+      "prefix": "19-loading",
+      "context": {
+        "fixtureSha256": "a187a2fb8aa1d5449c390f6c002578c9e9abd968cf77624b26eeca13cfda7908",
+        "copySha256": "4192028a494377b376276596b24d9d0c33c6abc989311327ac413e9413319abc",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "10c5ccd728447049ffb7c94c3e1a516e732f38add18ecd63487d1358d0536991",
+      "comparison": "e8f00006eeaa0190bb24145a0e87350bbddc35550c44704de61d470ec47fe5c5",
+      "nativeHash": "7a2072e8857caba211a069820c909ccc1fdc58d20bb12a8587133a702b3fcf27",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/legal/index",
+        "state": "loading",
+        "phase": "legal",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/legal",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "协议与隐私",
+        "隐私保护指引",
+        "用户协议"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            154,
+            365,
+            320
+          ],
+          [
+            -189,
+            154,
+            365,
+            320
+          ]
+        ],
+        [],
+        [
+          [
+            142,
+            61,
+            110,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。标题、版本与多行协议正文分别预留，默认隐私指引在前。",
+      "interaction": "切换文档后回到页首，原文和版本同时清空，等待新文档。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:26.987Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "c830e22e593f9372b59c9b48c171457984249ecdbd3800abc6f751200107c402",
+          "pixelsExcludingClock": 68003,
+          "manualObservation": "隐私保护指引选中，标题及副标题下两组正文各四行，段间空隙清晰。"
+        },
+        "marker": "双页签、标题和段落",
+        "findings": "隐私保护指引选中，标题及副标题下两组正文各四行，段间空隙清晰。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "fea229d248ac7f79de0d3bcd92c90c6ba49b9d06dfaf00777b5b2f64d0240094",
+        "metricAfterSha256": "11064c2f880a2ad7e29e5c1ac714b25771e7db2e7669f04f54df0053b05f5c13",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            154,
+            365,
+            320
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/legal",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          309
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "P20",
+        "AUTH-PRIVACY-01",
+        "NATIVE-TEXT-ACTION-01"
+      ]
+    },
+    {
+      "i": 20,
+      "route": "pages/privacy-rights/index",
+      "name": "loading",
+      "native": "sim/frames/20-probe-loading.png",
+      "prefix": "20-loading",
+      "context": {
+        "fixtureSha256": "9d97fdeb92fdd03c0702a886b7b19c43701346064aadb122f90aa3184d93c1be",
+        "copySha256": "02d29c9c112c284a8f3f41a1ef7ebb3ea40bce83878df97e6aee09ffae0768f7",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "d804f8778430b507792d4941e366f6e1229dfcf16f7ea450a44f76046ad8d478",
+      "comparison": "ba359d960e81832b872daf61b01d3214526a219e91e37883d145862633d740b8",
+      "nativeHash": "f1ca1e9ef55d9722985e5d1edfeba59c3244145025f5822036feab4eb762a79a",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/privacy-rights/index",
+        "state": "loading",
+        "phase": "records",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/privacy-requests",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "数据与账号权利",
+        "申请事项",
+        "联系客服",
+        "查阅或复制个人信息",
+        "申请说明（必填）",
+        "请勿填密码、证件号或他人资料。",
+        "提交申请",
+        "申请进度"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            562,
+            365,
+            150
+          ]
+        ],
+        [
+          [
+            307,
+            118,
+            56,
+            44
+          ],
+          [
+            30,
+            436,
+            333,
+            50
+          ]
+        ],
+        [
+          [
+            120,
+            61,
+            154,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。申请说明为空，保留申请事项和进度分区。仅历史进度待读。",
+      "interaction": "申请记录未读完时不显示空列表，也不清除当前申请说明。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:29.121Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "5f60cd72e4d187f1c3c198da947572c37bd3a60220b1585acd0dbdd60bd6c05d",
+          "pixelsExcludingClock": 113488,
+          "manualObservation": "申请表展开，说明留空。进度区域有两条记录占位，未填入或提交任何资料。"
+        },
+        "marker": "表单保留，申请进度下两行",
+        "findings": "申请表展开，说明留空。进度区域有两条记录占位，未填入或提交任何资料。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "8ed8db461c3b24f026c74328f44eb5981c2ccfa8a9c847f6620fee1ceaae8af1",
+        "metricAfterSha256": "8ed8db461c3b24f026c74328f44eb5981c2ccfa8a9c847f6620fee1ceaae8af1",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            562,
+            365,
+            150
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/privacy-requests",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          286
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "P20",
+        "LIC-01",
+        "AUTH-PRIVACY-01",
+        "UM-06"
+      ]
+    },
+    {
+      "i": 21,
+      "route": "pages/support/index",
+      "name": "loading",
+      "native": "sim/frames/21-probe-loading.png",
+      "prefix": "21-loading",
+      "context": {
+        "fixtureSha256": "b20ab22a51cc19aeba002a1fc101e567a797d553c935b3ac22583e610e6d0c34",
+        "copySha256": "b0f6c3d08dd3b3af0ddc963bc5cd776e77788df382cda546a38e535ed5461087",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "3c04c53ee62750b13a146704fb1da97bf4a06392afee8f107d2c706597a301a7",
+      "comparison": "e10a205f05228b4d40790ea3672ff45ef6c6893c9ac56859774a2cf7e0387d77",
+      "nativeHash": "09d684a1908b595f0ed7901b9ece31cb486728a2e85c60ff73ecc154f9aace2c",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/support/index",
+        "state": "loading",
+        "phase": "chat",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/support/messages",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "CISME 客服",
+        "联系客服",
+        "输入消息"
+      ],
+      "geometry": [
+        [
+          [
+            13,
+            110,
+            367,
+            267
+          ]
+        ],
+        [],
+        [
+          [
+            148,
+            59,
+            97,
+            17
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。首轮消息按双方头像与气泡留位，保留会员输入区，不制造问候。",
+      "interaction": "首屏等待聊天记录，历史读取成功前不生成欢迎消息或申请人工。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:31.227Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "39861c8a6711d56d70a4bfb9f6df2a770760e9f759a9c6c45463af868ccc9f7e",
+          "pixelsExcludingClock": 194387,
+          "manualObservation": "左两条右一条气泡交错，输入框工具栏保留附件入口与浅色发送图标。"
+        },
+        "marker": "左右会话骨架与底部输入框",
+        "findings": "左两条右一条气泡交错，输入框工具栏保留附件入口与浅色发送图标。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "d5e6a838c1a6da5b9eba6a8394968ab51402b58aa647e8eb27aa2d924a1408a6",
+        "metricAfterSha256": "d5e6a838c1a6da5b9eba6a8394968ab51402b58aa647e8eb27aa2d924a1408a6",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            13,
+            110,
+            367,
+            267
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/support/messages",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          290
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "SUPPORT-IDENTITY-01",
+        "SUPPORT-GREETING-PERSIST-01",
+        "SUPPORT-SEND-02",
+        "SUPPORT-COMPOSER-KEYBOARD-01",
+        "SUPPORT-NEW-TOPIC-RESTORE-01"
+      ],
+      "reviewedScope": "会话首读保留聊天气泡和输入行，没有生成欢迎消息或旧记录。"
+    },
+    {
+      "i": 22,
+      "route": "pages/management/index",
+      "name": "loading",
+      "native": "sim/frames/22-probe-loading.png",
+      "prefix": "22-loading",
+      "context": {
+        "fixtureSha256": "eb31164d72405a75db95c268398685bf8ffee57e27ba13eb414969046ae3c0ae",
+        "copySha256": "5593f688069b8c89a17944178a904ba106b4635fd2ed049204f466e41dfe2c34",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "f9d1734fec078933c350247b3594bf97466bd0fe5d6d15f6d8c308df0c62a61e",
+      "comparison": "0911bfe58690b411b3dc9f9844356a374da8f9ae887c4f54b176e38f69a9b30b",
+      "nativeHash": "770b6ef70f35960ed08e5fa9f953a60d15da1de77a49e1265966ba70c9ff3dc3",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management/index",
+        "state": "loading",
+        "phase": "menu",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "管理中心"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            280
+          ],
+          [
+            14,
+            110,
+            365,
+            280
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。各组保留约 67px 高菜单行，不展示未授权入口。",
+      "interaction": "首次进入只显示权限核验，不展示全量管理入口。待办与入口分别读取。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:33.319Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "a5209ba865917397cc1d26665ca34ee6eb5c37ad66ea53a0ce5cc980f4826866",
+          "pixelsExcludingClock": 192980,
+          "manualObservation": "四行菜单各有一枚方形图标和双行摘要，右侧数量位置对齐，未显示业务数据。"
+        },
+        "marker": "四条管理入口占位",
+        "findings": "四行菜单各有一枚方形图标和双行摘要，右侧数量位置对齐，未显示业务数据。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "1f5fb3c680531cb4cbb96c6525290af2ebec6962691736781785fa8b8c8d5dc6",
+        "metricAfterSha256": "1f5fb3c680531cb4cbb96c6525290af2ebec6962691736781785fa8b8c8d5dc6",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            280
+          ],
+          [
+            14,
+            110,
+            365,
+            280
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          311
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "MGMT-ENTRY-01",
+        "SUPPORT-HANDOFF-01",
+        "COMM-ADMIN-POST-01",
+        "TRV-FULFILL-02"
+      ]
+    },
+    {
+      "i": 23,
+      "route": "pages/management-catalog/index",
+      "name": "loading",
+      "native": "sim/frames/23-probe-loading.png",
+      "prefix": "23-loading",
+      "context": {
+        "fixtureSha256": "c15158fcec48cfce93ea06a11be694b55f08695fbd22cea628836b7b45fd3d2d",
+        "copySha256": "6925bbc634f93a023dd8ab59e81cebdc5ed1cafb13012c33248fa3d3bbd31365",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "973d84f4e3903bc871edbdbb9fce4ca065a2e252282a30983a87847f52f7700c",
+      "comparison": "49a6a760192f8faf6e947bbb908d2de554881c6d830389c3f056b1f004ee2ceb",
+      "nativeHash": "e77e128a2484127ecf5d284f9d1b8092612e5e4aebe3686247eee95413430b45",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-catalog/index",
+        "state": "loading",
+        "phase": "products",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "商品管理",
+        "商品列表"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            150,
+            365,
+            302
+          ],
+          [
+            14,
+            150,
+            365,
+            302
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。保留列表标题与 54px 图卡，避免出现旧库存、价格或操作。",
+      "interaction": "首屏读取时为商品缩略图、名称和价格保留位置，库存未知时不以零代替。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:35.337Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "629a906d449128baf941c62d4d38d17391f97f220608a945d4664e941f3d7306",
+          "pixelsExcludingClock": 99230,
+          "manualObservation": "商品列表标题位于三张商品卡上方，左图右状态和双行文案占位居中对齐。"
+        },
+        "marker": "商品缩略图和双行商品名位置",
+        "findings": "商品列表标题位于三张商品卡上方，左图右状态和双行文案占位居中对齐。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "c1eea643c3e99fcf39fdf0e17af26cc595fc94b3946c0839a1ddddbd33ffe59e",
+        "metricAfterSha256": "c1eea643c3e99fcf39fdf0e17af26cc595fc94b3946c0839a1ddddbd33ffe59e",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            150,
+            365,
+            302
+          ],
+          [
+            14,
+            150,
+            365,
+            302
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          242
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "6.6 业务后台管理需求",
+        "8.4 库存账与预占",
+        "PTS-CLUB-09"
+      ],
+      "reviewedScope": "商品、图片与价格留位，未呈现虚构库存。"
+    },
+    {
+      "i": 24,
+      "route": "pages/management-product/index",
+      "name": "loading",
+      "native": "sim/frames/24-probe-loading.png",
+      "prefix": "24-loading",
+      "context": {
+        "fixtureSha256": "1cbe184b10b7bb0cd2380083de8942f7867eede20594c2a6722e83a426c2ab4a",
+        "copySha256": "beb4f6e4ebe56f95d44ae5998613d74621f6055d250915113d10052efc6397b7",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "bd9ce562b4966fb5f5237149a93fb35bd43a8b7ee1a5d33451d5ffdbece6cf24",
+      "comparison": "7561f6b18955e28250be05e01419c4f72745674ac043c4d0622e12380ae05852",
+      "nativeHash": "e1fcf0e6bb57e90340ef6b16737c1b11a396d619d39df6f7c1f0565a556616b5",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-product/index",
+        "state": "loading",
+        "phase": "editor",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "e658e7f5cfd34c14b900a70c6dd0e36f89fc78b2299751cea0bd16bec44ea258"
+      },
+      "copy": [
+        "维护商品"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            504
+          ],
+          [
+            14,
+            110,
+            365,
+            504
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。图幅与字段表单分区，资料和价格只保留位置，不提供保存按钮。",
+      "interaction": "进入维护页时先读商品版本与权限，加载完成前不能保存，避免用空表单覆盖旧值。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:37.413Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "0f05a3c159696b3b879e5e3a799f4a445c8466c32a6d7ce86678b0cd565ebfbb",
+          "pixelsExcludingClock": 382709,
+          "manualObservation": "顶部为一张商品大图预留空间，下面三个字段只有标题和输入框占位。"
+        },
+        "marker": "大图位及三行字段",
+        "findings": "顶部为一张商品大图预留空间，下面三个字段只有标题和输入框占位。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "5e064d5f8488e6336e933956de3bb2d86829c067b300b138af32566adbd851fa",
+        "metricAfterSha256": "5e064d5f8488e6336e933956de3bb2d86829c067b300b138af32566adbd851fa",
+        "flagsBefore": [
+          "accessPending",
+          "loading"
+        ],
+        "flagsAfter": [
+          "accessPending",
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            504
+          ],
+          [
+            14,
+            110,
+            365,
+            504
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          308
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "6.6 业务后台管理需求",
+        "8.4 库存账与预占",
+        "IDEM-01",
+        "IDEM-02"
+      ],
+      "reviewedScope": "商品图与表单留位，核验期间没有空表单及保存操作。"
+    },
+    {
+      "i": 25,
+      "route": "pages/management-orders/index",
+      "name": "loading",
+      "native": "sim/frames/25-probe-loading.png",
+      "prefix": "25-loading",
+      "context": {
+        "fixtureSha256": "b67e05197456cbb0d6461d24a21a76d00a3359742379efe336f877a362e4c0b3",
+        "copySha256": "e1ec94fc9cee670f57d885e6c01709040bf636c2e9b4a41f114b91b017525ef5",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "d2b01757633e0db9e10c07a01caf4f075adb1c65ea7918e0e5e88d1087bf1363",
+      "comparison": "895ee2e07b3bd7c65af59439b3d074a122965991732a3f922f5d546aa661b1c4",
+      "nativeHash": "199fa0bd05f22987276549ffe59f9036aedfddecf2dcea3a141135320b5bede2",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-orders/index",
+        "state": "loading",
+        "phase": "order-filters",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "c823117791899e0fce249844e5bc15f79cf22db55ef4cc66bcdb7f8288c455fa"
+      },
+      "copy": [
+        "订单管理",
+        "商品订单",
+        "全部",
+        "待付款",
+        "付款待核对",
+        "待发货",
+        "开始日期",
+        "—",
+        "结束日期",
+        "清除"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            242,
+            365,
+            389
+          ],
+          [
+            14,
+            242,
+            365,
+            389
+          ]
+        ],
+        [
+          [
+            327,
+            198,
+            44,
+            44
+          ]
+        ],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。商品订单默认全部，首屏只呈现可见分类，未限日期。",
+      "interaction": "切换订单状态时清空上一筛选及游标，显示当前筛选的占位，旧请求迟到不能覆盖。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:39.599Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "6b9bd1d73ff78786456d9a68738eabc163ca95ef21f48ffbc89687c3e3759e38",
+          "pixelsExcludingClock": 49260,
+          "manualObservation": "全部页签有短下划线。日期筛选没有填写，三张订单保留首行编号和图文行。"
+        },
+        "marker": "首屏筛选和三张订单",
+        "findings": "全部页签有短下划线。日期筛选没有填写，三张订单保留首行编号和图文行。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "b897e9ed8fa53d803e0de3cbddf560a2e187fd0a1cb37a281a6b29be580e75fb",
+        "metricAfterSha256": "b897e9ed8fa53d803e0de3cbddf560a2e187fd0a1cb37a281a6b29be580e75fb",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            242,
+            365,
+            389
+          ],
+          [
+            14,
+            242,
+            365,
+            389
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          298
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "ORDER-FILTER-01",
+        "TRV-FULFILL-02",
+        "AFTERSALE-DIRECT-01"
+      ]
+    },
+    {
+      "i": 26,
+      "route": "pages/management-order-detail/index",
+      "name": "loading",
+      "native": "sim/frames/26-probe-loading.png",
+      "prefix": "26-loading",
+      "context": {
+        "fixtureSha256": "ddc6a30b51c529198a214a605b7306260ff816bbac91913de0cee14c469a5694",
+        "copySha256": "74d28482a680ee191a66e4d8b361f025a6d590188008639f86db49a89594f407",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "9bd79feb758b90bb4c7238a1aa7ebf29653f9a00f5b854118c21dba3fdea02b0",
+      "comparison": "ad78ecdc432d84471f8a0082e774e5018ceb04e0cffd8359d32fe8aa1a92d166",
+      "nativeHash": "b3a21177ca1d4b79b929af8a55eb19027e7d9128efb4fe73ef0afbddd3310083",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-order-detail/index",
+        "state": "loading",
+        "phase": "detail",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "7a46f65eb2e8a5de0fca9b44917e53fa0e5426e817c7ea252058a5596d7185a6"
+      },
+      "copy": [
+        "订单详情"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            325
+          ],
+          [
+            14,
+            110,
+            365,
+            325
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "管理端详情先保留履约及同步状态所在位置，不展示收件人。",
+      "interaction": "先核验原订单、支付事实和操作权限，收货资料独立读取，不提前展示上笔地址。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:41.795Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "28740722a6abae991c2f9e96623413e401eace125eab2e227280ad0699d5c305",
+          "pixelsExcludingClock": 110578,
+          "manualObservation": "订单摘要卡、商品卡及三行金额依次排列。未显示地址、运单与真实订单状态。"
+        },
+        "marker": "管理侧订单详情三分区",
+        "findings": "订单摘要卡、商品卡及三行金额依次排列。未显示地址、运单与真实订单状态。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "2d1bffb1d5d806cef9f14681cd4c3013edb225ce54c10fe9f827674fd8776463",
+        "metricAfterSha256": "2d1bffb1d5d806cef9f14681cd4c3013edb225ce54c10fe9f827674fd8776463",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            325
+          ],
+          [
+            14,
+            110,
+            365,
+            325
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          297
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "ORD-LOG-MSG-01",
+        "ORD-LOG-CORRECT-01",
+        "AFTERSALE-RETURN-02",
+        "COM-DISPATCH-30"
+      ],
+      "reviewedScope": "收货人及物流信息未读回，旧单操作未呈现。商品和金额分别留位。"
+    },
+    {
+      "i": 27,
+      "route": "pages/management-support/index",
+      "name": "loading",
+      "native": "sim/frames/27-probe-loading.png",
+      "prefix": "27-loading",
+      "context": {
+        "fixtureSha256": "6c42ba87e78d1ce1aa4de1415f27f35094d7397f67229d9d8f244a4c6e024e4e",
+        "copySha256": "1a7f9f633ec2becff8972b4277ab28baedf089ee1d366fb0908ed7796e1f3889",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "e40d80b08625ac81f7a9195e8dd0654e400caaf5dafbfd1ae8ff5877b270c24b",
+      "comparison": "ef68bf1a0c86219433091297000f881d3264314ee0d620fc1bb3079c80e345fa",
+      "nativeHash": "c1e2dd0ae3e25c17ce6be26321eceaad04e3903818169d230661f595d13fb1c3",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-support/index",
+        "state": "loading",
+        "phase": "queue",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "客服工作台"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            288
+          ],
+          [
+            14,
+            110,
+            365,
+            288
+          ]
+        ],
+        [],
+        [
+          [
+            142,
+            61,
+            110,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。六行会话保留 38px 头像、归属与时间位置，不写入客户或未读数。",
+      "interaction": "首次核验客服权限后读取队列，加载中不显示上一位坐席的摘要。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:44.629Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "51054b86a78d0b55147c5408d6dd637b3e621f96fb41fde676c90bbbd5dc31d9",
+          "pixelsExcludingClock": 200609,
+          "manualObservation": "四行会话仅保留头像、昵称、摘要和右侧状态的轮廓。"
+        },
+        "marker": "接待队列头像与双行摘要",
+        "findings": "四行会话仅保留头像、昵称、摘要和右侧状态的轮廓。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "8c1966b82819c8e27c9fea55c69aea6a7df6b3cbb8b12b517d1ccde263fc3212",
+        "metricAfterSha256": "8c1966b82819c8e27c9fea55c69aea6a7df6b3cbb8b12b517d1ccde263fc3212",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            288
+          ],
+          [
+            14,
+            110,
+            365,
+            288
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          326
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "SUPPORT-NATIVE-02",
+        "SUPPORT-IDENTITY-02",
+        "SUPPORT-HANDOVER-01",
+        "SUPPORT-COLLAB-TARGET-01"
+      ],
+      "reviewedScope": "工作台核验中只有标题和队列占位，没有上次坐席的摘要。"
+    },
+    {
+      "i": 28,
+      "route": "pages/management-support-chat/index",
+      "name": "loading",
+      "native": "sim/frames/28-probe-loading.png",
+      "prefix": "28-loading",
+      "context": {
+        "fixtureSha256": "2cc0e0d71fca24a9da6f76c2dac1e2caef578cc06a23c45786cc0f9323ecc552",
+        "copySha256": "41c687fded271d6b7398e97468ecd6607a13dcbe2d0b934a7c46c8043ced1b32",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "dfb6f7aeddbd3938b10370dbf8e107aaa18bd593b9b265e28c413acfda9086d4",
+      "comparison": "501c204f37f46787f563fdcc0fbf6e994826edf023230c5906faa1dc079c4b7b",
+      "nativeHash": "1f43a7f904ad181945287b593a40bdf1960d22bd12257ad3298a8826a6a40eb6",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-support-chat/index",
+        "state": "loading",
+        "phase": "chat",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "4a85c385b9a01f70d7bdd2331a7d036e9c963a7f5642ab30478d0d7a62a4c829"
+      },
+      "copy": [
+        "CISME 会员",
+        "正在加载"
+      ],
+      "geometry": [
+        [
+          [
+            13,
+            110,
+            367,
+            267
+          ]
+        ],
+        [],
+        [
+          [
+            124,
+            58,
+            97,
+            21
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。保留通用会员标题和对话占位，核对会话前不展示回复入口。",
+      "interaction": "进入指定会话先核对权限和接待状态，载入前不能给缓存中的会员回消息。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:47.489Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "8fe3df2903a8f17b13b3553d146f5ec646b4ed9ecd6c0f6b51b084ee1c8e0b02",
+          "pixelsExcludingClock": 1057,
+          "manualObservation": "会员标题下方为状态点和正在加载，两侧有三组消息占位，底部未显示聊天操作。"
+        },
+        "marker": "核权中的会话标题和交错气泡",
+        "findings": "会员标题下方为状态点和正在加载，两侧有三组消息占位，底部未显示聊天操作。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "1101e11bb36a4d34e730dddcb43d273df1f6fd843c13c41deac474fe5e26be02",
+        "metricAfterSha256": "1101e11bb36a4d34e730dddcb43d273df1f6fd843c13c41deac474fe5e26be02",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            13,
+            110,
+            367,
+            267
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          313
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "SUPPORT-NATIVE-02",
+        "SUPPORT-COLLAB-TARGET-01",
+        "SUPPORT-COMPOSER-KEYBOARD-01",
+        "SUPPORT-HANDOVER-01",
+        "SUPPORT-RESOLVE-01"
+      ],
+      "reviewedScope": "指定会话读取中没有上次对话、可发出的答复或输入区。"
+    },
+    {
+      "i": 29,
+      "route": "pages/management-members/index",
+      "name": "loading",
+      "native": "sim/frames/29-probe-loading.png",
+      "prefix": "29-loading",
+      "context": {
+        "fixtureSha256": "44e0acbeab2a038d6e7a4574d403f6ddf9151250365066cfa9c0e01add596d9b",
+        "copySha256": "5883c7bb4cbbe8742a0d2fee8eb6a500dde5cd4027a95c0214aa9891ef4d869e",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "38187183b493f0d451a1fa3e54e115274e38a017cab2454e4d22a9e0eb940183",
+      "comparison": "868c79ab23506ef279da11d28892b1b1dfaba9a8c4575eefef4f70a4db997fba",
+      "nativeHash": "cc732caacd7e8d24ee6e527a1d39c0f45b269b93d056a88836744db8c11b15ef",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-members/index",
+        "state": "loading",
+        "phase": "users",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/management/users",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "用户管理",
+        "用户",
+        "昵称 / 编号",
+        "筛选",
+        "注册时间",
+        "字段"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            257,
+            365,
+            57
+          ],
+          [
+            14,
+            314,
+            365,
+            57
+          ],
+          [
+            14,
+            371,
+            365,
+            57
+          ],
+          [
+            14,
+            428,
+            365,
+            57
+          ],
+          [
+            14,
+            485,
+            365,
+            57
+          ],
+          [
+            14,
+            542,
+            365,
+            57
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。权限待核时保留查询与排序，列表只呈现空白行，不填用户数和双编号。",
+      "interaction": "首次载入不显示空表，原筛选内后台更新时保留已读行和滚动位置。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:49.686Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "38c9f1bcf699827ed0879efe8b28579380c2fef6efc8050b30a84ef73445eec4",
+          "pixelsExcludingClock": 254042,
+          "manualObservation": "搜索和筛选在注册时间上方，浅灰色列表有六行分隔，没有昵称或编号泄露。"
+        },
+        "marker": "用户筛选、排序和六行表格",
+        "findings": "搜索和筛选在注册时间上方，浅灰色列表有六行分隔，没有昵称或编号泄露。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "6f567b33499b23141331fcd7245351aade29aec5e4eaf7e16a8154019d716454",
+        "metricAfterSha256": "6f567b33499b23141331fcd7245351aade29aec5e4eaf7e16a8154019d716454",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            257,
+            365,
+            57
+          ],
+          [
+            14,
+            314,
+            365,
+            57
+          ],
+          [
+            14,
+            371,
+            365,
+            57
+          ],
+          [
+            14,
+            428,
+            365,
+            57
+          ],
+          [
+            14,
+            485,
+            365,
+            57
+          ],
+          [
+            14,
+            542,
+            365,
+            57
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/management/users",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          253
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "UM-01",
+        "UM-02",
+        "UM-03",
+        "UM-05",
+        "UM-07",
+        "UM-08",
+        "MEMBER-CODE-01"
+      ]
+    },
+    {
+      "i": 30,
+      "route": "pages/management-members/detail/index",
+      "name": "loading",
+      "native": "sim/frames/30-probe-loading.png",
+      "prefix": "30-loading",
+      "context": {
+        "fixtureSha256": "44692e940aab32e2b85f6cc16352201419fca6b987f70e29fde63daad7b89150",
+        "copySha256": "414b018e1884de3b3b1e6dfd5e00a0faff6c4ff5890f052971aef8461baaeb8b",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "51f28a603a30411ce30bff8926a346d8960f9d37d79e2048871e7260fea6461e",
+      "comparison": "70774400bee9dd41296c647262f2b831435d9607cf0a61dd076b791718a9eaa5",
+      "nativeHash": "ed61aa45ac499b4af0635a89db316c98e2402d0d0f56293a1cab2ed002ab4b0f",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-members/detail/index",
+        "state": "loading",
+        "phase": "person",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/management/users/ID",
+        "fixtureStage": "slow",
+        "selection": "23fbcf367d20f4150030de2de8dda15bf6d9ef9482b3c05d6a60cdde9e53b654"
+      },
+      "copy": [
+        "用户详情"
+      ],
+      "geometry": [
+        [
+          [
+            18,
+            214,
+            357,
+            180
+          ],
+          [
+            18,
+            232,
+            357,
+            18
+          ],
+          [
+            18,
+            280,
+            257,
+            18
+          ],
+          [
+            18,
+            328,
+            307,
+            18
+          ]
+        ],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。保留身份与业务行，目标核清前不显示上一用户资料。",
+      "interaction": "打开用户详情时先确认目标会员，资料与业务加载各有独立状态，不串上一位。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:52.304Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "6f71347e92299400639bd61ac516981299e2e6ff32ebc9939844c6f10e3fdfc6",
+          "pixelsExcludingClock": 6554,
+          "manualObservation": "个人信息区预留头像与双行文字，四项分类靠左，三行概况不等长。"
+        },
+        "marker": "头像双行、四项分类与三行资料",
+        "findings": "个人信息区预留头像与双行文字，四项分类靠左，三行概况不等长。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "d7d60bf45c241f9e27bd7eafb6305847f69191f7037bf91dd77e3df210ec0325",
+        "metricAfterSha256": "d7d60bf45c241f9e27bd7eafb6305847f69191f7037bf91dd77e3df210ec0325",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            18,
+            214,
+            357,
+            180
+          ],
+          [
+            18,
+            232,
+            357,
+            18
+          ],
+          [
+            18,
+            280,
+            257,
+            18
+          ],
+          [
+            18,
+            328,
+            307,
+            18
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/management/users/ID",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          253
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "UM-01",
+        "UM-03",
+        "UM-04",
+        "UM-05",
+        "UM-06",
+        "UM-08"
+      ]
+    },
+    {
+      "i": 31,
+      "route": "pages/management-members/commercial/index",
+      "name": "loading",
+      "native": "sim/frames/31-probe-loading.png",
+      "prefix": "31-loading",
+      "context": {
+        "fixtureSha256": "cc23061867ba488f8fcc1a09021b0f40355bc54f830df9451272323f068be23f",
+        "copySha256": "b1c2cd3513816b0db730e4c2b8158e5ee75f281c764c669eb633fbce2358f221",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "98467987a1c54e6074fee8405e3e95073cdf58e45e03246081155639e5022c4f",
+      "comparison": "1dfd66691bf40be6064534adb6c7d1cfad62e340ceaf86ce301b6bd41828a39b",
+      "nativeHash": "0b7be776100fa067594d4cbe0d4b12f8f83a38bddf78085954abe42dd44cdd1a",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-members/commercial/index",
+        "state": "loading",
+        "phase": "members",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "4e765c2d379e46634aaac7ddbb84ed2c78c3ed790b3e2caa628cc89a96909447"
+      },
+      "copy": [
+        "会员管理",
+        "昵称",
+        "搜索",
+        "全部",
+        "会员",
+        "普通用户"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            229,
+            365,
+            288
+          ],
+          [
+            14,
+            229,
+            365,
+            288
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。先呈现昵称搜索和三个分类，权限未明时只留成员轮廓。",
+      "interaction": "成员列表与全局费率分别读取。未取得现行费率时显示待加载，不把提议当成现行费率。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:54.390Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "88244f3a69c68cabd2941179cda646197bcb8c3bd55acfec8fccaa6f0c0ecc7c",
+          "pixelsExcludingClock": 35551,
+          "manualObservation": "全部选中，搜索行和分类不重叠。下方四行身份数据均已占位。"
+        },
+        "marker": "昵称筛选与三种分类",
+        "findings": "全部选中，搜索行和分类不重叠。下方四行身份数据均已占位。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "0ea0c742409c1600a2535051ce73a938ec3670228bb2685040f5fc8220208f61",
+        "metricAfterSha256": "0ea0c742409c1600a2535051ce73a938ec3670228bb2685040f5fc8220208f61",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            229,
+            365,
+            288
+          ],
+          [
+            14,
+            229,
+            365,
+            288
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          289
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "COM-M01",
+        "COM-M02",
+        "COM-R02",
+        "UM-06"
+      ]
+    },
+    {
+      "i": 32,
+      "route": "pages/management-member/index",
+      "name": "loading",
+      "native": "sim/frames/32-probe-loading.png",
+      "prefix": "32-loading",
+      "context": {
+        "fixtureSha256": "ca2d6c68a2c9ce4c8e0db9ca051f456517c8a5402534edb3596a6b46d362270a",
+        "copySha256": "b386bfb266628723668d3b8b0cb915e49afc3bbcf76e912de9b6d2654887686f",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "730bcc803a7c4270449a2ad56b1fe0abc9d4fa0226f8d489b4c4df96bb55e1a7",
+      "comparison": "4a5db3cc32df572ae67f4dd49bc742d377691804740d2d01fb83e39bea41f337",
+      "nativeHash": "8ce91de1dd1e5aa673aaebf5ad9ed78821eb5cbc459d744fe7f175ca79203c2d",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-member/index",
+        "state": "loading",
+        "phase": "person",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "d2ea2d66ee645febea4a1c9fa6195ceb5d91d3877224379f954276488eda709f"
+      },
+      "copy": [
+        "成员详情"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            378
+          ],
+          [
+            14,
+            110,
+            365,
+            378
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。资格、费率和本人信息未知时分段留位。",
+      "interaction": "目标成员核验完成前不显示上一位身份或业务资料。仅同一会话版本相邻列表的同名同编号成员且资格一致时可沿用头像，直达使用默认图。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:56.678Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "916e69aaae4436d374ef2391ff6ab54707368ff007f0f1fa8e242870f6f06983",
+          "pixelsExcludingClock": 375389,
+          "manualObservation": "顶部头像、双行身份摘要及横条留位，下方另有四条记录，未展示本人资料。"
+        },
+        "marker": "成员资料及下方列表",
+        "findings": "顶部头像、双行身份摘要及横条留位，下方另有四条记录，未展示本人资料。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "6644e61234b88088d6e934a66c47037d775f2b2dbd7fc2a0d255c106952d8551",
+        "metricAfterSha256": "6644e61234b88088d6e934a66c47037d775f2b2dbd7fc2a0d255c106952d8551",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            378
+          ],
+          [
+            14,
+            110,
+            365,
+            378
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          284
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "COM-M01",
+        "COM-M02",
+        "COM-R01",
+        "COM-R02",
+        "COM-C02"
+      ]
+    },
+    {
+      "i": 33,
+      "route": "pages/referral/index",
+      "name": "loading",
+      "native": "sim/frames/33-probe-loading.png",
+      "prefix": "33-loading",
+      "context": {
+        "fixtureSha256": "403c5a98ec9efc2828222b68f2913ca1ae77edbdba11c26c7d83f6de440df289",
+        "copySha256": "23d3efe3eff03b65ed4745c7b6ab38ddc7340a0a2952151e2373da8684f67d8a",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "0a825bd0feec9045174d4418e3d45b21fad9d37591f759e5d4b3dd19a1ef860f",
+      "comparison": "c5141c6e057e4c8d2a391779aaecaedb5720f04c34cc17319adef1f65d3780a3",
+      "nativeHash": "c3e4d2e285b00fe7ca1fdb871753f014b3019972f4f6550e16b9b9332ac12564",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/referral/index",
+        "state": "loading",
+        "phase": "lookup",
+        "role": "member",
+        "top": 0,
+        "load": "explicit-preview-only",
+        "request": "GET /v1/me/referral/preview",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "previewCode": "CMG7WQ3M9K8X",
+        "pending": true,
+        "confirmation": false
+      },
+      "copy": [
+        "确认推荐人",
+        "会员推荐码",
+        "确认后不能更换推荐人。",
+        "CMG7WQ3M9K8X",
+        "不共享电话、地址、私聊或完整订单。",
+        "查看推荐人"
+      ],
+      "geometry": [
+        [],
+        [
+          [
+            28,
+            286,
+            337,
+            50
+          ]
+        ],
+        [
+          [
+            142,
+            61,
+            110,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。仅覆盖用户主动查询中的按钮反馈，禁止重复提交，不作为进入页面时的空白状态。",
+      "interaction": "查询期间禁用重复提交，不展示上次推荐码对应的人。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:55:51.289Z",
+        "method": "本次原图与冻结已审原图逐像素比对，仅排除系统时钟；本次网络和状态独立核对。",
+        "transcription": {
+          "method": "本次原图与冻结已审原图逐像素比对，仅排除系统时钟；本次网络和状态独立核对。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "872ba084bb13e9e018a8f002f6fd1a09d9b6a27a45deeb66296604f4b0602ef4",
+          "pixelsExcludingClock": 0,
+          "manualObservation": null
+        },
+        "marker": "合成码查询中的按钮忙碌",
+        "findings": "推荐码上方保留不可更改提示，查看推荐人显示转圈。返回 404，不证明绑定成功。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "75214d1052e29fa9be0daf4c41e2b037def9233921a4adb737ecc3ab6e8e4998",
+        "metricAfterSha256": "75214d1052e29fa9be0daf4c41e2b037def9233921a4adb737ecc3ab6e8e4998",
+        "flagsBefore": [
+          "busy"
+        ],
+        "flagsAfter": [
+          "busy"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 1,
+        "stableBounds": [
+          [
+            28,
+            286,
+            337,
+            50
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/referral/preview",
+        "readStatus": [
+          404
+        ],
+        "responseAfterFrameMs": [
+          254
+        ],
+        "limitation": "仅为合成推荐码发起预览后的按钮忙碌，后续返回 404，不代表查询成功或绑定。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "COM-M02",
+        "COM-R01",
+        "AUTH-RESTORE-03"
+      ],
+      "reviewedScope": "只验证主动查询时的防重与风险提示顺序。查询结束返回 404，没有成功绑定。"
+    },
+    {
+      "i": 34,
+      "route": "pages/community-compose/index",
+      "name": "loading",
+      "native": "sim/frames/34-probe-loading.png",
+      "prefix": "34-loading",
+      "context": {
+        "fixtureSha256": "0169f6bbb220b961d0467bbe4bbf7b5188b8878c1e74c8eb801ef6284a77e47f",
+        "copySha256": "da3cce9144e5038882d2b9d7562e04e104df563e298404bd7d6144130ac874d8",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "1cc189105872f1485bbfe1e9453f11a6cd53ca7881951381a1d5b2f15ec15157",
+      "comparison": "b9489452fd166ea4ce915a3e2011ddf355a61c26ee9b1c5657338d858a535d6c",
+      "nativeHash": "ce39d10bf0ca1f282091bb0bb14cdbeb552faa920d2b0e35e9a43d9f16967dcf",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/community-compose/index",
+        "state": "loading",
+        "phase": "submissions",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/ugc/posts",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "我的投稿",
+        "全部",
+        "草稿",
+        "发布中",
+        "待重新发布"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            174,
+            365,
+            302
+          ],
+          [
+            14,
+            174,
+            365,
+            302
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。首屏可见四个分类，默认全部，缩略图和稿件标题预留。",
+      "interaction": "读取本人草稿或准备图片时保留已输入内容，未完成的上传不能显示已发布。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:56:58.825Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "faf615371cb1bf7628b40a99d9712d5bd9d6d3d4dc9b27d74043f1766219928f",
+          "pixelsExcludingClock": 107554,
+          "manualObservation": "四项分类横向排列但对比较弱，下面三张图文卡右侧保留状态。"
+        },
+        "marker": "四个分类及投稿卡",
+        "findings": "四项分类横向排列但对比较弱，下面三张图文卡右侧保留状态。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "233c9f06a5d40777e42394e92c3aea6606a91517482e30892756e8cf8352d8f0",
+        "metricAfterSha256": "233c9f06a5d40777e42394e92c3aea6606a91517482e30892756e8cf8352d8f0",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            174,
+            365,
+            302
+          ],
+          [
+            14,
+            174,
+            365,
+            302
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/ugc/posts",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          286
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "COMPOSE-EDITOR-01",
+        "COMPOSE-ACTIONS-01",
+        "COMPOSE-ACTIONS-02",
+        "COMPOSE-ACTIONS-03",
+        "COMPOSE-PHOTO-DRAG-01",
+        "COMM-DIRECT-PUBLISH-02",
+        "COMPOSE-PUBLISH-RESULT-01"
+      ]
+    },
+    {
+      "i": 36,
+      "route": "pages/community-author/index",
+      "name": "loading",
+      "native": "sim/frames/36-probe-loading.png",
+      "prefix": "36-loading",
+      "context": {
+        "fixtureSha256": "5a3aefc98e9086ce5f832d6553de3e33eb10756f0fc2249f2a7c0e12cf354d2e",
+        "copySha256": "bdf6a1edc4e29c726ddaac359b9a908b1738432cb98cba9f9e12642f7ad1193f",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "c7d225907f7a1125b431be6608d394efbbbf3f674424ec0fd454fca96752edaa",
+      "comparison": "787908df6b66d8d8485a7e98a66e143e80d2585c1ba76ba87dcb4a6ad4686ae4",
+      "nativeHash": "31c4a201a627460921380110ce441f20154bf75f256da9630ab553dc3e8a7383",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/community-author/index",
+        "state": "loading",
+        "phase": "author",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/community/authors/ID",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "社区作者"
+      ],
+      "geometry": [
+        [
+          [
+            15,
+            110,
+            363,
+            595
+          ],
+          [
+            15,
+            110,
+            363,
+            595
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。资料保留头像、昵称和简介的轮廓，作品用双列首图占位。",
+      "interaction": "先核验作者标识再展示作品。资料未到时不沿用上一位作者的头像、简介或关注关系。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:57:00.924Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "831543514a9365d40e62f1f46b93f2f70c6e3fa6c73cda861ae72c40fafb2725",
+          "pixelsExcludingClock": 455812,
+          "manualObservation": "头像与简介分层清晰，首排作品左高右低，第二排没有独立摘要。"
+        },
+        "marker": "作者头像、简介与双列作品",
+        "findings": "头像与简介分层清晰，首排作品左高右低，第二排没有独立摘要。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "3ca806c539483b54b75de27e554cb795d7467c58807c079432f124508475de3d",
+        "metricAfterSha256": "3ca806c539483b54b75de27e554cb795d7467c58807c079432f124508475de3d",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            15,
+            110,
+            363,
+            595
+          ],
+          [
+            15,
+            110,
+            363,
+            595
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/community/authors/ID",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          278
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "COMM-STORY-IDENTITY-01",
+        "COMM-FOLLOW-02",
+        "COMM-FOLLOW-04",
+        "COMM-TAKEDOWN-APPEAL-01"
+      ],
+      "reviewedScope": "头像与简介留位，下方双列错落，未沿用旧关注关系和作者资料。"
+    },
+    {
+      "i": 37,
+      "route": "pages/community-review/index",
+      "name": "loading",
+      "native": "sim/frames/37-probe-loading.png",
+      "prefix": "37-loading",
+      "context": {
+        "fixtureSha256": "b962978bcf12f3bd5b401875158043d55d0b43f2950bed93f3427cac944b5eff",
+        "copySha256": "35a8952ac4771e285aab557a6f9222ae7d167a7f392be2d09db175364e3f6e41",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "181748d2d2151fd2739bb168a5d0055df40073a6151529fd99d09ef80e332217",
+      "comparison": "68b23d18f40b9a4599da6d0d19d85a00cda7291799eb6a3692295a190a10aaf3",
+      "nativeHash": "54dba98a2a7d8e73cf2e086465302360f630576b166d3f9946f2c20de616e7d8",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/community-review/index",
+        "state": "loading",
+        "phase": "reports",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/management/ugc/reports",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "举报与申诉",
+        "举报",
+        "申诉"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            162,
+            365,
+            280
+          ],
+          [
+            14,
+            162,
+            365,
+            280
+          ]
+        ],
+        [],
+        [
+          [
+            142,
+            61,
+            110,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。当前入口为举报与申诉，保留举报分类及处理记录轮廓，不带入精选评论正文。",
+      "interaction": "进入精选评论管理先读已公开分类。切换历史分类后，旧分类迟到数据不得插入新队列。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:57:02.971Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "21dedd0b4dd30c9cb1280cf6c34adaf52b44702b913cb45689fd2d593ce70b45",
+          "pixelsExcludingClock": 142242,
+          "manualObservation": "举报页签选中，四行事项没有头像，左侧两行摘要与右侧状态占位对齐。"
+        },
+        "marker": "举报分类与四条事项",
+        "findings": "举报页签选中，四行事项没有头像，左侧两行摘要与右侧状态占位对齐。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "c5ad7265a4ec299259ecb0b56ac5549158e38448641bb2a88022dfc54b48d67b",
+        "metricAfterSha256": "c5ad7265a4ec299259ecb0b56ac5549158e38448641bb2a88022dfc54b48d67b",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            162,
+            365,
+            280
+          ],
+          [
+            14,
+            162,
+            365,
+            280
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/management/ugc/reports",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          304
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "COMMENT-MGMT-01",
+        "COMMENT-ADMIN-01",
+        "COMM-TAKEDOWN-APPEAL-02",
+        "COMM-DIRECT-PUBLISH-04"
+      ]
+    },
+    {
+      "i": 38,
+      "route": "pages/community-activity/index",
+      "name": "loading",
+      "native": "sim/frames/38-probe-loading.png",
+      "prefix": "38-loading",
+      "context": {
+        "fixtureSha256": "cfdeb0c9f97f66921a166d395a1810c515abfd33400b344a3f4048aefc581e9b",
+        "copySha256": "e4ba76819392eefe08ddadeaed4232094333e4d8877517a6affa096b887cf66f",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "7747ace5244a39edffa53861f7d10cbf293f772c91276368be85d180b2499a6d",
+      "comparison": "5f5ea29c6091c39e146d4f957f832dd847e5918675f5b599b8c2d5dc568c950b",
+      "nativeHash": "34375b11f46adff387e0e1f0b58e07afedc6232cd3a6d7f9df3ad66bd345922d",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/community-activity/index",
+        "state": "loading",
+        "phase": "interaction",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/ugc/activity/comments",
+        "fixtureStage": "slow",
+        "selection": "531a187d7723b1042b59b860e0fe2cab89b7450f9a8234637d1c1b8b232a4a1c"
+      },
+      "copy": [
+        "互动记录",
+        "精选",
+        "投稿",
+        "评论",
+        "收藏",
+        "举报",
+        "申诉",
+        "屏蔽"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            224,
+            365,
+            288
+          ],
+          [
+            14,
+            224,
+            365,
+            288
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。本人投稿互动入口，评论为当前分类。",
+      "interaction": "首次打开默认读取本人精选评论，来源和分类切换过程中不显示其他来源的旧记录。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:57:05.004Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "7c1126464efd534ffe0c743bbb094d06f240231ee4abb46b4ea5a4e01a5259f7",
+          "pixelsExcludingClock": 1644,
+          "manualObservation": "投稿和评论双层选中，四个头像后为两行文字占位，没有单独状态列。"
+        },
+        "marker": "投稿与评论双层分类",
+        "findings": "投稿和评论双层选中，四个头像后为两行文字占位，没有单独状态列。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "915370220524a11de9cf811b24ab99cce869dcc495feeef9acf0b242b529c9fa",
+        "metricAfterSha256": "915370220524a11de9cf811b24ab99cce869dcc495feeef9acf0b242b529c9fa",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            224,
+            365,
+            288
+          ],
+          [
+            14,
+            224,
+            365,
+            288
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/ugc/activity/comments",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          237
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "ED-ACTIVITY-01",
+        "ED-ACTIVITY-02",
+        "ED-ACTIVITY-03",
+        "ED-ACTIVITY-04",
+        "COMM-STORY-COMMENT-01"
+      ]
+    },
+    {
+      "i": 39,
+      "route": "pages/management-finance/index",
+      "name": "loading",
+      "native": "sim/frames/39-probe-loading.png",
+      "prefix": "39-loading",
+      "context": {
+        "fixtureSha256": "da1a6047d0e091f8548b2616c139b2db81c433836499a071c30ce0b1d1450421",
+        "copySha256": "61f98e738abaccd6e2a93fccde9ffe89ead0f67aa70e4a4c77319c45fcee3a61",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "c1970b8e6895f76e52685e70a6715a8b8d7ff056f57aeb75ee54ad285f16aa00",
+      "comparison": "fab3baf56340068cb8571e5756fb08949b134424112f40f8faababaea0cf8645",
+      "nativeHash": "b7074f4b51921b122c610055a7cd6d0ac36dcd4dc9de545f867fbd7c3df9674a",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-finance/index",
+        "state": "loading",
+        "phase": "isolated-finance",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "b28f9743e68258d4ff6b2a429e57cfe1988285f2c4ecf9d03d0313afe0d28fbf"
+      },
+      "copy": [
+        "隔离资金核对",
+        "隔离测试数据，非真实资金"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            130,
+            365,
+            280
+          ],
+          [
+            14,
+            130,
+            365,
+            280
+          ]
+        ],
+        [],
+        [
+          [
+            131,
+            61,
+            132,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "仅供隔离验证的资金入口。保留隔离提示，未代办、退款或支付。",
+      "interaction": "先核验资金权限，再读取当前分类待办。结果未返回时不可执行退款决定或重试。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:57:07.021Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "043f6789993972891bd4ed3722f5d04b2762e731fd569572bfe424e3512dce9a",
+          "pixelsExcludingClock": 142504,
+          "manualObservation": "页面清楚标明隔离数据，只有四条待办轮廓。未展示真实资金信息。"
+        },
+        "marker": "隔离提示及权限列表",
+        "findings": "页面清楚标明隔离数据，只有四条待办轮廓。未展示真实资金信息。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "0cfb985ab57a04b57fc8763af1d58fd08fb23bd3655a9b4c4abc997d567755ab",
+        "metricAfterSha256": "0cfb985ab57a04b57fc8763af1d58fd08fb23bd3655a9b4c4abc997d567755ab",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            130,
+            365,
+            280
+          ],
+          [
+            14,
+            130,
+            365,
+            280
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          246
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "WX-PAY-MAKE-01",
+        "RBAC-01",
+        "IDEM-01",
+        "AFTERSALE-DIRECT-01"
+      ],
+      "reviewedScope": "权限核对中没有真实金额、退款或重试决定。仅验证初始读取。"
+    },
+    {
+      "i": 40,
+      "route": "pages/commission/index",
+      "name": "loading",
+      "native": "sim/frames/40-probe-loading.png",
+      "prefix": "40-loading",
+      "context": {
+        "fixtureSha256": "a0c5d311c9521bf8b1033cd1a6ad994c0f40a4e5e434b2195bf5adcd5e173c3f",
+        "copySha256": "9e5937681a9cd42828d77695e0c6a8f01f2b99489c29e1122742af2a90c1902a",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "389012d3e5a87c59cf943c4ff2efb15c60591133da58809a85d9780a22f1e496",
+      "comparison": "ce2e9eae24e0b818d3f4e7b4795f95e1e574d4f5bb095c8bb8c5c2f40e41a55f",
+      "nativeHash": "1b60a9d4e199b764f477dce5c9bf9bd2b946a49341fd4007ee9659579ae83c6e",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/commission/index",
+        "state": "loading",
+        "phase": "commission",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/commercial-membership",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "商业会员与佣金"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            450
+          ]
+        ],
+        [],
+        [
+          [
+            120,
+            61,
+            154,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。资格读取期间没有零余额或结算动作。",
+      "interaction": "在核对会员资格和原操作阶段，金额暂缺时保留占位，不显示零元或可提现。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:57:09.988Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "095f3fa73f15d5dcb047e7240510f473f452f0138bfe950e3061656bbfab0b9e",
+          "pixelsExcludingClock": 6696,
+          "manualObservation": "商业会员与佣金标题完整，余额摘要下为四行信息占位，未出现可提交动作。"
+        },
+        "marker": "资格摘要卡和四条佣金占位",
+        "findings": "商业会员与佣金标题完整，余额摘要下为四行信息占位，未出现可提交动作。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "f55caf7b17943219034f4b9f8f3566f57d89f6036bdd69f2f3c0a0b8e77cb284",
+        "metricAfterSha256": "f55caf7b17943219034f4b9f8f3566f57d89f6036bdd69f2f3c0a0b8e77cb284",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            450
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/commercial-membership",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          239
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "COM-M01",
+        "COM-C02",
+        "COM-C03",
+        "SO-WX-01"
+      ],
+      "reviewedScope": "余额和四行信息留位，未填零或提前给出提现入口。"
+    },
+    {
+      "i": 41,
+      "route": "pages/management-privacy/index",
+      "name": "loading",
+      "native": "sim/frames/41-probe-loading.png",
+      "prefix": "41-loading",
+      "context": {
+        "fixtureSha256": "bcd66a66e79c3e1424ec5c6dd241971de8a6f0a5ce76f77ff8f7a59cac40ee59",
+        "copySha256": "c158a323c9111f261acdcb4c930e2e581ad48a247c0716eb2009dd10e150f7cb",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "cad268a18eed8884dccad45deb8752a45c1f4b91296916b6e03ed3d5563f76ec",
+      "comparison": "a0939b33f8cd225899968244263f55fb4e3199372200f1133ead1e8a0e596501",
+      "nativeHash": "ae0d325b24154b64215b1c6502e860e992c932f1b0f689b3015964ab1fb5a40c",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-privacy/index",
+        "state": "loading",
+        "phase": "privacy",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "隐私请求"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            280
+          ],
+          [
+            14,
+            110,
+            365,
+            280
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。先预留期限与主体行，权限未返回前不出现申请人。",
+      "interaction": "先核验受理权限再显示待办。根据会员和申请双重定位，不能加载其他人的请求。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:57:11.968Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "679537ab1da79bee49d6db5baba9807cb76db0a8e83e6e6a956a6c53a2f3049b",
+          "pixelsExcludingClock": 22922,
+          "manualObservation": "四条记录保留两行摘要与右侧状态，未显示隐私请求正文。"
+        },
+        "marker": "四条隐私请求摘要行",
+        "findings": "四条记录保留两行摘要与右侧状态，未显示隐私请求正文。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "0bc67945c36fae5d6e841c92217a7205851be6e2a9e05829f06a2020de1d10dc",
+        "metricAfterSha256": "0bc67945c36fae5d6e841c92217a7205851be6e2a9e05829f06a2020de1d10dc",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            280
+          ],
+          [
+            14,
+            110,
+            365,
+            280
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          277
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "P20",
+        "UM-05",
+        "UM-06",
+        "AUTH-PRIVACY-01"
+      ]
+    },
+    {
+      "i": 42,
+      "route": "pages/aftersale/index",
+      "name": "loading",
+      "native": "sim/frames/42-probe-loading.png",
+      "prefix": "42-loading",
+      "context": {
+        "fixtureSha256": "bf2274acedc7156c9afb368382d39e80c81b88641e88a06e68049d50adb60677",
+        "copySha256": "d3ae8235a8f7df444f424739d76fc4f48ddd2acd28955f6bd740da116bf6fd69",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "23325a5bf133eca0c852ef4c6f284d145cd730d052b24b84d4768ad4ee0fe4bb",
+      "comparison": "3e57be825c7007dad52c398193bbecd1b8d40d7330217c6b3041a4225617264f",
+      "nativeHash": "a65c6517a2a56297151e80872f4782a3721f8febd1c658d1c5f3a9e7c5b9bdbb",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/aftersale/index",
+        "state": "loading",
+        "phase": "aftersale",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/aftersales",
+        "fixtureStage": "slow",
+        "selection": "26c994396ba401200fd861a0f0d970a8babfeea53370b96e1c8ced46e1efc147"
+      },
+      "copy": [
+        "订单售后"
+      ],
+      "geometry": [
+        [
+          [
+            16,
+            114,
+            361,
+            389
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。售后订单按商品分组留位，不填入退货地址或物流。",
+      "interaction": "读取订单、退货指引或可约时段期间，禁止按旧地址、旧时段提交或重复预约。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:57:13.970Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "5b61611a5a3520fb27197ca760f9797138a8f1c7e7666d82ce23abe7cab941a3",
+          "pixelsExcludingClock": 2899,
+          "manualObservation": "三张卡在左侧预留缩略图和商品说明，顶栏与右侧对应订单状态和金额。"
+        },
+        "marker": "三张售后订单",
+        "findings": "三张卡在左侧预留缩略图和商品说明，顶栏与右侧对应订单状态和金额。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "460bcfc4f7a52653e8d16469ab8f75c2bda764b4e9f936284be7e5e07291ff22",
+        "metricAfterSha256": "460bcfc4f7a52653e8d16469ab8f75c2bda764b4e9f936284be7e5e07291ff22",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            16,
+            114,
+            361,
+            389
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/aftersales",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          257
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "AFTERSALE-DIRECT-01",
+        "AFTERSALE-RETURN-01",
+        "AFTERSALE-RETURN-02",
+        "AFTERSALE-RETURN-03",
+        "SUPPORT-AFTERSALE-CLOSE-01"
+      ]
+    },
+    {
+      "i": 43,
+      "route": "pages/management-fulfillment/index",
+      "name": "loading",
+      "native": "sim/frames/43-probe-loading.png",
+      "prefix": "43-loading",
+      "context": {
+        "fixtureSha256": "56b8b742a197cf2ade9ab2c6270b65a4f393e1b640c9183f132e09797cc37bf6",
+        "copySha256": "cda6f64e6f874c90354f4c5e4e1b5d637dc3164f3dc7b6ac2de3877be7b00393",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "ed12e12670c40b5e9c06876bf91ce23a387f46006e3c1c8cffbcbf503e20aa0c",
+      "comparison": "320df362fdc55f36897cfca4402b054379722d2ce1ef09d53ad0b3819a00e079",
+      "nativeHash": "0ac1adbb73b3ab93cd95a8a456a3cad80854627c252a3388e8045837e6c00956",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-fulfillment/index",
+        "state": "loading",
+        "phase": "dispatch",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "批量发货"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            302
+          ],
+          [
+            14,
+            110,
+            365,
+            302
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。履约权限读取时使用商品及双行记录位置，无真实运单和交寄记录。",
+      "interaction": "核对权限和订单期间保留筛选值，禁用导出与确认登记，不能提交旧查询结果。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:57:16.066Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "43c3c4ca10431892577acad5168142adb838ea35a5af12f3742b3f7108abb0be",
+          "pixelsExcludingClock": 74318,
+          "manualObservation": "三行图文卡留有小图、两条文字和右侧位置，未出现登记或上传入口。"
+        },
+        "marker": "三张商品信息与状态占位",
+        "findings": "三行图文卡留有小图、两条文字和右侧位置，未出现登记或上传入口。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "942202482352f2a3ad37b517c649a1d21c86f00b6c50b358dab0864a476fbf1e",
+        "metricAfterSha256": "942202482352f2a3ad37b517c649a1d21c86f00b6c50b358dab0864a476fbf1e",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            302
+          ],
+          [
+            14,
+            110,
+            365,
+            302
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          273
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "SHIP-XLSX-01",
+        "SHIP-XLSX-02",
+        "SHIP-XLSX-03",
+        "SHIP-XLSX-04",
+        "SHIP-XLSX-05",
+        "SHIP-XLSX-06"
+      ]
+    },
+    {
+      "i": 44,
+      "route": "pages/management-points/index",
+      "name": "loading",
+      "native": "sim/frames/44-probe-loading.png",
+      "prefix": "44-loading",
+      "context": {
+        "fixtureSha256": "3c9f004aed4fe25aefa41027ebb9450a5df6b7f02d828bd58d7a43d8359a4fb5",
+        "copySha256": "79b992892349f581bd72949709251164b0bc51155cc87d9229f01e4af5a14623",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "114cc783835253d7b70207368e7e72653e6114dc749ac9cc34626d07b09caef7",
+      "comparison": "a17cc4b7388b504b3957b1f32a93a5d3f080e984b3d6952003906026f5087d6b",
+      "nativeHash": "a3c4c065d8596481817a58155528988139480224f15e506b1ffca02db8b9fcf4",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-points/index",
+        "state": "loading",
+        "phase": "points-management",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "积分管理"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            302
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。积分管理初始核权阶段不填入兑换单或商品记录。",
+      "interaction": "按当前操作人核对兑换、规则与建议权限，原版本未返回前不开放复核。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:57:18.085Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "48a50791de7ecee743098306b405752594ddd76169c796d4f33cdd4e6e7df09c",
+          "pixelsExcludingClock": 75533,
+          "manualObservation": "顶部三张白卡的缩略图和右侧状态对齐，未提前展示兑换及积分调整。"
+        },
+        "marker": "三张积分商品卡",
+        "findings": "顶部三张白卡的缩略图和右侧状态对齐，未提前展示兑换及积分调整。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "9e91d37a6908a089f90da7e0cc5fc422bacdc9d559259a4126c3ed7a85100c63",
+        "metricAfterSha256": "9e91d37a6908a089f90da7e0cc5fc422bacdc9d559259a4126c3ed7a85100c63",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            302
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          257
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "PTS-CLUB-10",
+        "PTS-LEDGER-01",
+        "PTS-TASK-03",
+        "PTS-REDEEM-01"
+      ]
+    },
+    {
+      "i": 45,
+      "route": "pages/sharing-officer/index",
+      "name": "loading",
+      "native": "sim/frames/45-probe-loading.png",
+      "prefix": "45-loading",
+      "context": {
+        "fixtureSha256": "f128007a40a1438fe0c6a9cd4e1fdbf6388a422989236d13fb8207ad91606a7b",
+        "copySha256": "d42185f5a43c85ec627eb5f855d5821af7467238feb15311292207132296a4be",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "66a77e98da4d66ac34b4d64d1b552550473c7dda8793d2b0349793f327edb9da",
+      "comparison": "bb810e2563396e3d4022f810b6bae59e5dd2655365cf7bc8ecc6f07b302b8856",
+      "nativeHash": "c95e84e39bb78889177548204e55c93d5437062b63e980306d800f11aa28d6d9",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/sharing-officer/index",
+        "state": "loading",
+        "phase": "wallet",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/sharing-officer",
+        "fixtureStage": "slow",
+        "selection": "32528254b8f7d6bcf69c7b1745daced3855c67e7234bdb0e45096b55714b7809"
+      },
+      "copy": [
+        "分享官"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            488
+          ],
+          [
+            14,
+            110,
+            365,
+            488
+          ]
+        ],
+        [],
+        [
+          [
+            164,
+            61,
+            66,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。钱包轮廓与商品列表分开；账户数据未核实前不显示数字或可提入口。",
+      "interaction": "进入推广页先核对本人资格、协议和可提原单数。未返回前禁用提取，不显示上个账号金额。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:57:20.172Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "806467d9c60f8e21246f57d441472f7b4b2657269f6d9f097a0adc58f0390d20",
+          "pixelsExcludingClock": 1813,
+          "manualObservation": "分类短条和大号余额卡在上，下方三行推广商品占位，无提现按钮。"
+        },
+        "marker": "分类短条、余额卡和图文商品行",
+        "findings": "分类短条和大号余额卡在上，下方三行推广商品占位，无提现按钮。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "f4e31407defb724ca5f0601d2790dbafa9a5e4d2fd08c698bbf3e2e0e3695591",
+        "metricAfterSha256": "f4e31407defb724ca5f0601d2790dbafa9a5e4d2fd08c698bbf3e2e0e3695591",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            488
+          ],
+          [
+            14,
+            110,
+            365,
+            488
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/sharing-officer",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          242
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "SO-WX-02",
+        "SO-WX-03",
+        "SO-WX-15",
+        "SO-WX-16",
+        "SO-WX-18",
+        "SO-WX-19",
+        "SO-WX-24",
+        "SO-WX-25"
+      ],
+      "reviewedScope": "资格与收益读取中只有分类、卡位和商品行，没有旧余额、旧订单数或可提款按钮。"
+    },
+    {
+      "i": 46,
+      "route": "pages/management-sharing/index",
+      "name": "loading",
+      "native": "sim/frames/46-probe-loading.png",
+      "prefix": "46-loading",
+      "context": {
+        "fixtureSha256": "58f73cec9716fe76ea86b31757f03a7402f5f1c7590f9731fd2873385f7a4687",
+        "copySha256": "c6f0ab7bd51cf095ae2b2a7d3c335cc86ed8098063b87c6aff4e0d440b213c53",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "eed0a311bd8d54664fc52bba4fad3d4f2e3123fd964299863c52f646c0b1aae3",
+      "comparison": "4aa2f424ee3eda588d7f756af111149a897e84ae3610163cdb45eadb2cf69705",
+      "nativeHash": "c01ab35fd80ed534d65e34e5fa25c5593275c27b80ad598ae417b6e4d24f7cbe",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-sharing/index",
+        "state": "loading",
+        "phase": "officers",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "b59baf885c35645f35b87680c46a404008da919b63743e2cf7da644e69907f99"
+      },
+      "copy": [
+        "分享官管理"
+      ],
+      "geometry": [
+        [
+          [
+            14,
+            110,
+            365,
+            288
+          ],
+          [
+            14,
+            110,
+            365,
+            288
+          ]
+        ],
+        [],
+        [
+          [
+            142,
+            61,
+            110,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 D。首次核权保留身份列表，未授权前不展示明细与分账。",
+      "interaction": "先按权限加载分类，切换分享官或订单时清掉前一对象的详情，金额未核对不临时显示为零。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:57:22.201Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "871d45ded012cbc372fba8938032ff821cef8c2e7c33112c61e4c1e251c908c9",
+          "pixelsExcludingClock": 31660,
+          "manualObservation": "四条分享官记录左侧为头像和两行说明，未显示用户编号或金额。"
+        },
+        "marker": "分享官身份列表",
+        "findings": "四条分享官记录左侧为头像和两行说明，未显示用户编号或金额。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "3ab09d08c926f830c5aa9cd618b6a859af91bf63aad31f0a920cdcca5525f101",
+        "metricAfterSha256": "3ab09d08c926f830c5aa9cd618b6a859af91bf63aad31f0a920cdcca5525f101",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            14,
+            110,
+            365,
+            288
+          ],
+          [
+            14,
+            110,
+            365,
+            288
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/me/authority",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          312
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "SO-V2-ADMIN-REVIEW-02",
+        "SO-V2-VERIFY-01",
+        "SO-WX-05",
+        "SO-WX-07",
+        "SO-WX-15",
+        "SO-WX-21",
+        "SO-WX-22"
+      ]
+    },
+    {
+      "i": 47,
+      "route": "pages/management-community/index",
+      "name": "loading",
+      "native": "sim/frames/47-probe-loading.png",
+      "prefix": "47-loading",
+      "context": {
+        "fixtureSha256": "71a3acf94c23fb5538367406f61bad181891eddefc51fa4f3bb3168e4aff1f3e",
+        "copySha256": "e17bf680ffc100b5fd0b7891e778b5aa1d0ccba0248ffa211c6aa11b12d64237",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "0c78527c7769704f1b8ea74393e99039dda2fbfc589feec9b82be20394a596c7",
+      "comparison": "1b2332b4b4d3fd09542f4b35f603df297c511ed0e746b65df68b309beaaa34bd",
+      "nativeHash": "39a3d7c5d4d4b0ca01d3cd3cefa09695cf379535fbf158fb9ba0217b9a988e6a",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-community/index",
+        "state": "loading",
+        "phase": "community-management",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/management/ugc/posts",
+        "fixtureStage": "slow",
+        "selection": "d109ed85ec2bb08f24704f425274d71cea3f847f0be45e9871412c2996f45177"
+      },
+      "copy": [
+        "社区管理",
+        "搜索帖子或作者",
+        "搜索",
+        "推荐",
+        "精选",
+        "已下架",
+        "举报与申诉"
+      ],
+      "geometry": [
+        [
+          [
+            26,
+            259,
+            66,
+            66
+          ],
+          [
+            102,
+            263,
+            265,
+            12
+          ],
+          [
+            102,
+            286,
+            265,
+            12
+          ],
+          [
+            102,
+            309,
+            170,
+            12
+          ],
+          [
+            26,
+            431,
+            66,
+            66
+          ],
+          [
+            102,
+            435,
+            265,
+            12
+          ],
+          [
+            102,
+            458,
+            265,
+            12
+          ],
+          [
+            102,
+            481,
+            170,
+            12
+          ],
+          [
+            26,
+            603,
+            66,
+            66
+          ],
+          [
+            102,
+            607,
+            265,
+            12
+          ],
+          [
+            102,
+            630,
+            265,
+            12
+          ],
+          [
+            102,
+            653,
+            170,
+            12
+          ]
+        ],
+        [
+          [
+            335,
+            106,
+            44,
+            44
+          ],
+          [
+            305,
+            201,
+            74,
+            44
+          ]
+        ],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 B。搜索、分类和治理入口在上，帖子与摘要分开预留。",
+      "interaction": "进入管理页按推荐位置读取公开帖子。核对权限前不展示上个管理员的作者、正文及处置操作。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:57:24.262Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "609a3635bddaacee8cb7da75b407f3b6c1cacaedd44f227a9cb474a4c6c4eca4",
+          "pixelsExcludingClock": 65330,
+          "manualObservation": "推荐分类选中，举报与申诉入口靠右，三张卡片底部的留白偏多。"
+        },
+        "marker": "查询、推荐页签和三张内容卡",
+        "findings": "推荐分类选中，举报与申诉入口靠右，三张卡片底部的留白偏多。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "4206734f25f5ea59f0eca9ebb21508ed40dc4c8f92fca560deded82ad2034a9e",
+        "metricAfterSha256": "4206734f25f5ea59f0eca9ebb21508ed40dc4c8f92fca560deded82ad2034a9e",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            26,
+            259,
+            66,
+            66
+          ],
+          [
+            102,
+            263,
+            265,
+            12
+          ],
+          [
+            102,
+            286,
+            265,
+            12
+          ],
+          [
+            102,
+            309,
+            170,
+            12
+          ],
+          [
+            26,
+            431,
+            66,
+            66
+          ],
+          [
+            102,
+            435,
+            265,
+            12
+          ],
+          [
+            102,
+            458,
+            265,
+            12
+          ],
+          [
+            102,
+            481,
+            170,
+            12
+          ],
+          [
+            26,
+            603,
+            66,
+            66
+          ],
+          [
+            102,
+            607,
+            265,
+            12
+          ],
+          [
+            102,
+            630,
+            265,
+            12
+          ],
+          [
+            102,
+            653,
+            170,
+            12
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/management/ugc/posts",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          323
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。"
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "COMM-ADMIN-POST-01",
+        "COMM-ADMIN-POST-02",
+        "COMM-ADMIN-POST-03",
+        "COMM-ADMIN-POST-04",
+        "COMM-TAKEDOWN-APPEAL-02"
+      ]
+    },
+    {
+      "i": 2,
+      "route": "pages/shop/index",
+      "name": "loading",
+      "native": "sim/frames/02-probe-loading.png",
+      "prefix": "02-loading",
+      "context": {
+        "fixtureSha256": "2b5d2bcc27452e9aa0122373c5c3af972b25d807983d1aa6c000f95b74fdc0ad",
+        "copySha256": "c4f5d63c45a64a7ea5485d81ba85a89100126a22d8e9ca707daea07704b592fe",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "357ab422352270ff0031f543e6bb2c2140865961d5d017db935cfbc017364a24",
+      "comparison": "ae74a57dedfcec62698b7a7bbbd78d1c1c8f89aa8cb2c2a0e48038db98fa4b32",
+      "nativeHash": "a513524c6639a77b8c1b6d231541c93385612eb6df721bb305d358d3bed71862",
+      "fixture": {
+        "seedSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/shop/index",
+        "state": "loading",
+        "phase": "catalog",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/catalog",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "商城",
+        "AIGERONG 爱格荣",
+        "我的订单",
+        "净润小紫瓶 280mL",
+        "买 280 mL，享 600 mL",
+        "头皮紧致修护精华液",
+        "买正装头皮精华，赠洗护双正装",
+        "护理",
+        "商城",
+        "社区",
+        "我的"
+      ],
+      "geometry": [
+        [
+          [
+            15,
+            158,
+            363,
+            3
+          ]
+        ],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "source": "选稿 C。保留品牌、目录图和公开的规格说明，价格及上沿短条为占位。 采后仅纠正预设抄录，名称及促销语逐字段取自预采前已冻结的商品独立设计合同。",
+      "interaction": "商品目录未返回时为两款首图保留比例，不将静态图片视为已有库存或可购买的证明。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T15:55:57.674Z",
+        "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+        "transcription": {
+          "method": "本次原图逐页核对文字和布局，重新核实本次网络和状态。",
+          "source": "8a9b13c283849574e560148d7100b7c3c43e3d3632132f3b6053f03482a6bbe4",
+          "priorReviewSha256": "135fae9e99d9fc640ad5009d47bfaf5ed95bf22020ce1a6c4900691ed7b515e0",
+          "diffSha256": "2a010bea9f6496078730f5623388fa27fad1c5ab0c1c636be94aaf807a84be09",
+          "pixelsExcludingClock": 5445,
+          "manualObservation": "两张商品图下都有价格占位。第一款标题规格 280mL，精华促销尾部正装换行。"
+        },
+        "marker": "商品图保留，两条价格短条",
+        "findings": "采后仅纠正独立稿中两处商品文案抄录。精华赠品说明实样折为两行，预设单行。",
+        "checkedErrorKeys": [
+          "clearError",
+          "clearErrorKind",
+          "clearAddressFields"
+        ],
+        "metricBeforeSha256": "d87f3cbb570d2fcf9f83de6eccd700af328df1274b2b84f5b89c83576c47e9f5",
+        "metricAfterSha256": "d87f3cbb570d2fcf9f83de6eccd700af328df1274b2b84f5b89c83576c47e9f5",
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "frameSize": [
+          670,
+          1450
+        ],
+        "dimensionGroup": 0,
+        "stableBounds": [
+          [
+            15,
+            158,
+            363,
+            3
+          ]
+        ],
+        "readCount": 1,
+        "readRoute": "/v1/catalog",
+        "readStatus": [
+          200
+        ],
+        "responseAfterFrameMs": [
+          272
+        ],
+        "limitation": "仅记录实样和独立预期的静帧差异。未验证扫光相位、时长、真实用户或后续操作。",
+        "correction": {
+          "originalInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+          "originalFrameSha256": "2cf06741191e4ee49f9fed33f5d8a1b7494985e44625607f92c09138f7307eee",
+          "originalCopySha256": "231d5df08596dd0ebff59d8606cb7881fe7a4c2024458e9a083a3229150481f8",
+          "contract": "../../../docs/design/native-reference/community.json",
+          "contractSha256": "5ccb6f7196b0de0eb27236863017b41c1148dd20ff947b6b03b305f7e623eb1f",
+          "fieldSources": "id=2, blocks where type=row, indices [1,3]",
+          "amendments": [
+            {
+              "index": 3,
+              "from": "净润小紫瓶 280 mL",
+              "to": "净润小紫瓶 280mL"
+            },
+            {
+              "index": 6,
+              "from": "买精华，赠洗护双正装",
+              "to": "买正装头皮精华，赠洗护双正装"
+            }
+          ],
+          "identicalReplay": "2cf06741191e4ee49f9fed33f5d8a1b7494985e44625607f92c09138f7307eee",
+          "changedTextPixels": 4723,
+          "scriptSha256": "10b704e437abd939aefde790f257f3af39300d5e7c6dc91f3265d0c3a23fb0e2",
+          "note": "采集后校正预设抄录，仅替换两处文字，价位仍为空白短条。保留冻结底稿的颜色、静态组件、图片和排版。不作为采前已渲染的新版图。"
+        }
+      },
+      "sourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "independentInputSha256": "20196bcb846c547c1302a0ddfb44541239584d58e6cad3bc79d3262b47019ad0",
+      "prd": [
+        "SHOP-NAV-01",
+        "SHOP-MEDIA-01",
+        "CARE-CAMPAIGN-05",
+        "COM-DISPATCH-30"
+      ],
+      "reviewedScope": "原始两款商品名与赠品说明完整，按真实行数换行。两组主图、价格占位在屏内，未带出旧价。校对稿的文案抄录差异单独留痕。"
+    }
+  ]
+}

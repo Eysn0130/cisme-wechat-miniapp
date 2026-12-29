@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import {beforeEach,describe,expect,it,vi}from'vitest';
-import { nativePageTemplate } from "../helpers/native-page-template";
+import { nativePageTemplate, nativePageComponents } from "../helpers/native-page-template";
 vi.mock('../../apps/miniprogram/services/layout',()=>({shouldReduceMotion:()=>false,currentChromeStyle:()=>''}));
 vi.mock('../../apps/miniprogram/services/member-avatar',()=>({defaultMemberAvatar:'local-avatar',clearMemberAvatarCache:vi.fn(),localMemberAvatar:async()=> 'local-avatar'}));
 let runtime:any,storage:Map<string,unknown>,wxMock:any,page:any,capabilities:string[],holdAuthority:any;
@@ -34,7 +34,7 @@ it.each(['member.manage','commission.read','commission.rate.manage','commission.
  capabilities=[capability];
  await import('../../apps/miniprogram/pages/management/index');
  await page.load();
- const rendered=simulate.render(simulate.load({template:nativePageTemplate("apps/miniprogram/pages/management/index.wxml"),data:page.data}));
+ const rendered=simulate.render(simulate.load({template:nativePageTemplate("apps/miniprogram/pages/management/index.wxml"),data:page.data,usingComponents:nativePageComponents(simulate)}));
  rendered.attach(document.body);
  try{
   expect(rendered.dom.textContent).toContain("会员与积分");

@@ -2,8 +2,8 @@
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="management-ui member-shell" style="{{chromeStyle}}">
   <view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button><text class="topbar__title">成员详情</text></view>
   <view class="page page--stack member-page">
-    <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在加载成员详情…"><view class="page-read-loading__indicator"/></view>
-    <view wx:if="{{error}}" class="state state--error" aria-live="assertive"><text>{{error}}</text><button wx:if="{{!id}}" class="text-button" bindtap="back">返回</button><button wx:else class="text-button" bindtap="load">重新加载</button></view>
+    <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在加载成员详情…"><read-skeleton shape="person"/></view>
+    <block wx:if="{{error}}"><read-notice wx:if="{{!id || accessDenied}}" message="{{error}}" action="返回" bind:navigate="back"/><read-notice wx:else message="{{error}}" busy="{{loading}}" read-key="{{(!!id && !detail && !accessDenied && !rateFormVisible) ? 'load' : ''}}" bind:recover="load"/></block>
     <block wx:if="{{detail && !loading}}">
       <view class="member-hero">
         <member-avatar src="{{avatarSrc}}" kind="{{avatarKind}}" commercial="{{detail.member.commercialEligible}}" size="{{52}}" badge-size="{{34}}" decorative="{{true}}"/>
@@ -38,7 +38,7 @@
           <text wx:if="{{visibleCursor}}">已加载 {{visibleRows.length}}</text>
         </view>
         <text wx:if="{{section==='orders' && orderMode==='attributed-orders' && visibleRows.length}}" class="member-caveat">成交与佣金以核实付款和退款记录为准。</text>
-        <text wx:if="{{sectionLoading}}" class="member-empty">正在加载…</text>
+        <view wx:if="{{sectionLoading}}" aria-role="status" aria-label="正在读取详情"><read-skeleton shape="brief"/></view>
         <text wx:if="{{!sectionLoading && !visibleRows.length && !sectionError}}" class="member-empty">此分类暂无内容。</text>
         <button wx:for="{{visibleRows}}" wx:key="id" class="member-list-row member-list-button" data-id="{{item.id}}" bindtap="openRow">
           <view wx:if="{{section==='referrals'}}" class="member-referral">
@@ -70,7 +70,7 @@
           </block>
         </button>
         <button wx:if="{{visibleCursor&&!sectionError}}" class="text-button {{sectionLoadingMore?'control--disabled':''}}" bindtap="loadMoreSection" disabled="{{sectionLoadingMore}}" loading="{{sectionLoadingMore}}">加载更多</button>
-        <text wx:if="{{sectionError}}" class="state state--error" aria-live="assertive">{{sectionError}}</text><button wx:if="{{sectionError}}" class="text-button" bindtap="retrySection">重试</button>
+        <read-notice wx:if="{{sectionError}}" message="{{sectionError}}" busy="{{sectionLoading||sectionLoadingMore}}" read-key="{{(!!detail && !rateFormVisible && !busy) ? 'retrySection' : ''}}" bind:recover="retrySection"/>
       </view>
       <view wx:if="{{actionStatus}}" class="state" aria-live="polite">{{actionStatus}}</view><view wx:if="{{actionError}}" class="state state--error" aria-live="assertive">{{actionError}}</view>
     </block>

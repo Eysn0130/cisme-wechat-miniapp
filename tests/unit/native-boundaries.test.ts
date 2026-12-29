@@ -165,11 +165,10 @@ describe("native mini program boundary", () => {
       "management-product/index.wxml": 1,
       "order-detail/index.wxml": 3,
       "settings/index.wxml": 1,
-      "post/index.wxml": 1,
       "privacy-rights/index.wxml": 1,
       "management-privacy/index.wxml": 1,
       "management-fulfillment/index.wxml": 1,
-      "product/index.wxml": 3,
+      "product/index.wxml": 2,
       "referral/index.wxml": 2,
       "rewards/index.wxml": 3,
       "management-rewards/index.wxml": 8,
@@ -243,67 +242,73 @@ describe("native mini program boundary", () => {
   it("locks the per-route button action inventory and verifies every handler exists", async () => {
     const root = resolve("apps/miniprogram/pages");
     const expected: Record<string, string[]> = {
-      account: ["back", "openTerms", "openPrivacy", "openCrossBorder", "syncLegalDocuments", "openAccountHelp", "@contact", "restartLogin", "loginTap", "browseCommunity"],
-      "community-activity": ["back", "retry", "openPost", "deleteComment", "openPost", "removeSaved", "openAppealedPost", "unblock", "loadMore"],
-      commission: ["back", "load", "retryRuntime", "resolveRecovery", "loadRecovery", "showCreditForm", "closeCreditForm", "submitCredit", "cancelCredit", "retryCredits", "moreCredits", "showForm", "closeForm", "submit", "confirmReceipt", "retryList", "more"],
+      "community-compose/components/community-image-editor": ["cancel", "selectImage", "editImage", "cropImage", "toggleTool", "toggleTool", "toggleTool", "toggleTool", "setCover", "removeImage", "changeFilter", "changeOverlayColor", "changeSticker", "changeSticker", "changeOverlayPosition", "confirm"],
+      account: ["back", "openTerms", "openPrivacy", "openCrossBorder", "openAccountHelp", "@contact", "restartLogin", "loginTap", "browseCommunity"],
+      "community-activity": ["back", "openPost", "deleteComment", "openPost", "removeSaved", "openAppealedPost", "unblock", "loadMore"],
+      commission: ["back", "resolveRecovery", "loadRecovery", "showCreditForm", "closeCreditForm", "submitCredit", "cancelCredit", "moreCredits", "showForm", "closeForm", "submit", "confirmReceipt", "more"],
       "commission/components/officer-supplement": ["action","action"],
-      "community-author": ["back", "back", "load", "openSettings", "toggleFollow", "openBio", "openDrafts", "openActivity", "openPost", "openDrafts", "onReachBottom", "closeBio", "saveBio", "reloadBio"],
-      "community-compose": ["back", "showMyPosts", "retryPendingImageEdit", "discardPendingImageEdit", "openComposerMediaSettings", "retryChoosingMedia", "retryLoad", "verifyWriteResult", "reloadRemoteDraft", "startNew", "openDraft", "deleteListDraft", "loadMoreList", "openPublicationResult", "returnToCommunity", "editPendingPublication", "showMyPosts", "returnToCommunity", "submitAppeal", "retryPreview", "retryImage", "retryPreview", "removeImage", "addContent", "selectRewardKind", "selectRewardKind", "chooseExperienceProduct", "showMyPosts", "returnToCommunity", "refreshPublicGate", "saveDraft", "submit"],
+      "community-author": ["back", "back", "openSettings", "toggleFollow", "openBio", "openDrafts", "openActivity", "openPost", "openDrafts", "closeBio", "saveBio", "reloadBio"],
+      "community-compose": ["back", "showMyPosts", "retryPendingImageEdit", "discardPendingImageEdit", "openComposerMediaSettings", "retryChoosingMedia", "retryLoad", "verifyWriteResult", "reloadRemoteDraft", "startNew", "openDraft", "deleteListDraft", "loadMoreList", "openPublicationResult", "returnToCommunity", "editPendingPublication", "showMyPosts", "returnToCommunity", "submitAppeal", "retryImage", "removeImage", "addContent", "selectRewardKind", "selectRewardKind", "chooseExperienceProduct", "showMyPosts", "returnToCommunity", "saveDraft", "submit"],
       "community-post": ["back", "open"],
-      "community-review": ["back", "back", "load", "openEditorialArticle", "reviewEditorial", "reviewEditorial", "reviewEditorial", "deleteEditorial", "loadMoreEditorialQueue", "back", "loadGovernance", "openGovernanceTarget", "decideGovernance", "decideGovernance", "decideGovernance", "decideGovernance", "moreGovernance", "returnToCommunity"],
-      "community": ["openPointsGuide","selectMode","load","openPost","onReachBottom","openMyPosts","choosePublisherSource","choosePublisherSource","choosePublisherSource","openPublisherMediaSettings","retryPublisherMedia","closePublisherEntry"],
+      "community-review": ["back", "back", "openEditorialArticle", "reviewEditorial", "reviewEditorial", "reviewEditorial", "deleteEditorial", "loadMoreEditorialQueue", "back", "openGovernanceTarget", "decideGovernance", "decideGovernance", "decideGovernance", "decideGovernance", "moreGovernance", "returnToCommunity"],
+      "community": ["openPointsGuide", "selectMode", "openPost", "openMyPosts", "choosePublisherSource", "choosePublisherSource", "choosePublisherSource", "openPublisherMediaSettings", "retryPublisherMedia", "closePublisherEntry"],
       home: ["openSupport", "primaryAction", "openRecords", "retryCareMutation", "closeCareSession", "retryCareMutation", "toggleCareProduct", "continueCareUsage", "advanceCareStep", "selectAssessment", "submitCareSession"],
-      invite: ["back", "prepare", "@share", "copyReferralCode", "showPointsRules", "openReferralConfirm", "load", "toggleRuleDetails", "closePointsRules"],
-      legal: ["back", "load", "privacyRights"],
-      "management-member": ["back", "back", "load", "changeMembership", "changeMembership", "openRateForm", "selectOrderMode", "selectOrderMode", "openRow", "loadMoreSection", "retrySection", "closeRateForm", "selectRateMode", "selectRateMode", "closeRateForm", "submitRateForm"],
-      "management-members": ["back", "administratorSelect", "commercial", "openFilter", "toggleSelect", "openFields", "exportUsers", "retry", "tapPerson", "inspect", "exportUsers", "more", "more", "close", "resetFilter", "applyFilter", "toggleField", "applyFields"],
-      "management": ["back", "retry", "openSupport", "openAftersale", "openAftersale", "openAftersale", "openAftersale", "openAftersale", "openFinance", "openPrivacy", "openCatalog", "openOrders", "openAftersale", "openFinance", "openMembers", "openSharing", "openRewards", "openPoints", "openSupport", "openCommunityPosts", "openPrivacy", "retryRuntime"],
-      "management-community": ["back", "search", "openEditorialComments", "openGovernance", "refresh", "act", "act", "act", "onReachBottom", "closeDetail", "openOriginal"],
-      "management-catalog": ["back", "create", "load", "open", "loadMore"],
-      "management-product": ["back", "retryRead", "keepLocalDraft", "loadRemoteDraft", "save", "qualify", "qualify", "qualify", "publication", "publication", "inventory"],
-      "management-orders": ["back","openAftersale","openRewards","openFulfillment","clearDates","load","loadMore"],
-      "management-order-detail": ["back", "back", "load", "copyManagedNumber", "copyDeliveryAddress", "previewCaseImage", "retryCaseImages", "moreCaseImages", "decideAftersale", "openAftersale", "decideAftersale", "decideAftersale", "contactBuyer", "openAftersale", "retryShipment", "copyManagedWaybill", "reconcile", "openCorrection", "closeCorrection", "submitWithoutLogistics", "reconcile"],
-      aftersale: ["back", "retry", "submit", "reconcile", "open", "next", "chooseOrderItems", "toggleCaseProducts", "copyPickupWaybill", "cancelPickup", "openChat", "copyReturnTracking", "togglePickup", "loadPickupOptions", "bookPickup", "toggleMail", "copyReturnAddress", "submit", "submit", "submit", "openOrder", "openChat", "clearAttention", "retry", "submit", "reconcile", "selectStage", "open", "next", "copyOrder", "openOrder", "prepareAction", "openFinance", "openChat", "closeAction", "submitPrepared"],
-      "management-fulfillment": ["back", "retry", "retry", "openOrder", "next", "exportExcel", "chooseXlsx", "editImportedRows", "submit", "reconcileBatch", "newBatch", "openOrder"],
-      "management-privacy": ["back", "retry", "select", "loadMore", "executeCorrection", "submit", "closeDetail"],
-      "management-finance": ["back", "importBill", "importBill", "prepareCycle", "approveCycleMember", "retry", "openOrder", "decide", "decide", "decide", "operateIssue", "operateIssue", "loadMore"],
+      invite: ["back", "prepare", "@share", "copyReferralCode", "showPointsRules", "openReferralConfirm", "toggleRuleDetails", "closePointsRules"],
+      legal: ["back", "privacyRights"],
+      "management-member": ["back", "back", "changeMembership", "changeMembership", "openRateForm", "selectOrderMode", "selectOrderMode", "openRow", "loadMoreSection", "closeRateForm", "selectRateMode", "selectRateMode", "closeRateForm", "submitRateForm"],
+      "management-members": ["back", "administratorSelect", "commercial", "openFilter", "toggleSelect", "openFields", "exportUsers", "tapPerson", "inspect", "exportUsers", "more", "close", "resetFilter", "applyFilter", "toggleField", "applyFields"],
+      "management": ["back", "openSupport", "openAftersale", "openAftersale", "openAftersale", "openAftersale", "openAftersale", "openFinance", "openPrivacy", "openCatalog", "openOrders", "openAftersale", "openFinance", "openMembers", "openSharing", "openRewards", "openPoints", "openSupport", "openCommunityPosts", "openPrivacy"],
+      "management-community": ["back", "search", "openEditorialComments", "openGovernance", "act", "act", "act", "onReachBottom", "closeDetail", "openOriginal"],
+      "management-catalog": ["back", "create", "open", "loadMore"],
+      "management-product": ["back", "keepLocalDraft", "loadRemoteDraft", "save", "qualify", "qualify", "qualify", "publication", "publication", "inventory"],
+      "management-orders": ["back", "openAftersale", "openRewards", "openFulfillment", "clearDates", "loadMore"],
+      "management-order-detail": ["back", "back", "copyManagedNumber", "copyDeliveryAddress", "previewCaseImage", "moreCaseImages", "decideAftersale", "openAftersale", "decideAftersale", "decideAftersale", "contactBuyer", "openAftersale", "copyManagedWaybill", "reconcile", "openCorrection", "closeCorrection", "submitWithoutLogistics", "reconcile"],
+      aftersale: ["back", "submit", "reconcile", "open", "next", "chooseOrderItems", "toggleCaseProducts", "copyPickupWaybill", "cancelPickup", "openChat", "copyReturnTracking", "togglePickup", "bookPickup", "toggleMail", "copyReturnAddress", "submit", "submit", "submit", "openOrder", "openChat", "clearAttention", "submit", "reconcile", "selectStage", "open", "next", "copyOrder", "openOrder", "prepareAction", "openFinance", "openChat", "closeAction", "submitPrepared"],
+      "management-fulfillment": ["back", "retry", "openOrder", "next", "exportExcel", "chooseXlsx", "editImportedRows", "submit", "reconcileBatch", "newBatch", "openOrder"],
+      "management-privacy": ["back", "select", "loadMore", "executeCorrection", "submit", "closeDetail"],
+      "management-finance": ["back", "importBill", "importBill", "prepareCycle", "approveCycleMember", "openOrder", "decide", "decide", "decide", "operateIssue", "operateIssue", "loadMore"],
       "management-support": ["back", "dismiss", "open"],
-      "management-support-chat": ["back", "openConversationMenu", "loadOlder", "toggleAftersalePreview", "retry", "openManageAftersale", "selectReplyTarget", "previewImage", "openOrder", "retrySend", "retry", "jumpToLatest", "send", "claim", "closeContext", "approveReturn", "selectReturnCase", "openManageAftersale", "sendReturnInstruction", "closeAftersales"],
+      "management-support-chat": ["back", "openConversationMenu", "loadOlder", "toggleAftersalePreview", "openManageAftersale", "selectReplyTarget", "previewImage", "openOrder", "retrySend", "jumpToLatest", "send", "claim", "closeContext", "approveReturn", "selectReturnCase", "openManageAftersale", "sendReturnInstruction", "closeAftersales"],
       "management-points": ["back", "retryCommand", "choose", "more", "openOffer", "openOffer", "reviewSuggestion", "reviewSuggestion", "approve", "togglePolicy", "toggleHistory", "openPolicy", "feature", "close", "scanTracking", "selectCarrier", "fulfill", "propose", "close", "choosePromotion", "choosePromotion", "retryCommand", "saveOffer"],
-      "points": ["back","openRules","openLedger","openTask","openCommunity","openShop","openInvite","selectSource","loadMore","recoverGift","recoverGift","recoverGift","chooseGift","copyGiftTracking","loadGiftTracking","giftAction","giftAction","giftAction","openSupport","moreRedemptions","closeRules","closeGift","changeGiftQuantity","changeGiftQuantity","chooseAddress","openAddresses","redeemGift","closeSuggestion","submitSuggestion","toggleRule"],
-      post: ["replyComment", "deleteComment", "likeComment", "loginToViewComments", "back", "load", "openAuthor", "toggleFollow", "loadSocial", "copySource", "retryEditorialComments", "expandReplies", "loadMoreEditorialComments", "expandReplies", "load", "backToCommunity", "loadSocial", "cancelReply", "sendComment", "startComment", "toggleLike", "toggleSave", "openShareDestinations", "sendComment", "toggleLike", "toggleSave", "showComments", "openShareDestinations", "openShareDestinations", "load", "editOwn", "deleteOwn", "@share", "showTimelineGuide", "retryShare", "closeShareOverlay", "closeShareOverlay", "closeEditorialBlocks", "loadEditorialBlocks", "unblockEditorialAuthor", "loadMoreEditorialBlocks"],
-      "privacy-rights": ["back", "@contact", "openHistoricalOrders", "toggleRequestForm", "openSupport", "loadConsents", "submit", "startReply", "cancelReply", "sendReply", "viewSupplementary", "viewExport", "revokeExport", "retryExport", "changeManifestPage", "changeManifestPage", "sendManifestPage", "changePart", "changePart", "sendPart", "copyRequestId", "loadMore", "login"],
-      "product": ["back", "previewGallery", "selectGallery", "load", "openSku", "previewDetail", "load", "back", "openSupport", "buy", "closeSku", "selectSku", "decrease", "increase", "confirmSku"],
-      "product/reviews": ["refresh", "action", "action", "loadMore", "publish"],
-      "checkout": ["back", "retryLoad", "selectSku", "decrease", "increase", "editAddresses", "selectAddress", "retryLoad", "openCoupons", "loadCoupons", "confirmOrder", "requestQuote", "refreshQuote", "confirmOrder", "closeCoupons", "chooseCoupon", "chooseCoupon", "loadCoupons", "back", "retryLoad"],
-      orders: ["back", "load", "open", "openShop", "loadMore"],
+      "points": ["back", "openRules", "openLedger", "openTask", "openCommunity", "openShop", "openInvite", "selectSource", "loadMore", "recoverGift", "recoverGift", "recoverGift", "chooseGift", "copyGiftTracking", "loadGiftTracking", "giftAction", "giftAction", "giftAction", "openSupport", "moreRedemptions", "closeRules", "closeGift", "changeGiftQuantity", "changeGiftQuantity", "chooseAddress", "openAddresses", "redeemGift", "closeSuggestion", "submitSuggestion", "toggleRule"],
+      post: ["replyComment", "deleteComment", "likeComment", "loginToViewComments", "back", "openAuthor", "toggleFollow", "loadSocial", "copySource", "expandReplies", "loadMoreEditorialComments", "expandReplies", "backToCommunity", "loadSocial", "cancelReply", "sendComment", "startComment", "toggleLike", "toggleSave", "openShareDestinations", "sendComment", "toggleLike", "toggleSave", "showComments", "openShareDestinations", "openShareDestinations", "editOwn", "deleteOwn", "@share", "showTimelineGuide", "retryShare", "closeShareOverlay", "closeShareOverlay", "closeEditorialBlocks", "unblockEditorialAuthor", "loadMoreEditorialBlocks"],
+      "privacy-rights": ["back", "@contact", "openHistoricalOrders", "toggleRequestForm", "openSupport", "submit", "startReply", "cancelReply", "sendReply", "viewSupplementary", "viewExport", "revokeExport", "retryExport", "changeManifestPage", "changeManifestPage", "sendManifestPage", "changePart", "changePart", "sendPart", "copyRequestId", "loadMore", "login"],
+      "product": ["back", "previewGallery", "selectGallery", "openSku", "previewDetail", "back", "openSupport", "buy", "closeSku", "selectSku", "decrease", "increase", "confirmSku"],
+      "product/reviews": ["action", "action", "loadMore", "publish"],
+      "checkout": ["back", "retryLoad", "selectSku", "decrease", "increase", "editAddresses", "selectAddress", "openCoupons", "confirmOrder", "requestQuote", "refreshQuote", "confirmOrder", "closeCoupons", "chooseCoupon", "chooseCoupon", "back", "retryLoad"],
+      orders: ["back", "open", "openShop", "loadMore"],
       "order-detail": ["back", "back", "closeSupportSheet", "openFullAftersale", "copySheetReturnInstruction", "startSheetReapply", "chooseSheetQuantity", "chooseSheetQuantity", "submitSheetAftersale", "openOrderSupport", "closeTrackingHistory", "copyReceivingAddress", "toggleAddress", "openOrderSupport", "toggleLogistics", "copyWaybill", "showTrackingHistory", "openLogistics", "confirmWechatReceipt", "confirmReceipt", "openAftersale", "copyOrderNumber", "toggleOrderInfo", "toggleFulfillment", "showRefundForm", "closeRefundForm", "submitRefund", "loadMoreRefunds", "recheckPayment", "cancel", "preparePayment"],
-      "profile": ["openAccount", "openAccount", "openSettings", "openPoints", "load", "openSupport", "openOrders", "openSharingOfficer", "openMyReferrer", "openInvite", "openCommission", "retryAuxiliary", "openManagement", "openRewards", "openCommunityActivity", "openSettings"],
+      "profile": ["openAccount", "openAccount", "openSettings", "openPoints", "openSupport", "openOrders", "openSharingOfficer", "openMyReferrer", "openInvite", "openCommission", "openManagement", "openRewards", "openCommunityActivity", "openSettings"],
       progress: ["returnToCommunity"],
-      records: ["backRecords", "retryUsageRecords", "retryUsageRecords", "selectUsageDay", "retryUsageDate", "openUsageRecord", "goHome", "authenticate", "retryLoad", "closeUsageDetail", "openUsagePoints", "adjustUsageToday"],
+      records: ["backRecords", "selectUsageDay", "openUsageRecord", "goHome", "authenticate", "closeUsageDetail", "openUsagePoints", "adjustUsageToday"],
       referral: ["back", "preview", "confirm"],
-      settings: ["back", "copyMemberId", "openAccount", "openCareProfile", "openAddresses", "chooseAvatar", "removeAvatar", "clearBirthday", "saveProfile", "unbindPhone", "reloadProfile", "newAddress", "loadAddresses", "discardRecoveredAddressDraft", "restoreAddressDraft", "newAddress", "editAddress", "setDefaultAddress", "deleteAddress", "revoke", "openLegal", "openPrivacyRights", "openMemberManagement", "logout", "reauthenticate"],
-      shop: ["openOrders", "load", "openProduct"],
+      settings: ["back", "copyMemberId", "openAccount", "openCareProfile", "openAddresses", "chooseAvatar", "removeAvatar", "clearBirthday", "saveProfile", "unbindPhone", "reloadProfile", "newAddress", "discardRecoveredAddressDraft", "restoreAddressDraft", "newAddress", "editAddress", "setDefaultAddress", "deleteAddress", "revoke", "openLegal", "openPrivacyRights", "openMemberManagement", "logout", "reauthenticate"],
+      shop: ["openOrders", "openProduct"],
       submit: ["returnToCommunity"],
-      support: ["back", "resumeAftersale", "loadOlder", "openAftersaleCase", "openAftersaleCase", "toggleReturnInstruction", "openHelp", "previewImage", "openOrder", "retrySend", "retry", "retryHandoff", "jumpToLatest", "requestHuman", "startNewTopic", "retryImageUpload", "removeImage", "removeOrder", "openAttachmentSheet", "send", "chooseImage", "chooseImage", "openOrderPicker", "closeAttachmentSheet", "selectOrder", "loadMoreOrders", "openOrderPicker", "closeOrderPicker"],
-      "checkout/components/reward-checkout": ["load", "retryPending", "cancelPending", "openBundleSheet", "editAddresses", "selectAddress", "editSurvey", "viewClaim", "support", "viewCompleted", "confirm", "closeBundleSheet", "load", "previewBundle", "previewBundle", "chooseBundle", "support", "confirmBundle"],
-      "rewards": ["back", "load", "openWallet", "retryPending", "cancelPending", "openVoucher", "openClaim", "support", "openRules", "support", "openClaim", "loadMoreClaims", "useCoupon", "copyTracking", "openCoupons", "cancelClaim", "openReturn", "support", "receive", "closeRules", "support", "closeReturn", "submitReturn", "closeProducts", "openCouponProduct", "support"],
-      "management-order-detail/components/shipment-form": ["scan", "retry", "choose", "toggleManual", "submit"],
-      "management-rewards": ["back","retryLoad","reconcile","openIssue","openConfig","openConfig","openStock","openRevoke","loadMore","export","clearDates","openExportMenu","openBulk","exportNext","loadMore","closeSheet","reconcile","loadProducts","saveConfig","saveConfig","saveConfig","stockDirection","stockDirection","saveStock","@share","revoke","export","chooseBulkFile","@disabled","reconcile","toggleImportReady","toggleImportSkipped","closeSheet","confirmBulk","exportNext","copyDelivery","copyTracking","changeCorrection","changeCorrection","operate","operate"],
-      "sharing-officer": ["back", "retry", "recover", "recover", "giftDetails", "openLinkedReferrer", "open", "open", "retry", "openAgreement", "toggleRules", "requestAllProfit", "switchAgreement", "toggleAgreement", "openAgreement", "retry", "operate", "open", "openGiftSharing", "promote", "moreProducts", "openCustomer", "more", "detail", "more", "@share", "retryGiftShare", "close", "operate", "previewReferrer", "operate", "@share", "openTimeline", "purchases", "requestProfit", "confirmFromOrder", "toggleHistory", "moreHistory", "recover", "recover", "purchaseBack", "purchaseProduct", "purchases", "closeAgreement", "agree"],
-      "management-sharing/components/customer-manager": ["back", "recover", "recover", "retry", "choose", "choose", "choose", "choose", "more", "choose", "choose", "retry", "submit"],
-      "management-sharing": ["back", "retry", "recover", "recover", "selectOfficer", "openPolicy", "order", "more", "close", "refreshOfficerReview", "toggleOfficerRecord", "toggleOfficerRecord", "toggleOfficerRecord", "toggleOfficerRecord", "operate", "operate", "operate", "moreHistory", "operate", "recover", "recover", "operate", "chooseDecision", "chooseDecision", "toggleQualificationActions", "openCustomers", "chooseDecision", "chooseDecision", "chooseDecision"],
-      "management-members/commercial": ["back", "openGlobalRateForm", "togglePending", "reviewRate", "reviewRate", "loadMoreRates", "search", "load", "openMember", "loadMore", "closeGlobalRateForm", "closeGlobalRateForm", "submitGlobalRateForm"],
+      support: ["back", "resumeAftersale", "loadOlder", "openAftersaleCase", "openAftersaleCase", "toggleReturnInstruction", "openHelp", "previewImage", "openOrder", "retrySend", "retryHandoff", "jumpToLatest", "requestHuman", "startNewTopic", "retryImageUpload", "removeImage", "removeOrder", "openAttachmentSheet", "send", "chooseImage", "chooseImage", "openOrderPicker", "closeAttachmentSheet", "selectOrder", "loadMoreOrders", "closeOrderPicker"],
+      "checkout/components/reward-checkout": ["retryPending", "cancelPending", "openBundleSheet", "editAddresses", "selectAddress", "editSurvey", "viewClaim", "support", "viewCompleted", "confirm", "closeBundleSheet", "previewBundle", "previewBundle", "chooseBundle", "support", "confirmBundle"],
+      "rewards": ["back", "openWallet", "retryPending", "cancelPending", "openVoucher", "openClaim", "support", "openRules", "support", "openClaim", "loadMoreClaims", "useCoupon", "copyTracking", "openCoupons", "cancelClaim", "openReturn", "support", "receive", "closeRules", "support", "closeReturn", "submitReturn", "closeProducts", "openCouponProduct", "support"],
+      "management-order-detail/components/shipment-form": ["scan", "choose", "toggleManual", "submit"],
+      "management-rewards": ["back", "reconcile", "openIssue", "openConfig", "openConfig", "openStock", "openRevoke", "loadMore", "export", "clearDates", "openExportMenu", "openBulk", "exportNext", "loadMore", "closeSheet", "reconcile", "loadProducts", "saveConfig", "saveConfig", "saveConfig", "stockDirection", "stockDirection", "saveStock", "@share", "revoke", "export", "chooseBulkFile", "@disabled", "reconcile", "toggleImportReady", "toggleImportSkipped", "closeSheet", "confirmBulk", "exportNext", "copyDelivery", "copyTracking", "changeCorrection", "changeCorrection", "operate", "operate"],
+      "sharing-officer": ["back", "recover", "recover", "giftDetails", "openLinkedReferrer", "open", "open", "openAgreement", "toggleRules", "requestAllProfit", "switchAgreement", "toggleAgreement", "openAgreement", "operate", "open", "openGiftSharing", "promote", "moreProducts", "openCustomer", "more", "detail", "more", "@share", "retryGiftShare", "close", "operate", "previewReferrer", "operate", "@share", "openTimeline", "purchases", "requestProfit", "confirmFromOrder", "toggleHistory", "moreHistory", "recover", "recover", "purchaseBack", "purchaseProduct", "purchases", "closeAgreement", "agree"],
+      "management-sharing/components/customer-manager": ["back", "recover", "recover", "choose", "choose", "choose", "choose", "more", "choose", "choose", "retry", "submit"],
+      "management-sharing": ["back", "recover", "recover", "selectOfficer", "openPolicy", "order", "more", "close", "refreshOfficerReview", "toggleOfficerRecord", "toggleOfficerRecord", "toggleOfficerRecord", "toggleOfficerRecord", "operate", "operate", "operate", "moreHistory", "operate", "recover", "recover", "operate", "chooseDecision", "chooseDecision", "toggleQualificationActions", "openCustomers", "chooseDecision", "chooseDecision", "chooseDecision"],
+      "management-members/commercial": ["back", "openGlobalRateForm", "togglePending", "reviewRate", "reviewRate", "loadMoreRates", "search", "openMember", "loadMore", "closeGlobalRateForm", "closeGlobalRateForm", "submitGlobalRateForm"],
       "management-members/detail": ["back"],
-      "management-members/components/member-inspector": ["expand", "close", "retry", "selectSection", "openRelation", "openRelation", "phone", "selectSection", "openAdministrator", "management", "copyProfile", "selectSection", "openRelation", "openRelation", "selectSection", "management", "openRecord", "openRecord", "more", "closeAdministrator", "openAdministrator", "toggleAdministratorCapability", "clearAdministratorCapabilities", "saveAdministrator"],
+      "management-members/components/member-inspector": ["expand", "close", "selectSection", "openRelation", "openRelation", "phone", "selectSection", "openAdministrator", "management", "copyProfile", "selectSection", "openRelation", "openRelation", "selectSection", "management", "openRecord", "openRecord", "more", "closeAdministrator", "toggleAdministratorCapability", "clearAdministratorCapabilities", "saveAdministrator"],
       task: ["returnToCommunity"]
     };
 
+    const recovery: Record<string,string[]> = {};
     const actual: Record<string, string[]> = {};
     for (const { path, source } of await pageMarkup(root)) {
       const relative=path.slice(root.length+1);
       const route = relative.endsWith("/index.wxml")?relative.slice(0,-11):relative.split("/")[0]!;
-      const actions = buttonStartTags(nativePageTemplate(path)).map((tag) => {
+      // Explicit notice navigation is an action of its owning page. Include it in
+      // markup order so moving a button into a component cannot hide a change.
+      const actions = [...nativePageTemplate(path).matchAll(/<(?:button|read-notice)\b(?:[^>"']|"[^"]*"|'[^']*')*>/g)]
+      .map(([tag]) => tag).filter(tag => tag.startsWith("<button") || attributeValue(tag, "action") !== undefined).map((tag) => {
+        if (tag.startsWith("<read-notice")) return attributeValue(tag, "bind:navigate") || "@missing";
         const handler = attributeValue(tag, "bindtap") ?? attributeValue(tag, "catchtap") ?? attributeValue(tag, "bindtouchstart") ?? attributeValue(tag, "bindgetphonenumber") ?? attributeValue(tag,"bindchooseavatar") ?? (attributeValue(tag,"form-type") === "submit" ? source.match(/<form[^>]*bindsubmit="([^"]+)"/)?.[1] : undefined);
         if (handler) return handler;
         if (attributeValue(tag, "open-type") === "share") return "@share";
@@ -312,12 +317,43 @@ describe("native mini program boundary", () => {
         if (attributeValue(tag, "disabled") !== undefined) return "@disabled";
         return "@missing";
       });
+      const reads=[...source.matchAll(/<read-notice\s(?:[^>"']|"[^"]*"|'[^']*')*>/g)]
+        .map(([tag])=>attributeValue(tag,"bind:recover")).filter((v):v is string=>typeof v==="string");
+      if(reads.length)recovery[route]=reads;
       if (actions.length) actual[route] = actions;
     }
     expect(actual).toEqual(expected);
+    // Keep silent read recovery separate from the tap inventory.
+    expect(recovery).toEqual({
+      "account": ["syncLegalDocuments"],
+      "commission": ["retryCredits", "retryList"],
+      "community": ["load", "onReachBottom"],
+      "community-activity": ["retry", "loadMore"],
+      "community-author": ["load", "onReachBottom"],
+      "community-compose": ["refreshPublicGate"],
+      "community-review": ["load", "loadGovernance"],
+      "invite": ["load"],
+      "legal": ["load"],
+      "management-catalog": ["load"],
+      "management-community": ["refresh"],
+      "management-member": ["load", "retrySection"],
+      "management-members/commercial": ["load"],
+      "management-order-detail": ["load", "recoverCaseImages"],
+      "management-order-detail/components/shipment-form": ["recoverCarriers"],
+      "management-orders": ["load"],
+      "management-sharing": ["moreHistory"],
+      "management-support-chat": ["recoverContactCase"],
+      "orders": ["load"],
+      "post": ["loadFollow", "retryEditorialComments", "recoverSocialRead", "loadEditorialBlocks"],
+      "privacy-rights": ["loadConsents", "loadMore"],
+      "product/reviews": ["refresh"],
+      "records": ["retryUsageRecords", "retryUsageRecords", "retryUsageDate"],
+      "settings": ["loadAddresses"],
+      "shop": ["load"],
+    });
     for (const {path,source} of await pageMarkup(resolve('apps/miniprogram'))) {
       const buttons=source.match(/<button\b(?:(?!<\/button>)[\s\S])*<\/button>/g)??[];
-      for(const button of buttons)expect(button,path).not.toMatch(/刷新|\/refresh\.svg/);
+      for(const button of buttons)expect(button,path).not.toMatch(/刷新|重试|重新加载|\/refresh\.svg/);
     }
 
     const composer = resolve(root, "community-compose");
@@ -450,7 +486,7 @@ describe("native mini program boundary", () => {
     expect(account).toMatch(/\.account-agreement__label\{[^}]*min-height:44px[;}]/);
     expect(account).toMatch(/\.account-hero\{[^}]*height:100vw;/);
     expect(account).toMatch(/@media \(max-height:700px\)[\s\S]*\.account-phone-note\{margin-top:20rpx\}/);
-    expect(await readFile(resolve("apps/miniprogram/pages/home/index.wxml"), "utf8")).toContain("<text class=\"care-cta__label\">{{working ? '正在提交…' : mutationState === 'unknown' ? '重试操作' : centerAction}}</text>");
+    expect(await readFile(resolve("apps/miniprogram/pages/home/index.wxml"), "utf8")).toContain("<text class=\"care-cta__label\">{{working ? '正在提交…' : mutationState === 'unknown' ? '继续本次护理' : centerAction}}</text>");
     expect(await readFile(resolve("apps/miniprogram/pages/home/index.wxss"), "utf8")).toMatch(/\.care-cta\s*\{[^}]*display:\s*flex;[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s);
     expect(records).toContain(".cycle-button--single { grid-column:1/-1; width:100%; }");
     for (const styles of [product]) {

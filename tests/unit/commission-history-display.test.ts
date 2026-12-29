@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { nativePageTemplate } from "../helpers/native-page-template";
+import { nativePageComponents, nativePageTemplate } from "../helpers/native-page-template";
 
 const simulate = createRequire(import.meta.url)("miniprogram-simulate");
 const api = vi.hoisted(() => ({request: vi.fn()}));
@@ -36,7 +36,7 @@ beforeEach(async () => {
   await import("../../apps/miniprogram/pages/commission/index");
   page.syncSession();
   page.data.coreReady = true;
-  view = simulate.render(simulate.load({template,data:page.data}));
+  view = simulate.render(simulate.load({template,data:page.data,usingComponents:nativePageComponents(simulate)}));
   view.attach(document.body);
 });
 afterEach(() => { view?.detach(); view = undefined; vi.unstubAllGlobals(); });
@@ -69,7 +69,7 @@ it("keeps the status, date, selectable ID and pagination for the one populated g
   expect(text()).toContain("正在核对");
   await pending;
   expect(text()).toContain("结果未确认前，请勿重复提交");
-  expect(text()).toContain("重试加载结算意向记录");
+  expect(text()).toContain("继续查看结算意向记录");
   expect(text()).toContain(fact.id);
   api.request.mockResolvedValueOnce(response("settlement", [{...fact,id:fact.objectId}]));
   await more();
@@ -85,7 +85,8 @@ it("exposes first-page errors and never treats an unconfirmed group as empty", a
   await page.loadRecordedHistory();
   expect(text()).toContain("结算意向记录");
   expect(text()).toContain("请勿重复提交");
-  expect(text()).toContain("重新查询全部记录");
+  expect(text()).not.toContain("重新查询全部记录");
+  expect(template).not.toContain('bindtap="loadRecordedHistory"');
   expect(text()).not.toContain("暂无记录");
   await page.loadRecordedHistory();
   expect(text()).toContain("暂无记录");
@@ -97,7 +98,7 @@ it("identifies all failed groups without repeating the same money warning or ref
   await page.loadRecordedHistory();
   expect(text()).toContain("结算意向记录、权益转换记录、权益撤销记录");
   expect(text().match(/请勿重复提交/g)).toHaveLength(1);
-  expect(text().match(/重新查询全部记录/g)).toHaveLength(1);
+  expect(text()).not.toMatch(/重新查询全部记录|重试查询/);
   expect(text()).not.toContain("暂无记录");
 });
 

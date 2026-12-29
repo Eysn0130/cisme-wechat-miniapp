@@ -61,8 +61,6 @@
 .shipment-admin__meta text:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
 .shipment-admin__tracking{flex:1;min-width:0;overflow-wrap:anywhere}
 .shipment-admin__meta text:last-child,.shipment-admin__tracking{color:var(--cisme-ink);font-size:.8125rem;font-variant-numeric:tabular-nums}
-.shipment-admin__error{display:flex;align-items:center;gap:10rpx;color:var(--cisme-danger)}
-.shipment-admin__error text{flex:1;min-width:0}
 
 .order-aftersale__heading,.order-aftersale__footer{
   display:flex;

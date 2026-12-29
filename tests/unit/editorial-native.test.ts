@@ -30,7 +30,19 @@ beforeEach(()=>{
  (globalThis as any).Page=(definition:any)=>{page={...definition,data:structuredClone(definition.data),setData(updates:any,callback?:()=>void){for(const [key,value]of Object.entries(updates))patch(this.data,key,value);callback?.();}};};
  (globalThis as any).wx={hideShareMenu:vi.fn(),showShareMenu:vi.fn(),showToast:vi.fn(),navigateTo:vi.fn(),navigateBack:vi.fn(),switchTab:vi.fn(),setClipboardData:vi.fn(),getStorageSync:vi.fn(),pageScrollTo:vi.fn()};
 });
-const imageEvent=(src=page.data.media[0],identity=page.data.imageEventId,index=0)=>({currentTarget:{dataset:{src,imageIdentity:identity,index}},detail:{width:750,height:1000}});
+const imageEvent=(src=page.data.media[0],identity=page.data.imageEventId,index=0)=>({currentTarget:{dataset:{src,imageIdentity:identity,index,round:page.data.mediaRounds[index]??0}},detail:{width:750,height:1000}});
+function exhaustMedia(){
+ vi.useFakeTimers();
+ try{
+  const start=mocks.request.mock.calls.length,first=imageEvent();
+  page.mediaFailed(first);vi.advanceTimersByTime(599);expect(page.data.mediaRounds).toEqual([]);
+  vi.advanceTimersByTime(1);expect(page.data.mediaRounds[0]).toBe(1);page.mediaFailed(first);vi.advanceTimersByTime(3000);
+  expect(page.data.mediaRounds[0]).toBe(1);page.mediaFailed(imageEvent());vi.advanceTimersByTime(1800);
+  page.mediaFailed(imageEvent());vi.advanceTimersByTime(5000);expect(page.data.mediaRounds[0]).toBe(2);
+  expect(mocks.request.mock.calls).toHaveLength(start);
+ }finally{vi.useRealTimers();}
+}
+
 
 it("keeps the community share menu hidden until the officer link is ready",async()=>{
  const prepared=delayed();mocks.token="member-session";mocks.prepare.mockReturnValue(prepared.promise);
@@ -203,8 +215,8 @@ describe("published editorial native contracts",()=>{
  it("keeps a failed licensed image honest and clears the warning only on a fresh content read",async()=>{
   mocks.request.mockResolvedValueOnce(article());await mount("post",{id:articleId,source:"editorial"});await page.load();
   page.mediaFailed(imageEvent("https://foreign.invalid/old.jpg"));expect(page.data.mediaError).toBe("");
-  page.mediaFailed(imageEvent());expect(page.data.mediaError).toBe("图片加载失败，请重新加载。");expect(page.data.item.id).toBe(articleId);
-  page.mediaLoaded(imageEvent());expect(page.data.mediaError).toBe("图片加载失败，请重新加载。");
+  exhaustMedia();expect(page.data.mediaError).toBe("部分图片暂时无法显示。");expect(page.data.item.id).toBe(articleId);
+  page.mediaLoaded(imageEvent());expect(page.data.mediaError).toBe("部分图片暂时无法显示。");
   mocks.request.mockResolvedValueOnce(article());await page.load();expect(page.data.mediaError).toBe("");
  });
  it("ignores a prior image error with the same URL after a new content read",async()=>{
@@ -213,7 +225,7 @@ describe("published editorial native contracts",()=>{
   expect(page.data.imageEventId).toBe("");page.mediaFailed(stale);expect(page.data.mediaError).toBe("");
   pending.resolve(article());await read;expect(page.data.imageEventId).not.toBe(stale.currentTarget.dataset.imageIdentity);
   page.mediaFailed(stale);expect(page.data.mediaError).toBe("");
-  page.mediaFailed(imageEvent());expect(page.data.mediaError).toBe("图片加载失败，请重新加载。");
+  exhaustMedia();expect(page.data.mediaError).toBe("部分图片暂时无法显示。");
  });
  it.each(["onHide","onUnload"])("ignores image load and error callbacks after %s",async(lifecycle)=>{
   mocks.request.mockResolvedValueOnce(article());await mount("post",{id:articleId,source:"editorial"});await page.load();const event=imageEvent();
@@ -226,13 +238,13 @@ describe("published editorial native contracts",()=>{
  it("does not apply old-publication image errors when the new version reuses the same URL",async()=>{
   mocks.request.mockResolvedValueOnce(article());await mount("post",{id:articleId,source:"editorial"});await page.load();const old=imageEvent();
   mocks.request.mockResolvedValueOnce({...article(),version:2});await page.load();page.mediaFailed(old);
-  expect(page.data.item.version).toBe(2);expect(page.data.mediaError).toBe("");page.mediaFailed(imageEvent());expect(page.data.mediaError).toBe("图片加载失败，请重新加载。");
+  expect(page.data.item.version).toBe(2);expect(page.data.mediaError).toBe("");exhaustMedia();expect(page.data.mediaError).toBe("部分图片暂时无法显示。");
  });
  it("checks the current image URL in addition to its read identity after media replacement",async()=>{
   mocks.request.mockResolvedValueOnce(article());await mount("post",{id:articleId,source:"editorial"});await page.load();const oldSrc=page.data.media[0];
   const hash="e".repeat(64);mocks.request.mockResolvedValueOnce({...article(),media:[{id:hash,url:`/v1/editorial/media/${articleId}/${hash}`}]});await page.load();
   expect(page.data.media[0]).not.toBe(oldSrc);page.mediaFailed(imageEvent(oldSrc));expect(page.data.mediaError).toBe("");
-  page.mediaFailed(imageEvent());expect(page.data.mediaError).toBe("图片加载失败，请重新加载。");
+  exhaustMedia();expect(page.data.mediaError).toBe("部分图片暂时无法显示。");
  });
  it("shows published featured content while ordinary UGC and preview remain closed",async()=>{
   mocks.request.mockImplementation(({path}:any)=>{

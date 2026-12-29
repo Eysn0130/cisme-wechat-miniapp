@@ -51,7 +51,7 @@ const format=(row:Row):Row=>{
 };
 
 Page({
-  actorToken:"",actorContext:-1,
+  actorToken:"",actorContext:-1,confirmationEpoch:-1,
   data:{formalMode:false,moneyEnabled:false,canReadOrders:false,chromeStyle:currentChromeStyle(),authority:null as AuthorityProjection|null,
     sections:[] as Array<{id:Section;label:string}>,section:"refund" as Section,
     items:[] as Row[],totalCount:0,nextCursor:null as string|null,loading:true,loadingMore:false,
@@ -155,6 +155,24 @@ Page({
       if(this.data.alive&&this.data.epoch===epoch&&token===getApp<IAppOption>().globalData.sessionToken&&this.actorContext===commerceContextRevision())
       this.setData({loadingMore:false,moreError:(error as {title?:string}).title||"更多待办暂未加载。"});}
   },
+  // Hold a single prompt across all finance actions. The operation's own
+  // busy flag begins only after confirmation, and a prior owner cannot unlock a new prompt.
+  async confirmFinance(options:{title:string;content:string;confirmText:string;editable?:boolean;placeholderText?:string}){
+    const {epoch,section,moneyEnabled,formalMode}=this.data;
+    const current=()=>this.data.alive&&this.data.epoch===epoch&&this.data.section===section&&
+      !this.data.busy&&!this.data.navigating&&this.data.moneyEnabled===moneyEnabled&&this.data.formalMode===formalMode&&
+      this.data.sections.some(item=>item.id===section)&&this.ownsSnapshot();
+    if(this.confirmationEpoch===epoch||!current())return;
+    this.confirmationEpoch=epoch;
+    try{
+      const answer=await wx.showModal(options);
+      if(current())return answer;
+    }catch{
+      if(current())this.setData({actionError:"确认窗口未打开，本次操作未提交。"});
+    }finally{
+      if(this.confirmationEpoch===epoch)this.confirmationEpoch=-1;
+    }
+  },
   async decide(event:WechatMiniprogram.TouchEvent){
     if(!this.ownsSnapshot())return;
     if(this.data.formalMode&&!this.data.moneyEnabled)return;
@@ -167,11 +185,11 @@ Page({
     const current=()=>this.data.alive&&this.data.epoch===epoch&&this.data.section===section&&
       token===getApp<IAppOption>().globalData.sessionToken&&this.actorContext===commerceContextRevision()&&
       this.data.items.some(item=>item.id===id&&item.version===version);
-    const confirm=await wx.showModal({title:decision==="reject"?"退回这项申请？":"确认核验结果？",
+    const confirm=await this.confirmFinance({title:decision==="reject"?"退回这项申请？":"确认核验结果？",
       content:section==="fulfillment"?`凭据 ${row.sourceReference??""} · 摘要 ${row.evidenceSha256?.slice(0,12)??""}。请先核对原件与签收时间。`:
         `金额 ¥${row.amountLabel}，对象 ${row.orderId??row.memberId??""}。请核对原始记录。`,
       editable:true,placeholderText:"输入至少 4 字的处理依据",confirmText:"提交决定"});
-    if(!confirm.confirm||!current())return;
+    if(!confirm?.confirm||this.data.busy||!current())return;
     const reason=String(confirm.content??"").trim();if(Array.from(reason).length<4){this.setData({actionError:"请输入至少 4 字的处理依据。"});return;}
     const base=section==="refund"?`/v1/management/refund-requests/${id}/decision`:
       section==="fulfillment"?`/v1/management/fulfillment/${id}/decision`:
@@ -218,9 +236,9 @@ Page({
     const epoch=this.data.epoch,month=this.data.cycleMonth,periodEnd=cyclePeriodEnd(month);
     if(!periodEnd||this.data.cycleMonth>this.data.latestCycleMonth){
       this.setData({actionError:"请选择已结束的上海自然月。"});return;}
-    const answer=await wx.showModal({title:"核对结算候选？",
+    const answer=await this.confirmFinance({title:"核对结算候选？",
       content:`${periodEnd} 前释放、目前仍可结算的来源按会员汇总。未满税前 ¥100 结转；生成候选不批准、不发款。每月须到 15 日才可准备。`,confirmText:"读取候选"});
-    if(answer.confirm&&this.data.epoch===epoch&&this.data.cycleMonth===month&&this.ownsSnapshot())void this.loadCycle();
+    if(answer?.confirm&&!this.data.busy&&this.data.epoch===epoch&&this.data.cycleMonth===month&&this.ownsSnapshot())void this.loadCycle();
   },
   async approveCycleMember(event:WechatMiniprogram.TouchEvent){
     if(!this.ownsSnapshot())return;
@@ -229,10 +247,10 @@ Page({
     if(this.data.busy||this.data.section!=="cycles"||
       !this.data.sections.some(item=>item.id==="cycles")||!cycle||!row||row.requestId)return;
     const epoch=this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
-    const answer=await wx.showModal({title:"独立复核本期候选？",
+    const answer=await this.confirmFinance({title:"独立复核本期候选？",
       content:`收款人 ${memberId} · 税前 ¥${row.grossLabel} · ${row.orderCount} 笔。这是测试批次，零扣缴是模拟值，不代表真实税务结果或付款。准备人与复核人须为不同人员。`,
       editable:true,placeholderText:"输入至少 4 字复核依据",confirmText:"批准测试批次"});
-    if(!answer.confirm||!this.data.alive||this.data.epoch!==epoch||
+    if(!answer?.confirm||this.data.busy||!this.data.alive||this.data.epoch!==epoch||
       token!==this.actorToken||!this.ownsSnapshot()||this.data.cycle?.id!==cycle.id)return;
     const reason=String(answer.content??"").trim();
     if(Array.from(reason).length<4){this.setData({actionError:"请输入至少 4 字复核依据。"});return;}
@@ -264,10 +282,10 @@ Page({
     const epoch=this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
     const current=()=>this.data.alive&&this.data.epoch===epoch&&this.data.section==="issues"&&
       token===getApp<IAppOption>().globalData.sessionToken&&this.actorContext===commerceContextRevision()&&this.data.items.some(row=>row.id===id);
-    const answer=await wx.showModal({title:action==="redrive"?"重试原任务？":"按原单号查渠道？",
+    const answer=await this.confirmFinance({title:action==="redrive"?"重试原任务？":"按原单号查渠道？",
       content:`${item.kindLabel} · ${item.issueLabel}。${action==="redrive"&&item.kind==="refund_submission"?"会使用同一退款单号核对并重试。":"以微信支付回查结果为准。"}`,
       editable:action==="redrive",placeholderText:"输入至少 8 字的重试依据",confirmText:action==="redrive"?"确认重试":"确认查单"});
-    if(!answer.confirm||!current())return;
+    if(!answer?.confirm||this.data.busy||!current())return;
     const reason=String(answer.content??"").trim();
     if(action==="redrive"&&Array.from(reason).length<8){this.setData({actionError:"请输入至少 8 字的重试依据。"});return;}
     let path="",data:Record<string,unknown>={};
@@ -309,10 +327,10 @@ Page({
       this.setData({actionError:"请选择微信已生成的历史账单日期。"});return;}
     const current=()=>this.data.alive&&this.data.epoch===epoch&&this.data.section==="bills"&&
       token===getApp<IAppOption>().globalData.sessionToken&&this.actorContext===commerceContextRevision()&&this.data.billDate===date;
-    const answer=await wx.showModal({title:this.data.formalMode?"核对微信交易账单？":"导入隔离交易账单？",
+    const answer=await this.confirmFinance({title:this.data.formalMode?"核对微信交易账单？":"导入隔离交易账单？",
       content:`${date} ${type==="SUCCESS"?"支付":"退款受理"}账单。这一步只核对账单并记录差异，不会更改付款或退款状态。`,
       confirmText:"核对账单"});
-    if(!answer.confirm||!current())return;
+    if(!answer?.confirm||this.data.busy||!current())return;
     this.setData({busy:true,actionError:"",actionStatus:""});
     try{const result=await request<{rowCount:number;matchedCount:number;exceptionCount:number;replayed:boolean}>({
       path:"/v1/management/money/trade-bills/import",method:"POST",data:{billDate:date,billType:type}});

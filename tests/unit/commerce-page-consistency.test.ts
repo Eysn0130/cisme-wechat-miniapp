@@ -145,6 +145,7 @@ it.each([
 it('offers exactly the available next step for a draft, a retry, a completed or an interrupted batch',()=>{
   const view=simulate.render(simulate.load({
     template:nativePageTemplate('apps/miniprogram/pages/management-fulfillment/index.wxml'),
+    usingComponents:nativePageComponents(simulate),
     data:{coreReady:true,states:['待发货'],stateIndex:0,items:[],results:[],batchPending:false,batchLocked:false}
   }));
   view.attach(document.body);
@@ -152,7 +153,7 @@ it('offers exactly the available next step for a draft, a retry, a completed or 
     expect(view.dom.textContent).toContain('确认登记物流');
     expect(view.dom.textContent).not.toContain('开始另一批');
     view.setData({batchPending:true,batchLocked:true});
-    expect(view.dom.textContent).toContain('重试原批次');
+    expect(view.dom.textContent).toContain('确认登记原批次');
     expect(view.dom.textContent).toContain('核对后结束上批');
     expect(view.dom.textContent).not.toContain('开始另一批');
     view.setData({batchPending:false,completedRows:2,results:[{orderId:'one',resultLabel:'待核对'}]});

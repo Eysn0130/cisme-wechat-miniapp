@@ -9,6 +9,9 @@ import {managementOrder,managementShipment,dispatchShipment, reconcileShipment, 
 import {beijingDateTimeLabel} from '../../services/business-time';
 import { currentChromeStyle, shouldReduceMotion } from "../../services/layout";
 import {cancelPageReads, pageRead} from "../../services/page-requests";
+import { transientReadFailure } from "../../services/read-recovery";
+import { nativeNetworkFailure } from "../../services/network-failure";
+import { stopImageWait, waitImage } from "../../services/image-recovery";
 import { downloadPrivateMedia, request } from "../../services/api";
 import { aftersaleContact, aftersaleLabels, managementAftersaleActions, managementPrimaryActions, orderSupportImageIds, pendingRefundDecision, refundApprovalAction, type ManagementAftersaleAction, type OrderSupportImagePage, type RefundReviewCase } from "../../services/order-aftersale";
 const labels:Record<string,string>={pending_payment:"待支付",cancelled:"已取消",expired:"已超时",paid:"支付已核验"};
@@ -25,7 +28,8 @@ type DecisionAttempt = {key:string;caseId:string;subjectId:string;version:number
 type CaseImage = {id:string;localPath:string;failed:boolean};
 type CaseImageRead = {
  caseId:string;conversationId:string;generation:string;before:number|null;
- jobs:Map<string,()=>void>;
+ jobs:Map<string,()=>void>; attempts:Map<string,number>;
+ failedRead?:{before:number|null;generation:string};
 };
 const emptyAftersale = {
  decision:"" as ManagementAftersaleAction|"",decisionLabel:"",decisionInline:false,
@@ -72,8 +76,8 @@ Page({
  pendingDecision:null as DecisionAttempt|null,
  dispatchScan:null as DispatchScan|null,scanReady:true,
  data:{scanError:"",chromeStyle:currentChromeStyle(),refreshThreshold,refreshHandoffMs,refreshSpinMs,...idleOrderPull,refreshing:false,reducedMotion:false,id:"",order:null as any,shipment:null as OrderShipment|null,shipmentLabel:"",shippedLabel:"",syncLabel:"",messageLabel:"",canReadShipment:false,canDispatch:false,canOpenAftersale:false,...emptyAftersale,
-  caseImages:[] as CaseImage[],caseImagesBusy:false,caseImagesMore:false,caseImagesError:false,deliveryAddress:null as DeliveryAddress|null,
-  decisionBusy:false,decisionRetry:false,decisionFeedback:"",shipmentLoading:false,shipmentError:"",carriers:[] as ShipmentCarrier[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersLoading:false,carriersError:"",dispatchBusy:false,dispatchRecovery:false,dispatchMessage:"",correcting:false,shippingQueryPending:false,autoCarrier:false,manualCarrier:false,carrierSuggestions:[] as ShipmentCarrier[],form:emptyForm(),loading:true,navigating:false,error:"",invalidId:false,pageAlive:true,epoch:0},
+  caseImages:[] as CaseImage[],caseImagesBusy:false,caseImagesMore:false,caseImagesError:false,caseImagePath:"",deliveryAddress:null as DeliveryAddress|null,
+  decisionBusy:false,decisionRetry:false,decisionFeedback:"",shipmentLoading:false,shipmentError:"",carriers:[] as ShipmentCarrier[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersLoading:false,carriersError:"",carrierRecovery:false,dispatchBusy:false,dispatchRecovery:false,dispatchMessage:"",correcting:false,shippingQueryPending:false,autoCarrier:false,manualCarrier:false,carrierSuggestions:[] as ShipmentCarrier[],form:emptyForm(),loading:true,navigating:false,error:"",invalidId:false,pageAlive:true,epoch:0},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
  onLoad(query:Record<string,string|undefined>){const id=query.id??"";this.setData({id,invalidId:!orderIdPattern.test(id)});},
  async onShow(){
@@ -98,7 +102,7 @@ Page({
   this.data.epoch+=1;this.pendingDispatch=null;this.capabilities=[];cancelPageReads(this);
   this.caseSnapshot=null;
   this.resetCaseImages();
-  this.setData({carriers:[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersLoading:false,carriersError:"",order:null,shipment:null,deliveryAddress:null,
+  this.setData({carriers:[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersLoading:false,carriersError:"",carrierRecovery:false,order:null,shipment:null,deliveryAddress:null,
    shipmentLabel:"",shippedLabel:"",syncLabel:"",messageLabel:"",scanError:"",loading:false,navigating:false,
    canReadShipment:false,canDispatch:false,canOpenAftersale:false,...emptyAftersale,decisionBusy:false,decisionRetry:false,decisionFeedback:"",
    form:emptyForm(),correcting:false,shippingQueryPending:false,autoCarrier:false,manualCarrier:false,carrierSuggestions:[],dispatchBusy:false,dispatchRecovery:false,dispatchMessage:"",shipmentLoading:false,shipmentError:"",refreshing:false,...idleOrderPull});
@@ -126,7 +130,7 @@ Page({
   watchSessionRejection(this,()=>this.revokeOrderAccess(epoch));
   this.pendingDispatch=null;this.capabilities=[];this.caseSnapshot=null;
   this.resetCaseImages();
-  this.setData({order:null,shipment:null,deliveryAddress:null,canReadShipment:false,canDispatch:false,canOpenAftersale:false,...emptyAftersale,
+  this.setData({carriersLoading:false,carriersError:"",carrierRecovery:false,order:null,shipment:null,deliveryAddress:null,canReadShipment:false,canDispatch:false,canOpenAftersale:false,...emptyAftersale,
    decisionRetry:false,decisionFeedback:"",scanError:"",correcting:false,autoCarrier:false,manualCarrier:false,form:emptyForm(),carrierSuggestions:[],shippingQueryPending:!!this.pendingShippingQuery,loading:true,error:"",shipmentError:"",dispatchRecovery:false,dispatchMessage:this.pendingShippingQuery?"上次查询结果待核对。":""});
   if(this.data.invalidId){if(this.current(epoch,token))this.setData({loading:false,error:"请从订单列表选择一笔订单。"});return;}
   try{
@@ -301,7 +305,7 @@ Page({
    if(canReview&&this.capabilities.includes('support.read')&&orderIdPattern.test(conversationId)){
     if(this.caseImageRead?.caseId!==row.id||this.caseImageRead.conversationId!==conversationId){
      this.resetCaseImages();
-     this.caseImageRead={caseId:row.id,conversationId,generation:"",before:null,jobs:new Map()};
+     this.caseImageRead={caseId:row.id,conversationId,generation:"",before:null,jobs:new Map(),attempts:new Map()};
     }
     void this.loadCaseImages();
    }else if(this.caseImageRead)this.resetCaseImages();
@@ -316,9 +320,10 @@ Page({
   }
  },
  resetCaseImages(){
+  if(this.caseImageRead)stopImageWait(this.caseImageRead);
   this.caseImageRead?.jobs.forEach(abort=>abort());
   this.caseImageRead=null;
-  this.setData({caseImages:[],caseImagesBusy:false,caseImagesMore:false,caseImagesError:false});
+  this.setData({caseImages:[],caseImagesBusy:false,caseImagesMore:false,caseImagesError:false,caseImagePath:""});
  },
  async loadCaseImages(older=false){
   const scope=this.caseImageRead,epoch=this.data.epoch,token=this.lastReadToken;
@@ -326,10 +331,12 @@ Page({
   const before=older?scope.before:null;
   if(older&&!before)return;
   const owns=()=>this.current(epoch,token)&&this.caseImageRead===scope&&this.caseSnapshot?.id===scope.caseId;
-  this.setData({caseImagesBusy:true,caseImagesError:false});
+  const path=`/v1/management/support/conversations/${scope.conversationId}/messages`;
+  delete scope.failedRead;
+  this.setData({caseImagesBusy:true,caseImagesError:false,caseImagePath:""});
   try{
    const page=await pageRead<OrderSupportImagePage>(this,{
-    path:`/v1/management/support/conversations/${scope.conversationId}/messages?limit=40${before?`&before=${before}`:""}`,
+    path:`${path}?limit=40${before?`&before=${before}`:""}`,
     cacheTags:["support"]
    });
    if(!owns())return;
@@ -337,7 +344,7 @@ Page({
    const generation=`${page.contextVersion}:${page.contextStartSequence}`;
    const changed=Boolean(scope.generation&&scope.generation!==generation);
    const known=changed?[]:this.data.caseImages;
-   if(changed){scope.jobs.forEach(abort=>abort());scope.jobs.clear();}
+   if(changed){stopImageWait(scope);scope.attempts.clear();scope.jobs.forEach(abort=>abort());scope.jobs.clear();}
    if(!scope.generation||changed||older)scope.before=page.olderCursor;
    scope.generation=generation;
    const existing=new Set(known.map(image=>image.id));
@@ -347,32 +354,70 @@ Page({
   }catch(error){
    if(!owns())return;
    if([401,403,404].includes((error as {status?:number}).status??0))this.resetCaseImages();
-   else this.setData({caseImagesError:true});
+   else{
+    if(transientReadFailure(error))scope.failedRead={before,generation:scope.generation};
+    this.setData({caseImagesError:true,caseImagePath:scope.failedRead?path:""});
+   }
   }finally{
    if(owns())this.setData({caseImagesBusy:false});
   }
  },
  moreCaseImages(){return this.loadCaseImages(true);},
- retryCaseImages(){return this.loadCaseImages();},
+ canRecoverImages(scope:CaseImageRead){
+  return this.caseImageRead===scope&&this.caseSnapshot?.id===scope.caseId&&this.caseSnapshot.orderId===this.data.id&&
+   this.caseSnapshot.supportConversationId===scope.conversationId&&this.data.canOpenAftersale&&this.capabilities.includes("support.read")&&
+   !this.data.decisionBusy&&!this.data.decisionRetry&&!this.data.navigating&&!this.data.refreshing&&
+   this.current(this.data.epoch,this.lastReadToken)&&getCurrentPages()?.slice(-1)[0]===this;
+ },
+ recoverCaseImages(){
+  const scope=this.caseImageRead,failed=scope?.failedRead;
+  if(!scope||!failed||!this.data.caseImagesError||scope.generation!==failed.generation||!this.canRecoverImages(scope))return;
+  if(failed.before!==null&&scope.before!==failed.before)return;
+  return this.loadCaseImages(failed.before!==null);
+ },
+ waitCaseImage(scope:CaseImageRead,id:string){
+  const generation=scope.generation,attempt=scope.attempts.get(id)??0,epoch=this.data.epoch;
+  if(attempt>=2)return;
+  scope.attempts.set(id,attempt+1);
+  waitImage(scope,id,attempt,()=>{
+   if(epoch===this.data.epoch&&scope.generation===generation&&this.canRecoverImages(scope)&&
+      this.data.caseImages.some(image=>image.id===id&&image.failed&&!image.localPath))this.loadCaseImage(id);
+  });
+ },
+ caseImageFailed(event:WechatMiniprogram.CustomEvent){
+  const scope=this.caseImageRead,{id,file}=event.currentTarget.dataset;
+  if(!scope||!file||!this.canRecoverImages(scope))return;
+  const index=this.data.caseImages.findIndex(image=>image.id===id&&image.localPath===file);
+  if(index<0)return;
+  scope.jobs.get(id)?.();scope.jobs.delete(id);
+  this.setData({[`caseImages[${index}]`]:{id,localPath:"",failed:true}});
+  this.waitCaseImage(scope,id);
+ },
  loadCaseImage(id:string){
   const scope=this.caseImageRead,epoch=this.data.epoch,token=this.lastReadToken;
   if(!scope||!this.current(epoch,token)||scope.jobs.has(id)||!this.data.caseImages.some(image=>image.id===id))return;
   const generation=scope.generation;
   const job=downloadPrivateMedia(`/v1/management/support/conversations/${scope.conversationId}/media/${id}`);
   scope.jobs.set(id,job.abort);
+  const owns=()=>this.current(epoch,token)&&this.caseImageRead===scope&&scope.generation===generation&&scope.jobs.get(id)===job.abort;
   const update=(localPath:string,failed:boolean)=>{
-   if(!this.current(epoch,token)||this.caseImageRead!==scope||scope.generation!==generation)return;
    const index=this.data.caseImages.findIndex(image=>image.id===id);
    if(index>=0)this.setData({[`caseImages[${index}]`]:{id,localPath,failed}});
   };
-  void job.promise.then(path=>update(path,false)).catch(()=>update("",true))
-   .finally(()=>{if(scope.jobs.get(id)===job.abort)scope.jobs.delete(id);});
+  // Keep the successful release handle until the case closes or its context changes.
+  void job.promise.then(path=>{if(owns())update(path,false);else job.abort();},error=>{
+   if(!owns())return;
+   scope.jobs.delete(id);
+   if(error?.status===401||error?.status===403){this.resetCaseImages();return;}
+   update("",true);
+   const cause=!error?.code&&!error?.status&&error?.errMsg?nativeNetworkFailure(error.errMsg):error;
+   if(transientReadFailure(cause))this.waitCaseImage(scope,id);
+  });
  },
  previewCaseImage(event:WechatMiniprogram.TouchEvent){
   const id=String(event.currentTarget.dataset.id??"");
   if(!this.caseImageRead||!this.current(this.data.epoch,this.lastReadToken))return;
   const image=this.data.caseImages.find(item=>item.id===id);
-  if(image?.failed){this.loadCaseImage(id);return;}
   if(image?.localPath)wx.previewImage({
    current:image.localPath,urls:this.data.caseImages.flatMap(item=>item.localPath?[item.localPath]:[])
   });
@@ -519,18 +564,25 @@ Page({
   try{await wx.setClipboardData({data});}
   catch{if(this.current(epoch,token))wx.showToast({title:'复制未完成，请重试',icon:'none'});}
  },
- async loadCarriers(){
+ recoverCarriers(){
+  const d=this.data;
+  if(!d.carrierRecovery||!d.carriersError||d.manualCarrier||d.form.carrierName||d.form.carrierCode||d.carriers.length||
+     d.dispatchBusy||d.refreshing||d.navigating||this.pendingDispatch||this.pendingShippingQuery||!d.canReadShipment||
+     d.order?.id!==d.id||d.shipment?.orderId!==d.id||getCurrentPages()?.slice(-1)[0]!==this)return;
+  return this.loadCarriers(true);
+ },
+ async loadCarriers(recovering=false){
   const epoch=this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
   if(!this.current(epoch,token)||token!==this.lastReadToken||!this.data.canDispatch||(!this.data.correcting&&this.data.shipment?.logisticsState!=="awaiting_dispatch")||this.data.carriersLoading)return;
-  this.setData({carriersLoading:true,carriersError:""});
+  this.setData({carriersLoading:true,carrierRecovery:false,...(recovering?{}:{carriersError:""})});
   try{const result=await shipmentCarriers(this);
    if(!this.current(epoch,token)||!this.data.canDispatch)return;
    if(!Array.isArray(result.carriers)||!result.carriers.length||result.carriers.some(r=>!r||!r.id||!r.name))throw Error('CARRIER_LIST_INVALID');
-   this.setData({carriers:result.carriers,carrierLabels:["请选择快递公司",...result.carriers.map(r=>r.name)],carrierIndex:result.carriers.findIndex(r=>r.id===this.data.form.carrierCode)+1});
+   this.setData({carriersError:"",carriers:result.carriers,carrierLabels:["请选择快递公司",...result.carriers.map(r=>r.name)],carrierIndex:result.carriers.findIndex(r=>r.id===this.data.form.carrierCode)+1});
   }catch(error){if(this.current(epoch,token)){
    const denied=[401,403].includes((error as {status?:number})?.status??0);
    if(denied)this.revokeOrderAccess(epoch);
-   else this.setData({carriers:[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersError:"快递列表暂未读取，可重试或手动填写"});
+   else this.setData({carriers:[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersError:"快递列表暂未读取，可手动填写",carrierRecovery:transientReadFailure(error)});
   }}finally{if(this.current(epoch,token))this.setData({carriersLoading:false});}
  },
  toggleManualCarrier(){
@@ -553,7 +605,7 @@ Page({
   if(!Object.prototype.hasOwnProperty.call(emptyForm(),rawField))return;
   const field=rawField as keyof ReturnType<typeof emptyForm>,value=rawValue.trim();
   if(field==="trackingNumber"){this.setTracking(value.normalize('NFKC'));return;}
-  this.setData({form:{...this.data.form,[field]:field==='carrierCode'?value.normalize('NFKC').toUpperCase():value},dispatchMessage:"",...(field==='carrierCode'||field==='carrierName'?{autoCarrier:false}:{})});},
+  this.setData({form:{...this.data.form,[field]:field==='carrierCode'?value.normalize('NFKC').toUpperCase():value},dispatchMessage:"",...(field==='carrierCode'||field==='carrierName'?{autoCarrier:false,...(!this.data.carriers.length?{manualCarrier:true,carrierRecovery:false,carriersError:''}:{})}:{})});},
  setTracking(trackingNumber:string){
   const form={...this.data.form,trackingNumber};
   if(this.data.autoCarrier&&this.data.form.trackingNumber!==trackingNumber){

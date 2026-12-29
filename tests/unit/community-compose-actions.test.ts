@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { nativePageComponents } from "../helpers/native-page-template";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
@@ -10,7 +11,7 @@ const template = markup.slice(start, markup.indexOf('<view wx:if="{{mediaDraggin
 const mounted: any[] = [];
 afterEach(() => { for (const page of mounted.splice(0)) page.detach(); document.body.innerHTML = ""; });
 function render(patch: Record<string, unknown> = {}) {
-  const id = simulate.load({ template, data: {
+  const id = simulate.load({ template, usingComponents:nativePageComponents(simulate), data: {
     listMode: false, loading: false, postId: "synthetic-post", state: "draft", keyboardVisible: false,
     busy: false, mediaDragging: false, uploadBusy: false, recoveryBusy: false, writeRecovery: "", imageEditRecovery: false,
     publicGateLoaded: true, publicGateEnabled: true, publicGateUnknown: false, operation: "idle", ...patch
@@ -38,9 +39,11 @@ it("keeps both controls mounted when publication availability changes", () => {
   expect(page.dom.textContent).not.toMatch(/审核|公开发布暂未开放/);
 });
 
-it("offers a retry when publication availability cannot be checked", () => {
+it("rechecks availability without publishing, keeping the save action", () => {
   const page = render({ publicGateEnabled: false, publicGateUnknown: true });
-  expect(page.querySelector(".composer-actions__gate-retry")?.dom.textContent).toContain("点此重试");
+  expect(page.dom.textContent).toContain("发布状态待确认");
+  expect(page.dom.querySelector(".read-notice__action")).toBeNull();
+  expect(template).toContain('bind:recover="refreshPublicGate"');
   expect(page.querySelector(".composer-actions__save").dom.className).not.toContain("secondary--disabled");
 });
 

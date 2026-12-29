@@ -6,12 +6,8 @@
  <view wx:if="{{loading&&!member&&!error}}" class="inspector-tabs-placeholder" aria-hidden="true"><view wx:for="{{[1,2,3,4]}}" wx:key="*this"/></view>
  <view wx:if="{{member&&tab==='business'}}" class="inspector-business-nav"><section-tabs fill="{{true}}" items="{{sections}}" value="{{section}}" bindchange="businessChange" label="用户业务分类"/></view>
  <scroll-view class="inspector-scroll"  scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" bindscrolltolower="more">
-  <view wx:if="{{loading&&!error&&(!member||tab==='profile'&&!profile)}}" class="inspector-skeleton" aria-role="status" aria-label="正在读取用户资料"><view class="inspector-skeleton-line"/><view class="inspector-skeleton-line inspector-skeleton-line--short"/><view class="inspector-skeleton-line inspector-skeleton-line--medium"/></view>
-  <view wx:if="{{error}}" class="{{member?'inspector-error':'cisme-empty'}}" aria-role="alert">
-   <image wx:if="{{!member}}" class="cisme-empty__icon" src="/assets/icons/user-circle-plum.svg" mode="aspectFit" aria-hidden="true"/>
-   <text class="{{member?'':'cisme-empty__title'}}">{{error}}</text>
-   <button class="action-text {{loading?'control--disabled':''}}" bindtap="retry" disabled="{{loading}}">重试</button>
-  </view>
+  <view wx:if="{{loading&&!error&&(!member||tab==='profile'&&!profile)}}" class="inspector-skeleton" aria-role="status" aria-label="正在读取用户资料"><view class="inspector-skeleton-line loading-bone"/><view class="inspector-skeleton-line inspector-skeleton-line--short loading-bone"/><view class="inspector-skeleton-line inspector-skeleton-line--medium loading-bone"/></view>
+  <read-notice wx:if="{{error}}" message="{{error}}"/>
   <block wx:if="{{member&&tab==='overview'}}"><view wx:if="{{metrics.length}}" class="inspector-metrics {{wideMetrics?'inspector-metrics--two':''}}"><button wx:for="{{metrics}}" wx:key="section" class="inspector-metric {{item.section==='care'||item.section==='vouchers'?'inspector-metric--center':''}}" data-section="{{item.section}}" bindtap="selectSection"><text class="inspector-label">{{item.label}}</text><text class="inspector-value {{item.section==='orders'?'inspector-value--money':''}}">{{item.value}}</text></button></view>
    <block wx:if="{{scope.sharing&&member.sharing}}">
     <button wx:if="{{scope.adjustCustomers&&member.sharing.referrerName&&member.accountStatus==='active'}}" class="inspector-section-link" bindtap="openRelation" data-mode="current"><text>当前归属</text><text class="relation-value">{{member.sharing.referrerName}}</text><text class="inspector-chevron">›</text></button>
@@ -24,7 +20,7 @@
   <block wx:elif="{{member&&tab==='profile'&&profile}}"><block wx:for="{{profileRows}}" wx:key="label"><view wx:if="{{item.group}}" class="inspector-group" aria-role="heading">{{item.group}}</view><view class="inspector-profile-row"><text class="inspector-label inspector-profile-label">{{item.label}}</text><text class="inspector-answer">{{item.value}}</text><button wx:if="{{item.copy}}" class="action-text {{copyBusy?'control--disabled':''}}" bindtap="copyProfile" disabled="{{copyBusy}}" aria-label="复制微信号">复制</button></view></block><button wx:if="{{scope.contact}}" class="action-text" data-section="addresses" bindtap="selectSection">查看收货地址</button></block>
   <block wx:elif="{{member&&(tab==='business'||tab==='logs')}}">
 
-   <view wx:if="{{loading&&!sectionData&&!records.length}}" class="inspector-skeleton" aria-role="status" aria-label="正在读取业务记录"><view class="inspector-skeleton-line"/><view class="inspector-skeleton-line inspector-skeleton-line--short"/><view class="inspector-skeleton-line inspector-skeleton-line--medium"/></view>
+   <view wx:if="{{loading&&!sectionData&&!records.length}}" class="inspector-skeleton" aria-role="status" aria-label="正在读取业务记录"><view class="inspector-skeleton-line loading-bone"/><view class="inspector-skeleton-line inspector-skeleton-line--short loading-bone"/><view class="inspector-skeleton-line inspector-skeleton-line--medium loading-bone"/></view>
    <view wx:if="{{day}}" class="inspector-day">{{day}}</view>
    <block wx:if="{{section==='sharing'&&tab==='business'&&sectionData}}"><view wx:for="{{sharingRows}}" wx:key="label" class="inspector-profile-row"><text class="inspector-label inspector-profile-label">{{item.label}}</text><text class="inspector-answer">{{item.value}}</text></view><view class="inspector-heading-actions">
     <button wx:if="{{scope.adjustCustomers&&member.sharing.referrerName&&member.accountStatus==='active'}}" class="action-text" bindtap="openRelation" data-mode="current">调整归属</button>
@@ -72,9 +68,9 @@
  <view wx:if="{{roleSheet}}" class="administrator-sheet" catchtap="stop">
   <view class="inspector-heading"><view/><text class="inspector-title">管理权限</text><button class="action-text" bindtap="closeAdministrator">关闭</button></view>
   <text class="administrator-subject">{{member.displayName}} · {{member.cardNumber}} · {{member.userCode}}<text wx:if="{{roleRootOwner}}"> · 最高管理员</text></text>
-  <view wx:if="{{roleError}}" class="inspector-error"><text>{{roleError}}</text><button class="action-text {{roleBusy?'control--disabled':''}}" disabled="{{roleBusy}}" bindtap="openAdministrator">重新读取</button></view>
+  <read-notice wx:if="{{roleError}}" message="{{roleError}}"/>
   <scroll-view class="administrator-options" scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
-   <view wx:if="{{roleLoading}}" class="inspector-skeleton" aria-role="status" aria-label="正在读取管理权限"><view class="inspector-skeleton-line"/><view class="inspector-skeleton-line inspector-skeleton-line--short"/></view>
+   <view wx:if="{{roleLoading}}" class="inspector-skeleton" aria-role="status" aria-label="正在读取管理权限"><view class="inspector-skeleton-line loading-bone"/><view class="inspector-skeleton-line inspector-skeleton-line--short loading-bone"/></view>
    <view wx:for="{{roleGroups}}" wx:key="label" class="administrator-group"><text class="administrator-group-title">{{item.label}}</text><view class="administrator-grid">
     <button wx:for="{{item.items}}" wx:for-item="permission" wx:key="capability" class="administrator-option {{roleBusy||permission.fixed||roleLocked?'control--disabled':''}}" disabled="{{roleBusy||permission.fixed||roleLocked}}" data-capability="{{permission.capability}}" bindtap="toggleAdministratorCapability" aria-pressed="{{permission.checked}}"><text class="administrator-check {{permission.checked?'is-checked':''}}">{{permission.checked?'✓':''}}</text><text>{{permission.label}}</text></button>
    </view></view>

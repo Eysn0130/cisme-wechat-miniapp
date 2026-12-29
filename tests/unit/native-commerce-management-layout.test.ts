@@ -18,6 +18,7 @@ beforeAll(async()=>{
       template:nativePageTemplate('apps/miniprogram/components/fulfillment-order-card/index.wxml')});
     await vi.importActual('../../apps/miniprogram/pages/management-order-detail/components/shipment-form/index');
     usingComponents['shipment-form']=simulate.load({...definition,
+      usingComponents:{'read-skeleton':usingComponents['read-skeleton'],'read-notice':usingComponents['read-notice']},
       template:nativePageTemplate(pagePath('management-order-detail/components/shipment-form')+'.wxml')});
   }finally{vi.unstubAllGlobals();}
 });

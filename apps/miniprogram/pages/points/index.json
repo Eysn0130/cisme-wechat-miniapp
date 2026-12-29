@@ -1,6 +1,6 @@
 {
   "navigationBarTitleText": "我的积分",
-  "usingComponents": {
+  "usingComponents": {"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index",
     "card-foil": "/components/card-foil/index",
     "section-tabs": "/components/section-tabs/index",
     "points-celebration": "../../components/points-celebration/index"

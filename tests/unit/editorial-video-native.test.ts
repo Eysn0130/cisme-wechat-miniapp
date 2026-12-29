@@ -11,7 +11,7 @@ const posterPath=`/v1/editorial/media/${id}/${"d".repeat(64)}`;
 const video=()=>({id:"c".repeat(64),url:videoPath,type:"video" as const,mimeType:"video/mp4" as const,width:1080,height:1920,durationMs:69473,posterUrl:posterPath});
 const article=()=>({id,version:1,authorId:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",author:"品牌作者",title:"漂染后如何护理",body:"原帖正文",publishedAt:"2026-10-26T09:00:00Z",media:[video()],interactionsEnabled:true,liked:false,saved:false,following:false,isMine:true,likeCount:0,saveCount:0});
 let page:any;
-const event=(detail:Record<string,unknown>={})=>({detail,currentTarget:{dataset:{videoIdentity:page.data.videoEventId}}});
+const event=(detail:Record<string,unknown>={})=>({detail,currentTarget:{dataset:{videoIdentity:page.data.videoEventId,round:page.data.videoRound}}});
 async function mount(){await import("../../apps/miniprogram/pages/post/index");page.onLoad({id,source:"editorial"});await page.load();}
 beforeEach(()=>{
  vi.resetModules();vi.clearAllMocks();
@@ -52,7 +52,15 @@ describe("published editorial video in the native post page",()=>{
   page.videoTimeChanged(event({currentTime:7}));expect(page.videoPosition).toBe(7);
  });
  it("shows a playback failure without claiming success and resets it on an actual fresh read",async()=>{
-  mocks.request.mockResolvedValue(article());await mount();page.videoFailed(event());expect(page.data.mediaError).toBe("视频暂时无法播放，请重新加载。");
+  mocks.request.mockResolvedValue(article());await mount();
+  vi.useFakeTimers();
+  try{
+    const old=event(),requests=mocks.request.mock.calls.length;page.videoFailed(old);vi.advanceTimersByTime(600);
+    expect(page.data.videoRound).toBe(1);page.videoFailed(old);vi.advanceTimersByTime(2000);expect(page.data.videoRound).toBe(1);
+    page.videoFailed(event());vi.advanceTimersByTime(1800);page.videoFailed(event());vi.advanceTimersByTime(5000);
+    expect(page.data.videoRound).toBe(2);expect(page.data.mediaError).toBe("视频暂时无法播放。");
+    expect(mocks.request.mock.calls).toHaveLength(requests);
+  }finally{vi.useRealTimers();}
   await page.load();expect(page.data.mediaError).toBe("");
   page.videoTimeChanged(event({currentTime:68}));page.videoEnded(event());expect(page.videoPosition).toBe(0);
  });

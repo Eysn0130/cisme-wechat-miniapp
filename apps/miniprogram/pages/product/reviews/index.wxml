@@ -1,6 +1,6 @@
 <view class="reviews" capture-bind:tap="dismissNativeKeyboardOnTap">
-  <view wx:if="{{loading && !rows.length}}" aria-role="status" class="review-state">正在加载评价…</view>
-  <view wx:elif="{{error}}" class="review-state" aria-role="status">{{error}}<button class="text-button" bindtap="refresh">重试</button></view>
+  <view wx:if="{{loading && !rows.length}}" class="review-state" aria-role="status" aria-label="正在加载评价"><read-skeleton shape="comments"/></view>
+  <read-notice wx:elif="{{error}}" message="{{error}}" busy="{{loading}}" disabled="{{busy}}" read-key="{{(!draft && !busy) ? 'refresh' : ''}}" bind:recover="refresh"/>
   <view wx:elif="{{!rows.length}}" class="review-state">{{enabled ? '暂无评价' : '暂无可查看的评价'}}</view>
   <view wx:for="{{rows}}" wx:key="id" class="review">
     <member-avatar src="{{item.avatar}}" kind="{{item.badge}}" size="32" badge-size="23" label="{{item.name}}的头像"/>

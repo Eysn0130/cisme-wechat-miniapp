@@ -1,1 +1,1 @@
-{"navigationStyle":"custom","disableScroll":true,"usingComponents":{"shipment-form":"/pages/management-order-detail/components/shipment-form/index"}}
+{"navigationStyle":"custom","disableScroll":true,"usingComponents":{"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index","shipment-form":"/pages/management-order-detail/components/shipment-form/index"}}

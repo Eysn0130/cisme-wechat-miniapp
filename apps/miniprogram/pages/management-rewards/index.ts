@@ -1,6 +1,7 @@
 import {shipmentCarriers,matchShipmentCarrier,scanShipmentNumber,type ShipmentCarrier} from '../../services/orders';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import{sectionTabValue}from'../../services/section-tabs';
+import {transientReadFailure} from '../../services/read-recovery';
 import {requireMemberAccess} from '../../services/api';
 import {currentChromeStyle,shouldReduceMotion} from '../../services/layout';
 import {cancelPageReads} from '../../services/page-requests';
@@ -14,7 +15,7 @@ import {rewardManagement,rewardManagementCommand,exportRewards,prepareRewardShar
 import {pendingRewardShipment,prepareRewardShipment,forgetRewardShipment,type RewardShipmentPending} from './shipment-command';
 const exportsList=[{code:'awarded',name:'领券会员'},{code:'issued',name:'已发券'},{code:'claimed',name:'已领取'},{code:'pending_dispatch',name:'待发货'},{code:'unclaimed',name:'未领取'}];
 const exportState={exportKind:'',exportAfter:'',exportCount:0,exportDone:false};
-const carrierFields={scanError:"",carrierCode:"",carrierOptions:[] as ShipmentCarrier[],carrierNames:["请选择快递公司"],carrierIndex:0,carrierLoading:false,carrierMatch:[] as ShipmentCarrier[],carrierHint:"",correcting:false,manualCarrier:false,autoCarrier:false};
+const carrierFields={scanError:"",carrierCode:"",carrierOptions:[] as ShipmentCarrier[],carrierNames:["请选择快递公司"],carrierIndex:0,carrierLoading:false,carrierRecovery:false,carrierMatch:[] as ShipmentCarrier[],carrierHint:"",correcting:false,manualCarrier:false,autoCarrier:false};
 type GiftScan={
  id:string;version:number;token:string;context:number;attempt:number;correcting:boolean;hidden:boolean;
  draft:{trackingInput:string;carrierInput:string;carrierCode:string;reasonInput:string;manualCarrier:boolean;autoCarrier:boolean};
@@ -159,24 +160,31 @@ Page({
    }
   }catch(error){if(current())this.setData({error:rewardCopy(error)});}
  },
- async readCarriers(){
+ recoverCarriers(){
+  const d=this.data;
+  if(!this.current()||!d.carrierRecovery||!d.carrierHint||d.manualCarrier||d.carrierInput||d.carrierCode||d.carrierOptions.length||
+    d.busy||d.pending||d.sheet!=='detail'||!d.detail||(!d.correcting&&d.detail.state!=='placed')||getCurrentPages()?.slice(-1)[0]!==this)return;
+  return this.readCarriers(true);
+ },
+ async readCarriers(recovering=false){
   const epoch=this.epoch,claim=this.data.detail?.id,attempt=this.detailAttempt;
   if(!claim||!this.data.manager?.permissions.fulfill||this.data.carrierLoading)return;
   const current=()=>this.current(epoch)&&this.detailAttempt===attempt&&this.data.detail?.id===claim;
-  this.setData({carrierLoading:true,carrierHint:''});
+  this.setData({carrierLoading:true,carrierRecovery:false,...(recovering?{}:{carrierHint:''})});
   try{
    const {carriers}=await shipmentCarriers(this);
    if(!Array.isArray(carriers)||!carriers.length||carriers.some(c=>!c?.id||!c.name))throw Error('CARRIER_LIST_INVALID');
-   if(current())this.setData({carrierOptions:carriers,carrierNames:['请选择快递公司',...carriers.map(c=>c.name)],
+   if(current())this.setData({carrierHint:'',carrierOptions:carriers,carrierNames:['请选择快递公司',...carriers.map(c=>c.name)],
     carrierIndex:carriers.findIndex(c=>c.id===this.data.carrierCode)+1});
-  }catch{if(current())this.setData({carrierHint:'快递列表暂未读取，可重试或手动填写'});}
+  }catch(error){if(current())this.setData({carrierHint:'快递列表暂未读取，可手动填写',carrierRecovery:transientReadFailure(error)});}
   finally{if(current())this.setData({carrierLoading:false});}
  },
  shipmentFormInput(event:WechatMiniprogram.CustomEvent<{field:string;value:string}>){
   if(!this.current()||!this.data.manager?.permissions.fulfill||this.data.busy||this.data.pending)return;
   const {field,value}=event.detail;
   if(field==='trackingNumber')this.setTracking(value.normalize('NFKC').trim());
-  if(field==='carrierName')this.setData({carrierInput:value,carrierCode:'',carrierIndex:0,autoCarrier:false});
+  if(field==='carrierName')this.setData({carrierInput:value,carrierCode:'',carrierIndex:0,autoCarrier:false,
+   ...(!this.data.carrierOptions.length?{manualCarrier:true,carrierRecovery:false,carrierHint:''}:{})});
  },
  setTracking(trackingInput:string){
   const clear=this.data.autoCarrier&&this.data.trackingInput!==trackingInput;

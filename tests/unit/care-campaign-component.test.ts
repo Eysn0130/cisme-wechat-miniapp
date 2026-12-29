@@ -38,14 +38,15 @@ it('does not issue duplicate metadata requests while one is pending', async () =
 });
 it('ignores an old failed-image callback after a fresh retry is mounted', () => {
   component.imageFailed(picture(0)); expect(component.data.slides[0].imageFailed).toBe(true);
-  const old = picture(0); component.retryImage({ currentTarget: { dataset: { index: 0 } } });
+  const old=picture(0);vi.advanceTimersByTime(600);expect(component.data.slides[0].imageAttempt).toBe(1);
   component.imageLoaded(picture(0)); component.imageFailed(old);
   expect(component.data.slides[0].imageLoaded).toBe(true); expect(component.data.slides[0].imageFailed).toBe(false);
 });
 it('keeps the fallback still when every photograph has failed', () => {
   component.prepareImages(2);
   for (let i = 0; i < 4; i++) component.imageFailed(picture(i));
-  vi.advanceTimersByTime(40_000); expect(component.data.current).toBe(0); expect(component.rotationState().timerActive).toBe(false);
+  for(const delay of [600,1800]){vi.advanceTimersByTime(delay);for(let i=0;i<4;i++)component.imageFailed(picture(i));}
+  vi.advanceTimersByTime(40_000);expect(component.data.slides.every((s:any)=>s.imageAttempt===2)).toBe(true); expect(component.data.current).toBe(0); expect(component.rotationState().timerActive).toBe(false);
   expect(component.data.slides.every((s: any) => s.imageFailed)).toBe(true);
 });
 it('does not overwrite current metadata with a response arriving after hide', async () => {
@@ -77,4 +78,12 @@ it('releases all timers and observers on detach', () => {
   observe({ intersectionRatio: 0 }); vi.advanceTimersByTime(20_000); expect(component.data.current).toBe(0);
   observe({ intersectionRatio: 1 }); vi.advanceTimersByTime(5000); expect(component.data.current).toBe(1);
   definition.lifetimes.detached.call(component); expect(disconnect).toHaveBeenCalled(); expect(vi.getTimerCount()).toBe(0);
+});
+
+it('cancels scheduled remounts in the background and resumes once without accepting the obsolete attempt',()=>{
+ const old=picture(0);component.imageFailed(old);definition.pageLifetimes.hide.call(component);
+ vi.advanceTimersByTime(5000);expect(component.data.slides[0].imageAttempt).toBe(0);
+ definition.pageLifetimes.show.call(component);vi.advanceTimersByTime(600);component.imageLoaded(old);
+ expect(component.data.slides[0]).toMatchObject({imageAttempt:1,imageLoaded:false});
+ component.imageLoaded(picture(0));expect(component.data.slides[0].imageLoaded).toBe(true);
 });

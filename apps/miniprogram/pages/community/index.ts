@@ -1,5 +1,6 @@
+import {stopImageWait,waitImage} from "../../services/image-recovery";
 import{sectionTabValue}from'../../services/section-tabs';
-import { projectFeedCards, feedColumnPatch, type FeedCard } from "../../services/feed-projection";
+import { projectFeedCards, feedColumnPatch } from "../../services/feed-projection";
 import { measurementClock, recordClientMetric } from "../../services/performance-metrics";
 import { pageRead, cancelPageReads } from "../../services/page-requests";
 import { defaultMemberAvatar, localMemberAvatar, prepareFeedAuthors, prepareFeedPage } from "../../services/member-avatar";
@@ -36,9 +37,28 @@ async function validatePublisherFiles(files:Array<{tempFilePath:string;size:numb
   return selected;
 }
 
-type FeedImageState = {key:string;resource:string;phase:"loading"|"arriving"|"ready"|"error";ratio?:number};
+type FeedImageState = {tries?:number;key:string;resource:string;channel:string;index:number;deferred?:boolean;phase:"loading"|"arriving"|"ready"|"error";ratio?:number};
 let feedImageSequence=0;
-const feedModels = new WeakMap<object, { feed: any[]; following: any[]; editorial: PublishedEditorialCard[]; recommendReady:boolean;featuredReady:boolean;followingReady: boolean; followingOwner: string; images:Map<string,FeedImageState> }>();
+function thumbnail(origin:string,id:unknown){
+  return origin&&typeof id==="string"&&/^[0-9a-f-]{36}$/i.test(id)?`${origin}/v1/ugc/media/${id}?variant=thumbnail`:"";
+}
+// A key mounts one native image. Queue in reading order, never by whole column.
+function fillCovers(covers:FeedImageState[],mount:(image:FeedImageState)=>void) {
+  let free=4;
+  for(const image of covers)if(image.key&&image.phase==="loading")free--;
+  for(const image of covers){
+    if(image.key)continue;
+    if(image.phase==="loading"){
+      if(image.deferred||free<=0)continue;
+      free--;
+    }
+    image.key=`feed-image-${++feedImageSequence}`;
+    mount(image);
+  }
+}
+const coverPath=(i:number)=>`feedColumns[${i%2}][${i>>1}]`;
+
+const feedModels = new WeakMap<object, { feed: any[]; following: any[]; editorial: PublishedEditorialCard[]; recommendReady:boolean;featuredReady:boolean;followingReady: boolean; followingOwner: string; covers:FeedImageState[]; images:Map<string,FeedImageState> }>();
 const communityReadOwner = () => {
   const context = getApp<IAppOption>().globalData;
   return JSON.stringify([context.sessionToken, commerceContextRevision(), context.apiBaseUrl, context.cloudFunction?.env, context.cloudFunction?.name]);
@@ -50,7 +70,7 @@ const communityReadEnvironment=()=>{
 const initialEditorialStories = editorialStoriesForRuntime();
 function feedModel(page: object) {
   let model = feedModels.get(page);
-  if (!model) { model = { feed: [], following: [], editorial: [],recommendReady:false,featuredReady:false,followingReady: false, followingOwner: "", images:new Map() }; feedModels.set(page, model); }
+  if (!model) { model = { feed: [], following: [], editorial: [],recommendReady:false,featuredReady:false,followingReady: false, followingOwner: "", covers:[],images:new Map() }; feedModels.set(page, model); }
   return model;
 }
 const chromeHideTravel = 24;
@@ -63,6 +83,8 @@ let scrollDirection: -1 | 0 | 1 = 0;
 let scrollTravel = 0;
 
 Page({
+  coverObserver:null as WechatMiniprogram.IntersectionObserver|null,
+  stopCovers(){if(!this.readVisible||!feedModel(this).covers.length)stopImageWait(this);this.coverObserver?.disconnect();this.coverObserver=null;},
   readOwner: "",
   readEnvironment:"",
   readVisible:true,
@@ -84,10 +106,13 @@ Page({
   onShow() {
     this.readVisible=true;
     watchSessionRejection(this,token=>this.recoverExpiredEditorialRead(this.data.feedAttempt,token));
-    this.setData({motionActive:true,reducedMotion:shouldReduceMotion()});
-    if(this.readOwner===communityReadOwner()){
+    const sameOwner=this.readOwner===communityReadOwner();
+    this.setData({motionActive:true,reducedMotion:shouldReduceMotion(),
+      ...(!sameOwner&&this.data.displayFeedCount?{feedReady:false,loading:true,displayFeedCount:0,feedColumns:[[],[]]}:{})});
+    if(sameOwner){
       for(const state of feedModel(this).images.values()){
-        if(state.phase==="loading")state.key=`feed-image-${++feedImageSequence}`;
+        if(state.phase==="error"&&(state.tries??0)<2){state.phase="loading";state.tries=(state.tries??0)+1;}
+        if(state.phase==="loading")state.key="";
         if(state.phase==="arriving")state.phase="ready";
       }
       this.renderFeed();
@@ -113,7 +138,7 @@ Page({
     void this.load(nativePublisherReturn);
   },
   onHide() {
-    this.readVisible=false;
+    this.readVisible=false;this.stopCovers();
     stopWatchingSessionRejection(this);
     this.stopReconnectListener();
     this.setData({motionActive:false});
@@ -159,7 +184,7 @@ Page({
   },
   onShareTimeline() {return {title:"CISME 社区",query:this.communityShareQuery()};},
   onUnload() {
-    this.readVisible=false;
+    this.readVisible=false;this.stopCovers();
     stopWatchingSessionRejection(this);
     this.stopReconnectListener();
     this.publisherAlive=false;this.clearPublisherWork(false);
@@ -355,7 +380,7 @@ Page({
       if(!current())return;
       const origin=getApp<IAppOption>().globalData.apiBaseUrl.replace(/\/$/,"");
       const more=page.items.map(item=>({...item,kind:"formal",author_id:item.authorId,
-        image:item.coverId&&origin?`${origin}/v1/ugc/media/${item.coverId}?variant=thumbnail`:""}));
+        image:thumbnail(origin,item.coverId)}));
       const model = feedModel(this), key = mode === "following" ? "following" : "feed";
       const seen = new Set(model[key].map(item => item.id));
       model[key] = [...model[key], ...more.filter(item => { if (seen.has(item.id)) return false; seen.add(item.id); return true; })];
@@ -394,6 +419,7 @@ Page({
   async selectMode(event: WechatMiniprogram.TouchEvent) {
     const mode = sectionTabValue(event,'mode');
     if (!["featured", "recommend", "following"].includes(mode)) return;
+    if(this.readOwner&&this.readOwner!==communityReadOwner()){await this.load();return;}
     if (mode === "recommend" && !this.data.ugcFeedEnabled && !this.data.socialPreviewEnabled && !this.data.legacyFeedEnabled) return;
     if (mode === this.data.mode || this.data.reviewBusy || this.data.publishEntryBusy || this.data.navigating) return;
     if (mode === "following" && !requireMemberAccess("/pages/community/index")) {
@@ -406,7 +432,11 @@ Page({
     const previousMode=this.data.mode,wasLoading=this.data.loading||(this.pendingFeedRead>0&&this.pendingFeedRead===this.data.feedAttempt);
     const model=feedModel(this),ready=mode==="featured"?model.featuredReady:mode==="recommend"?model.recommendReady:model.followingReady;
     const reload=previousMode==="following"||wasLoading||!ready;
-    for(const state of feedModel(this).images.values())if(state.phase==="arriving")state.phase="ready";
+    stopImageWait(this);
+    for(const image of model.covers){
+      image.key="";
+      if(image.phase==="arriving")image.phase="ready";
+    }
     cancelPageReads(this);
     this.data.feedAttempt += 1; // A → B → A must not revive an older pagination result.
     this.setData({ mode, loading:reload,feedReady:ready,formalLoadingMore:false, moreError:"",error:"" });
@@ -420,61 +450,125 @@ Page({
     const model = feedModel(this);
     const reviewed = (this.data.mode === "following" ? model.following : model.feed).map((item: any) => item.kind === "editorial" ? item : item.kind === "formal"
       ? { ...item, avatar: item.avatar || defaultMemberAvatar, author: item.author || "CISME 会员", engagementLabel: `${item.likeCount || 0} 赞` }
-      : { ...item, kind: "ugc", image: item.image || "", avatar: item.avatar || defaultMemberAvatar, author: item.author || "CISME 会员", engagementLabel: "" });
+      : { ...item, kind: "ugc", image: "", avatar: item.avatar || defaultMemberAvatar, author: item.author || "CISME 会员", engagementLabel: "" });
     const origin=getApp<IAppOption>().globalData.apiBaseUrl.replace(/\/$/,'');
     const featured = model.editorial.map(item => item.kind==='formal'?({...item,kind:'formal',author_id:item.authorId,
-      image:item.coverId&&/^[0-9a-f-]{36}$/i.test(item.coverId)?`${origin}/v1/ugc/media/${item.coverId}?variant=thumbnail`:'',
+      image:thumbnail(origin,item.coverId),
       avatar:item.avatar||defaultMemberAvatar,engagementLabel:`${item.likeCount} 赞`}):({ ...item, kind:"editorial", author_id:item.authorId,
       image:editorialMediaSrc(item.coverUrl),avatar:editorialPublisherAvatar(item.author,defaultMemberAvatar,item.authorId),engagementLabel:`${item.likeCount} 赞` }));
     const items = this.data.mode === "featured" ? featured : reviewed;
     const columns=projectFeedCards(items);
-    for(const column of columns)for(const card of column){
-      if(!card.image)continue;
-      const source=items.find(item=>item.id===card.id);
-      const resource=JSON.stringify([card.kind,card.id,card.image,source?.publishedRevision??source?.revision??source?.version??null]);
+    const covers:FeedImageState[]=[];
+    const observe=typeof this.createIntersectionObserver==="function";
+    const visible=new Set<FeedImageState>();
+    items.forEach((source,index)=>{
+      const card=columns[index%2]![index>>1]!;
+      if(!card.image)return;
       const identity=JSON.stringify([card.kind,card.id]);
+      const resource=JSON.stringify([card.image,source.publishedRevision??source.revision??source.version??source.publishedAt]);
       let image=model.images.get(identity);
-      if(!image||image.resource!==resource){image={key:`feed-image-${++feedImageSequence}`,resource,phase:"loading"};model.images.set(identity,image);}
+      if(!image||image.resource!==resource){
+        if(image)stopImageWait(this,image.key);
+        image={key:"",resource,phase:"loading",channel:this.data.mode,index};
+        model.images.set(identity,image);
+      }
+      if(image.index!==index||image.channel!==this.data.mode){
+        stopImageWait(this,image.key);
+        if(image.phase==="error"&&(image.tries??0)<2){image.tries=(image.tries??0)+1;image.phase="loading";}
+        image.key="";image.index=index;image.channel=this.data.mode;
+        if(image.phase==="arriving")image.phase="ready";
+      }
+      image.deferred=observe&&covers.length>=4&&!image.key;
+      visible.add(image);covers.push(image);
       card.imageKey=image.key;card.imagePhase=image.phase;
       card.imageRatio=image.ratio??0;
+    });
+    for(const [id,image] of model.images)if(!visible.has(image)){
+      stopImageWait(this,image.key);
+      if(image.phase==="ready"&&image.channel!==this.data.mode&&model.images.size<=120)image.key="";
+      else model.images.delete(id);
     }
+    this.stopCovers();
+    model.covers=covers;
+    fillCovers(covers,({index,key})=>{columns[index%2]![index>>1]!.imageKey=key;});
     const patch = { ...feedColumnPatch(this.data.feedColumns, columns), ...state };
     if (items.length !== this.data.displayFeedCount) patch.displayFeedCount = items.length;
     if (!this.data.loading && !this.data.error && !this.data.feedReady) patch.feedReady = true;
     recordClientMetric({ action: "feed", stage: "data_processing", durationMs: measurementClock() - processingStarted });
+    const watch=()=>{
+      if(model.covers!==covers||!this.readVisible||this.readOwner!==communityReadOwner()||!covers.some(item=>item.deferred))return;
+      const advance=()=>{
+        const next:WechatMiniprogram.IAnyObject={};
+        fillCovers(covers,item=>{next[coverPath(item.index)+".imageKey"]=item.key;});
+        if(Object.keys(next).length)this.setData(next);
+      };
+      try{
+        const observer=this.coverObserver=this.createIntersectionObserver({observeAll:true});
+        observer.relativeToViewport({top:200,bottom:420}).observe(".feed-card__media",(event:WechatMiniprogram.IntersectionObserverObserveCallbackResult)=>{
+          if(observer!==this.coverObserver||model.covers!==covers||!this.readVisible||this.readOwner!==communityReadOwner())return;
+          const item=covers.find(row=>row.index===Number(event.dataset.index));
+          if(!item||item.key)return;
+          item.deferred=event.intersectionRatio<=0;
+          if(!item.deferred)advance();
+        });
+      }catch{
+        this.stopCovers();
+        for(const item of covers)item.deferred=false;
+        advance();
+      }
+    };
     if (Object.keys(patch).length) {
       const bridgeStarted = measurementClock(), attempt = this.data.feedAttempt;
-      this.setData(patch, () => { if (attempt === this.data.feedAttempt) recordClientMetric({ action: "feed", stage: "set_data", durationMs: measurementClock() - bridgeStarted }); });
-    }
+      this.setData(patch, () => {
+        if (attempt === this.data.feedAttempt) recordClientMetric({ action: "feed", stage: "set_data", durationMs: measurementClock() - bridgeStarted });
+        watch();
+      });
+    }else watch();
   },
-  updateFeedImage(event:WechatMiniprogram.BaseEvent,action:"load"|"error"|"settled"|"retry"){
+  updateFeedImage(event:WechatMiniprogram.BaseEvent,action:"load"|"error"|"settled"){
     if(!this.readVisible||this.readOwner!==communityReadOwner()||this.data.mode==="review")return;
     const key=String(event.currentTarget.dataset.imageKey||"");
-    const card=this.data.feedColumns.flat().find((item:FeedCard)=>item.imageKey===key);
-    if(!card)return;
-    const state=Array.from(feedModel(this).images.values()).find(item=>item.key===key);
-    if(!state||state.key!==key)return;
+    if(!key)return;
+    const covers=feedModel(this).covers,state=covers.find(item=>item.key===key);
+    if(!state)return;
+    const i=state.index,path=coverPath(i);
+    if(this.data.feedColumns[i%2]?.[i>>1]?.imageKey!==key)return;
+    const patch:WechatMiniprogram.IAnyObject={};
     if(action==="load"&&state.phase==="loading"){
-      const dimensions=(event as WechatMiniprogram.CustomEvent<{width?:number;height?:number}>).detail;
-      if(typeof dimensions?.width==="number"&&typeof dimensions.height==="number"&&Number.isFinite(dimensions.width)&&Number.isFinite(dimensions.height)&&dimensions.width>0&&dimensions.height>0)
-        state.ratio=dimensions.height/dimensions.width*100;
-      state.phase=this.data.reducedMotion?"ready":"arriving";
+      const {width,height}=(event as WechatMiniprogram.CustomEvent).detail||{};
+      const ratio=height/width*100;
+      if(Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0&&Number.isFinite(ratio)&&ratio>0){
+        if(!state.ratio)patch[path+".imageRatio"]=state.ratio=ratio;
+        state.phase=this.data.reducedMotion?"ready":"arriving";
+      }else state.phase="error";
     }
-    else if(action==="error"&&state.phase!=="error")state.phase="error";
+    else if(action==="error"&&state.phase!=="error"&&state.phase!=="arriving")state.phase="error";
     else if(action==="settled"&&state.phase==="arriving")state.phase="ready";
-    else if(action==="retry"&&state.phase==="error"){state.key=`feed-image-${++feedImageSequence}`;state.phase="loading";}
     else return;
-    this.renderFeed();
+    if(state.phase==="error"){
+      const tries=state.tries??0;
+      waitImage(this,key,tries,()=>{
+        const list=feedModel(this).covers;
+        if(!this.readVisible||this.readOwner!==communityReadOwner()||state.channel!==this.data.mode||
+          state.phase!=="error"||state.key!==key||!list.includes(state)||this.data.feedColumns[i%2]?.[i>>1]?.imageKey!==key)return;
+        state.tries=tries+1;state.key="";state.phase="loading";state.deferred=false;
+        const next:WechatMiniprogram.IAnyObject={[path+".imagePhase"]:"loading",[path+".imageKey"]:""};
+        fillCovers(list,image=>{next[coverPath(image.index)+".imageKey"]=image.key;});
+        this.setData(next);
+      });
+    }
+    patch[path+".imagePhase"]=state.phase;
+    if(action!=="settled")fillCovers(covers,image=>{patch[coverPath(image.index)+".imageKey"]=image.key;});
+    this.setData(patch);
   },
   feedImageLoaded(event:WechatMiniprogram.BaseEvent){this.updateFeedImage(event,"load");},
   feedImageFailed(event:WechatMiniprogram.BaseEvent){this.updateFeedImage(event,"error");},
   feedImageSettled(event:WechatMiniprogram.BaseEvent){this.updateFeedImage(event,"settled");},
-  retryFeedImage(event:WechatMiniprogram.BaseEvent){this.updateFeedImage(event,"retry");},
   async loadFollowing() {
     const attempt = ++this.data.feedAttempt;
     const token = getApp<IAppOption>().globalData.sessionToken;
     const owner=communityReadOwner(),model=feedModel(this);
-    if(this.readOwner!==owner){model.feed=[];model.editorial=[];model.recommendReady=false;model.featuredReady=false;model.images.clear();}
+    if(this.readOwner!==owner){model.feed=[];model.editorial=[];model.recommendReady=false;model.featuredReady=false;model.images.clear();model.covers=[];this.stopCovers();}
     if(model.followingOwner!==owner){model.following=[];model.followingReady=false;}
     this.readOwner=owner;this.readEnvironment=communityReadEnvironment();model.followingOwner=owner;
     if(!token){model.following=[];model.followingReady=false;this.setData({mode:"featured",loading:false});this.renderFeed();return;}
@@ -679,7 +773,7 @@ Page({
     stopWatchingSessionRejection(this);
     this.clearPublisherWork(false);
     this.data.feedAttempt+=1;
-    const model=feedModel(this);model.feed=[];model.following=[];model.editorial=[];model.recommendReady=false;model.featuredReady=false;model.followingReady=false;model.followingOwner="";model.images.clear();
+    const model=feedModel(this);model.feed=[];model.following=[];model.editorial=[];model.recommendReady=false;model.featuredReady=false;model.followingReady=false;model.followingOwner="";model.images.clear();model.covers=[];this.stopCovers();
     this.setData({signedIn:false,mode:"featured",loading:true,ugcFeedEnabled:false,ugcDraftsEnabled:false,socialPreviewEnabled:false,legacyFeedEnabled:false,canReview:false,follows:[],
       profileReviewQueue:[],formalReportQueue:[],reportNextCursor:null,reportTotal:0,
       formalAppealQueue:[],appealNextCursor:null,appealTotal:0,reportLoadingMore:false,appealLoadingMore:false,reviewActorId:"",reviewNotice:"",reviewBusy:false,
@@ -702,7 +796,7 @@ Page({
     this.readOwner = owner;
     this.readEnvironment=communityReadEnvironment();
     const model = feedModel(this);
-    if (!sameOwner) { model.feed = []; model.editorial = [];model.recommendReady=false;model.featuredReady=false;model.following=[];model.followingReady=false;model.followingOwner="";model.images.clear(); }
+    if (!sameOwner) { model.feed = []; model.editorial = [];model.recommendReady=false;model.featuredReady=false;model.following=[];model.followingReady=false;model.followingOwner="";model.images.clear();model.covers=[];this.stopCovers(); }
     const attempt = this.data.feedAttempt + 1;
     this.pendingFeedRead=attempt;
     const mode=!session&&(this.data.mode==="following"||this.data.mode==="review")?"featured":this.data.mode;
@@ -820,8 +914,8 @@ Page({
       const preview = !(health.status==="fulfilled"&&health.value.ugcGoLiveGate===false)&&"feed" in outcome ? await prepareFeedPage(outcome.feed) : [];
       const origin = getApp<IAppOption>().globalData.apiBaseUrl.replace(/\/$/, "");
       const formal = !(ugc.status==="fulfilled"&&ugc.value.publicEnabled===false)&&"feed" in formalOutcome ? formalOutcome.feed.items.map(item => ({ ...item, kind: "formal", author_id: item.authorId,
-        image: item.coverId && origin ? `${origin}/v1/ugc/media/${item.coverId}?variant=thumbnail` : "" })) : [];
-      const feed = [...formal, ...preview];
+        image: thumbnail(origin,item.coverId) })) : [];
+      const feed = [...formal, ...preview.map(item=>({...item,kind:"ugc",image:""}))];
       if (!current()) return;
       const incomplete="error" in outcome||"error" in formalOutcome;
       const retainedRecommendation=incomplete&&model.feed.length>0;

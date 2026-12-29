@@ -1,0 +1,74 @@
+<template name="lines">
+  <view class="sk-copy"><view class="sk-bone sk-title"/><view class="sk-bone sk-meta"/></view>
+</template>
+<template name="product">
+  <view class="sk-row"><view class="sk-bone sk-product"/><template is="lines"/><view class="sk-bone sk-amount"/></view>
+</template>
+<template name="member">
+  <view class="sk-row"><view class="sk-bone sk-face"/><template is="lines"/></view>
+</template>
+<view class="sk sk--{{shape}} {{!visible||reduced?'sk--still':''}}" aria-hidden="true">
+  <view wx:if="{{shape==='media'}}" class="sk-bone sk-image"/>
+  <block wx:elif="{{shape==='feed'||shape==='author'}}">
+    <block wx:if="{{shape==='author'}}">
+      <template is="member"/>
+      <view class="sk-bone sk-text"/><view class="sk-bone sk-text"/>
+    </block>
+    <view class="sk-grid">
+    <view wx:for="{{[0,1]}}" wx:key="*this" class="sk-column">
+      <view class="sk-bone sk-cover"/><template is="lines"/><view class="sk-bone sk-cover"/>
+    </view>
+    </view>
+  </block>
+  <block wx:elif="{{shape==='promotion'}}">
+    <view class="sk-bone sk-tabs"/><view class="sk-bone sk-balance"/>
+    <view wx:for="{{[0,1,2]}}" wx:key="*this" class="sk-option"><template is="product"/></view>
+  </block>
+  <block wx:elif="{{shape==='story'}}">
+    <template is="member"/>
+    <view class="sk-bone sk-feature"/><view class="sk-bone sk-title"/>
+    <view class="sk-bone sk-text" wx:for="{{[0,1,2]}}" wx:key="*this"/>
+  </block>
+  <block wx:elif="{{shape==='product'}}">
+    <view class="sk-bone sk-gallery"/><view class="sk-bone sk-title"/><template is="lines"/>
+  </block>
+  <block wx:elif="{{shape==='checkout'||shape==='detail'}}">
+    <view class="sk-paper"><template is="lines"/><view class="sk-bone sk-text"/></view>
+    <view class="sk-paper"><template is="product"/></view>
+    <view class="sk-paper"><view class="sk-pair" wx:for="{{[0,1,2]}}" wx:key="*this"><view class="sk-bone sk-label"/><view class="sk-bone sk-amount"/></view></view>
+  </block>
+  <block wx:elif="{{shape==='chat'}}">
+    <view class="sk-row sk-message" wx:for="{{[0,1,2]}}" wx:key="*this">
+      <view class="sk-bone sk-face"/><view class="sk-bone sk-bubble"/>
+    </view>
+  </block>
+  <block wx:elif="{{shape==='orders'||shape==='products'}}">
+    <view class="sk-paper" wx:for="{{[0,1,2]}}" wx:key="*this">
+      <view class="sk-pair" wx:if="{{shape==='orders'}}"><view class="sk-bone sk-label"/><view class="sk-bone sk-chip"/></view>
+      <template is="product"/>
+    </view>
+  </block>
+  <block wx:elif="{{shape==='form'||shape==='editor'}}">
+    <view class="sk-bone sk-feature" wx:if="{{shape==='editor'}}"/>
+    <view class="sk-field" wx:for="{{[0,1,2]}}" wx:key="*this"><view class="sk-bone sk-label"/><view class="sk-bone sk-control"/></view>
+  </block>
+  <block wx:elif="{{shape==='calendar'}}">
+    <view class="sk-bone sk-title"/><view class="sk-week"><view class="sk-bone sk-day" wx:for="{{[0,1,2,3,4,5,6]}}" wx:key="*this"/></view><template is="lines"/>
+  </block>
+  <block wx:elif="{{shape==='tickets'}}">
+    <view class="sk-bone sk-tabs"/><view class="sk-bone sk-ticket" wx:for="{{[0,1]}}" wx:key="*this"/>
+  </block>
+  <block wx:elif="{{shape==='line'||shape==='hint'}}"><view class="sk-bone sk-inline"/></block>
+  <block wx:else>
+    <template wx:if="{{shape==='person'}}" is="member"/>
+    <view wx:if="{{shape==='wallet'||shape==='invite'||shape==='points'}}" class="sk-bone sk-balance"/>
+    <view wx:if="{{shape==='points'||shape==='person'}}" class="sk-bone sk-tabs"/>
+    <view class="sk-row sk-list" wx:for="{{shape==='brief'?[0,1]:[0,1,2,3]}}" wx:key="*this">
+      <view wx:if="{{shape==='people'||shape==='person'||shape==='comments'}}" class="sk-bone sk-face"/>
+      <view wx:elif="{{shape==='menu'}}" class="sk-bone sk-icon"/>
+      <template is="lines"/>
+      <view wx:if="{{shape!=='brief'&&shape!=='comments'}}" class="sk-bone sk-chip"/>
+    </view>
+  </block>
+  <view class="sk-shine"/>
+</view>

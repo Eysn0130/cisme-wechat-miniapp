@@ -1,1 +1,1 @@
-{"navigationStyle":"custom","usingComponents":{"section-tabs":"../../components/section-tabs/index"}}
+{"navigationStyle":"custom","usingComponents":{"read-notice":"/components/read-notice/index","section-tabs":"../../components/section-tabs/index"}}

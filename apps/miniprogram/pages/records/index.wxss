@@ -19,8 +19,6 @@
 .usage-day.is-selected .usage-day__week { color:#f0e5f5; }
 .usage-date-heading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:12px; color:var(--cisme-ink); font-size:var(--cisme-text-action); }
 .usage-date-heading strong { font-weight:500; }
-.usage-status { padding:18px 0; color:var(--cisme-muted); font-size:.8125rem; line-height:1.8; }
-.usage-status .text-button { display:block; padding:8px 0; }
 .usage-entry { display:block; width:100%; padding:18px 0 20px; border:0; border-bottom:1rpx solid rgba(78,47,91,.12); border-radius:0; background:transparent; text-align:left; }
 .usage-entry__head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 12px; color:var(--cisme-muted); font-size:.75rem; line-height:1.7; }
 .usage-entry__reward { color:var(--cisme-plum); font-variant-numeric:tabular-nums; }

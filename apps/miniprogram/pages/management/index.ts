@@ -43,7 +43,7 @@ Page({
       resumePageScroll(this,key,()=>this.current(epoch,token) && this.data.coreReady &&
         !this.data.navigating && !this.data.attentionError && this.data.runtimeState==="ready" && key===this.scrollKey());
     });
-  }catch{if(this.current(epoch,token)){clearPageScroll(this);this.setData({authority:null,coreReady:false,loading:false,error:"暂时无法确认管理权限，请重试后进入。"});}}},
+  }catch{if(this.current(epoch,token)){clearPageScroll(this);this.setData({authority:null,coreReady:false,loading:false,error:"暂时无法确认管理权限"});}}},
  async loadAttention(epoch:number,token:string){
   try{const result=await pageRead<{version:number;counts:Record<string,{count:number}>}>(this,{path:'/v1/management/attention'});
    if(!this.current(epoch,token))return;

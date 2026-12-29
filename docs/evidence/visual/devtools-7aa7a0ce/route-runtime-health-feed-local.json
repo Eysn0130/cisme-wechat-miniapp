@@ -1,0 +1,113 @@
+{
+  "packageSourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "隔离列表，包内图挂载控制，真实错误回调后原位自动补载。未发出用户点击，不认定为公网故障恢复。",
+  "metrics": {
+    "samples": 209,
+    "animatedShine": true,
+    "transforms": 30,
+    "mixedObserved": true,
+    "intermediateOpacity": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "maxSimultaneousFetches": 0,
+    "maxPendingSlots": 2,
+    "retryClicked": false,
+    "manualTarget": false,
+    "automaticRecovery": true,
+    "failedThenRecovered": false,
+    "allReady": true,
+    "refreshRetained": true,
+    "returnRetained": true,
+    "ringObserved": false,
+    "dimensionRatios": [
+      {
+        "i": 1,
+        "observed": 45,
+        "expected": 45
+      },
+      {
+        "i": 3,
+        "observed": 100,
+        "expected": 100
+      },
+      {
+        "i": 5,
+        "observed": 100,
+        "expected": 100
+      },
+      {
+        "i": 7,
+        "observed": 100,
+        "expected": 100
+      },
+      {
+        "i": 2,
+        "observed": 45,
+        "expected": 45
+      },
+      {
+        "i": 4,
+        "observed": 150,
+        "expected": 150
+      },
+      {
+        "i": 6,
+        "observed": 100,
+        "expected": 100
+      },
+      {
+        "i": 8,
+        "observed": 45,
+        "expected": 45
+      }
+    ],
+    "limits": "包内 8 个原生图片位置，7 张唯一公开 JPEG，末项复用第二项。本地投影调节挂载时刻，第三图先引用不存在的包内路径。没有模拟加载回调，不能证明网络并发、TLS 或 HTTP 重试通过。",
+    "recoveryObservation": {
+      "errorAt": 1798559955502,
+      "loadedAt": 1798559956146,
+      "autoRemountAt": 1798559956104,
+      "instances": 2
+    },
+    "mixedMethod": "held-local-mount",
+    "mixedWindow": {
+      "from": 1798559955531,
+      "to": 1798559956096,
+      "samples": 11
+    },
+    "localErrorThenLoad": true
+  },
+  "frames": [
+    {
+      "phase": "cold",
+      "sha256": "aa2ad719de79f4605e656ea279b9d9f6af1631d0f4e705aa759e99b3b599d36f"
+    },
+    {
+      "phase": "mixed",
+      "sha256": "a72e7b60e06464e0cf50cc5ce5113d9fe31262135d0589d53a7c911075d001b9"
+    },
+    {
+      "phase": "recovered",
+      "sha256": "f34ea743e14f4ae19a7c4d2572d76cd9c290e8edcf863de689a661b5d272afe8"
+    },
+    {
+      "phase": "settled",
+      "sha256": "2b59a08b395a23e6820c5bfcb6afaa554c35985fbfd8c3537570ba5bb99e17c1"
+    },
+    {
+      "phase": "refresh",
+      "sha256": "e0a249daf428dc9d2b2bd510d89aeb75f4948c9cf4c4ee99d195c2f419981dc7"
+    },
+    {
+      "phase": "returned",
+      "sha256": "406233b5b3e75331f2ff22116a9cf6a6b6746a0dacb7111fdf699339e8cf19ea"
+    }
+  ]
+}

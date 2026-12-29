@@ -1669,6 +1669,13 @@ it('reconciles an interrupted supplement request by key without resubmission or 
  await p.requestAllProfit();await p.requestAllProfit();model.count=0;
  expect(p.data.pending?.action).toBe('request_all_earnings');
  expect(m.command).toHaveBeenCalledExactlyOnceWith(owner,'request_all_earnings',{});
+ // A malformed response is an isolated transport fault, not a new server state.
+ m.read.mockResolvedValueOnce({});
+ await p.recover({currentTarget:{dataset:{}}});
+ expect(p.data.pending?.key).toBe('original-supplement-key');
+ expect(p.data.error).toContain('待核对');
+ await p.requestAllProfit();
+ expect(m.command).toHaveBeenCalledOnce();
  m.pending=null;m.read.mockResolvedValueOnce({state:'completed',result:{requestedCount:1}});
  Object.assign(batch,{claimableCount:0,awaitingOrderId:transferId});
  await p.recover({currentTarget:{dataset:{}}});
@@ -1870,4 +1877,17 @@ it('does not apply an old rejection after the sharing page switches owner',async
  p.onHide();m.token='new-owner';p.onShow();await flush();
  expect(p.data.wallet).not.toBeNull();expect(p.data.error).toBe('');
  p.onHide();
+});
+
+it('removes points from previously loaded customers after point-reading authority is withdrawn',async()=>{
+ const list={...response,officer:{...officer,availablePoints:92},items:[{...customer,availablePoints:750}],hasMore:true,nextCursor:'more'};
+ m.read.mockResolvedValueOnce(list);
+ const panel=await customerManager(officer.id);
+ expect(panel.data.items[0].points).toBe('750');
+ m.read.mockResolvedValueOnce({...response,items:[recipient]});
+ await panel.load(true);
+ expect(panel.data.items.map((x:any)=>[x.id,x.points])).toEqual([[customer.id,''],[recipient.id,'']]);
+ expect(panel.data.officer.points).toBe('');
+ expect(m.command).not.toHaveBeenCalled();
+ panel.detached();
 });

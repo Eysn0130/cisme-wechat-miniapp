@@ -1,1 +1,1 @@
-{"component":true,"styleIsolation":"apply-shared","usingComponents":{"care-onboarding":"/components/care-onboarding/index","points-celebration":"/components/points-celebration/index","reward-moment":"/components/reward-moment/index"}}
+{"component":true,"styleIsolation":"apply-shared","usingComponents":{"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index","care-onboarding":"/components/care-onboarding/index","points-celebration":"/components/points-celebration/index","reward-moment":"/components/reward-moment/index"}}

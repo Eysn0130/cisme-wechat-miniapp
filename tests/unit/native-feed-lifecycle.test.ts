@@ -269,7 +269,8 @@ describe("native community pagination response ownership",()=>{
     expect(page.data.feedColumns[0][0].imageRatio).toBe(150);
     page.feedImageSettled(event(first.imageKey));expect(page.data.feedColumns[0][0].imagePhase).toBe("ready");
     await page.load();expect(page.data.feedColumns[0][0]).toMatchObject({imageKey:first.imageKey,imagePhase:"ready"});
-    page.feedImageFailed(event(first.imageKey));page.retryFeedImage(event(first.imageKey));
+    vi.useFakeTimers();
+    try{page.feedImageFailed(event(first.imageKey));vi.advanceTimersByTime(599);expect(page.data.feedColumns[0][0].imagePhase).toBe("error");vi.advanceTimersByTime(1);}finally{vi.useRealTimers();}
     const retry=page.data.feedColumns[0][0];expect(retry.imageKey).not.toBe(first.imageKey);expect(retry.imagePhase).toBe("loading");
     expect(retry.imageRatio).toBe(150);
     page.feedImageLoaded(event(first.imageKey));expect(page.data.feedColumns[0][0].imagePhase).toBe("loading");
@@ -300,5 +301,128 @@ describe("native community pagination response ownership",()=>{
   it("suppresses a pagination result and error after account change",async()=>{
     const old=delayed();mocks.request.mockReturnValueOnce(old.promise);const first=page.onReachBottom();mocks.token="session-b";page.onHide();old.reject({code:"NETWORK_TIMEOUT"});await first;
     expect(page.data.feedColumns).toEqual([[],[]]);expect(page.data.moreError).toBe("");
+  });
+});
+
+describe("native community covers",()=>{
+  const cover=(id:number)=>({...entry("card-"+id),coverUrl:`/v1/editorial/media/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/${String(id).padStart(64,"0")}`});
+  let rows:any[],denied:boolean;
+  const at=(i:number)=>page.data.feedColumns[i%2][i>>1];
+  const event=(imageKey:string,width=480,height=320)=>({currentTarget:{dataset:{imageKey}},detail:{width,height}});
+  const active=()=>page.data.feedColumns.flat().filter((v:any)=>v.imagePhase==="loading"&&v.imageKey);
+  beforeEach(()=>{
+    denied=false;rows=Array.from({length:8},(_,k)=>cover(k));
+    page.setData({mode:"featured"});
+    mocks.request.mockImplementation(async({path}:any)=>{
+      if(path==="/v1/capabilities")return {};
+      if(path==="/v1/ugc/status")return {publicEnabled:true};
+      if(path.startsWith("/v1/community/featured")){
+        if(denied)throw {status:403};
+        return {items:rows,nextCursor:null};
+      }
+      return {items:[],nextCursor:null};
+    });
+  });
+  it("mounts four covers in reading order and reveals the second without the first or a timer",async()=>{
+    await page.load();
+    expect(page.data.displayFeedCount).toBe(8);
+    expect([0,1,2,3].every(i=>!!at(i).imageKey)).toBe(true);
+    expect(active()).toHaveLength(4);expect(at(4).imageKey).toBe("");
+    const slow=at(0).imageKey,key=at(1).imageKey;
+    const bridge=vi.spyOn(page,"setData");
+    page.feedImageLoaded(event(key,800,440));
+    expect(at(1)).toMatchObject({imagePhase:"arriving",imageKey:key});
+    expect(at(1).imageRatio).toBeCloseTo(55);
+    expect(bridge).toHaveBeenCalledOnce();
+    expect(Object.keys(bridge.mock.calls[0]![0] as object).sort()).toEqual(["feedColumns[0][2].imageKey","feedColumns[1][0].imagePhase","feedColumns[1][0].imageRatio"]);
+    expect(at(0)).toMatchObject({imageKey:slow,imagePhase:"loading"});
+    expect(at(4).imageKey).toBeTruthy();expect(at(5).imageKey).toBe("");
+    page.feedImageLoaded(event(key,1,1));page.feedImageSettled(event(key));
+    expect(at(1).imageRatio).toBeCloseTo(55);
+    expect(at(1).imagePhase).toBe("ready");expect(active()).toHaveLength(4);
+    vi.useFakeTimers();
+    try{page.feedImageFailed(event(slow));page.feedImageFailed(event(slow));
+      expect(at(0).imagePhase).toBe("error");expect(at(5).imageKey).toBeTruthy();
+      vi.advanceTimersByTime(600);
+    }finally{vi.useRealTimers();}
+    page.feedImageLoaded(event(slow));
+    expect(at(0).imagePhase).toBe("loading");expect(active()).toHaveLength(4);
+    page.feedImageLoaded(event(at(2).imageKey));
+    expect(at(0).imageKey).toBeTruthy();expect(at(0).imageKey).not.toBe(slow);
+    expect(active()).toHaveLength(4);
+  });
+  it("bounds retries and cancels hidden or stale cover retries",async()=>{
+    rows=rows.slice(0,2);await page.load();vi.useFakeTimers();
+    try{
+      for(const ms of [600,1800,4000]){
+        const old=at(0).imageKey;page.feedImageFailed(event(old));vi.advanceTimersByTime(ms);
+        if(ms<4000)expect(at(0).imageKey).not.toBe(old);else expect(at(0)).toMatchObject({imagePhase:"error",imageKey:old});
+      }
+      const second=at(1).imageKey;page.feedImageFailed(event(second));page.onHide();
+      vi.advanceTimersByTime(6000);expect(at(1).imageKey).toBe(second);
+    }finally{vi.useRealTimers();}
+  });
+  it("does not block a deep scroll on unseen images or accept an old observer after hide",async()=>{
+    const observers:any[]=[];
+    page.createIntersectionObserver=vi.fn(()=>{
+      const o={relativeToViewport:()=>o,disconnect:vi.fn(),observe:(_selector:string,fn:any)=>{observers.push({o,fn});}};
+      return o;
+    });
+    await page.load();
+    const {o,fn}=observers.at(-1);
+    for(const image of active())page.feedImageLoaded(event(image.imageKey));
+    expect(active()).toHaveLength(0);
+    fn({dataset:{index:7},intersectionRatio:1});
+    expect(at(7).imageKey).toBeTruthy();
+    expect(at(4).imageKey).toBe("");
+    page.onHide();expect(o.disconnect).toHaveBeenCalledOnce();
+    fn({dataset:{index:4},intersectionRatio:1});expect(at(4).imageKey).toBe("");
+  });
+  it("keeps the four-slot limit when the viewport observer is unavailable",async()=>{
+    page.createIntersectionObserver=()=>{throw Error("unsupported")};
+    await page.load();
+    expect(active()).toHaveLength(4);
+    page.feedImageLoaded(event(at(0).imageKey));
+    expect(active()).toHaveLength(4);expect(at(4).imageKey).toBeTruthy();
+    page.feedImageFailed(event(at(0).imageKey));expect(at(0).imagePhase).toBe("arriving");
+  });
+  it("keeps settled dimensions but detaches unresolved keys across hide and channel switches",async()=>{
+    await page.load();
+    const first=at(0).imageKey,second=at(1).imageKey;
+    page.feedImageLoaded(event(first,4,3));
+    page.onHide();page.feedImageLoaded(event(second));
+    expect(at(1).imagePhase).toBe("loading");
+    page.prepareCommunityShare=vi.fn();const load=vi.spyOn(page,"load");
+    page.onShow();await load.mock.results[0]!.value;
+    expect(at(0)).toMatchObject({imageKey:first,imagePhase:"ready",imageRatio:75});
+    expect(at(1).imageKey).not.toBe(second);
+    page.feedImageLoaded(event(second));expect(at(1).imagePhase).toBe("loading");
+    const pending=at(1).imageKey;
+    await page.selectMode({currentTarget:{dataset:{mode:"recommend"}}});
+    await page.selectMode({currentTarget:{dataset:{mode:"featured"}}});
+    expect(at(0)).toMatchObject({imagePhase:"ready",imageRatio:75});
+    expect(at(1).imageKey).not.toBe(pending);page.feedImageFailed(event(pending));
+    expect(at(1).imagePhase).toBe("loading");
+  });
+  it("discards stale revision and account callbacks, including after a denial",async()=>{
+    await page.load();const previous=at(0).imageKey;
+    rows[0].publishedRevision=2;await page.load();
+    const fresh=at(0).imageKey;expect(fresh).not.toBe(previous);
+    page.feedImageLoaded(event(previous));expect(at(0).imagePhase).toBe("loading");
+    mocks.token="actor-b";page.feedImageLoaded(event(fresh));expect(at(0).imagePhase).toBe("loading");
+    await page.load();const other=at(0).imageKey;expect(other).not.toBe(fresh);
+    page.feedImageFailed(event(fresh));expect(at(0).imagePhase).toBe("loading");
+    denied=true;await page.load();page.feedImageLoaded(event(other));expect(page.data.feedColumns).toEqual([[],[]]);
+    denied=false;await page.load();expect(at(0).imageKey).not.toBe(other);expect(at(0).imagePhase).toBe("loading");
+  });
+  it("keeps missing and private sources out of the queue and renders valid sizes without motion",async()=>{
+    rows=[entry("text"),{...entry("private"),coverUrl:"/v1/private/media/secret"},
+      {...entry("malformed"),kind:"formal",coverId:"../../other"},cover(4),cover(5)];
+    page.setData({reducedMotion:true});await page.load();
+    for(let i=0;i<3;i++)expect(at(i)).toMatchObject({image:""});
+    expect(active()).toHaveLength(2);
+    page.feedImageLoaded(event(at(3).imageKey,0,0));expect(at(3).imagePhase).toBe("error");
+    page.feedImageLoaded(event(at(4).imageKey,3,4));expect(at(4).imagePhase).toBe("ready");
+    expect(at(4).imageRatio).toBeCloseTo(400/3);
   });
 });

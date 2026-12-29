@@ -84,7 +84,7 @@ it('keeps finance status out of the support-only management view',async()=>{
   expect(page.data.coreReady).toBe(true);
   expect(page.data.hasFinanceCapability).toBe(false);
   expect(page.data.canFinance).toBe(false);
-  expect(readFileSync('apps/miniprogram/pages/management/index.wxml','utf8')).toContain('wx:if="{{hasFinanceCapability && !canFinance}}" class="management-inline-state"');
+  expect(readFileSync('apps/miniprogram/pages/management/index.wxml','utf8')).toContain('<block wx:if="{{hasFinanceCapability && !canFinance}}"><read-notice');
 });
 it('shows settlement and credit conversion history on the same Beijing date boundary',async()=>{
   const createdAt='2026-11-29T16:10:00.000Z';
@@ -137,11 +137,11 @@ describe.each<Name>(["management", "commission", "order-detail"])("PERF-11/12: %
     await loadPage(name); void page.load(); core.resolve(coreValue(name)); auxiliary.resolve(value); await flush();
     closed(name); expect(page.data.runtimeState).toBe("error"); expect(page.data.runtimeMode).toBe("unknown");
   });
-  it("renders runtime status and retry in the actual WXML rather than data alone", () => {
+  it("renders runtime status without a manual retry control", () => {
     const wxml = readFileSync(`apps/miniprogram/pages/${name}/index.wxml`, "utf8");
     expect(wxml).toContain("runtimeCopy");
-    if(name==='order-detail')expect(wxml).not.toContain('bindtap="retryRuntime"');
-    else expect(wxml).toContain('bindtap="retryRuntime"');
+    expect(wxml).not.toMatch(/bind(?:tap|:retry)="retryRuntime"/);
+    if(name==="management")expect(wxml).toContain(`wx:if="{{runtimeState==='error'}}" message="{{runtimeCopy}}"`);
   });
 });
 

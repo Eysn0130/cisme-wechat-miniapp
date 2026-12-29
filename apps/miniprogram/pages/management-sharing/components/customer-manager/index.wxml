@@ -23,9 +23,7 @@
    <button class="action-text {{busy?'control--disabled':''}}" disabled="{{busy}}" bindtap="recover">核对结果</button>
    <button wx:if="{{notFound}}" class="action-text {{busy?'control--disabled':''}}" disabled="{{busy}}" bindtap="recover" data-abandon="{{true}}">结束这次请求</button>
   </view>
-  <view wx:if="{{error}}" class="customer-alert" aria-role="alert">
-   <text>{{error}}</text><button wx:if="{{readFailed}}" class="action-text" bindtap="retry">重试</button>
-  </view>
+  <read-notice wx:if="{{error}}" message="{{error}}"/>
   <block wx:if="{{mode==='customers'||mode==='targets'}}">
    <section-tabs wx:if="{{mode==='customers'}}" fill="{{true}}" items="{{tabs}}" value="{{filter}}" bindchange="changeFilter" label="客户归属状态"/>
    <view wx:elif="{{officer}}" class="relation-line"><text>当前归属</text><text>{{officer.description}}</text></view>
@@ -84,6 +82,6 @@
     <button class="primary {{busy||!ready?'primary--disabled':''}}" bindtap="submit" loading="{{busy}}" disabled="{{busy||!ready}}">{{mode==='preview'?'确认更改':mode==='remove'?'确认移除':'确认恢复'}}</button>
    </block>
   </block>
-  <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在读取归属"><view class="page-read-loading__indicator"/></view>
+  <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在读取归属"><read-skeleton shape="people"/></view>
  </view>
 </view>

@@ -5,8 +5,8 @@
     <view class="page-section-tabs page-section-tabs--compact"><section-tabs fill="{{true}}" id="page-tabs" items="{{sources}}" value="{{source}}" label="社区内容来源" bindchange="selectSource" item-key="key"/></view>
     <view class="page-section-tabs"><section-tabs fill="{{true}}" id="page-tabs2" items="{{tabs}}" value="{{section}}" label="互动记录分类" bindchange="selectSection" item-key="key"/></view>
     <view wx:if="{{notice}}" class="activity-notice" aria-live="polite">{{notice}}</view>
-    <view wx:if="{{loading && !activityReady}}" class="page-read-loading page-read-loading--inline" aria-role="status" aria-label="正在加载…"><view class="page-read-loading__indicator"/></view>
-    <view wx:if="{{error && !moreFailed}}" class="activity-state activity-state--error" aria-live="assertive"><text>{{error}}</text><button class="text-button" bindtap="retry">重试</button></view>
+    <view wx:if="{{loading && !activityReady}}" class="page-read-loading page-read-loading--inline" aria-role="status" aria-label="正在加载…"><read-skeleton shape="comments"/></view>
+    <read-notice wx:if="{{error && !moreFailed}}" message="{{error}}" busy="{{loading}}" read-key="{{(!items.length && !moreFailed) ? 'retry' : ''}}" bind:recover="retry"/>
     <view wx:if="{{activityReady && !error && items.length}}" class="activity-count">共 {{matchingTotal}} 条</view>
     <view wx:if="{{activityReady && !items.length && !error}}" class="cisme-empty">
       <image class="cisme-empty__icon" src="{{section==='comments' ? '/assets/icons/chat-circle-plum.svg' : section==='saves' ? '/assets/icons/bookmark-simple-plum.svg' : section==='blocks' ? '/assets/icons/user-muted.svg' : '/assets/icons/shield-check-plum.svg'}}" mode="aspectFit" aria-hidden="true"/>
@@ -33,7 +33,7 @@
     <block wx:if="{{section==='blocks'}}"><view wx:for="{{items}}" wx:key="id" class="activity-row activity-row--inline">
       <text class="activity-row__title">{{item.displayName}}</text><button data-id="{{item.memberId}}" data-source="{{source}}" bindtap="unblock" class="text-button {{loading||busy?'control--disabled':''}}" disabled="{{loading||busy}}">解除屏蔽</button>
     </view></block>
-    <text wx:if="{{moreFailed}}" class="activity-state activity-state--error" aria-live="polite">{{error}}</text>
-    <button wx:if="{{nextCursor && (!error || moreFailed)}}" class="text-button activity-more {{loadingMore || loading ? 'control--disabled' : ''}}" bindtap="loadMore" disabled="{{loadingMore || loading}}" loading="{{loadingMore}}">{{moreFailed ? '重试加载更多' : '加载更多'}}</button>
+    <read-notice wx:if="{{moreFailed}}" message="{{error}}" disabled="{{loadingMore || loading}}" busy="{{loadingMore}}" read-key="{{(!!nextCursor && moreFailed) ? 'loadMore' : ''}}" bind:recover="loadMore"/>
+    <button wx:if="{{nextCursor && !error && !moreFailed}}" class="text-button activity-more {{loadingMore || loading ? 'control--disabled' : ''}}" bindtap="loadMore" disabled="{{loadingMore || loading}}" loading="{{loadingMore}}">加载更多</button>
   </view>
 </view>

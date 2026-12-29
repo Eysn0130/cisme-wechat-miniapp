@@ -61,7 +61,7 @@ export async function loadRecordedCommands(page: PageHost, scope: RecoveryScope,
       if (generation === attempts.get(page) && !getApp<IAppOption>().globalData.sessionToken) {
         page.setData({ recordedGroups: [] }); return;
       }
-      update({ loading: false, error: '暂时无法查询结果，请重试查询或联系客服。结果未确认前，请勿重复提交。' });
+      update({ loading: false, error: '记录暂未更新。结果未确认前，请勿重复提交。' });
     }
   }));
 }

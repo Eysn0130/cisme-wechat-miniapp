@@ -42,7 +42,7 @@ describe("role-aware native support UX",()=>{
   expect(view.indexOf('support-welcome-message')).toBeLessThan(view.indexOf('<block wx:for="{{messages}}"'));
   expect(view).toContain('可以问我护理和小程序使用问题。');
   expect(view).toContain('请留下你要咨询的问题。');expect(view).toContain('正在思考…');
-  expect(view).toContain("handoffFailed ? '重试申请' : '申请人工'");expect(view).not.toContain('重新提交');
+  expect(view).toContain("handoffFailed ? '继续申请人工' : '申请人工'");expect(view).not.toContain('重新提交');
   expect(view).toContain("!conversation || conversation.status === 'ai_active' || conversation.status === 'resolved'");
   expect(view.match(/人工客服 09:00–22:00/g)).toHaveLength(1);expect(view).toContain("conversation.status === 'waiting_human'");
   expect(style).toContain('min-height: 44px');expect(style).toContain('@media (prefers-reduced-motion: reduce)');

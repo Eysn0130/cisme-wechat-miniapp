@@ -19,6 +19,7 @@ Component({
     carrierIndex: { type: Number, value: 0 },
     carrierSuggestions: { type: Array, value: [] },
     carrierLoading: { type: Boolean, value: false },
+    carrierRecovery: { type: Boolean, value: false },
     carrierMessage: { type: String, value: "" },
     manualCarrier: { type: Boolean, value: false },
     allowManualCarrier: { type: Boolean, value: false },
@@ -33,7 +34,12 @@ Component({
     blur() { this.triggerEvent("detect"); },
     scan() { this.triggerEvent("scan"); },
     pick(event: WechatMiniprogram.PickerChange) { this.triggerEvent("pick", { value: event.detail.value }); },
-    retry() { this.triggerEvent("retrycarriers"); },
+    recoverCarriers() {
+      const d=this.data;
+      if (d.carrierRecovery && d.carrierMessage && !d.carrierLoading && !d.disabled && !d.busy &&
+          !d.trackingOnly && !d.recovery && !d.manualCarrier && !d.carrierName && !d.carrierCode && d.carrierLabels.length<2)
+        this.triggerEvent("recovercarriers");
+    },
     toggleManual() { this.triggerEvent("togglemanual"); },
     choose(event: WechatMiniprogram.TouchEvent) { this.triggerEvent("suggestion", { id: event.currentTarget.dataset.id }); },
     submit() { this.triggerEvent("register"); },

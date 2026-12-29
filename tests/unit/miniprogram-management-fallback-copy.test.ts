@@ -70,12 +70,12 @@ describe('management fallback states describe verified facts',()=>{
   expect(page.data.error).toContain('未找到这次会话');
   expect(requestMock.mock.calls.some(([o])=>o.path.includes('/conversations/'))).toBe(false);
  });
- it('shows loading only during a pending retry and restores the real conversation status',async()=>{
+ it('restores the real conversation on foreground without a manual retry',async()=>{
   let failed=true;const pending=deferred();
   requestMock.mockImplementation(({path}:{path:string})=>path.includes('/messages')?(failed?Promise.reject(new Error('offline')):pending.promise):supportRead(path));
   const page=await chat();await page.onShow();
-  expect(page.data).toMatchObject({loading:false,statusLabel:''});expect(page.data.error).toContain('重试');
-  failed=false;const retry=page.retry();await vi.waitFor(()=>expect(requestMock.mock.calls.filter(([o])=>o.path.includes('/messages'))).toHaveLength(2));
+  expect(page.data).toMatchObject({loading:false,statusLabel:''});expect(page.data.error).toBe('会话暂时无法同步，可返回列表。');
+  page.onHide();failed=false;const retry=page.onShow();await vi.waitFor(()=>expect(requestMock.mock.calls.filter(([o])=>o.path.includes('/messages'))).toHaveLength(2));
   expect(page.data).toMatchObject({loading:true,statusLabel:'正在加载',error:''});
   pending.resolve(readyThread);await retry;
   expect(page.data).toMatchObject({loading:false,statusLabel:'等待接管',error:''});

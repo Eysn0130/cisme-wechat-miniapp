@@ -1,3 +1,4 @@
+import {stopImageWait,waitImage} from '../../services/image-recovery';
 import { CampaignRotation, campaignTransitionMs } from '../../services/campaign-rotation';
 import { homeCampaignSlides, campaignEssence, campaignPrice, type HomeCampaignSlide } from '../../services/home-campaign';
 import { catalogList } from '../../services/commerce';
@@ -5,7 +6,7 @@ import { cancelPageReads } from '../../services/page-requests';
 
 interface CampaignState {
   rotation: CampaignRotation; alive: boolean; visible: boolean; epoch: number; catalogPending: boolean;
-  touch: { x: number; y: number } | null; observer?: WechatMiniprogram.IntersectionObserver;
+  attempts: number[]; touch: { x: number; y: number } | null; observer?: WechatMiniprogram.IntersectionObserver;
 }
 const states = new WeakMap<object, CampaignState>();
 Component({
@@ -16,12 +17,14 @@ Component({
     'suspended,reducedMotion': function () {
       states.get(this)?.rotation.configure({ suspended: this.properties.suspended, reduced: this.properties.reducedMotion });
       this.setData({ duration: this.properties.reducedMotion ? 0 : campaignTransitionMs });
+      if(this.properties.suspended)stopImageWait(this);
+      else this.resumePhotos();
     }
   },
   lifetimes: {
     attached() {
       const slides = homeCampaignSlides(getApp<IAppOption>().globalData.apiBaseUrl);
-      const state: CampaignState = { alive: true, visible: true, epoch: 0, catalogPending: false, touch: null,
+      const state: CampaignState = { alive: true, visible: true, epoch: 0, catalogPending: false, touch: null, attempts: [],
         rotation: new CampaignRotation(slides.length, current => {
           if (states.get(this)?.alive) { this.setData({ current }); this.prepareImages(current); }
         }) };
@@ -41,13 +44,16 @@ Component({
     },
     detached() {
       const state = states.get(this); if (!state) return;
-      state.alive = false; state.epoch++; state.rotation.destroy(); state.observer?.disconnect();
+      stopImageWait(this);state.alive = false; state.epoch++; state.rotation.destroy(); state.observer?.disconnect();
       cancelPageReads(this); states.delete(this);
     }
   },
   pageLifetimes: {
-    show() { const state = states.get(this); if (!state) return; state.visible = true; state.rotation.configure({ visible: true }); void this.refreshCatalog(); },
-    hide() { const state = states.get(this); if (!state) return; state.visible = false; state.epoch++; state.catalogPending = false; state.rotation.configure({ visible: false }); cancelPageReads(this); }
+    show() { const state = states.get(this); if (!state) return; state.visible = true; state.rotation.configure({ visible: true }); this.resumePhotos();void this.refreshCatalog(); },
+    hide() { const state = states.get(this); if (!state) return; state.visible = false; state.epoch++; state.catalogPending = false; state.rotation.configure({ visible: false }); cancelPageReads(this);stopImageWait(this);
+      if(this.data.slides.some(s=>s.requested&&!s.imageLoaded&&!s.imageFailed))
+        this.setData({slides:this.data.slides.map(s=>s.requested&&!s.imageLoaded&&!s.imageFailed?{...s,requested:false,imageAttempt:s.imageAttempt+1}:s)});
+     }
   },
   methods: {
     async refreshCatalog() {
@@ -68,7 +74,7 @@ Component({
       } finally { if (epoch === state.epoch) state.catalogPending = false; }
     },
     prepareImages(current: number) {
-      if (!states.get(this)?.alive) return;
+      if (!states.get(this)?.visible) return;
       const slides = this.data.slides;
       const wanted = new Set([current, (current + 1) % slides.length, (current + 2) % slides.length]);
       if (slides.some((s, i) => wanted.has(i) && !s.requested)) {
@@ -78,11 +84,10 @@ Component({
     imageResult(event: WechatMiniprogram.CustomEvent, failed: boolean) {
       const state = states.get(this), index = Number(event.currentTarget.dataset.index);
       const slide = this.data.slides[index];
-      if (!state?.alive || !slide?.requested || slide.imageKey !== event.currentTarget.dataset.key
+      if (!state?.alive || !state.visible || !slide?.requested || slide.imageFailed || slide.imageLoaded || slide.imageKey !== event.currentTarget.dataset.key
         || slide.imageAttempt !== Number(event.currentTarget.dataset.attempt)) return;
       this.setData({ [`slides[${index}].imageLoaded`]: !failed, [`slides[${index}].imageFailed`]: failed });
-      // A failed photo has explicit stable native fallback and retry, not an
-      // indefinitely blank slide. A pending photo never advances automatically.
+      if(failed)this.waitPhoto(index);
       const hasPhoto = this.data.slides.some(s => s.imageLoaded);
       if (!hasPhoto) this.data.slides.forEach((_s, i) => state.rotation.setReady(i, false));
       else this.data.slides.forEach((s, i) => { if (s.imageLoaded || s.imageFailed) state.rotation.setReady(i); });
@@ -90,13 +95,23 @@ Component({
     },
     imageLoaded(event: WechatMiniprogram.CustomEvent) { this.imageResult(event, false); },
     imageFailed(event: WechatMiniprogram.CustomEvent) { this.imageResult(event, true); },
-    retryImage(event: WechatMiniprogram.TouchEvent) {
-      const index = Number(event.currentTarget.dataset.index), state = states.get(this), slide = this.data.slides[index];
-      if (!state?.alive || !slide || this.properties.suspended) return;
-      state.rotation.setReady(index, false);
-      this.setData({ [`slides[${index}].requested`]: false, [`slides[${index}].imageAttempt`]: slide.imageAttempt + 1, [`slides[${index}].imageFailed`]: false,
-        [`slides[${index}].imageLoaded`]: false }, () => {
-        if (states.get(this)?.alive) this.setData({ [`slides[${index}].requested`]: true });
+    resumePhotos(){
+      if(!states.get(this)?.visible||this.properties.suspended)return;
+      this.prepareImages(this.data.current);
+      this.data.slides.forEach((slide,i)=>{if(slide.imageFailed)this.waitPhoto(i);});
+    },
+    waitPhoto(index:number){
+      const state=states.get(this),slide=this.data.slides[index];
+      if(!state?.visible||!slide?.imageFailed||this.properties.suspended)return;
+      const n=state.attempts[index]??0,{imageAttempt,imageKey}=slide;
+      const {sessionToken,apiBaseUrl}=getApp<IAppOption>().globalData;
+      waitImage(this,imageKey,n,()=>{
+        const current=this.data.slides[index],g=getApp<IAppOption>().globalData;
+        if(states.get(this)!==state||!state.visible||this.properties.suspended||!current?.imageFailed||
+          current.imageKey!==imageKey||current.imageAttempt!==imageAttempt||g.apiBaseUrl!==apiBaseUrl||g.sessionToken!==sessionToken)return;
+        state.attempts[index]=n+1;
+        state.rotation.setReady(index,false);
+        this.setData({[`slides[${index}].imageAttempt`]:imageAttempt+1,[`slides[${index}].imageFailed`]:false});
       });
     },
     touchStart(event: WechatMiniprogram.TouchEvent) {

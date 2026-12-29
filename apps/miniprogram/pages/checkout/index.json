@@ -1,1 +1,1 @@
-{"navigationStyle":"custom","usingComponents":{"reward-checkout":"./components/reward-checkout/index"}}
+{"navigationStyle":"custom","usingComponents":{"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index","reward-checkout":"./components/reward-checkout/index"}}

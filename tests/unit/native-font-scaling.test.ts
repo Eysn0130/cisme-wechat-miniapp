@@ -9,7 +9,7 @@ const routes = [
 const read = (path: string) => readFileSync("apps/miniprogram/" + path, "utf8");
 
 function declarations(page: string, selector: string) {
-  const css = read("pages/" + page + "/index.wxss").replace(/\s+/g, " ");
+  const css = read((page.startsWith("components/") ? "" : "pages/") + page + "/index.wxss").replace(/\s+/g, " ");
   const bodies = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)]
     .filter(([, names]) => names!.split(",").some(name => name.trim() === selector))
     .map(([, , body]) => body!.replace(/\s+/g, ""));
@@ -53,14 +53,19 @@ describe("fixed native type scale across all page roots", () => {
     ["legal", ".legal-block"],
     ["community-compose", ".composer-body-input"],
     ["checkout", ".quote-card .quote-total"],
-    ["order-detail", ".receipt-status__error"],
+    ["components/read-notice", ".read-notice"],
     ["orders", ".order-amount__value"],
     ["sharing-officer", ".officer-agreement-body"],
     ["management-members", ".users-role"],
     ["management-members/components/member-inspector", ".inspector-record-body"]
   ])("uses relative type and line spacing for %s %s", (page, selector) => {
+    if (page === "components/read-notice") {
+      expect(read("pages/order-detail/index.wxml")).toContain('<read-notice wx:if="{{receiptQueryError}}" message="{{receiptQueryError}}"');
+      expect(declarations(page,selector)).toContain('line-height:1.5');
+    }
     const rules = declarations(page, selector);
-    expect(rules).toMatch(/font-size:(?:[\d.]+rem|var\(--cisme-text-(?:action|body|small|micro)\))/);
+    if (page === "components/read-notice") expect(rules).toContain("font-size:var(--cisme-text-body,14px)");
+    else expect(rules).toMatch(/font-size:(?:[\d.]+rem|var\(--cisme-text-(?:action|body|small|micro)\))/);
     expect(rules).not.toMatch(/(?:font-size|line-height):[\d.]+r?px/);
   });
 

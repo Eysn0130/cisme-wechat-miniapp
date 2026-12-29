@@ -3,9 +3,9 @@
 <customer-manager wx:if="{{customerPanel}}" id="customerManager" officer-id="{{customerOfficerId}}" buyer-id="{{customerBuyerId}}" bindexit="exitCustomers"/>
 <view wx:else capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root officer-root" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">分享官管理</text></view>
 <view class="page page--stack officer-page">
- <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在加载"><view class="page-read-loading__indicator"/></view>
+ <view wx:if="{{loading&&!scope}}" class="page-read-loading" aria-role="status" aria-label="正在加载"><read-skeleton shape="{{tab==='orders'?'orders':tab==='policy'?'form':'people'}}"/></view>
  <section-tabs items="{{tabs}}" value="{{tab}}" bindchange="changeTab" disabled="{{busy||pending}}" label="分享官管理分类"/>
- <view wx:if="{{error&&!sheet}}" class="officer-error"><text>{{error}}</text><button class="action-text {{busy||loading ? 'control--disabled' : ''}}" bindtap="retry" disabled="{{busy||loading}}">重试</button></view>
+ <read-notice wx:if="{{error&&!sheet}}" message="{{error}}"/>
  <view wx:if="{{pending}}" class="officer-recovery"><text>上次操作待确认</text><view class="officer-actions"><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="recover" disabled="{{busy}}">查询结果</button><button class="action-text {{busy ? 'control--disabled' : ''}}" bindtap="recover" data-abandon="{{true}}" disabled="{{busy}}">结束这次请求</button></view></view>
  <block wx:if="{{tab==='officers'&&scope}}">
   <view class="officer-between officer-section"><text>申请与资格</text><picker range="{{filters}}" value="{{filterIndex}}" bindchange="filterChange" disabled="{{busy||pending||sheet}}" aria-label="申请与资格筛选"><view class="officer-link officer-picker">{{filters[filterIndex]}}⌄</view></picker></view>
@@ -88,8 +88,8 @@
    </view>
    <text class="officer-review-state">{{selected.label}}</text>
   </view>
-  <view wx:if="{{reviewLoading}}" class="page-read-loading" aria-role="status" aria-label="正在读取申请"><view class="page-read-loading__indicator"/></view>
-  <view wx:if="{{reviewError}}" class="officer-error"><text>{{reviewError}}</text><button class="action-text" bindtap="refreshOfficerReview">{{reviewStale?'更新列表':'重试'}}</button></view>
+  <view wx:if="{{reviewLoading&&!review}}" class="page-read-loading" aria-role="status" aria-label="正在读取申请"><read-skeleton shape="person"/></view>
+  <read-notice wx:if="{{reviewError}}" message="{{reviewError}}" action="{{reviewStale?'更新列表' : ''}}" bind:navigate="refreshOfficerReview" busy="{{reviewLoading}}"/>
   <block wx:if="{{review}}">
    <text class="officer-review-section">{{selected.state==='pending'?'开通条件':selected.state==='promotion_only'?'推广授权':'审核记录'}}</text>
    <view class="officer-review-card">
@@ -187,9 +187,9 @@
  <text wx:if="{{item.kind==='recovery_record'}}" class="officer-note">实收 ¥{{item.received}} · 财务税务调整 ¥{{item.taxAdjustment}}</text><text wx:if="{{item.reference}}" class="officer-reference" user-select>{{item.reference}}</text>
 </view>
   </block>
-  <view wx:if="{{historyLoading}}" class="page-read-loading" aria-role="status" aria-label="正在加载订单详情"><view class="page-read-loading__indicator"/></view>
-  <text wx:elif="{{historyError}}" class="officer-error">{{historyError}}</text>
-  <button wx:if="{{historyMore||historyError}}" class="action-text officer-more {{busy||historyLoading ? 'control--disabled' : ''}}" bindtap="moreHistory" disabled="{{busy||historyLoading}}">{{historyError?'重试':'更早的记录'}}</button>
+  <view wx:if="{{historyLoading&&!history.length}}" class="page-read-loading" aria-role="status" aria-label="正在加载订单详情"><read-skeleton shape="brief"/></view>
+  <read-notice wx:elif="{{historyError}}" message="{{historyError}}" disabled="{{busy||historyLoading}}" busy="{{historyLoading}}" read-key="{{(!!historyError && !busy) ? 'moreHistory' : ''}}" bind:recover="moreHistory"/>
+  <button wx:if="{{historyMore&&!historyError}}" class="action-text officer-more {{busy||historyLoading ? 'control--disabled' : ''}}" bindtap="moreHistory" disabled="{{busy||historyLoading}}">更早的记录</button>
 
   <block wx:if="{{scope.finance&&selected.outstandingRecoveryCents&&(!selected.profitSharing||selected.profit.paidAt||selected.profit.closed)&&!historyLoading&&!historyError}}"><label class="officer-field"><text>核销金额（元）</text><input data-keyboard-field="input" hold-keyboard="{{false}}" type="digit" value="{{recoveryAmount}}" data-field="recoveryAmount" bindinput="edit" disabled="{{busy||pending}}"/></label><label class="officer-field"><text>实收（本单待收 ¥{{selected.cashDue}}）</text><input data-keyboard-field="input" hold-keyboard="{{false}}" type="digit" value="{{receivedAmount}}" data-field="receivedAmount" bindinput="edit" disabled="{{busy||pending}}"/></label><label class="officer-field"><text>税务调整（最多 ¥{{selected.taxDue}}）</text><input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{taxAdjustment}}" data-field="taxAdjustment" bindinput="edit" disabled="{{busy||pending}}"/></label><label class="officer-field"><text>流水或税务凭证号</text><input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{reference}}" data-field="reference" bindinput="edit" disabled="{{busy||pending}}"/></label><label class="officer-field"><text>财务核对记录</text><textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" value="{{reason}}" data-field="reason" bindinput="edit" maxlength="500" disabled="{{busy||pending}}"/></label><button class="primary {{busy||pending||!recoveryAmount||receivedAmount===''||taxAdjustment===''||!reference||!reason ? 'primary--disabled' : ''}}" data-action="record_recovery" bindtap="operate" disabled="{{busy||pending||!recoveryAmount||receivedAmount===''||taxAdjustment===''||!reference||!reason}}" loading="{{busy}}">核销已收款或税额</button></block>
  </block>

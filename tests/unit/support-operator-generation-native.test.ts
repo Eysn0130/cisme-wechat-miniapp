@@ -367,3 +367,67 @@ describe('operator replies bind an explicit question',()=>{
   expect(wx.showModal).not.toHaveBeenCalled();
  });
 });
+
+describe('isolated aftersale contact recovery',()=>{
+ const caseId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ const path=`/v1/management/support/conversations/${conversation.id}/aftersales?caseId=${caseId}`;
+ const linked={id:caseId,orderNumber:'TEST-0012',canReview:true};
+ async function setup(status:number){
+  p.onLoad({id:conversation.id,caseId});
+  Object.assign(p.data,{conversation:null,messages:[],input:'',replyTarget:null});
+  p.startPolling=vi.fn();p.loadOwnIdentity=vi.fn();p.publishPresence=vi.fn();p.markRead=vi.fn();
+  m.authority.mockResolvedValue({version:1,managementAvailable:true});
+  m.read.mockImplementation(async (_owner,options)=>{
+    if(options.path===path){if(!status)return {items:[]};throw {status};}
+    if(options.path.endsWith('/aftersales'))return {items:[]};
+    return humanPage();
+  });
+  await p.onShow();
+  expect(p.data.contactCaseUnavailable).toBe(true);
+  m.request.mockClear();m.read.mockClear();m.authority.mockClear();p.startPolling.mockClear();p.publishPresence.mockClear();p.markRead.mockClear();
+ }
+ it('recovers only the matching contact GET, preserving chat, draft and original reply semantics',async()=>{
+  await setup(503);
+  expect(p.data.contactRetryable).toBe(true);
+  const bubbles=p.data.messages;
+  p.data.input='未提交回复';
+  m.read.mockResolvedValueOnce({items:[{id:'other'},linked]});
+  await Promise.all([p.recoverContactCase(),p.recoverContactCase()]);
+  expect(m.read).toHaveBeenCalledExactlyOnceWith(p,{path});
+  expect(m.authority).not.toHaveBeenCalled();expect(m.request).not.toHaveBeenCalled();
+  expect(p.startPolling).not.toHaveBeenCalled();expect(p.markRead).not.toHaveBeenCalled();expect(p.publishPresence).not.toHaveBeenCalled();
+  expect(p.data.messages).toBe(bubbles);
+  expect(p.data).toMatchObject({input:'未提交回复',contactCaseUnavailable:false,contactRetryable:false,contactChecking:false,
+    replyTarget:{id:caseId,aftersale:true,contextVersion:0,generation:1},sendAttempt:null});
+ });
+ it.each([0,401,403,404,409,429])('does not schedule a read for a missing association or definitive response %i',async status=>{
+  await setup(status);
+  expect(p.data.contactRetryable).toBe(false);
+  await p.recoverContactCase();expect(m.read).not.toHaveBeenCalled();expect(m.request).not.toHaveBeenCalled();
+  expect(p.contactCase).toBeNull();expect(p.data.composerSendEnabled).toBe(false);
+ });
+ it.each(['hidden','owner','environment','rights','conversation','case','generation','topic'])('drops a late recovery after %s changes',async change=>{
+  await setup(503);
+  const task=deferred();m.read.mockReturnValueOnce(task.promise);
+  const reading=p.recoverContactCase();
+  expect(m.read).toHaveBeenCalledExactlyOnceWith(p,{path});
+  if(change==='hidden')p.onHide();
+  if(change==='owner')m.token='changed';
+  if(change==='environment')m.base='test-api-b';
+  if(change==='rights')p.data.canManageAftersale=false;
+  if(change==='conversation')p.data.id='other';
+  if(change==='case')p.contactCaseId='other';
+  if(change==='generation')p.data.humanRequest.generation++;
+  if(change==='topic')p.data.contextVersion++;
+  task.resolve({items:[linked]});await reading;
+  expect(p.contactCase).toBeNull();expect(p.data.composerSendEnabled).toBe(false);
+  expect(m.request).not.toHaveBeenCalled();expect(m.authority).not.toHaveBeenCalled();
+ });
+ it('disarms subsequent attempts on a changed generation or a revoked case after an initial transient failure',async()=>{
+  await setup(503);m.read.mockRejectedValueOnce({status:503});
+  await p.recoverContactCase();expect(p.data.contactRetryable).toBe(true);
+  m.read.mockRejectedValueOnce({status:403});await p.recoverContactCase();await p.recoverContactCase();
+  expect(m.read).toHaveBeenCalledTimes(2);expect(p.data.contactRetryable).toBe(false);
+  expect(m.request).not.toHaveBeenCalled();expect(p.contactCase).toBeNull();
+ });
+});

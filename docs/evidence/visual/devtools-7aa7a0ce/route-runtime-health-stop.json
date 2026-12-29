@@ -1,0 +1,208 @@
+{
+  "packageSourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "订单首读持续 503，只自动重读两次后静止。协议页首读失败后立即离开，目标页面成功读取且没有遗留的协议请求。仅在隔离环境观测，不代表实际飞行模式或切网。",
+  "events": [
+    {
+      "time": "2026-12-29T16:02:50.677Z",
+      "i": 15,
+      "route": "pages/orders/index",
+      "run": "2a9cd908-dc2a-4cfe-bd27-90262dfcd1cb",
+      "packageSourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "planSha256": "ee39d306c288cd98c13a55b2a7001ebe5e4a49093a4ce57fecf6a88c8dc39583",
+      "fixtureSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+      "rcAt": 1798559611.469074,
+      "stage": "raw",
+      "first": "/v1/me/orders",
+      "endpoint": "/v1/me/orders",
+      "trigger": "held 503 while visible, no interaction",
+      "tapCount": 0,
+      "transport": "read-only isolated 503 and page exit",
+      "admittedToGate": false,
+      "start": 1798560146824,
+      "before": {
+        "idle": true,
+        "safe": true,
+        "content": false,
+        "items": 0,
+        "failed": true,
+        "ready": false,
+        "readKeyConfirmed": null,
+        "y": 0,
+        "menuBottom": 90,
+        "notices": [
+          [
+            14,
+            120,
+            365,
+            56
+          ]
+        ],
+        "buttons": 0,
+        "arrows": 0,
+        "messages": [
+          [
+            55,
+            132,
+            316,
+            33
+          ]
+        ],
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "visibleCopySha256": "788de2c9f7e543b9c33f29206818dd78c6c4f60c70b09c36a35aabbf59a13680",
+      "guard": {
+        "sameOwner": true,
+        "samePage": true,
+        "route": "pages/orders/index",
+        "get": 3,
+        "denied": 0
+      },
+      "after": {
+        "idle": true,
+        "safe": true,
+        "content": false,
+        "items": 0,
+        "failed": true,
+        "ready": false,
+        "readKeyConfirmed": null,
+        "y": 0,
+        "menuBottom": 90,
+        "notices": [
+          [
+            14,
+            120,
+            365,
+            56
+          ]
+        ],
+        "buttons": 0,
+        "arrows": 0,
+        "messages": [
+          [
+            55,
+            132,
+            316,
+            33
+          ]
+        ],
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "gaps": [
+        2666,
+        9115
+      ],
+      "sinceLast": 11885,
+      "ok": true,
+      "end": 1798560170676,
+      "events": [
+        {
+          "time": 1798560147010,
+          "method": "GET",
+          "label": "/v1/me/orders",
+          "status": 503,
+          "mode": "fail"
+        },
+        {
+          "time": 1798560149676,
+          "method": "GET",
+          "label": "/v1/me/orders",
+          "status": 503,
+          "mode": "fail"
+        },
+        {
+          "time": 1798560158791,
+          "method": "GET",
+          "label": "/v1/me/orders",
+          "status": 503,
+          "mode": "fail"
+        }
+      ],
+      "noWrites": true
+    },
+    {
+      "time": "2026-12-29T16:02:56.906Z",
+      "i": 19,
+      "route": "pages/legal/index",
+      "run": "2a9cd908-dc2a-4cfe-bd27-90262dfcd1cb",
+      "packageSourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+      "planSha256": "ee39d306c288cd98c13a55b2a7001ebe5e4a49093a4ce57fecf6a88c8dc39583",
+      "fixtureSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+      "rcAt": 1798559611.469074,
+      "stage": "raw",
+      "first": "/v1/legal",
+      "endpoint": "/v1/legal",
+      "trigger": "leave before scheduled GET",
+      "tapCount": 0,
+      "transport": "read-only isolated 503 and page exit",
+      "admittedToGate": false,
+      "start": 1798560170860,
+      "before": {
+        "idle": true,
+        "safe": true,
+        "content": false,
+        "items": null,
+        "failed": true,
+        "ready": false,
+        "readKeyConfirmed": null,
+        "y": 0,
+        "menuBottom": 90,
+        "notices": [
+          [
+            14,
+            164,
+            365,
+            56
+          ]
+        ],
+        "buttons": 0,
+        "arrows": 0,
+        "messages": [
+          [
+            55,
+            176,
+            316,
+            33
+          ]
+        ],
+        "selection": "284867e907d3bc2ad6b0c8b1d3ec91a09b4cd0272935b80b212da7f9a0899e83"
+      },
+      "visibleCopySha256": "8c1dc1f2fa492b084f8d6a5daa90a7e126d11db4493212885daf491856ff462d",
+      "leave": 1798560171808,
+      "guard": {
+        "sameOwner": true,
+        "samePage": true,
+        "route": "pages/orders/index",
+        "get": 6,
+        "denied": 0
+      },
+      "late": 0,
+      "ok": true,
+      "end": 1798560176902,
+      "events": [
+        {
+          "time": 1798560171070,
+          "method": "GET",
+          "label": "/v1/legal",
+          "status": 503,
+          "mode": "fail"
+        },
+        {
+          "time": 1798560171191,
+          "method": "GET",
+          "label": "/v1/legal",
+          "status": 503,
+          "mode": "fail"
+        },
+        {
+          "time": 1798560172017,
+          "method": "GET",
+          "label": "/v1/me/orders",
+          "status": 200,
+          "mode": "ok"
+        }
+      ],
+      "noWrites": true
+    }
+  ]
+}

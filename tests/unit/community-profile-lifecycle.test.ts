@@ -32,7 +32,7 @@ it('uses the authenticated owner route and supports zero stories without creatin
  m.access.mockReturnValue(false);m.read.mockClear();page.onShow();expect(m.read).not.toHaveBeenCalled();
 });
 it('places a hidden work in the owner’s normal grid and signs its cover using the own-post endpoint',async()=>{
- const hiddenCover=`https://synthetic.invalid/v1/ugc/own-preview/${authorId}/${coverId}?token=1795449600000.${hiddenId}.${'a'.repeat(43)}`;
+ const hiddenCover=`https://synthetic.invalid/v1/ugc/own-preview/${authorId}/${coverId}?token=${Date.now()+60_000}.${hiddenId}.${'a'.repeat(43)}`;
  m.read.mockImplementation(({path})=>Promise.resolve(path===coverPath?{url:hiddenCover}:mixedProfile()));
  await page.load();
  await vi.waitFor(()=>expect(page.data.feedColumns[1][0]).toMatchObject({id:hiddenId,title:'原公开作品',hidden:true,image:hiddenCover}));
@@ -54,7 +54,7 @@ it('clears hidden cards and ignores a cover response from the previous account',
  await page.load();expect(page.data.feedColumns[1][0].hidden).toBe(true);page.onHide();m.token='other-member';
  m.read.mockResolvedValue(response());
  page.onShow();
- oldCover.resolve({url:`https://synthetic.invalid/v1/ugc/own-preview/${authorId}/${coverId}?token=1795449600000.${hiddenId}.${'a'.repeat(43)}`});
+ oldCover.resolve({url:`https://synthetic.invalid/v1/ugc/own-preview/${authorId}/${coverId}?token=${Date.now()+60_000}.${hiddenId}.${'a'.repeat(43)}`});
  await vi.waitFor(()=>expect(page.data.loading).toBe(false));
  expect(page.data.feedColumns[1]).toEqual([]);
 });
@@ -142,4 +142,32 @@ it('recovers an interrupted profile read inside the editor without overwriting i
  expect(page.data.error).toBeTruthy();expect(page.data.bioOpen).toBe(true);
  await page.reloadBio();expect(page.data).toMatchObject({error:'',bioDraft:'尚未保存',bioVersion:2});
  m.token='other';await page.saveBio();expect(m.write).not.toHaveBeenCalled();
+});
+
+it.each([403,404,503])('limits private-cover recovery to eligible owner reads after %i',async status=>{
+ vi.useFakeTimers();
+ try{
+  let n=0;
+  const url=`https://synthetic.invalid/v1/ugc/own-preview/${authorId}/${coverId}?token=${Date.now()+60_000}.${hiddenId}.${'a'.repeat(43)}`;
+  m.read.mockImplementation(async({path})=>{if(path!==coverPath)return mixedProfile();if(++n===1)throw{status};return{url};});
+  await page.load();await vi.advanceTimersByTimeAsync(3000);
+  expect(n).toBe(status===503?2:1);
+  expect(page.data.feedColumns[1][0].image).toBe(status===503?url:'');
+  if(status===503){
+    page.authorCoverFailed({currentTarget:{dataset:{id:hiddenId,index:1,round:1,epoch:page.data.epoch}}});
+    m.token='changed';await vi.advanceTimersByTimeAsync(3000);expect(n).toBe(2);
+  }
+  expect(m.write).not.toHaveBeenCalled();
+ }finally{vi.useRealTimers();}
+});
+it('remounts only the affected public cover and ignores a removed owner generation',async()=>{
+ vi.useFakeTimers();
+ try{
+  const profile=response();Object.assign(profile.items[0]!,{coverUrl:`/v1/ugc/media/${coverId}?variant=thumbnail`});
+  m.read.mockResolvedValue(profile);await page.load();
+  const old={currentTarget:{dataset:{id:postId,index:0,epoch:page.data.epoch,round:0}}};
+  page.authorCoverFailed(old);page.authorCoverFailed(old);await vi.advanceTimersByTimeAsync(600);
+  expect(page.data.coverRounds[0]).toBe(1);page.authorCoverFailed(old);await vi.advanceTimersByTimeAsync(2200);
+  expect(page.data.coverRounds[0]).toBe(1);expect(m.read).toHaveBeenCalledTimes(1);expect(m.write).not.toHaveBeenCalled();
+ }finally{vi.useRealTimers();}
 });

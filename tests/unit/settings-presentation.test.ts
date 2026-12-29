@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+import { nativePageComponents } from "../helpers/native-page-template";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
 
 const simulate = createRequire(import.meta.url)("miniprogram-simulate");
+const shared = nativePageComponents(simulate);
 const template = readFileSync("apps/miniprogram/pages/settings/index.wxml", "utf8");
 const empty = simulate.load({ template: "<view></view>" });
 const rendered: any[] = [];
@@ -14,7 +16,7 @@ function mount(patch: Record<string, unknown> = {}) {
     addresses: [], addressesReady: true, addressesLoading: false, addressesError: "",
     consents: [], editingProfile: false, editingAddresses: false,
     careProfileOpen: false, canManageMembers: false, ...patch
-  }, usingComponents: { "address-editor": empty, "care-onboarding": empty, "points-celebration": empty, "member-avatar": empty } });
+  }, usingComponents: { ...shared, "address-editor": empty, "care-onboarding": empty, "points-celebration": empty, "member-avatar": empty } });
   const view = simulate.render(id);
   view.attach(document.body);
   rendered.push(view);
@@ -26,7 +28,11 @@ const address = (view: any) => [...view.dom.querySelectorAll(".settings-row")]
 afterEach(() => { for (const view of rendered.splice(0)) { view.detach(); } });
 
 it("does not turn pending or failed authorization reads into a confirmed empty result", () => {
-  expect(status(mount({ loading: true, sessionStatus: "unknown" }))).not.toContain("尚无");
+  const pending = mount({ loading: true, sessionStatus: "unknown" });
+  const authorization = pending.dom.querySelector(".settings-row--status");
+  expect(authorization.textContent).not.toContain("尚无");
+  expect(authorization.querySelector(".settings-pending")).toBeTruthy();
+  expect(status(pending)).toBeUndefined();
   expect(status(mount({ sessionStatus: "unknown", error: "许可记录暂时无法加载" }))).toContain("暂未确认");
   expect(status(mount({ sessionStatus: "invalid", errorAction: "auth" }))).not.toContain("尚无");
   expect(mount().dom.textContent).not.toContain("内容使用授权");
@@ -52,7 +58,13 @@ it("keeps withdrawal available only on currently active records", () => {
 
 it("distinguishes an address read failure, an update and confirmed empty addresses", () => {
   expect(address(mount({ addressesReady: false, addressesError: "合成离线" })).textContent).toContain("暂未更新");
-  expect(address(mount({ addressesReady: true, addressesLoading: true })).textContent).toContain("正在更新");
+  const cold = address(mount({ addressesReady: false, addressesLoading: true }));
+  expect(cold.querySelector(".settings-pending")).toBeTruthy();
+  expect(cold.textContent).not.toContain("尚未添加");
+  const updating = address(mount({ addressesReady: true, addressesLoading: true, addresses: [{ id: "synthetic" }] }));
+  expect(updating.textContent).toContain("1 个常用地址");
+  expect(updating.querySelector(".settings-pending")).toBeNull();
+  expect(address(mount({ addressesReady: true, addressesLoading: true })).textContent).toContain("尚未添加收货地址");
   expect(address(mount()).textContent).toContain("尚未添加收货地址");
 });
 

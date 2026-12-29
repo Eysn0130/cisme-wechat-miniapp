@@ -9,7 +9,7 @@
 .campaign__controls{position:absolute;z-index:2;bottom:42px;left:7%}
 .campaign__indicators{display:flex;align-items:center;gap:8px;height:5px}.campaign__dot{width:5px;height:5px;border-radius:50%;background:#cec7d2}.campaign__dot--active{background:#654080}
 .campaign__copy.campaign__copy--set{width:38%}.campaign__copy--set .campaign__brand{margin-bottom:12px}.campaign__copy--set .campaign__price{display:block;margin:4px 0 0}.campaign__copy--set .campaign__action{margin-top:6px}
-.campaign__fallback{position:absolute;right:13%;top:26%;width:68px;height:96px;opacity:.18}.campaign__retry{position:absolute;z-index:3;right:8%;bottom:24px;min-height:44px;margin:0;padding:0 6px;border:0;border-radius:0;color:#684c7a;background:transparent;box-shadow:none;font-size:.75rem}.campaign__retry::after{border:0}
+.campaign__fallback{position:absolute;right:13%;top:26%;width:68px;height:96px;opacity:.18}
 .campaign--reduced .campaign__photo{transition:none}
 @media(min-height:880px) and (max-width:600px){.campaign{max-height:none;border-bottom-left-radius:50% 26px;border-bottom-right-radius:50% 26px}.campaign__copy{width:46%}.campaign__brand{margin-bottom:20px}.campaign__headline{font-size:1.5rem}.campaign__action{font-size:1rem}}
 @media(max-height:740px){.campaign{height:48vw;min-height:150px;max-height:186px}.campaign__brand{height:18px;margin-bottom:12px}.campaign__headline{font-size:1.125rem}.campaign__action{margin-top:4px;font-size:.8125rem}.campaign__controls{bottom:28px}.campaign__copy{top:5%;bottom:23%}}

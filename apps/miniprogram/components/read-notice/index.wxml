@@ -1,0 +1,12 @@
+<view wx:if="{{message}}" class="read-notice">
+  <image class="read-notice__info" src="/assets/icons/read-info-plum.svg" aria-hidden="true"/>
+  <view class="read-notice__copy" aria-role="alert" aria-live="assertive">
+    <text wx:if="{{title && title !== message}}" class="read-notice__title">{{title}}</text>
+    <text>{{displayMessage || message}}</text>
+  </view>
+  <button wx:if="{{action}}" class="read-notice__action {{busy || disabled ? 'control--disabled' : ''}}"
+    catchtap="navigate" disabled="{{busy || disabled}}" aria-label="{{actionLabel || action}}"
+    hover-class="read-notice__action--pressed" hover-start-time="0" hover-stay-time="80">
+    <text>{{action}}</text>
+  </button>
+</view>

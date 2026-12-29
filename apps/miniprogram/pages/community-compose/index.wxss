@@ -71,7 +71,6 @@
 .composer-actions__buttons .composer-actions__submit { flex:2; border:1rpx solid var(--cisme-plum); border-radius:28px; background:var(--cisme-plum); box-shadow:none; }
 .composer-actions .primary--disabled { background:var(--cisme-plum) !important; box-shadow:none !important; }
 .composer-actions__hint { display:block; margin:0 0 7px; color:var(--cisme-muted); font-size:var(--cisme-text-small); line-height:1.5; text-align:center; }
-.composer-actions__gate-retry { display:block; width:100%; min-height:var(--cisme-hit-target); margin:0 0 4px; padding:8px 0; border:0; color:var(--cisme-plum); background:transparent; font-size:var(--cisme-text-small); line-height:1.5; text-decoration:underline; }
 .composer-readonly { color:var(--cisme-ink); }
 .composer-readonly__label { display:block; margin-bottom:16px; color:var(--cisme-muted); font-size:var(--cisme-text-small); }
 .composer-readonly__title { display:block; margin-bottom:14px; font-size:1.125rem; font-weight:500; line-height:1.6; word-break:break-word; }

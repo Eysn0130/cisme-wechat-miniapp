@@ -12,18 +12,17 @@
     </label>
     <text wx:if="{{scanError}}" class="shipping-form__error" aria-live="polite">{{scanError}}</text>
     <block wx:if="{{!trackingOnly}}">
-    <label class="shipping-form__label">
+    <label wx:if="{{!manualCarrier && (carrierLabels.length > 1 || carrierLoading && !carrierMessage)}}" class="shipping-form__label">
       <text>承运商</text>
       <picker wx:if="{{carrierLabels.length > 1 && !manualCarrier}}" range="{{carrierLabels}}" value="{{carrierIndex}}" bindchange="pick" disabled="{{disabled}}" aria-label="选择承运商">
         <view class="shipping-form__picker"><text>{{carrierName || '选择承运商'}}</text><view class="shipping-form__picker-action">{{carrierName ? '更换' : ''}}<image class="shipping-form__caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></view></view>
       </picker>
-      <view wx:elif="{{carrierLoading}}" class="shipping-form__picker" aria-role="status">正在读取承运商…</view>
-      <button wx:elif="{{!manualCarrier}}" class="shipping-form__picker shipping-form__retry {{disabled ? 'control--disabled' : ''}}" bindtap="retry" disabled="{{disabled}}">
-        <text>{{carrierName || '选择承运商'}}</text><text class="shipping-form__picker-action">重试</text>
-      </button>
+      <view wx:elif="{{carrierLoading}}" class="shipping-form__picker" aria-role="status" aria-label="正在读取承运商"><read-skeleton shape="line"/></view>
     </label>
-    <text wx:if="{{carrierMessage}}" class="shipping-form__message" aria-role="status">{{carrierMessage}}</text>
-    <block wx:if="{{manualCarrier || (carrierLabels.length < 2 && !carrierLoading)}}">
+    <read-notice wx:if="{{carrierMessage}}" message="{{carrierMessage}}" busy="{{carrierLoading}}"
+      disabled="{{disabled || busy || recovery || manualCarrier || !!carrierName || !!carrierCode || carrierLabels.length > 1}}"
+      read-key="{{carrierRecovery ? 'carriers' : ''}}" read-path="/v1/management/shipments/carriers" bind:recover="recoverCarriers"/>
+    <block wx:if="{{manualCarrier || (carrierLabels.length < 2 && (!carrierLoading || carrierMessage))}}">
       <label class="shipping-form__label">
         <text>承运商名称</text>
         <input class="shipping-form__input" data-keyboard-field="input" hold-keyboard="{{false}}" data-field="carrierName" bindinput="input" value="{{carrierName}}" maxlength="{{requireCarrierCode ? 80 : 50}}" disabled="{{disabled}}" aria-label="承运商名称" placeholder="填写实际承运商"/>

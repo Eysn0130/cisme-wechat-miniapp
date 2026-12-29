@@ -314,6 +314,22 @@ describe("mini-program page behavior", () => {
     expect(orders.data.items).toEqual([]);
   });
 
+  it("limits a notice retry to invitation reads, leaving link creation to a separate action", async () => {
+    (globalThis as any).getApp = () => ({globalData:{sessionToken:"member-a"}});
+    requestMock.mockImplementation(async ({path}) => {
+      if(path === "/v1/me/profile") return {display_name:"合成会员"};
+      if(path === "/v1/me/sharing-officer") return {canShare:true,officer:{state:"active",referralCode:"synthetic"}};
+      if(path.startsWith("/v1/me/shares?")) return [];
+      throw new Error("unexpected request");
+    });
+    await vi.importActual("../../apps/miniprogram/pages/invite/index");
+    const invite = mountedPage(capturedPage!, {pageAlive:true,loading:false});
+    await invite.load({type:"recover"});
+    expect(invite.data).toMatchObject({invitationReady:true,referralAvailable:true,shareReady:false,loading:false});
+    expect(requestMock.mock.calls).toHaveLength(3);
+    expect(requestMock.mock.calls.every(([arg])=>(arg.method ?? "GET")==="GET")).toBe(true);
+  });
+
   it("does not retain an invitation code when its refresh fails", async () => {
     (globalThis as any).getApp = () => ({ globalData: { sessionToken: "member-a" } });
     requestMock.mockRejectedValue(new Error("offline"));
@@ -389,7 +405,7 @@ describe("mini-program page behavior", () => {
     let complete!: (result: { data: string }) => void;
     wxMock.getClipboardData!.mockImplementation(({ success }: { success(result: { data: string }): void }) => { complete = success; });
     await vi.importActual("../../apps/miniprogram/pages/settings/index");
-    const context = mountedPage(capturedPage!, { pageAlive: true, memberId: "member-a", addressQuickInput: "手工输入仍在", addressBusy: false, addressParsing: false });
+    const context = mountedPage(capturedPage!, { pageAlive: true, memberId: "member-a", addressEditorOpen: true, addressQuickInput: "手工输入仍在", addressBusy: false, addressParsing: false });
     context.clipboardAttempt = 0;
     context.addressImportAttempt = 0;
     context.avatarAttempt = 0;
@@ -397,7 +413,9 @@ describe("mini-program page behavior", () => {
     context.onHide();
     complete({ data: "OLD_MEMBER_PRIVATE_ADDRESS" });
     expect(context.data.addressQuickInput).toBe("手工输入仍在");
+    context.profileVisible = true;
     context.pasteAndRecognizeAddress();
+    expect(wxMock.getClipboardData).toHaveBeenCalledTimes(2);
     app.globalData.sessionToken = "member-b-token";
     context.data.memberId = "member-b";
     complete({ data: "SECOND_OLD_MEMBER_PRIVATE_ADDRESS" });
@@ -556,6 +574,40 @@ describe("mini-program page behavior", () => {
     expect(requestMock).not.toHaveBeenCalled();
     expect(wxMock.showShareMenu).not.toHaveBeenCalled();
     expect(post.onShareAppMessage().path).toBe("/pages/community/index");
+  });
+
+  it("recovers a comment read without sending a draft, redirecting consent or replaying a mutation", async () => {
+    Object.assign(globalThis, {getApp: () => ({globalData: {sessionToken: "member-session"}})});
+    requestMock.mockRejectedValueOnce({status:503}).mockResolvedValueOnce({communityPreviewEnabled:false});
+    await vi.importActual("../../apps/miniprogram/pages/post/index");
+    const post = mountedPage(capturedPage!, {pageAlive:true, loading:false, loadAttempt:1, item:{id:"p"}, id:"p"});
+    await post.loadSocial();
+    expect(post.data).toMatchObject({socialReadError:"评论暂时无法加载",socialError:"",socialLoading:false});
+    for (const flag of ["socialBusy","loading","leaving","editorialSource","followBusy","draft","socialError"]) {
+      const old = post.data[flag];
+      post.data[flag] = true;
+      post.recoverSocialRead();
+      post.data[flag] = old;
+    }
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    post.recoverSocialRead();
+    await vi.waitFor(()=>expect(post.data.socialLoading).toBe(false));
+    expect(requestMock.mock.calls).toEqual(Array(2).fill([{path:"/v1/capabilities",authMode:"public"}]));
+    expect(post.data.socialReadError).toBe("");
+  });
+
+  it("keeps a failed follow read passive and rejects a follow change until the read succeeds", async () => {
+    Object.assign(globalThis, {getApp: () => ({globalData: {sessionToken: "member-session"}})});
+    requestMock.mockRejectedValueOnce({status:503}).mockResolvedValueOnce(["a"]);
+    await vi.importActual("../../apps/miniprogram/pages/post/index");
+    const post = mountedPage(capturedPage!, {pageAlive:true, loading:false, loadAttempt:1, socialEnabled:true, authorId:"a"});
+    await post.loadFollow();
+    expect(post.data).toMatchObject({followReadError:"暂时无法查询关注状态",followError:"",followReading:false});
+    await post.toggleFollow();
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    await post.loadFollow();
+    expect(requestMock.mock.calls).toEqual(Array(2).fill([{path:"/v1/me/follows",authMode:"optional"}]));
+    expect(post.data).toMatchObject({following:true,followReadError:"",followReading:false});
   });
 
   it("does not read or mutate follows when the runtime social preview is closed", async () => {

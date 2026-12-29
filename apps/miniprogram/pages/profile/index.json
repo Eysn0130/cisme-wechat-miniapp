@@ -1,6 +1,6 @@
 {
   "navigationBarTitleText": "我的",
-  "usingComponents": {
+  "usingComponents": {"read-notice":"/components/read-notice/index",
     "card-foil": "/components/card-foil/index",
     "member-avatar": "/components/member-avatar/index",
     "points-celebration": "../../components/points-celebration/index"

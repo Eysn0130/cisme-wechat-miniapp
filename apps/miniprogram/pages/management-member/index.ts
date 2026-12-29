@@ -32,6 +32,7 @@ export function listAvatar(member:MemberDetail["member"], token:string, revision
   return {avatarSrc:row.avatarSrc, avatarKind:row.displayIdentity || ""};
 }
 const noDetail={
+ accessDenied:false,
  avatarSrc:"",avatarKind:"",
  detail:null,visibleRows:[],visibleTotal:0,visibleCursor:null,sectionLoading:false,sectionLoadingMore:false,sectionError:"",
  canManageRate:false,canManageMembership:false,rateFormVisible:false,rateOptions:[],rateBasisPoints:[],
@@ -45,7 +46,7 @@ Page({
   dismissNativeKeyboardOnTap,
   sectionCache:{} as Record<string,SectionPage>,
   rateCommand:null as null|{key:string;memberId:string;action:"override"|"inherit";basisPoints?:number;effectiveAt:string;reason:string},
-  data:{chromeStyle:currentChromeStyle(),avatarSrc:"",avatarKind:"",id:"",detail:null as MemberDetail|null,
+  data:{accessDenied:false,chromeStyle:currentChromeStyle(),avatarSrc:"",avatarKind:"",id:"",detail:null as MemberDetail|null,
     section:"overview",sections:[{id:"overview",label:"概览"},{id:"referrals",label:"推荐"},{id:"orders",label:"订单"},{id:"posts",label:"内容"}],canManageRate:false,canManageMembership:false,
     orderMode:"own-orders",orderModes:[{id:"own-orders",label:"本人购买"},{id:"attributed-orders",label:"推荐成交"}],
     visibleRows:[] as SectionRow[],visibleTotal:0,visibleCursor:null as string|null,sectionLoading:false,sectionLoadingMore:false,sectionError:"",
@@ -128,11 +129,11 @@ Page({
     this.sectionCache={};this.data.sectionAttempt+=1;
     this.setData({detail:null,avatarSrc:"",avatarKind:"",visibleRows:[],visibleTotal:0,visibleCursor:null,
     sectionLoading:false,sectionLoadingMore:false,sectionError:"",canManageRate:false,
-    canManageMembership:false,loading:true,busy:false,error:""});
+    canManageMembership:false,loading:true,busy:false,error:"",accessDenied:false});
     const authority=await authorityProjection(this).catch(()=>null);
     if(!this.data.alive||attempt!==this.data.attempt||token!==getApp<IAppOption>().globalData.sessionToken)return;
     if(!authority||authority.version!==1||!authority.managementAvailable||!hasCapability(authority,"member.profile.read")){
-      this.setData({...noDetail,loading:false,error:authority?"当前账号没有成员查看权限。":"暂时无法确认成员查看权限，请重试。"});return;
+      this.setData({...noDetail,loading:false,accessDenied:!!authority,error:authority?"当前账号没有成员查看权限。":"暂时无法确认成员查看权限，请重试。"});return;
     }
     try{const detail=await pageRead<MemberDetail>(this,{path:`/v1/management/members/${this.data.id}`});
       if(!this.data.alive||this.data.attempt!==attempt||token!==getApp<IAppOption>().globalData.sessionToken)return;

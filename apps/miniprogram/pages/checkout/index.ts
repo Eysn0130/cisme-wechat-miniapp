@@ -183,7 +183,15 @@ Page({
       const current = addresses.find((item) => item.id === this.data.selectedAddressId);
       const preferred = current ?? addresses.find((item) => item.isDefault) ?? addresses[0] ?? null;
       const quoteAddress = this.data.quote ? addresses.find((item) => item.id === this.data.quote!.addressId) : null;
-      const quoteStillMatches = !this.data.quote || Boolean(
+      // A quote may have reached the server before the page was hidden. Reuse its
+      // key only while the checkout inputs and displayed unit price still match.
+      const retryMatches = !this.data.quoteKey || Boolean(
+        selected && selected.id===this.data.selectedSku?.id && selected.priceCents===this.data.selectedSku.priceCents &&
+        effectiveQuantity===this.data.quantity && current &&
+        current.version===this.data.addresses.find(item=>item.id===current.id)?.version &&
+        (!this.data.creditInput||credit)
+      );
+      const quoteStillMatches = !this.data.quote ? retryMatches : Boolean(
         selected && quoteAddress &&
         selected.id === this.data.quote.item.skuId &&
         selected.priceCents===this.data.quote.unitPriceCents &&
