@@ -102,7 +102,7 @@ Page({
  returnScan:null as ReturnScan|null,
  pickupAttempt:null as {offer:string;key:string}|null,
  pending:null as {key:string;path:string;caseId:string;refundAction:boolean;data:Record<string,unknown>}|null,requestedAction:"",selection:'',attention:'',
- data:{returnScanning:false,motionActive:true,reducedMotion:shouldReduceMotion(),chromeStyle:currentChromeStyle(),management:false,orderId:'',attentionLabel:'',items:[] as Row[],selected:null as Row|null,nextCursor:null as string|null,hasOpenCase:false,capabilities:[] as Capability[],
+ data:{expandedCaseId:'',returnScanning:false,motionActive:true,reducedMotion:shouldReduceMotion(),chromeStyle:currentChromeStyle(),management:false,orderId:'',attentionLabel:'',items:[] as Row[],selected:null as Row|null,nextCursor:null as string|null,hasOpenCase:false,capabilities:[] as Capability[],
   stages,stage:'all',totalCount:0,actionId:'',actionTitle:'',actionNoteRequired:false,actionDirectRefund:false,recipientName:'',returnPhone:'',returnRegion:'',returnAddress:'',returnInstructions:'',freightIndex:0,freightOptions:['选择运费承担方','商家承担','会员承担'],
   canOrder:false,canChat:false,canFinance:false,
   pickupOpen:false,pickupLoading:false,pickupSaving:false,pickupError:'',pickupAddressIndex:0,...emptyPickup,
@@ -135,7 +135,7 @@ Page({
   this.copyTimers={};
   this.setData({copyLabels:{}});
  },
- clear(){this.clearCopyFeedback();this.setData({returnScanning:false,items:[],selected:null,nextCursor:null,totalCount:0,hasOpenCase:false,capabilities:[],canOrder:false,canChat:false,canFinance:false,pickupOpen:false,pickupLoading:false,pickupSaving:false,pickupError:'',
+ clear(){this.clearCopyFeedback();this.setData({expandedCaseId:'',returnScanning:false,items:[],selected:null,nextCursor:null,totalCount:0,hasOpenCase:false,capabilities:[],canOrder:false,canChat:false,canFinance:false,pickupOpen:false,pickupLoading:false,pickupSaving:false,pickupError:'',
   pickupAddresses:[{label:'订单收货地址'}],pickupAddressIndex:0,...emptyPickup,pickupAddress:null,available:[],actionId:'',actionTitle:'',note:'',recipientName:'',returnPhone:'',returnRegion:'',returnAddress:'',returnInstructions:'',freightIndex:0,...emptyMail,mailOpen:false,shipmentIndex:0,shipmentOptions:[],shipmentInstruction:null,qualityIndex:0,basisIndex:0,routeOutcomeIndex:0,exceptionIndex:0,exceptionEvidence:'',coreReady:false,busy:false,locked:false});},
  clearRejectedCases(token:string){
   if(!this.visible||this.token!==token||historicalCommerceToken())return;
@@ -283,8 +283,13 @@ Page({
    }
   }}
  },
- open(e:WechatMiniprogram.TouchEvent){if(!this.canAct()||this.pending)return;const id=String(e.currentTarget.dataset.id??'');if(!this.data.items.some(r=>r.id===id))return;this.selection=id;this.returnScan=null;this.clearCopyFeedback();this.openedFromList=true;this.setData({note:'',...emptyMail,mailOpen:false,shipmentIndex:0,shipmentOptions:[],shipmentInstruction:null,qualityIndex:0,routeOutcomeIndex:0,exceptionIndex:0,exceptionEvidence:'',notice:''});void this.load();},
- list(){if(!this.canAct()||this.pending)return;this.selection='';this.returnScan=null;this.clearCopyFeedback();this.openedFromList=false;this.setData({selected:null,available:[],actionId:'',note:'',...emptyMail,mailOpen:false,shipmentIndex:0,shipmentOptions:[],shipmentInstruction:null,qualityIndex:0,routeOutcomeIndex:0,exceptionIndex:0,exceptionEvidence:''});void this.load();},
+ toggleCaseProducts(){
+  const {management,coreReady,selected,expandedCaseId}=this.data;
+  if(management||!coreReady||!selected||selected.id!==this.selection||(selected.lines?.length??0)<=2)return;
+  this.setData({expandedCaseId:expandedCaseId===selected.id?'':selected.id});
+ },
+ open(e:WechatMiniprogram.TouchEvent){if(!this.canAct()||this.pending)return;const id=String(e.currentTarget.dataset.id??'');if(!this.data.items.some(r=>r.id===id))return;this.selection=id;this.returnScan=null;this.clearCopyFeedback();this.openedFromList=true;this.setData({expandedCaseId:'',note:'',...emptyMail,mailOpen:false,shipmentIndex:0,shipmentOptions:[],shipmentInstruction:null,qualityIndex:0,routeOutcomeIndex:0,exceptionIndex:0,exceptionEvidence:'',notice:''});void this.load();},
+ list(){if(!this.canAct()||this.pending)return;this.selection='';this.returnScan=null;this.clearCopyFeedback();this.openedFromList=false;this.setData({expandedCaseId:'',selected:null,available:[],actionId:'',note:'',...emptyMail,mailOpen:false,shipmentIndex:0,shipmentOptions:[],shipmentInstruction:null,qualityIndex:0,routeOutcomeIndex:0,exceptionIndex:0,exceptionEvidence:''});void this.load();},
  clearAttention(){if(!this.canAct()||this.pending)return;this.attention='';this.selection='';this.setData({attentionLabel:''});void this.load();},
  edit(e:WechatMiniprogram.Input){
   if(!this.canAct()||this.pending||this.data.needsReconcile)return;

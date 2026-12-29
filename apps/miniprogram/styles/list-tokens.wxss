@@ -7,6 +7,5 @@ page {
   --cisme-space-6: 48rpx;
   --cisme-page-gutter: 28rpx;
   --cisme-list-icon: 20px;
-  --cisme-list-row-min: 56px;
   --cisme-on-plum: #fff;
 }

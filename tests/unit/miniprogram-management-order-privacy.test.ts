@@ -52,6 +52,131 @@ const returning={...paid,aftersale:{caseId,phase:'returning'}};
 const capabilities=["commerce.order.read","commerce.fulfillment.manage","commerce.aftersale.review",
   "commerce.refund.approve","support.read","support.reply"];
 
+it("copies only the active order and its authorized waybill, never stale references",async()=>{
+  requireCapabilityMock.mockResolvedValue({capabilities});
+  const copied=vi.fn().mockResolvedValue({});
+  (globalThis as any).wx.setClipboardData=copied;
+  const page=mount({pageAlive:true,id:orderId,order:{...paid,orderNumber:"CM123"},loading:false,
+    shipmentLoading:false,canReadShipment:false,shipment:{id:"s",orderId,trackingNumber:"JD123"}});
+  page.lastReadToken=session;
+  await page.copyManagedNumber();
+  await page.copyManagedWaybill();
+  expect(copied.mock.calls).toEqual([[{data:"CM123"}]]);
+  page.data.canReadShipment=true;
+  await page.copyManagedWaybill();
+  page.data.shipment.orderId="different";
+  await page.copyManagedWaybill();
+  page.data.shipment.orderId=orderId;
+  page.data.refreshing=true;
+  await page.copyManagedNumber();
+  await page.copyManagedWaybill();
+  page.data.refreshing=false;
+  session="another-operator";
+  await page.copyManagedWaybill();
+  await page.copyManagedNumber();
+  expect(copied.mock.calls).toEqual([[{data:"CM123"}],[{data:"JD123"}]]);
+});
+
+const address={recipientName:"示例",phone:"synthetic",province:"上海市",city:"上海市",district:"示例区",detail:"示例路"};
+const parcel={id:"shipment",orderId,trackingNumber:"JD123",logisticsState:"delivered",receiptConfirmedAt:"2026-12-01T01:00:00Z",deliveryAddress:address};
+const orderOnly={capabilities:["commerce.order.read"]};
+async function openPrivateOrder(shipment:object=parcel){
+  requireCapabilityMock.mockResolvedValue({capabilities});
+  managementOrderMock.mockResolvedValue({...paid,orderNumber:"CM123"});
+  managementShipmentMock.mockResolvedValue(shipment);
+  shipmentCarriersMock.mockResolvedValue({carriers:[{id:"JD",name:"京东快递"}]});
+  const page=mount({id:orderId});
+  await page.onShow();
+  expect(page.data.deliveryAddress).toMatchObject(address);
+  return page;
+}
+
+it.each([
+  ["awaiting dispatch",{orderId,logisticsState:"awaiting_dispatch",deliveryAddress:address}],
+  ["received",parcel]
+] as const)("purges %s private delivery data after losing only fulfillment access on the existing timer",async(_,shipment)=>{
+  const page=await openPrivateOrder(shipment);
+  requireCapabilityMock.mockResolvedValue(orderOnly);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(page.data).toMatchObject({canReadShipment:false,canDispatch:false,shipment:null,deliveryAddress:null,form:{trackingNumber:""}});
+  expect(page.refreshTimer).toBeNull();
+  expect(managementShipmentMock).toHaveBeenCalledTimes(1);
+  expect(requireCapabilityMock).toHaveBeenCalledTimes(2);
+  await page.load();
+  expect(page.data).toMatchObject({order:{id:orderId},canReadShipment:false,deliveryAddress:null});
+  await page.recheckOrder();
+  expect(requireCapabilityMock).toHaveBeenCalledTimes(3);
+  expect(managementShipmentMock).toHaveBeenCalledTimes(1);
+  page.onUnload();
+});
+
+it("reuses the in-transit shipment permission check without reading the private address again",async()=>{
+  const page=await openPrivateOrder({...parcel,logisticsState:"shipped",receiptConfirmedAt:null});
+  managementShipmentMock.mockRejectedValueOnce({status:403});
+  await page.recheckOrder();
+  expect(requireCapabilityMock).toHaveBeenCalledOnce();
+  expect(managementShipmentMock).toHaveBeenLastCalledWith(orderId,page,false);
+  expect(page.data).toMatchObject({deliveryAddress:null,shipment:null,canReadShipment:false});
+});
+
+it("checks access while a pending operation blocks order refresh, without replaying the operation",async()=>{
+  const page=await openPrivateOrder();
+  page.pendingShippingQuery={key:"pending-query",evidence:"synthetic"};
+  page.data.form.trackingNumber="draft-waybill";
+  requireCapabilityMock.mockRejectedValueOnce({status:403});
+  await page.recheckOrder();
+  expect(managementOrderMock).toHaveBeenCalledOnce();
+  expect(managementShipmentMock).toHaveBeenCalledOnce();
+  expect(page.data).toMatchObject({shipment:null,deliveryAddress:null,form:{trackingNumber:""}});
+  expect(page.pendingShippingQuery).toBeNull();
+  expect(dispatchShipmentMock).not.toHaveBeenCalled();
+  expect(requestMock).not.toHaveBeenCalled();
+});
+
+it.each(["copyDeliveryAddress","copyManagedWaybill"])("rechecks %s before the next timer tick",async method=>{
+  const page=await openPrivateOrder();
+  const copy=vi.fn();
+  (globalThis as any).wx.setClipboardData=copy;
+  requireCapabilityMock.mockResolvedValue(orderOnly);
+  await page[method]();
+  expect(copy).not.toHaveBeenCalled();
+  expect(page.data).toMatchObject({shipment:null,deliveryAddress:null,canReadShipment:false});
+  expect(managementShipmentMock).toHaveBeenCalledOnce();
+});
+
+it("does not copy on an unavailable permission check, a changed shipment or a stale successful grant",async()=>{
+  const page=await openPrivateOrder();
+  const copy=vi.fn();
+  (globalThis as any).wx.setClipboardData=copy;
+  requireCapabilityMock.mockRejectedValueOnce({status:503});
+  await page.copyDeliveryAddress();
+  let resolve!:(value:unknown)=>void;
+  const delay=()=>requireCapabilityMock.mockImplementationOnce(()=>new Promise(done=>{resolve=done;}));
+  delay();
+  const first=page.copyManagedWaybill();
+  page.data.shipment={...page.data.shipment,trackingNumber:"JD456"};
+  resolve({capabilities});await first;
+  delay();
+  const late=page.copyDeliveryAddress();
+  requireCapabilityMock.mockResolvedValue(orderOnly);
+  await page.recheckOrder();
+  resolve({capabilities});await late;
+  expect(page.data.deliveryAddress).toBeNull();
+  expect(copy).not.toHaveBeenCalled();
+});
+
+it("keeps a late previous-lifetime denial from clearing a new operator",async()=>{
+  const page=await openPrivateOrder();
+  let reject!:(value:unknown)=>void;
+  requireCapabilityMock.mockImplementationOnce(()=>new Promise((_,fail)=>{reject=fail;}));
+  const late=page.copyDeliveryAddress();
+  page.onHide();session="operator-b";
+  await page.onShow();
+  reject({status:403});await late;
+  expect(page.data.deliveryAddress).toMatchObject(address);
+  page.onUnload();
+});
+
 it('opens the linked refund case with the eligible review action without submitting it',()=>{
  const page=mount({order:{aftersale:{caseId}},canOpenAftersale:true,decision:'request_refund'});
  page.lastReadToken=session;

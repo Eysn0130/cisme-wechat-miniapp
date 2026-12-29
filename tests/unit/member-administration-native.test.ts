@@ -310,7 +310,12 @@ it('aligns member headers and body columns even when a later row has very large 
  const {memberTable,columns}=await import('../../apps/miniprogram/pages/management-members/service');
  const available=columns('profile',{...scope,moderate:false}).slice(0,3);
  const values=[row,{...row,id:other,displayName:'长昵称'.repeat(12),userCode:'CMZZZZZZZZZZ',points:{...row.points,available:12345678}}];
- const {fields,items}=memberTable(values as Parameters<typeof memberTable>[0],available,[other]);
+ const {fields,items,identityWidth}=memberTable(values as Parameters<typeof memberTable>[0],available,[other]);
+ expect(identityWidth).toBe(150);
+ const longCard='No. 123456789';
+ const expanded=memberTable([{...values[1]!,cardNumber:longCard}] as Parameters<typeof memberTable>[0],available,[other]);
+ expect(expanded.identityWidth).toBeGreaterThanOrEqual(Math.ceil((longCard.length+12)*11*.605)+9);
+ expect(expanded.items[0]).toMatchObject({cardNumber:longCard,userCode:'CMZZZZZZZZZZ',selected:true});
  // Four 12px glyphs plus 8px horizontal padding and a rounding allowance.
  expect(fields.find(field=>field.label==='已付订单')!.width).toBeGreaterThanOrEqual(4*12+8+2);
  expect(available.reduce((sum,field)=>sum+field.width,150+44)).toBeLessThanOrEqual(361-24);

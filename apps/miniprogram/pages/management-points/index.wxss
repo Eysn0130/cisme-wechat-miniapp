@@ -13,12 +13,14 @@
 .offer-list .title{padding-bottom:16rpx}
 .management-ui.manager-root .offer{gap:4rpx;padding:22rpx 0 4rpx;border-top:1rpx solid var(--cisme-line);border-bottom:0}
 .offer-product{display:flex;align-items:center;gap:20rpx;min-width:0}
-.offer-image{flex:none;width:116rpx;height:116rpx;border-radius:var(--cisme-radius-control);background:var(--cisme-page)}
+.offer-image{flex:none;width:var(--cisme-product-thumb);height:var(--cisme-product-thumb);border-radius:var(--cisme-radius-control);background:var(--cisme-page)}
 .offer-copy{display:flex;flex-direction:column;min-width:0;flex:1;gap:4rpx;overflow-wrap:anywhere;word-break:normal}
 .offer-name{font-size:var(--cisme-text-body);font-weight:600;color:var(--cisme-ink)}
 .offer-spec,.offer-values{color:var(--cisme-muted);font-size:var(--cisme-text-small);line-height:1.5}
 .offer-values{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 18rpx;font-variant-numeric:tabular-nums}
-.offer-values text:last-child{font-weight:500;color:var(--cisme-plum)}
+.offer-redemption{max-width:34%;text-align:right;overflow-wrap:anywhere;color:var(--cisme-plum);font-size:var(--cisme-text-body);font-weight:600;font-variant-numeric:tabular-nums}
+.offer-actions .workbench-link image{width:17px;height:17px;flex:none;margin-right:5px}
+.offer-actions .workbench-link+.workbench-link:before{content:"";height:14px;width:1rpx;background:var(--cisme-line);margin-right:14px}
 .workbench-actions.offer-actions{border-top:none;gap:0 20rpx}
 .offer-actions .workbench-link:last-child{padding-right:0}
 .manager-root .policy .filters{justify-content:flex-end}
@@ -30,8 +32,10 @@
 @keyframes offer-arrive{from{transform:translateY(24px);opacity:.4}to{transform:translateY(0);opacity:1}}
 .offer-grip{flex:none;width:34px;height:4px;margin:0 auto 4px;border-radius:999px;background:var(--cisme-lilac)}
 .offer-sheet-head,.offer-row{display:flex;align-items:center;justify-content:space-between;gap:20rpx;min-height:var(--cisme-hit-target)}
-.offer-sheet-head{flex:none;padding:0 28rpx 0 36rpx}
-.management-ui.manager-root .offer-panel .offer-sheet-head .title{padding:0}
+.offer-sheet-head{flex:none;padding:0 14px;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px}
+.management-ui.manager-root .offer-panel .offer-sheet-head .title{grid-column:2;text-align:center;padding:0;min-width:0;overflow-wrap:anywhere}
+.management-ui.manager-root .offer-sheet-head .workbench-link{padding:0;margin:0;width:44px;min-width:44px}
+.manager-root .sheet-scroll>.title{text-align:center;overflow-wrap:anywhere}
 .management-ui.manager-root .offer-panel .sheet-scroll{height:auto;min-height:0;max-height:calc(86vh - 170px - env(safe-area-inset-bottom));padding:0}
 .offer-content{padding:4rpx 36rpx 0}
 .offer-content .offer-product{padding:10rpx 0 24rpx;border-bottom:1rpx solid var(--cisme-line)}

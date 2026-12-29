@@ -63,13 +63,13 @@
 .pay-time{display:block;text-align:right;color:#685c70;font-size:var(--cisme-text-small);line-height:1.5;margin:4px 0 8px}
 .pay-lines .officer-warning{margin:12px 0 4px}
 
-.officer-record.managed-order{box-sizing:border-box;margin-top:10px;padding:14px;min-height:var(--cisme-hit-target);border:0;background:var(--cisme-card);border-radius:var(--cisme-radius-card);white-space:normal}
-.managed-title{flex-wrap:wrap;margin-bottom:12px;font-size:.8125rem;font-weight:500;color:var(--cisme-ink)}
+.officer-record.managed-order{box-sizing:border-box;margin-top:var(--cisme-order-gap);padding:var(--cisme-order-inset) 13px;min-height:var(--cisme-hit-target);border:0;background:var(--cisme-card);border-radius:var(--cisme-radius-card);white-space:normal}
+.managed-title{flex-wrap:wrap;margin-bottom:8px;font-size:.8125rem;font-weight:500;color:var(--cisme-ink)}
 .managed-number{color:var(--cisme-muted);font-size:var(--cisme-text-small);font-weight:400;word-break:break-all}
-.managed-summary.managed-result{border-top:1rpx solid var(--cisme-line);padding-top:10px;margin-top:12px}
+.managed-summary.managed-result{border-top:1rpx solid var(--cisme-line);padding-top:7px;margin-top:8px}
 .managed-result .managed-value{color:var(--cisme-plum);font-size:1.0625rem}
 .managed-title,.managed-summary,.managed-total{display:flex;align-items:baseline;justify-content:space-between;gap:4px 10px;line-height:1.5;font-variant-numeric:tabular-nums}
-.managed-status{flex:none;font-size:.8125rem;font-weight:500;color:var(--cisme-plum)}
+.managed-status{margin-left:auto;max-width:100%;padding:2px 6px;border-radius:5px;background:var(--cisme-lilac);font-size:var(--cisme-text-small);font-weight:500;color:var(--cisme-plum);overflow-wrap:anywhere}
 .managed-summary{flex-wrap:wrap;color:var(--cisme-muted);margin-top:8px;font-size:.8125rem}
 .managed-total{max-width:100%;flex-wrap:wrap;margin-left:auto;gap:5px}
 .managed-value{min-width:0;overflow-wrap:anywhere;font-size:var(--cisme-text-action);font-weight:600;color:var(--cisme-ink)}
@@ -83,3 +83,7 @@
 .officer-sheet .officer-detail-row{align-items:center}
 .bill-count-link{display:flex;align-items:center;gap:5px}
 .bill-return{transform:rotate(180deg);margin-right:6px}
+.managed-order .order-product__image{width:var(--cisme-product-thumb);height:var(--cisme-product-thumb)}
+.managed-order .order-product__content{display:block}
+.managed-order .order-product__name{display:block;margin-bottom:3px}
+.managed-order .referral-fulfillment{display:inline;margin-left:6px}

@@ -12,14 +12,14 @@
           <text class="ux-small">{{detail.member.commercialEligible?'商业会员':detail.member.membershipState==='active'?'资格暂不可用':detail.member.membershipState==='suspended'?'资格暂停':detail.member.membershipState==='expired'?'资格到期':'普通用户'}} · {{detail.member.accountStatus==='active'?'账号正常':'账号受限'}}</text>
         </view>
       </view>
-      <view class="page-section-tabs"><section-tabs id="page-tabs" items="{{sections}}" value="{{section}}" label="成员详情分类" bindchange="selectSection" /></view>
+      <view class="page-section-tabs"><section-tabs fill="{{true}}" id="page-tabs" items="{{sections}}" value="{{section}}" label="成员详情分类" bindchange="selectSection" /></view>
       <view wx:if="{{section==='overview'}}" class="member-panel">
         <view class="member-fact"><text>商业资格</text><text class="ux-strong">{{detail.member.commercialEligible?'有效':detail.member.membershipState==='none'?'未开通':detail.member.membershipState==='suspended'?'已暂停':'未生效或已到期'}}</text></view>
         <view wx:if="{{detail.member.effectiveAt || detail.member.membershipState!=='none'}}" class="member-fact"><text>资格生效</text><text class="ux-strong">{{effectiveLabel}}</text></view>
         <view wx:if="{{detail.member.expiresAt || detail.member.membershipState!=='none'}}" class="member-fact"><text>资格到期</text><text class="ux-strong">{{expiresLabel}}</text></view>
         <view wx:if="{{detail.scope.referrals && (detail.member.referralCode || detail.member.membershipState!=='none')}}" class="member-fact"><text>推荐码</text><text class="ux-strong">{{detail.member.referralCode||'尚未生成'}}</text></view>
         <view wx:if="{{detail.rate}}" class="member-fact"><text>当前费率</text><text class="ux-strong">{{rateLabel}}</text></view>
-        <text wx:if="{{detail.rate}}" class="member-caveat">调整仅影响生效后的新订单，已有订单保留原费率。</text>
+        <text wx:if="{{detail.rate}}" class="member-caveat">调整只影响生效后的新订单。</text>
         <view wx:if="{{detail.commission}}" class="member-fact"><text>商业会员佣金</text><text class="ux-strong">{{legacyCommission}}{{detail.commission.settlementAvailable?'':' · 暂不可结算'}}</text></view>
         <view wx:if="{{canManageMembership || canManageRate}}" class="member-actions">
           <picker wx:if="{{canManageMembership && detail.membershipPolicy.kind==='operator_explicit' && (detail.member.membershipState==='none' || detail.member.expiresAt)}}" mode="date" start="{{expiryMinDate}}" value="{{expiryDate||expiryMinDate}}" bindchange="chooseExpiryDate" disabled="{{busy}}" aria-label="选择资格截止日"><view class="rate-form-input">{{expiryDate?'有效至 '+expiryDate:'选择资格截止日'}}</view></picker>

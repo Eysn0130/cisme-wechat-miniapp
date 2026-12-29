@@ -1,16 +1,18 @@
 <button class="fulfillment-card {{amount?'fulfillment-card--product':''}} {{disabled ? 'control--disabled' : ''}}" disabled="{{disabled}}" bindtap="choose">
-  <view class="head"><text class="item-title">{{title}}</text><text class="order-state">{{state}}</text></view>
-  <view class="body">
-    <image class="photo {{amount?'photo--product':''}}" src="{{photo}}" mode="{{cropPhoto ? 'aspectFill' : 'aspectFit'}}" aria-hidden="true"/>
-    <view class="copy">
-      <view wx:if="{{buyer || buyerCode}}" class="buyer">
-        <view class="buyer-person {{buyerCode ? 'buyer-person--numbered' : ''}}"><member-avatar src="{{buyerAvatar}}" kind="{{buyerIdentity}}" size="{{22}}" decorative="{{true}}"/>
-        <text wx:if="{{buyer}}" class="buyer-name" aria-label="{{buyer}}">{{buyer}}</text></view>
-        <text wx:if="{{buyerCode}}" class="buyer-code">{{buyerCode}}</text>
-      </view>
-      <text class="spec">{{spec}}</text>
+  <image class="photo {{amount?'photo--product':''}}" src="{{photo}}" mode="{{cropPhoto ? 'aspectFill' : 'aspectFit'}}" aria-hidden="true"/>
+  <text class="item-title">{{title}}</text>
+  <text class="order-state">{{state}}</text>
+  <view wx:if="{{buyer || buyerCode}}" class="buyer">
+    <view class="buyer-person {{buyerCode ? 'buyer-person--numbered' : ''}}">
+      <member-avatar src="{{buyerAvatar}}" kind="{{buyerIdentity}}" size="{{amount?22:26}}" decorative="{{true}}"/>
+      <text wx:if="{{buyer}}" class="buyer-name" aria-label="{{buyer}}">{{buyer}}</text>
     </view>
-    <image class="arrow" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+    <text wx:if="{{buyerCode}}" class="buyer-code">{{buyerCode}}</text>
   </view>
-  <view class="foot"><text>{{orderCode}}</text><text class="{{late ? 'late' : amount ? 'amount' : ''}}">{{footer}}</text></view>
+  <text class="spec">{{spec}}</text>
+  <view class="foot">
+    <text class="order-code">{{orderCode}}</text>
+    <text class="footer {{late ? 'late' : amount ? 'amount' : ''}}">{{footer}}</text>
+  </view>
+  <image class="arrow" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
 </button>

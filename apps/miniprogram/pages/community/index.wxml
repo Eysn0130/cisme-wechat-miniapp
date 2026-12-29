@@ -3,8 +3,8 @@
 <view class="page community-page {{!motionActive || reducedMotion ? 'loading--still' : ''}} {{reducedMotion ? 'community-page--reduced' : ''}}" style="{{chromeStyle}}">
   <view class="community-head" aria-hidden="{{publishEntryOpen}}">
     <view class="community-title-row"><view class="community-wordmark">CISME <text class="community-wordmark__section">社区</text></view></view>
-    <view class="community-mode"><section-tabs id="page-tabs" items="{{[{id:'featured',label:'精选'},{id:'following',label:'关注'},{id:'recommend',label:'推荐',hidden:!ugcFeedEnabled&&!socialPreviewEnabled&&!legacyFeedEnabled&&!(capabilityError&&mode==='recommend')}]}}" value="{{mode}}" label="社区内容分类" bindchange="selectMode" disabled="{{reviewBusy||publishEntryBusy||navigating}}"/></view>
-    <button class="community-points-guide {{navigating ? 'control--disabled' : ''}}" bindtap="openPointsGuide" disabled="{{navigating}}"><image src="/assets/icons/receipt-plum.svg" mode="aspectFit"/><text>积分攻略</text><image src="/assets/icons/caret-right-muted.svg" mode="aspectFit"/></button>
+    <view class="community-mode"><section-tabs fill="{{true}}" id="page-tabs" items="{{[{id:'featured',label:'精选'},{id:'following',label:'关注'},{id:'recommend',label:'推荐',hidden:!ugcFeedEnabled&&!socialPreviewEnabled&&!legacyFeedEnabled&&!(capabilityError&&mode==='recommend')}]}}" value="{{mode}}" label="社区内容分类" bindchange="selectMode" disabled="{{reviewBusy||publishEntryBusy||navigating}}"/>
+    <button class="community-points-guide {{navigating ? 'control--disabled' : ''}}" bindtap="openPointsGuide" disabled="{{navigating}}"><image src="/assets/icons/receipt-plum.svg" mode="aspectFit"/><text>积分攻略</text></button></view>
   </view>
 
   <block wx:if="{{mode !== 'review'}}">

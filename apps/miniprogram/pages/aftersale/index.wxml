@@ -42,8 +42,11 @@
       <text wx:if="{{selected.exceptionResolution && !selected.terminal}}" class="buyer-case-instruction">无需寄回，等待退款处理。</text>
     </view>
 
+    <text wx:if="{{selected.returnTracking && selected.returnRouteReviewRequired}}" class="case-warning buyer-route-warning">已按旧地址寄件，客服正在核对。</text>
     <view class="case-section buyer-case-products">
-      <view wx:for="{{selected.lines}}" wx:key="lineId" class="case-product">
+      <view class="case-card-heading" wx:if="{{selected.lines.length>2}}"><text class="case-section__title">{{selected.kind==='return_refund'?'退货商品':'退款商品'}}</text><text class="case-muted">共 {{selected.lines.length}} 项</text></view>
+      <block wx:for="{{selected.lines}}" wx:key="lineId">
+      <view wx:if="{{index<2 || expandedCaseId===selected.id}}" class="case-product {{index?'case-product--divided':''}}">
         <image class="case-product__image" src="{{item.image || '/assets/icons/package-plum.svg'}}" mode="aspectFit" aria-hidden="true"/>
         <view class="case-product__text">
           <text class="case-product__name">{{item.productName}}</text>
@@ -51,6 +54,11 @@
         </view>
         <text class="case-product__quantity">× {{item.quantity}}</text>
       </view>
+      </block>
+      <button wx:if="{{selected.lines.length>2}}" class="buyer-product-toggle" bindtap="toggleCaseProducts" aria-expanded="{{expandedCaseId===selected.id}}">
+        <text>{{expandedCaseId===selected.id?'收起商品':'其余 '+(selected.lines.length-2)+' 项'}}</text>
+        <image src="/assets/icons/caret-right-muted.svg" class="{{expandedCaseId===selected.id?'is-open':''}}" mode="aspectFit" aria-hidden="true"/>
+      </button>
       <view wx:if="{{selected.reasonLabel}}" class="buyer-case-reason"><text class="buyer-case-reason__label">申请原因</text><text class="buyer-case-reason__value">{{selected.reasonLabel}}</text></view>
     </view>
 
@@ -78,7 +86,6 @@
       </view>
       <view class="case-key-value"><text class="case-muted">快递公司</text><text class="case-body">{{selected.returnCarrier}}</text></view>
       <view class="case-key-value"><text class="case-muted">运单号</text><text class="case-body case-numeric" user-select>{{selected.returnTracking}}</text></view>
-      <text wx:if="{{selected.returnRouteReviewRequired}}" class="case-warning">已按旧地址寄件，客服正在核对。</text>
       <text wx:if="{{selected.routeReviewOutcome && !selected.terminal}}" class="case-muted">{{selected.routeReviewOutcome==='carrier_contacted'?'已联系承运商':selected.routeReviewOutcome==='rerouted'?'已协调转寄':'已妥善收到'}}</text>
     </view>
 

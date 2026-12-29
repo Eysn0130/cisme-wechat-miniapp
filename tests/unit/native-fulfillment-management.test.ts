@@ -8,7 +8,72 @@ let def:any,token:string;
 const rows='ORDER1\tSF\t顺丰\tSF12345\t2026-09-22T10:00:00.000Z';
 beforeEach(()=>{vi.resetModules();vi.useFakeTimers();token='synthetic';m.request.mockReset().mockResolvedValue({items:[],nextCursor:null});m.authority.mockReset().mockResolvedValue({version:1,managementAvailable:true,capabilities:['commerce.fulfillment.manage']});m.release.mockReset();m.download.mockReset().mockReturnValue({promise:Promise.resolve('/tmp/synthetic.xlsx'),abort:m.release});(globalThis as any).getApp=()=>({globalData:{sessionToken:token}});(globalThis as any).Page=(p:any)=>def=p;(globalThis as any).wx={showModal:vi.fn((o:any)=>o.success({confirm:true})),openDocument:vi.fn((o:any)=>o.success()),navigateBack:vi.fn(),redirectTo:vi.fn()};});
 afterEach(()=>{vi.clearAllTimers();vi.useRealTimers();});
+it('shows XLSX waybills verbatim and Beijing civil time without replacing the raw submission rows',async()=>{
+ const p=await page();await p.onShow();
+ const data='CM0001\tJD\t京东快递\t0000000123456789012345\t2026-12-28T23:59:48.000Z';
+ Object.assign(wx,{
+  chooseMessageFile:(o:any)=>o.success({tempFiles:[{path:'/synthetic.xlsx',size:128,name:'发货.xlsx'}]}),
+  getFileSystemManager:()=>({readFile:(o:any)=>o.success({data:'ZmlsZQ=='})})
+ });
+ m.request.mockResolvedValueOnce({rows:data,rowCount:1,skippedRows:2});
+ await p.chooseXlsx();
+ expect(p.data).toMatchObject({confirmed:false,rows:data,skippedRows:2,previewRows:[{
+  number:'CM0001',carrier:'京东快递',code:'JD',waybill:'0000000123456789012345',time:'2026-12-29 07:59:48'
+ }]});
+ p.onConfirm({detail:{value:['confirmed']}});
+ p.editImportedRows();
+ expect(p.data).toMatchObject({previewRows:[],fileName:'',confirmed:false,rows:data});
+ expect(p.data.editorText).toBe(data.replace('2026-12-28T23:59:48.000Z','2026-12-29 07:59:48'));
+ m.request.mockResolvedValueOnce({rows:data,rowCount:1,skippedRows:0});
+ await p.chooseXlsx();
+ p.onHide();
+ expect(p.data).toMatchObject({rows:'',editorText:'',previewRows:[],fileName:'',confirmed:false});
+ expect(m.request.mock.calls.some(([x])=>x.path.endsWith('/shipments/import'))).toBe(false);
+});
 async function page(){await import('../../apps/miniprogram/pages/management-fulfillment/index');return {...def,data:structuredClone(def.data),setData(p:any){Object.assign(this.data,p);}};}
+
+it('requires a new confirmation after editing and freezes the Beijing-to-UTC conversion across retries',async()=>{
+ const p=await page();await p.onShow();
+ const input=['2026-12-29 07:59:48.123','2026-12-29T07:59:48+08:00','2026-12-28T23:59:48.000Z','2026-12-29 07:59'];
+ const draft=input.map((time,i)=>['ORDER'+i,'SF','顺丰','0000000123456789012345',time].join('\t')).join('\r\n');
+ p.onConfirm({detail:{value:['confirmed']}});
+ p.onRows({detail:{value:draft}});
+ m.request.mockClear();
+ await p.submit();
+ expect(m.request).not.toHaveBeenCalled();
+ p.onConfirm({detail:{value:['confirmed']}});
+ m.request.mockRejectedValueOnce({status:504}).mockResolvedValueOnce({results:input.map((_,i)=>({orderId:'order'+i,status:'accepted'}))});
+ await p.submit();
+ expect(p.frozenRows).toBe(draft);
+ expect(m.request.mock.calls[0]![0].data.rows.split('\n').map((row:string)=>row.split('\t')[4])).toEqual([
+  '2026-12-28T23:59:48.123Z','2026-12-28T23:59:48.000Z','2026-12-28T23:59:48.000Z','2026-12-28T23:59:00.000Z'
+ ]);
+ p.editImportedRows();
+ p.onRows({detail:{value:'changed'}});
+ await p.submit();
+ expect(m.request.mock.calls[1]).toEqual(m.request.mock.calls[0]);
+ expect(p.data).toMatchObject({rows:draft,batchLocked:true,batchPending:false});
+ p.onHide();expect(p.frozenLines).toEqual([]);expect(p.frozenRows).toBe('');
+});
+
+it.each([
+ [1,'S','快递代码'],[2,'  ','快递名称'],[2,'顺丰\u007f','快递名称'],[2,'运'.repeat(81),'快递名称'],
+ [3,'12345','运单号'],[3,'1'.repeat(65),'运单号'],[4,'2026-02-29 10:01:02','北京时间'],
+ [4,'2026-12-29 24:00','北京时间'],[4,'2026-12-29T00:00:61.000Z','北京时间'],[4,'2026-12-29T08:00:00-05:00','北京时间']
+] as const)('rejects an invalid field in column %i of the last chunk before any writes (%s)',async(column,bad,copy)=>{
+ const p=await page();await p.onShow();
+ const lines=Array.from({length:26},(_,i)=>rows.replace('ORDER1','ORDER'+i));
+ const cells=lines[25]!.split('\t');cells[column]=bad;lines[25]=cells.join('\t');
+ p.onRows({detail:{value:lines.join('\n')}});
+ p.onConfirm({detail:{value:['confirmed']}});
+ m.request.mockClear();
+ await p.submit();
+ expect(m.request).not.toHaveBeenCalled();
+ expect(p.data.notice).toContain('第 26 行');
+ expect(p.data.notice).toContain(copy);
+ expect(p.canEditBatch()).toBe(true);expect(p.batchKey).toBe('');
+ expect(p.data.confirmed).toBe(false);
+});
 it('fulfillment-only capability can load without order-read permission',async()=>{const p=await page();await p.onShow();expect(p.data.coreReady).toBe(true);expect(m.request).toHaveBeenCalledWith(expect.objectContaining({path:expect.stringContaining('/v1/management/shipments?')}));});
 it('clears sensitive drafts and late responses after hiding',async()=>{const p=await page();let done!:(x:any)=>void;m.request.mockImplementationOnce(()=>new Promise(r=>done=r));const load=p.onShow();await Promise.resolve();p.data.rows=rows;p.onHide();done({items:[{id:'old'}],nextCursor:null});await load;expect(p.data.items).toEqual([]);expect(p.data.rows).toBe('');expect(p.data.coreReady).toBe(false);});
 it('keeps the same immutable key for uncertain batch retries and blocks duplicate taps',async()=>{const p=await page();await p.onShow();p.data.rows=rows;p.data.confirmed=true;let fail!:(x:any)=>void;m.request.mockImplementationOnce(()=>new Promise((_,r)=>fail=r));const first=p.submit();await p.submit();fail({status:504});await first;const key=p.batchKey;expect(p.data.batchPending).toBe(true);p.newBatch();expect(p.batchKey).toBe(key);m.request.mockResolvedValueOnce({results:[{orderId:'synthetic',status:'accepted'}]});await p.submit();const writes=m.request.mock.calls.map(([x])=>x).filter(x=>x.method==='POST');expect(writes).toHaveLength(2);expect(writes.every(x=>x.idempotencyKey===key&&x.data.rows===rows)).toBe(true);expect(p.data.results[0].status).toBe('accepted');});

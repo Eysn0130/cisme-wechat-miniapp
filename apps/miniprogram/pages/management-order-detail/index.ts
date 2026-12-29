@@ -202,10 +202,36 @@ Page({
    if(attempt===this.pullRefreshAttempt)this.setData({refreshing:false});
   }
  },
+ async verifyDisplayedAccess(epoch:number,token:string,copy=false){
+  try{
+   const grant=await authorityProjection(this);
+   if(!this.current(epoch,token))return false;
+   const rights=grant?.capabilities;
+   if(!Array.isArray(rights)||!rights.includes("commerce.order.read")
+     ||this.data.canReadShipment&&!rights.includes("commerce.fulfillment.manage")){
+    this.revokeOrderAccess(epoch);
+    return false;
+   }
+   return true;
+  }catch(error){
+   if(!this.current(epoch,token))return false;
+   if([401,403,404].includes((error as {status?:number})?.status??0))this.revokeOrderAccess(epoch);
+   else if(copy)wx.showToast({title:"权限暂未确认，请重试",icon:"none"});
+   return false;
+  }
+ },
  async recheckOrder(fromPull=false){
   const order=this.data.order,epoch=this.data.epoch,token=this.lastReadToken;
-  if(!order||this.refreshInFlight||!this.canRefreshOrder()||!this.current(epoch,token)||(!fromPull&&this.data.refreshing))return;
-  const read=this.readOrderUpdate(order,epoch,token,fromPull);
+  if(!order||this.refreshInFlight||!this.current(epoch,token)||(!fromPull&&this.data.refreshing))return;
+  const refresh=this.canRefreshOrder();
+  // In transit the existing shipment read checks fulfillment access. Otherwise
+  // check the lightweight projection without fetching the private address again.
+  const verify=!fromPull&&this.data.canReadShipment&&(!refresh||!this.data.shipment?.id||this.data.shipment.receiptConfirmedAt);
+  if(!refresh&&!verify)return;
+  const read=Promise.all([
+   verify?this.verifyDisplayedAccess(epoch,token):undefined,
+   refresh?this.readOrderUpdate(order,epoch,token,fromPull):undefined
+  ]).then(()=>undefined);
   this.refreshInFlight=read;
   try{await read;}finally{if(this.refreshInFlight===read)this.refreshInFlight=null;}
  },
@@ -232,9 +258,9 @@ Page({
    const caseId=latest.aftersale?.caseId??latest.aftersaleCaseId;
    if(caseId&&this.data.canOpenAftersale)await this.readAftersale(caseId,epoch,token);
   }catch(error){
-   if(!current())return;
-   if([401,403].includes((error as {status?:number}).status??0))this.revokeOrderAccess(epoch);
-   else if(fromPull&&this.data.order)wx.showToast({title:"订单暂未更新，请重试",icon:"none"});
+   if(!this.current(epoch,token))return;
+   if([401,403,404].includes((error as {status?:number})?.status??0))this.revokeOrderAccess(epoch);
+   else if(fromPull&&current()&&this.data.order)wx.showToast({title:"订单暂未更新，请重试",icon:"none"});
   }
  },
  async readAftersale(caseId:string,epoch:number,token:string){
@@ -475,11 +501,22 @@ Page({
   if(this.current(epoch,token)&&token===this.lastReadToken&&this.data.canReadShipment&&!this.data.shipmentLoading&&!this.data.dispatchBusy)
    return this.readShipment(epoch,token);
  },
- async copyDeliveryAddress(){
-  const address=this.data.deliveryAddress;
-  const epoch=this.data.epoch,token=this.lastReadToken;
-  if(!address||this.data.order?.id!==this.data.id||!this.data.canReadShipment||this.data.shipmentLoading||!this.current(epoch,token))return;
-  try{await wx.setClipboardData({data:`${address.recipientName} ${address.phone}\n${address.region}${address.detail}`});}
+ copyManagedNumber(){return this.copyManagedReference("number");},
+ copyManagedWaybill(){return this.copyManagedReference("waybill");},
+ copyDeliveryAddress(){return this.copyManagedReference("address");},
+ async copyManagedReference(kind:"number"|"waybill"|"address"){
+  const {id,epoch}=this.data,token=this.lastReadToken;
+  const value=():string|undefined=>{
+   const {order,shipment,deliveryAddress,canReadShipment,shipmentLoading,dispatchBusy}=this.data;
+   if(!id||!token||!this.current(epoch,token)||this.data.id!==id||order?.id!==id||this.data.loading||this.data.refreshing)return;
+   if(kind==="number")return order.orderNumber;
+   if(!canReadShipment||shipmentLoading||dispatchBusy||shipment?.orderId!==id)return;
+   if(kind==="waybill")return shipment.id?shipment.trackingNumber??undefined:undefined;
+   if(deliveryAddress)return `${deliveryAddress.recipientName} ${deliveryAddress.phone}\n${deliveryAddress.region}${deliveryAddress.detail}`;
+  };
+  const data=value();
+  if(typeof data!=="string"||!data.trim()||!await this.verifyDisplayedAccess(epoch,token,true)||data!==value())return;
+  try{await wx.setClipboardData({data});}
   catch{if(this.current(epoch,token))wx.showToast({title:'复制未完成，请重试',icon:'none'});}
  },
  async loadCarriers(){

@@ -24,6 +24,22 @@ async function page(){
  view.identityToken='owner';view.data.authenticated=true;view.data.records=[record()];view.data.recordToken='owner';
  view.data.visibleParts={...selection};return view;
 }
+
+it('preserves the draft and export context while only toggling form visibility',async()=>{
+ const view=await page();
+ const draft={selected:1,message:'我的申请说明',replyDraft:'我的补充'};
+ Object.assign(view.data,draft);
+ for(const key of ['busy','replyBusy','exportBusy']){
+  view.data[key]=true;
+  view.toggleRequestForm();
+  expect(view.data.formCollapsed).toBe(false);
+  view.data[key]=false;
+ }
+ view.toggleRequestForm();
+ expect(view.data.formCollapsed).toBe(true);
+ view.toggleRequestForm();
+ expect(view.data).toMatchObject({...draft,formCollapsed:false,visibleParts:selection});
+});
 beforeEach(()=>{
  vi.resetModules();api.request.mockReset();api.downloadPrivateMedia.mockReset();
  context.revision=0;

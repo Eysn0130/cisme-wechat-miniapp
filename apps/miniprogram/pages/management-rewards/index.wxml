@@ -38,7 +38,7 @@
       title="{{item.item.name}}" state="{{item.label}}" disabled="{{busy}}"
       photo="{{item.item.code === 'moisture' ? '/pages/management-rewards/assets/travel-moisture-pair-v3.png' : '/pages/management-rewards/assets/travel-dandruff-pair-v3.png'}}"
       buyer="{{item.memberName || 'CISME会员'}}" buyer-code="{{item.cardNumber || item.userCode}}"
-      spec="{{item.item.shampooMl}}mL + {{item.item.conditionerMl}}mL · 1套" order-code="{{item.claimNumber}}"
+      spec="{{item.item.shampooMl}} mL + {{item.item.conditionerMl}} mL × 1 套" order-code="{{item.claimNumber}}"
       footer="{{item.dispatchDueLabel ? (item.overdue ? '已逾期 · ' : '发货截止 · ') + item.dispatchDueLabel : item.date}}" late="{{!!item.dispatchDueLabel && item.overdue}}"/>
    </view>
    <view wx:if="{{!loading && !error && !manager.claims.length}}" class="reward-admin-empty">暂无对应领取订单</view><button wx:if="{{hasMore}}" class="action-text {{busy || loading ? 'control--disabled' : ''}}" bindtap="loadMore" disabled="{{busy || loading}}">加载更多</button>

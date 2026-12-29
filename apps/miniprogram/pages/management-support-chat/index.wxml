@@ -61,7 +61,10 @@
         <view class="operator-message__content">
           <text wx:if="{{item.groupStart}}" class="operator-message__sender">{{item.senderLabel}}</text>
           <text wx:if="{{item.replyReferenceLabel}}" class="operator-reply-reference support-chat-quote">{{item.replyReferenceLabel}}</text>
-          <button wx:if="{{!caseContact && item.senderType === 'user' && canReply && assignedToMe && conversation.status === 'human_active'}}" class="operator-bubble operator-bubble--question {{replyTarget && replyTarget.id === item.id ? 'operator-bubble--selected' : ''}} {{busy || sendAttempt ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="selectReplyTarget" aria-label="{{replyTarget && replyTarget.id === item.id ? '当前回复的问题：' : '选择回复这个问题：'}}{{item.body || '图片或订单咨询'}}" disabled="{{busy || sendAttempt}}">{{item.body || '图片或订单咨询'}}</button>
+          <button wx:if="{{!caseContact && item.senderType === 'user' && item.sequence > contextStartSequence && canReply && assignedToMe && conversation.status === 'human_active'}}" aria-pressed="{{!!replyTarget && replyTarget.id === item.id && !replyTargetNeedsRefresh}}" class="operator-question {{replyTarget && replyTarget.id === item.id && !replyTargetNeedsRefresh ? 'operator-question--selected' : ''}} {{busy || sendAttempt ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="selectReplyTarget" aria-label="{{replyTarget && replyTarget.id === item.id && !replyTargetNeedsRefresh ? '当前回复的问题：' : '选择回复这个问题：'}}{{item.body || '图片或订单咨询'}}" disabled="{{busy || sendAttempt}}">
+            <text class="operator-bubble">{{item.body || '图片或订单咨询'}}</text>
+            <view class="operator-check" aria-hidden="true"><image wx:if="{{replyTarget && replyTarget.id === item.id && !replyTargetNeedsRefresh}}" src="/assets/icons/check-white.svg" mode="aspectFit"/></view>
+          </button>
           <view wx:elif="{{item.body}}" class="operator-bubble">{{item.body}}</view>
           <view wx:if="{{item.attachments.length}}" class="operator-media-grid">
             <button wx:for="{{item.attachments}}" wx:for-item="media" wx:key="id" class="operator-media" data-media-id="{{media.id}}" bindtap="previewImage" aria-label="预览会员图片">

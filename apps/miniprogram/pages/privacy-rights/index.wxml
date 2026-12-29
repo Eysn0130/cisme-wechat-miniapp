@@ -22,9 +22,13 @@
 <view wx:if="{{error}}" class="state state--error" aria-live="polite">{{error}}</view>
 <block wx:if="{{authenticated}}">
 <view class="rights-card rights-form">
-<view class="rights-form-head"><text class="rights-title">申请事项</text>
+<view class="rights-form-head">
+<button class="rights-form-toggle {{busy||replyBusy||exportBusy?'control--disabled':''}}" bindtap="toggleRequestForm" aria-expanded="{{!formCollapsed}}" disabled="{{busy||replyBusy||exportBusy}}">
+<text class="rights-title">申请事项</text><image class="rights-fold {{formCollapsed?'':'rights-fold--open'}}" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+</button>
 <button wx:if="{{!closedRights && authenticated}}" class="text-button rights-contact {{supportOpening ? 'text-button--disabled' : ''}}" bindtap="openSupport" disabled="{{supportOpening}}">联系客服</button>
 </view>
+<block wx:if="{{!formCollapsed}}">
 <picker range="{{labels}}" value="{{selected}}" bindchange="choose" disabled="{{busy||replyBusy||exportBusy}}" aria-label="申请事项">
 <view class="rights-picker">
 <text class="rights-picker__value">{{labels[selected]}}</text>
@@ -58,6 +62,7 @@
 <text wx:if="{{labels[selected] !== '申请注销账号' && (closedRights || labels[selected] !== '删除个人信息' || deleteScopeIndex === 1) && (labels[selected] !== '撤回个人信息处理同意' || (!consentGrants.length && !consentsLoading))}}" class="rights-input-hint">请勿填密码、证件号或他人资料。</text>
 <view wx:if="{{submitError}}" class="rights-form-error" aria-live="assertive">{{submitError}}</view>
 <button class="primary {{busy||replyBusy||exportBusy||consentsLoading ? 'primary--disabled' : ''}} {{labels[selected] === '申请注销账号' || (!closedRights && labels[selected] === '删除个人信息' && deleteScopeIndex === 0) ? 'rights-destructive' : ''}}" bindtap="submit" loading="{{busy}}" disabled="{{busy||replyBusy||exportBusy||consentsLoading}}">{{labels[selected] === '申请注销账号' ? '申请注销账号' : (!closedRights && labels[selected] === '删除个人信息' && deleteScopeIndex === 0 ? '清除账户资料' : (!closedRights && labels[selected] === '撤回个人信息处理同意' && consentGrants.length ? '撤回所选授权' : '提交申请'))}}</button>
+</block>
 </view>
 <view class="rights-records-head"><text class="rights-title">申请进度</text></view>
 <view wx:if="{{loading}}" class="rights-loading" aria-role="status" aria-live="polite">正在读取申请记录…</view>
@@ -121,7 +126,7 @@
 <text>微信号：{{visibleExport.wechatHandle}}</text>
 <text class="rights-meta">离开页面后清除显示。</text>
 </view>
-<button class="text-button rights-copy-id" data-id="{{item.id}}" bindtap="copyRequestId" aria-label="复制申请编号">申请编号 · {{item.shortId}}</button>
+<button class="text-button rights-copy-id" data-id="{{item.id}}" bindtap="copyRequestId" aria-label="复制申请编号">申请编号 · {{item.shortId}}<image class="rights-copy-icon" src="/assets/icons/copy-plum.svg" aria-hidden="true"/></button>
 </view>
 <view wx:if="{{moreError}}" class="state state--error" aria-live="polite">{{moreError}}</view>
 <button wx:if="{{nextCursor}}" class="text-button rights-more {{loadingMore || loading || busy || replyBusy || exportBusy ? 'text-button--disabled' : ''}}" bindtap="loadMore" loading="{{loadingMore}}" disabled="{{loadingMore || loading || busy || replyBusy || exportBusy}}">{{loadingMore ? '正在加载后续记录…' : '加载更多记录'}}</button>

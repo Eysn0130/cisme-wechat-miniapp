@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "我的积分",
   "usingComponents": {
+    "card-foil": "/components/card-foil/index",
     "section-tabs": "/components/section-tabs/index",
     "points-celebration": "../../components/points-celebration/index"
   }

@@ -279,3 +279,33 @@ it.each([false,true])('keeps aftersale product images local for management=%s an
   '/assets/icons/spray-bottle-plum.svg','https://example.com/item.jpg'
  ]);
 });
+
+it('expands buyer return lines for the displayed case only, without changing the refund or issuing requests',async()=>{
+ const p=await page();
+ const selected={...record,lines:Array.from({length:8},(_,index)=>({lineId:String(index),quantity:index+1}))};
+ p.selection=selected.id;
+ p.data.selected=selected;
+ const before=structuredClone(selected);
+ const requests=m.request.mock.calls.length;
+ p.toggleCaseProducts();
+ expect(p.data.expandedCaseId).toBe(selected.id);
+ expect(p.data.selected).toEqual(before);
+ p.toggleCaseProducts();
+ expect(p.data.expandedCaseId).toBe('');
+ p.data.selected={...selected,lines:selected.lines.slice(0,2)};
+ p.toggleCaseProducts();
+ expect(p.data.expandedCaseId).toBe('');
+ p.data.selected=selected;
+ p.selection='different-case';
+ p.toggleCaseProducts();
+ expect(p.data.expandedCaseId).toBe('');
+ p.selection=selected.id;
+ p.data.management=true;
+ p.toggleCaseProducts();
+ expect(p.data.expandedCaseId).toBe('');
+ p.data.management=false;
+ p.toggleCaseProducts();
+ p.clear();
+ expect(p.data.expandedCaseId).toBe('');
+ expect(m.request).toHaveBeenCalledTimes(requests);
+});

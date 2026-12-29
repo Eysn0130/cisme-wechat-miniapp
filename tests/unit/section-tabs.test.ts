@@ -7,6 +7,15 @@ let component:any;
 beforeEach(async()=>{vi.resetModules();vi.stubGlobal('Component',(definition:any)=>{component={...definition,...definition.methods,properties:{items,value:'one',itemKey:'id',disabled:false,reselect:false},data:structuredClone(definition.data),triggerEvent:vi.fn(),setData(patch:any){Object.assign(this.data,patch);}};});await import('../../apps/miniprogram/components/section-tabs/index');component.refreshTabs();});
 afterEach(()=>vi.unstubAllGlobals());
 describe('controlled native section tabs',()=>{
+ it('reserves the same readable width for visible tabs without including hidden labels',()=>{
+  component.properties.items=[...items,{id:'verify',label:'付款待核对'},{id:'private',label:'权限外的其他内部分类',hidden:true}];
+  component.refreshTabs();
+  expect(component.data.tabBasis).toBeGreaterThanOrEqual(5*15+12);
+  expect(component.data.tabBasis).toBeLessThan(6*15+12);
+  component.properties.items=[{id:'one',label:'小'},{id:'two',label:'中'}];
+  component.refreshTabs();
+  expect(component.data.tabBasis).toBe(44);
+ });
  it('filters hidden, malformed and duplicated entries without mutating page permission models',()=>{
   const raw=[...items,{id:'two',label:'重复'},null,{id:'invalid'}],before=JSON.stringify(raw),tabs=sectionTabs(raw,'two');expect(tabs.map(t=>t.id)).toEqual(['one','two','locked']);expect(tabs.filter(t=>t.selected).map(t=>t.id)).toEqual(['two']);expect(JSON.stringify(raw)).toBe(before);
  });
