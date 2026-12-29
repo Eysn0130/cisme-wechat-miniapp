@@ -34,8 +34,12 @@ const preflightErrors = validateWeChatCiPreview({
     experienceMembersConfigured: flag("WECHAT_EXPERIENCE_MEMBERS_CONFIGURED")
   }
 });
-const designQa = await evaluateDesignQaEvidence(root);
-preflightErrors.push(...designQa.structuralErrors);
+// A rejected identity, missing approval or invalid target cannot reach the
+// uploader. Only a valid candidate needs the full native artifact inspection.
+if (!preflightErrors.length) {
+  const designQa = await evaluateDesignQaEvidence(root);
+  preflightErrors.push(...designQa.structuralErrors);
+}
 if (preflightErrors.length) {
   console.error(JSON.stringify({ ok: false, command: "internal-test-package-preflight", errors: [...new Set(preflightErrors)] }, null, 2));
   process.exit(1);

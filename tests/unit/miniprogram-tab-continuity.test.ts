@@ -128,6 +128,30 @@ afterEach(() => {
 });
 
 describe("native tab return presentation while real read paths revalidate", () => {
+  it("cancels a pending campaign image retry when the native component detaches", async () => {
+    const host = simulate.render(simulate.load({
+      template: '<view><care-campaign id="hero"/></view>', usingComponents: nativePageComponents(simulate)
+    }));
+    host.attach(document.body);
+    const campaign = host.querySelector("#hero");
+    await flush();
+    const scheduled = vi.spyOn(globalThis, "setTimeout");
+    const cancelled = vi.spyOn(globalThis, "clearTimeout");
+    try {
+      const slide = campaign.instance.data.slides[0];
+      campaign.instance.imageFailed({ currentTarget: { dataset: { index: 0, key: slide.imageKey, attempt: slide.imageAttempt } } });
+      expect(campaign.instance.data.slides[0].imageFailed).toBe(true);
+      const retry = scheduled.mock.results[scheduled.mock.calls.findIndex(([, delay]) => delay === 600)]?.value;
+      expect(retry).toBeDefined();
+      expect(cancelled).not.toHaveBeenCalledWith(retry);
+      host.detach();
+      expect(cancelled).toHaveBeenCalledWith(retry);
+    } finally {
+      scheduled.mockRestore();
+      cancelled.mockRestore();
+    }
+  });
+
   it("renders both columns through real incremental bridge patches without aliasing cards or remounting columns", () => {
     const wxml = nativePageTemplate("apps/miniprogram/pages/community/index.wxml");
     const template = wxml.slice(wxml.indexOf('<view class="feed-grid">'), wxml.indexOf('<view wx:if="{{moreError}}"'));

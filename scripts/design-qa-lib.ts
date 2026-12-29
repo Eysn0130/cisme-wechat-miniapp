@@ -170,13 +170,34 @@ function imageStructureValid(content: Buffer, mimeType: EvidenceDescriptor["mime
   return mimeType === "application/json";
 }
 
+// Hash the full decoded RGBA buffer, even when two files claim the same digest.
+// Return only the key to avoid retaining raw bitmaps in the validation queue.
+async function pixelKey(content: Buffer, width: number, height: number): Promise<string | null> {
+  try {
+    const pixels = await sharp(content, { failOn: "warning", limitInputPixels: 24_000_000 })
+      .ensureAlpha().raw().toBuffer();
+    return `${width}x${height}:${createHash("sha256").update(pixels).digest("hex")}`;
+  } catch {
+    return null;
+  }
+}
+
 async function evidenceFileErrors(
   root: string,
   paths: string[],
   index: Record<string, EvidenceDescriptor>,
   currentSourceSha256: string
 ): Promise<string[]> {
-  const errors: string[] = [];
+  const diagnostics: string[][] = [];
+  // Keep canonical paths, file identity, collision attribution and diagnostics in
+  // manifest order. Overlap only the expensive decoding with the next file reads.
+  const pending: Array<{ pixels: number; key: Promise<string | null>; record(key: string | null): void }> = [];
+  let inFlightPixels = 0;
+  async function commitFirst() {
+    const job = pending.shift()!;
+    job.record(await job.key);
+    inFlightPixels -= job.pixels;
+  }
   const canonicalRoot = await realpath(root);
   const roles = new Map<string, EvidenceKind>();
   const captures = new Map<string, Map<string, EvidenceDescriptor>>();
@@ -184,6 +205,8 @@ async function evidenceFileErrors(
   const visualKinds = new Set<EvidenceKind>(["route_native", "route_reference", "route_comparison", "device_ios", "device_android"]);
   const seen = new Set<string>();
   for (const relativePath of paths) {
+    const errors: string[] = [];
+    diagnostics.push(errors);
     if (typeof relativePath !== "string" || !relativePath.trim()) {
       errors.push("DESIGN_QA_EVIDENCE_PATH_INVALID");
       continue;
@@ -269,25 +292,31 @@ async function evidenceFileErrors(
         } else if (descriptor.widthPx !== dimensions.width || descriptor.heightPx !== dimensions.height) {
           errors.push(`DESIGN_QA_EVIDENCE_DIMENSIONS_MISMATCH:${relativePath}`);
         } else {
-          // Compare decoded pixels as well as file hashes. Re-encoding or
-          // changing metadata cannot turn a simulator shot into a reference.
-          try {
-            const pixels = await sharp(content, { failOn: "warning", limitInputPixels: 24_000_000 })
-              .ensureAlpha().raw().toBuffer();
-            const key = `${dimensions.width}x${dimensions.height}:${createHash("sha256").update(pixels).digest("hex")}`;
+          const pixels = dimensions.width * dimensions.height;
+          // At most four normal frames or one oversized frame. The decoder still
+          // enforces its own independent 24 MP input limit.
+          while (pending.length && (pending.length >= 4 || inFlightPixels + pixels > 8_000_000)) {
+            await commitFirst();
+          }
+          // A decode error belongs before any later source-binding errors.
+          const position = errors.length;
+          inFlightPixels += pixels;
+          pending.push({ pixels, key: pixelKey(content, dimensions.width, dimensions.height), record(key) {
+            if (key === null) {
+              errors.splice(position, 0, `DESIGN_QA_EVIDENCE_IMAGE_STRUCTURE_INVALID:${relativePath}`);
+              return;
+            }
             const other = roles.get(key);
             if (other && other !== descriptor.kind) {
               const label = visual ? `${descriptor.route ?? descriptor.platform}:${descriptor.state}` : relativePath;
-              errors.push(`DESIGN_QA_EVIDENCE_ROLE_COLLISION:${label}`);
+              errors.splice(position, 0, `DESIGN_QA_EVIDENCE_ROLE_COLLISION:${label}`);
             } else roles.set(key, descriptor.kind);
             if (descriptor.kind.startsWith("route_")) {
               const group = captures.get(key) ?? new Map<string, EvidenceDescriptor>();
               group.set(relativePath, descriptor);
               captures.set(key, group);
             }
-          } catch {
-            errors.push(`DESIGN_QA_EVIDENCE_IMAGE_STRUCTURE_INVALID:${relativePath}`);
-          }
+          } });
         }
       }
       if (descriptor.kind !== "route_reference" && descriptor.packageSourceSha256 !== currentSourceSha256) {
@@ -300,6 +329,8 @@ async function evidenceFileErrors(
       errors.push(`DESIGN_QA_EVIDENCE_FILE_MISSING:${relativePath}`);
     }
   }
+  while (pending.length) await commitFirst();
+  const errors = diagnostics.flat();
   // A restored page may look exactly as it did before navigation. Across
   // routes, allow only an explicitly documented shared component state. A
   // reference to an independent file must resolve regardless of index order.
