@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
 import { nativePageComponents, nativePageTemplate } from "../helpers/native-page-template";
 
@@ -52,6 +53,16 @@ it("keeps the irreversible relationship warning and removes confirmation on a co
   expect(page.querySelector(".referral-name").dom.textContent).toBe("示例");
   expect(page.querySelector(".primary")).toBeFalsy();
   expect(page.dom.textContent).toContain("无法更换");
+});
+
+it("keeps a long sponsor name complete beside its label without moving the irreversible action", () => {
+  const sponsorLabel = "山茶花与头皮护理日记CISME20261228上海浦东";
+  const page = render("referral", { code: "CM23456789AB", preview: { sponsorLabel, relationState: "unbound" } });
+  expect(page.querySelector(".referral-name").dom.textContent).toBe(sponsorLabel);
+  expect(page.querySelector(".primary").dom.textContent).toContain("确认推荐人");
+  const css = readFileSync("apps/miniprogram/pages/referral/index.wxss", "utf8");
+  expect(css).toMatch(/\.referral-result\s*\{[^}]*grid-template-columns:auto minmax\(0,1fr\)/);
+  expect(css).toMatch(/\.referral-name\s*\{[^}]*text-align:right;[^}]*overflow-wrap:anywhere/);
 });
 
 it("keeps form choices, account erasure consequences and scoped withdrawal mutually exclusive", () => {

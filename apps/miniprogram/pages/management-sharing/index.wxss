@@ -19,6 +19,12 @@
 .officer-sheet--review{display:flex;flex-direction:column;height:85vh;max-height:89vh;padding-top:10px;background:#fbf8fc}
 .officer-sheet--review .officer-sheet-head{flex:none;margin-bottom:12px}
 .officer-sheet--review .officer-sheet-scroll{flex:1;min-height:0;max-height:none}
+.officer-sheet--review .bill-close{margin:0;padding:0;width:var(--cisme-hit-target);height:var(--cisme-hit-target);display:grid;place-items:center}
+.officer-sheet--policy .officer-field{margin:12px 0}
+.officer-sheet--policy .officer-field>text{margin-bottom:6px}
+.officer-sheet--policy .officer-detail-row{padding:6px 0;min-height:var(--cisme-hit-target)}
+.officer-sheet--policy .officer-review-footer{border-top:1rpx solid var(--cisme-line)}
+.officer-sheet--policy .primary{margin:0}
 .officer-review-identity{display:flex;align-items:center;gap:11px;margin:3px 0 17px}
 .officer-review-section{display:block;margin:17px 0 9px;font-size:var(--cisme-text-action);font-weight:600;color:var(--cisme-plum)}
 .officer-review-card{padding:0 12px;border:1rpx solid var(--cisme-line);border-radius:var(--cisme-radius-card);background:var(--cisme-card);overflow:hidden}

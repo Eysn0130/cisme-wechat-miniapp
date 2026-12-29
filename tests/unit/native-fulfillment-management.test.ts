@@ -1,4 +1,17 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {readFileSync} from 'node:fs';
+
+it('gives batch identifiers the full row and preserves the permission guard on order lookup',()=>{
+ const root='apps/miniprogram/pages/management-fulfillment/index.';
+ const template=readFileSync(root+'wxml','utf8');
+ const result=template.split('class="order batch-result">')[1]!.split('</view>')[0]!;
+ expect(result).toContain('class="order-number">{{item.orderNumber || item.orderId}}');
+ expect(result).toMatch(/wx:if="\{\{canOrders\}\}"[^>]+bindtap="openOrder" data-id="\{\{item.orderId\}\}"/);
+ const styles=readFileSync(root+'wxss','utf8');
+ expect(styles).toContain('.batch-result .order-number{grid-column:1 / -1;');
+ expect(styles).toContain('.batch-result .text-button{grid-row:2}');
+ expect(styles).toContain('.preview-row view{display:flex;flex-wrap:wrap;');
+});
 const m=vi.hoisted(()=>({request:vi.fn(),authority:vi.fn(),download:vi.fn(),release:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/api',()=>({request:m.request,downloadPrivateMedia:m.download}));
 vi.mock('../../apps/miniprogram/services/authority',()=>({authorityProjection:m.authority,hasCapability:(a:any,c:string)=>a?.capabilities.includes(c)}));

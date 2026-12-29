@@ -57,7 +57,7 @@
    <button wx:if="{{batchPending}}" class="workbench-link {{busy ? 'control--disabled' : ''}}" bindtap="reconcileBatch" disabled="{{busy}}">核对后结束上批</button>
    <button wx:if="{{batchLocked && !batchPending}}" class="workbench-link {{busy || batchPending ? 'control--disabled' : ''}}" bindtap="newBatch" disabled="{{busy || batchPending}}">开始另一批</button>
    </view>
-   <view wx:for="{{results}}" wx:key="orderId" class="order"><text>{{item.orderNumber || item.orderId}}</text><text>{{item.resultLabel || (item.status==='accepted'?'已登记，请另行核对微信同步':'请打开订单核对后重试')}}</text><button wx:if="{{canOrders}}" class="text-button {{busy ? 'control--disabled' : ''}}" bindtap="openOrder" data-id="{{item.orderId}}" disabled="{{busy}}">查看订单</button></view>
+   <view wx:for="{{results}}" wx:key="orderId" class="order batch-result"><text class="order-number">{{item.orderNumber || item.orderId}}</text><text>{{item.resultLabel || (item.status==='accepted'?'已登记，请另行核对微信同步':'请打开订单核对后重试')}}</text><button wx:if="{{canOrders}}" class="text-button {{busy ? 'control--disabled' : ''}}" bindtap="openOrder" data-id="{{item.orderId}}" disabled="{{busy}}">查看订单</button></view>
   </view>
   <view wx:if="{{notice}}" class="state" aria-live="polite">{{notice}}</view>
  </view>

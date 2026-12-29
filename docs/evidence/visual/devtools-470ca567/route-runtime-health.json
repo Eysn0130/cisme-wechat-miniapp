@@ -1,0 +1,64 @@
+{
+  "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "本轮核对确认推荐人、批量发货、分享官管理和 4 个自动转接的包级回归；全量截图另见前序版本，旧故事链接含无标识与有效标识两种入口。",
+  "pages": [
+    {
+      "route": "pages/community-post/index",
+      "observedAt": "2026-12-29T13:18:21.854Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": [
+        "error"
+      ]
+    },
+    {
+      "route": "pages/management-sharing/index",
+      "observedAt": "2026-12-29T13:18:24.015Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    }
+  ],
+  "direct": [
+    {
+      "time": "2026-12-29T13:18:44.429Z",
+      "i": 8,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-29T13:19:05.964Z",
+      "i": 9,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-29T13:19:27.402Z",
+      "i": 10,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-29T13:19:57.229Z",
+      "i": 35,
+      "ok": true,
+      "actual": [
+        "pages/post/index"
+      ]
+    }
+  ],
+  "fixtureSha256": "3128a6b914d5fafbc75af043d6c16e9737f149fa5956020ef55e091499e868f5"
+}

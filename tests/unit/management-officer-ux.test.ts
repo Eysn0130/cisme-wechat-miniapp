@@ -1,6 +1,23 @@
 import {existsSync,readFileSync} from 'node:fs';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 
+it('keeps the policy submit button outside the scroll body, with recovery taking priority',()=>{
+ const base='apps/miniprogram/pages/management-sharing/index.';
+ const xml=readFileSync(base+'wxml','utf8');
+ const body=xml.indexOf('<scroll-view class="officer-sheet-scroll"');
+ const end=xml.indexOf('</scroll-view>',body);
+ const save=xml.indexOf('data-action="policy"');
+ expect(body).toBeGreaterThan(0);
+ expect(end).toBeGreaterThan(body);
+ expect(save).toBeGreaterThan(end);
+ expect(xml.match(/data-action="policy"/g)).toHaveLength(1);
+ expect(xml.slice(body,end)).toContain('bindtap="recover"');
+ expect(xml.slice(end,save)).toContain("sheet==='policy'&&!pending");
+ expect(xml.slice(save,xml.indexOf('</button>',save))).toContain('bindtap="operate" disabled="{{busy||pending||loading||!scope.configure||!rate||!days||!reason}}"');
+ expect(xml.slice(0,body)).toContain('src="/assets/icons/close-plum.svg"');
+ expect(readFileSync(base+'wxss','utf8')).toMatch(/\.officer-review-footer\{flex:none;/);
+});
+
 it('centres the agreement in the shared commission sheet grid without crowding the close target',()=>{
  const root='apps/miniprogram/';
  const xml=readFileSync(root+'pages/sharing-officer/index.wxml','utf8');
