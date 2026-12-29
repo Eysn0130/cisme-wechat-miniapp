@@ -5,6 +5,7 @@ import { clearMemberEntry, memberEntryReady } from "./member-entry";
 import { clearMemberAvatarCache } from "./member-avatar";
 import { clearAllUgcBackups } from "./ugc-local-backup";
 import { RequestCoordinator } from "./request-coordinator";
+import { noteReadFailure } from "./read-recovery";
 import { sendJsonRequest, type TransportHandle } from "./http";
 import { guestCommunityRouteAllowed } from "./route-access";
 import { clearSupportDraftHandoffs } from "./support-draft-handoff";
@@ -70,9 +71,11 @@ export function setPrivacyRightsToken(token:string):void {
   if(token)wx.setStorageSync(key,token);else wx.removeStorageSync(key);
 }
 
-function currentRouteUrl(): string {
-  const pages = getCurrentPages();
-  const page = pages[pages.length - 1] as (WechatMiniprogram.Page.Instance<Record<string, unknown>, Record<string, unknown>> & { route?: string; options?: Record<string, string> }) | undefined;
+function currentPage() {
+  const pages = typeof getCurrentPages === "function" ? getCurrentPages() : undefined;
+  return pages?.[pages.length - 1];
+}
+function currentRouteUrl(page = currentPage()): string {
   if (!page?.route) return "/pages/community/index";
   const query = Object.entries(page.options ?? {}).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`).join("&");
   return `/${page.route}${query ? `?${query}` : ""}`;
@@ -247,29 +250,47 @@ function readPolicy(_path: string, tags: string[]) {
 }
 export function request<T>(options: RequestOptions): Promise<T> { return requestCancelable<T>(options).promise; }
 function requestId(): string { return `wx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; }
-const approvedRetryReads = new Set([
-  "/v1/bootstrap/home", "/v1/bootstrap/profile", "/v1/bootstrap/settings",
-  "/v1/me", "/v1/community/featured", "/v1/capabilities", "/v1/identity/capabilities", "/v1/legal", "/v1/catalog",
-  "/v1/me/support/summary", "/v1/me/authority", "/v1/me/consents", "/v1/me/privacy-requests",
+// Only reviewed, side-effect-free projections get the additional gateway timeout policy.
+// Some GETs settle points, audit access to private fields or consult a payment provider.
+const projectionReads = new Set([
+  "/v1/bootstrap/home", "/v1/bootstrap/settings", "/v1/community/featured", "/v1/capabilities", "/v1/legal", "/v1/catalog",
+  "/v1/me/authority", "/v1/me/consents", "/v1/me/privacy-requests",
   "/v1/ugc/status", "/v1/management/attention", "/v1/management/privacy-requests",
   "/v1/management/ugc/posts", "/v1/management/ugc/reports", "/v1/management/ugc/appeals",
+  "/v1/me/care-usage-records", "/v1/me/care-usage-calendar", "/v1/me/ugc/posts", "/v1/me/community-profile",
+  "/v1/me/rewards", "/v1/management/rewards", "/v1/management/catalog/products"
+]);
+const approvedRetryReads = new Set([
+  "/v1/bootstrap/profile", "/v1/me", "/v1/identity/capabilities", "/v1/me/support/summary",
   "/v1/management/points", "/v1/management/points/redemptions", "/v1/management/points/suggestions"
 ]);
 function retryDelayMs(error: unknown, options: RequestOptions): number | null {
+  if ((options.method ?? "GET") !== "GET" || options.idempotencyKey || options.data) return null;
   const path = options.path.split("?")[0] ?? "";
-  const approved = approvedRetryReads.has(path) ||
+  const projection = projectionReads.has(path) ||
+    /^\/v1\/me\/ugc\/activity\/(?:comments|saves|reports|blocks|appeals)$/.test(path) ||
+    /^\/v1\/(?:community\/authors|ugc\/posts|management\/catalog\/products)\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(path) ||
+    /^\/v1\/catalog\/[a-z0-9][a-z0-9-]{2,63}$/.test(path);
+  const approved = projection || approvedRetryReads.has(path) ||
     /^\/v1\/(?:me|management)\/sharing-officer(?:\/orders(?:\/[0-9a-f-]{36})?)?$/i.test(path) ||
     /^\/v1\/(?:me|management(?:\/commerce)?)\/aftersales(?:\/[0-9a-f-]{36})?$/i.test(path) ||
-    /^\/v1\/(?:me\/ugc\/posts\/[0-9a-f-]{36}|management\/support\/conversations\/[0-9a-f-]{36}\/messages|me\/commerce\/recorded-commands\/[a-z-]+)$/i.test(path) ||
-    /^\/v1\/catalog\/[a-z0-9][a-z0-9-]{2,63}$/.test(path);
-  if ((options.method ?? "GET") !== "GET" || !approved) return null;
+    /^\/v1\/(?:me\/ugc\/posts\/[0-9a-f-]{36}|management\/support\/conversations\/[0-9a-f-]{36}\/messages|me\/commerce\/recorded-commands\/[a-z-]+)$/i.test(path);
+  if (!approved) return null;
   const problem = error as { status?: number; code?: string; retryAfterSeconds?: number } | null;
   if (problem?.status === 429) {
     const seconds = problem.retryAfterSeconds;
     return problem.code === "RATE_LIMITED" && Number.isInteger(seconds) && seconds! > 0 && seconds! <= 2 ? seconds! * 1000 : null;
   }
-  return problem?.status === 502 || problem?.status === 503 || problem?.code === "NETWORK_ERROR" || problem?.code === "NETWORK_TIMEOUT"
-    ? 40 + Math.floor(Math.random() * 81) : null;
+  if (problem?.retryAfterSeconds != null) return null;
+  // HTTP status wins over payload fields. A rejected read must never become a
+  // transport retry just because its response contains a network-like code.
+  if (problem?.status == null) {
+    if (problem?.code !== "NETWORK_ERROR" && problem?.code !== "NETWORK_TIMEOUT") return null;
+  } else {
+    if (problem.status !== 502 && problem.status !== 503 && !(projection && problem.status === 504)) return null;
+    if (problem.code && /^(?:AUTH|CAPABILITY|PERMISSION|SESSION|REQUEST_|NETWORK_(?:TLS|DOMAIN|DNS)|RATE_LIMIT)|(?:^|_)(?:FORBIDDEN|DENIED|REVOKED|NOT_CONFIGURED|NOT_AUTHORIZED|DISABLED)$/.test(problem.code)) return null;
+  }
+  return 40 + Math.floor(Math.random() * 81);
 }
 const cancelledProblem = (method: string) => ({ code: "REQUEST_ABORTED", title: method === "GET" ? "已停止加载。" : "已停止等待。已提交的操作可能仍在处理，请先查看记录。" });
 const deadlineProblem = (method: string) => ({ code: "NETWORK_TIMEOUT", title: method === "GET" ? "加载超时，请检查网络后重新加载。" : "暂未确认操作结果，请先查看记录，勿重复提交。" });
@@ -376,8 +397,11 @@ function performRequest<T>(options: RequestOptions): { promise: Promise<T>; abor
 }
 
 export function requestCancelable<T>(options: RequestOptions): { promise: Promise<T>; abort(): void } {
+  // A caller may reuse its options object. Pin the verb and target for the flight.
+  options = { ...options };
   const method = options.method ?? "GET", tags = options.cacheTags ?? tagsForPath(options.path);
-  const session = app.globalData.sessionToken, rightsSession = app.globalData.privacyRightsToken, origin = currentRouteUrl();
+  const owner = currentPage(), path = options.path;
+  const session = app.globalData.sessionToken, rightsSession = app.globalData.privacyRightsToken, origin = currentRouteUrl(owner);
   const revision = commerceContextRevision(), environment = requestEnvironment();
   let task: { promise: Promise<T>; abort(reason?: unknown): void };
   if (method === "GET") {
@@ -392,14 +416,26 @@ export function requestCancelable<T>(options: RequestOptions): { promise: Promis
   }
   // Context belongs to each consumer. A departed first reader cannot suppress
   // another page's shared retry. Lifecycle owners can cancel immediately.
+  const current = () => commerceContextRevision() === revision && requestEnvironment() === environment &&
+    app.globalData.sessionToken === session && app.globalData.privacyRightsToken === rightsSession && currentRouteUrl() === origin;
   const monitor = method === "GET" ? setInterval(() => {
-    if (commerceContextRevision() !== revision || requestEnvironment() !== environment ||
-      app.globalData.sessionToken !== session || app.globalData.privacyRightsToken !== rightsSession || currentRouteUrl() !== origin) {
+    if (!current()) {
       redirectRejectedSession(session,environment,origin,options.authMode??"required");
       task.abort({ code: "REQUEST_CONTEXT_CHANGED", title: "页面或登录状态已变化，请重新加载" });
     }
   }, 100) : null;
-  const promise = task.promise.finally(() => { if (monitor) clearInterval(monitor); });
+  const promise = task.promise.then(value => {
+    if (monitor) clearInterval(monitor);
+    return value;
+  }, error => {
+    if (monitor) clearInterval(monitor);
+    // Observe each surviving reader, never the shared transport or a write.
+    try {
+      if (method === "GET" && owner && currentPage() === owner && current() && error?.code !== "REQUEST_ABORTED")
+        noteReadFailure(owner, error, path);
+    } catch { /* Recovery is optional. Preserve the original rejection. */ }
+    throw error;
+  });
   const abort = () => { recordClientMetric({ action: metricAction(options.path), stage: "cancel", durationMs: 0 }); task.abort(cancelledProblem(method)); };
   options.registerAbort?.(abort);
   return { promise, abort };

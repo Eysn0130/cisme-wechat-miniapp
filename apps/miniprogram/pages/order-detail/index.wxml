@@ -12,7 +12,7 @@
 </block>
 </template>
 <import src="../../templates/shipment-tracking.wxml"/>
-<view capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back {{busy||navigating?'control--disabled':''}}" bindtap="back" disabled="{{busy||navigating}}" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">订单详情</text></view><view class="page page--stack detail-page {{!closedRights&&order.status==='pending_payment'&&!order.paymentReview&&isolatedPayment?'detail-page--payable':''}}"><view wx:if="{{loading && !order}}" class="page-read-loading" aria-role="status" aria-label="正在加载订单…"><view class="page-read-loading__indicator"/></view><view wx:if="{{error}}" class="state state--error"><text>{{error}}</text><button wx:if="{{invalidId}}" class="text-button" bindtap="back">返回</button></view>
+<view capture-bind:tap="dismissNativeKeyboardOnTap" class="chrome-root" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back {{busy||navigating?'control--disabled':''}}" bindtap="back" disabled="{{busy||navigating}}" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">订单详情</text></view><view class="page page--stack detail-page {{!closedRights&&order.status==='pending_payment'&&!order.paymentReview&&isolatedPayment?'detail-page--payable':''}}"><view wx:if="{{loading && !order}}" class="page-read-loading" aria-role="status" aria-label="正在加载订单…"><read-skeleton shape="detail"/></view><read-notice wx:if="{{error}}" message="{{error}}" action="{{invalidId?'返回':''}}" bind:navigate="back" disabled="{{busy||navigating}}"/>
 <view wx:if="{{!closedRights && runtimeMode==='test'}}" class="order-runtime"><text>{{runtimeCopy}}</text></view>
 <page-container wx:if="{{order}}" show="{{supportSheetOpen || trackingSheetOpen}}" position="bottom" duration="{{detailPanelMode==='tracking' && reducedTrackingMotion ? 0 : 220}}" z-index="90" overlay="{{true}}" round="{{true}}" close-on-slide-down="{{detailPanelMode==='tracking'}}" bindclickoverlay="dismissDetailPanel" bindbeforeleave="onDetailPanelLeave" overlay-style="background:rgba(30,20,36,.48)" custom-style="height:{{detailPanelMode==='tracking' ? '72vh' : sheetKeyboardHeight ? sheetWritingHeight : sheetCase || sheetPreviousCase && !sheetReapplying ? sheetProgressHeight : sheetHeight}};bottom:{{detailPanelMode==='tracking' ? 0 : sheetKeyboardHeight}}px;background:transparent;overflow:hidden;">
   <view wx:if="{{detailPanelMode==='support'}}" class="support-sheet" aria-role="dialog" aria-modal="{{true}}" aria-label="订单售后" style="height:calc(100% - {{sheetKeyboardHeight}}px);transform:translateY({{sheetKeyboardHeight}}px)" catchtap="stopPropagation">
@@ -26,7 +26,7 @@
       <text class="support-sheet__order-status" wx:elif="{{sheetFulfillment==='shipped'}}">{{shipment.noCourier?'已发货':'已交寄'}}</text>
     </view>
     <scroll-view class="support-sheet__body" scroll-y enhanced show-scrollbar="{{false}}" scroll-into-view="{{sheetKeyboardHeight ? 'sheet-reason' : ''}}">
-      <text wx:if="{{sheetLoading && !sheetCase && !sheetPreviousCase}}" class="support-sheet__notice" aria-live="polite">正在读取本单售后…</text>
+      <view wx:if="{{sheetLoading && !sheetCase && !sheetPreviousCase}}" class="support-sheet__notice" aria-live="polite" aria-role="status" aria-label="正在读取本单售后"><read-skeleton shape="brief"/></view>
       <view wx:if="{{sheetCase || sheetPreviousCase && !sheetReapplying}}" class="support-sheet__case">
         <button class="support-sheet__summary" bindtap="openFullAftersale">
           <view class="support-sheet__case-top"><strong class="support-sheet__case-status">{{sheetCaseLabel}}</strong><view class="support-sheet__view-case"><text>{{sheetCase.returnDestination && sheetCase.state==='awaiting_return'?'寄回商品':sheetCase.state==='need_info'?'补充说明':'详情'}}</text><image src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></view></view>
@@ -76,7 +76,7 @@
         <text class="support-sheet__error-copy">{{sheetError}}</text>
       </view>
     <view class="support-sheet__actions">
-      <button wx:if="{{!sheetCase && sheetHasRemaining && (!sheetPreviousCase || sheetReapplying || sheetAttempt)}}" class="support-sheet__primary {{sheetSubmitting||sheetLoading||!sheetCasesReady||!sheetLinesReady||(!sheetBasisIndex&&!sheetAttempt)?'control--disabled':''}}" bindtap="submitSheetAftersale" disabled="{{sheetSubmitting||sheetLoading||!sheetCasesReady||!sheetLinesReady||(!sheetBasisIndex&&!sheetAttempt)}}" loading="{{sheetSubmitting}}">{{sheetAttempt?'重试原申请':sheetFulfillment==='shipped' && (!sheetBasisIndex || sheetApplicationLabel==='退货退款')?'申请退货':'提交申请'}}</button>
+      <button wx:if="{{!sheetCase && sheetHasRemaining && (!sheetPreviousCase || sheetReapplying || sheetAttempt)}}" class="support-sheet__primary {{sheetSubmitting||sheetLoading||!sheetCasesReady||!sheetLinesReady||(!sheetBasisIndex&&!sheetAttempt)?'control--disabled':''}}" bindtap="submitSheetAftersale" disabled="{{sheetSubmitting||sheetLoading||!sheetCasesReady||!sheetLinesReady||(!sheetBasisIndex&&!sheetAttempt)}}" loading="{{sheetSubmitting}}">{{sheetAttempt?'确认提交原申请':sheetFulfillment==='shipped' && (!sheetBasisIndex || sheetApplicationLabel==='退货退款')?'申请退货':'提交申请'}}</button>
       <button wx:if="{{!sheetKeyboardHeight}}" class="support-sheet__contact {{sheetSubmitting||navigating?'control--disabled':''}}" bindtap="openOrderSupport" disabled="{{sheetSubmitting||navigating}}">联系客服</button>
     </view>
     </view>
@@ -161,7 +161,7 @@
     <text class="detail-heading" aria-role="heading">物流详情</text><image class="detail-caret {{logisticsOpen?'detail-caret--open':''}}" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
   </button>
   <view wx:if="{{(shipmentLoading && !shipment)||(trackingLoading&&!tracking&&shipment.id)}}" class="tracking-preview__skeleton" aria-role="status" aria-label="正在读取物流轨迹"><view class="tracking-skeleton-line"/><view wx:if="{{logisticsOpen}}" class="tracking-skeleton-line tracking-skeleton-line--short"/></view>
-  <text wx:elif="{{shipmentError && !shipment}}" class="detail-copy" aria-live="polite">{{shipmentError}}</text>
+  <read-notice wx:elif="{{shipmentError && !shipment}}" message="{{shipmentError}}"/>
   <block wx:elif="{{shipment}}">
     <view wx:if="{{logisticsOpen && tracking.preview.length}}" class="tracking-preview" aria-live="polite">
       <view wx:for="{{tracking.preview}}" wx:key="key" class="tracking-preview__row">
@@ -191,11 +191,11 @@
       </view>
       <button wx:if="{{tracking.events.length>2}}" class="detail-link tracking-preview__history" bindtap="showTrackingHistory">查看全部 {{tracking.events.length}} 条轨迹</button>
       <text wx:if="{{shipment.noCourier && shipment.shippedLabel}}" class="detail-copy">{{shipment.carrierName}} · {{shipment.shippedLabel}}</text>
-      <text wx:if="{{trackingError && !tracking.events.length}}" class="detail-copy" aria-live="polite">{{trackingError}}</text>
+      <read-notice wx:if="{{trackingError && !tracking.events.length}}" message="{{trackingError}}"/>
       <button wx:if="{{!closedRights && shipment.id && shipment.trackingNumber && shipment.carrierCode!=='JD' && shipment.carrierName!=='京东快递' && trackingError && !tracking.events.length && order.transactionSourceKind==='verified_commerce'}}" class="detail-link tracking-preview__history {{busy||trackingLoading?'text-button--disabled':''}}" bindtap="openLogistics" disabled="{{busy||trackingLoading}}">微信物流详情</button>
     </block>
     <text wx:if="{{shipment.wechatReceipt.inComplaint}}" class="detail-copy">交易争议处理中，可联系售后。</text>
-    <text wx:if="{{receiptQueryError}}" class="receipt-status__error" aria-live="polite">{{receiptQueryError}}</text>
+    <read-notice wx:if="{{receiptQueryError}}" message="{{receiptQueryError}}"/>
     <button wx:if="{{!closedRights&&shipment.id&&!shipment.receiptConfirmedAt&&order.transactionSourceKind==='verified_commerce'&&shipment.wechatReceipt.canOpenComponent}}" class="primary action-main shipment-card__primary {{busy||!coreReady||shipmentLoading||receiptQueryLoading?'primary--disabled':''}}" hover-class="action-pressed" bindtap="confirmWechatReceipt" disabled="{{busy||!coreReady||shipmentLoading||receiptQueryLoading}}" loading="{{receiptQueryLoading}}">确认收货</button>
     <button wx:if="{{!closedRights&&shipment.id&&order.transactionSourceKind!=='verified_commerce'&&!shipment.receiptConfirmedAt}}" class="secondary action-secondary {{busy||!coreReady||shipmentLoading?'secondary--disabled':''}}" hover-class="action-pressed" bindtap="confirmReceipt" disabled="{{busy||!coreReady||shipmentLoading}}" loading="{{busy}}">记录已收到全部商品</button>
   </block>
@@ -254,9 +254,9 @@
     <text class="refund-label">退款原因</text><textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" value="{{refundReason}}" placeholder="简要说明原因" bindinput="editRefundReason" maxlength="500" auto-height/>
     <view class="refund-actions"><button class="secondary {{busy?'secondary--disabled':''}}" bindtap="closeRefundForm" disabled="{{busy}}">取消填写</button><button class="primary {{busy?'primary--disabled':''}}" bindtap="submitRefund" loading="{{busy}}" disabled="{{busy}}">提交申请</button></view>
   </view>
-  <view class="refund-history"><text>{{refundCountLabel}}</text><text wx:if="{{refundLoading}}">正在读取…</text></view>
+  <view class="refund-history"><text>{{refundCountLabel}}</text><view wx:if="{{refundLoading}}" class="refund-history-pending" aria-role="status" aria-label="正在读取退款记录"><read-skeleton shape="line"/></view></view>
   <view wx:for="{{refunds}}" wx:key="id" class="refund-row"><view><strong>¥{{item.amountLabel}}</strong><text>{{item.stateLabel}}</text></view><text wx:if="{{item.cashRefundCents!==null}}">原路现金 ¥{{item.cashLabel}} · 原批次权益 ¥{{item.creditLabel}}</text><text>{{item.reason}}</text></view>
-  <view wx:if="{{refundError}}" class="state state--error"><text class="state-error__copy">{{refundError}}</text></view>
+  <read-notice wx:if="{{refundError}}" message="{{refundError}}"/>
   <button wx:if="{{refundCursor}}" class="secondary {{refundMoreLoading?'secondary--disabled':''}}" bindtap="loadMoreRefunds" loading="{{refundMoreLoading}}" disabled="{{refundMoreLoading}}">加载更多退款记录</button>
 </view>
 <view wx:if="{{actionStatus}}" class="state" aria-live="polite">{{actionStatus}}</view>

@@ -100,9 +100,11 @@ Component({
     ]);
     if(!this.current(epoch))return;
     const preview=result.preview;
+    // The owner card and all returned cards share the same point-read grant.
+    const previous=more&&!owner?.points?items.map(row=>({...row,points:''})):items;
     this.setData({actor:memberId,canEdit:scope.adjustCustomers&&owner?.id!==memberId&&buyer?.id!==memberId,
      pending:hasPending(memberId),officer:owner,customer:buyer,recipient:target,count:result.customerCount??0,
-     items:more?[...new Map([...items,...rows].map(row=>[row.id,row])).values()]:rows,next:result.hasMore?result.nextCursor||'':'',
+     items:more?[...new Map([...previous,...rows].map(row=>[row.id,row])).values()]:rows,next:result.hasMore?result.nextCursor||'':'',
      preview:preview?{...preview,amount:officerMoney(preview.transferCents)}:null});
    }catch(error){
     if(this.current(epoch))this.failed(error,true);

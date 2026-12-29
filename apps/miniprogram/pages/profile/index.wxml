@@ -31,7 +31,7 @@
     </button>
   </block>
 
-  <view wx:if="{{error}}" class="state state--error" aria-live="assertive"><text>{{error}}</text><button class="text-button" bindtap="load">重试</button></view>
+  <read-notice wx:if="{{error}}" message="{{error}}"/>
 
   <block wx:if="{{member || coreUnavailable}}">
     <view class="profile-label">常用服务</view>
@@ -44,7 +44,7 @@
       <button wx:if="{{commercialAccessible}}" class="profile-row {{navigating ? 'control--disabled' : ''}}" bindtap="openCommission" disabled="{{navigating}}"><image class="profile-row__icon" src="/assets/icons/wallet-plum.svg" mode="aspectFit"/><view class="profile-row__copy"><strong>商业资格与佣金</strong></view><image class="profile-row__caret" src="/assets/icons/caret-right-muted.svg" mode="aspectFit"/></button>
     </view>
 
-    <view wx:if="{{(!retainingSnapshot && (authorityState !== 'ready' || commercialState !== 'ready')) || authorityState === 'error' || commercialState === 'error'}}" class="profile-sync-status" aria-live="polite">{{authorityState === 'loading' || commercialState === 'loading' ? '正在更新账号状态…' : '部分账号信息暂未加载，请重试。'}}<button wx:if="{{authorityState === 'error' || commercialState === 'error'}}" class="text-button" bindtap="retryAuxiliary">重试</button></view>
+    <read-notice wx:if="{{authorityState === 'error' || commercialState === 'error'}}" message="{{authorityState === 'loading' || commercialState === 'loading' ? '正在更新账号状态…' : '部分账号信息暂未加载'}}"/><view wx:elif="{{!retainingSnapshot && (authorityState !== 'ready' || commercialState !== 'ready')}}" class="profile-sync-status" aria-live="polite">{{authorityState === 'loading' || commercialState === 'loading' ? '正在更新账号状态…' : '部分账号信息暂未加载'}}</view>
     <block wx:if="{{authority.managementAvailable && managementEntryAvailable}}"><view class="profile-label">管理服务</view><view class="profile-group"><button class="profile-row profile-row--last {{navigating || authorityState !== 'ready' ? 'control--disabled' : ''}}" bindtap="openManagement" disabled="{{navigating || authorityState !== 'ready'}}"><image class="profile-row__icon" src="/assets/icons/shield-check-plum.svg" mode="aspectFit"/><view class="profile-row__copy"><strong>管理中心</strong></view><image class="profile-row__caret" src="/assets/icons/caret-right-muted.svg" mode="aspectFit"/></button></view></block>
 
     <view class="profile-label">账号与活动</view>

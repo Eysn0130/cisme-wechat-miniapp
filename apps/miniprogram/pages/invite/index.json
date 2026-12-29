@@ -1,1 +1,1 @@
-{"navigationBarTitleText":"邀请与分享","usingComponents":{"member-avatar":"/components/member-avatar/index"}}
+{"navigationBarTitleText":"邀请与分享","usingComponents":{"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index","member-avatar":"/components/member-avatar/index"}}

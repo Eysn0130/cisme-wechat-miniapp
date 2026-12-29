@@ -27,6 +27,5 @@
 .recorded-item+.recorded-item{margin-top:16rpx;border-top:1rpx solid var(--cisme-line)}
 .recorded-meta{min-width:0;color:var(--cisme-muted);font-size:var(--cisme-text-small);font-variant-numeric:tabular-nums}
 .recorded-meta:last-child{flex-basis:100%}
-.recorded-error{display:block;margin-top:12rpx;color:var(--cisme-danger);font-size:var(--cisme-text-body)}
 .recorded-action{max-width:100%;min-height:var(--cisme-hit-target);margin:8rpx 0 0;padding:0;font-size:var(--cisme-text-body)}
 .commission-note image{flex:none;width:15px;height:15px}

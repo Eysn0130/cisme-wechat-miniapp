@@ -14,14 +14,12 @@
           <text class="recorded-meta">{{fact.createdLabel}}</text>
           <text class="recorded-meta" selectable="{{true}}">记录编号 {{fact.id}}</text>
         </view>
-        <text wx:if="{{group.error&&(group.nextCursor||!recordedFailure)}}" class="recorded-error" aria-role="alert" aria-live="assertive">{{group.error}}</text>
-        <button wx:if="{{group.nextCursor}}" class="text-button recorded-action {{group.loading?'text-button--disabled':''}}" data-kind="{{group.kind}}" bindtap="moreRecordedCommands" disabled="{{group.loading}}" aria-live="polite">{{group.loading?'正在核对…':group.error?'重试加载'+group.title:'继续查看'+group.title}}</button>
+        <read-notice wx:if="{{group.error&&(group.nextCursor||!recordedFailure)}}" message="{{group.error}}"/>
+        <button wx:if="{{group.nextCursor}}" class="text-button recorded-action {{group.loading?'text-button--disabled':''}}" data-kind="{{group.kind}}" bindtap="moreRecordedCommands" disabled="{{group.loading}}" aria-live="polite">{{group.loading?'正在核对…':'继续查看'+group.title}}</button>
       </view>
     </block>
     <view wx:if="{{recordedFailure}}" class="recorded-group">
-      <text class="recorded-title">{{recordedFailure.title}}</text>
-      <text class="recorded-error" aria-role="alert" aria-live="assertive">{{recordedFailure.message}}</text>
-      <button class="text-button recorded-action" bindtap="loadRecordedHistory">重新查询全部记录</button>
+      <read-notice title="{{recordedFailure.title}}" message="{{recordedFailure.message}}"/>
     </view>
   </view>
 </template>

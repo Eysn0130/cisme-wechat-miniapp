@@ -1,3 +1,4 @@
+import {stopImageWait,waitImage} from "../../services/image-recovery";
 import { mediaDropTarget, mediaSlotOffsets, moveMediaItem, type MediaRect } from "./media-drag";
 import { sectionTabValue } from "../../services/section-tabs";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
@@ -12,7 +13,7 @@ import { consumeComposeMediaIntent, type ComposeMediaIntentPayload } from "../..
 import { editUgcLocalImage, ugcImageEditCapabilities } from "../../services/ugc-image-edit";
 import { hasTextCardContent, normalizeTextCardTemplate, normalizeTextCardText, textCardGraphemes, type TextCardTemplate } from "../../services/ugc-text-card-layout";
 
-type MediaItem = { id: string; localPath: string; previewUrl: string; size: number; state: "uploading" | "uploaded" | "failed"; progress: number; error: string; progressKnown?:boolean; confirmationPending?:boolean;confirmationRetryReady?:boolean; uploadPhase?:"preparing"|"uploading"|"assembling"|"confirming" };
+type MediaItem = { previewRound?:number; id: string; localPath: string; previewUrl: string; size: number; state: "uploading" | "uploaded" | "failed"; progress: number; error: string; progressKnown?:boolean; confirmationPending?:boolean;confirmationRetryReady?:boolean; uploadPhase?:"preparing"|"uploading"|"assembling"|"confirming" };
 const uploadPresentation=(state:UploadProgressState):Partial<MediaItem>=>({
   uploadPhase:state.phase==="uploaded"?"confirming":state.phase,
   progressKnown:state.phase==="uploading"&&state.percent!==null,
@@ -26,7 +27,7 @@ type Draft = { directPublication?:boolean; id: string; ownerId:string; state: st
 const operationKey = () => `ugc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 const stateLabel = (state: string) => ({ draft: "草稿", pending_review: "发布中", awaiting_publication:"待重新发布", rejected: "待修改", published: "已发布", hidden: "已下架" }[state] || state);
 const message = (error: unknown, fallback: string) => (error as { title?: string })?.title || fallback;
-const imageEditPendingError="请先重试使用修改后的图片，或放弃本次图片修改。";
+const imageEditPendingError="请先应用修改或放弃图片修改。";
 type DraftSnapshot={title:string;body:string;mediaIds:string[];rewardKind?:'original'|'experience';experienceProductCode?:string|null;experienceDays?:number|null};
 type PendingWrite={kind:"save"|"submit";postId:string;ownerId:string;version:number;epoch:number;token:string;revision:number;snapshot:DraftSnapshot};
 type PublishedReturn={postId:string;ownerId:string;epoch:number;token:string;revision:number};
@@ -140,7 +141,7 @@ Page({
       if(this.pendingWrite&&this.data.writeRecovery&&!this.data.recoveryBusy)void this.verifyWriteResult();
       if(this.pendingInitialMedia&&this.data.postId&&!this.data.busy&&!this.data.uploadBusy&&!this.data.photoEditorVisible)void this.importInitialMedia();
       if(this.pendingLocalText?.draft&&this.localTextEntryIsCurrent())void this.materializeLocalText(this.pendingLocalText);
-      else if(this.pendingLocalText&&this.localTextEntryIsCurrent()&&!this.data.busy&&!this.data.error)this.setData({error:this.pendingLocalText.sent?"新建结果待确认，请重试核对同一篇草稿。":"准备已暂停，请重试继续。"});
+      else if(this.pendingLocalText&&this.localTextEntryIsCurrent()&&!this.data.busy&&!this.data.error)this.setData({error:this.pendingLocalText.sent?"草稿创建结果待确认，「继续创作」将核对原草稿。":"创作已暂停，输入仍保留。"});
       if(this.pendingTextImport)void this.importPendingTextCard();
       if(this.resumeTextCard&&!this.data.busy&&!this.data.uploadBusy&&!this.pendingLocalText){const origin=this.resumeTextCard;this.resumeTextCard=null;this.openTextCard(origin);}
       if(this.resumeReads){this.resumeReads=false;if(this.data.listMode)void this.loadList();else if((this.data.postId||this.data.requestedDraftId)&&!this.data.dirty)void this.loadDraft(this.data.postId||this.data.requestedDraftId);}
@@ -192,7 +193,7 @@ Page({
     if(!this.mediaVisible||attempt!==this.gateRead||token!==getApp<IAppOption>().globalData.sessionToken||revision!==commerceContextRevision())return;
     this.setData({publicGateEnabled:enabled,draftsEnabled,publicGateLoaded:true,publicGateUnknown:unknown});
     if(this.localTextEntryIsCurrent()){
-      this.initialTextEntry=false;this.setData({loading:false,listMode:false,error:draftsEnabled?"":unknown?"草稿能力暂未确认，输入仍保留，请稍后重试。":"当前暂不能新建草稿，输入仍保留在本页。"});
+      this.initialTextEntry=false;this.setData({loading:false,listMode:false,error:draftsEnabled?"":unknown?"暂时无法新建草稿，输入仍保留。":"当前暂不能新建草稿，输入仍保留在本页。"});
       if((draftsEnabled||this.data.dirty)&&!this.pendingLocalText)this.openTextCard("entry");return;}
     if(draftsEnabled){void this.createDraft();return;}
     // The list introduction already explains the closed public-submission state.
@@ -200,6 +201,7 @@ Page({
     void this.loadList();
   },
   onHide(){
+    stopImageWait(this);
     this.pausePublicationTracking();
     this.cancelMediaDrag();
     if(this.textCardOpenContext&&this.textCardContextIsCurrent(this.textCardOpenContext.key,true))this.resumeTextCard=this.textCardOpenContext.origin;
@@ -220,11 +222,11 @@ Page({
     this.mediaAbort=null;
     if(this.pendingImageEdit)this.setData({imageEditingId:""});
     if(this.data.uploadBusy) this.setData({uploadBusy:false,
-      files:this.data.files.map(file=>file.state==="uploading"?{...file,state:"failed" as const,error:file.confirmationPending?"图片确认结果待核对，请重新核对。":"页面离开时上传已中断，可点重试继续。"}:file),
-      error:"图片操作已中断；文字草稿仍保留。返回后可重试图片。"});
+      files:this.data.files.map(file=>file.state==="uploading"?{...file,state:"failed" as const,error:file.confirmationPending?"图片确认结果待核对。":"上传已中断，可重新上传。"}:file),
+      error:"图片操作已中断，文字草稿仍保留。"});
     this.flushLocalBackup();
   },
-  onUnload() { this.stopPublicationTracking();this.cancelMediaDrag();cancelPageReads(this); this.flushLocalBackup();this.pendingImageEdit=null;this.pendingInitialMedia=null;this.initialTextEntry=false;this.localTextEntry=null;this.pendingLocalText=null;this.pendingTextImport=null;this.resumeTextCard=null;this.textCardOpenContext=null;this.photoEditorOpenContext=null;this.data.textCardHandoffPath="";this.pageAlive=false;this.mediaVisible=false;this.nativeMedia="";this.mediaEpoch+=1;this.mediaAbort?.();this.mediaAbort=null;this.mediaReturn?.();this.mediaReturn=null;this.publishedReturn=null;this.publishedReturnAttempt+=1;this.data.epoch += 1; },
+  onUnload() { stopImageWait(this);this.stopPublicationTracking();this.cancelMediaDrag();cancelPageReads(this); this.flushLocalBackup();this.pendingImageEdit=null;this.pendingInitialMedia=null;this.initialTextEntry=false;this.localTextEntry=null;this.pendingLocalText=null;this.pendingTextImport=null;this.resumeTextCard=null;this.textCardOpenContext=null;this.photoEditorOpenContext=null;this.data.textCardHandoffPath="";this.pageAlive=false;this.mediaVisible=false;this.nativeMedia="";this.mediaEpoch+=1;this.mediaAbort?.();this.mediaAbort=null;this.mediaReturn?.();this.mediaReturn=null;this.publishedReturn=null;this.publishedReturnAttempt+=1;this.data.epoch += 1; },
   queueLocalBackup(){
     if(this.data.dirty&&this.data.notice==="草稿已保存。")this.setData({notice:""});
     this.syncUnloadWarning();
@@ -233,7 +235,7 @@ Page({
   },
   syncUnloadWarning(){
     if(this.localTextEntry&&this.data.dirty){if(typeof wx.enableAlertBeforeUnload==="function")wx.enableAlertBeforeUnload({message:"文字仅保留在当前页面，离开前请先保存。"});return;}
-    if(this.pendingImageEdit){if(typeof wx.enableAlertBeforeUnload==="function")wx.enableAlertBeforeUnload({message:"图片修改尚未应用，请先重试或放弃本次修改。"});return;}
+    if(this.pendingImageEdit){if(typeof wx.enableAlertBeforeUnload==="function")wx.enableAlertBeforeUnload({message:"图片修改尚未应用，请先应用或放弃修改。"});return;}
     if(this.pendingInitialMedia){if(typeof wx.enableAlertBeforeUnload==="function")wx.enableAlertBeforeUnload({message:"照片尚未保存，请先完成图片编辑并存草稿。"});return;}
     if(this.data.dirty){if(typeof wx.enableAlertBeforeUnload==="function")wx.enableAlertBeforeUnload({message:["draft","rejected","published"].includes(this.data.state)?"本次修改尚未保存，请先保存草稿。":"修改尚未保存，请先保留需要的内容。"});}
     else if(typeof wx.disableAlertBeforeUnload==="function")wx.disableAlertBeforeUnload();
@@ -246,7 +248,7 @@ Page({
     const backup:UgcLocalBackup={ownerId:this.data.ownerId,postId:this.data.postId,baseVersion:this.data.version,
       title:this.data.title,body:this.data.body,rewardKind:this.data.rewardKind,experienceProductCode:this.data.experienceProductCode,experienceDays:Number(this.data.experienceDays)||null,...(this.textCardInputInitialized?{textCardText:this.data.textCardText}:{}),textCardTemplate:this.data.textCardTemplate,
       mediaIds:this.data.files.filter(file=>file.state==="uploaded"&&!file.id.startsWith("local-")).map(file=>file.id),
-      mediaItems:this.data.files.map(file=>({id:file.id,localPath:file.localPath,size:file.size,state:file.state==="uploaded"?"uploaded":"failed",error:file.state==="uploaded"?"":file.error||"图片上传已中断，可重试或重新选择。",
+      mediaItems:this.data.files.map(file=>({id:file.id,localPath:file.localPath,size:file.size,state:file.state==="uploaded"?"uploaded":"failed",error:file.state==="uploaded"?"":file.error||"上传已中断，可重新上传或选择图片。",
         ...(file.confirmationPending===true&&/^[0-9a-f-]{36}$/i.test(file.id)?{confirmationPending:true}:{})})),savedAt:Date.now()};
     const pendingNotice="本机保存失败，请清理存储空间后重新核对图片。",inputNotice="本次修改尚未保存，请点击“存草稿”。";
     try{writeUgcBackup(backup);if([pendingNotice,inputNotice].includes(this.data.notice))this.setData({notice:""});return true;}
@@ -268,7 +270,7 @@ Page({
       if (!this.mediaVisible || epoch !== this.data.epoch || (token !== getApp<IAppOption>().globalData.sessionToken||this.readRevision!==commerceContextRevision())) return;
       this.setData({ drafts: result.items.map(item => ({ ...item, status: stateLabel(item.state) })),
         listTotal:result.matchingTotal,listCursor:result.nextCursor,loading: false });
-    } catch (error) { if (this.mediaVisible && epoch === this.data.epoch) this.setData({ loading: false, error: message(error, "我的内容暂时无法加载，请重试。") }); }
+    } catch (error) { if (this.mediaVisible && epoch === this.data.epoch) this.setData({ loading: false, error: message(error, "我的内容暂时无法加载。") }); }
   },
   selectDraftFilter(event:WechatMiniprogram.TouchEvent){const state=sectionTabValue(event,"state");
     if(this.data.busy||!this.data.draftFilters.some(item=>item.value===state)||state===this.data.draftFilter)return;
@@ -285,7 +287,7 @@ Page({
       this.setData({drafts:[...this.data.drafts,...page.items.filter(item=>!seen.has(item.id)).map(item=>({...item,status:stateLabel(item.state)}))],
         listTotal:page.matchingTotal,listCursor:page.nextCursor,listLoadingMore:false});
     }catch(error){if(this.mediaVisible&&epoch===this.data.epoch&&token===getApp<IAppOption>().globalData.sessionToken&&this.readRevision===commerceContextRevision())
-      this.setData({listLoadingMore:false,listMoreError:message(error,"更多内容暂未加载，请重试。")});}
+      this.setData({listLoadingMore:false,listMoreError:message(error,"更多内容暂未加载。")});}
   },
   async createDraft() {
     if (this.data.busy || !this.data.draftsEnabled || this.data.writeRecovery) return;
@@ -295,7 +297,7 @@ Page({
     try {
       const draft = await request<Draft>({ path: "/v1/me/ugc/posts", method: "POST", idempotencyKey: this.data.createKey, data: {} });
       if (this.pageAlive&&epoch === this.data.epoch && token === getApp<IAppOption>().globalData.sessionToken&&this.readRevision===commerceContextRevision()) {this.createdHerePostId=draft.id;this.applyDraft(draft);}
-    } catch (error) { if (this.pageAlive&&epoch === this.data.epoch&&token===getApp<IAppOption>().globalData.sessionToken) this.setData({ error: message(error, "新建结果暂未确认，请点重试核对同一篇草稿。"), loading: false }); }
+    } catch (error) { if (this.pageAlive&&epoch === this.data.epoch&&token===getApp<IAppOption>().globalData.sessionToken) this.setData({ error: message(error, "草稿创建结果待确认，「继续创作」将核对原草稿。"), loading: false }); }
     finally { if (this.pageAlive&&epoch === this.data.epoch&&token===getApp<IAppOption>().globalData.sessionToken) {
       this.setData({ busy: false,operation:"idle" });
       if(this.mediaVisible&&this.data.postId){if(this.pendingInitialMedia)void this.importInitialMedia();else if(this.initialTextEntry){this.initialTextEntry=false;this.openTextCard("entry");}}
@@ -312,7 +314,7 @@ Page({
     try {
       const draft = await pageRead<Draft>(this,{ path: `/v1/me/ugc/posts/${id}` });
       if (this.mediaVisible && epoch === this.data.epoch && token === getApp<IAppOption>().globalData.sessionToken&&this.readRevision===commerceContextRevision()) this.applyDraft(draft,restoreBackup);
-    } catch (error) { if (this.mediaVisible && epoch === this.data.epoch) this.setData({ loading: false, error: message(error, "草稿暂时无法加载，请重试。") }); }
+    } catch (error) { if (this.mediaVisible && epoch === this.data.epoch) this.setData({ loading: false, error: message(error, "草稿暂时无法加载。") }); }
   },
   applyDraft(draft: Draft,restoreBackup=true) {
     this.stopPublicationTracking();
@@ -353,7 +355,7 @@ Page({
       const answer = await wx.showModal({title:"下架申诉",editable:true,placeholderText:"填写申诉理由",confirmText:"提交"}).catch(() => null);
       if (!current()) return;
       if (!answer) {
-        this.setData({error:"暂时无法打开申诉，请重试。"});
+        this.setData({error:"暂时无法打开申诉。"});
         return;
       }
       if (!answer.confirm) return;
@@ -375,7 +377,7 @@ Page({
     } catch (error) {
       if (!current()) return;
       const needsRead = unknownWrite(error) || (error as {status?:number})?.status === 409;
-      this.setData({appealCheckNeeded:needsRead,error:needsRead ? "申诉结果暂未确认。" : message(error,"申诉暂时无法提交，请重试。")});
+      this.setData({appealCheckNeeded:needsRead,error:needsRead ? "申诉结果暂未确认。" : message(error,"申诉暂时无法提交。")});
     } finally {
       if (current()) {
         this.setData({busy:false,operation:"idle"});
@@ -386,32 +388,53 @@ Page({
       }
     }
   },
-  async loadMediaPreviews(ids: string[], epoch: number, token: string,postId:string) {
-    await Promise.all(ids.map(async id => {
-      try {
-        const preview = await pageRead<{ url: string }>(this,{ path: `/v1/me/ugc/posts/${postId}/media/${id}/preview-url` });
-        if (this.mediaVisible && epoch === this.data.epoch && token === getApp<IAppOption>().globalData.sessionToken&&this.readRevision===commerceContextRevision())
-          this.updateMedia(id, { previewUrl: preview.url,error:"" });
-      } catch { if(this.mediaVisible&&epoch===this.data.epoch&&token===getApp<IAppOption>().globalData.sessionToken&&this.readRevision===commerceContextRevision())
-        this.updateMedia(id,{error:"图片预览已失效，点此重试。"}); }
+  async loadMediaPreviews(ids:string[],epoch:number,token:string,postId:string){
+    await Promise.all(ids.map(async id=>{
+      const file=this.data.files.find(item=>item.id===id);
+      const ready=()=>this.pageAlive&&this.mediaVisible&&!!token&&epoch===this.data.epoch&&postId===this.data.postId&&
+        token===getApp<IAppOption>().globalData.sessionToken&&this.readRevision===commerceContextRevision();
+      if(!ready()||file?.state!=="uploaded")return;
+      const round=file.previewRound??0;
+      const current=()=>ready()&&this.data.files.some(x=>x.id===id&&x.state==="uploaded"&&(x.previewRound??0)===round&&x.previewUrl===file.previewUrl);
+      try{
+        const preview=await pageRead<{url:string;expiresAt?:string}>(this,{path:`/v1/me/ugc/posts/${postId}/media/${id}/preview-url`});
+        if(!preview.url||(preview.expiresAt!==undefined&&!(Date.parse(preview.expiresAt)>Date.now())))throw Error("PREVIEW_MISSING");
+        if(current())this.updateMedia(id,{previewUrl:preview.url,error:""});
+      }catch(error){
+        if(!current())return;
+        const status=(error as {status?:number})?.status;
+        if(status&&status<500&&status!==408&&status!==429)this.updateMedia(id,{previewUrl:"",error:"图片暂不可用"});
+        else this.waitPreview(id,round);
+      }
     }));
   },
-  retryPreview(event:WechatMiniprogram.TouchEvent){const id=String(event.currentTarget.dataset.id||"");
-    if(!id||!this.data.postId)return;
-    this.updateMedia(id,{error:""});void this.loadMediaPreviews([id],this.data.epoch,getApp<IAppOption>().globalData.sessionToken,this.data.postId);
+  waitPreview(id:string,round:number){
+    const {postId,epoch}=this.data,token=getApp<IAppOption>().globalData.sessionToken;
+    if(!token||!postId||this.lastSessionToken!==token||this.readRevision!==commerceContextRevision())return;
+    this.updateMedia(id,{error:round<2?"":"图片暂不可用"});
+    waitImage(this,id,round,()=>{
+      if(!this.pageAlive||!this.mediaVisible||epoch!==this.data.epoch||postId!==this.data.postId||
+        token!==getApp<IAppOption>().globalData.sessionToken||this.readRevision!==commerceContextRevision()||
+        !this.data.files.some(x=>x.id===id&&x.state==="uploaded"&&!x.previewUrl&&(x.previewRound??0)===round))return;
+      this.updateMedia(id,{previewRound:round+1});
+      void this.loadMediaPreviews([id],epoch,token,postId);
+    });
   },
   previewFailed(event:WechatMiniprogram.TouchEvent){const id=String(event.currentTarget.dataset.id||"");
     if(!this.mediaVisible||!this.pageAlive)return;
     if(event.currentTarget.dataset.epoch!==undefined&&Number(event.currentTarget.dataset.epoch)!==this.data.epoch)return;
     const file=this.data.files.find(item=>item.id===id);if(!file)return;
+    if(Number(event.currentTarget.dataset.round??0)!==(file.previewRound??0))return;
     const readonly=["pending_review","awaiting_publication"].includes(this.data.state);
     const source=readonly?(file.previewUrl||file.localPath):(file.localPath||file.previewUrl);
     if(event.currentTarget.dataset.preview!==undefined&&event.currentTarget.dataset.preview!==source)return;
     if(file.state==="uploaded"&&source===file.localPath&&file.previewUrl){this.updateMedia(id,{localPath:"",error:""});return;}
-    if(file.state==="uploaded"&&readonly&&source===file.previewUrl&&file.localPath){this.updateMedia(id,{previewUrl:"",error:"图片预览已失效，可重试获取。"});return;}
-    this.updateMedia(id,file.state==="uploaded"?{localPath:"",previewUrl:"",error:"图片预览已失效，点此重试。"}:
-      {localPath:"",previewUrl:"",error:file.confirmationPending?"本地预览已失效，请重新核对图片确认结果。":"本地图片已失效，请移除后重新选择。"});
-    if(file.state!=="uploaded")this.queueLocalBackup();
+    if(file.state==="uploaded"){
+      this.updateMedia(id,{localPath:readonly&&source===file.previewUrl?file.localPath:"",previewUrl:"",error:""});
+      this.waitPreview(id,file.previewRound??0);return;
+    }
+    this.updateMedia(id,{localPath:"",previewUrl:"",error:file.confirmationPending?"本地预览已失效，请重新核对图片确认结果。":"本地图片已失效，请移除后重新选择。"});
+    this.queueLocalBackup();
   },
   previewImage(event:WechatMiniprogram.TouchEvent){const id=String(event.currentTarget.dataset.id||"");
     if(this.data.busy||this.data.uploadBusy||this.data.mediaDragging||this.data.writeRecovery)return;
@@ -420,7 +443,6 @@ Page({
     const file=this.data.files.find(item=>item.id===id),current=file?source(file):"";
     const urls=this.data.files.map(source).filter(Boolean);
     if(current&&urls.length){this.nativeMedia="preview";wx.previewImage({current,urls,fail:()=>{this.nativeMedia="";}});}
-    else if(file?.state==="uploaded")this.retryPreview(event);
   },
   openDraft(event: WechatMiniprogram.TouchEvent) { const id = String(event.currentTarget.dataset.id || ""); if (id) void this.loadDraft(id); },
   async deleteListDraft(event:WechatMiniprogram.TouchEvent){
@@ -452,7 +474,7 @@ Page({
     else if(this.data.requestedNew)void this.openNewIfAvailable();else void this.loadList();},
   selectRewardKind(event:WechatMiniprogram.TouchEvent){const kind=event.currentTarget.dataset.kind;if(this.data.busy||this.data.uploadBusy||this.data.mediaDragging||this.data.writeRecovery||!['original','experience'].includes(String(kind)))return;this.setData({rewardKind:kind,dirty:true});this.queueLocalBackup();},
   editExperienceDays(event:WechatMiniprogram.Input){if(this.data.busy||this.data.uploadBusy||this.data.mediaDragging||this.data.writeRecovery)return;this.setData({experienceDays:event.detail.value,dirty:true});this.queueLocalBackup();},
-  async chooseExperienceProduct(){if(this.data.busy||this.data.uploadBusy||this.data.mediaDragging||this.data.experienceLoading||this.data.writeRecovery)return;const epoch=this.data.epoch,token=this.lastSessionToken;this.setData({experienceLoading:true,error:''});try{const catalog=await catalogList(),items=catalog.items.slice(0,6);if(!this.pageAlive||!this.mediaVisible||epoch!==this.data.epoch||token!==getApp<IAppOption>().globalData.sessionToken)return;if(!items.length)throw {title:'暂时没有可关联的产品'};const answer=await wx.showActionSheet({itemList:items.map((x:any)=>x.name)});if(!this.pageAlive||!this.mediaVisible||epoch!==this.data.epoch||token!==getApp<IAppOption>().globalData.sessionToken)return;const item=items[answer.tapIndex];if(item){this.setData({experienceProductCode:item.code,experienceProductName:item.name,dirty:true});this.queueLocalBackup();}}catch(error){if(this.pageAlive&&epoch===this.data.epoch&&!(error as any)?.errMsg?.includes('cancel'))this.setData({error:message(error,'产品暂未加载，请重试')});}finally{if(this.pageAlive&&epoch===this.data.epoch)this.setData({experienceLoading:false});}},
+  async chooseExperienceProduct(){if(this.data.busy||this.data.uploadBusy||this.data.mediaDragging||this.data.experienceLoading||this.data.writeRecovery)return;const epoch=this.data.epoch,token=this.lastSessionToken;this.setData({experienceLoading:true,error:''});try{const catalog=await catalogList(),items=catalog.items.slice(0,6);if(!this.pageAlive||!this.mediaVisible||epoch!==this.data.epoch||token!==getApp<IAppOption>().globalData.sessionToken)return;if(!items.length)throw {title:'暂时没有可关联的产品'};const answer=await wx.showActionSheet({itemList:items.map((x:any)=>x.name)});if(!this.pageAlive||!this.mediaVisible||epoch!==this.data.epoch||token!==getApp<IAppOption>().globalData.sessionToken)return;const item=items[answer.tapIndex];if(item){this.setData({experienceProductCode:item.code,experienceProductName:item.name,dirty:true});this.queueLocalBackup();}}catch(error){if(this.pageAlive&&epoch===this.data.epoch&&!(error as any)?.errMsg?.includes('cancel'))this.setData({error:message(error,'产品暂未加载')});}finally{if(this.pageAlive&&epoch===this.data.epoch)this.setData({experienceLoading:false});}},
   editTitle(event: WechatMiniprogram.Input) { if(this.data.mediaDragging)return;this.setData({ title: event.detail.value, dirty: true, notice: "" });this.queueLocalBackup(); },
   editBody(event: WechatMiniprogram.Input) { if(this.data.mediaDragging)return;this.setData({ body: event.detail.value, dirty: true, notice: "" });this.queueLocalBackup(); },
   onKeyboardHeightChange(event:{detail:{height:number}}){this.setData({keyboardVisible:event.detail.height>0,...(event.detail.height===0?{bodyFocused:false}:{})});},
@@ -526,7 +548,7 @@ Page({
         try{created=await request<Draft>({path:"/v1/me/ugc/posts",method:"POST",idempotencyKey:candidate.scope.createKey,data:{}});}
         catch(error){candidate.sent=previouslyUnknown||unknownWrite(error);throw error;}
         if(!current())return false;
-        if(!/^[0-9a-f-]{36}$/i.test(created.id)||!/^[0-9a-f-]{36}$/i.test(created.ownerId)||!Number.isSafeInteger(created.version)||created.version<1)throw {title:"新建结果归属尚未确认，文字仍保留，请重试核对。"};
+        if(!/^[0-9a-f-]{36}$/i.test(created.id)||!/^[0-9a-f-]{36}$/i.test(created.ownerId)||!Number.isSafeInteger(created.version)||created.version<1)throw {title:"草稿归属待核对，文字仍保留。"};
         candidate.draft=created;
       }
       if(!current()||!this.mediaVisible)return false;
@@ -542,8 +564,8 @@ Page({
       if(candidate.kind==="save")return Boolean(await this.saveDraft());
       if(candidate.kind==="body")this.setData({bodyFocused:true});
       return true;
-    }catch(error){if(current())this.setData({loading:false,error:message(error,candidate.sent?"新建结果暂未确认，文字仍保留。请重试核对同一篇草稿。":"暂时无法确认草稿能力，文字仍保留，请重试。")});return false;}
-    finally{if(current())this.setData({busy:false,operation:"idle",...(!this.mediaVisible&&!candidate.sent&&!candidate.draft&&!this.data.error?{error:"准备已暂停，请重试继续。"}:{})});}
+    }catch(error){if(current())this.setData({loading:false,error:message(error,candidate.sent?"草稿创建结果待确认，文字仍保留。":"暂时无法新建草稿，文字仍保留。")});return false;}
+    finally{if(current())this.setData({busy:false,operation:"idle",...(!this.mediaVisible&&!candidate.sent&&!candidate.draft&&!this.data.error?{error:"创作已暂停，输入仍保留。"}:{})});}
   },
   async importPendingTextCard(){const pending=this.pendingTextImport;if(!pending||!this.pageAlive||!this.mediaVisible||this.data.busy||this.data.uploadBusy)return;
     if(pending.postId!==this.data.postId||pending.ownerId!==this.data.ownerId||pending.version!==this.data.version||pending.epoch!==this.data.epoch||pending.token!==getApp<IAppOption>().globalData.sessionToken||pending.revision!==commerceContextRevision()){this.pendingTextImport=null;return;}
@@ -614,7 +636,7 @@ Page({
   },
   async openPhotoEditorForImage(event:WechatMiniprogram.TouchEvent){
     if(this.mediaTapIsBlocked())return;
-    if(this.pendingImageEdit){this.setData({error:"请先重试使用修改后的图片，或放弃本次图片修改。"});return;}
+    if(this.pendingImageEdit){this.setData({error:"请先应用修改或放弃图片修改。"});return;}
     const id=String(event.currentTarget.dataset.id||""),file=this.data.files.find(item=>item.id===id);
     if(!file||!this.pageAlive||!this.mediaVisible||!["draft","rejected","published"].includes(this.data.state)||this.data.busy||this.data.uploadBusy||this.data.recoveryBusy||this.data.writeRecovery||this.data.photoEditorVisible||this.data.textCardVisible||this.lastSessionToken!==getApp<IAppOption>().globalData.sessionToken||this.readRevision!==commerceContextRevision())return;
     const epoch=this.data.epoch,token=this.lastSessionToken,revision=this.readRevision,postId=this.data.postId,mediaEpoch=++this.mediaEpoch;
@@ -623,12 +645,12 @@ Page({
     try{let path=file.localPath,size=0;
       if(path)try{size=await new Promise<number>((resolve,reject)=>wx.getFileSystemManager().getFileInfo({filePath:path,success:info=>resolve(info.size),fail:reject}));}catch{path="";}
       if(!current())return;
-      if(!path){const preview=await pageRead<{url:string}>(this,{path:`/v1/me/ugc/posts/${postId}/media/${id}/preview-url`});if(!current())return;
+      if(!path){const preview=await pageRead<{url:string;expiresAt?:string}>(this,{path:`/v1/me/ugc/posts/${postId}/media/${id}/preview-url`});if(!current())return;
         path=await new Promise<string>((resolve,reject)=>{const task=wx.downloadFile({url:preview.url,success:result=>result.statusCode===200?resolve(result.tempFilePath):reject(new Error("DOWNLOAD_FAILED")),fail:reject});this.mediaAbort=()=>task.abort();});
         size=await new Promise<number>((resolve,reject)=>wx.getFileSystemManager().getFileInfo({filePath:path,success:info=>resolve(info.size),fail:reject}));}
       if(!current())return;if(size<1||size>10*1024*1024)throw {title:"图片暂时无法编辑，原图仍保留。"};await mimeOf(path);if(!current())return;
       this.pendingInitialMedia={source:"album",files:[{path,size}]};this.pendingMediaOrigin="single";this.pendingMediaTargetId=id;this.pendingMediaBasePath=path;
-    }catch(error){if(current())this.setData({error:message(error,"图片暂时无法读取，原图仍保留，请重试。")});}
+    }catch(error){if(current())this.setData({error:message(error,"图片暂时无法读取，原图仍保留。")});}
     finally{if(this.pageAlive&&epoch===this.data.epoch&&postId===this.data.postId&&mediaEpoch===this.mediaEpoch&&token===getApp<IAppOption>().globalData.sessionToken){this.mediaAbort=null;this.setData({uploadBusy:false,imageEditingId:""});if(current()&&this.pendingInitialMedia)void this.importInitialMedia();}}
   },
   imageEditCandidateIsCurrent(candidate:ImageEditCandidate,visible=true){return this.pendingImageEdit===candidate&&this.pageAlive&&(!visible||this.mediaVisible)&&
@@ -647,7 +669,7 @@ Page({
     this.clearPendingImageEdit();this.syncUnloadWarning();},
   async editSelectedImage(id:string,mode:"edit"|"crop",editedFile?:{path:string;size:number},retryKey?:string){
     const retained=this.pendingImageEdit;
-    if(retained&&(!editedFile||retryKey!==retained.key||retained.targetId!==id||retained.path!==editedFile.path||!this.imageEditCandidateIsCurrent(retained))){this.setData({error:"请先重试使用修改后的图片，或放弃本次图片修改。"});return;}
+    if(retained&&(!editedFile||retryKey!==retained.key||retained.targetId!==id||retained.path!==editedFile.path||!this.imageEditCandidateIsCurrent(retained))){this.setData({error:"请先应用修改或放弃图片修改。"});return;}
     if(retryKey&&!retained)return;
     const original=this.data.files.find(item=>item.id===id);
     if(!original||this.lastSessionToken!==getApp<IAppOption>().globalData.sessionToken||this.readRevision!==commerceContextRevision()||this.data.busy||this.data.uploadBusy||this.data.recoveryBusy||this.data.writeRecovery||!["draft","rejected","published"].includes(this.data.state))return;
@@ -661,7 +683,7 @@ Page({
       if(editedFile&&!candidate){candidate={key:operationKey(),postId,ownerId,epoch,token,revision,version:baseVersion,targetId:id,path:editedFile.path,size:editedFile.size,error:""};
         this.pendingImageEdit=candidate;this.setData({imageEditRecovery:true,imageEditRecoveryKey:candidate.key});this.syncUnloadWarning();}
       let source=original.localPath;
-      if(!source&&!editedFile){const preview=await pageRead<{url:string}>(this,{path:`/v1/me/ugc/posts/${postId}/media/${id}/preview-url`});if(!current())return;
+      if(!source&&!editedFile){const preview=await pageRead<{url:string;expiresAt?:string}>(this,{path:`/v1/me/ugc/posts/${postId}/media/${id}/preview-url`});if(!current())return;
         source=await new Promise<string>((resolve,reject)=>{const task=wx.downloadFile({url:preview.url,
           success:result=>result.statusCode===200?resolve(result.tempFilePath):reject(new Error("DOWNLOAD_FAILED")),fail:reject});this.mediaAbort=()=>task.abort();});
         if(!current())return;
@@ -698,7 +720,7 @@ Page({
       this.queueLocalBackup();void this.loadMediaPreviews([mediaId],epoch,token,postId);
     }catch(error){if(current()){if(candidate?.uploadedMediaId&&rejectedMediaConfirmation(error))delete candidate.uploadedMediaId;
       if(candidate)candidate.confirmationRetryReady=(error as {confirmationRetryReady?:boolean})?.confirmationRetryReady===true;
-      const detail=message(error,candidate?.uploadedMediaId?"图片确认结果待核对，原图仍保留，请重试核对。":"图片编辑或上传未完成，原图仍保留，请重试。");if(candidate)candidate.error=detail;this.setData({error:detail});}}
+      const detail=message(error,candidate?.uploadedMediaId?"图片确认结果待核对，原图仍保留。":"图片编辑或上传未完成，原图仍保留。");if(candidate)candidate.error=detail;this.setData({error:detail});}}
     finally{if(mediaEpoch===this.mediaEpoch)this.nativeMedia="";
       if(candidate&&this.pendingImageEdit===candidate&&!this.imageEditCandidateIsCurrent(candidate,false))this.clearPendingImageEdit();
       if(this.pageAlive&&epoch===this.data.epoch&&postId===this.data.postId&&mediaEpoch===this.mediaEpoch&&token===getApp<IAppOption>().globalData.sessionToken){this.mediaAbort=null;this.setData({uploadBusy:false,imageEditingId:""});}}
@@ -711,7 +733,7 @@ Page({
   async confirmMedia(postId:string,id:string,current:()=>boolean,recheck=false):Promise<boolean>{
     if(recheck){
       try{
-        const preview=await pageRead<{url:string}>(this,{path:`/v1/me/ugc/posts/${postId}/media/${id}/preview-url`});
+        const preview=await pageRead<{url:string;expiresAt?:string}>(this,{path:`/v1/me/ugc/posts/${postId}/media/${id}/preview-url`});
         if(!current())return false;
         if(!preview.url)throw {code:"UPLOAD_CONFIRMATION_UNKNOWN"};
         return true;
@@ -766,7 +788,7 @@ Page({
       if(current()){
         const file=this.data.files.find(item=>item.id===id),pending=file?.confirmationPending===true&&!rejectedMediaConfirmation(error);
         this.updateMedia(id, { state: "failed",confirmationPending:pending,progressKnown:false,
-          error: message(error,pending?"图片确认结果待核对，请重新核对。":!file?.localPath?"本地图片已失效，请移除后重新选择。":"上传失败，可点重试继续。") });
+          error: message(error,pending?"图片确认结果待核对。":!file?.localPath?"本地图片已失效，请移除后重新选择。":"上传失败。") });
         this.flushLocalBackup();
       }
     } finally {receivingProgress=false;if(current())this.mediaAbort=null;}
@@ -812,7 +834,7 @@ Page({
       if(!this.mediaVisible&&this.pageAlive&&mediaEpoch===this.mediaEpoch&&(this.nativeMedia==="choose"||this.nativeMedia==="privacy"))await new Promise<void>(resolve=>{this.mediaReturn=resolve;});
       if(current()&&!/cancel/i.test((error as { errMsg?: string })?.errMsg || "")) {
         const permission=/(deny|denied|auth|permission|scope)/i.test(String((error as {errMsg?:string})?.errMsg||""));
-        this.setData({mediaRecovery:this.nativeMedia==="privacy"?"privacy":permission?"settings":"",error:this.nativeMedia==="privacy"?"需要完成微信隐私授权后才能选择照片。":source==="camera"?"相机暂不可用，请检查相机权限后重试；文字草稿仍保留。":"未能选择图片，请检查相册权限后重试；文字草稿仍保留。" });
+        this.setData({mediaRecovery:this.nativeMedia==="privacy"?"privacy":permission?"settings":"",error:this.nativeMedia==="privacy"?"需要完成微信隐私授权后才能选择照片。":source==="camera"?"相机暂不可用，请检查相机权限。文字草稿仍保留。":"未能选择图片，请检查相册权限。文字草稿仍保留。" });
       } }
     finally { if(mediaEpoch===this.mediaEpoch)this.nativeMedia="";if(current()) {this.setData({ uploadBusy: false });if(this.pendingInitialMedia)void this.importInitialMedia();} }
   },
@@ -825,7 +847,7 @@ Page({
     try{await new Promise<void>((resolve,reject)=>wx.openSetting({success:()=>resolve(),fail:reject}));
       if(!this.mediaVisible&&this.pageAlive&&mediaEpoch===this.mediaEpoch)await new Promise<void>(resolve=>{this.mediaReturn=resolve;});
       if(current())this.setData({mediaRecovery:"retry",error:"设置已返回，请重新选择照片。"});
-    }catch{if(current())this.setData({mediaRecovery:"settings",error:"设置暂时无法打开，请稍后重试。"});}
+    }catch{if(current())this.setData({mediaRecovery:"settings",error:"设置暂时无法打开。"});}
     finally{if(mediaEpoch===this.mediaEpoch)this.nativeMedia="";if(current())this.setData({uploadBusy:false});}
   },
   async retryImage(event: WechatMiniprogram.TouchEvent) {
@@ -842,7 +864,7 @@ Page({
         if(item.confirmationRetryReady&&!this.flushLocalBackup())throw {title:"本机保存失败，请清理存储空间后继续确认。"};
         if(await this.confirmMedia(postId,id,current,!item.confirmationRetryReady)){
         this.updateMedia(id,{state:"uploaded",confirmationPending:false,progress:100,error:""});this.setData({dirty:true});this.queueLocalBackup();void this.loadMediaPreviews([id],epoch,token,postId);
-      }}catch(error){if(current())this.updateMedia(id,{state:"failed",confirmationPending:!rejectedMediaConfirmation(error),confirmationRetryReady:(error as {confirmationRetryReady?:boolean})?.confirmationRetryReady===true,error:message(error,"确认结果暂时无法核对，请稍后重试；无需重新上传。")});}
+      }}catch(error){if(current())this.updateMedia(id,{state:"failed",confirmationPending:!rejectedMediaConfirmation(error),confirmationRetryReady:(error as {confirmationRetryReady?:boolean})?.confirmationRetryReady===true,error:message(error,"暂时无法核对确认结果，无需重新上传。")});}
       finally{if(current()){this.flushLocalBackup();this.setData({uploadBusy:false});}}
       return;
     }
@@ -851,7 +873,7 @@ Page({
       if(!current())return;
       this.updateMedia(id,{state:"uploading",progress:0,error:""});
       await this.uploadImage(id,item.localPath,item.size,epoch,token,mediaEpoch);
-    }catch(error){if(current()&&!/cancel/i.test((error as {errMsg?:string})?.errMsg||""))this.updateMedia(id,{state:"failed",error:"需要完成微信隐私授权后才能重试图片；文字草稿仍保留。"});}
+    }catch(error){if(current()&&!/cancel/i.test((error as {errMsg?:string})?.errMsg||""))this.updateMedia(id,{state:"failed",error:"重新上传前需完成微信隐私授权。文字草稿仍保留。"});}
     finally { if(current())this.setData({uploadBusy:false}); }
   },
   mediaTapIsBlocked(){return this.data.mediaDragging||Date.now()<this.mediaTapBlockedUntil;},
@@ -989,9 +1011,9 @@ Page({
   },
   async saveDraft(allowPending?:unknown): Promise<Draft | null> {
     if(this.data.mediaDragging||this.data.publicationComplete)return null;
-    if(this.pendingImageEdit){this.setData({error:"请先重试使用修改后的图片，或放弃本次图片修改。"});return null;}
+    if(this.pendingImageEdit){this.setData({error:"请先应用修改或放弃图片修改。"});return null;}
     if (!this.data.postId || this.data.busy || this.data.uploadBusy||this.data.writeRecovery||!(["draft","rejected","published"].includes(this.data.state)||allowPending===true&&["pending_review","awaiting_publication"].includes(this.data.state))) return null;
-    if (this.data.files.some(item => item.state !== "uploaded")) { this.setData({ error: "有图片还没上传完成，请移除失败图片或稍后重试。" }); return null; }
+    if (this.data.files.some(item => item.state !== "uploaded")) { this.setData({ error: "图片尚未上传完成，请重新上传或移除失败的图片。" }); return null; }
     this.stopPublicationTracking();
     const pending=this.newPendingWrite("save");this.pendingWrite=pending;
     this.flushLocalBackup();
@@ -1004,7 +1026,7 @@ Page({
       if(!this.writeIsCurrent(pending))return null;
       this.setData({busy:false,operation:"idle"});
       if(unknownWrite(error)){this.setData({writeRecovery:"save",error:"保存结果暂未确认，正在核对同一篇草稿。"});return this.mediaVisible?await this.verifyWriteResult():null;}
-      this.pendingWrite=null;this.setData({writeRecovery:"",recoveryBusy:false,error:message(error,"草稿未保存，请重试。")});return null;
+      this.pendingWrite=null;this.setData({writeRecovery:"",recoveryBusy:false,error:message(error,"草稿未保存。")});return null;
     }
   },
   newPendingWrite(kind:"save"|"submit"):PendingWrite{return {kind,postId:this.data.postId,ownerId:this.data.ownerId,version:this.data.version,
@@ -1078,7 +1100,7 @@ Page({
     if(!flow||!this.publicationIsCurrent(flow)||!this.data.publicationComplete||this.publicationOpening)return;
     this.publicationOpening=true;this.setData({error:""});
     const fail=()=>{
-      if(this.publicationIsCurrent(flow)){this.publicationOpening=false;this.setData({error:"帖子已发布，暂时未能打开，请重试查看。"});}
+      if(this.publicationIsCurrent(flow)){this.publicationOpening=false;this.setData({error:"帖子已发布，可稍后查看。"});}
     };
     const pages=typeof getCurrentPages==="function"?getCurrentPages():[];
     const previous=pages[pages.length-2] as {route?:string;data?:{postId?:string;id?:string;formalSource?:boolean}}|undefined;
@@ -1129,7 +1151,7 @@ Page({
   async editPendingPublication(){if(["pending_review","awaiting_publication"].includes(this.data.state))await this.saveDraft(true);},
   async submit() {
     if(this.data.mediaDragging||this.data.publicationComplete)return;
-    if(this.pendingImageEdit){this.setData({error:"请先重试使用修改后的图片，或放弃本次图片修改。"});return;}
+    if(this.pendingImageEdit){this.setData({error:"请先应用修改或放弃图片修改。"});return;}
     if (this.data.busy || this.data.uploadBusy || this.data.writeRecovery||!this.data.postId||!["draft","rejected","published"].includes(this.data.state)) return;
     if(!this.data.publicGateEnabled){this.setData({error:"投稿发布暂未开放，仍可保存仅自己可见的草稿。"});return;}
     if (!this.data.body.trim() && !this.data.files.length) { this.setData({ error: "请写一点内容，或添加至少一张图片。" }); return; }
@@ -1158,7 +1180,7 @@ Page({
       catch{try{const own=await pageRead<Draft>(this,{path:`/v1/me/ugc/posts/${postId}`});removed=own.id===postId&&own.ownerId===ownerId&&own.state==="deleted";}catch{/* Unknown deletion cannot be called discarded. */}}
       if(!current())return false;
       this.setData({busy:false});
-      if(!removed){this.setData({error:"空草稿处理结果待确认，请稍后重试离开。"});return false;}
+      if(!removed){this.setData({error:"空草稿处理结果待确认，请稍后再离开。"});return false;}
       if(snapshot!==JSON.stringify([this.data.title,this.data.body,this.data.files])){this.createdHerePostId="";this.setData({state:"deleted",publicVersionActive:false,error:"本篇新草稿已删除，刚收到的本机输入仍保留，请先复制后离开。"});this.flushLocalBackup();this.syncUnloadWarning();return false;}
       this.createdHerePostId="";clearUgcBackup(ownerId,postId,1);return true;
     }
@@ -1169,7 +1191,7 @@ Page({
     const epoch=this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
     if(this.localTextEntryIsCurrent()){
       const entry=this.localTextEntry!;
-      if(this.pendingLocalText?.sent){const answer=await wx.showModal({title:"新建结果仍待核对",content:"文字仅保留在当前页面，离开后可能丢失。离开不会撤销已经发送的新建操作，可继续重试核对同一篇草稿。",confirmText:"确认离开",cancelText:"继续核对"}).catch(()=>null);
+      if(this.pendingLocalText?.sent){const answer=await wx.showModal({title:"新建结果仍待核对",content:"文字仅保留在当前页面，离开后可能丢失。离开不会撤销已发送的新建操作，留在本页可核对原草稿。",confirmText:"确认离开",cancelText:"继续核对"}).catch(()=>null);
         const leaving=answer?.confirm===true&&this.mediaVisible&&this.localTextEntryIsCurrent(entry);if(leaving)this.setData({textCardHandoffPath:""});return leaving;}
       if(!hasTextCardContent(this.data.textCardText)&&!this.data.title&&!this.data.body)return true;
       const options=await wx.showActionSheet({itemList:["保存原始文字后离开","继续编辑","不保存文字，离开"]}).catch(()=>null);
@@ -1217,7 +1239,7 @@ Page({
     return this.pageAlive&&this.mediaVisible&&epoch===this.data.epoch&&token===getApp<IAppOption>().globalData.sessionToken;
   },
   async showMyPosts(){if(await this.confirmLeave()){this.pendingWrite=null;this.setData({writeRecovery:"",requestedNew:false,requestedDraftId:"",postId:"",ownerId:"",files:[]});void this.loadList();}},
-  async returnToCommunity(){if(await this.confirmLeave())wx.switchTab({url:"/pages/community/index",fail:()=>this.setData({error:"社区暂时无法打开，请重试。"})});},
+  async returnToCommunity(){if(await this.confirmLeave())wx.switchTab({url:"/pages/community/index",fail:()=>this.setData({error:"社区暂时无法打开。"})});},
   async refreshAfterPublishedReturn(){
     const context=this.publishedReturn;if(!context)return;
     const attempt=++this.publishedReturnAttempt;
@@ -1237,10 +1259,10 @@ Page({
     }catch(error){if(current())this.setData({publicVersionActive:false,recoveryBusy:false,error:message(error,"暂时无法核对公开内容状态，请返回后再试。")});}
   },
   openPublishedPost(){if(!this.data.publicVersionActive||!this.data.postId||this.data.busy||this.data.uploadBusy||this.data.recoveryBusy||this.data.writeRecovery)return;
-    if(this.pendingImageEdit){this.setData({error:"请先重试使用修改后的图片，或放弃本次图片修改。"});return;}
+    if(this.pendingImageEdit){this.setData({error:"请先应用修改或放弃图片修改。"});return;}
     const context:PublishedReturn={postId:this.data.postId,ownerId:this.data.ownerId,epoch:this.data.epoch,token:getApp<IAppOption>().globalData.sessionToken,revision:this.readRevision};
     this.flushLocalBackup();this.publishedReturn=context;
     wx.navigateTo({url:`/pages/post/index?id=${encodeURIComponent(context.postId)}&source=formal`,fail:()=>{
-      if(this.publishedReturn===context){this.publishedReturn=null;this.setData({error:"公开内容暂时无法打开，请重试。"});}}});},
+      if(this.publishedReturn===context){this.publishedReturn=null;this.setData({error:"公开内容暂时无法打开。"});}}});},
   async back(){if(await this.confirmLeave())wx.navigateBack({fail:()=>wx.switchTab({url:"/pages/community/index"})});}
 });

@@ -46,7 +46,10 @@ describe("account consumes validated legal bootstrap without weakening consent",
     expect(markup).toContain('class="account-agreement__selector" bindchange="toggleAgreement"');
     expect(markup).toContain('class="account-agreement__label"');
     expect(markup).toContain('disabled="{{loading || leaving || !legalTextsReady}}"');
-    expect(markup).toContain("account-legal-status--error");
+    expect(markup).toContain('message="{{legalLoadError');
+    expect(markup).toContain('disabled="{{loading || leaving}}" busy="{{legalLoading}}"');
+    expect(markup).toContain('bind:recover="syncLegalDocuments"');
+    expect(markup).not.toContain('action="重试"');
     expect(markup).not.toContain('class="account-row__icon">1</view>');
     expect(markup).not.toContain("手机号可稍后绑定");
     expect(markup).not.toContain('class="account-phone-note"');

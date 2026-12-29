@@ -52,7 +52,7 @@ Page({
   },
   async load(event?:WechatMiniprogram.TouchEvent){
     if(!this.data.visible||!this.data.pageAlive)return;
-    if(event?.type)clearAuthenticationRedirectSuppression();this.syncSession();
+    if(event?.type && event.type!=="recover")clearAuthenticationRedirectSuppression();this.syncSession();
     if(!requireHistoricalCommerceAccess()){this.setData({loading:false,refreshing:false,coreReady:false,items:[],nextCursor:null,error:"请先确认身份后查看订单。"});return;}
     cancelPageReads(this);const attempt=++this.data.loadAttempt,token=this.lastToken;
     this.setData({loading:!this.data.hasSnapshot,refreshing:this.data.hasSnapshot,coreReady:false,loadingMore:false,error:""});

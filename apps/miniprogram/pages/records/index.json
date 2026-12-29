@@ -1,1 +1,1 @@
-{"navigationBarTitleText":"记录","enablePullDownRefresh":true,"backgroundColor":"#f7f2f8","backgroundTextStyle":"dark"}
+{"usingComponents":{"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index"},"navigationBarTitleText":"记录","enablePullDownRefresh":true,"backgroundColor":"#f7f2f8","backgroundTextStyle":"dark"}

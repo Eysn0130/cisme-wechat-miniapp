@@ -49,7 +49,7 @@ Page({
   },
   async load(event?:WechatMiniprogram.TouchEvent){
     if(!this.data.visible||!this.data.pageAlive)return;
-    if(event?.type)clearAuthenticationRedirectSuppression();this.syncSession();
+    if(event?.type && event.type!=="recover")clearAuthenticationRedirectSuppression();this.syncSession();
     if(!requireMemberAccess()){this.setData({...noOrders,loading:false,refreshing:false,error:"请先登录，再查看订单。"});return;}
     cancelPageReads(this);const attempt=++this.data.loadAttempt,token=this.lastToken;
     this.setData({loading:!this.data.hasSnapshot,refreshing:this.data.hasSnapshot,coreReady:false,loadingMore:false,error:""});

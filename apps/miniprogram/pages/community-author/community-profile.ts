@@ -64,5 +64,5 @@ export async function readHiddenCover(page:object,ownerId:string,postId:string,m
   const result=await pageRead<{url:string}>(page,{path:`/v1/me/ugc/posts/${postId}/media/${mediaId}/preview-url`,authMode:"required"});
   if(typeof result?.url!=="string"||!result.url.startsWith(prefix))return "";
   const [expires,sourcePost,signature,extra]=result.url.slice(prefix.length).split(".");
-  return /^\d{13}$/.test(expires??"")&&sourcePost===postId&&/^[\w-]{43}$/.test(signature??"")&&extra===undefined?result.url:"";
+  return /^\d{13}$/.test(expires??"")&&Number(expires)>Date.now()&&sourcePost===postId&&/^[\w-]{43}$/.test(signature??"")&&extra===undefined?result.url:"";
 }

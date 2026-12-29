@@ -1,3 +1,4 @@
+import {stopImageWait,waitImage} from "../../services/image-recovery";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {confirmCreditOwner,currentCreditOwner,queueContentFeedback} from '../../services/points-feedback';
 import {commerceContextRevision} from '../../services/commerce-command-store';
@@ -90,7 +91,7 @@ Page({
   commentToastTimer:null as ReturnType<typeof setTimeout>|null,
   editorialSocialRefusal:null as string|null,
   data: { timelineReading: false, shareOverlay: '' as '' | 'destinations' | 'timeline-guide',commentToast:"",
-    rewardOwner:'',rewardRevision:0,shareReady:false,sharePreparing:false,officerShareId:'',blocksOpen:false,blocksLoading:false,blocksBusy:false,blocksError:"",blocks:[] as Array<{authorId:string;name:string}>,blocksCursor:null as string|null,blocksHasMore:false,commentsLoading:false,commentsBusy:false,commentsError:"",commentRetryAppend:false,commentsNotice:"",commentsEnabled:null as boolean|null,commentCount:null as number|null,commentsPolicyVersion:0,canModerate:false,commentHasMore:false,commentCursor:null as string|null,editorialCommentItems:[] as CommunityComment[],commentSendUnknown:false,viewerHasSession:false,commentAuthenticated:false,lastBlockedAuthor:"",lastBlockedName:"",aiLabel:"", formalSource:false,ownerBusy:false,ownerWriteUnknown:false,ownerError:"",editorialSource:false,following: false, followBusy: false, followError: "", authorId: "", previewRuntime: editorialPreviewAllowed(), socialEnabled: false, socialLoading: false, socialError: "", socialBusy: false, social: emptyCommunity, threads: [] as ReturnType<typeof commentThreads>, expandedThreads: [] as string[], draftLength:0,draft: "", draftOperation: "", replyToId: "", replyToName: "", composerOpen:false,composerFocused: false,composerEventId:0,composerHeight:144, keyboardHeight: 0, chromeStyle: currentChromeStyle(), id: "", item: null as any, media: [] as string[], video:null as EditorialVideo|null, videoHeightRpx:1000,videoInitialTime:0,videoEventId:"",imageEventId:"", mediaIndex: 0, mediaError:"",galleryHeight: 1000, shareId: "", loading: true, loadAttempt: 0, pageAlive: true, leaving: false, errorKind: "none" as "none" | "missing" | "load", errorTitle: "", error: "" },
+    rewardOwner:'',rewardRevision:0,shareReady:false,sharePreparing:false,officerShareId:'',blocksOpen:false,blocksLoading:false,blocksBusy:false,blocksError:"",blocks:[] as Array<{authorId:string;name:string}>,blocksCursor:null as string|null,blocksHasMore:false,commentsLoading:false,commentsBusy:false,commentsError:"",commentRetryAppend:false,commentsNotice:"",commentsEnabled:null as boolean|null,commentCount:null as number|null,commentsPolicyVersion:0,canModerate:false,commentHasMore:false,commentCursor:null as string|null,editorialCommentItems:[] as CommunityComment[],commentSendUnknown:false,viewerHasSession:false,commentAuthenticated:false,lastBlockedAuthor:"",lastBlockedName:"",aiLabel:"", formalSource:false,ownerBusy:false,ownerWriteUnknown:false,ownerError:"",editorialSource:false,following: false, followBusy: false, followError: "", followReadError:"", followReading:false, socialReadError:"", authorId: "", previewRuntime: editorialPreviewAllowed(), socialEnabled: false, socialLoading: false, socialError: "", socialBusy: false, social: emptyCommunity, threads: [] as ReturnType<typeof commentThreads>, expandedThreads: [] as string[], draftLength:0,draft: "", draftOperation: "", replyToId: "", replyToName: "", composerOpen:false,composerFocused: false,composerEventId:0,composerHeight:144, keyboardHeight: 0, chromeStyle: currentChromeStyle(), id: "", item: null as any, media: [] as string[], video:null as EditorialVideo|null, videoHeightRpx:1000,videoInitialTime:0,videoEventId:"",imageEventId:"", mediaIndex: 0, mediaRounds:[] as number[], videoRound:0, mediaError:"",galleryHeight: 1000, shareId: "", loading: true, loadAttempt: 0, pageAlive: true, leaving: false, errorKind: "none" as "none" | "missing" | "load", errorTitle: "", error: "" },
   onResize() { this.cancelGallerySizing?.();this.readingRead=null;this.pendingReadingRestore=null;this.readingScrollRevision+=1;this.setData({ chromeStyle: currentChromeStyle() },()=>this.measureComposer()); },
   onReachBottom() {
     if(this.data.editorialSource&&!this.data.timelineReading&&!this.data.commentsError&&!this.data.composerOpen&&!this.data.blocksOpen)void this.loadMoreEditorialComments();
@@ -118,8 +119,8 @@ Page({
     this.setData({ pageAlive: true, leaving: false,rewardOwner:currentCreditOwner() });
     void this.load(true);
   },
-  onHide() { stopWatchingSessionRejection(this);this.dismissCommentToast();this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;this.cancelGallerySizing?.();this.invalidatePreview();this.pauseVideo();if(this.pendingReadingRestore)this.readingRead=null;this.pendingReadingRestore=null;this.readVisible=false;cancelPageReads(this);if(this.data.loading)this.clearArticlePresentation();if(this.data.editorialSource)this.clearPrivateComments();this.data.loadAttempt += 1; this.setData({ shareOverlay:'',rewardOwner:'',composerFocused:false,composerEventId:++this.composerSequence,keyboardHeight:0,commentsBusy:false,commentsLoading:false,blocksOpen:false,blocks:[],blocksLoading:false,blocksBusy:false }); },
-  onUnload() { stopWatchingSessionRejection(this);this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;this.cancelGallerySizing?.();this.invalidatePreview();this.gallerySizingCache=null;this.pauseVideo(true);this.galleryRead=null;this.readingRead=null;this.pendingReadingRestore=null;this.readVisible=false;cancelPageReads(this);this.data.pageAlive = false;this.dismissCommentToast();this.data.loadAttempt += 1; },
+  onHide() { stopImageWait(this);stopWatchingSessionRejection(this);this.dismissCommentToast();this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;this.cancelGallerySizing?.();this.invalidatePreview();this.pauseVideo();if(this.pendingReadingRestore)this.readingRead=null;this.pendingReadingRestore=null;this.readVisible=false;cancelPageReads(this);if(this.data.loading)this.clearArticlePresentation();if(this.data.editorialSource)this.clearPrivateComments();this.data.loadAttempt += 1; this.setData({ shareOverlay:'',rewardOwner:'',composerFocused:false,composerEventId:++this.composerSequence,keyboardHeight:0,commentsBusy:false,commentsLoading:false,blocksOpen:false,blocks:[],blocksLoading:false,blocksBusy:false }); },
+  onUnload() { stopImageWait(this);stopWatchingSessionRejection(this);this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;this.cancelGallerySizing?.();this.invalidatePreview();this.gallerySizingCache=null;this.pauseVideo(true);this.galleryRead=null;this.readingRead=null;this.pendingReadingRestore=null;this.readVisible=false;cancelPageReads(this);this.data.pageAlive = false;this.dismissCommentToast();this.data.loadAttempt += 1; },
   onPageScroll(event:WechatMiniprogram.Page.IPageScrollOption) {
     const top=event.scrollTop;
     if(!this.readVisible||!this.data.pageAlive||!Number.isFinite(top)||top<0)return;
@@ -150,13 +151,25 @@ Page({
     if(stop)context.stop();else context.pause();
     context.exitFullScreen();
   },
-  currentVideoEvent(event:WechatMiniprogram.CustomEvent){return this.readVisible&&this.data.pageAlive&&!this.data.loading&&Boolean(this.data.video)&&event.currentTarget.dataset.videoIdentity===this.data.videoEventId;},
+  currentVideoEvent(event:WechatMiniprogram.CustomEvent){return this.readVisible&&this.data.pageAlive&&!this.data.loading&&Boolean(this.data.video)&&Number(event.currentTarget.dataset.round??0)===this.data.videoRound&&event.currentTarget.dataset.videoIdentity===this.data.videoEventId;},
   videoTimeChanged(event:WechatMiniprogram.CustomEvent) {
     const current=Number(event.detail.currentTime);
-    if(this.currentVideoEvent(event)&&this.data.video&&Number.isFinite(current)&&current>=0)this.videoPosition=Math.min(current,this.data.video.durationSeconds);
+    if(this.currentVideoEvent(event)&&this.data.video&&Number.isFinite(current)&&current>=0){
+      if(current>this.videoPosition){stopImageWait(this,'video');if(this.data.mediaError)this.setData({mediaError:""});}
+      this.videoPosition=Math.min(current,this.data.video.durationSeconds);
+    }
   },
   videoEnded(event:WechatMiniprogram.CustomEvent){if(this.currentVideoEvent(event))this.videoPosition=0;},
-  videoFailed(event:WechatMiniprogram.CustomEvent){if(this.currentVideoEvent(event))this.setData({mediaError:"视频暂时无法播放，请重新加载。"});},
+  videoFailed(event:WechatMiniprogram.CustomEvent){
+    if(!this.currentVideoEvent(event))return;
+    const {loadAttempt,videoRound,videoEventId}=this.data,token=getApp<IAppOption>().globalData.sessionToken;
+    if(!this.currentArticleLoad(loadAttempt,token))return;
+    if(videoRound>=2){this.setData({mediaError:"视频暂时无法播放。"});return;}
+    waitImage(this,'video',videoRound,()=>{
+      if(this.currentArticleLoad(loadAttempt,token)&&!this.data.leaving&&videoEventId===this.data.videoEventId&&videoRound===this.data.videoRound)
+        this.setData({videoRound:videoRound+1,videoInitialTime:this.videoPosition});
+    });
+  },
   currentEditorial(attempt:number,token:string){return this.readVisible&&this.data.pageAlive&&this.data.loadAttempt===attempt&&token===getApp<IAppOption>().globalData.sessionToken;},
   currentArticleLoad(attempt:number,token:string){return this.currentEditorial(attempt,token)&&this.presentationKey===readPresentationKey(this.data.formalSource?`formal:${this.data.id}`:this.data.id);},
   clearArticlePresentation() {
@@ -212,6 +225,7 @@ Page({
     });
   },
   async load(restoreGallery = false) {
+    stopImageWait(this);
     this.blockReadEpoch+=1;this.commentReadEpoch+=1;this.commentActionOwner+=1;
     this.syncCommentDraftOwner();
     this.cancelGallerySizing?.();this.invalidatePreview();
@@ -246,7 +260,7 @@ Page({
       : {};
     this.presentationKey=presentationKey;
     if (!this.data.timelineReading) wx.hideShareMenu();
-    this.setData({shareOverlay:'',shareReady:false,sharePreparing:false,viewerHasSession:Boolean(getApp<IAppOption>().globalData.sessionToken),composerEventId:++this.composerSequence,commentsLoading:false,commentsBusy:false,commentsError:"",commentRetryAppend:false,commentsNotice:"",commentsEnabled:null,commentCount:null,commentsPolicyVersion:0,canModerate:false,commentHasMore:false,commentCursor:null,editorialCommentItems:[],aiLabel:"",ownerBusy:false,ownerWriteUnknown:false,ownerError:"", loadAttempt: attempt, socialEnabled: false, socialBusy: false, socialLoading: false, social: emptyCommunity, threads: [], following: false, followBusy:false,followError: "", item: null, media: [], video:null,videoHeightRpx:1000,videoInitialTime:0,videoEventId:"",imageEventId:"", mediaIndex: 0, galleryHeight:1000, mediaError:"",shareId: "", loading: true, errorKind: "none", errorTitle: "", error: "", ...retained });
+    this.setData({shareOverlay:'',shareReady:false,sharePreparing:false,viewerHasSession:Boolean(getApp<IAppOption>().globalData.sessionToken),composerEventId:++this.composerSequence,commentsLoading:false,commentsBusy:false,commentsError:"",commentRetryAppend:false,commentsNotice:"",commentsEnabled:null,commentCount:null,commentsPolicyVersion:0,canModerate:false,commentHasMore:false,commentCursor:null,editorialCommentItems:[],aiLabel:"",ownerBusy:false,ownerWriteUnknown:false,ownerError:"", loadAttempt: attempt, socialEnabled: false, socialBusy: false, socialLoading: false, social: emptyCommunity, threads: [], following: false, followBusy:false,followError: "", followReadError:"", followReading:false, socialReadError:"", item: null, media: [], video:null,videoHeightRpx:1000,videoInitialTime:0,videoEventId:"",imageEventId:"", mediaIndex: 0, galleryHeight:1000, mediaRounds:[],videoRound:0,mediaError:"",shareId: "", loading: true, errorKind: "none", errorTitle: "", error: "", ...retained });
     try {
       const editorial = editorialStory(this.data.id);
       if (!editorial && isBundledEditorialId(this.data.id)) {
@@ -319,7 +333,7 @@ Page({
           void this.prepareShare(attempt);
         }catch(error){if(this.recoverExpiredEditorialRead(attempt,token))return;this.dropChangedArticleOwner(attempt);if(this.currentArticleLoad(attempt,token)){const missing=(error as {status?:number}).status===404;
           this.clearArticlePresentation();
-          this.setData({loading:false,errorKind:missing?"missing":"load",errorTitle:missing?"这篇精选暂不可见":"暂时无法加载精选",error:missing?"内容已撤回或尚未发布。":"请检查网络后重试。"});}}
+          this.setData({loading:false,errorKind:missing?"missing":"load",errorTitle:missing?"这篇精选暂不可见":"暂时无法加载精选",error:missing?"内容已撤回或尚未发布。":"请检查网络连接。"});}}
         return;
       }
       if (editorial) {
@@ -342,7 +356,7 @@ Page({
     }
     catch (error) {
       this.dropChangedArticleOwner(attempt);
-      if (this.data.pageAlive && this.data.loadAttempt === attempt) this.setData({ item: null, shareId: "", loading: false, errorKind: "load", errorTitle: "暂时无法加载故事", error: "请检查网络后重新加载。" });
+      if (this.data.pageAlive && this.data.loadAttempt === attempt) this.setData({ item: null, shareId: "", loading: false, errorKind: "load", errorTitle: "暂时无法加载故事", error: "请检查网络连接。" });
     }
   },
   syncCommentDraftOwner() {
@@ -686,16 +700,20 @@ Page({
     }finally{if(this.currentCommentIntent(intent)&&epoch===this.blockReadEpoch){this.setData({blocksBusy:false});this.finishEditorialCommentAction(intent);}}
   },
   async loadFollow() {
-    const attempt = this.data.loadAttempt;
-    this.setData({ following: false, followError: "" });
-    if (!this.data.socialEnabled || !getApp<IAppOption>().globalData.sessionToken) return;
+    const {loadAttempt,authorId}=this.data;
+    const token=getApp<IAppOption>().globalData.sessionToken;
+    if (!this.data.socialEnabled || !token || this.data.editorialSource || this.data.followBusy || this.data.followReading) return;
+    const current=()=>this.data.pageAlive && !this.data.leaving && this.data.loadAttempt===loadAttempt &&
+      this.data.authorId===authorId && token===getApp<IAppOption>().globalData.sessionToken;
+    this.setData({followReading:true,followReadError:""});
     try {
       const follows = await request<string[]>({ path: "/v1/me/follows", authMode: "optional" });
-      if (this.data.pageAlive && attempt === this.data.loadAttempt) this.setData({ following: follows.includes(this.data.authorId) });
-    } catch { if (this.data.pageAlive && attempt === this.data.loadAttempt) this.setData({ followError: "暂时无法查询关注状态" }); }
+      if (current()) this.setData({ following: follows.includes(authorId), followError:"" });
+    } catch { if (current()) this.setData({ followReadError: "暂时无法查询关注状态" }); }
+    finally { if (this.data.pageAlive && this.data.loadAttempt===loadAttempt) this.setData({followReading:false}); }
   },
   async toggleFollow() {
-    if (this.data.loading || !this.data.socialEnabled || this.data.followBusy || !this.data.authorId || this.data.leaving) return;
+    if (this.data.loading || !this.data.socialEnabled || this.data.followBusy || this.data.followReading || this.data.followReadError || !this.data.authorId || this.data.leaving) return;
     if(this.data.editorialSource){
       if(this.data.item?.isMine)return;
       const token=getApp<IAppOption>().globalData.sessionToken;
@@ -721,6 +739,12 @@ Page({
     } catch (error) { if (this.data.pageAlive && attempt === this.data.loadAttempt) this.setData({ followError: (error as {title?:string}).title || "关注结果尚未确认，请先重新加载查看" }); }
     finally { if (this.data.pageAlive && attempt === this.data.loadAttempt) this.setData({ followBusy: false }); }
   },
+  recoverSocialRead() {
+    const d=this.data;
+    if (!d.pageAlive || d.leaving || !d.item || d.editorialSource || !d.socialReadError ||
+        d.loading || d.socialLoading || d.socialBusy || d.followBusy || d.socialError || d.draft) return;
+    void this.loadSocial();
+  },
   async loadSocial() {
     if(this.data.editorialSource){
       if(this.data.socialBusy||this.data.followBusy||this.data.loading)return;
@@ -729,7 +753,7 @@ Page({
     }
     if(!getApp<IAppOption>().globalData.sessionToken){this.setData({viewerHasSession:false,commentAuthenticated:false,threads:[],social:emptyCommunity,socialLoading:false,socialEnabled:false});return;}
     const attempt = this.data.loadAttempt;
-    this.setData({ socialLoading: true, socialError: "" });
+    this.setData({ socialLoading: true, socialReadError: "" });
     const token=getApp<IAppOption>().globalData.sessionToken;
     const current=()=>this.data.pageAlive&&attempt===this.data.loadAttempt&&token===getApp<IAppOption>().globalData.sessionToken;
     try {
@@ -740,9 +764,9 @@ Page({
       void this.loadFollow();
       const social = await prepareCommentAuthors(await request<CommunityView>({ path: `/v1/community/${encodeURIComponent(this.data.id)}`, authMode: "optional" }));
       if (!current()) return;
-      this.setData({ social, threads: commentThreads(social.comments, this.data.expandedThreads) });
+      this.setData({ social, socialError:"", threads: commentThreads(social.comments, this.data.expandedThreads) });
     } catch {
-      if (current()) this.setData({ socialError: "暂时无法加载评论，点击重试" });
+      if (current()) this.setData({ socialReadError: "评论暂时无法加载" });
     } finally {
       if (this.data.pageAlive && attempt === this.data.loadAttempt) this.setData({ socialLoading: false,...(!current()?{viewerHasSession:Boolean(getApp<IAppOption>().globalData.sessionToken),threads:[],social:emptyCommunity,socialEnabled:false}:{}) });
     }
@@ -860,11 +884,24 @@ Page({
       &&this.data.media.length>0;
   },
   currentImageEvent(event:WechatMiniprogram.CustomEvent):boolean {
-    return this.currentGalleryIdentity(event.currentTarget.dataset.imageIdentity)&&this.data.media.includes(String(event.currentTarget.dataset.src||""));
+    const {index,round,imageIdentity,src}=event.currentTarget.dataset,i=Number(index);
+    return this.currentGalleryIdentity(imageIdentity)&&this.data.media[i]===src&&!!src&&Number(round??0)===(this.data.mediaRounds[i]??0);
   },
-  mediaFailed(event:WechatMiniprogram.CustomEvent){if(this.currentImageEvent(event))this.setData({mediaError:"图片加载失败，请重新加载。"});},
+  mediaFailed(event:WechatMiniprogram.CustomEvent){
+    if(!this.currentImageEvent(event))return;
+    const {loadAttempt,imageEventId,media,mediaRounds}=this.data,token=getApp<IAppOption>().globalData.sessionToken;
+    const index=Number(event.currentTarget.dataset.index),round=mediaRounds[index]??0,src=media[index];
+    if(!this.currentArticleLoad(loadAttempt,token))return;
+    if(round>=2){this.setData({mediaError:"部分图片暂时无法显示。"});return;}
+    waitImage(this,String(index),round,()=>{
+      if(!this.currentArticleLoad(loadAttempt,token)||!this.currentGalleryIdentity(imageEventId)||src!==this.data.media[index]||(this.data.mediaRounds[index]??0)!==round)return;
+      const next=this.data.media.map((_,i)=>i===index?round+1:this.data.mediaRounds[i]??0);
+      this.setData({mediaRounds:next});
+    });
+  },
   mediaLoaded(event: WechatMiniprogram.CustomEvent) {
     if(!this.readVisible||!this.data.pageAlive||this.data.leaving||(this.data.editorialSource&&!this.currentImageEvent(event)))return;
+    stopImageWait(this,String(event.currentTarget.dataset.index));
     // Geometry is locked before publication; later/offscreen images cannot move the text.
   },
   beginGalleryTouch(event:WechatMiniprogram.TouchEvent) {

@@ -119,7 +119,9 @@ export async function officerCommand<T=any>(owner:string,action:string,input:Rec
 }
 export async function resolveOfficerPending(p:OfficerPending,abandon=false){
  const result=await request<{state:string;redacted?:boolean}>({path:`/v1/me/sharing-officer/commands/${p.key}${abandon?'/abandon':''}`,...(abandon?{method:'POST' as const}:{})});
- if(result.state==='completed'||result.state==='abandoned')clearOfficerPending(p);return result;
+ if(result?.state==='completed'||result?.state==='abandoned')clearOfficerPending(p);
+ else if(result?.state!=='not_found')throw {title:'上次操作待核对，请稍后查询'};
+ return result;
 }
 export function officerRead<T=any>(page:object,path:string){return pageRead<T>(page,{path});}
 

@@ -25,7 +25,7 @@ describe("native management layout and operation guards", () => {
     expect(source).toContain("运单号用文本格式");
     expect(source).toContain('bindtap="chooseXlsx" disabled="{{busy || batchLocked}}"');
     expect(source).toContain('bindtap="submit" disabled="{{busy || !confirmed}}"');
-    expect(source).toContain("重试原批次");
+    expect(source).toContain("确认登记原批次");
     expect(source).toContain('bindtap="reconcileBatch" disabled="{{busy}}"');
     expect(source).toContain('bindtap="newBatch" disabled="{{busy || batchPending}}"');
   });

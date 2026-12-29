@@ -1,3 +1,4 @@
+import {stopImageWait,waitImage} from "../../services/image-recovery";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { requireGuestCommunityAccess } from "../../services/api";
 import { retainReadPresentation } from "../../services/read-presentation";
@@ -18,7 +19,7 @@ Page({
   dismissNativeKeyboardOnTap,
   readRevision:commerceContextRevision(),readVisible:true,lastSessionToken:"",bioAttempt:0,
   data:{chromeStyle:currentChromeStyle(),mine:false,authorId:"",author:null as CommunityAuthor|null,badgeIntro:false,
-    feedColumns:projectFeedCards([]),nextCursor:null as string|null,
+    coverRounds:[] as number[],feedColumns:projectFeedCards([]),nextCursor:null as string|null,
     loading:true,loadingMore:false,busy:false,navigating:false,error:"",moreError:"",invalidId:false,epoch:0,
     bioOpen:false,bioDraft:"",bioBusy:false,bioError:"",bioVersion:0,bioConflict:false},
   onLoad(query:Record<string,string|undefined>){
@@ -35,7 +36,7 @@ Page({
     this.setData({loadingMore:false,busy:false,navigating:false});
     void this.load();
   },
-  onHide(){this.readVisible=false;stopWatchingSessionRejection(this);this.data.epoch+=1;this.bioAttempt+=1;cancelPageReads(this);this.setData({bioBusy:false,badgeIntro:false});},
+  onHide(){stopImageWait(this);this.readVisible=false;stopWatchingSessionRejection(this);this.data.epoch+=1;this.bioAttempt+=1;cancelPageReads(this);this.setData({bioBusy:false,badgeIntro:false});},
   onUnload(){this.onHide();stories.delete(this);},
   onResize(){this.setData({chromeStyle:currentChromeStyle()});},
   onAuthorAvatarLoad(event: WechatMiniprogram.BaseEvent) {
@@ -46,7 +47,7 @@ Page({
     if (claimIdentityBadgeIntro(author.id, author.identityBadge)) this.setData({badgeIntro:true});
   },
   current(epoch:number,token:string){return this.readVisible&&epoch===this.data.epoch&&token===getApp<IAppOption>().globalData.sessionToken&&this.readRevision===commerceContextRevision();},
-  clearProfile(){stories.delete(this);this.data.epoch+=1;this.setData({author:null,badgeIntro:false,feedColumns:projectFeedCards([]),nextCursor:null,bioOpen:false,bioDraft:"",bioError:"",bioVersion:0,bioConflict:false,loadingMore:false,busy:false,bioBusy:false});},
+  clearProfile(){stopImageWait(this);stories.delete(this);this.data.epoch+=1;this.setData({author:null,badgeIntro:false,feedColumns:projectFeedCards([]),nextCursor:null,bioOpen:false,bioDraft:"",bioError:"",bioVersion:0,bioConflict:false,loadingMore:false,busy:false,bioBusy:false});},
   returnUrl(){return this.data.mine?"/pages/community-author/index?mine=1":`/pages/community-author/index?id=${encodeURIComponent(this.data.authorId)}`;},
   recoverExpiredRead(epoch:number,token:string){
     if(!this.readVisible||epoch!==this.data.epoch)return false;
@@ -63,6 +64,7 @@ Page({
     if(this.data.mine&&!requireMemberAccess(this.returnUrl()))return;
     const id=this.data.authorId;
     if(!this.data.mine&&!editorialIdentifier(id)){this.setData({loading:false,invalidId:true,error:"作者主页链接无效，请返回社区。"});return;}
+    stopImageWait(this);
     const epoch=++this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
     this.readRevision=commerceContextRevision();this.lastSessionToken=token;
     const preserve=retainReadPresentation(this,`${this.data.mine}:${id}`)&&Boolean(this.data.author);
@@ -72,7 +74,7 @@ Page({
       const result=await readCommunityProfile(this,id,this.data.mine);
       if(this.recoverExpiredRead(epoch,token)||!this.current(epoch,token))return;
       stories.set(this,result.items);
-      this.setData({...feedColumnPatch(this.data.feedColumns,projectFeedCards(result.items)),author:result.author,nextCursor:result.nextCursor,loading:false,
+      this.setData({coverRounds:[],...feedColumnPatch(this.data.feedColumns,projectFeedCards(result.items)),author:result.author,nextCursor:result.nextCursor,loading:false,
         ...(!canEditCommunityBio(result.author)&&this.data.bioOpen?{bioOpen:false,bioDraft:"",bioError:"",bioVersion:0,bioConflict:false}:{})});
       void this.loadHiddenCovers(result.items,epoch,token);
     }catch(error){
@@ -84,11 +86,34 @@ Page({
       this.setData({loading:false,error:message(error,"作者资料暂时无法加载，请重试。")});
     }
   },
+  authorCoverFailed(event:WechatMiniprogram.BaseEvent){
+    const {id,index,round,epoch}=event.currentTarget.dataset,i=Number(index);
+    const token=this.lastSessionToken,item=stories.get(this)?.[i],count=Number(round);
+    if(!item?.image||item.id!==id||!this.current(Number(epoch),token)||(this.data.coverRounds[i]??0)!==count)return;
+    this.waitCover(item,i,count,Number(epoch),token);
+  },
+  waitCover(item:FeedCard,i:number,count:number,epoch:number,token:string){
+    waitImage(this,item.id,count,()=>{
+      if(!this.current(epoch,token)||stories.get(this)?.[i]!==item||this.data.error||(this.data.coverRounds[i]??0)!==count)return;
+      const patch:WechatMiniprogram.IAnyObject={[`coverRounds[${i}]`]:count+1};
+      if(item.hidden){
+        item.image="";
+        patch[`feedColumns[${i%2}][${i>>1}].image`]="";
+      }
+      this.setData(patch);
+      if(item.hidden)void this.loadHiddenCovers([item],epoch,token);
+    });
+  },
   async loadHiddenCovers(items:readonly FeedCard[],epoch:number,token:string){
     const author=this.data.author;
     if(!this.data.mine||!author?.isMine||!token)return;
     const covers=await Promise.all(items.filter(item=>item.hidden&&item.hiddenCoverId).map(async item=>{
-      const image=await readHiddenCover(this,author.id,item.id,item.hiddenCoverId!).catch(()=>"");
+      const image=await readHiddenCover(this,author.id,item.id,item.hiddenCoverId!).catch(error=>{
+        const i=stories.get(this)?.indexOf(item)??-1,status=Number(error?.status);
+        if(i>=0&&this.current(epoch,token)&&(!status||status>=500||status===408||status===429))
+          this.waitCover(item,i,this.data.coverRounds[i]??0,epoch,token);
+        return "";
+      });
       return [item.id,image] as const;
     }));
     if(this.recoverExpiredRead(epoch,token)||!this.current(epoch,token)||this.data.author?.id!==author.id)return;

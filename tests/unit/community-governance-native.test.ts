@@ -36,3 +36,28 @@ it('rechecks the queue once after an uncertain decision without resending that d
  expect(m.read).toHaveBeenCalledOnce();
  expect(p.data.notice).toContain('核对最新状态');
 });
+it.each(['cancel','rejection','hidden','unloaded','revision'])('does not submit an interrupted moderation decision after %s',async change=>{
+ let finish!:(result:unknown)=>void,fail!:(error:unknown)=>void;
+ m.modal.mockReturnValueOnce(new Promise((ok,no)=>{finish=ok;fail=no;}));
+ const first=p.decideGovernance(tap('dismiss'));await p.decideGovernance(tap('hide_post'));
+ expect(m.modal).toHaveBeenCalledOnce();expect(m.modal).toHaveBeenCalledWith(expect.objectContaining({editable:true}));
+ if(change==='hidden')p.onHide();
+ if(change==='unloaded')p.onUnload();
+ if(change==='revision')m.revision++;
+ if(change==='rejection')fail(new Error('synthetic modal failure'));
+ else finish({confirm:change!=='cancel',content:'合成核对说明'});
+ finish({confirm:true,content:'迟到的确认'});
+ await first;expect(m.write).not.toHaveBeenCalled();expect(wx.showToast).not.toHaveBeenCalled();
+ expect(p.data.busy).toBe(false);
+ if(['hidden','unloaded','revision'].includes(change))expect(p.data.governanceItems).toEqual([]);
+});
+it('does not submit a second moderation command or show completion if the first returns after hide',async()=>{
+ let done!:(result:unknown)=>void;
+ m.write.mockReturnValueOnce(new Promise(ok=>{done=ok;}));
+ const work=p.decideGovernance(tap('hide_post'));
+ await Promise.resolve();await Promise.resolve();
+ expect(m.write).toHaveBeenCalledOnce();await p.decideGovernance(tap('dismiss'));
+ p.onHide();done({});await work;
+ expect(m.write).toHaveBeenCalledOnce();expect(m.modal).toHaveBeenCalledOnce();expect(wx.showToast).not.toHaveBeenCalled();
+ expect(p.data).toMatchObject({governanceItems:[],busy:false,notice:''});
+});

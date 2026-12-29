@@ -1,1 +1,1 @@
-{"navigationStyle":"custom","disableScroll":false,"backgroundColor":"#faf7fb"}
+{"usingComponents":{"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index"},"navigationStyle":"custom","disableScroll":false,"backgroundColor":"#faf7fb"}

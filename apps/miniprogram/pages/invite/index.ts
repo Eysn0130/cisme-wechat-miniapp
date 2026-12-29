@@ -61,7 +61,7 @@ Page({
   },
   onUnload() { this.clearShareTimer();this.data.pageAlive = false; this.data.attempt += 1; },
   async load(event?: WechatMiniprogram.TouchEvent) {
-    if (event?.type) clearAuthenticationRedirectSuppression();
+    if (event?.type && event.type !== "recover") clearAuthenticationRedirectSuppression();
     this.clearShareTimer();
     const attempt = this.data.attempt + 1;
     const token = getApp<IAppOption>().globalData.sessionToken;
@@ -81,7 +81,8 @@ Page({
       const active = invitations.find((link) => link.state === "active");
       const referralAvailable=commercial.canShare===true&&commercial.officer?.state==='active';
       this.setData({ invitationReady:true,displayName: member.display_name || "CISME 会员",memberAvatar,memberBadge:member.displayIdentity??'',shareId: active?.shareId ?? "",officerShareId:'', shareCode: active ? shortCode(active.shareId) : "待生成", expiresAt: active?.expiresAt ?? "", commercialEligible:referralAvailable,referralAvailable,referralCode:commercial.officer?.referralCode||'',referralError:'', history: invitationRows(invitations), loading: false });
-      if (active || referralAvailable) void this.prepareCurrentShare(attempt);
+      // Retrying a failed history read leaves link creation to the existing share action.
+      if (event?.type !== "recover" && (active || referralAvailable)) void this.prepareCurrentShare(attempt);
     } catch {
       if (this.data.pageAlive && attempt === this.data.attempt&&token===getApp<IAppOption>().globalData.sessionToken&&context===commerceContextRevision()) this.setData({ invitationReady:false,memberAvatar:defaultMemberAvatar,memberBadge:'',shareId:"",shareCode:"待生成",referralCode:"",commercialEligible:false,referralAvailable:false,history:[],loading: false, error: "暂时无法加载邀请记录，请重试。" });
     }

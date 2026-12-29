@@ -1,1 +1,1 @@
-{"navigationBarTitleText":"登录","navigationBarTextStyle":"white","usingComponents":{"member-avatar":"/components/member-avatar/index"}}
+{"navigationBarTitleText":"登录","navigationBarTextStyle":"white","usingComponents":{"read-notice":"/components/read-notice/index","member-avatar":"/components/member-avatar/index"}}

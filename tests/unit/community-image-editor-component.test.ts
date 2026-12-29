@@ -24,13 +24,13 @@ beforeEach(async()=>{
     getFileSystemManager:()=>({getFileInfo:vi.fn((options:any)=>{const file=files.get(options.filePath);if(file)options.success({size:file.size});else options.fail({errMsg:"missing file"});}),
       readFile:vi.fn((options:any)=>{const file=files.get(options.filePath);if(file)options.success({data:new Uint8Array(file.bytes).buffer});else options.fail({errMsg:"missing file"});})})};
   Object.assign(globalThis,{wx:wxMock,getApp:()=>({globalData:{sessionToken:token}}),getCurrentPages:()=>[{route:currentRoute}],Component:(value:any)=>{definition=value;}});
-  await import("../../apps/miniprogram/components/community-image-editor/index");makeComponent();
+  await import("../../apps/miniprogram/pages/community-compose/components/community-image-editor/index");makeComponent();
 });
 afterEach(()=>{definition.lifetimes.detached.call(component);vi.unstubAllGlobals();});
 
 describe("local community image-editor component",()=>{
   it("keeps one footer action outside vertically scrolling tools and hides thumbnails while a tool is open",async()=>{
-    const [markup,styles]=await Promise.all([readFile(resolve("apps/miniprogram/components/community-image-editor/index.wxml"),"utf8"),readFile(resolve("apps/miniprogram/components/community-image-editor/index.wxss"),"utf8")]);
+    const [markup,styles]=await Promise.all([readFile(resolve("apps/miniprogram/pages/community-compose/components/community-image-editor/index.wxml"),"utf8"),readFile(resolve("apps/miniprogram/pages/community-compose/components/community-image-editor/index.wxss"),"utf8")]);
     const ancestors:string[]=[];let footerParents:string[]|null=null;
     for(const match of markup.matchAll(/<(\/?)(view|scroll-view)\b[^>]*>/g)){const tag=match[0];if(match[1])ancestors.pop();else{if(/class="image-editor-footer"/.test(tag))footerParents=[...ancestors];if(!tag.endsWith("/>"))ancestors.push(match[2]!);}}
     expect(footerParents).toEqual(["view"]);

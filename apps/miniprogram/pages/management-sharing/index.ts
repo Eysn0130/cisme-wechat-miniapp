@@ -51,6 +51,9 @@ function revoked(error:unknown){
  const failure=error as {code?:string;status?:number};
  return failure?.code==='CAPABILITY_REQUIRED'||[401,403,404].includes(Number(failure?.status));
 }
+function reducedScope(before:Record<string,boolean>|null,next?:Record<string,boolean>){
+ return !!(before&&next&&Object.keys(next).some(key=>before[key]===true&&next[key]===false));
+}
 Page({
   dismissNativeKeyboardOnTap,
  alive:false,visible:false,epoch:0,reviewAttempt:0,historyAttempt:0,session:'',context:0,target:{buyerId:'',memberId:'',orderId:'',tab:''},openedTarget:false,syncTimer:undefined as ReturnType<typeof setTimeout>|undefined,syncCount:0,
@@ -73,8 +76,14 @@ Page({
   if(this.alive&&this.visible&&epoch===this.epoch)this.clearAccess('登录状态已变化，请重新登录');
   return false;
  },
- async load(more=false){if(!this.current())return;const epoch=++this.epoch;this.setData({loading:true,error:''});try{
+ async load(more=false):Promise<void>{if(!this.current())return;const epoch=++this.epoch;this.setData({loading:true,error:''});try{
   const authority=await authorityProjection(this);if(!this.checkOwner(epoch))return;const has=(c:string)=>authority.capabilities.includes(c as any),tabs=[];
+  // A role can still open this tab after losing access to private fields.
+  // Discard the old cursor and cards before the next read, even if that read fails.
+  if(reducedScope(this.data.scope,{profile:has('member.profile.read'),points:has('commerce.money.reconcile'),
+     manage:has('member.manage'),configure:has('commission.rate.manage'),read:has('commission.read'),finance:has('commission.settlement.approve')})){
+   this.closeAll();this.setData({...empty});more=false;
+  }
   if(has('member.manage')||has('commission.read'))tabs.push({id:'officers',label:'分享官'});if(has('commission.rate.manage'))tabs.push({id:'policy',label:'规则'});if(has('commission.read')||has('commission.settlement.approve'))tabs.push({id:'orders',label:'推广订单'});
   if(this.target.memberId){const allowed=new Set(['officers','orders']);for(let i=tabs.length-1;i>=0;i--)if(!allowed.has(tabs[i]!.id))tabs.splice(i,1);}
   if(!tabs.length)throw {code:'CAPABILITY_REQUIRED',title:'当前账号没有分享官管理权限'};const tab=tabs.some(t=>t.id===this.data.tab)?this.data.tab:tabs[0]!.id;
@@ -83,6 +92,8 @@ Page({
   const section=tab;
   const orderId=section==='orders'?this.target.orderId:'';
   const result=await officerRead(this,`/v1/management/sharing-officer?section=${section}&limit=20${tab==='officers'?'&filter='+this.data.filter:''}${more&&this.data.nextCursor?'&cursor='+encodeURIComponent(this.data.nextCursor):''}${this.target.memberId?'&memberId='+encodeURIComponent(this.target.memberId):''}${orderId?'&orderId='+encodeURIComponent(orderId):''}`);if(!this.checkOwner(epoch))return;
+  if(this.data.memberId&&this.data.memberId!==result.memberId){this.clearAccess('登录状态已变化，请重新登录');return;}
+  if(more&&reducedScope(this.data.scope,result.scope)){this.clearAccess('');return this.load();}
   const page:any[]=result.items??[];
   const rows=tab==='officers'?await Promise.all(page.map(prepareOfficerRow)):page.map(viewRow);
   if(!this.checkOwner(epoch))return;
@@ -118,10 +129,15 @@ Page({
   void this.load();
  },
  edit(e:WechatMiniprogram.CustomEvent){const field=String(e.currentTarget.dataset.field);
+  if(!this.current()||this.data.busy||this.data.pending||!this.data.sheet)return;
   if(field==='rate'&&fixedCommission(this.data.policy))return;
-  if(['reason','rate','days','attributionDays','reference','recoveryAmount','receivedAmount','taxAdjustment'].includes(field)&&!this.data.busy)this.setData({[field]:String(e.detail.value)});},
- pick(e:WechatMiniprogram.CustomEvent){const field=String(e.currentTarget.dataset.field);if(['durationIndex','priorityIndex'].includes(field))this.setData({[field]:Number(e.detail.value)});},
- toggle(e:WechatMiniprogram.CustomEvent){this.setData({enabled:Boolean(e.detail.value)});},
+  if(['reason','rate','days','attributionDays','reference','recoveryAmount','receivedAmount','taxAdjustment'].includes(field))this.setData({[field]:String(e.detail.value)});},
+ pick(e:WechatMiniprogram.CustomEvent){
+  if(!this.current()||this.data.busy||this.data.pending||this.data.sheet!=='policy')return;
+  const field=String(e.currentTarget.dataset.field),index=Number(e.detail.value);
+  if(['durationIndex','priorityIndex'].includes(field)&&[0,1].includes(index))this.setData({[field]:index});},
+ toggle(e:WechatMiniprogram.CustomEvent){
+  if(this.current()&&!this.data.busy&&!this.data.pending&&this.data.sheet==='policy')this.setData({enabled:Boolean(e.detail.value)});},
  openPolicy(){
   const p=this.data.policy;
   if(!p||this.target.memberId||!this.data.scope?.configure||this.data.busy||this.data.pending||this.data.loading)return;
@@ -142,6 +158,7 @@ Page({
   try{
    const result=await officerRead(this,`/v1/management/sharing-officer?section=officer-detail&memberId=${encodeURIComponent(selected.memberId)}&version=${selected.version}`);
    if(!current())return;
+   if(reducedScope(this.data.scope,result.scope)){this.clearAccess('');await this.load();return;}
    if(result.memberId!==this.data.memberId||result.detail?.officer?.memberId!==selected.memberId||result.detail.officer.version!==selected.version){
     this.setData({reviewError:'申请已更新，请重新加载',reviewStale:true});
     return;
@@ -197,6 +214,7 @@ Page({
   try{
    const data=await officerRead(this,`/v1/management/sharing-officer/orders/${selected.id}?limit=20${more&&this.data.historyCursor?'&cursor='+encodeURIComponent(this.data.historyCursor):''}`);
    if(!current())return;
+   if(reducedScope(this.data.scope,data.scope)){this.clearAccess('');await this.load();return;}
    if(data.order?.id!==selected.id||!Array.isArray(data.items))throw {title:'订单详情暂不可用'};
    // Detail reads are order-scoped. Reapply the member filter if the beneficiary changed.
    if(data.order.officerCode!==selected.officerCode){

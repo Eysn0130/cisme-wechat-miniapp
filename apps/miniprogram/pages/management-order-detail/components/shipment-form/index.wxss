@@ -22,8 +22,6 @@
 .shipping-form__picker { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; width: 100%; font-size: .8125rem; }
 .shipping-form__picker-action { display: flex; align-items: center; gap: 6rpx; flex: none; color: var(--cisme-plum); }
 .shipping-form__caret { width: 30rpx; height: 30rpx; }
-.shipping-form__retry { margin: 0; font-weight: 400; }
-.shipping-form__message { color: var(--cisme-muted); font-size: var(--cisme-text-small); }
 .shipping-form__suggestions { display: flex; flex-wrap: wrap; gap: 6rpx 18rpx; }
 .shipping-form__text-button {
   display: flex; align-items: center; justify-content: center; min-height: var(--cisme-hit-target);

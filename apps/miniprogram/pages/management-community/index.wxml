@@ -8,8 +8,8 @@
     </view>
     <section-tabs fill="{{true}}" items="{{[{id:'recommend',label:'推荐'},{id:'featured',label:'精选'},{id:'hidden',label:'已下架'}]}}" value="{{tab}}" label="帖子展示位置" bindchange="selectTab" disabled="{{!!busyId}}"/>
     <view class="posts-summary"><text wx:if="{{total > 0}}" class="posts-summary__count">{{total}} 篇</text><button wx:if="{{ready&&!denied}}" class="text-button {{!!busyId?'control--disabled':''}}" bindtap="openEditorialComments" disabled="{{!!busyId}}">精选评论</button><button class="text-button {{!!busyId?'control--disabled':''}}" bindtap="openGovernance" disabled="{{!!busyId}}">举报与申诉</button></view>
-    <view wx:if="{{error}}" class="posts-error" aria-live="assertive"><text>{{error}}</text><button wx:if="{{!denied}}" class="text-button {{!!busyId?'control--disabled':''}}" bindtap="refresh" disabled="{{!!busyId}}">重试</button></view>
-    <view wx:if="{{loading&&!ready}}" class="posts-skeleton" aria-role="status" aria-label="正在读取帖子"><view wx:for="{{[0,1,2]}}" wx:key="*this" class="posts-skeleton__row"><view class="posts-skeleton__image"/><view class="posts-skeleton__copy"><view/><view/><view class="posts-skeleton__line--short"/></view></view></view>
+    <read-notice wx:if="{{error}}" message="{{error}}" disabled="{{!!busyId}}" busy="{{loading}}" read-key="{{(!denied && !ready && !busy && !selected) ? 'refresh' : ''}}" bind:recover="refresh"/>
+    <view wx:if="{{loading&&!ready}}" class="posts-skeleton" aria-role="status" aria-label="正在读取帖子"><view wx:for="{{[0,1,2]}}" wx:key="*this" class="posts-skeleton__row"><view class="posts-skeleton__image loading-bone"/><view class="posts-skeleton__copy"><view class="loading-bone"/><view class="loading-bone"/><view class="posts-skeleton__line--short loading-bone"/></view></view></view>
     <view wx:if="{{ready&&!rows.length&&!error}}" class="cisme-empty">
       <image class="cisme-empty__icon" src="{{q?'/assets/icons/magnifying-glass-ink.svg':'/assets/icons/note-pencil-plum.svg'}}" mode="aspectFit" aria-hidden="true"/>
       <text class="cisme-empty__title">{{q?'没有找到相关帖子':tab==='featured'?'还没有会员精选':tab==='hidden'?'暂无下架帖子':'暂无推荐帖子'}}</text>
@@ -32,7 +32,7 @@
         </view>
       </view>
     </view>
-    <view wx:if="{{loadingMore}}" class="posts-more" aria-role="status" aria-label="正在读取更多帖子"><view class="page-read-loading__indicator"/></view>
+    <view wx:if="{{loadingMore}}" class="posts-more" aria-role="status" aria-label="正在读取更多帖子"><read-skeleton shape="hint"/></view>
     <button wx:elif="{{nextCursor}}" class="text-button posts-more {{!!busyId?'control--disabled':''}}" bindtap="onReachBottom" disabled="{{!!busyId}}">查看更多</button>
   </view>
   <view wx:if="{{detail}}" class="post-detail-mask" bindtap="closeDetail" catchtouchmove="hold"><view class="post-detail" catchtap="hold" aria-role="dialog" aria-modal="{{true}}" aria-label="帖子详情">

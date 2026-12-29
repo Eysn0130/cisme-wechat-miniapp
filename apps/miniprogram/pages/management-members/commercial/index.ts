@@ -75,7 +75,7 @@ Page({
       return null;
     });
     if(!this.data.alive||attempt!==this.data.attempt||(token!==getApp<IAppOption>().globalData.sessionToken||this.lastRevision!==commerceContextRevision()))return;
-    if(!projection){this.setData({loading:false,error:"当前无法确认会员管理权限，请返回管理中心或重试。"});return;}
+    if(!projection){this.setData({loading:false,error:"暂时无法确认会员管理权限"});return;}
     if(projection.version!==1||!projection.managementAvailable||!hasCapability(projection,"member.profile.read")){
       this.revokeAccess({status:403});return;
     }

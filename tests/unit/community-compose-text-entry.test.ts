@@ -221,7 +221,7 @@ it("shows an explicit same-candidate continuation after backgrounding interrupts
   const confirming=page.confirmTextCard(confirmation(page));await flush();expect(page.pendingLocalText?.sent).toBe(false);expect(page.data).toMatchObject({busy:true,operation:"creating",loading:false,textCardHandoffPath:"/synthetic/card.png"});
   page.onHide();status.resolve({draftsEnabled:true,publicEnabled:false});await confirming;
   expect(creates()).toHaveLength(0);expect(page.data).toMatchObject({busy:false,operation:"idle",loading:false,textCardHandoffPath:"/synthetic/card.png"});
-  page.onShow();await flush();expect(creates()).toHaveLength(0);expect(page.data.error).toContain("重试继续");expect(page.data.textCardHandoffPath).toBe("/synthetic/card.png");
+  page.onShow();await flush();expect(creates()).toHaveLength(0);expect(page.data.error).toBe("创作已暂停，输入仍保留。");expect(page.data.textCardHandoffPath).toBe("/synthetic/card.png");
   m.request.mockImplementation(defaultRequest);page.retryLoad();await flush();expect(creates()).toHaveLength(1);expect(creates()[0]![0].idempotencyKey).toBe(key);expect(m.upload).toHaveBeenCalledOnce();expect(page.data.textCardHandoffPath).toBe("");
 });
 it.each(["body","save"])("shows real creating feedback for a no-image %s handoff and clears it after the response",async kind=>{

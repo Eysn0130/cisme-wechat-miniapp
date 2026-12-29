@@ -1,0 +1,113 @@
+{
+  "packageSourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "隔离列表的原生图片节点，使用正式公开素材验证实际加载",
+  "metrics": {
+    "samples": 160,
+    "animatedShine": true,
+    "transforms": 31,
+    "mixedObserved": true,
+    "intermediateOpacity": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "maxSimultaneousFetches": null,
+    "maxPendingSlots": 4,
+    "retryClicked": false,
+    "manualTarget": false,
+    "automaticRecovery": false,
+    "failedThenRecovered": false,
+    "allReady": true,
+    "refreshRetained": true,
+    "returnRetained": true,
+    "ringObserved": false,
+    "dimensionRatios": [
+      {
+        "i": 1,
+        "observed": 145.8,
+        "expected": 145.8
+      },
+      {
+        "i": 3,
+        "observed": 133.3,
+        "expected": 133.3
+      },
+      {
+        "i": 5,
+        "observed": 125,
+        "expected": 125
+      },
+      {
+        "i": 7,
+        "observed": 133.3,
+        "expected": 133.3
+      },
+      {
+        "i": 2,
+        "observed": 125,
+        "expected": 125
+      },
+      {
+        "i": 4,
+        "observed": 125,
+        "expected": 125
+      },
+      {
+        "i": 6,
+        "observed": 141.3,
+        "expected": 141.3
+      },
+      {
+        "i": 8,
+        "observed": 125,
+        "expected": 125
+      }
+    ],
+    "limits": "仅替换严格筛选的公开官方封面，合成标题与临时列表，未制造外部失败；原生图片回调不证明网络字节命中来源或传输并发。",
+    "recoveryObservation": {
+      "errorAt": null,
+      "loadedAt": null,
+      "autoRemountAt": null,
+      "instances": 1
+    },
+    "mixedMethod": "native-public-bindload",
+    "nativePublicLoads": [
+      2,
+      1,
+      3,
+      5,
+      4,
+      7,
+      6,
+      8
+    ]
+  },
+  "frames": [
+    {
+      "phase": "cold",
+      "sha256": "dcd38ca7e7449b5ff8221df8fb73b1e1af0ad70624209e08623d3c55dee76888"
+    },
+    {
+      "phase": "mixed",
+      "sha256": "8c844e0c7c94f2adc2cdcc80c8e711d2c21db0ec57a07d67c97f1aa0f9bf4d99"
+    },
+    {
+      "phase": "settled",
+      "sha256": "3d1775bffff65d52475923c88ea54d6675c07eb49dd116c08c639cbcdaef5af5"
+    },
+    {
+      "phase": "refresh",
+      "sha256": "1dc47a4acfb9e25aaad119991a683414600dc6daf04bd9085eb78cc538aa4b6e"
+    },
+    {
+      "phase": "returned",
+      "sha256": "40e5e4209a56fa2f7b1a0eed88854500a943006a11956e323c8ed4b8589849c7"
+    }
+  ]
+}

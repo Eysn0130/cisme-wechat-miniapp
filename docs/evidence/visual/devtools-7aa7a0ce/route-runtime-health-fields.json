@@ -1,0 +1,330 @@
+{
+  "packageSourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "隔离环境补充控件状态与四组内联弹层开合，仅核对输入与展示。系统键盘和微信原生可编辑对话框未取证，物流未向外部发出。",
+  "observations": [
+    {
+      "i": 3,
+      "at": "2026-12-29T16:00:17.739Z",
+      "route": "pages/account/index",
+      "requestedStates": [
+        "keyboard"
+      ],
+      "projectionOnly": true,
+      "sha256": "5793eb733b7fc2e54c1f942d9d50055c70c63b7a96488f916076e7af0eb9b9ea",
+      "note": "隔离合成样本，页面投影或只读筛选。合成输入、拒绝和同值失焦回调，拒绝提示保留。非微信审核、非系统键盘证据。"
+    },
+    {
+      "i": 34,
+      "at": "2026-12-29T16:00:22.623Z",
+      "route": "pages/community-compose/index",
+      "requestedStates": [
+        "keyboard"
+      ],
+      "projectionOnly": true,
+      "sha256": "48ba127ff7bcc0b47e62969c1ce1a389d5f678a7955af7fce1d6cdedf2b1dd48",
+      "note": "隔离合成样本，页面投影或只读筛选。仅投影无 ownerId 的临时编辑器，未走新建草稿接口。正文输入含换行，未保存或发布，未测系统键盘。"
+    },
+    {
+      "i": 1,
+      "at": "2026-12-29T16:00:27.225Z",
+      "route": "pages/home/index",
+      "requestedStates": [
+        "keyboard",
+        "modal"
+      ],
+      "projectionOnly": true,
+      "sha256": "47278e7fbb5ca9e4c2dce7b974d6334efafe55fe43b93dc4a852862af50236d1",
+      "note": "隔离合成样本，页面投影或只读筛选。editor 模式下仅展示日常护理输入，中断为模拟退出并取消，不代表系统窗口。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 6,
+      "at": "2026-12-29T16:00:32.258Z",
+      "route": "pages/rewards/index",
+      "requestedStates": [
+        "keyboard",
+        "modal"
+      ],
+      "projectionOnly": true,
+      "sha256": "c90620dd03e6de60a68e8d2082ce92dad06d07fd9f90da0621db409754d3fedb",
+      "note": "隔离合成样本，页面投影或只读筛选。合成礼遇详情，未真实确认收货或提交售后。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 7,
+      "at": "2026-12-29T16:00:38.438Z",
+      "route": "pages/management-rewards/index",
+      "requestedStates": [
+        "keyboard",
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "3eebeb174432581da86dd4e88b885093e8f921978c67ff0c5c31d227780e016a",
+      "note": "隔离合成样本，页面投影或只读筛选。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 11,
+      "at": "2026-12-29T16:00:44.612Z",
+      "route": "pages/points/index",
+      "requestedStates": [
+        "keyboard",
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "542ab5a8fafc96d410a8d3b3e7ff45aa3d401f877d396f4247a9aa22a6f22f27",
+      "note": "隔离合成样本，页面投影或只读筛选。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 12,
+      "at": "2026-12-29T16:00:50.638Z",
+      "route": "pages/post/index",
+      "requestedStates": [
+        "keyboard"
+      ],
+      "projectionOnly": false,
+      "sha256": "3c90c919fe8acaf7c60cbabb63fe0fab85890b5c67cf6d88c38b314763f4a128",
+      "note": "隔离合成样本，页面投影或只读筛选。只打开帖子评论编辑区，不唤起分享。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 13,
+      "at": "2026-12-29T16:00:57.232Z",
+      "route": "pages/product/index",
+      "requestedStates": [
+        "keyboard"
+      ],
+      "projectionOnly": true,
+      "sha256": "6fe9a37fa34ded1ef77459145a91c7f6830391c11510a461a97322f66c40d213",
+      "note": "隔离合成样本，页面投影或只读筛选。本地代理 editor 模式模拟可评价商品，不证明真实评价资格。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 16,
+      "at": "2026-12-29T16:01:02.467Z",
+      "route": "pages/order-detail/index",
+      "requestedStates": [
+        "keyboard",
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "841f49e493c9925a564ebb8cd481fe8395db7b85e14220370b88bdf88e814dab",
+      "note": "隔离合成样本，页面投影或只读筛选。只打开售后面板选择说明，不提交售后申请。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 24,
+      "at": "2026-12-29T16:01:08.373Z",
+      "route": "pages/management-product/index",
+      "requestedStates": [
+        "keyboard"
+      ],
+      "projectionOnly": false,
+      "sha256": "89251194a2c47be4b48ddcb72d73663fd6440eaee9e4af3f119ec4928518492e",
+      "note": "隔离合成样本，页面投影或只读筛选。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 26,
+      "at": "2026-12-29T16:01:13.580Z",
+      "route": "pages/management-order-detail/index",
+      "requestedStates": [
+        "keyboard"
+      ],
+      "projectionOnly": false,
+      "sha256": "b46d23ea907c572aef29c0758b5d256f3194342183867650847f3651a5ba4eea",
+      "note": "隔离合成样本，页面投影或只读筛选。仅输入更正物流的核对记录编号，不填写运单号或自动匹配承运商。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 31,
+      "at": "2026-12-29T16:01:18.159Z",
+      "route": "pages/management-members/commercial/index",
+      "requestedStates": [
+        "keyboard",
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "44e5bab412133c2374b659dd7f408ef02c9452363b5e2157e56007282c4074f1",
+      "note": "隔离合成样本，页面投影或只读筛选。全局费率表单只填写临时依据。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 32,
+      "at": "2026-12-29T16:01:22.640Z",
+      "route": "pages/management-member/index",
+      "requestedStates": [
+        "keyboard",
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "50ef2004a681bbf9532899eeba2697c89f1a66adbe6fbfe481006fbef27e20ef",
+      "note": "隔离合成样本，页面投影或只读筛选。会员费率表单只填写临时依据。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 36,
+      "at": "2026-12-29T16:01:27.673Z",
+      "route": "pages/community-author/index",
+      "requestedStates": [
+        "keyboard",
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "ad9c9dccfd590fd6231c393c04a7a494763a3594468c77ec308c40966a6bfeee",
+      "note": "隔离合成样本，页面投影或只读筛选。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 40,
+      "at": "2026-12-29T16:01:34.317Z",
+      "route": "pages/commission/index",
+      "requestedStates": [
+        "keyboard"
+      ],
+      "projectionOnly": true,
+      "sha256": "89c3fc7f3aae95e68e287c3a734c65e1bf824d6427fe25ad9c7d92d2438774f7",
+      "note": "隔离合成样本，页面投影或只读筛选。仅投影测试余额，转换金额输入后恢复，未发起转换或确认。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 41,
+      "at": "2026-12-29T16:01:40.572Z",
+      "route": "pages/management-privacy/index",
+      "requestedStates": [
+        "keyboard"
+      ],
+      "projectionOnly": false,
+      "sha256": "72adcf6f8dc78fe6f1e573da2d43e16560530b2a817aa44a0e4ad5f4f80ab1bf",
+      "note": "隔离合成样本，页面投影或只读筛选。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 42,
+      "at": "2026-12-29T16:01:47.097Z",
+      "route": "pages/aftersale/index",
+      "requestedStates": [
+        "keyboard",
+        "modal"
+      ],
+      "projectionOnly": true,
+      "sha256": "9028aa0fc6dc95cc488dcb289c467cbb675b088acc6844bc2d1405c95ea206ac",
+      "note": "隔离合成样本，页面投影或只读筛选。合成退货申请投影，只输入收件地址，未审批或提交。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 44,
+      "at": "2026-12-29T16:01:53.365Z",
+      "route": "pages/management-points/index",
+      "requestedStates": [
+        "keyboard",
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "0f1a041c7c1c40afab52e99e4228901f709cf28e0b33029af17de5a106e640b1",
+      "note": "隔离合成样本，页面投影或只读筛选。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 45,
+      "at": "2026-12-29T16:01:59.096Z",
+      "route": "pages/sharing-officer/index",
+      "requestedStates": [
+        "keyboard",
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "d2b55646e0574a5a4fe13990bdaefa2b7cef69b0c0f9a04d54ef141dd46edbc3",
+      "note": "隔离合成样本，页面投影或只读筛选。仅输入查找推荐人编号，没有查询、绑定或点击协议。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 47,
+      "at": "2026-12-29T16:02:03.529Z",
+      "route": "pages/management-community/index",
+      "requestedStates": [
+        "keyboard"
+      ],
+      "projectionOnly": false,
+      "sha256": "a986c9447d8489050a71e903d82bfbc3679321411de6e6c121d97cd8632a2a8a",
+      "note": "隔离合成样本，页面投影或只读筛选。自动化输入，控件值核对一致，未提交。未证明系统键盘出现、收起、候选词或遮挡。"
+    },
+    {
+      "i": 11,
+      "at": "2026-12-29T16:02:07.635Z",
+      "route": "pages/points/index",
+      "requestedStates": [
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "050a3d99f6ab0329b6dc75fc16113280133d81d17eaa3481d3fbbae4960dbf0b",
+      "note": "打开积分规则。已核实入口状态与控件尺寸。 仅核对小程序内联弹层，未采集系统对话框或系统键盘。"
+    },
+    {
+      "i": 11,
+      "at": "2026-12-29T16:02:09.076Z",
+      "route": "pages/points/index",
+      "requestedStates": [
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "3052a7773100cbabe4f6051a3a503ed2c80306265d17cf2d83224c74bd6af98b",
+      "note": "关闭后当前页恢复显示，原始业务数据保持不变。 仅核对小程序内联弹层，未采集系统对话框或系统键盘。"
+    },
+    {
+      "i": 13,
+      "at": "2026-12-29T16:02:12.315Z",
+      "route": "pages/product/index",
+      "requestedStates": [
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "902219f24bf71afd986f15c6b3e02170551515f7f4d573fa2af4ae9afacaf309",
+      "note": "打开规格选择，变更临时件数后取消。已核实入口状态与控件尺寸。 仅核对小程序内联弹层，未采集系统对话框或系统键盘。"
+    },
+    {
+      "i": 13,
+      "at": "2026-12-29T16:02:13.679Z",
+      "route": "pages/product/index",
+      "requestedStates": [
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "812986a3e36fa5f30bd6ab91e34d30526a32c3eec97a942c6a54f1db71fb2963",
+      "note": "关闭后当前页恢复显示，原始业务数据保持不变。 仅核对小程序内联弹层，未采集系统对话框或系统键盘。"
+    },
+    {
+      "i": 45,
+      "at": "2026-12-29T16:02:16.847Z",
+      "route": "pages/sharing-officer/index",
+      "requestedStates": [
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "4756dd85f335d8d20bc83c7a8fbc85294a5cf9daa4501c39bf34e70cfb2d429c",
+      "note": "只读打开协议，未勾选、未确认、未申请提取。 仅核对小程序内联弹层，未采集系统对话框或系统键盘。"
+    },
+    {
+      "i": 45,
+      "at": "2026-12-29T16:02:18.773Z",
+      "route": "pages/sharing-officer/index",
+      "requestedStates": [
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "75e2b06f243235d704a2be2c2ca2a76b8b78303b7c8abf440fd1a8e50ef78866",
+      "note": "关闭后协议仍未勾选。 仅核对小程序内联弹层，未采集系统对话框或系统键盘。"
+    },
+    {
+      "i": 47,
+      "at": "2026-12-29T16:02:22.032Z",
+      "route": "pages/management-community/index",
+      "requestedStates": [
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "0bb1bcc45f636eb586c97c283ede490907c369ed91d5f5c3774ef129bd4889b3",
+      "note": "查看首条社区帖子详情。已核实入口状态与控件尺寸。 仅核对小程序内联弹层，未采集系统对话框或系统键盘。"
+    },
+    {
+      "i": 47,
+      "at": "2026-12-29T16:02:23.362Z",
+      "route": "pages/management-community/index",
+      "requestedStates": [
+        "modal"
+      ],
+      "projectionOnly": false,
+      "sha256": "83facdca881e856de579681e68fea63929f527ee943c68bfc3d5f083f0cdcdb7",
+      "note": "关闭后当前页恢复显示，原始业务数据保持不变。 仅核对小程序内联弹层，未采集系统对话框或系统键盘。"
+    }
+  ],
+  "verifiedIME": false,
+  "systemModalVerified": false,
+  "requests": 95,
+  "writes": 0
+}

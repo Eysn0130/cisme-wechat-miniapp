@@ -64,10 +64,11 @@ describe("mini program submission flow safety", () => {
     expect(accountView).toMatch(/<\/checkbox-group>\s*<view class="account-legal-links">/);
     expect(accountView).toContain('disabled="{{loading || leaving || !legalTextsReady}}"');
     expect(accountView).toContain("暂时无法登录");
-    expect(accountView).toContain("协议暂时无法加载，请重试");
-    expect(accountView).toContain("协议信息暂不可用，请稍后重试");
-    expect(accountView).toContain("重新加载协议");
-    expect(accountView).toContain("协议暂未发布，请稍后重试");
+    expect(accountView).toContain("协议暂时无法加载");
+    expect(accountView).toContain("协议信息暂不可用");
+    expect(accountView).toContain('bind:recover="syncLegalDocuments"');
+    expect(accountView).not.toContain("重新加载协议");
+    expect(accountView).toContain("协议暂未发布");
   });
 
   it("keeps public entry APIs public while preventing no-session protected requests", async () => {
@@ -124,7 +125,8 @@ describe("mini program submission flow safety", () => {
     expect(home).toContain("this.load(retainMemberSnapshot(this))");
     expect(homeView).not.toContain('bindtap="retryLoad"');
     expect(homeView).toContain('bindtap="retryCareMutation"');
-    expect(recordsView).toContain('bindtap="retryLoad"');
+    expect(recordsView).toContain('bind:recover="retryUsageRecords"');
+    expect(recordsView).not.toContain('bind:retry=');
     for (const view of [homeView, recordsView]) {
       expect(view).not.toMatch(/<button[^>]*bindtap="load"[^>]*>重试<\/button>/);
     }
@@ -243,7 +245,7 @@ describe("mini program submission flow safety", () => {
     expect(post).toContain("gallery.ownerToken===token && gallery.media.length===display.images.length");
     expect(post).not.toContain("allowPublicBrowsing");
     expect(post).toContain("this.data.loadAttempt !== attempt");
-    expect(post).toContain('loadAttempt: attempt, socialEnabled: false, socialBusy: false, socialLoading: false, social: emptyCommunity, threads: [], following: false, followBusy:false,followError: "", item: null, media: [], video:null,videoHeightRpx:1000,videoInitialTime:0,videoEventId:"",imageEventId:"", mediaIndex: 0, galleryHeight:1000, mediaError:"",shareId: "", loading: true');
+    expect(post).toContain('loadAttempt: attempt, socialEnabled: false, socialBusy: false, socialLoading: false, social: emptyCommunity, threads: [], following: false, followBusy:false,followError: "", followReadError:"", followReading:false, socialReadError:"", item: null, media: [], video:null,videoHeightRpx:1000,videoInitialTime:0,videoEventId:"",imageEventId:"", mediaIndex: 0, galleryHeight:1000, mediaRounds:[],videoRound:0,mediaError:"",shareId: "", loading: true');
     expect(post).toContain('currentEditorial(attempt:number,token:string){return this.readVisible&&this.data.pageAlive&&this.data.loadAttempt===attempt&&token===getApp<IAppOption>().globalData.sessionToken;}');
     expect(post.slice(post.indexOf("onHide()"),post.indexOf("onUnload()"))).toContain('this.pauseVideo();');
     expect(post).toContain('this.readVisible=false;cancelPageReads(this);if(this.data.loading)this.clearArticlePresentation();if(this.data.editorialSource)this.clearPrivateComments();this.data.loadAttempt += 1;');

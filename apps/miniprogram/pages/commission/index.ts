@@ -96,7 +96,7 @@ Page({
     const groups=this.data.recordedGroups;
     const recordedEmpty=groups.length>0&&groups.every(group=>!group.loading&&!group.error&&!group.rows.length&&!group.nextCursor);
     if(kind){this.setData({recordedEmpty});return;}
-    // Pagination errors stay with their cursor. First-page failures share a single refresh.
+    // Pagination errors stay with their cursor. First-page failures share one warning.
     const failed=groups.filter(group=>group.error&&!group.nextCursor);
     const recordedFailure=failed.length?{
       title:failed.map(group=>group.title).join("、"),
@@ -110,7 +110,7 @@ Page({
     const current=()=>this.readCurrent(epoch,token,readEpoch);
     this.setData({recoveryLoading:true,recoveryError:""});
     try{const recoveryRows=await readCommerceRecovery(this,this.recoveryScope(),current);if(current())this.setData({recoveryRows,recoveryLoading:false});}
-    catch{if(current())this.setData({recoveryLoading:false,recoveryError:"上次操作暂时无法核对，请重试查询，不要重复申请。"});}
+    catch{if(current())this.setData({recoveryLoading:false,recoveryError:"上次操作尚未核实，请勿重复申请。"});}
   },
   async resolveRecovery(event:WechatMiniprogram.BaseEvent){
     const key=String(event.currentTarget.dataset.key??""),row=this.data.recoveryRows.find(item=>item.key===key);
@@ -172,7 +172,7 @@ Page({
     try{const status=validateRuntime(await orderRuntimeStatus(runtimeReadOwner(this)));
       if(!this.readCurrent(epoch,token,readEpoch)||attempt!==this.data.runtimeEpoch)return;
       this.setData(runtimeView(status));this.applyRuntime();
-    }catch{if(this.readCurrent(epoch,token,readEpoch)&&attempt===this.data.runtimeEpoch){clearPageScroll(this);this.setData({runtimeState:"error",runtimeCopy:"暂时无法确认操作状态，转换与结算暂不可用，请重试。",isolatedTransfer:false,isolatedCredit:false});}}
+    }catch{if(this.readCurrent(epoch,token,readEpoch)&&attempt===this.data.runtimeEpoch){clearPageScroll(this);this.setData({runtimeState:"error",runtimeCopy:"暂时无法确认操作状态，转换与结算暂不可用。",isolatedTransfer:false,isolatedCredit:false});}}
   },
   async loadRequests(epoch:number,token:string,cursor?:string){
     if(!this.data.visible||!this.data.coreReady)return;

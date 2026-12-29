@@ -142,7 +142,7 @@ it.each(['shopping','redeem'])('keeps a single reachable retry for an uncertain 
   const sheet=view.dom.querySelector('.offer-panel');
   expect(view.querySelector('.command-recovery')).toBeFalsy();
   expect(sheet.querySelectorAll('.offer-footer .primary')).toHaveLength(1);
-  expect(sheet.querySelector('.offer-footer .primary').textContent).toBe('重试原操作');
+  expect(sheet.querySelector('.offer-footer .primary').textContent).toBe('确认提交原操作');
   expect(sheet.querySelector('.offer-error').textContent).toContain('结果待核对');
   expect(sheet.querySelector('.offer-sheet-head .control--disabled')).toBeTruthy();
   page.setData({loading:true});
@@ -167,5 +167,5 @@ it.each(['shopping','redeem'])('keeps a single reachable retry for an uncertain 
   finish();
   await simulate.sleep(20);
   expect(view.querySelector('.offer-panel')).toBeFalsy();
-  expect(view.dom.textContent).not.toContain('重试原操作');
+  expect(view.dom.textContent).not.toContain('确认提交原操作');
 });

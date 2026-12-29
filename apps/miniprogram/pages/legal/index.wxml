@@ -16,10 +16,7 @@
     <view class="loading-shine"/>
   </view>
 </view>
-<view wx:if="{{error}}" class="state state--error" aria-live="polite">
-<text>{{error}}</text>
-<button class="text-button" bindtap="load">重新加载</button>
-</view>
+<read-notice wx:if="{{error}}" message="{{error}}" busy="{{loading}}" read-key="{{(!legalDoc) ? 'load' : ''}}" bind:recover="load"/>
 <view wx:if="{{legalDoc}}" class="legal-document">
 <view class="legal-title">{{legalDoc.title}}</view>
 <view class="legal-meta legal-version"><text>版本 {{legalDoc.version}}</text><text>运营主体：{{legalDoc.operator_name}}</text></view>

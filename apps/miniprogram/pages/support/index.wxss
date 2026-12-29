@@ -325,16 +325,7 @@
   height: 100%;
 }
 
-.support-media text {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  padding: 12rpx;
-  color: #6d6271;
-  background: rgba(255, 252, 255, .88);
-  font-size: var(--cisme-text-micro);
-}
+.support-media.control--disabled, .support-media.control--disabled:active { opacity:1; }
 
 .support-order-card,
 .support-order-card--static {
@@ -764,9 +755,6 @@
   height: 24rpx;
 }
 
-.support-picker-state--error {
-  color: #8d3150;
-}
 .return-card {
   width: 100%;
   padding: 22rpx 22rpx 0;

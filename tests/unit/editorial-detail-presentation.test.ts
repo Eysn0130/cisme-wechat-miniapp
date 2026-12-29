@@ -228,8 +228,10 @@ describe("native detail presentation preserves the authorized comments and sourc
   });
 
   it("fits media to bounded verified canvases and keeps non-intercepting pagination over the native swiper",()=>{
-    const gallery=markup.match(/<view\b[^>]*class="post-gallery"[^>]*>([\s\S]*?)<view wx:if="\{\{editorialSource && mediaError\}\}"/)?.[1];
+    const gallery=markup.match(/<view\b[^>]*class="post-gallery"[^>]*>([\s\S]*?)<read-notice wx:if="\{\{editorialSource && mediaError\}\}"/)?.[1];
     expect(gallery).toBeDefined();
+    expect(gallery).toContain('data-round="{{round}}"');
+    expect(markup).toContain('<read-notice wx:if="{{editorialSource && mediaError}}" message="{{mediaError}}"/>');
     expect(gallery).toMatch(/<image\b[^>]*class="post-cover"[^>]*mode="aspectFit"/);
     expect(gallery).toContain('data-image-identity="{{imageEventId}}"');
     expect(gallery).toContain('indicator-dots="{{false}}"');

@@ -489,6 +489,19 @@ describe("design QA evidence gate", () => {
     expect(status.structuralErrors).toContain(`DESIGN_QA_EVIDENCE_ROLE_COLLISION:${home}:default`);
   });
 
+  it("keeps the first decoded role and reports every later conflict in manifest order", async () => {
+    const root = await createEvidenceFixture(fillHome);
+    const original = await readFile(resolve(root, routeEvidence(home, "default")[0]!));
+    const repeated = [states[0]!, states[2]!, states.at(-1)!];
+    for (const state of repeated) {
+      await replaceEvidence(root, routeEvidence(home, state)[1]!, original, "image/png");
+    }
+    const result = await evaluateDesignQaEvidence(root);
+    expect(result.structuralErrors.filter(code => code.startsWith("DESIGN_QA_EVIDENCE_ROLE_COLLISION:")))
+      .toEqual(repeated.map(state => `DESIGN_QA_EVIDENCE_ROLE_COLLISION:${home}:${state}`));
+    expect(result.releaseReady).toBe(false);
+  });
+
   it("compares decoded pixels when file metadata differs between a reference and capture", async () => {
     const root = await createEvidenceFixture(fillHome);
     const [reference, native] = routeEvidence(home, "default");

@@ -4,7 +4,7 @@
   "backgroundColor": "#ffffff",
   "backgroundTextStyle": "dark",
   "onReachBottomDistance": 96,
-  "usingComponents": {
+  "usingComponents": {"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index",
     "points-celebration": "../../components/points-celebration/index",
     "member-avatar": "/components/member-avatar/index",
     "status-toast": "/components/status-toast/index"

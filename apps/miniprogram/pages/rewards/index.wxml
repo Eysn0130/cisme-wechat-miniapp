@@ -3,9 +3,9 @@
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="page page--stack rewards-page {{mode==='claim'?'rewards-page--claim':''}} {{reducedMotion?'rewards-page--still':''}}" style="{{chromeStyle}}">
  <view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">{{mode==='wallet'?'我的奖励':'领取订单'}}</text></view>
  <view class="reward-body" aria-hidden="{{surveyOpen||rulesOpen||returnOpen||productsOpen}}">
- <view wx:if="{{loading}}" class="reward-loading" aria-role="status" aria-label="正在读取奖励" aria-live="polite"><view class="page-read-loading__indicator"></view></view>
- <view wx:if="{{error}}" class="reward-error" aria-live="assertive"><text>{{error}}</text><button wx:if="{{!invalidInvitation && mode!=='claim'}}" class="action-text {{busy||loading?'control--disabled':''}}" bindtap="load" disabled="{{busy||loading}}">重试</button><button wx:if="{{!wallet&&(inviteToken||invalidInvitation)}}" class="action-text" bindtap="openWallet">我的奖励</button></view>
- <view wx:if="{{unknown}}" class="reward-recovery"><text class="reward-strong">核对上次操作</text><button wx:if="{{pending.kind==='claim'}}" class="primary {{busy?'primary--disabled':''}}" bindtap="retryPending" loading="{{busy}}" disabled="{{busy}}">重试领取</button><button class="action-text {{busy?'control--disabled':''}}" bindtap="cancelPending" disabled="{{busy}}">核对或取消待确认操作</button></view>
+ <view wx:if="{{loading&&!wallet&&!unknown&&!error}}" class="reward-loading" aria-role="status" aria-label="正在读取奖励" aria-live="polite"><read-skeleton shape="tickets"/></view>
+ <block wx:if="{{error}}"><read-notice message="{{error}}"/><button wx:if="{{!wallet&&(inviteToken||invalidInvitation)}}" class="action-text" bindtap="openWallet">我的奖励</button></block>
+ <view wx:if="{{unknown}}" class="reward-recovery"><text class="reward-strong">核对上次操作</text><button wx:if="{{pending.kind==='claim'}}" class="primary {{busy?'primary--disabled':''}}" bindtap="retryPending" loading="{{busy}}" disabled="{{busy}}">确认原领取申请</button><button class="action-text {{busy?'control--disabled':''}}" bindtap="cancelPending" disabled="{{busy}}">核对或取消待确认操作</button></view>
  <block wx:if="{{mode==='wallet'&&wallet}}">
   <view class="page-section-tabs"><section-tabs id="page-tabs" items="{{[{id:'rewards',label:'活动奖励'},{id:'coupons',label:'正装优惠'}]}}" value="{{tab}}" label="我的奖励" bindchange="changeTab" disabled="{{busy}}"/></view>
   <block wx:if="{{tab==='rewards'}}">

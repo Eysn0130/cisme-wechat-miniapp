@@ -1,3 +1,4 @@
+import { readSupportImages } from "../../services/support-media-read";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { SupportIdentityCache, supportOwnIdentity, type SupportSender } from '../../services/support-identity';
 import { defaultMemberAvatar } from '../../services/member-avatar';
@@ -30,7 +31,7 @@ import {
   type SupportThreadState
 } from "../../services/support-thread-state";
 
-type Attachment = { id: string; mimeType: string; sizeBytes: number; previewPath: string; localPath?: string };
+type Attachment = { id: string; mimeType: string; sizeBytes: number; previewPath: string; localPath?: string; previewFailed?: boolean };
 type OrderCard = { orderId: string; orderNumberTail: string; status: string; currency: "CNY"; totalCents: number; productName: string; productImage: string | null; itemSummary: string; statusLabel?: string; totalYuan?: string };
 type AftersaleCard={id:string;orderId:string;orderNumberTail:string;kind:'refund_only'|'return_refund';amountCents:number;
   refundCompleted?:boolean;lines:Array<{lineId:string;productName:string;skuLabel:string;quantity:number}>;amountLabel?:string;moreLines?:number};
@@ -180,7 +181,7 @@ Page({
         const sendAttempt:SendAttempt={id:pending.id,body:pending.body,mediaIds:[],linkedOrderId:pending.linkedOrderId,
           signature:this.sendSignature(pending.body,[],pending.linkedOrderId),expectedConversationId:pending.expectedConversationId??null,contextVersion:pending.contextVersion??0};
         this.setData({input:pending.body,sendAttempt,pendingMessage:this.pendingFrom(sendAttempt,'unknown'),
-          composerSendEnabled:true,error:'发送结果尚未确认，重试不会重复发送。'});
+          composerSendEnabled:true,error:'发送结果待确认，核对原消息不会重复发送。'});
       }
     }
     if(!this.data.input&&!this.data.sendAttempt&&!this.pendingRecovery){
@@ -199,11 +200,11 @@ Page({
     this.newTopicRevision += 1;
     this.stopAiReplyWait();
     cancelPageReads(this);
-    if (this.data.newTopicBusy) this.setData({ newTopicBusy: false, ...(this.data.newTopicAttempt ? { error: "新对话结果待确认，请点击「重试新对话」。", errorAction: "" } : {}) });
+    if (this.data.newTopicBusy) this.setData({ newTopicBusy: false, ...(this.data.newTopicAttempt ? { error: "新对话开启结果待核对，请选择「确认开启」。", errorAction: "" } : {}) });
     void this.publishPresence(false, false, true);
     if (this.data.sending && this.data.sendAttempt) this.setData({
       sending: false, pendingMessage: this.pendingFrom(this.data.sendAttempt, "unknown"),
-      error: "发送结果尚未确认，内容已保留，请重试。", errorAction: ""
+      error: "发送结果尚未确认，内容已保留，请核对原消息。", errorAction: ""
     });
     const interruptedUpload = this.data.uploadBusy && this.data.selectedImage
       ? { ...this.data.selectedImage, status: "failed" as const, error: "刚才的图片上传已中断，图片和文字都已保留。" }
@@ -329,7 +330,7 @@ Page({
         currency:order.currency,productName:order.lines[0]?.productName??'订单商品',productImage:nativeCatalogImage(order.lines[0]?.image),
         itemSummary:order.lines.map(line=>`${line.productName} · ${line.skuLabel} × ${line.quantity}`).join('；')};
       this.setData({selectedOrder:selected,composerSendEnabled:this.data.closedRights?Boolean(this.data.input.trim()):memberComposerCanSend(this.data.input,this.data.selectedImage,selected)});
-    }catch{if(current())this.setComposerState({error:this.data.closedRights?'订单暂时无法同步，请返回历史订单重试。':'关联订单暂时无法同步，可在下方选择订单。',errorAction:'sync'});}
+    }catch{if(current())this.setComposerState({error:this.data.closedRights?'订单暂未同步，可返回历史订单查看。':'关联订单暂时无法同步，可在下方选择订单。',errorAction:'sync'});}
   },
   clearPresenceTimer() { if (this.presenceTimer) clearTimeout(this.presenceTimer); this.presenceTimer = null; },
   identityPage(page: any) {
@@ -516,7 +517,7 @@ Page({
       void this.publishPresence(true, Boolean(this.data.input.trim()), true);
       this.startPolling();
     } catch {
-      if (this.owns(epoch, ownerToken)) this.setComposerState({ loading: false, error: "连接失败，请重试。", errorAction: "sync" });
+      if (this.owns(epoch, ownerToken)) this.setComposerState({ loading: false, error: "暂时无法连接客服。", errorAction: "sync" });
     }
   },
   async poll() {
@@ -559,13 +560,13 @@ Page({
       });
       if (incoming.length) this.downloadMedia(incoming);
       this.pollFailures = 0;
-      if (this.data.error === "消息暂时无法更新，请检查网络后重试。") this.setComposerState({ error: "", errorAction: "" });
+      if (this.data.error === "消息暂未更新，请检查网络。") this.setComposerState({ error: "", errorAction: "" });
       await this.markRead();
       void this.publishPresence(true, Boolean(this.data.input.trim()));
     } catch {
       this.pollFailures += 1;
       if (this.owns(epoch, ownerToken) && this.pollFailures >= 2 && !this.data.error)
-        this.setComposerState({ error: "消息暂时无法更新，请检查网络后重试。", errorAction: "sync" });
+        this.setComposerState({ error: "消息暂未更新，请检查网络。", errorAction: "sync" });
     }
     finally { this.pollInFlight = false; this.schedulePoll(); }
   },
@@ -749,7 +750,7 @@ Page({
           this.setComposerState({ sendAttempt: null, pendingMessage: null, composerSendEnabled: selected ? false : memberComposerCanSend(this.data.input, null, this.data.selectedOrder),
             ...(selected ? { selectedImage: { ...selected, mediaId: "", status: "failed", error: "图片已失效，请重传或移除。" } } : {}),
             error: "图片已失效，消息未发送。文字已保留，请重传或移除图片。", errorAction: "" });
-        } else this.setComposerState({ error: "发送结果尚未确认，内容已保留，请重试。", errorAction: "", pendingMessage: this.pendingFrom(sendAttempt, "unknown") });
+        } else this.setComposerState({ error: "发送结果尚未确认，内容已保留，请核对原消息。", errorAction: "", pendingMessage: this.pendingFrom(sendAttempt, "unknown") });
       }
     } finally {
       // A changed identity can invalidate ownership before another onShow.
@@ -812,7 +813,7 @@ Page({
       const candidate: SelectedImage = { localPath, size, mimeType, status: "uploading", progress: 0, mediaId: "", error: "" };
       this.setData({ selectedImage: candidate, composerSendEnabled: false });
       await this.uploadImage(candidate);
-    } catch (error) { if (current() && !isCancellation(error)) this.setComposerState({ error: "无法读取所选图片，请检查微信隐私权限后重试。", errorAction: "" }); }
+    } catch (error) { if (current() && !isCancellation(error)) this.setComposerState({ error: "无法读取图片，请检查微信隐私权限。", errorAction: "" }); }
     finally { this.choosingImage = false; }
   },
   async uploadImage(candidate?: SelectedImage | null) {
@@ -877,7 +878,7 @@ Page({
         productName: order.lines[0]?.productName ?? "订单商品", productImage: nativeCatalogImage(order.lines[0]?.image),
         itemSummary: order.lines.map((line) => `${line.productName} · ${line.skuLabel} × ${line.quantity}`).join("；") }));
       this.setData({ orderChoices: choices, orderPickerNextCursor: page.nextCursor ?? null, orderPickerLoading: false });
-    } catch { if (current()) this.setData({ orderPickerLoading: false, orderPickerError: "订单暂时无法加载，请重试。" }); }
+    } catch { if (current()) this.setData({ orderPickerLoading: false, orderPickerError: "订单暂时无法加载。" }); }
   },
   async loadMoreOrders() {
     const cursor = this.data.orderPickerNextCursor;
@@ -899,8 +900,8 @@ Page({
     } catch (error) {
       if(!current())return;
       if([401,403,404].includes((error as {status?:number})?.status??0)){
-        this.setData({orderChoices:[],orderPickerNextCursor:null,orderPickerError:"暂时无法查看订单，请确认身份后重试。"});
-      }else this.setData({orderPickerError:"后续订单暂时无法加载，请重试。"});
+        this.setData({orderChoices:[],orderPickerNextCursor:null,orderPickerError:"请先确认身份再查看订单。"});
+      }else this.setData({orderPickerError:"后续订单暂时无法加载。"});
     }
     finally { if (current()) this.setData({ orderPickerMoreBusy: false }); }
   },
@@ -923,29 +924,23 @@ Page({
   },
   openOrder(event: WechatMiniprogram.TouchEvent) { const id = String(event.currentTarget.dataset.id ?? ""); if (id) wx.navigateTo({ url: `/pages/order-detail/index?id=${encodeURIComponent(id)}` }); },
   downloadMedia(messages: readonly RawMessage[]) {
-    const epoch = this.lifecycleEpoch;
-    const ownerToken = sessionToken();
-    const conversationId = this.data.conversation?.id, contextVersion = this.data.contextVersion;
-    for (const message of messages) for (const attachment of message.attachments ?? []) {
-      if (attachment.localPath || !attachment.previewPath) continue;
-      const download = downloadPrivateMedia(attachment.previewPath,this.data.closedRights);
-      const abort = () => download.abort();
-      this.mediaDownloads.push(abort);
-      void download.promise.then((localPath) => {
-        if (!this.owns(epoch, ownerToken) || conversationId !== this.data.conversation?.id || contextVersion !== this.data.contextVersion) return;
-        const messageIndex = this.data.messages.findIndex((item) => item.id === message.id);
-        const attachmentIndex = this.data.messages[messageIndex]?.attachments.findIndex((item) => item.id === attachment.id) ?? -1;
-        if (messageIndex < 0 || attachmentIndex < 0) return;
-        this.data.messages[messageIndex]!.attachments[attachmentIndex]!.localPath = localPath;
-        this.setData({ [`messages[${messageIndex}].attachments[${attachmentIndex}].localPath`]: localPath });
-      }).catch(() => {}).finally(() => { this.mediaDownloads = this.mediaDownloads.filter((candidate) => candidate !== abort); });
-    }
+    const epoch = this.lifecycleEpoch, token = sessionToken(), version = this.data.contextVersion;
+    const conversationId = this.data.conversation?.id, closed = this.data.closedRights;
+    this.mediaDownloads ??= [];
+    readSupportImages(this, messages,
+      () => this.owns(epoch, token) && closed===this.data.closedRights && conversationId === this.data.conversation?.id && version === this.data.contextVersion,
+      path => downloadPrivateMedia(path, closed), "/v1/me/support/media/");
   },
   previewImage(event: WechatMiniprogram.TouchEvent) {
+    const token=sessionToken();
+    if (this.snapshotToken !== token || !this.owns(this.lifecycleEpoch, token)) return;
     const id = String(event.currentTarget.dataset.mediaId ?? "");
-    const attachments = this.data.messages.flatMap((message) => message.attachments).filter((attachment) => attachment.localPath);
-    const current = attachments.find((attachment) => attachment.id === id)?.localPath;
-    if (!current) { wx.showToast({ title: "图片正在加载，请稍后重试", icon: "none" }); return; }
+    const message = this.data.messages.find(item => item.attachments?.some(media => media.id === id));
+    const file = message?.attachments?.find(media => media.id === id);
+    if (!file || !message) return;
+    const current = file.localPath;
+    if (!current) return;
+    const attachments = this.data.messages.flatMap(item => item.attachments ?? []).filter(media => media.localPath);
     wx.previewImage({ current, urls: attachments.map((attachment) => attachment.localPath!) });
   },
   async requestHuman() {
@@ -978,7 +973,7 @@ Page({
           await this.load();
           if (this.owns(recoveryEpoch, ownerToken))
             this.setComposerState({ error: "会话已更新，请核对后再申请人工客服。", errorAction: "sync" });
-        } else this.setComposerState({ error: "人工申请结果暂未确认，请重试申请。", errorAction: "handoff", handoffFailed: true });
+        } else this.setComposerState({ error: "人工客服申请结果待确认。", errorAction: "handoff", handoffFailed: true });
       }
     }
     finally { if (this.owns(epoch, ownerToken) && revision === this.handoffRevision) this.setComposerState({ handoffBusy: false }); }
@@ -1001,7 +996,7 @@ Page({
     if (!previous && !caseId && (status === "waiting_human" || status === "human_active")) {
       const epoch = this.lifecycleEpoch, token = sessionToken();
       try { await wx.showModal({ title: "人工事项处理中", content: "人工申请会继续保留，你可以直接咨询其他问题。人工事项结束后可开启新对话。", showCancel: false, confirmText: "知道了" }); }
-      catch { if (this.owns(epoch, token)) this.setData({ error: "提示暂时无法打开，请稍后重试。人工申请会继续保留。", errorAction: "" }); }
+      catch { if (this.owns(epoch, token)) this.setData({ error: "提示暂时无法打开，人工客服申请仍保留。", errorAction: "" }); }
       return;
     }
     if (!previous && (!this.data.historyLoaded || this.data.loading || !caseId && (!this.data.newTopicAvailable
@@ -1043,7 +1038,7 @@ Page({
         this.setComposerState({conversation:this.currentConversation(page.conversation),contextStartSequence:0,newTopicAttempt:null,
           aftersaleView:true,aftersale:page.aftersale,error:"",errorAction:""});
         wx.redirectTo({url:`/pages/support/index?consultationCaseId=${this.aftersaleViewId}`,
-          fail:()=>{if(this.owns(epoch,ownerToken))this.setData({newTopicAttempt:attempt,error:"新对话已开启，请重试打开。",errorAction:""});}});
+          fail:()=>{if(this.owns(epoch,ownerToken))this.setData({newTopicAttempt:attempt,error:"新对话已开启，选择「确认开启」可重新进入。",errorAction:""});}});
         return;
       }
       if(!attempt.consultationCaseId&&this.consultationCaseId){
@@ -1065,12 +1060,12 @@ Page({
     } catch (error) {
       if (this.owns(epoch, ownerToken)) {
         const status = (error as { status?: number })?.status;
-        if (!submitted) this.setData({ error: "确认窗口暂时无法打开，聊天和未发送内容已保留，请重试。", errorAction: "" });
+        if (!submitted) this.setData({ error: "确认窗口暂时无法打开，聊天和未发送内容已保留。", errorAction: "" });
         else if (status && status >= 400 && status < 500) {
           this.setComposerState({ newTopicAttempt: null });
           await this.load();
           if (this.owns(epoch, ownerToken)) this.setData({ error: "会话已变化，请核对后再开启新对话。", errorAction: "sync" });
-        } else this.setData({ error: "新对话结果待确认，请点击「重试新对话」。", errorAction: "" });
+        } else this.setData({ error: "新对话开启结果待核对，请选择「确认开启」。", errorAction: "" });
       }
     } finally {
       if (this.data.pageAlive && this.newTopicRevision === revision) this.setComposerState({ newTopicBusy: false });

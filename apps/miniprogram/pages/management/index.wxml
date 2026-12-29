@@ -2,8 +2,8 @@
 <view bindtouchstart="cancelScrollRestore" class="management-shell management-ui" style="{{chromeStyle}}">
 <view class="topbar"><button class="topbar__back {{navigating ? 'control--disabled' : ''}}" bindtap="back" disabled="{{navigating}}" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">管理中心</text></view>
 <view class="page page--stack management-page">
-<view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在核验管理权限"><view class="page-read-loading__indicator"/></view>
-<view wx:if="{{error}}" class="state state--error"><text>{{error}}</text><button class="text-button" bindtap="retry">重试</button></view>
+<view wx:if="{{loading&&!authority}}" class="page-read-loading" aria-role="status" aria-label="正在核验管理权限"><read-skeleton shape="menu"/></view>
+<read-notice wx:if="{{error}}" message="{{error}}"/>
 <block wx:if="{{authority}}">
 <view class="management-section-heading"><text>待办</text></view>
 <view wx:if="{{attention}}" class="management-attention">
@@ -17,7 +17,7 @@
 <button wx:if="{{canPrivacy && attention.privacyRequests.count}}" class="management-attention__row {{navigating ? 'control--disabled' : ''}}" bindtap="openPrivacy" data-attention="" disabled="{{navigating}}" hover-class="management-pressed"><image class="management-row__icon" src="/assets/icons/shield-check-plum.svg" aria-hidden="true"/><view><text>隐私请求</text><text wx:if="{{attention.privacyOverdue.count}}" class="management-overdue">{{attention.privacyOverdue.count}} 项已到期</text></view><text class="management-attention__count">{{attention.privacyRequests.count}}</text><image class="management-row__caret" src="/assets/icons/caret-right-muted.svg"/></button>
 <text wx:if="{{!attentionHasItems}}" class="management-empty">暂无待办</text></view>
 <view wx:elif="{{attentionError}}" class="management-inline-state" aria-live="polite">待办暂未更新</view>
-<view wx:else class="management-inline-state" aria-role="status">正在读取待办…</view>
+<view wx:else aria-role="status" aria-label="正在读取待办"><read-skeleton shape="brief"/></view>
 <block wx:if="{{canCatalog || canOrders || canFulfillment || canAftersale || canFinance}}"><view class="management-section-heading"><text>交易与履约</text></view><view class="management-group">
 <button wx:if="{{canCatalog}}" class="management-row {{navigating ? 'control--disabled' : ''}}" bindtap="openCatalog" disabled="{{navigating}}" hover-class="management-pressed"><image class="management-row__icon" src="/assets/icons/storefront-plum.svg"/><text>商品与库存</text><image class="management-row__caret" src="/assets/icons/caret-right-muted.svg"/></button>
 <button wx:if="{{canOrders || canFulfillment}}" class="management-row {{navigating ? 'control--disabled' : ''}}" bindtap="openOrders" disabled="{{navigating}}" hover-class="management-pressed"><image class="management-row__icon" src="/assets/icons/receipt-plum.svg"/><text>{{canOrders ? '订单管理' : '发货管理'}}</text><image class="management-row__caret" src="/assets/icons/caret-right-muted.svg"/></button>
@@ -35,6 +35,6 @@
 <button wx:if="{{canCommunityPosts || canEditorialComments}}" class="management-row {{navigating ? 'control--disabled' : ''}}" bindtap="openCommunityPosts" disabled="{{navigating}}" hover-class="management-pressed"><image class="management-row__icon" src="/assets/icons/chat-circle-plum.svg"/><text>{{canCommunityPosts ? '社区管理' : '精选评论'}}</text><image class="management-row__caret" src="/assets/icons/caret-right-muted.svg"/></button>
 <button wx:if="{{canPrivacy}}" class="management-row {{navigating ? 'control--disabled' : ''}}" bindtap="openPrivacy" disabled="{{navigating}}" hover-class="management-pressed"><image class="management-row__icon" src="/assets/icons/shield-check-plum.svg"/><text>隐私请求</text><image class="management-row__caret" src="/assets/icons/caret-right-muted.svg"/></button>
 </view></block>
-<view wx:if="{{hasFinanceCapability && !canFinance}}" class="management-inline-state" aria-live="polite"><text>{{runtimeState==='loading'?'正在连接资金服务…':runtimeCopy}}</text><button wx:if="{{runtimeState==='error'}}" class="text-button" bindtap="retryRuntime">重试</button></view>
+<block wx:if="{{hasFinanceCapability && !canFinance}}"><read-notice wx:if="{{runtimeState==='error'}}" message="{{runtimeCopy}}"/><view wx:else class="management-inline-state" aria-live="polite"><text>{{runtimeState==='loading'?'正在连接资金服务…':runtimeCopy}}</text></view></block>
 <view wx:if="{{!canSupport && !canCatalog && !canOrders && !canFulfillment && !canAftersale && !canMembers && !canSharing && !canRewards && !canPrivacy && !canEditorialComments && !canCommunityPosts && !canFinance && !canPoints}}" class="state">暂无可用的管理入口。</view>
 </block></view></view>

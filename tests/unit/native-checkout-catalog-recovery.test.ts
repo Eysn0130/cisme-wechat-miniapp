@@ -310,7 +310,7 @@ describe('catalog list permission and product creation remain separate',()=>{
  it('renders only the creation action for product managers and an honest empty list otherwise',()=>{
   const source=readFileSync('apps/miniprogram/pages/management-catalog/index.wxml','utf8');
   expect(source).toContain('<button wx:if="{{canCreate}}"');expect(source).toContain('当前没有可查看的商品。');
-  expect(readFileSync('apps/miniprogram/pages/checkout/index.wxml','utf8')).toContain("missingProduct?'查看商品':authenticationRequired?'重新登录':'重新加载'");
+  expect(readFileSync('apps/miniprogram/pages/checkout/index.wxml','utf8')).toContain("missingProduct?'查看商品':authenticationRequired?'重新登录' : ''");
  });
 });
 

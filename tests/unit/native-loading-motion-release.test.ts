@@ -39,11 +39,11 @@ function styles(file: string) {
 
 describe("native loading and motion release contracts", () => {
   it("keeps the chat retry target from inheriting the full width of a stand-alone text button", () => {
-    const rules=styles("pages/management-support-chat/index.wxss");
-    expect(rules(".operator-error .operator-retry","width")).toBe("auto");
-    expect(rules(".operator-error .operator-retry","min-width")).toBe("44px");
-    expect(rules(".operator-error .operator-retry","min-height")).toBe("44px");
-    expect(rules(".operator-error__message","min-width")).toBe("0");
+    const rules=styles("components/read-notice/index.wxss");
+    expect(rules(".read-notice__action","width")).toBe("auto");
+    expect(rules(".read-notice__action","min-width")).toBe("var(--cisme-hit-target,44px)");
+    expect(rules(".read-notice__action","min-height")).toBe("var(--cisme-hit-target,44px)");
+    expect(rules(".read-notice__copy","min-width")).toBe("0");
   });
   it("reserves space for pending content below search or tab controls", () => {
     const rules = styles("styles/read-loading.wxss");
@@ -55,11 +55,13 @@ describe("native loading and motion release contracts", () => {
     }
   });
 
-  it("announces agreement loading once, keeping the retry message available after an error", () => {
+  it("announces agreement loading once, keeping the failure visible without requiring another tap", () => {
     const screen=source("pages/account/index.wxml");
     expect(screen.match(/正在(?:读取|加载)协议/g)).toHaveLength(1);
     expect(screen).toContain("!legalTextsReady && !legalLoading");
-    expect(screen).toContain("协议暂时无法加载，请重试");
+    expect(screen).toContain("协议暂时无法加载");
+    expect(screen).toContain('bind:recover="syncLegalDocuments"');
+    expect(screen).not.toContain('action="重试"');
   });
 
   it("shares one local performance decision across startup, launch and page resizes without changing geometry", async () => {

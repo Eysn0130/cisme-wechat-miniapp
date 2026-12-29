@@ -1,1 +1,1 @@
-{"navigationStyle":"custom","disableScroll":false,"usingComponents":{"member-avatar":"/components/member-avatar/index"}}
+{"navigationStyle":"custom","disableScroll":false,"usingComponents":{"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index","member-avatar":"/components/member-avatar/index"}}

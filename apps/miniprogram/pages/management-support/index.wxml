@@ -5,7 +5,7 @@
     <text class="topbar__title">客服工作台</text>
   </view>
   <scroll-view class="queue-list" scroll-y enhanced show-scrollbar="{{false}}" bindscrolltolower="loadMore">
-    <view wx:if="{{loading && !items.length}}" class="page-read-loading" aria-role="status" aria-label="正在加载客服会话…"><view class="page-read-loading__indicator"/></view>
+    <view wx:if="{{loading && !items.length}}" class="page-read-loading" aria-role="status" aria-label="正在加载客服会话…"><read-skeleton shape="people"/></view>
     <view wx:if="{{!loading && !items.length && !error}}" class="cisme-empty"><image class="cisme-empty__icon" src="/assets/icons/chat-circle-plum.svg" mode="aspectFit" aria-hidden="true"/><text class="cisme-empty__title">暂无客服会话</text></view>
     <view wx:for="{{items}}" wx:key="id" class="queue-row-shell">
       <button wx:if="{{swipedId === item.id}}" class="queue-delete {{!!removingId ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="dismiss" disabled="{{!!removingId}}" aria-label="从工作台删除 {{item.memberDisplayName}} 的会话">
@@ -25,8 +25,8 @@
         </view>
       </button>
     </view>
-    <view wx:if="{{error}}" class="state state--error" aria-live="polite">{{error}}</view>
-    <view wx:if="{{loadingMore}}" class="queue-more">正在加载…</view>
+    <read-notice wx:if="{{error}}" message="{{error}}"/>
+    <view wx:if="{{loadingMore}}" class="queue-more" aria-role="status" aria-label="正在加载"><read-skeleton shape="hint"/></view>
     <view class="queue-end"></view>
   </scroll-view>
 </view>

@@ -36,9 +36,12 @@ describe("targeted native control polish contracts (not visual acceptance)",()=>
   it("keeps the search input and button the same height on narrow screens",()=>{
     const css=read("management-members/commercial","wxss");for(const selector of [".members-search input",".members-search button"])assert.ok(rule(css,selector).includes("height:44px"));
   });
-  it("gives the finance retry a full-width rounded-rectangle target",()=>{
-    const body=rule(read("management-finance","wxss"),".finance-error .text-button");
-    for(const style of ["width:100%","min-height:44px","border-radius:12px","font-size:var(--cisme-text-body)","align-items:center"])assert.ok(body.includes(style));
+  it("keeps financial alerts passive and navigation targets at 44px",()=>{
+    const css=readFileSync("apps/miniprogram/components/read-notice/index.wxss","utf8");
+    assert.ok(read("management-finance","wxml").includes('<read-notice wx:if="{{error}}" message="{{error}}"/>'));
+    assert.ok(!read("management-finance","wxml").includes('bind:recover="retry"'));
+    for(const style of ["width:100%","border-radius:var(--cisme-radius-card,12px)","font-size:var(--cisme-text-body,14px)","align-items:center"])assert.ok(rule(css,".read-notice").includes(style));
+    for(const style of ["min-height:var(--cisme-hit-target,44px)","min-width:var(--cisme-hit-target,44px)","background:transparent"])assert.ok(rule(css,".read-notice__action").includes(style));
   });
   it("shortens commission explanations without hiding financial boundaries",()=>{
     const template=read("commission","wxml");

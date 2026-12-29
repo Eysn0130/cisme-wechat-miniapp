@@ -55,7 +55,8 @@ it("separates report and appeal queues and retains the reason when restoration i
   expect(page.querySelector(".cisme-empty").dom.textContent).toContain("暂无可复核申诉");
   page.setData({ error: "读取失败" });
   expect(page.querySelector(".cisme-empty")).toBeFalsy();
-  expect(page.dom.textContent).toContain("重试");
+  expect(page.dom.querySelector(".read-notice__copy").textContent).toContain("读取失败");
+  expect(page.dom.querySelector(".read-notice__action")).toBeNull();
   page.setData({ error: "", governanceTotal: 1, governanceItems: [{id: "sample", postState: "hidden"}], governancePublicEnabled: false });
   expect(page.querySelector(".governance-row").dom.textContent).toContain("当前暂不能恢复公开");
 });
@@ -84,5 +85,6 @@ it("switches activity empty copy without implying there are no records after a f
   expect(page.querySelector(".cisme-empty").dom.textContent).toContain("还没有收藏");
   page.setData({error: "网络暂不可用"});
   expect(page.querySelector(".cisme-empty")).toBeFalsy();
-  expect(page.querySelector(".activity-state--error").dom.textContent).toContain("重试");
+  expect(page.dom.querySelector(".read-notice__copy").textContent).toContain("网络暂不可用");
+  expect(page.dom.querySelector(".read-notice__action")).toBeNull();
 });

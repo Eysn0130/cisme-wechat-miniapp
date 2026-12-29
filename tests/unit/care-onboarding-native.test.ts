@@ -2,6 +2,7 @@
 import {beforeEach,afterEach,describe,it,expect,vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
+import {nativePageComponents} from '../helpers/native-page-template';
 import {careQuestions,careQuestionnaireVersion,careConsentVersion,careConsentText,emptyCareAnswers as serverEmpty,normalizeCareAnswers} from '../../services/api/src/careOnboarding';
 import {toggleCareOption,nextCareQuestion,parseCareSurvey,type CareAnswers} from '../../apps/miniprogram/services/care-onboarding';
 
@@ -22,7 +23,7 @@ const flush=async()=>{for(let i=0;i<40;i++)await Promise.resolve();};
 async function mount(required=true){
   (globalThis as any).Component=(d:any)=>{definition=d;};
   await import('../../apps/miniprogram/components/care-onboarding/index');
-  const id=simulate.load({template,data:{...structuredClone(definition.data),required}});rendered=simulate.render(id);rendered.attach(document.body);
+  const id=simulate.load({template,usingComponents:nativePageComponents(simulate),data:{...structuredClone(definition.data),required}});rendered=simulate.render(id);rendered.attach(document.body);
   instance={...definition.methods,properties:{required},data:{...structuredClone(definition.data),required},triggerEvent:vi.fn(),
     setData(patch:any){Object.assign(this.data,patch);rendered.setData(structuredClone(this.data));}};
   definition.lifetimes.attached.call(instance);await flush();return instance;
@@ -44,6 +45,20 @@ beforeEach(()=>{
 });
 afterEach(()=>{if(instance)definition.lifetimes.detached.call(instance);rendered?.detach();instance=null;});
 describe('native onboarding interaction contract',()=>{
+  it('keeps the real brief skeleton scoped to an unresolved read and replaces it on failure and retry',async()=>{
+    let fail!:(error:Error)=>void;
+    m.read.mockReturnValueOnce(new Promise((_,reject)=>{fail=reject;}));
+    const c=await mount();
+    expect(rendered.dom.querySelector('.care-onboarding-state .sk--brief')).toBeTruthy();
+    expect(rendered.querySelector('.care-onboarding-question')).toBeFalsy();
+    fail(new Error('isolated read interrupted'));await flush();
+    expect(rendered.dom.querySelector('.sk')).toBeFalsy();
+    expect(rendered.dom.textContent).toContain('护理档案暂时无法加载');
+    await c.load();await flush();
+    expect(rendered.dom.querySelector('.sk')).toBeFalsy();
+    expect(rendered.dom.textContent).toContain('医生推荐');
+    expect(m.save).not.toHaveBeenCalled();
+  });
   it('renders the selected design with eight initially empty source choices, no close/defer/info footer in required setup',async()=>{
     const c=await mount();const text=rendered.dom.textContent;
     expect(c.data.options).toHaveLength(8);expect(c.data.options.filter((v:any)=>v.selected)).toHaveLength(0);

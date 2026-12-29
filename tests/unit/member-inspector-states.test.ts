@@ -11,12 +11,11 @@ it("removes all identity and tab skeletons after an initial read fails", () => {
   }
 });
 
-it("offers a single retry on initial failure and an inline retry when member data is retained", () => {
-  const first = inspector.match(/<view wx:if="{{error}}"[^>]*>[\s\S]*?<\/view>/)?.[0];
-  expect(first).toContain('class="{{member?\'inspector-error\':\'cisme-empty\'}}"');
-  expect(first).toContain('aria-role="alert"');
-  expect(first).toContain("{{error}}");
-  expect(first).toContain('bindtap="retry" disabled="{{loading}}"');
-  expect(first).toContain('<image wx:if="{{!member}}"');
-  expect(inspector.match(/bindtap="retry"/g)).toHaveLength(1);
+it("keeps the member error passive for both retained and initial states", () => {
+  expect(inspector).toContain('<read-notice wx:if="{{error}}" message="{{error}}"/>');
+  expect(inspector).not.toMatch(/bind(?:tap|:retry)="retry"/);
+  const notice = readFileSync("apps/miniprogram/components/read-notice/index.wxml", "utf8");
+  expect(notice).toContain('aria-role="alert"');
+  expect(notice).toContain("read-info-plum.svg");
+  expect(notice).not.toContain("重试");
 });

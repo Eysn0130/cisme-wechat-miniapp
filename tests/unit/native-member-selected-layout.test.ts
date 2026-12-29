@@ -24,7 +24,11 @@ afterEach(() => mounted.splice(0).forEach(view => view.detach()));
 it("keeps the profile ID, member number and role available while selecting a long nickname", () => {
   const row = { id: "person", displayName: "长昵称".repeat(16), administrator: true,
     cardNumber: "No. 12345678", userCode: "CM1234567890", cells: [] };
-  const view = render("management-members", { scope: {}, query: {}, items: [row], selected: [], fields: [], identityWidth: 171 });
+  const view = render("management-members", {
+    scope: { profile: true }, query: { view: "profile" }, tabs: [{ id: "profile", label: "资料" }],
+    items: [row], selected: [], fields: [], identityWidth: 171
+  });
+  expect(view.dom.querySelector(".section-tabs__tab--active").textContent).toBe("资料");
   for (const selecting of [false, true]) {
     view.setData({ selecting });
     const person = view.querySelector(".users-person").dom;
@@ -37,7 +41,13 @@ it("keeps the profile ID, member number and role available while selecting a lon
 
 it("keeps direct referrals outside the name and hides the count without commission access", () => {
   const view = render("management-members/commercial", { items: [{ id: "x", displayName: "会员", directReferralCount: 15 }],
-    membersLoaded: true, summary: { all: 1, members: 0, normal: 1 }, canReadCommission: false });
+    membersLoaded: true, summary: { all: 1, members: 0, ordinary: 1 }, canReadCommission: false,
+    filter: "all", filters: [{ id: "all", label: "全部" }, { id: "members", label: "会员" }, { id: "ordinary", label: "普通用户" }] });
+  const tabs = view.querySelector("#page-tabs");
+  expect(tabs.querySelector(".section-tabs__tab--active").dom.textContent).toBe("全部");
+  view.setData({ filter: "ordinary" });
+  expect(tabs.querySelector(".section-tabs__tab--active").dom.textContent).toBe("普通用户");
+  expect(tabs.querySelectorAll(".section-tabs__marker--active")).toHaveLength(1);
   expect(view.querySelector(".members-direct")).toBeFalsy();
   view.setData({ canReadCommission: true });
   expect(view.querySelector(".members-direct").dom.textContent).toContain("15");

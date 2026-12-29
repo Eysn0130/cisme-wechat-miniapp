@@ -1,7 +1,7 @@
 <view class="reward-checkout" aria-hidden="{{bundleSheetOpen||surveyOpen||!!redemptionId}}">
- <view wx:if="{{loading&&!selection}}" class="page-read-loading" aria-label="正在核对礼遇"><view class="page-read-loading__indicator"/></view>
- <view wx:if="{{error}}" class="state state--error" aria-live="assertive"><text>{{error}}</text><button class="text-button {{busy||loading?'control--disabled':''}}" bindtap="load" disabled="{{busy||loading}}">重试</button></view>
- <view wx:if="{{unknown}}" class="state state--error"><text>领取结果待确认</text><button wx:if="{{pending.kind==='claim'}}" class="text-button {{busy?'control--disabled':''}}" bindtap="retryPending" disabled="{{busy}}">核对并重试</button><button class="text-button {{busy?'control--disabled':''}}" bindtap="cancelPending" disabled="{{busy}}">取消未确认领取</button></view>
+ <view wx:if="{{loading&&!selection}}" class="page-read-loading" aria-label="正在核对礼遇"><read-skeleton shape="checkout"/></view>
+ <read-notice wx:if="{{error}}" message="{{error}}"/>
+ <view wx:if="{{unknown}}" class="state state--error"><text>领取结果待确认</text><button wx:if="{{pending.kind==='claim'}}" class="text-button {{busy?'control--disabled':''}}" bindtap="retryPending" disabled="{{busy}}">核对并确认领取</button><button class="text-button {{busy?'control--disabled':''}}" bindtap="cancelPending" disabled="{{busy}}">取消未确认领取</button></view>
  <block wx:if="{{selection}}">
   <view class="checkout-card checkout-item"><view class="reward-checkout__cover"><image wx:if="{{selectedItem}}" src="{{bundleDetails[selectedBundle].pair}}" mode="aspectFit"/><image wx:else src="/assets/icons/gift-plum.svg" mode="aspectFit"/></view><view><text class="coupon-heading">{{selectedItem.name||'旅行洗护套'}}</text><text wx:if="{{selectedItem}}">{{selectedItem.shampooMl}}mL + {{selectedItem.conditionerMl}}mL</text><text>¥0.00 · 1 套</text></view></view>
   <button class="reward-checkout__selector {{busy||unknown?'control--disabled':''}}" bindtap="openBundleSheet" disabled="{{busy||unknown}}"><text>{{selectedItem?'更换套装':'选择洗护套装'}}</text><image src="/assets/icons/caret-right-muted.svg" mode="aspectFit"/></button>
@@ -18,7 +18,7 @@
  <view class="reward-bundle-sheet" aria-role="dialog" aria-modal="true" aria-label="选择一套旅行洗护"><view class="reward-bundle-handle"/><view class="reward-bundle-head"><text>选择洗护套装</text><button class="text-button {{busy?'control--disabled':''}}" bindtap="closeBundleSheet" disabled="{{busy}}">关闭</button></view>
   <scroll-view class="reward-bundle-scroll" scroll-y enhanced show-scrollbar="{{false}}"><view class="reward-bundle-content">
    <view wx:if="{{loading&&!selection}}" class="reward-bundle-skeleton" aria-label="正在核对库存"><view/><view/></view>
-   <view wx:if="{{error}}" class="state state--error"><text>{{error}}</text><button class="text-button {{busy||loading?'control--disabled':''}}" bindtap="load" disabled="{{busy||loading}}">重试</button></view>
+   <read-notice wx:if="{{error}}" message="{{error}}"/>
    <view class="reward-bundle-options" aria-role="radiogroup" aria-label="二选一"><view wx:for="{{selection.bundles}}" wx:key="code" class="reward-bundle-option {{draftBundle===item.code?'reward-bundle-option--selected':''}}">
     <image class="reward-bundle-surface" src="/pages/checkout/assets/travel-card-material-v3.jpg" mode="aspectFill" aria-hidden="true"/>
     <view class="reward-bundle-card-head"><text class="reward-bundle-name">{{bundleDetails[item.code].title}}</text><button class="reward-bundle-detail {{busy||detailLoading?'control--disabled':''}}" bindtap="previewBundle" data-code="{{item.code}}" disabled="{{busy||detailLoading}}" aria-label="{{item.name}}详情">详情<image src="/pages/checkout/assets/detail-arrow-plum.svg" mode="aspectFit" aria-hidden="true"/></button></view>

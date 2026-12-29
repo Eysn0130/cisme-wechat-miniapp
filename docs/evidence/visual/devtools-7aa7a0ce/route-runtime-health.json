@@ -1,0 +1,64 @@
+{
+  "packageSourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "基准访问分享官管理、无标识旧故事链接与四个正常转接，其他故障场景另记。",
+  "pages": [
+    {
+      "route": "pages/community-post/index",
+      "observedAt": "2026-12-29T15:53:40.475Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": [
+        "error"
+      ]
+    },
+    {
+      "route": "pages/management-sharing/index",
+      "observedAt": "2026-12-29T15:53:42.818Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    }
+  ],
+  "direct": [
+    {
+      "time": "2026-12-29T15:57:47.966Z",
+      "i": 8,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-29T15:58:11.336Z",
+      "i": 9,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-29T15:58:35.322Z",
+      "i": 10,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-29T15:59:07.491Z",
+      "i": 35,
+      "ok": true,
+      "actual": [
+        "pages/post/index"
+      ]
+    }
+  ],
+  "fixtureSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51"
+}

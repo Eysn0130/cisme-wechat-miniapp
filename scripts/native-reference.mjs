@@ -329,9 +329,31 @@ export function drawBoard(layout, width = 393, height = 852, bottom = false, tra
     case "redirect":
       if(a==="loading") {
         if (!Number.isFinite(transitionMs) || transitionMs<0) throw Error("Invalid transition time");
-        const mid=width/2, center=bar+33, angle=(transitionMs%800)*360/800;
-        put(`<g transform="translate(${mid} ${center}) rotate(${angle})"><circle r="8" fill="none" stroke="${line}" stroke-width="2"/><path d="M -5.657 -5.657 A 8 8 0 0 1 5.657 -5.657" stroke="${plum}" stroke-width="2" fill="none"/></g>`);
-        y=center+18;
+        const base=bar+12, bone="#eee7f2", phase=(transitionMs%1500)/1500;
+        const lines=(l,t,w)=>{
+          box(l,t,w*.65,15,bone,5);
+          box(l,t+25,w*.43,11,bone,5);
+        };
+        if (retired) {
+          const w=(content-12)/2;
+          for (let column=0;column<2;column++) {
+            const at=left+column*(w+12), top=base+20, h=width*(column?.43:.51);
+            box(at,top,w,h,bone,12);
+            lines(at+2,top+h+12,w-4);
+            box(at,top+h+70,w,width*.51,bone,12);
+          }
+          y=base+114+width*1.02;
+        } else {
+          box(left,base+8,38,38,bone,19);
+          lines(left+50,base+9,content-50);
+          const h=Math.min(width*.45,260);
+          box(left,base+62,content,h,bone,12);
+          box(left,base+80+h,content*.65,15,bone,5);
+          for(let n=0;n<3;n++)box(left,base+105+h+n*21,content,11,bone,5);
+          y=base+170+h;
+        }
+        put(`<defs><clipPath id="readBounds"><rect x="${left}" y="${base}" width="${content}" height="${y-base}"/></clipPath><linearGradient id="readLight" x1="0" y1="0" x2="1" y2=".17"><stop offset=".15" stop-color="white" stop-opacity="0"/><stop offset=".5" stop-color="white" stop-opacity=".5"/><stop offset=".85" stop-color="white" stop-opacity="0"/></linearGradient></defs>`);
+        put(`<g clip-path="url(#readBounds)"><rect x="${left}" y="${base}" width="${content}" height="${y-base}" transform="translate(${(phase*2-1)*content} 0)" fill="url(#readLight)"/></g>`);
       }else{
         y=bar+24;
         box(left,y,content,48,C.card,units("radius-control"));

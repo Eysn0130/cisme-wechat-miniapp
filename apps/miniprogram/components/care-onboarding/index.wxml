@@ -6,7 +6,7 @@
     <view class="care-onboarding-heading"><text class="care-onboarding-heading-title">{{completed && !forced ? '护理档案' : '创建护理档案'}}</text><text class="care-onboarding-heading-progress">{{questionNumber}}/10</text></view>
     <scroll-view class="care-onboarding-scroll" scroll-y enhanced show-scrollbar="{{false}}" scroll-top="{{scrollTop}}" catchtouchmove="stopPropagation">
       <view class="care-onboarding-content">
-        <view wx:if="{{loading}}" class="care-onboarding-state" aria-live="polite">正在读取你的护理档案…</view>
+        <view wx:if="{{loading}}" class="care-onboarding-state" aria-live="polite" aria-role="status" aria-label="正在读取你的护理档案"><read-skeleton shape="brief"/></view>
         <block wx:elif="{{ready}}">
           <block wx:if="{{consentMode}}">
             <view class="care-onboarding-question"><view>护理情况</view><view>由你决定</view></view>
@@ -31,12 +31,12 @@
             </view>
           </block>
         </block>
-        <view wx:if="{{error}}" class="care-onboarding-error" aria-live="assertive"><text>{{error}}</text><button wx:if="{{!ready || unknown || reloadNeeded}}" class="care-onboarding-retry" bindtap="load" disabled="{{busy}}">{{unknown || reloadNeeded ? '核对最新档案' : '重新加载'}}</button></view>
+        <read-notice wx:if="{{error && !ready && !unknown && !reloadNeeded}}" message="{{error}}"/><view wx:elif="{{error}}" class="care-onboarding-error" aria-live="assertive"><text>{{error}}</text><button wx:if="{{unknown || reloadNeeded}}" class="care-onboarding-retry" bindtap="load" disabled="{{busy}}">核对最新档案</button></view>
       </view>
     </scroll-view>
     <view wx:if="{{ready && (!consentMode || unknown)}}" class="care-onboarding-footer">
       <button wx:if="{{questionNumber > 1 && !unknown}}" class="care-onboarding-previous" bindtap="previous" disabled="{{busy}}">上一题</button>
-      <button class="care-onboarding-main {{busy || (!canAdvance && !unknown) ? 'care-onboarding-main--disabled' : ''}}" hover-class="care-onboarding-pressed" bindtap="next" loading="{{busy}}" disabled="{{busy || (!canAdvance && !unknown)}}">{{busy ? '正在保存…' : unknown ? '重试保存' : questionNumber === 10 ? (completed && !required ? '保存档案' : '完成建档') : '下一题'}}</button>
+      <button class="care-onboarding-main {{busy || (!canAdvance && !unknown) ? 'care-onboarding-main--disabled' : ''}}" hover-class="care-onboarding-pressed" bindtap="next" loading="{{busy}}" disabled="{{busy || (!canAdvance && !unknown)}}">{{busy ? '正在保存…' : unknown ? '确认保存' : questionNumber === 10 ? (completed && !required ? '保存档案' : '完成建档') : '下一题'}}</button>
     </view>
   </view>
 </view>

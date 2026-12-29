@@ -7,8 +7,6 @@
       <text class="cisme-empty__title">{{error}}</text>
       <button class="primary" bindtap="open">{{invalid ? '返回社区' : '重新打开'}}</button>
     </view>
-    <view wx:else class="page-read-loading" aria-role="status" aria-label="正在打开帖子">
-      <view class="page-read-loading__indicator"/>
-    </view>
+    <view wx:else class="page-read-loading" aria-role="status" aria-label="正在打开帖子"><read-skeleton shape="story"/></view>
   </view>
 </view>

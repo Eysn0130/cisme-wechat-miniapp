@@ -1,1 +1,1 @@
-{"navigationBarTitleText":"分享官管理","enablePullDownRefresh":true,"usingComponents":{"customer-manager":"./components/customer-manager/index","section-tabs":"/components/section-tabs/index","member-avatar":"/components/member-avatar/index"}}
+{"navigationBarTitleText":"分享官管理","enablePullDownRefresh":true,"usingComponents":{"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index","customer-manager":"./components/customer-manager/index","section-tabs":"/components/section-tabs/index","member-avatar":"/components/member-avatar/index"}}

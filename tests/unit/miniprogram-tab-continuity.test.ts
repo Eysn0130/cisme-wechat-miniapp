@@ -128,6 +128,30 @@ afterEach(() => {
 });
 
 describe("native tab return presentation while real read paths revalidate", () => {
+  it("cancels a pending campaign image retry when the native component detaches", async () => {
+    const host = simulate.render(simulate.load({
+      template: '<view><care-campaign id="hero"/></view>', usingComponents: nativePageComponents(simulate)
+    }));
+    host.attach(document.body);
+    const campaign = host.querySelector("#hero");
+    await flush();
+    const scheduled = vi.spyOn(globalThis, "setTimeout");
+    const cancelled = vi.spyOn(globalThis, "clearTimeout");
+    try {
+      const slide = campaign.instance.data.slides[0];
+      campaign.instance.imageFailed({ currentTarget: { dataset: { index: 0, key: slide.imageKey, attempt: slide.imageAttempt } } });
+      expect(campaign.instance.data.slides[0].imageFailed).toBe(true);
+      const retry = scheduled.mock.results[scheduled.mock.calls.findIndex(([, delay]) => delay === 600)]?.value;
+      expect(retry).toBeDefined();
+      expect(cancelled).not.toHaveBeenCalledWith(retry);
+      host.detach();
+      expect(cancelled).toHaveBeenCalledWith(retry);
+    } finally {
+      scheduled.mockRestore();
+      cancelled.mockRestore();
+    }
+  });
+
   it("renders both columns through real incremental bridge patches without aliasing cards or remounting columns", () => {
     const wxml = nativePageTemplate("apps/miniprogram/pages/community/index.wxml");
     const template = wxml.slice(wxml.indexOf('<view class="feed-grid">'), wxml.indexOf('<view wx:if="{{moreError}}"'));
@@ -182,7 +206,8 @@ describe("native tab return presentation while real read paths revalidate", () =
       editorial.reject({status:403}); await flush();
       expect(page.data).toMatchObject({loading:false,feedReady:false,displayFeedCount:0,error:expect.stringContaining("无法加载")});
       expect(rendered.querySelector(".feed-card")).toBeFalsy();
-      expect(rendered.querySelector(".state-error__action").dom.textContent).toContain("重新加载");
+      expect(rendered.dom.querySelector(".community-sync-error .read-notice__copy").textContent).toContain("无法加载");
+      expect(rendered.dom.querySelector(".community-sync-error .read-notice__action")).toBeNull();
     } finally { capabilities.resolve(replies.get("/v1/capabilities")); await reading; }
   });
 
@@ -276,7 +301,8 @@ describe("native tab return presentation while real read paths revalidate", () =
     commercial.reject({ status: 503 }); daily.reject({ status: 503 }); await reading; await flush();
     expect(rendered.dom.textContent).toContain("身份待更新");
     expect(rendered.dom.textContent).not.toContain("日常护理记录暂未更新");
-    expect(rendered.dom.textContent).toContain("重试");
+    expect(rendered.dom.textContent).toContain("部分账号信息暂未加载");
+    expect(rendered.dom.querySelector(".read-notice__action")).toBeNull();
     expect(rendered.dom.textContent).not.toMatch(/管理中心|商业资格与佣金/);
     page.openManagement(); expect(wxMock.navigateTo).not.toHaveBeenCalled();
   });
@@ -360,7 +386,7 @@ describe("native tab return presentation while real read paths revalidate", () =
     expect(card.textContent).toBe(text);
     if (route === "shop" || route === "product") {
       expect(card.contains(rendered.querySelector(".page-read-loading").dom)).toBe(true);
-      expect(rendered.querySelectorAll(route === "shop" ? ".shop-sync" : ".product-sync")).toHaveLength(0);
+      expect(rendered.dom.querySelectorAll(".read-notice")).toHaveLength(0);
     } else expect(rendered.querySelector(".page-read-loading")).toBeFalsy();
     expect(page.data.loading || page.data.refreshing).toBe(true);
     pending.resolve(replies.get(path as string)); await flush();
@@ -425,7 +451,7 @@ describe("native tab return presentation while real read paths revalidate", () =
     expect(page.data).toMatchObject({ selectedSku: { id: "sku-b" }, quantity: 4, loading: true });
     page.openCheckout(); expect(wxMock.navigateTo).not.toHaveBeenCalled();
     expect(rendered.querySelector(".product-gallery").dom.contains(rendered.querySelector(".product-read-loading").dom)).toBe(true);
-    expect(rendered.querySelectorAll(".product-sync")).toHaveLength(0);
+    expect(rendered.dom.querySelectorAll(".read-notice")).toHaveLength(0);
     pending.resolve({ ...product, variants: product.variants.map(sku => ({ ...sku, availableQuantity: 2 })) });
     await reading;
     expect(page.data).toMatchObject({ selectedSku: { id: "sku-b" }, quantity: 2, loading: false });

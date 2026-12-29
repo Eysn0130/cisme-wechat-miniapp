@@ -1,0 +1,67 @@
+{
+  "packageSourceSha256": "7aa7a0ced56f1a96bdc6eb64841a22d08ae37750f336f815a9fe1dfe49dd3c80",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "隔离账号在同一实际服务授权逻辑下读回原操作回执，核实另一角色无权，返回后权限和发货同步状态重新读取。普通作者资料未齐，原生前置登录拦截，不记为管理页内 403 通过。",
+  "results": {
+    "owner-read": {
+      "profile": true,
+      "role": "existing-admin",
+      "managementAvailable": true,
+      "capabilities": 27,
+      "receipt": "recorded",
+      "denied": false,
+      "denialShape": null
+    },
+    "admin-open": {
+      "same": true,
+      "active": true,
+      "stack": 1
+    },
+    "author-read": {
+      "profile": false,
+      "role": "existing-author",
+      "managementAvailable": false,
+      "capabilities": 0,
+      "receipt": "not_observed",
+      "denied": true,
+      "denialShape": "fastify-403"
+    },
+    "author-entry": {
+      "page": "account",
+      "previous": true,
+      "clean": true,
+      "login": true
+    },
+    "admin-return": {
+      "same": true,
+      "active": true,
+      "stack": 1
+    },
+    "owner-reread": {
+      "profile": true,
+      "role": "existing-admin",
+      "managementAvailable": true,
+      "capabilities": 27,
+      "receipt": "recorded",
+      "denied": false,
+      "denialShape": null
+    },
+    "shipment-read": {
+      "same": true,
+      "sync": "prepared",
+      "label": "等待微信同步",
+      "dispatchRecovery": false,
+      "held": false
+    },
+    "shipment-reentry": {
+      "same": true,
+      "sync": "prepared",
+      "label": "等待微信同步",
+      "dispatchRecovery": false,
+      "held": false
+    }
+  },
+  "checkedAt": "2026-12-29T15:55:48.170Z",
+  "fixtureSha256": "d3f253ff2b913c3d24245d22746502c8a60b05daa62676552a10048686277d51",
+  "operationsSubmitted": 0
+}

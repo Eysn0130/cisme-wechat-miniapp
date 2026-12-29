@@ -19,7 +19,7 @@
 <text class="rights-meta">可提交处理申请，金额以最终核对为准。</text>
 </view>
 <view wx:if="{{notice}}" class="state" aria-live="polite">{{notice}}</view>
-<view wx:if="{{error}}" class="state state--error" aria-live="polite">{{error}}</view>
+<read-notice wx:if="{{error}}" message="{{error}}"/>
 <block wx:if="{{authenticated}}">
 <view class="rights-card rights-form">
 <view class="rights-form-head">
@@ -43,11 +43,8 @@
 </view>
 </picker>
 <text wx:if="{{!closedRights && labels[selected] === '删除个人信息' && deleteScopeIndex === 0}}" class="rights-meta">清除昵称、手机号、头像和地址；交易记录按必要期限保留。</text>
-<text wx:if="{{!closedRights && labels[selected] === '撤回个人信息处理同意' && consentsLoading}}" class="rights-meta">正在读取可撤回的授权…</text>
-<view wx:if="{{!closedRights && labels[selected] === '撤回个人信息处理同意' && consentsError}}" class="rights-consent-error" aria-live="polite">
-<text>{{consentsError}}</text>
-<button class="text-button {{busy||replyBusy||exportBusy ? 'text-button--disabled' : ''}}" bindtap="loadConsents" disabled="{{busy||replyBusy||exportBusy}}">重新读取授权</button>
-</view>
+<view wx:if="{{!closedRights && labels[selected] === '撤回个人信息处理同意' && consentsLoading}}" class="rights-meta" aria-role="status" aria-label="正在读取可撤回的授权"><read-skeleton shape="line"/></view>
+<read-notice wx:if="{{!closedRights && labels[selected] === '撤回个人信息处理同意' && consentsError}}" message="{{consentsError}}" disabled="{{busy||replyBusy||exportBusy}}" busy="{{consentsLoading}}" read-key="{{(!busy) ? 'loadConsents' : ''}}" bind:recover="loadConsents"/>
 <text wx:if="{{!closedRights && labels[selected] === '撤回个人信息处理同意' && consentsReady && !consentGrants.length}}" class="rights-meta">暂无可直接撤回的投稿授权，可填写申请说明。</text>
 <text wx:if="{{!closedRights && labels[selected] === '撤回个人信息处理同意' && consentGrants.length}}" class="rights-form-label">要撤回的授权</text>
 <picker wx:if="{{!closedRights && labels[selected] === '撤回个人信息处理同意' && consentGrants.length}}" range="{{consentGrants}}" range-key="label" value="{{consentGrantIndex}}" bindchange="chooseConsentGrant" aria-label="选择要撤回的授权" disabled="{{busy||replyBusy||exportBusy}}">
@@ -65,7 +62,7 @@
 </block>
 </view>
 <view class="rights-records-head"><text class="rights-title">申请进度</text></view>
-<view wx:if="{{loading}}" class="rights-loading" aria-role="status" aria-live="polite">正在读取申请记录…</view>
+<view wx:if="{{loading&&!recordsLoaded}}" aria-role="status" aria-label="正在读取申请记录"><read-skeleton shape="brief"/></view>
 <view wx:if="{{recordsLoaded && !records.length}}" class="rights-loading">还没有申请记录</view>
 <view wx:for="{{records}}" wx:key="id" class="rights-card">
 <view class="rights-record-title">
@@ -105,7 +102,7 @@
 <button class="text-button {{busy||replyBusy||exportBusy ? 'text-button--disabled' : ''}}" data-id="{{item.id}}" bindtap="revokeExport" disabled="{{busy||replyBusy||exportBusy}}">撤销副本访问</button>
 </block>
 <text wx:if="{{item.execution && item.execution.scope==='member_portable_copy_v1' && item.status==='failed' && item.execution.lastErrorCode === 'PRIVACY_EXPORT_TOO_LARGE'}}" class="rights-meta">副本过大，无法自动生成。请复制申请编号，选择“其他隐私咨询”说明所需资料。</text>
-<button wx:if="{{item.execution && item.execution.scope==='member_portable_copy_v1' && item.status==='failed' && item.execution.lastErrorCode !== 'PRIVACY_EXPORT_TOO_LARGE'}}" class="secondary {{busy||replyBusy||exportBusy ? 'secondary--disabled' : ''}}" data-id="{{item.id}}" bindtap="retryExport" disabled="{{busy||replyBusy||exportBusy}}">重试生成副本</button>
+<button wx:if="{{item.execution && item.execution.scope==='member_portable_copy_v1' && item.status==='failed' && item.execution.lastErrorCode !== 'PRIVACY_EXPORT_TOO_LARGE'}}" class="secondary {{busy||replyBusy||exportBusy ? 'secondary--disabled' : ''}}" data-id="{{item.id}}" bindtap="retryExport" disabled="{{busy||replyBusy||exportBusy}}">生成副本</button>
 <view wx:if="{{visibleParts && visibleParts.requestId === item.id}}" class="rights-export">
 <text class="rights-meta">共 {{visibleParts.partCount}} 卷。请保存每页校验清单，再逐卷发送；全部收齐后才是完整副本。</text>
 <view class="rights-reply-actions">
@@ -128,8 +125,8 @@
 </view>
 <button class="text-button rights-copy-id" data-id="{{item.id}}" bindtap="copyRequestId" aria-label="复制申请编号">申请编号 · {{item.shortId}}<image class="rights-copy-icon" src="/assets/icons/copy-plum.svg" aria-hidden="true"/></button>
 </view>
-<view wx:if="{{moreError}}" class="state state--error" aria-live="polite">{{moreError}}</view>
-<button wx:if="{{nextCursor}}" class="text-button rights-more {{loadingMore || loading || busy || replyBusy || exportBusy ? 'text-button--disabled' : ''}}" bindtap="loadMore" loading="{{loadingMore}}" disabled="{{loadingMore || loading || busy || replyBusy || exportBusy}}">{{loadingMore ? '正在加载后续记录…' : '加载更多记录'}}</button>
+<read-notice wx:if="{{moreError}}" message="{{moreError}}" disabled="{{loadingMore || loading || busy || replyBusy || exportBusy}}" busy="{{loadingMore}}" read-key="{{(!!nextCursor && !busy) ? 'loadMore' : ''}}" bind:recover="loadMore"/>
+<button wx:if="{{nextCursor && !moreError}}" class="text-button rights-more {{loadingMore || loading || busy || replyBusy || exportBusy ? 'text-button--disabled' : ''}}" bindtap="loadMore" loading="{{loadingMore}}" disabled="{{loadingMore || loading || busy || replyBusy || exportBusy}}">{{loadingMore ? '正在加载后续记录…' : '加载更多记录'}}</button>
 </block>
 <block wx:else>
 <button class="primary" bindtap="login">登录并申请</button>

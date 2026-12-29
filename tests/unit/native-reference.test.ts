@@ -25,11 +25,16 @@ it("keeps the short retired-link recovery distinct from the story recovery", () 
     const start=drawBoard(variants.loading);
     const during=drawBoard(variants.loading,393,852,false,200);
     expect(during.designContentSha256).toBe(start.designContentSha256);
-    expect(during.svg).toContain("rotate(90)");
+    expect(during.svg).toContain('fill="url(#readLight)"');
+    expect(during.svg).not.toContain("rotate(");
+    expect(during.svg).not.toEqual(start.svg);
+    expect(drawBoard(variants.loading,393,852,false,1700).svg).toEqual(during.svg);
+    expect(during.svg.match(/fill="#eee7f2"/g)).toHaveLength(8);
     expect(()=>drawBoard(variants.loading,393,852,false,-1)).toThrow("Invalid transition time");
   }
   expect(drawBoard(pages[35]!.variants.error).svg).toContain("重新打开");
   expect(drawBoard(pages[35]!.variants.empty).svg).toContain("帖子链接无效。");
+  expect(drawBoard(pages[35]!.variants.loading).svg).toContain('rx="19" fill="#eee7f2"');
 });
 
 it("maps every applicable state to an independent design without accepting a test or filling excluded cases", () => {

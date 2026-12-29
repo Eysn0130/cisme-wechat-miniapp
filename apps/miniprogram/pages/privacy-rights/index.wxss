@@ -18,8 +18,7 @@
 .rights-input{width:100%;height:6rem;min-height:112px;padding:var(--cisme-space-3);border:1px solid var(--cisme-line);border-radius:var(--cisme-radius-control);background:var(--cisme-page);color:var(--cisme-ink);font-size:var(--cisme-text-action);line-height:1.6;box-sizing:border-box}
 .rights-placeholder,.rights-input-hint,.rights-meta{color:var(--cisme-muted);font-size:var(--cisme-text-small);line-height:1.6;overflow-wrap:anywhere}
 .rights-input--error{border-color:var(--cisme-danger)}
-.rights-form-error,.rights-consent-error{color:var(--cisme-danger);font-size:var(--cisme-text-body);line-height:1.6}
-.rights-consent-error .text-button{padding-left:0;justify-content:flex-start}
+.rights-form-error{color:var(--cisme-danger);font-size:var(--cisme-text-body);line-height:1.6}
 .rights-form .primary{margin-top:var(--cisme-space-2)}
 .rights-form .rights-destructive{background:var(--cisme-danger);color:var(--cisme-on-plum);box-shadow:none}
 .rights-export{display:flex;flex-direction:column;gap:var(--cisme-space-2);padding:var(--cisme-space-3);border-radius:var(--cisme-radius-control);background:var(--cisme-page);overflow-wrap:anywhere}

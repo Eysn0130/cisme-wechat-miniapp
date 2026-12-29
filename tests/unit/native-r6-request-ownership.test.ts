@@ -97,9 +97,9 @@ describe('support order actions keep identity, route and user choice aligned', (
     expect(page.data.orderPickerError).toContain('确认身份');
     page.selectOrder({currentTarget:{dataset:{id:order.id}}});expect(page.data.selectedOrder).toBeNull();
   });
-  it('still shows an actionable error for the current picker', async () => {
+  it('keeps the order picker open with a passive error on the current read', async () => {
     const page = await support(); m.orders.mockRejectedValue(new Error('offline')); await page.openOrderPicker();
-    expect(page.data.orderPickerLoading).toBe(false); expect(page.data.orderPickerError).toContain('重试');
+    expect(page.data.orderPickerLoading).toBe(false); expect(page.data.orderPickerOpen).toBe(true); expect(page.data.orderPickerError).toBe('订单暂时无法加载。');
   });
   it('loads the linked card even while the user is typing', async () => {
     const page = await support(), read = deferred(); page.linkedOrderId = orderId; m.order.mockReturnValue(read.promise);
