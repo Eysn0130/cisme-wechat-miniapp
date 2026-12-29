@@ -529,6 +529,10 @@
 }
 
 .operator-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin: 24rpx 8rpx;
   padding: 16rpx 18rpx 16rpx 22rpx;
   border: 1rpx solid rgba(141, 49, 80, .12);
@@ -538,6 +542,8 @@
   font-size: var(--cisme-text-micro);
   line-height: 1.5;
 }
+.operator-error__message { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.operator-error .operator-retry { flex: none; width: auto; margin: 0; min-width: 44px; min-height: 44px; }
 
 .operator-new-message {
   position: absolute;

@@ -5,6 +5,6 @@
 .referral-help { display:flex; align-items:flex-start; gap:12rpx; margin:14rpx 0 0; color:var(--cisme-ink); font-size:.8125rem; font-weight:500; line-height:1.6; }
 .referral-help image { flex:none; margin-top:.15em; width:1.2em; height:1.2em; }
 .referral-notice { display:block; margin:14rpx 0 30rpx; color:var(--cisme-muted); font-size:var(--cisme-text-small); line-height:1.6; }
-.referral-result { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:12rpx; margin:24rpx 0; padding-top:26rpx; border-top:1rpx solid var(--cisme-line); font-size:var(--cisme-text-small); color:var(--cisme-muted); }
-.referral-name { min-width:0; margin-left:auto; overflow-wrap:anywhere; font-size:var(--cisme-text-action); font-weight:500; color:var(--cisme-ink); }
+.referral-result { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:baseline; gap:12rpx; margin:24rpx 0; padding-top:26rpx; border-top:1rpx solid var(--cisme-line); font-size:var(--cisme-text-small); color:var(--cisme-muted); }
+.referral-name { min-width:0; text-align:right; overflow-wrap:anywhere; line-height:1.5; font-size:var(--cisme-text-action); font-weight:500; color:var(--cisme-ink); }
 .referral-card .primary { border-radius:var(--cisme-button-pill); padding:18rpx 24rpx; white-space:normal; }

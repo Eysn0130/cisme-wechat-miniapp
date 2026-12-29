@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import sharp from "sharp";
 import { relative, resolve, sep } from "node:path";
+import { crc32 } from "node:zlib";
 import { inspectMiniProgramPackage } from "./miniprogram-package-lib";
 
 type Result = "passed" | "blocked";
@@ -128,15 +129,6 @@ function imageDimensions(content: Buffer, mimeType: EvidenceDescriptor["mimeType
     }
   }
   return null;
-}
-
-function crc32(content: Buffer): number {
-  let crc = 0xffffffff;
-  for (const byte of content) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-  }
-  return (crc ^ 0xffffffff) >>> 0;
 }
 
 function imageStructureValid(content: Buffer, mimeType: EvidenceDescriptor["mimeType"]): boolean {

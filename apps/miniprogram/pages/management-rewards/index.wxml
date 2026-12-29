@@ -10,7 +10,7 @@
    <picker class="reward-activity-picker" range="{{manager.activities}}" range-key="title" value="{{activityIndex}}" bindchange="activityChange" disabled="{{busy || pending || loading || !manager.activities.length}}" aria-label="选择活动">
     <view class="reward-activity-choice"><view><text class="reward-activity-name">{{activity.title || '暂无活动'}}</text><text wx:if="{{activity}}" class="reward-activity-status">{{activity.state === 'published' ? '已发布' : activity.state === 'paused' ? '已暂停' : '草稿'}}</text></view><image wx:if="{{manager.activities.length}}" src="/assets/icons/caret-right-muted.svg" class="reward-activity-chevron" aria-hidden="true"/></view>
    </picker>
-   <button wx:if="{{manager.permissions.issue && activity.state === 'published'}}" class="reward-quick-share workbench-link {{busy || pending || loading ? 'control--disabled' : ''}}" bindtap="openIssue" disabled="{{busy || pending || loading}}">分享礼遇</button>
+   <button wx:if="{{manager.permissions.issue && activity.state === 'published'}}" class="reward-quick-share workbench-link {{busy || pending || loading ? 'control--disabled' : ''}}" bindtap="openIssue" disabled="{{busy || pending || loading}}" aria-label="分享礼遇"><image src="/assets/icons/share-network-plum.svg" mode="aspectFit" aria-hidden="true"/></button>
   </view>
   <view class="page-section-tabs page-section-tabs--compact"><section-tabs id="page-tabs" items="{{[{id:'activity',label:'活动设置',hidden:!!targetMemberId},{id:'issue',label:'领券记录',hidden:!manager.permissions.issue},{id:'fulfill',label:'领取订单',hidden:!manager.permissions.fulfill}]}}" value="{{tab}}" label="活动奖励分类" bindchange="changeTab" disabled="{{busy}}"/></view>
   <block wx:if="{{tab === 'activity'}}">

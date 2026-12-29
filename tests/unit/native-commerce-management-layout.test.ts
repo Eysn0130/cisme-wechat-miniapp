@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { nativePageComponents, nativePageTemplate } from '../helpers/native-page-template';
+
+const simulate = createRequire(import.meta.url)('miniprogram-simulate');
+const pagePath=(name:string)=>'apps/miniprogram/pages/'+name+'/index';
+const style=(name:string)=>readFileSync(pagePath(name)+'.wxss','utf8').replace(/\s+/g,'');
+const usingComponents=nativePageComponents(simulate);
+beforeAll(async()=>{
+  let definition:object={};
+  vi.stubGlobal('Component',(options:object)=>{definition=options;});
+  try{
+    await vi.importActual('../../apps/miniprogram/components/fulfillment-order-card/index');
+    usingComponents['fulfillment-order-card']=simulate.load({...definition,
+      usingComponents:{'member-avatar':usingComponents['member-avatar']},
+      template:nativePageTemplate('apps/miniprogram/components/fulfillment-order-card/index.wxml')});
+    await vi.importActual('../../apps/miniprogram/pages/management-order-detail/components/shipment-form/index');
+    usingComponents['shipment-form']=simulate.load({...definition,
+      template:nativePageTemplate(pagePath('management-order-detail/components/shipment-form')+'.wxml')});
+  }finally{vi.unstubAllGlobals();}
+});
+let view:any;
+function render(name:string,data:object,methods:object={}){
+  const template=nativePageTemplate(pagePath(name)+'.wxml');
+  view=simulate.render(simulate.load({template,data,methods,usingComponents}));
+  view.attach(document.body);
+  return view;
+}
+afterEach(()=>{view?.detach();view=null;});
+
+it('preserves the gated activity share action as a labelled native icon',async()=>{
+  const openIssue=vi.fn();
+  const page=render('management-rewards',{
+    manager:{permissions:{issue:true},activities:[],vouchers:[],claims:[],bundles:[]},
+    activity:{title:'旅行礼遇',state:'published'},tab:'activity'
+  },{openIssue});
+  const action=page.querySelector('.reward-quick-share');
+  // The native component simulator strips accessibility attributes on host elements.
+  const source=nativePageTemplate(pagePath('management-rewards')+'.wxml');
+  expect(source).toMatch(/<button [^>]*bindtap="openIssue"[^>]*aria-label="分享礼遇"><image src="\/assets\/icons\/share-network-plum\.svg"/);
+  expect(action.dom.querySelector('wx-image')).toBeTruthy();
+  action.dispatchEvent('tap');
+  await simulate.sleep(20);
+  expect(openIssue).toHaveBeenCalledOnce();
+  page.setData({'activity.state':'paused'});
+  expect(page.querySelector('.reward-quick-share')).toBeFalsy();
+  page.setData({'activity.state':'published','manager.permissions.issue':false});
+  expect(page.querySelector('.reward-quick-share')).toBeFalsy();
+});
+
+it('uses the square preview size in the product editor with enough specificity to override workbench images',()=>{
+  const page=render('management-product',{name:'净润洗护',skuLabel:'280 mL',priceYuan:'198.00',imagePath:'/assets/icons/spray-bottle-plum.svg'});
+  expect(page.querySelector('.product-preview .image-preview')).toBeTruthy();
+  expect(page.querySelector('.product-preview').dom.textContent).toContain('280 mL');
+  expect(style('management-product')).toMatch(/\.product-preview\.image-preview\{[^}]*width:var\(--cisme-product-thumb\);height:var\(--cisme-product-thumb\)/);
+});
+
+it('labels express shipping separately from pickup and exposes no fulfillment details after access is lost',()=>{
+  const order={id:'ord',status:'paid',orderNumber:'CM00001',lines:[]};
+  const shipment={id:'parcel',deliveryMethod:'express',carrierName:'快递公司',trackingNumber:'000001234567890'};
+  const page=render('management-order-detail',{order,shipment,canReadShipment:true,shippedLabel:'2026-12-28 10:00',syncLabel:'等待微信同步'});
+  const waybill=()=>page.querySelector('.shipment-admin__waybill')?.dom.textContent;
+  for(const copy of ['承运商','运单号','000001234567890','交寄时间','北京时间'])expect(waybill()).toContain(copy);
+  expect(page.querySelector('.manage-order-number .manage-copy')).toBeTruthy();
+  expect(style('management-order-detail')).toMatch(/\.manage-order-number\{grid-column:1\/-1;grid-row:2;/);
+  page.setData({shipment:{id:'pickup',deliveryMethod:'pickup',carrierName:'用户自提',autoReceiptAt:'2027-01-04'}});
+  expect(waybill()).toContain('配送方式');
+  expect(waybill()).toContain('登记发货时间');
+  expect(waybill()).not.toMatch(/承运商|运单号|交寄时间/);
+  expect(page.querySelector('.shipment-admin__number')).toBeFalsy();
+  page.setData({canReadShipment:false,shipment:null});
+  expect(waybill()).toBeUndefined();
+  expect(page.querySelector('.manage-order-sync')).toBeFalsy();
+});

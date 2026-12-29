@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-const m=vi.hoisted(()=>({token:'synthetic-operator',request:vi.fn(),read:vi.fn(),authority:vi.fn()}));
+const m=vi.hoisted(()=>({token:'synthetic-operator',revision:0,base:'test-api-a',request:vi.fn(),read:vi.fn(),authority:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/api',()=>({request:m.request,retainMemberSnapshot:()=>true,downloadPrivateMedia:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/page-requests',()=>({pageRead:m.read,cancelPageReads:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/layout',()=>({currentChromeStyle:()=>''}));
-vi.mock('../../apps/miniprogram/services/commerce-command-store',()=>({commerceContextRevision:()=>0}));
-vi.mock('../../apps/miniprogram/services/authority',()=>({authorityProjection:m.authority,hasCapability:()=>true}));
+vi.mock('../../apps/miniprogram/services/commerce-command-store',()=>({commerceContextRevision:()=>m.revision}));
+vi.mock('../../apps/miniprogram/services/authority',()=>({authorityProjection:m.authority,hasCapability:(authority:any,key:string)=>authority.excluded!==key}));
 let p:any;
 const conversation={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',status:'resolved',version:3};
 const message=(sequence:number)=>({id:`synthetic-${sequence}`,sequence,senderType:'user',body:'synthetic chat',contentType:'text',createdAt:'2026-10-31T00:00:00Z',attachments:[],orderCard:null});
 const page=(extra:any={})=>({conversation:{...conversation,status:'ai_active',version:4},contextVersion:4,contextStartSequence:2,messages:[],latestCursor:2,olderCursor:null,assignedToMe:false,...extra});
 function deferred(){let resolve!:(value:any)=>void,reject!:(value:any)=>void;const promise=new Promise<any>((yes,no)=>{resolve=yes;reject=no;});return{resolve,reject,promise};}
 beforeEach(async()=>{
- vi.resetModules();vi.useFakeTimers();m.token='synthetic-operator';m.request.mockReset().mockResolvedValue({});m.read.mockReset().mockResolvedValue(page());m.authority.mockReset();
- let definition:any;vi.stubGlobal('Page',(value:any)=>definition=value);vi.stubGlobal('getApp',()=>({globalData:{sessionToken:m.token}}));
+ vi.resetModules();vi.useFakeTimers();m.token='synthetic-operator';m.revision=0;m.base='test-api-a';m.request.mockReset().mockResolvedValue({});m.read.mockReset().mockResolvedValue(page());m.authority.mockReset();
+ let definition:any;vi.stubGlobal('Page',(value:any)=>definition=value);vi.stubGlobal('getApp',()=>({globalData:{sessionToken:m.token,apiBaseUrl:m.base}}));
  vi.stubGlobal('wx',{nextTick:(fn:()=>void)=>fn(),showToast:vi.fn(),showModal:vi.fn().mockResolvedValue({confirm:true})});
  await import('../../apps/miniprogram/pages/management-support-chat/index');
  p={...definition,data:structuredClone(definition.data),setData(patch:any){Object.assign(this.data,structuredClone(patch));}};
@@ -20,6 +20,30 @@ beforeEach(async()=>{
 });
 afterEach(()=>{vi.clearAllTimers();vi.useRealTimers();vi.unstubAllGlobals();});
 describe('operator support generation isolation',()=>{
+ it('rechecks permission once on transient failure without exposing a retired thread or replaying its reply',async()=>{
+  m.authority.mockRejectedValueOnce({status:503}).mockResolvedValue({version:1,managementAvailable:true});
+  p.loadOwnIdentity=vi.fn();
+  p.load=vi.fn().mockResolvedValue(undefined);
+  p.loadAftersales=vi.fn();
+  p.startPolling=vi.fn();
+  await p.onShow();
+  expect(p.data).toMatchObject({conversation:null,messages:[],input:"",accessDenied:false,loading:false,error:"暂时无法核验客服权限，请重试。"});
+  await Promise.all([p.retry(),p.retry()]);
+  expect(m.authority).toHaveBeenCalledTimes(2);
+  expect(p.load).toHaveBeenCalledTimes(1);
+  expect(m.request).not.toHaveBeenCalled();
+ });
+ it('does not retry a forbidden thread or transfer a retry across accounts',async()=>{
+  m.authority.mockRejectedValueOnce({status:403});
+  await p.onShow();
+  expect(p.data.accessDenied).toBe(true);
+  await p.retry();
+  expect(m.authority).toHaveBeenCalledTimes(1);
+  p.data.accessDenied=false;
+  m.token="another-operator";
+  await p.retry();
+  expect(m.authority).toHaveBeenCalledTimes(1);
+ });
  it('keeps the current conversation visible when the linked sale case is temporarily unavailable',async()=>{
   const caseId='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
   p.onLoad({id:conversation.id,caseId});
@@ -92,6 +116,109 @@ async function loadHuman(extra:any={}){
  m.read.mockResolvedValueOnce(humanPage(extra));await p.load();
 }
 const select=(id:string)=>p.selectReplyTarget({currentTarget:{dataset:{id}}});
+describe('operator keeps an uncertain command only across a verified retry',()=>{
+ const granted={version:1,managementAvailable:true};
+ const sends=()=>m.request.mock.calls.filter(([input])=>input.path.endsWith('/messages'));
+ async function interrupted(){
+  p.loadOwnIdentity=vi.fn();p.loadAftersales=vi.fn();p.startPolling=vi.fn();
+  m.authority.mockResolvedValue(granted);
+  m.read.mockResolvedValue(humanPage());
+  Object.assign(p.data,{conversation:null,input:'',replyTarget:null,messages:[]});
+  await p.onShow();
+  await select('synthetic-3');
+  p.updateInput({detail:{value:'人工回复待核对'}});
+  m.request.mockImplementation(async input=>input.path.endsWith('/messages')?Promise.reject({code:'NETWORK_TIMEOUT'}):{});
+  await p.send();
+  const attempt=structuredClone(p.data.sendAttempt);
+  expect(attempt).toMatchObject({replyToMessageId:'synthetic-3',expectedHumanRequestGeneration:1});
+  p.onHide();
+  m.authority.mockRejectedValueOnce({status:503});
+  await p.onShow();
+  expect(p.data).toMatchObject({conversation:null,messages:[],input:'',replyTarget:null,sendAttempt:null,pendingMessage:null,accessDenied:false});
+  return attempt;
+ }
+ it('restores only after the owner and fresh thread are checked and never sends on retry',async()=>{
+  const attempt=await interrupted();
+  const thread=deferred();m.read.mockReturnValueOnce(thread.promise);
+  const retry=p.retry();await Promise.resolve();
+  expect(p.data).toMatchObject({input:'',sendAttempt:null,pendingMessage:null});
+  thread.resolve(humanPage());await retry;
+  expect(p.data).toMatchObject({input:attempt.body,sendAttempt:attempt,replyTarget:{id:'synthetic-3'},pendingMessage:{deliveryLabel:'结果待核对'},composerSendEnabled:false});
+  expect(sends()).toHaveLength(1);
+  await p.retrySend();expect(sends()).toHaveLength(2);expect(sends()[1]![0].data).toEqual(sends()[0]![0].data);
+ });
+ it.each([401,403,404])('drops the parked reply on HTTP %s including after permission returns',async status=>{
+  await interrupted();m.authority.mockRejectedValueOnce({status});await p.retry();
+  expect(p.data).toMatchObject({input:'',accessDenied:true,conversation:null});
+  await p.onShow();expect(p.data).toMatchObject({input:'',sendAttempt:null,pendingMessage:null});
+  expect(sends()).toHaveLength(1);
+ });
+ it.each(['owner','origin','revision','generation','topic','assignee','reply','resolved','expired'])('does not restore after %s changes',async scenario=>{
+  await interrupted();
+  if(scenario==='owner')m.token='other';
+  if(scenario==='origin')m.base='test-api-b';
+  if(scenario==='revision')m.revision++;
+  if(scenario==='generation')m.read.mockResolvedValue(humanPage({humanRequest:{...humanRequest,generation:2}}));
+  if(scenario==='topic')m.read.mockResolvedValue(humanPage({contextVersion:1}));
+  if(scenario==='assignee')m.read.mockResolvedValue(humanPage({assignedToMe:false}));
+  if(scenario==='reply')m.authority.mockResolvedValue({...granted,excluded:'support.reply'});
+  if(scenario==='resolved')m.read.mockResolvedValue(humanPage({conversation:{...activeConversation,status:'resolved'}}));
+  if(scenario==='expired'){
+   vi.setSystemTime(Date.now()+9*60_000);
+   m.authority.mockRejectedValueOnce({status:503});await p.retry();
+   vi.setSystemTime(Date.now()+61_000);
+  }
+  await p.onShow();
+  expect(p.data).toMatchObject({input:'',sendAttempt:null,pendingMessage:null});
+  expect(sends()).toHaveLength(1);
+ });
+ it('scrubs an abandoned operator when identity changes during the permission check',async()=>{
+  await interrupted();const action=deferred();
+  m.authority.mockReturnValueOnce(action.promise);
+  const pending=p.retry();m.token='other';action.resolve(granted);await pending;
+  expect(p.data).toMatchObject({accessDenied:true,input:'',messages:[],conversation:null,sendAttempt:null});
+  m.token='synthetic-operator';await p.onShow();
+  expect(p.data).toMatchObject({input:'',sendAttempt:null,pendingMessage:null});
+  expect(sends()).toHaveLength(1);
+ });
+ it('expires an already consumed temporary handoff while waiting for a slow message read',async()=>{
+  await interrupted();
+  const fresh=deferred();m.read.mockReturnValueOnce(fresh.promise);
+  const retry=p.retry();await Promise.resolve();vi.setSystemTime(Date.now()+601000);
+  fresh.resolve(humanPage());await retry;
+  expect(p.data).toMatchObject({input:'',sendAttempt:null,pendingMessage:null});
+  expect(sends()).toHaveLength(1);
+ });
+ it('keeps the initial expiry across a rechecked reply and another temporary outage',async()=>{
+  await interrupted();vi.setSystemTime(Date.now()+9*60_000);
+  await p.retry();expect(p.data.sendAttempt).toBeTruthy();p.onHide();
+  m.authority.mockRejectedValueOnce({status:503});await p.onShow();
+  vi.setSystemTime(Date.now()+61_000);await p.retry();
+  expect(p.data).toMatchObject({input:'',sendAttempt:null,pendingMessage:null});
+  expect(sends()).toHaveLength(1);
+ });
+ it('does not send a recovered command if the operator changes before explicit retry',async()=>{
+  await interrupted();await p.retry();m.token='other';await p.retrySend();
+  expect(p.data).toMatchObject({accessDenied:true,conversation:null,input:'',sendAttempt:null,pendingMessage:null});
+  expect(sends()).toHaveLength(1);
+ });
+ it.each([401,403,404])('purges a consumed handoff on thread read HTTP %s',async status=>{
+  await interrupted();m.read.mockRejectedValueOnce({status});await p.retry();
+  expect(p.data).toMatchObject({accessDenied:true,conversation:null,input:'',sendAttempt:null,pendingMessage:null});
+  expect(p.pendingRecovery).toBeNull();await p.onShow();
+  expect(p.data).toMatchObject({input:'',sendAttempt:null,pendingMessage:null});
+  expect(sends()).toHaveLength(1);
+ });
+ it('never restores the previous generation from the unload handoff',async()=>{
+  await interrupted();await p.retry();
+  expect(p.data.sendAttempt).toBeTruthy();
+  p.onUnload();p.clearSensitiveThread();
+  m.read.mockResolvedValue(humanPage({humanRequest:{...humanRequest,generation:2}}));
+  await p.onShow();
+  expect(p.data).toMatchObject({input:'',sendAttempt:null,pendingMessage:null});
+  expect(sends()).toHaveLength(1);
+ });
+});
 describe('operator reads crossing a confirmed newer assignment',()=>{
  it('merges older pagination without applying its former null human-request metadata',async()=>{
   await loadHuman();p.data.olderCursor=2;const old=deferred();m.read.mockReturnValueOnce(old.promise);const reading=p.loadOlder();

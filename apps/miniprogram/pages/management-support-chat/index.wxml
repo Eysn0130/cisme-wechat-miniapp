@@ -98,7 +98,10 @@
       <view class="operator-avatar-wrap"><view class="operator-avatar operator-avatar--member {{memberAvatar !== '/assets/icons/user-circle-plum.svg' ? 'operator-avatar--photo' : ''}}"><member-avatar fill="{{true}}" src="{{memberAvatar}}" kind="{{identityMemberKey ? memberBadge : ''}}" placeholder-size-rpx="{{35}}" data-key="{{identityMemberKey}}" bind:avatarerror="onAvatarError"/></view></view>
       <view class="operator-typing__body"><view class="operator-typing__dots"><view class="operator-typing__dot"></view><view class="operator-typing__dot operator-typing__dot--two"></view><view class="operator-typing__dot operator-typing__dot--three"></view></view><text class="operator-typing__copy">{{memberDisplayName}}正在输入…</text></view>
     </view>
-    <view wx:if="{{error}}" class="operator-error" aria-live="assertive"><text>{{error}}</text></view>
+    <view wx:if="{{error}}" class="operator-error" aria-live="assertive">
+      <text class="operator-error__message">{{error}}</text>
+      <button wx:if="{{id && !conversation && !accessDenied && !busy && !loading}}" class="text-button operator-retry" bindtap="retry" aria-label="重新核验客服权限与会话">重试</button>
+    </view>
       <view id="support-chat-end" class="operator-end" aria-hidden="true"></view>
     </view>
   </scroll-view>

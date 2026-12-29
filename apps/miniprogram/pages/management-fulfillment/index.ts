@@ -105,7 +105,7 @@ Page({
   try{const a=await authorityProjection(this);if(!this.current(epoch,token))return;if(a.version!==1||!a.managementAvailable||!hasCapability(a,"commerce.fulfillment.manage"))throw {status:403};
    const result=await pageRead<{items:Row[];nextCursor:string|null}>(this,{path:`/v1/management/shipments?${filter}&limit=50${cursor?`&before=${encodeURIComponent(cursor)}`:""}`});if(!this.current(epoch,token))return;
    this.setData({items:result.items.map(r=>({...r,stateLabel:labels[r.logisticsState]||"待核验"})),nextCursor:result.nextCursor,loadedFilter:filter,coreReady:true,canOrders:hasCapability(a,"commerce.order.read")});
-  }catch(e){if(this.visible&&epoch===this.epoch)this.invalidate([401,403].includes((e as {status?:number})?.status??0)?"当前账号没有履约权限，请返回管理中心。":"暂时无法更新订单，请重试或返回管理中心查看履约状态。");}finally{if(this.visible&&epoch===this.epoch){this.setData({loading:false});if(!this.current(epoch,token))this.invalidate();else this.poll();}}
+  }catch(e){if(this.visible&&epoch===this.epoch)this.invalidate([401,403].includes((e as {status?:number})?.status??0)?"当前账号没有履约权限，请返回管理中心。":"暂时无法核验订单，请稍后重试。");}finally{if(this.visible&&epoch===this.epoch){this.setData({loading:false});if(!this.current(epoch,token))this.invalidate();else this.poll();}}
   if(!next && this.current(epoch,token) && this.canAct()){
    const key=this.scrollKey();
    resumePageScroll(this,key,()=>this.current(epoch,token) && this.canAct() && key===this.scrollKey());

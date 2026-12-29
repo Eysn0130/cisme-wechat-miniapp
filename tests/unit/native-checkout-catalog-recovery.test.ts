@@ -147,6 +147,22 @@ describe('explicit checkout points choice uses only a freshly confirmed server q
  const choose=(value:string)=>({detail:{value}});
  async function settled(page:any){await vi.waitFor(()=>expect(page.data.busy).toBe(false));}
  afterEach(()=>vi.clearAllTimers());
+ it('masks stored phone numbers only in checkout and quotes the exact address even for matching phone suffixes',async()=>{
+  const book=[{id:'other',version:3,phone:'+86 138-0000-1357'},{id:'address',version:1,phone:'13811111357',isDefault:true}];
+  const source=structuredClone(book);
+  m.addresses.mockResolvedValueOnce({enabled:true,addresses:book});
+  const page=await ready();
+  expect(book).toEqual(source);
+  expect(page.data.addresses.map((a:any)=>a.phoneLabel)).toEqual(['138****1357','138****1357']);
+  for(const entry of page.data.addresses)expect(entry).not.toHaveProperty('phone');
+  expect(page.data.selectedAddressId).toBe('address');
+  const quoteRequest=m.quote.mock.calls[0]![0];
+  expect(quoteRequest).toMatchObject({addressId:'address',addressVersion:1});
+  expect(quoteRequest).not.toHaveProperty('phoneLabel');
+  expect(quoteRequest).not.toHaveProperty('phone');
+  expect(m.order).not.toHaveBeenCalled();
+  page.onUnload();
+ });
  it('defaults to no points and reprices each explicit choice without creating an order',async()=>{
   const page=await ready();expect(m.quote.mock.calls[0]![0]).not.toHaveProperty('points');
   expect(page.data).toMatchObject({pointsInput:0,pointsMaximum:850,totalYuan:'20.00'});

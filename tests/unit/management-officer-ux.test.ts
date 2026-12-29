@@ -1,6 +1,37 @@
 import {existsSync,readFileSync} from 'node:fs';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 
+it('keeps the policy submit button outside the scroll body, with recovery taking priority',()=>{
+ const base='apps/miniprogram/pages/management-sharing/index.';
+ const xml=readFileSync(base+'wxml','utf8');
+ const body=xml.indexOf('<scroll-view class="officer-sheet-scroll"');
+ const end=xml.indexOf('</scroll-view>',body);
+ const save=xml.indexOf('data-action="policy"');
+ expect(body).toBeGreaterThan(0);
+ expect(end).toBeGreaterThan(body);
+ expect(save).toBeGreaterThan(end);
+ expect(xml.match(/data-action="policy"/g)).toHaveLength(1);
+ expect(xml.slice(body,end)).toContain('bindtap="recover"');
+ expect(xml.slice(end,save)).toContain("sheet==='policy'&&!pending");
+ expect(xml.slice(save,xml.indexOf('</button>',save))).toContain('bindtap="operate" disabled="{{busy||pending||loading||!scope.configure||!rate||!days||!reason}}"');
+ expect(xml.slice(0,body)).toContain('src="/assets/icons/close-plum.svg"');
+ expect(readFileSync(base+'wxss','utf8')).toMatch(/\.officer-review-footer\{flex:none;/);
+});
+
+it('centres the agreement in the shared commission sheet grid without crowding the close target',()=>{
+ const root='apps/miniprogram/';
+ const xml=readFileSync(root+'pages/sharing-officer/index.wxml','utf8');
+ const css=readFileSync(root+'pages/sharing-officer/index.wxss','utf8');
+ const shared=readFileSync(root+'styles/sharing-officer.wxss','utf8');
+ expect(xml).toMatch(/class="officer-sheet-head officer-agreement-head">\s*<text class="officer-agreement-title">\{\{doc\.title\}\}<\/text>\s*<button class="officer-agreement-close" bindtap="closeAgreement" aria-label="关闭协议"/);
+ expect(shared).toMatch(/\.officer-sheet-head\{[^}]*grid-template-columns:44px minmax\(0,1fr\) 44px;[^}]*text-align:center/);
+ expect(shared).toContain('.officer-sheet-head>text{grid-column:2;overflow-wrap:anywhere}');
+ const header=css.match(/\.officer-agreement-head\{([^}]*)\}/)?.[1];
+ expect(header).toContain('padding:24rpx 26rpx 20rpx;');
+ expect(header).not.toMatch(/display:|justify-content:|text-align:/);
+ expect(css).toMatch(/\.officer-agreement-close\{[^}]*width:var\(--cisme-hit-target\);height:var\(--cisme-hit-target\)/);
+});
+
 const api=vi.hoisted(()=>({read:vi.fn(),command:vi.fn(),authority:vi.fn(),request:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/api',()=>({requireMemberAccess:()=>true,request:api.request}));
 vi.mock('../../apps/miniprogram/services/authority',()=>({authorityProjection:api.authority}));

@@ -38,6 +38,30 @@ function styles(file: string) {
 }
 
 describe("native loading and motion release contracts", () => {
+  it("keeps the chat retry target from inheriting the full width of a stand-alone text button", () => {
+    const rules=styles("pages/management-support-chat/index.wxss");
+    expect(rules(".operator-error .operator-retry","width")).toBe("auto");
+    expect(rules(".operator-error .operator-retry","min-width")).toBe("44px");
+    expect(rules(".operator-error .operator-retry","min-height")).toBe("44px");
+    expect(rules(".operator-error__message","min-width")).toBe("0");
+  });
+  it("reserves space for pending content below search or tab controls", () => {
+    const rules = styles("styles/read-loading.wxss");
+    expect(rules(".page-read-loading--inline", "position")).toBe("static");
+    for (const page of ["management-members/commercial", "community-compose", "community-review", "community-activity", "product"]) {
+      const template=source("pages/"+page+"/index.wxml");
+      expect(template).toContain("page-read-loading page-read-loading--inline");
+      expect(template).not.toContain('class="page-read-loading"');
+    }
+  });
+
+  it("announces agreement loading once, keeping the retry message available after an error", () => {
+    const screen=source("pages/account/index.wxml");
+    expect(screen.match(/正在(?:读取|加载)协议/g)).toHaveLength(1);
+    expect(screen).toContain("!legalTextsReady && !legalLoading");
+    expect(screen).toContain("协议暂时无法加载，请重试");
+  });
+
   it("shares one local performance decision across startup, launch and page resizes without changing geometry", async () => {
     vi.resetModules();
     const getDeviceInfo = vi.fn(() => ({ benchmarkLevel: 20 }));

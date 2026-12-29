@@ -56,7 +56,11 @@
 .shipment-admin__heading strong{font-size:var(--cisme-text-action);font-weight:500}
 .shipment-admin__status{color:var(--cisme-plum);font-size:var(--cisme-text-small);text-align:right}
 .shipment-admin__waybill{display:flex;flex-direction:column;gap:5rpx;padding:16rpx 0;border-block:1rpx solid var(--cisme-line);color:var(--cisme-muted);font-size:var(--cisme-text-small)}
-.shipment-admin__number{color:var(--cisme-ink);font-size:var(--cisme-text-action);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.shipment-admin__meta{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.shipment-admin__meta text:first-child,.shipment-admin__label{flex:none}
+.shipment-admin__meta text:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
+.shipment-admin__tracking{flex:1;min-width:0;overflow-wrap:anywhere}
+.shipment-admin__meta text:last-child,.shipment-admin__tracking{color:var(--cisme-ink);font-size:.8125rem;font-variant-numeric:tabular-nums}
 .shipment-admin__error{display:flex;align-items:center;gap:10rpx;color:var(--cisme-danger)}
 .shipment-admin__error text{flex:1;min-width:0}
 
@@ -154,7 +158,8 @@
   padding: 12px 0 2px;
 }
 .manage-order-status { grid-column: 1; grid-row: 1; }
-.manage-order-number { grid-column: 1; grid-row: 2; }
+.manage-order-number { grid-column: 1 / -1; grid-row: 2; }
+.manage-order-number>text{min-width:0;overflow-wrap:anywhere}
 .manage-order-sync{grid-area:1/2;align-self:center;display:flex;align-items:center;gap:4px;max-width:9rem;text-align:right;color:var(--cisme-muted);font-size:var(--cisme-text-small)}
 .manage-order-sync image{flex:none;width:15px;height:15px}
 .manage-order-number,.shipment-admin__number{display:flex;align-items:center;gap:6px;justify-content:space-between;overflow-wrap:anywhere}
@@ -163,7 +168,8 @@
 
 .manage-order-overview__amount {
   grid-column: 2;
-  grid-row: 1 / span 2;
+  grid-row: 1;
+  max-width: 45vw;
   display: flex;
   flex-direction: column;
   align-items: flex-end;

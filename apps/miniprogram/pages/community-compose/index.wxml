@@ -10,7 +10,7 @@
     <view wx:if="{{listMode}}" class="page-section-tabs">
       <section-tabs items="{{draftFilters}}" item-key="value" value="{{draftFilter}}" label="按投稿状态筛选" bindchange="selectDraftFilter" disabled="{{busy || recoveryBusy || loading}}"/>
     </view>
-    <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在加载投稿"><view class="page-read-loading__indicator"/></view>
+    <view wx:if="{{loading}}" class="page-read-loading page-read-loading--inline" aria-role="status" aria-label="正在加载投稿"><view class="page-read-loading__indicator"/></view>
     <view wx:if="{{error}}" class="state state--error" aria-live="assertive">{{error}}</view>
     <view wx:if="{{!postId && !loading && !listMode && (textCardHandoffPath || (busy && operation === 'creating'))}}" class="composer-handoff">
       <view wx:if="{{textCardHandoffPath}}" class="composer-handoff__card"><view class="composer-handoff__frame"><image class="composer-handoff__image" src="{{textCardHandoffPath}}" mode="aspectFit" aria-label="已确认的文字配图"/></view></view>

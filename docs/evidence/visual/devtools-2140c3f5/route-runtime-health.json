@@ -1,0 +1,494 @@
+{
+  "packageSourceSha256": "2140c3f5d7f7e65b2696ef132b5b9d7d67707d6eadc34d4ab0645d2e052ff15d",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "45 个页面原生基准及 4 个转接，旧故事链接含无标识与有效标识两种入口。",
+  "pages": [
+    {
+      "route": "pages/community/index",
+      "observedAt": "2026-12-29T12:24:47.552Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 0,
+      "flags": []
+    },
+    {
+      "route": "pages/home/index",
+      "observedAt": "2026-12-29T12:24:49.571Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 0,
+      "flags": []
+    },
+    {
+      "route": "pages/shop/index",
+      "observedAt": "2026-12-29T12:24:51.536Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 0,
+      "flags": []
+    },
+    {
+      "route": "pages/account/index",
+      "observedAt": "2026-12-29T12:24:53.606Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": []
+    },
+    {
+      "route": "pages/profile/index",
+      "observedAt": "2026-12-29T12:24:56.138Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 0,
+      "flags": []
+    },
+    {
+      "route": "pages/records/index",
+      "observedAt": "2026-12-29T12:24:58.248Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 1,
+      "flags": []
+    },
+    {
+      "route": "pages/rewards/index",
+      "observedAt": "2026-12-29T12:25:00.349Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": []
+    },
+    {
+      "route": "pages/management-rewards/index",
+      "observedAt": "2026-12-29T12:25:02.498Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 5,
+      "flags": []
+    },
+    {
+      "route": "pages/points/index",
+      "observedAt": "2026-12-29T12:25:04.739Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/post/index",
+      "observedAt": "2026-12-29T12:25:06.771Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/product/index",
+      "observedAt": "2026-12-29T12:25:08.919Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": []
+    },
+    {
+      "route": "pages/checkout/index",
+      "observedAt": "2026-12-29T12:25:11.016Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 8,
+      "flags": []
+    },
+    {
+      "route": "pages/orders/index",
+      "observedAt": "2026-12-29T12:25:13.082Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 6,
+      "flags": []
+    },
+    {
+      "route": "pages/order-detail/index",
+      "observedAt": "2026-12-29T12:25:15.183Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 4,
+      "flags": []
+    },
+    {
+      "route": "pages/settings/index",
+      "observedAt": "2026-12-29T12:25:17.285Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": []
+    },
+    {
+      "route": "pages/invite/index",
+      "observedAt": "2026-12-29T12:25:19.452Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/legal/index",
+      "observedAt": "2026-12-29T12:25:21.581Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": []
+    },
+    {
+      "route": "pages/privacy-rights/index",
+      "observedAt": "2026-12-29T12:25:23.617Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 6,
+      "flags": []
+    },
+    {
+      "route": "pages/support/index",
+      "observedAt": "2026-12-29T12:25:25.716Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/management/index",
+      "observedAt": "2026-12-29T12:25:27.782Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/management-catalog/index",
+      "observedAt": "2026-12-29T12:25:29.835Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/management-product/index",
+      "observedAt": "2026-12-29T12:25:31.938Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": []
+    },
+    {
+      "route": "pages/management-orders/index",
+      "observedAt": "2026-12-29T12:25:34.069Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 6,
+      "flags": []
+    },
+    {
+      "route": "pages/management-order-detail/index",
+      "observedAt": "2026-12-29T12:25:36.170Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 4,
+      "flags": []
+    },
+    {
+      "route": "pages/management-support/index",
+      "observedAt": "2026-12-29T12:25:38.199Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/management-support-chat/index",
+      "observedAt": "2026-12-29T12:25:40.516Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/management-members/index",
+      "observedAt": "2026-12-29T12:25:42.652Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 9,
+      "flags": []
+    },
+    {
+      "route": "pages/management-members/detail/index",
+      "observedAt": "2026-12-29T12:25:44.683Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/management-members/commercial/index",
+      "observedAt": "2026-12-29T12:25:46.748Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/management-member/index",
+      "observedAt": "2026-12-29T12:25:48.817Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/referral/index",
+      "observedAt": "2026-12-29T12:25:50.882Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": []
+    },
+    {
+      "route": "pages/community-compose/index",
+      "observedAt": "2026-12-29T12:25:53.122Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/community-post/index",
+      "observedAt": "2026-12-29T12:25:55.102Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": [
+        "error"
+      ]
+    },
+    {
+      "route": "pages/community-author/index",
+      "observedAt": "2026-12-29T12:25:57.199Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": []
+    },
+    {
+      "route": "pages/community-review/index",
+      "observedAt": "2026-12-29T12:25:59.253Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/community-activity/index",
+      "observedAt": "2026-12-29T12:26:01.437Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/management-finance/index",
+      "observedAt": "2026-12-29T12:26:03.717Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/commission/index",
+      "observedAt": "2026-12-29T12:26:05.816Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/management-privacy/index",
+      "observedAt": "2026-12-29T12:26:07.868Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/aftersale/index",
+      "observedAt": "2026-12-29T12:26:09.948Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": []
+    },
+    {
+      "route": "pages/management-fulfillment/index",
+      "observedAt": "2026-12-29T12:26:12.002Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 5,
+      "flags": []
+    },
+    {
+      "route": "pages/management-points/index",
+      "observedAt": "2026-12-29T12:26:14.135Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 6,
+      "flags": []
+    },
+    {
+      "route": "pages/sharing-officer/index",
+      "observedAt": "2026-12-29T12:26:16.217Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 3,
+      "flags": []
+    },
+    {
+      "route": "pages/management-sharing/index",
+      "observedAt": "2026-12-29T12:26:18.349Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 2,
+      "flags": []
+    },
+    {
+      "route": "pages/management-community/index",
+      "observedAt": "2026-12-29T12:26:20.449Z",
+      "width": 393,
+      "height": 852,
+      "rightClips": 0,
+      "titleClips": 0,
+      "controls": 8,
+      "flags": []
+    }
+  ],
+  "direct": [
+    {
+      "time": "2026-12-29T12:23:34.672Z",
+      "i": 8,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-29T12:23:55.246Z",
+      "i": 9,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-29T12:24:15.430Z",
+      "i": 10,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-29T12:24:45.396Z",
+      "i": 35,
+      "ok": true,
+      "actual": [
+        "pages/post/index"
+      ]
+    }
+  ],
+  "fixtureSha256": "840dbbe7ab95320a7778c7d3e391679299df160f3d0b1bd947823e2d1ae5852c"
+}

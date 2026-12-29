@@ -1,0 +1,1023 @@
+{
+  "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "本次打包所需的加载态绑定。剔除系统状态栏后与前序像素对照，保留当前原生记录。",
+  "pairs": [
+    {
+      "i": 11,
+      "route": "pages/points/index",
+      "name": "loading",
+      "native": "sim/frames/11-probe-loading.png",
+      "prefix": "11-loading",
+      "context": {
+        "fixtureSha256": "992e0a2826410afab750171be13e7f600afbdfecf1532d538fe6bad441534552",
+        "copySha256": "0f3a83dc8245fcb434c7318c295f0d4f912c1d89ccdfe56af14e40cc3a5bcd37",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "7e251efae344d2382cdbcfc46c05a93b782478dc334bf8fd81e38945d82cf8da",
+      "comparison": "a73cfd754d210aa16bc776d8d2dc389176fe14757e83336151ed2f8b474e0a9e",
+      "nativeHash": "f809b9ab6653ebe43379d70bfce4b23542ea7dc6fcee2186742dd36123acfa6b",
+      "fixture": {
+        "seedSha256": "3128a6b914d5fafbc75af043d6c16e9737f149fa5956020ef55e091499e868f5",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/points/index",
+        "state": "loading",
+        "phase": "with-action",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/points/club",
+        "fixtureStage": "slow",
+        "selection": "835f42b8e639b781fb660ad2d1e7ad975e36ec9c8dc257fe71f72edcb692aff1"
+      },
+      "copy": [
+        "我的积分",
+        "规则"
+      ],
+      "geometry": [
+        [
+          [
+            0,
+            122,
+            393,
+            18
+          ]
+        ],
+        [],
+        [
+          [
+            131,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "保留选稿的标题辅助文字或规则入口。",
+      "interaction": "积分账户与任务分开读取，未返回的余额不写成零。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T13:20:05.635Z",
+        "method": "前序文案与本包像素差异核对，隔离慢读响应核实",
+        "marker": "圆环",
+        "findings": "账户和任务未预填，规则入口与胶囊分离。标题因右侧规则向左留位。",
+        "previous": "2febc139b70879e36a9e7a8051c79d8c4d975135179eb3823f1c6868fdc49e50",
+        "region": [
+          320,
+          209,
+          351,
+          240
+        ],
+        "differentPixels": 300,
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "readCount": 1,
+        "readStatus": [
+          200
+        ],
+        "readRoute": "/v1/me/points/club",
+        "limitation": "未覆盖加载时长、动画流畅度、输入或下一个状态。样本不签署验收。",
+        "responseAfterFrameMs": [
+          283
+        ]
+      },
+      "sourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "independentInputSha256": "5586d95afcd3dba92a9f59cffa20f6d198a088075a2ae2d736b507ee8d0fe561",
+      "prd": [
+        "P12",
+        "PTS-GUIDE-01",
+        "PTS-TASK-03",
+        "PTS-LEDGER-01",
+        "PTS-REDEEM-01"
+      ],
+      "reviewedScope": "本人积分与俱乐部并行慢读，不预填 0 或历史余额，规则入口与标题均可见。"
+    },
+    {
+      "i": 17,
+      "route": "pages/settings/index",
+      "name": "loading",
+      "native": "sim/frames/17-probe-loading.png",
+      "prefix": "17-loading",
+      "context": {
+        "fixtureSha256": "2aece8b0a150d157352de44ece137b02e3858752fb4d812c1364e492ffe0573f",
+        "copySha256": "363d521d1ad5c04cf23cadd46dee1694b362ec29b1afb445c40b4b560777dac3",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "6dc0131301c4be04b3e318f549d04e08f61c4823d31ea6da0dabbb0b4719951f",
+      "comparison": "4a4aae9f6683c2a6d8c48d3bdc5045fff763a7158880984dbd482c274d9880f7",
+      "nativeHash": "1a08cb17218e4a03ec217cdcd0a00c6ca3f938dba7b0a1d0a397a7fcebcf2a19",
+      "fixture": {
+        "seedSha256": "3128a6b914d5fafbc75af043d6c16e9737f149fa5956020ef55e091499e868f5",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/settings/index",
+        "state": "loading",
+        "phase": "protected-settings",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/bootstrap/settings",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "设置",
+        "个人资料",
+        "用户编号",
+        "正在读取",
+        "复制",
+        "头像与昵称",
+        "正在读取资料",
+        "护理档案",
+        "收货地址",
+        "正在读取地址",
+        "隐私与账号",
+        "内容使用授权",
+        "正在读取授权记录",
+        "隐私政策与用户协议",
+        "数据与账号权利",
+        "退出当前账号"
+      ],
+      "geometry": [
+        [],
+        [
+          [
+            14,
+            756,
+            365,
+            50
+          ]
+        ],
+        [
+          [
+            175,
+            61,
+            44,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "首次读取个人资料、地址和许可，使用选稿 C 的靠右摘要，不沿用旧编号、昵称、地址数或管理入口。",
+      "interaction": "资料与地址独立读取，不用空地址数量替代加载状态。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T13:20:07.805Z",
+        "method": "前序文案与本包像素差异核对，隔离慢读响应核实",
+        "marker": "分项读取",
+        "findings": "编号、头像、地址和授权值均在读取，复制项呈浅色，退出当前账号固定在底部。",
+        "previous": "5442acc0fb89884a6eddaa4bab3a29a210059a3a5e4027b290e4a876696bf7de",
+        "region": [],
+        "differentPixels": 0,
+        "flagsBefore": [
+          "phoneLoading",
+          "addressesLoading",
+          "addressFieldErrors",
+          "loading",
+          "errorAction"
+        ],
+        "flagsAfter": [
+          "phoneLoading",
+          "addressesLoading",
+          "addressFieldErrors",
+          "loading",
+          "errorAction"
+        ],
+        "readCount": 1,
+        "readStatus": [
+          200
+        ],
+        "readRoute": "/v1/bootstrap/settings",
+        "limitation": "未覆盖加载时长、动画流畅度、输入或下一个状态。样本不签署验收。",
+        "responseAfterFrameMs": [
+          268
+        ]
+      },
+      "sourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "independentInputSha256": "5586d95afcd3dba92a9f59cffa20f6d198a088075a2ae2d736b507ee8d0fe561",
+      "prd": [
+        "P20",
+        "MEMBER-CODE-01",
+        "PROFILE-SYNC-01",
+        "LIC-01"
+      ],
+      "reviewedScope": "资料与地址分别读取，地址显示读取中而非零个，默认值未覆盖原资料。"
+    },
+    {
+      "i": 18,
+      "route": "pages/invite/index",
+      "name": "loading",
+      "native": "sim/frames/18-probe-loading.png",
+      "prefix": "18-loading",
+      "context": {
+        "fixtureSha256": "4c071f7cc20726d561fb06a70634dd33b8ffd316eaa4050cb23ed2b31ce3ef43",
+        "copySha256": "92c35742a0a05434cb094bc627f3dd2ee1617607775d3dbfa17df32f1cbe5edf",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "a3f8f88b36bd33518fd0b31fcf4ca10ba854abfd768034442f35f9a4637631ae",
+      "comparison": "56a50fcbbe12397cab2ea3add3559902e573a0a31d674be830cab84c5ae8f022",
+      "nativeHash": "dd09b484ca9dae0a397c5f2bd3a13c2dd7d7ac355fcd9df210956df142c7f25d",
+      "fixture": {
+        "seedSha256": "3128a6b914d5fafbc75af043d6c16e9737f149fa5956020ef55e091499e868f5",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/invite/index",
+        "state": "loading",
+        "phase": "first",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/shares",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "邀请与分享"
+      ],
+      "geometry": [
+        [
+          [
+            0,
+            122,
+            393,
+            18
+          ]
+        ],
+        [],
+        [
+          [
+            142,
+            61,
+            110,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "首次载入，等待身份、权限或主记录，保留标题和非定量进度。",
+      "interaction": "邀请资料准备期间不启用分享，不能带上次账号的链接。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T13:20:09.897Z",
+        "method": "前序文案与本包像素差异核对，隔离慢读响应核实",
+        "marker": "圆环",
+        "findings": "邀请资料未读回，不显示分享码、受邀人或可点分享按钮。",
+        "previous": "7b933b02a17e9ad0799ac67fd3d83cea7c78c6bcf1eb0a65252273fb27588688",
+        "region": [
+          320,
+          208,
+          351,
+          240
+        ],
+        "differentPixels": 303,
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "readCount": 1,
+        "readStatus": [
+          200
+        ],
+        "readRoute": "/v1/me/shares",
+        "limitation": "未覆盖加载时长、动画流畅度、输入或下一个状态。样本不签署验收。",
+        "responseAfterFrameMs": [
+          253
+        ]
+      },
+      "sourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "independentInputSha256": "5586d95afcd3dba92a9f59cffa20f6d198a088075a2ae2d736b507ee8d0fe561",
+      "prd": [
+        "P13",
+        "SHARE-01",
+        "ATTR-01",
+        "PTS-ORDER-02"
+      ],
+      "reviewedScope": "邀请链接未读回时页面仅有通用标题和进度，无上个账号的链接及可点击分享操作。"
+    },
+    {
+      "i": 21,
+      "route": "pages/support/index",
+      "name": "loading",
+      "native": "sim/frames/21-probe-loading.png",
+      "prefix": "21-loading",
+      "context": {
+        "fixtureSha256": "4198f3186f66b76a77f81ce04e79e4e6cc6484f860f53a8c590dda6cdc674ba2",
+        "copySha256": "11c0fafb44426db10423eeb3e2991a81117a3d85916df4178c8db4aa03ca4097",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "230b9183653ca6eaf790e3dda877589843c7b29aa032c878867ef814d871e5c7",
+      "comparison": "ae8e2522ac3c872284315a3d9ec2427e934ad4fa9132ea1bdb3a3f99e9222d1f",
+      "nativeHash": "4390c7ea5fa764454b708e89d59061ce25af8bca808502a24a31087c2a05898f",
+      "fixture": {
+        "seedSha256": "3128a6b914d5fafbc75af043d6c16e9737f149fa5956020ef55e091499e868f5",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/support/index",
+        "state": "loading",
+        "phase": "conversation",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/support/messages",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "CISME 客服",
+        "联系客服",
+        "正在加载聊天记录…",
+        "输入消息"
+      ],
+      "geometry": [
+        [],
+        [],
+        [
+          [
+            148,
+            59,
+            97,
+            17
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "等待接待人或目标会员身份，通用标题不预填昵称和消息。",
+      "interaction": "首屏等待聊天记录，历史读取成功前不生成欢迎消息或申请人工。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T13:20:11.999Z",
+        "method": "前序文案与本包像素差异核对，隔离慢读响应核实",
+        "marker": "消息文案",
+        "findings": "输入消息、附件与浅色发送图标可见。此帧仍在加载聊天记录，不核验随后重试和触控。",
+        "previous": "c9524b4bd8f1fdceb57d4fb3553c727700cb6b4a36e8bc8464d0c0bdc51a8cae",
+        "region": [
+          571,
+          1317,
+          573,
+          1321
+        ],
+        "differentPixels": 2,
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "readCount": 1,
+        "readStatus": [
+          200
+        ],
+        "readRoute": "/v1/me/support/messages",
+        "limitation": "未覆盖加载时长、动画流畅度、输入或下一个状态。样本不签署验收。",
+        "responseAfterFrameMs": [
+          271
+        ]
+      },
+      "sourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "independentInputSha256": "5586d95afcd3dba92a9f59cffa20f6d198a088075a2ae2d736b507ee8d0fe561",
+      "prd": [
+        "SUPPORT-IDENTITY-01",
+        "SUPPORT-GREETING-PERSIST-01",
+        "SUPPORT-SEND-02",
+        "SUPPORT-COMPOSER-KEYBOARD-01",
+        "SUPPORT-NEW-TOPIC-RESTORE-01"
+      ],
+      "reviewedScope": "客服历史读取中没有预生成的欢迎消息和人工申请入口，发送区未填旧消息。"
+    },
+    {
+      "i": 24,
+      "route": "pages/management-product/index",
+      "name": "loading",
+      "native": "sim/frames/24-probe-loading.png",
+      "prefix": "24-loading",
+      "context": {
+        "fixtureSha256": "a22f5dbde508880d5a2cc62f34ad69f6a14e9b0f5d8307a9a016d67bc3a9a976",
+        "copySha256": "beb4f6e4ebe56f95d44ae5998613d74621f6055d250915113d10052efc6397b7",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "73de946c2dd70aefa756f5a726716c3142afaf99f5fe7ddde03c815a29744a89",
+      "comparison": "f79ec992e81239a78f7cb285c2dfc33930965a45cc1979a4d758e551f923a462",
+      "nativeHash": "728d6e7cabc732a7f2b1071579cbc8b3bb94f6b131b5702903f7dbcf14e0ddf3",
+      "fixture": {
+        "seedSha256": "3128a6b914d5fafbc75af043d6c16e9737f149fa5956020ef55e091499e868f5",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-product/index",
+        "state": "loading",
+        "phase": "first",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "7ad90dc5d5ffec4bd7ffcb61f814311c5045ea521d80fda72001ea0240ddde3c"
+      },
+      "copy": [
+        "维护商品"
+      ],
+      "geometry": [
+        [
+          [
+            0,
+            122,
+            393,
+            18
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "首次载入，等待身份、权限或主记录，保留标题和非定量进度。",
+      "interaction": "进入维护页时先读商品版本与权限，加载完成前不能保存，避免用空表单覆盖旧值。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T13:20:14.103Z",
+        "method": "前序文案与本包像素差异核对，隔离慢读响应核实",
+        "marker": "圆环",
+        "findings": "访问权限待读，未展示商品草稿、库存或可保存动作。",
+        "previous": "388c8589d9d468ccc9f731e4a1df1c1fc640d35509cdd6b34ac59471267abd39",
+        "region": [
+          320,
+          209,
+          351,
+          240
+        ],
+        "differentPixels": 302,
+        "flagsBefore": [
+          "accessPending",
+          "loading"
+        ],
+        "flagsAfter": [
+          "accessPending",
+          "loading"
+        ],
+        "readCount": 1,
+        "readStatus": [
+          200
+        ],
+        "readRoute": "/v1/me/authority",
+        "limitation": "未覆盖加载时长、动画流畅度、输入或下一个状态。样本不签署验收。",
+        "responseAfterFrameMs": [
+          281
+        ]
+      },
+      "sourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "independentInputSha256": "5586d95afcd3dba92a9f59cffa20f6d198a088075a2ae2d736b507ee8d0fe561",
+      "prd": [
+        "6.6 业务后台管理需求",
+        "8.4 库存账与预占",
+        "IDEM-01",
+        "IDEM-02"
+      ],
+      "reviewedScope": "权限及版本读取前没有可编辑表单及保存入口。"
+    },
+    {
+      "i": 27,
+      "route": "pages/management-support/index",
+      "name": "loading",
+      "native": "sim/frames/27-probe-loading.png",
+      "prefix": "27-loading",
+      "context": {
+        "fixtureSha256": "ffcfd9cac3587f02f19d81dc3ae3fe284159a5e08d53ed68ce8fce7f71658ce8",
+        "copySha256": "1a7f9f633ec2becff8972b4277ab28baedf089ee1d366fb0908ed7796e1f3889",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "4ddfc18f57c4ae35b5bcb5f30a929463397d55fbfab99f757b5b85ab76b3f80f",
+      "comparison": "c3e24a1be6c39a7eb64f00d09be252be6dea38490594db202f41902dc3ac7eb3",
+      "nativeHash": "f46244030dcd1a28dbe1ee062d606764caf001cccf9d48a270be4df0bfab3f0b",
+      "fixture": {
+        "seedSha256": "3128a6b914d5fafbc75af043d6c16e9737f149fa5956020ef55e091499e868f5",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-support/index",
+        "state": "loading",
+        "phase": "first",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "客服工作台"
+      ],
+      "geometry": [
+        [
+          [
+            0,
+            122,
+            393,
+            18
+          ]
+        ],
+        [],
+        [
+          [
+            142,
+            61,
+            110,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "首次载入，等待身份、权限或主记录，保留标题和非定量进度。",
+      "interaction": "首次核验客服权限后读取队列，加载中不显示上一位坐席的摘要。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T13:20:16.153Z",
+        "method": "前序文案与本包像素差异核对，隔离慢读响应核实",
+        "marker": "圆环",
+        "findings": "未展示任何接待人及会话预览，标题与加载标记分离。",
+        "previous": "4e4456329bd2651f23831e53a935211d1c82d506052ac2734770c9d275275465",
+        "region": [
+          320,
+          209,
+          351,
+          240
+        ],
+        "differentPixels": 301,
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "readCount": 1,
+        "readStatus": [
+          200
+        ],
+        "readRoute": "/v1/me/authority",
+        "limitation": "未覆盖加载时长、动画流畅度、输入或下一个状态。样本不签署验收。",
+        "responseAfterFrameMs": [
+          283
+        ]
+      },
+      "sourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "independentInputSha256": "5586d95afcd3dba92a9f59cffa20f6d198a088075a2ae2d736b507ee8d0fe561",
+      "prd": [
+        "SUPPORT-NATIVE-02",
+        "SUPPORT-IDENTITY-02",
+        "SUPPORT-HANDOVER-01",
+        "SUPPORT-COLLAB-TARGET-01"
+      ],
+      "reviewedScope": "队列权限读取中只有通用标题和等待指示，坐席摘要不可见。"
+    },
+    {
+      "i": 28,
+      "route": "pages/management-support-chat/index",
+      "name": "loading",
+      "native": "sim/frames/28-probe-loading.png",
+      "prefix": "28-loading",
+      "context": {
+        "fixtureSha256": "9bac96538df5265318f4659c89c2db57784d57958628c71940ffa0fc4e4d6c38",
+        "copySha256": "ffee2b541088b447441d902cdeab7d7a91f4a8f964b29d65ad2b787e133ed646",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "fe8b7a1473fd3cef7d3b98e11cae5ac5319bed5ec114c467729f172fd8b6c769",
+      "comparison": "b409eb7fa83753a47d5ae72cd535286163385b9698d97fd694235b65817fe64a",
+      "nativeHash": "407bda1b6444b375f231ac6b6ed0b463492d5c42e95c8863834a6c0b4929d8e3",
+      "fixture": {
+        "seedSha256": "3128a6b914d5fafbc75af043d6c16e9737f149fa5956020ef55e091499e868f5",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-support-chat/index",
+        "state": "loading",
+        "phase": "conversation",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/authority",
+        "fixtureStage": "slow",
+        "selection": "a3e8987be3a4d6b20f8e86e287f4c29a7a2abee0adc813c74e3d27fa4f919e80"
+      },
+      "copy": [
+        "CISME 会员",
+        "正在加载",
+        "正在加载聊天记录…"
+      ],
+      "geometry": [
+        [],
+        [],
+        [
+          [
+            124,
+            58,
+            97,
+            21
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "等待接待人或目标会员身份，通用标题不预填昵称和消息。",
+      "interaction": "进入指定会话先核对权限和接待状态，载入前不能给缓存中的会员回消息。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T13:20:18.285Z",
+        "method": "前序文案与本包像素差异核对，隔离慢读响应核实",
+        "marker": "消息文案",
+        "findings": "会员名称未回显，状态点和加载提示位于通用标题下方，记录提示居中，底部无输入框。",
+        "previous": "9aab35edc84267728fa8004ed43ac24ffa559bcff0650c44b90e585b4ae71c47",
+        "region": [],
+        "differentPixels": 0,
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "readCount": 1,
+        "readStatus": [
+          200
+        ],
+        "readRoute": "/v1/me/authority",
+        "limitation": "未覆盖加载时长、动画流畅度、输入或下一个状态。样本不签署验收。",
+        "responseAfterFrameMs": [
+          249
+        ]
+      },
+      "sourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "independentInputSha256": "5586d95afcd3dba92a9f59cffa20f6d198a088075a2ae2d736b507ee8d0fe561",
+      "prd": [
+        "SUPPORT-NATIVE-02",
+        "SUPPORT-COLLAB-TARGET-01",
+        "SUPPORT-COMPOSER-KEYBOARD-01",
+        "SUPPORT-HANDOVER-01",
+        "SUPPORT-RESOLVE-01"
+      ],
+      "reviewedScope": "通用标题和载入状态可见，无上个会话、输入区和可发送回复。"
+    },
+    {
+      "i": 33,
+      "route": "pages/referral/index",
+      "name": "loading",
+      "native": "sim/frames/33-probe-loading.png",
+      "prefix": "33-loading",
+      "context": {
+        "fixtureSha256": "36683c9d4a38b70597c148c39511d4788fbeeed862094aa517aea05a823f24d8",
+        "copySha256": "23d3efe3eff03b65ed4745c7b6ab38ddc7340a0a2952151e2373da8684f67d8a",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "c8e1588819450266eb3813bf7bc7231b88d7a5fc4bcc317aab511b801def56f6",
+      "comparison": "b8c41827e96b3becc87f184d8c247812359c3c7fe84cb91ef1ed8f770fe65c45",
+      "nativeHash": "94604340506241f0df0075d191ad965ece8c641db4d0d68f408ef07f836514ac",
+      "fixture": {
+        "seedSha256": "3128a6b914d5fafbc75af043d6c16e9737f149fa5956020ef55e091499e868f5",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/referral/index",
+        "state": "loading",
+        "phase": "lookup",
+        "role": "member",
+        "top": 0,
+        "load": "explicit-preview-only",
+        "request": "GET /v1/me/referral/preview",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "previewCode": "CMG7WQ3M9K8X",
+        "pending": true,
+        "confirmation": false
+      },
+      "copy": [
+        "确认推荐人",
+        "会员推荐码",
+        "确认后不能更换推荐人。",
+        "CMG7WQ3M9K8X",
+        "不共享电话、地址、私聊或完整订单。",
+        "查看推荐人"
+      ],
+      "geometry": [
+        [],
+        [
+          [
+            28,
+            286,
+            337,
+            50
+          ]
+        ],
+        [
+          [
+            142,
+            61,
+            110,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "主动查找时的禁用态，空白初始表单不属于该状态。",
+      "interaction": "查询期间禁用重复提交，不展示上次推荐码对应的人。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T13:20:03.254Z",
+        "method": "前序文案与本包像素差异核对，隔离慢读响应核实",
+        "marker": "按钮圆环",
+        "findings": "查看推荐人呈忙碌态，未回显旧人。只读请求在抓图后返回 404，并未绑定推荐人。",
+        "previous": "a6f058c7d73f7f01703e36fa5096ed1ac2a5ebd6951c35ba15b0f6cc6fc388b3",
+        "region": [],
+        "differentPixels": 0,
+        "flagsBefore": [
+          "busy"
+        ],
+        "flagsAfter": [
+          "busy"
+        ],
+        "readCount": 1,
+        "readStatus": [
+          404
+        ],
+        "readRoute": "/v1/me/referral/preview",
+        "limitation": "仅覆盖样例码发起只读查询时的忙碌状态。截图完成后隔离接口返回 404，不展示已找到或已绑定，不证明推荐关系可用。",
+        "responseAfterFrameMs": [
+          255
+        ]
+      },
+      "sourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "independentInputSha256": "5586d95afcd3dba92a9f59cffa20f6d198a088075a2ae2d736b507ee8d0fe561",
+      "prd": [
+        "COM-M02",
+        "COM-R01",
+        "AUTH-RESTORE-03"
+      ],
+      "reviewedScope": "预览请求挂起时按钮忙碌，上次推荐人不可见。只核对查询中，不表示码有效。"
+    },
+    {
+      "i": 36,
+      "route": "pages/community-author/index",
+      "name": "loading",
+      "native": "sim/frames/36-probe-loading.png",
+      "prefix": "36-loading",
+      "context": {
+        "fixtureSha256": "9716661487b262b8528c158a2d5e00f619c11442f74af708edd6327cb06bfcd7",
+        "copySha256": "bdf6a1edc4e29c726ddaac359b9a908b1738432cb98cba9f9e12642f7ad1193f",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "c5702830db46d0cccd5e3a979695023356242766c79ddb976e9fd63d604a4461",
+      "comparison": "dc22dc400c40e336e4a1926ac7209cb7d264610108a5cc80b76014c5d86d75fc",
+      "nativeHash": "61ce710679c88874841d951ff1d61559df439cc7a2f9ad695d401fee38e9a369",
+      "fixture": {
+        "seedSha256": "3128a6b914d5fafbc75af043d6c16e9737f149fa5956020ef55e091499e868f5",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/community-author/index",
+        "state": "loading",
+        "phase": "first",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/community/authors/ID",
+        "fixtureStage": "slow",
+        "selection": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "copy": [
+        "社区作者"
+      ],
+      "geometry": [
+        [
+          [
+            0,
+            122,
+            393,
+            18
+          ]
+        ],
+        [],
+        [
+          [
+            153,
+            61,
+            88,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "首次载入，等待身份、权限或主记录，保留标题和非定量进度。",
+      "interaction": "先核验作者标识再展示作品。资料未到时不沿用上一位作者的头像、简介或关注关系。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T13:20:20.399Z",
+        "method": "前序文案与本包像素差异核对，隔离慢读响应核实",
+        "marker": "圆环",
+        "findings": "只展示通用作者标题，未泄露上一个作者身份。",
+        "previous": "d51983087ddcbcc2c66f1693bd9fe89f7e15f81446263c95a128259bb76d4d05",
+        "region": [
+          320,
+          209,
+          351,
+          240
+        ],
+        "differentPixels": 301,
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "readCount": 1,
+        "readStatus": [
+          200
+        ],
+        "readRoute": "/v1/community/authors/ID",
+        "limitation": "未覆盖加载时长、动画流畅度、输入或下一个状态。样本不签署验收。",
+        "responseAfterFrameMs": [
+          272
+        ]
+      },
+      "sourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "independentInputSha256": "5586d95afcd3dba92a9f59cffa20f6d198a088075a2ae2d736b507ee8d0fe561",
+      "prd": [
+        "COMM-STORY-IDENTITY-01",
+        "COMM-FOLLOW-02",
+        "COMM-FOLLOW-04",
+        "COMM-TAKEDOWN-APPEAL-01"
+      ],
+      "reviewedScope": "作者信息未读回，无旧头像、简介及关注状态。"
+    },
+    {
+      "i": 45,
+      "route": "pages/sharing-officer/index",
+      "name": "loading",
+      "native": "sim/frames/45-probe-loading.png",
+      "prefix": "45-loading",
+      "context": {
+        "fixtureSha256": "66baf029e0414c7860da3c7e32cb6a95aff7541efe4b9d70bf9eb2cee658f8c7",
+        "copySha256": "d42185f5a43c85ec627eb5f855d5821af7467238feb15311292207132296a4be",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "7bd6be31ff5ed790c7e504c4c089ebb84503d2b0143311c9f8380386bbad74bb",
+      "comparison": "314ffdfcc7a63c38d9a8cd173516acec6f357076c2459cdeae06bab65ceb2b9d",
+      "nativeHash": "ad5f684dc87b5c2ce0ff168ccfd746807113389c81f3ddcb6017522cce6c6fa0",
+      "fixture": {
+        "seedSha256": "3128a6b914d5fafbc75af043d6c16e9737f149fa5956020ef55e091499e868f5",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/sharing-officer/index",
+        "state": "loading",
+        "phase": "first",
+        "role": "member",
+        "top": 0,
+        "load": "first-read",
+        "request": "GET /v1/me/sharing-officer",
+        "fixtureStage": "slow",
+        "selection": "32528254b8f7d6bcf69c7b1745daced3855c67e7234bdb0e45096b55714b7809"
+      },
+      "copy": [
+        "分享官"
+      ],
+      "geometry": [
+        [
+          [
+            0,
+            122,
+            393,
+            18
+          ]
+        ],
+        [],
+        [
+          [
+            164,
+            61,
+            66,
+            30
+          ]
+        ],
+        [],
+        [],
+        []
+      ],
+      "source": "首次载入，等待身份、权限或主记录，保留标题和非定量进度。",
+      "interaction": "进入推广页先核对本人资格、协议和可提原单数。未返回前禁用提取，不显示上个账号金额。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T13:20:22.683Z",
+        "method": "前序文案与本包像素差异核对，隔离慢读响应核实",
+        "marker": "圆环",
+        "findings": "资料、协议及提取资格加载中，未显示旧收益、旧推广订单数或操作按钮。",
+        "previous": "00b96cf6844b9e32f69de92d26abb194a3fde7652baf2d5834020244f0df2d1f",
+        "region": [
+          320,
+          209,
+          351,
+          240
+        ],
+        "differentPixels": 318,
+        "flagsBefore": [
+          "loading"
+        ],
+        "flagsAfter": [
+          "loading"
+        ],
+        "readCount": 1,
+        "readStatus": [
+          200
+        ],
+        "readRoute": "/v1/me/sharing-officer",
+        "limitation": "未覆盖加载时长、动画流畅度、输入或下一个状态。样本不签署验收。",
+        "responseAfterFrameMs": [
+          252
+        ]
+      },
+      "sourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "independentInputSha256": "5586d95afcd3dba92a9f59cffa20f6d198a088075a2ae2d736b507ee8d0fe561",
+      "prd": [
+        "SO-WX-02",
+        "SO-WX-03",
+        "SO-WX-15",
+        "SO-WX-16",
+        "SO-WX-18",
+        "SO-WX-19",
+        "SO-WX-24",
+        "SO-WX-25"
+      ],
+      "reviewedScope": "资格读取中无旧余额、提取入口或订单数。只核对首读。"
+    }
+  ]
+}

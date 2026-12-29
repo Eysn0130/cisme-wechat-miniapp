@@ -1,0 +1,474 @@
+{
+  "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+  "environment": "微信开发者工具 develop，361×804、393×852、430×932，隔离合成账号与回环接口",
+  "scope": "微信开发者工具三种视口。规则页仅在隔离账号打开、输入、滚动、取消，未提交。推荐人与批量结果使用隔离展示资料，没有绑定、发货、改规则、资金操作或系统键盘结论。",
+  "observations": [
+    {
+      "page": 47,
+      "width": 393,
+      "height": 852,
+      "sha256": "0731e8816d183e085f4eda414ec9104fd9da688d4c75ecea6901ed9131008bc8",
+      "projection": false,
+      "readOnly": true,
+      "buttonHeight": 48,
+      "bottomClearance": 18,
+      "closeTarget": [
+        44,
+        44
+      ],
+      "scrollVerified": true,
+      "closedClean": true,
+      "submit": false,
+      "keyboardVerified": false
+    },
+    {
+      "page": 34,
+      "width": 393,
+      "height": 852,
+      "sha256": "cb1fac7031003b681f6ec8215a7b42b155425201a6407de19e5e139ed400cdc0",
+      "projection": true,
+      "readOnly": true,
+      "labelHeight": 17,
+      "nameHeight": 48,
+      "completeName": true,
+      "confirmed": false
+    },
+    {
+      "page": 44,
+      "width": 393,
+      "height": 852,
+      "sha256": "e23fd168521178f179344ca8c2575a864b155b9572ddb67fa111a2d87a64fd66",
+      "projection": true,
+      "readOnly": true,
+      "idLengths": [
+        22,
+        32
+      ],
+      "numberHeights": [
+        18,
+        18
+      ],
+      "actionHeights": [
+        44,
+        44
+      ],
+      "previewFields": 8,
+      "shipmentSubmitted": false
+    },
+    {
+      "page": 47,
+      "width": 361,
+      "height": 804,
+      "sha256": "75aa18f3c097b710933c7a2cbcbd034ce9f793076f0a24d5cb7f1ab939c99f25",
+      "projection": false,
+      "readOnly": true,
+      "buttonHeight": 48,
+      "bottomClearance": 17,
+      "closeTarget": [
+        44,
+        44
+      ],
+      "scrollVerified": true,
+      "closedClean": true,
+      "submit": false,
+      "keyboardVerified": false
+    },
+    {
+      "page": 34,
+      "width": 361,
+      "height": 804,
+      "sha256": "a3266f6930a042f0d7f0399c48197ba0afab0672631f0f32b37507ebf88d5e97",
+      "projection": true,
+      "readOnly": true,
+      "labelHeight": 17,
+      "nameHeight": 48,
+      "completeName": true,
+      "confirmed": false
+    },
+    {
+      "page": 44,
+      "width": 361,
+      "height": 804,
+      "sha256": "618f4f6788e64b6efd9a6117503a2f43a023d247799a79ef16f836d4e2e69d11",
+      "projection": true,
+      "readOnly": true,
+      "idLengths": [
+        22,
+        32
+      ],
+      "numberHeights": [
+        18,
+        18
+      ],
+      "actionHeights": [
+        44,
+        44
+      ],
+      "previewFields": 8,
+      "shipmentSubmitted": false
+    },
+    {
+      "page": 47,
+      "width": 430,
+      "height": 932,
+      "sha256": "e9a7d61f650b7bcd8db968ed83c4d5f56de2c0ca0c1c2a5cf167de0f75967304",
+      "projection": false,
+      "readOnly": true,
+      "buttonHeight": 48,
+      "bottomClearance": 20,
+      "closeTarget": [
+        44,
+        44
+      ],
+      "scrollVerified": true,
+      "closedClean": true,
+      "submit": false,
+      "keyboardVerified": false
+    },
+    {
+      "page": 34,
+      "width": 430,
+      "height": 932,
+      "sha256": "657056b7fa0e3ac34c69439ce18649e04ee6fc243c51c646ecbb5c1b381c2d5b",
+      "projection": true,
+      "readOnly": true,
+      "labelHeight": 17,
+      "nameHeight": 48,
+      "completeName": true,
+      "confirmed": false
+    },
+    {
+      "page": 44,
+      "width": 430,
+      "height": 932,
+      "sha256": "76d43fe1e77670b7ce6e8d7a344b186e5aa72d8d838816f65bed430e942951e0",
+      "projection": true,
+      "readOnly": true,
+      "idLengths": [
+        22,
+        32
+      ],
+      "numberHeights": [
+        18,
+        18
+      ],
+      "actionHeights": [
+        44,
+        44
+      ],
+      "previewFields": 8,
+      "shipmentSubmitted": false
+    }
+  ],
+  "rects": [
+    {
+      "time": "2026-12-29T13:14:54.616Z",
+      "run": 1798550090833,
+      "i": 46,
+      "box": {
+        "table": {
+          ".officer-sheet-head": [
+            [
+              17,
+              137.8046875,
+              359,
+              44
+            ]
+          ],
+          ".officer-sheet-scroll": [
+            [
+              17,
+              193.8046875,
+              359,
+              547.1953125
+            ]
+          ],
+          ".officer-review-footer .primary": [
+            [
+              17,
+              752,
+              359,
+              48
+            ]
+          ],
+          ".officer-sheet .bill-close": [
+            [
+              332,
+              137.8046875,
+              44,
+              44
+            ]
+          ],
+          ".officer-sheet textarea": [
+            [
+              17,
+              574.8046875,
+              359,
+              88
+            ]
+          ]
+        },
+        "viewport": [
+          393,
+          852
+        ],
+        "safe": 818
+      },
+      "end": {
+        "table": {
+          ".officer-sheet-head": [
+            [
+              17,
+              137.8046875,
+              359,
+              44
+            ]
+          ],
+          ".officer-sheet-scroll": [
+            [
+              17,
+              193.8046875,
+              359,
+              547.1953125
+            ]
+          ],
+          ".officer-review-footer .primary": [
+            [
+              17,
+              752,
+              359,
+              48
+            ]
+          ],
+          ".officer-sheet .bill-close": [
+            [
+              332,
+              137.8046875,
+              44,
+              44
+            ]
+          ],
+          ".officer-sheet textarea": [
+            [
+              17,
+              574.8046875,
+              359,
+              88
+            ]
+          ]
+        },
+        "viewport": [
+          393,
+          852
+        ],
+        "safe": 818
+      }
+    },
+    {
+      "time": "2026-12-29T13:15:42.904Z",
+      "run": 1798550139189,
+      "i": 46,
+      "box": {
+        "table": {
+          ".officer-sheet-head": [
+            [
+              16,
+              130.6015625,
+              329,
+              44
+            ]
+          ],
+          ".officer-sheet-scroll": [
+            [
+              16,
+              186.6015625,
+              329,
+              541.3984375
+            ]
+          ],
+          ".officer-review-footer .primary": [
+            [
+              16,
+              739,
+              329,
+              48
+            ]
+          ],
+          ".officer-sheet .bill-close": [
+            [
+              301,
+              130.6015625,
+              44,
+              44
+            ]
+          ],
+          ".officer-sheet textarea": [
+            [
+              16,
+              567.6015625,
+              329,
+              80
+            ]
+          ]
+        },
+        "viewport": [
+          361,
+          804
+        ],
+        "safe": 804
+      },
+      "end": {
+        "table": {
+          ".officer-sheet-head": [
+            [
+              16,
+              130.6015625,
+              329,
+              44
+            ]
+          ],
+          ".officer-sheet-scroll": [
+            [
+              16,
+              186.6015625,
+              329,
+              541.3984375
+            ]
+          ],
+          ".officer-review-footer .primary": [
+            [
+              16,
+              739,
+              329,
+              48
+            ]
+          ],
+          ".officer-sheet .bill-close": [
+            [
+              301,
+              130.6015625,
+              44,
+              44
+            ]
+          ],
+          ".officer-sheet textarea": [
+            [
+              16,
+              567.6015625,
+              329,
+              80
+            ]
+          ]
+        },
+        "viewport": [
+          361,
+          804
+        ],
+        "safe": 804
+      }
+    },
+    {
+      "time": "2026-12-29T13:17:09.696Z",
+      "run": 1798550225984,
+      "i": 46,
+      "box": {
+        "table": {
+          ".officer-sheet-head": [
+            [
+              19,
+              149.8046875,
+              392,
+              44
+            ]
+          ],
+          ".officer-sheet-scroll": [
+            [
+              19,
+              205.8046875,
+              392,
+              613.1953125
+            ]
+          ],
+          ".officer-review-footer .primary": [
+            [
+              19,
+              830,
+              392,
+              48
+            ]
+          ],
+          ".officer-sheet .bill-close": [
+            [
+              367,
+              149.8046875,
+              44,
+              44
+            ]
+          ],
+          ".officer-sheet textarea": [
+            [
+              19,
+              586.8046875,
+              392,
+              96
+            ]
+          ]
+        },
+        "viewport": [
+          430,
+          932
+        ],
+        "safe": 898
+      },
+      "end": {
+        "table": {
+          ".officer-sheet-head": [
+            [
+              19,
+              149.8046875,
+              392,
+              44
+            ]
+          ],
+          ".officer-sheet-scroll": [
+            [
+              19,
+              205.8046875,
+              392,
+              613.1953125
+            ]
+          ],
+          ".officer-review-footer .primary": [
+            [
+              19,
+              830,
+              392,
+              48
+            ]
+          ],
+          ".officer-sheet .bill-close": [
+            [
+              367,
+              149.8046875,
+              44,
+              44
+            ]
+          ],
+          ".officer-sheet textarea": [
+            [
+              19,
+              586.8046875,
+              392,
+              96
+            ]
+          ]
+        },
+        "viewport": [
+          430,
+          932
+        ],
+        "safe": 898
+      }
+    }
+  ]
+}

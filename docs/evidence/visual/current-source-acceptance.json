@@ -1,923 +1,2097 @@
 {
   "schemaVersion": 2,
-  "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
+  "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
   "finalResult": "blocked",
   "evidenceIndex": {
-    "docs/evidence/visual/devtools-62433772/workbench/compile.json": {
+    "docs/evidence/visual/devtools-470ca567/compile.json": {
+      "sha256": "328426b0f85b9e90b722a019bbb98869d378c1a9ef3758e670c5590c38abaaf7",
+      "bytes": 39626,
       "kind": "devtools_compile",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "75e6b8e54a70d45166e124f7bc77237444960143c52c9be160a70d8547ae2f9f",
-      "bytes": 6866,
-      "mimeType": "application/json"
+      "mimeType": "application/json",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032"
     },
-    "docs/evidence/visual/devtools-62433772/workbench/network.json": {
-      "kind": "devtools_network",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "6941800b0d0309a5fa395467c639590acc646d6dcd0b857af4a5e93b4070cdb3",
-      "bytes": 627,
-      "mimeType": "application/json"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/console.json": {
+    "docs/evidence/visual/devtools-470ca567/console.json": {
+      "sha256": "a4996f6a6ddf8a6ecd9a20db6c42a261f7d3ad90b95b0607701e444d7337469f",
+      "bytes": 540,
       "kind": "devtools_console",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "e53f18a3bd3366166f5be0fa621abc058aaa67c7ecf11cf1c6e85dbf12947b49",
-      "bytes": 525,
-      "mimeType": "application/json"
+      "mimeType": "application/json",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032"
     },
-    "docs/evidence/visual/devtools-62433772/workbench/00-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "8e20733d6ba34e42ba2093ba481641aabe3f4c79fd8cf4170139211cb39e54e3",
-      "bytes": 42986,
-      "mimeType": "image/png",
-      "state": "empty",
-      "route": "pages/community/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:17.576Z"
+    "docs/evidence/visual/devtools-470ca567/network.json": {
+      "sha256": "67fe84adb59cfde37300b1987a552b982b046db592399617cbdd979243b6506a",
+      "bytes": 639,
+      "kind": "devtools_network",
+      "mimeType": "application/json",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032"
     },
-    "docs/evidence/visual/devtools-62433772/workbench/00-stress.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "bcab14696d402c4d9cbd419c870a52467ad1c06fb710ee1e8a72141c11310613",
-      "bytes": 240888,
-      "mimeType": "image/png",
-      "state": "long-copy",
-      "route": "pages/community/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-projection",
-      "capturedAt": "2026-12-29T10:25:44.344Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/01-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "11e50a17f9031fbadd4e9e3b8d5364f7233831da23ec18c7405f023e0c258c05",
-      "bytes": 88342,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/home/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:19.572Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/02-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "1cbb467582c69ab11b7ba85a8dbf34be0d1e2732d5e04dd83fd3ac4a5f351308",
-      "bytes": 136113,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/shop/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:21.443Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/03-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "a1170ee60abf808d74a57d59bde7e6acdf2dbf171edfc42b50936426b0b8cb7f",
-      "bytes": 128955,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/account/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:23.390Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/04-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "79e024fa745ce953656e7e0f2eb0d7ae9b5195903457319a492408f52a149dfe",
-      "bytes": 97527,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/profile/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:25.842Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/04-stress.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "78190afb918b49b335b94e9fd44f92f14f48b1c1cac47c61c2961b676f23bd43",
-      "bytes": 101800,
-      "mimeType": "image/png",
-      "state": "long-copy",
-      "route": "pages/profile/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-projection",
-      "capturedAt": "2026-12-29T10:25:26.265Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/05-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "c271197fb7c7a5eff33c3e9dee08395ddd5be1a2078fdfa956ebb9d426d96fc5",
-      "bytes": 44922,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/records/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:27.859Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/05-stress.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "92bfb6c3a24439faabb5d149e423ac78ec2616a37801b53a51759be559587ec9",
-      "bytes": 112445,
-      "mimeType": "image/png",
-      "state": "modal",
-      "route": "pages/records/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-projection",
-      "capturedAt": "2026-12-29T10:25:28.958Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/06-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "1b475319291e4cdb597fb6f3565012331e9f79cd6e25729675253001373a7983",
-      "bytes": 46172,
-      "mimeType": "image/png",
-      "state": "empty",
-      "route": "pages/rewards/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:29.865Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/07-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "abf5dc0980c104bf214059a778177661241da2116ce805021d0751775282f733",
-      "bytes": 58987,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-rewards/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:31.971Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/11-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "948ef3105afaa9bd0c3d31762a0ce6d6231dc33ed32dbddbc964084bbdb1e9d1",
-      "bytes": 114067,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/points/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:39.570Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/11-stress.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "2e6582a8e4f1bd42a6c8fe9678e52c3c0520965cbe376c323d9b93342ce6490b",
-      "bytes": 150260,
-      "mimeType": "image/png",
-      "state": "long-copy",
-      "route": "pages/points/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-projection",
-      "capturedAt": "2026-12-29T10:25:31.695Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/12-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "4189ec5e2a7068fcb81d6d322b7faa4cbf9198404ae8ad9fbb39258a5726f31c",
-      "bytes": 36391,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/post/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:41.639Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/13-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "a1b19dc61658c71845771b198542d7bc6ea0004da42555ae821eb0c4529fd4e3",
-      "bytes": 60630,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/product/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:43.701Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/14-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "9dc5ab60d79aa0eb946c83e74d908c394de9885c49fddef8cf11edcce502ed7f",
-      "bytes": 50303,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/checkout/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:45.774Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/15-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "85571e1e19098fa3564778b23fc0caba6665e216d205545b0765f97823e4f56b",
-      "bytes": 62275,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/orders/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:47.787Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/16-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "b49b2f24a49e25f1202c05a15f6994113d7ccff4076b1a613c0ca4fa8cfa42af",
-      "bytes": 66401,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/order-detail/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:49.856Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/17-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "b403b0de49e5aa8c8afe8a040d425e2a93db89848e8ab5157947e4f9b5208d46",
-      "bytes": 42867,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/settings/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:51.944Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/18-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "41d9aa5f9d831d65ebce7ac21355e995eb4002ca041c5b3424d1c74340b30842",
-      "bytes": 50507,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/invite/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:53.954Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/19-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "94afdaba7ceda57afa729f83678270cc7dc91ae3f6e51549d9b65afdd7eb3fbe",
-      "bytes": 39879,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/legal/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:55.939Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/20-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "b895267b994b9fd96633a32d5c0ab4c5d7e731e0301218b817b679c3025a63d1",
-      "bytes": 44134,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/privacy-rights/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:57.973Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/21-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "5ccc991e27d75a89586b14182a1cb56d4493d8608598ebf9a7ccdccc32537f28",
-      "bytes": 53138,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/support/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:22:59.975Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/22-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "2e8bcfaddb5b113a03301f1b574a07790f64758ba1196f972fbdfa76ff384778",
-      "bytes": 38616,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:01.989Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/23-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "5a7a72c1e7efe7bd2cc0d3c703b33afd8787ca08000544bbb0547728ea8a2219",
-      "bytes": 54386,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-catalog/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:03.986Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/24-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "7b97f54cbff81495e49fae2dde2e2acee27b60199d5801f5fc3185f20a1cacd7",
-      "bytes": 61178,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-product/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:05.971Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/25-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "727fd93b466875cf86dea02d5585cc4f4ca53103456b72700d2341d72e32a878",
-      "bytes": 77859,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-orders/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:08.004Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/26-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "644368118bac30dd473215fd1dad6def3748645198cd2fa55cd555eef268a841",
-      "bytes": 56148,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-order-detail/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:10.182Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/27-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "e3be01fca2db7ad0ec14f58bfe369e88d90051c682a3265980b766ebe5a76508",
-      "bytes": 19829,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-support/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:12.173Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/28-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "a311ab28c219de6e162a1bc5c8104204d2595ea0ad7e77d3c7ec2215993231f7",
-      "bytes": 45515,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-support-chat/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:14.181Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/29-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "f992ec42df713d6b0ea099ded0a386c08362e17d9ecc54d3f262473d0bec30e8",
-      "bytes": 41505,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-members/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:16.220Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/29-calculated.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "f5f0004dc3632229c6b655435c05903132584f30e6bfe2d0232db57fa3c66a81",
-      "bytes": 52327,
-      "mimeType": "image/png",
-      "state": "long-copy",
-      "route": "pages/management-members/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-projection",
-      "capturedAt": "2026-12-29T10:27:18.129Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/30-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "78f0c63d8980e41242558d297e6ce5f81d91cc2b5cd253cf225a88715e143f02",
-      "bytes": 46919,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-members/detail/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:18.119Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/30-orders.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "e0dd64dcaa522eeae6dd6327c996e85c8a97a3d33b852bbdb21e2269755b71b5",
-      "bytes": 55472,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-members/detail/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:25:39.739Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/30-stress.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "4733764c1e95dc3371a8bc97dcc90725aa3629c083385eb983d08d59031052c2",
-      "bytes": 121788,
-      "mimeType": "image/png",
-      "state": "long-copy",
-      "route": "pages/management-members/detail/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-projection",
-      "capturedAt": "2026-12-29T10:25:41.205Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/31-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "43c2af8423be8d2578d641481f5d881a24647b8ea48060a75c891e1eb1bc837f",
-      "bytes": 35633,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-members/commercial/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:20.052Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/32-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "7a84f39b0e563436ed61d787fa2ae80b84cbfcf499673f73b371809896c1322e",
-      "bytes": 39510,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-member/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:22.003Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/33-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "5cd25e3be3462e9552b46999cd778070e984dd4a92e6790cc815b14a6d67ff0b",
-      "bytes": 29962,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/referral/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:23.989Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/34-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "37cfdcb7c534be5066e53019c853951d8c0492b50abff3968b709882c87a5721",
-      "bytes": 25022,
-      "mimeType": "image/png",
-      "state": "empty",
-      "route": "pages/community-compose/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:26.018Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/34-stress.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "6d12a0401408a0d676fa6b3a97e49b5cde65036afa566cf938ef124e8de9ea3a",
-      "bytes": 89105,
-      "mimeType": "image/png",
-      "state": "long-copy",
-      "route": "pages/community-compose/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-projection",
-      "capturedAt": "2026-12-29T10:25:47.209Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/35-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "9860445cda01907bcba6be4b2910091def3e3b3bedf6ad9917e0bb960b04ff69",
-      "bytes": 23589,
-      "mimeType": "image/png",
-      "state": "error",
-      "route": "pages/community-post/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:27.968Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/36-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "6c409b8784b190a3795036c014c60032f428ea6bb7a5dea6ff339b12c3d180dc",
-      "bytes": 23360,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/community-author/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:29.953Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/37-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "42da71e4396e417ea7f25617b7b663820a5c4e9d887151b4ebdb764af2920361",
-      "bytes": 20561,
-      "mimeType": "image/png",
-      "state": "empty",
-      "route": "pages/community-review/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:31.915Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/38-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "1d39adcbaa54c4cbb4dd34452bf21a789d741d1aa3b3deafa149efc07f48ef69",
-      "bytes": 22943,
-      "mimeType": "image/png",
-      "state": "empty",
-      "route": "pages/community-activity/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:33.900Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/38-stress.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "29eeb76617e7d987c396810fe97da04fa8a5831a1844242df108b6833ee379c9",
-      "bytes": 99010,
-      "mimeType": "image/png",
-      "state": "long-copy",
-      "route": "pages/community-activity/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-projection",
-      "capturedAt": "2026-12-29T10:25:50.035Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/39-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "1182e0eed35fbde07b4cda7bbee37681b28771f00662497aebf8322691db65fd",
-      "bytes": 29953,
-      "mimeType": "image/png",
-      "state": "empty",
-      "route": "pages/management-finance/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:35.919Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/40-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "f13cb74c6e131d7902384603b618e0cb1f17315bc3be9788764860a3a7680e5d",
-      "bytes": 68696,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/commission/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:37.921Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/41-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "44c84c32803c41a5fb12fa6d5d59775022a514cbd37641251b9a31dd7edb660a",
-      "bytes": 21881,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-privacy/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:39.887Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/42-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "61cc449473c6047907250888b367d72e4ed2667f8ec8562bff412912c1efa20d",
-      "bytes": 23749,
-      "mimeType": "image/png",
-      "state": "empty",
-      "route": "pages/aftersale/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:41.865Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/43-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "9fa144d78e56f717f97872c054827224de7196c8395138067d28e5ed55e923bd",
-      "bytes": 51019,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-fulfillment/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:43.934Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/43-editing.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "ad5c09e8d907334744ed10b38085e57d7176787be33050bc0551ed8f6ae6830f",
-      "bytes": 59199,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-fulfillment/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-projection",
-      "capturedAt": "2026-12-29T10:25:59.478Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/43-preflight.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "2bf2ab04fbe927761d40441dc110ec0f34d8d7da450d54ae95a3a1c9e1babcc5",
-      "bytes": 52301,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-fulfillment/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-projection",
-      "capturedAt": "2026-12-29T10:25:58.260Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/44-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "092cbbd9924b9ed45e5da478c06cd7ff812f11c21975e8f0809cfa9b915f5a31",
-      "bytes": 71675,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-points/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:45.936Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/45-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "fcb97f0b3d2575099c2cbba07df963236bfa5fca4d00abf7a810fa0d630f4f35",
-      "bytes": 20846,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/sharing-officer/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:47.954Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/46-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "7c69ec492fd01ea596189172488a145cde468b1e1da57878ad43fb285453e4cd",
-      "bytes": 22654,
-      "mimeType": "image/png",
-      "state": "empty",
-      "route": "pages/management-sharing/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:50.088Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/46-stress.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "3de23f724af2093a0d3580621440eed24ec9f553890859f4894254ef834cddbb",
-      "bytes": 106742,
-      "mimeType": "image/png",
-      "state": "long-copy",
-      "route": "pages/management-sharing/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-projection",
-      "capturedAt": "2026-12-29T10:25:55.894Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/47-base.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "1da0ba4fba40a1fa1b54d8b6cfc19e14fc13dd498ac1802e79273ecc616bc79a",
-      "bytes": 39297,
-      "mimeType": "image/png",
-      "state": "default",
-      "route": "pages/management-community/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-fixture",
-      "capturedAt": "2026-12-29T10:23:52.122Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/47-stress.png": {
-      "kind": "route_native",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "7666f59c5367599b088a2d25e4a52259a0f98d6e554777c02e1cc33f2afcbcd5",
-      "bytes": 112231,
-      "mimeType": "image/png",
-      "state": "long-copy",
-      "route": "pages/management-community/index",
-      "widthPx": 335,
-      "heightPx": 725,
-      "viewport": "393x852",
-      "crop": "full",
-      "scope": "devtools-local-projection",
-      "capturedAt": "2026-12-29T10:25:52.873Z"
-    },
-    "docs/evidence/visual/devtools-62433772/workbench/route-runtime-health.json": {
+    "docs/evidence/visual/devtools-470ca567/route-runtime-health.json": {
+      "sha256": "33e57828f4c99069589c5ffbd48bb4e53de298c7b92970e1c6f1da147c738379",
+      "bytes": 1587,
       "kind": "devtools_route_runtime_health",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
-      "sha256": "550e7b1a8ef7dbc434c178712c2fa366c65a0b169b19775ca66e557bb598761f",
-      "bytes": 13652,
-      "mimeType": "application/json"
+      "mimeType": "application/json",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032"
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-default-design.png": {
+      "sha256": "f9e88a1a571990004a1846ebf863408ba48e2cf45e2531bf3e5faa8321eb3167",
+      "bytes": 38601,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/task/index",
+      "state": "default",
+      "fixtureSha256": "69b951aa84cd6b834a57f7f2a50c9071a2c0826e29ef707bd7564b4d1e5fd6f3",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-default-native.png": {
+      "sha256": "36af0699827187454aef6ef72a812849562c6fe525423c5a2eec7344ed98188c",
+      "bytes": 20853,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/task/index",
+      "state": "default",
+      "fixtureSha256": "69b951aa84cd6b834a57f7f2a50c9071a2c0826e29ef707bd7564b4d1e5fd6f3",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-default-comparison.png": {
+      "sha256": "7becb4984cd96197cdaa069cd5c0cc8cb15cea30a7b6575027fcdbb99c874baa",
+      "bytes": 33311,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/task/index",
+      "state": "default",
+      "fixtureSha256": "69b951aa84cd6b834a57f7f2a50c9071a2c0826e29ef707bd7564b4d1e5fd6f3",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-loading-design.png": {
+      "sha256": "2fa687a49e60580ccf5bea92df5d691c1244f0859cfd867427c1205432e5b2e7",
+      "bytes": 38688,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/task/index",
+      "state": "loading",
+      "fixtureSha256": "f81e5cc50fd7a97ab8e96d9e5db56a4786f602f5f2bf091970023f8704419fc6",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-loading-native.png": {
+      "sha256": "7945d45e1a968fd841953137e562f3a8bda883c85fecc854836aaae66701f2e2",
+      "bytes": 20862,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/task/index",
+      "state": "loading",
+      "fixtureSha256": "f81e5cc50fd7a97ab8e96d9e5db56a4786f602f5f2bf091970023f8704419fc6",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-loading-comparison.png": {
+      "sha256": "bda8d19f72501ac4f67258aadf32af5b761618d594662973537ac81c4f8f3064",
+      "bytes": 33340,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/task/index",
+      "state": "loading",
+      "fixtureSha256": "f81e5cc50fd7a97ab8e96d9e5db56a4786f602f5f2bf091970023f8704419fc6",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-error-design.png": {
+      "sha256": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+      "bytes": 42731,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/task/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-error-native.png": {
+      "sha256": "792fe953c06fefc6eb8b2360a59ceaae46948c5f0403d64cb949c747ad4ba26b",
+      "bytes": 25473,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/task/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-error-comparison.png": {
+      "sha256": "a858794103b816abf4263e0c518e73823e6e12f957e14b759e846f7834d168e7",
+      "bytes": 39215,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/task/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-unauthorized-design.png": {
+      "sha256": "4be24aacc8d209ab7610c8fee08f140f47de242b50525f88ef1c88a8d9fbe359",
+      "bytes": 38641,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/task/index",
+      "state": "unauthorized",
+      "fixtureSha256": "d6ce8d37b187becca14e76e646987835c539a284012c2f5137b25f16906fc5b0",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-unauthorized-native.png": {
+      "sha256": "e94328c386712d272a1f30d97fe04c2847fc2c84f0eddd1a2d0805562e595b30",
+      "bytes": 21188,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/task/index",
+      "state": "unauthorized",
+      "fixtureSha256": "d6ce8d37b187becca14e76e646987835c539a284012c2f5137b25f16906fc5b0",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-unauthorized-comparison.png": {
+      "sha256": "46cae1e4a6b7aa26510eba98bb6baebd0817d48a2218610dac6740f9cee38fb7",
+      "bytes": 33736,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/task/index",
+      "state": "unauthorized",
+      "fixtureSha256": "d6ce8d37b187becca14e76e646987835c539a284012c2f5137b25f16906fc5b0",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-back-restore-design.png": {
+      "sha256": "c95cecd6fd12f012eaaf16dbecbfa21e44490b595177baa796ecbc6fd6fad668",
+      "bytes": 38632,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/task/index",
+      "state": "back-restore",
+      "fixtureSha256": "c14cb22126f3ba419e502bac59a259d66c4f9136cfe51b41eddd082cb73fbaa6",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-back-restore-native.png": {
+      "sha256": "5a250d872023892b83b69028b1326821680b7f792604379d79c735ae926251e2",
+      "bytes": 21148,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/task/index",
+      "state": "back-restore",
+      "fixtureSha256": "c14cb22126f3ba419e502bac59a259d66c4f9136cfe51b41eddd082cb73fbaa6",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/08-back-restore-comparison.png": {
+      "sha256": "fe8ffcc58911896cfbee6d5450481d505fa85ea152cc2784294b62f97e7e6747",
+      "bytes": 33852,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/task/index",
+      "state": "back-restore",
+      "fixtureSha256": "c14cb22126f3ba419e502bac59a259d66c4f9136cfe51b41eddd082cb73fbaa6",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-default-design.png": {
+      "sha256": "ed1536148598b6d45e657022e76588b8a7b5091144bfacfe36aea103d2f579fb",
+      "bytes": 38653,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/submit/index",
+      "state": "default",
+      "fixtureSha256": "4720e117d493164fe334849620f4597ebeed9f9f7c76001ca56e019ce6612761",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-default-native.png": {
+      "sha256": "125088b7d607f847638a5a12414ded983d16bfdbe7349406ad0147be1b3fb7f9",
+      "bytes": 21284,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/submit/index",
+      "state": "default",
+      "fixtureSha256": "4720e117d493164fe334849620f4597ebeed9f9f7c76001ca56e019ce6612761",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-default-comparison.png": {
+      "sha256": "7173131c03de52ac96d7eca305d5daf31c487a7af8d6a4ea540a4036bf1a23f1",
+      "bytes": 33385,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/submit/index",
+      "state": "default",
+      "fixtureSha256": "4720e117d493164fe334849620f4597ebeed9f9f7c76001ca56e019ce6612761",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-loading-design.png": {
+      "sha256": "46c9e10dc4c1f36a4d19e7fabf3364fb505b530919654f875739291e24113066",
+      "bytes": 38650,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/submit/index",
+      "state": "loading",
+      "fixtureSha256": "5ba2dd5a04c5710f82bfc4332359248f92974432c7398896995cd105b921b3b4",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-loading-native.png": {
+      "sha256": "126d04755aaf51ae91a89ace95b447c5820c6be5e8ad83d255c53fa6ee03cc60",
+      "bytes": 21259,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/submit/index",
+      "state": "loading",
+      "fixtureSha256": "5ba2dd5a04c5710f82bfc4332359248f92974432c7398896995cd105b921b3b4",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-loading-comparison.png": {
+      "sha256": "49d5b6cea8775a2484f727a5fbb81b24eea1753040cb21a3a987537bae74ce6f",
+      "bytes": 33462,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/submit/index",
+      "state": "loading",
+      "fixtureSha256": "5ba2dd5a04c5710f82bfc4332359248f92974432c7398896995cd105b921b3b4",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-error-design.png": {
+      "sha256": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+      "bytes": 42731,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/submit/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ],
+      "sharedState": {
+        "sourcePath": "docs/evidence/visual/devtools-470ca567/pairs/08-error-design.png",
+        "sourceSha256": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+        "reason": "复用完全相同的原生转接组件及中断提示，返回目标、显示文案和视口一致，各入口均单独执行和留证。"
+      }
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-error-native.png": {
+      "sha256": "ffd88f802b5d9b153afe74bd28e96129fd24b5c4fed2683b654979a0d0165259",
+      "bytes": 25588,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/submit/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-error-comparison.png": {
+      "sha256": "ff69b1f2225e19cde29b74a905ecf3e149a73448a23b62a50479db6c8bbdbb2a",
+      "bytes": 39288,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/submit/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-unauthorized-design.png": {
+      "sha256": "89e4561bd424402827c52deb9e166ae3ae00ae3c6fdfc005c410c0af2ca5088e",
+      "bytes": 38672,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/submit/index",
+      "state": "unauthorized",
+      "fixtureSha256": "6f18cba455e4e0a04f7eea5d92085e156da43ba0cc2672f1a34d8c6bb7a35435",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-unauthorized-native.png": {
+      "sha256": "060a35fda3948e1dbca6928a6fd1562a5e49d853585e3afd1f4681a681b70868",
+      "bytes": 21201,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/submit/index",
+      "state": "unauthorized",
+      "fixtureSha256": "6f18cba455e4e0a04f7eea5d92085e156da43ba0cc2672f1a34d8c6bb7a35435",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-unauthorized-comparison.png": {
+      "sha256": "3f48826089519f5d647d3a12ed777d9a5209f6f06b561fed5942b5496e97434c",
+      "bytes": 33870,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/submit/index",
+      "state": "unauthorized",
+      "fixtureSha256": "6f18cba455e4e0a04f7eea5d92085e156da43ba0cc2672f1a34d8c6bb7a35435",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-back-restore-design.png": {
+      "sha256": "db05516af01c575bf8ac2efb22c63f1cfbd4759491af17626df2cdd335dad5f3",
+      "bytes": 38696,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/submit/index",
+      "state": "back-restore",
+      "fixtureSha256": "90b23972420f96c643fd6b9761f6fcb609bb56745e9a3a37c15140f7078ffb5a",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-back-restore-native.png": {
+      "sha256": "68f9d9b2fc5336705b74a4482815546109b0e5b770e593f1043094d85d8d303e",
+      "bytes": 21278,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/submit/index",
+      "state": "back-restore",
+      "fixtureSha256": "90b23972420f96c643fd6b9761f6fcb609bb56745e9a3a37c15140f7078ffb5a",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/09-back-restore-comparison.png": {
+      "sha256": "d2338f157ba269923da82447e2874872fc24b7b1de4bb9c26e171f362e99b2c2",
+      "bytes": 33942,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/submit/index",
+      "state": "back-restore",
+      "fixtureSha256": "90b23972420f96c643fd6b9761f6fcb609bb56745e9a3a37c15140f7078ffb5a",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-default-design.png": {
+      "sha256": "4aa17261ec7eb32e95b40c7aeac1260015d13c382c7be3ab7159be1755c96a0c",
+      "bytes": 38665,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/progress/index",
+      "state": "default",
+      "fixtureSha256": "53c6f1468353d2f9b60d14eb11081397c5e0b072bdbf054e1e7d3c3aeb1c66d9",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-default-native.png": {
+      "sha256": "f070ae56583fe18f6bf19e5d5cafd8b15f9a4e052bfc7f1e28f9936c483164f8",
+      "bytes": 21137,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/progress/index",
+      "state": "default",
+      "fixtureSha256": "53c6f1468353d2f9b60d14eb11081397c5e0b072bdbf054e1e7d3c3aeb1c66d9",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-default-comparison.png": {
+      "sha256": "3f807490f2ec4f08806ed77888e461407fc330cdf48181d34fa186871343ab0a",
+      "bytes": 33254,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/progress/index",
+      "state": "default",
+      "fixtureSha256": "53c6f1468353d2f9b60d14eb11081397c5e0b072bdbf054e1e7d3c3aeb1c66d9",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-loading-design.png": {
+      "sha256": "1b3ef565f456ead50cd66ff714b97d724eaad3a4212b35dc18e293bdfb43d018",
+      "bytes": 38653,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/progress/index",
+      "state": "loading",
+      "fixtureSha256": "4367528d20f1ca8270109d16e224a3d8048927597e158011557f66040d9696ab",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-loading-native.png": {
+      "sha256": "19a4a6d8cd783ac828a80e0bcb9f4846d7d12e8797940f86f9db6684555703c5",
+      "bytes": 21130,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/progress/index",
+      "state": "loading",
+      "fixtureSha256": "4367528d20f1ca8270109d16e224a3d8048927597e158011557f66040d9696ab",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-loading-comparison.png": {
+      "sha256": "a51422c90f64afb6697cc38924536b68aab347321308eac88cc118e29f7ee1fd",
+      "bytes": 33305,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/progress/index",
+      "state": "loading",
+      "fixtureSha256": "4367528d20f1ca8270109d16e224a3d8048927597e158011557f66040d9696ab",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-error-design.png": {
+      "sha256": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+      "bytes": 42731,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/progress/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ],
+      "sharedState": {
+        "sourcePath": "docs/evidence/visual/devtools-470ca567/pairs/08-error-design.png",
+        "sourceSha256": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+        "reason": "复用完全相同的原生转接组件及中断提示，返回目标、显示文案和视口一致，各入口均单独执行和留证。"
+      }
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-error-native.png": {
+      "sha256": "a19cf7af5159d1ba12727fb01a00e5a25a4d559d7bdd57309ec6dda2586dab64",
+      "bytes": 25445,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/progress/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-error-comparison.png": {
+      "sha256": "b20849efd5e2364eabf3546051da2c9772988ebb0aa332c5d740707451ad6ce9",
+      "bytes": 39127,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/progress/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-unauthorized-design.png": {
+      "sha256": "d4cea19637b0178847fa50752589b64de76d3f878f2b6dfc52f4ce7cfe14eab3",
+      "bytes": 38639,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/progress/index",
+      "state": "unauthorized",
+      "fixtureSha256": "a290f9b98b1687549a38f849848c74405f77e6c7722649686d089ecd0d4aa976",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-unauthorized-native.png": {
+      "sha256": "a2007e30d4aed0ae062d189b1b3db64cc157b0bc6b7b61c76b9526799d2b8e48",
+      "bytes": 21126,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/progress/index",
+      "state": "unauthorized",
+      "fixtureSha256": "a290f9b98b1687549a38f849848c74405f77e6c7722649686d089ecd0d4aa976",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-unauthorized-comparison.png": {
+      "sha256": "1ccc38b7eb1538bf44bfe389bb485f2553673debcdee53a56781954f046aa643",
+      "bytes": 33699,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/progress/index",
+      "state": "unauthorized",
+      "fixtureSha256": "a290f9b98b1687549a38f849848c74405f77e6c7722649686d089ecd0d4aa976",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-back-restore-design.png": {
+      "sha256": "6f6c334a6bef28963dead70c86e7ccb0b5f5c0f4adbb24ba4784a277d5e23097",
+      "bytes": 38667,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/progress/index",
+      "state": "back-restore",
+      "fixtureSha256": "3818cc8985517fd8681ae85eaa3b7bc88210ae17d60201322b5c09215dbb749f",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-back-restore-native.png": {
+      "sha256": "f5f20df8454faa62f17ca18be35c0a05df59431f552e0e47c9019bd363a2d782",
+      "bytes": 21094,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/progress/index",
+      "state": "back-restore",
+      "fixtureSha256": "3818cc8985517fd8681ae85eaa3b7bc88210ae17d60201322b5c09215dbb749f",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/10-back-restore-comparison.png": {
+      "sha256": "0acae18e049c58a47defbac51f0e9c45e75fddf32fe0607f6a2696bf3755da0e",
+      "bytes": 33801,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/progress/index",
+      "state": "back-restore",
+      "fixtureSha256": "3818cc8985517fd8681ae85eaa3b7bc88210ae17d60201322b5c09215dbb749f",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-empty-design.png": {
+      "sha256": "c5316f210dcbb1adb32be3bf91fa4716594fc6c831d1ee7186331e58c5d52662",
+      "bytes": 57924,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-post/index",
+      "state": "empty",
+      "fixtureSha256": "83116e55a58b65187d613188f5a584514cce73cf60dc95478f427965c3b18af3",
+      "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-empty-native.png": {
+      "sha256": "927909f0c3dcc281920e4710e8e67135c99d250bf0c9f51d25c57fdac832dc48",
+      "bytes": 54395,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/community-post/index",
+      "state": "empty",
+      "fixtureSha256": "83116e55a58b65187d613188f5a584514cce73cf60dc95478f427965c3b18af3",
+      "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-empty-comparison.png": {
+      "sha256": "89e4689ff2daac54cf7cd86a213ca2a80b7b2164ec1f80a9659e87bce1d3c344",
+      "bytes": 73492,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/community-post/index",
+      "state": "empty",
+      "fixtureSha256": "83116e55a58b65187d613188f5a584514cce73cf60dc95478f427965c3b18af3",
+      "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-loading-design.png": {
+      "sha256": "aeb866c48628542b70fa5705a3fed23180f1edd5b9cdba4431c1e8949958cb0d",
+      "bytes": 43379,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-post/index",
+      "state": "loading",
+      "fixtureSha256": "97031e3145727b28822b023b7abb078f9379e203fb83764649a515658eae2931",
+      "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-loading-native.png": {
+      "sha256": "a60f54ef9a783ca22dc7c92e1d906a5de93a5eac9e81519a1994ccf23bde8b70",
+      "bytes": 26201,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/community-post/index",
+      "state": "loading",
+      "fixtureSha256": "97031e3145727b28822b023b7abb078f9379e203fb83764649a515658eae2931",
+      "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-loading-comparison.png": {
+      "sha256": "b50cafeec2e0537bacf6d4bdbc1684b8d2d657ff577b45b0b97f7bed0f2fe575",
+      "bytes": 42968,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/community-post/index",
+      "state": "loading",
+      "fixtureSha256": "97031e3145727b28822b023b7abb078f9379e203fb83764649a515658eae2931",
+      "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-error-design.png": {
+      "sha256": "2c354b29aa06cfb60b2f7c895094a1de8380514b6de1221880eff85116e8702a",
+      "bytes": 59558,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-post/index",
+      "state": "error",
+      "fixtureSha256": "f3d0e2214a4d0280f3b33c3c3c15074046c47ea4565a73aae7e58be0217a9a90",
+      "copySha256": "1b6105c82941e6f856df22bec1ed3a9b6d36466105d22c023c2c262cf4c453ab",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-error-native.png": {
+      "sha256": "98c0c13c8cfd4d659b17e085693cdbd535859b0856434740a91f293714d74389",
+      "bytes": 56827,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/community-post/index",
+      "state": "error",
+      "fixtureSha256": "f3d0e2214a4d0280f3b33c3c3c15074046c47ea4565a73aae7e58be0217a9a90",
+      "copySha256": "1b6105c82941e6f856df22bec1ed3a9b6d36466105d22c023c2c262cf4c453ab",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-error-comparison.png": {
+      "sha256": "7111ba48a43757dd65efa012bf73d6ad79b123b5c62344d526761121ba75a7bd",
+      "bytes": 79058,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/community-post/index",
+      "state": "error",
+      "fixtureSha256": "f3d0e2214a4d0280f3b33c3c3c15074046c47ea4565a73aae7e58be0217a9a90",
+      "copySha256": "1b6105c82941e6f856df22bec1ed3a9b6d36466105d22c023c2c262cf4c453ab",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-unauthorized-design.png": {
+      "sha256": "0d5d8fc2ed0b999e38232c9bda7e18b1950a23fa247e63bc2ce21eca0e479e20",
+      "bytes": 43371,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-post/index",
+      "state": "unauthorized",
+      "fixtureSha256": "69d434c6447d14126d1d6fe0b7db304b92b60c3aa53255967de972d4e081d477",
+      "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-unauthorized-native.png": {
+      "sha256": "654fd832ce6be2916b190831909bc2bfd1a8862243894bcf122fb0818ade2cd3",
+      "bytes": 26184,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/community-post/index",
+      "state": "unauthorized",
+      "fixtureSha256": "69d434c6447d14126d1d6fe0b7db304b92b60c3aa53255967de972d4e081d477",
+      "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-unauthorized-comparison.png": {
+      "sha256": "96d2095bda65eb921d19ea545caf8fdc169862b5bfd042e24230094f38efd2a7",
+      "bytes": 43264,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/community-post/index",
+      "state": "unauthorized",
+      "fixtureSha256": "69d434c6447d14126d1d6fe0b7db304b92b60c3aa53255967de972d4e081d477",
+      "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-back-restore-design.png": {
+      "sha256": "1d18674ec2c1c92bdc6d8ada3d10c78357ca04f5353070a78ce5fb932e6acf78",
+      "bytes": 60325,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-post/index",
+      "state": "back-restore",
+      "fixtureSha256": "8e69c765d66a81cbe145044d007bc805b63129e689559680a46362b971cbebe0",
+      "copySha256": "02c0fa2e02042d75f8f13267d32f530cb5f986f391745b4af0658cfbef065498",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-back-restore-native.png": {
+      "sha256": "24aad485d858cc41a2dd2173f04c72d765ab7f2fd1ba3107cf185b13ef5f395e",
+      "bytes": 57853,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/community-post/index",
+      "state": "back-restore",
+      "fixtureSha256": "8e69c765d66a81cbe145044d007bc805b63129e689559680a46362b971cbebe0",
+      "copySha256": "02c0fa2e02042d75f8f13267d32f530cb5f986f391745b4af0658cfbef065498",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-back-restore-comparison.png": {
+      "sha256": "bfe399e7eaa219dda2df9116f6fc9c2a85e2f756be466d3a6ec474922fcad440",
+      "bytes": 79716,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/community-post/index",
+      "state": "back-restore",
+      "fixtureSha256": "8e69c765d66a81cbe145044d007bc805b63129e689559680a46362b971cbebe0",
+      "copySha256": "02c0fa2e02042d75f8f13267d32f530cb5f986f391745b4af0658cfbef065498",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-default-design.png": {
+      "sha256": "c5316f210dcbb1adb32be3bf91fa4716594fc6c831d1ee7186331e58c5d52662",
+      "bytes": 57924,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-post/index",
+      "state": "default",
+      "fixtureSha256": "34b887b663e80184687a948eae0e3d63c339c0f09dc05492c1b3f11feced17e5",
+      "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-default-native.png": {
+      "sha256": "2955a07f8d7e531bbfa90436b284a5234dae5bc0ef2fea32575414e8d7672121",
+      "bytes": 54154,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/community-post/index",
+      "state": "default",
+      "fixtureSha256": "34b887b663e80184687a948eae0e3d63c339c0f09dc05492c1b3f11feced17e5",
+      "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/35-default-comparison.png": {
+      "sha256": "83054cf8b439587a52d020750a67e3a7a2e963f4ad22b0fc86d8183e58690c67",
+      "bytes": 73545,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/community-post/index",
+      "state": "default",
+      "fixtureSha256": "34b887b663e80184687a948eae0e3d63c339c0f09dc05492c1b3f11feced17e5",
+      "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/route-runtime-health-links.json": {
+      "sha256": "e91d62000536463c21d714d2be73c89997740970185c3fed9820da896c6ac184",
+      "bytes": 50594,
+      "kind": "devtools_route_runtime_health",
+      "mimeType": "application/json",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032"
+    },
+    "docs/evidence/visual/devtools-470ca567/observations/46-modal-open-ui-393.png": {
+      "sha256": "0731e8816d183e085f4eda414ec9104fd9da688d4c75ecea6901ed9131008bc8",
+      "bytes": 92866,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/management-sharing/index",
+      "state": "modal",
+      "viewport": "393x852",
+      "crop": "full",
+      "scope": "隔离身份原生表单打开、输入、取消",
+      "capturedAt": "2026-12-29T13:14:54.051Z"
+    },
+    "docs/evidence/visual/devtools-470ca567/observations/33-long-copy-open-ui-393.png": {
+      "sha256": "cb1fac7031003b681f6ec8215a7b42b155425201a6407de19e5e139ed400cdc0",
+      "bytes": 83380,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/referral/index",
+      "state": "long-copy",
+      "viewport": "393x852",
+      "crop": "full",
+      "scope": "合成姓名与编号排版，不提交",
+      "capturedAt": "2026-12-29T13:14:56.951Z"
+    },
+    "docs/evidence/visual/devtools-470ca567/observations/43-long-copy-open-ui-393.png": {
+      "sha256": "e23fd168521178f179344ca8c2575a864b155b9572ddb67fa111a2d87a64fd66",
+      "bytes": 166922,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/management-fulfillment/index",
+      "state": "long-copy",
+      "viewport": "393x852",
+      "crop": "full",
+      "scope": "合成姓名与编号排版，不提交",
+      "capturedAt": "2026-12-29T13:14:59.570Z"
+    },
+    "docs/evidence/visual/devtools-470ca567/observations/46-modal-open-ui-361.png": {
+      "sha256": "75aa18f3c097b710933c7a2cbcbd034ce9f793076f0a24d5cb7f1ab939c99f25",
+      "bytes": 87335,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 614,
+      "heightPx": 1368,
+      "route": "pages/management-sharing/index",
+      "state": "modal",
+      "viewport": "361x804",
+      "crop": "full",
+      "scope": "隔离身份原生表单打开、输入、取消",
+      "capturedAt": "2026-12-29T13:15:42.337Z"
+    },
+    "docs/evidence/visual/devtools-470ca567/observations/33-long-copy-open-ui-361.png": {
+      "sha256": "a3266f6930a042f0d7f0399c48197ba0afab0672631f0f32b37507ebf88d5e97",
+      "bytes": 75451,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 614,
+      "heightPx": 1368,
+      "route": "pages/referral/index",
+      "state": "long-copy",
+      "viewport": "361x804",
+      "crop": "full",
+      "scope": "合成姓名与编号排版，不提交",
+      "capturedAt": "2026-12-29T13:15:45.288Z"
+    },
+    "docs/evidence/visual/devtools-470ca567/observations/43-long-copy-open-ui-361.png": {
+      "sha256": "618f4f6788e64b6efd9a6117503a2f43a023d247799a79ef16f836d4e2e69d11",
+      "bytes": 157538,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 614,
+      "heightPx": 1368,
+      "route": "pages/management-fulfillment/index",
+      "state": "long-copy",
+      "viewport": "361x804",
+      "crop": "full",
+      "scope": "合成姓名与编号排版，不提交",
+      "capturedAt": "2026-12-29T13:15:47.919Z"
+    },
+    "docs/evidence/visual/devtools-470ca567/observations/46-modal-open-ui-430.png": {
+      "sha256": "e9a7d61f650b7bcd8db968ed83c4d5f56de2c0ca0c1c2a5cf167de0f75967304",
+      "bytes": 97437,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 732,
+      "heightPx": 1586,
+      "route": "pages/management-sharing/index",
+      "state": "modal",
+      "viewport": "430x932",
+      "crop": "full",
+      "scope": "隔离身份原生表单打开、输入、取消",
+      "capturedAt": "2026-12-29T13:17:09.125Z"
+    },
+    "docs/evidence/visual/devtools-470ca567/observations/33-long-copy-open-ui-430.png": {
+      "sha256": "657056b7fa0e3ac34c69439ce18649e04ee6fc243c51c646ecbb5c1b381c2d5b",
+      "bytes": 86086,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 732,
+      "heightPx": 1586,
+      "route": "pages/referral/index",
+      "state": "long-copy",
+      "viewport": "430x932",
+      "crop": "full",
+      "scope": "合成姓名与编号排版，不提交",
+      "capturedAt": "2026-12-29T13:17:12.092Z"
+    },
+    "docs/evidence/visual/devtools-470ca567/observations/43-long-copy-open-ui-430.png": {
+      "sha256": "76d43fe1e77670b7ce6e8d7a344b186e5aa72d8d838816f65bed430e942951e0",
+      "bytes": 172118,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 732,
+      "heightPx": 1586,
+      "route": "pages/management-fulfillment/index",
+      "state": "long-copy",
+      "viewport": "430x932",
+      "crop": "full",
+      "scope": "合成姓名与编号排版，不提交",
+      "capturedAt": "2026-12-29T13:17:14.822Z"
+    },
+    "docs/evidence/visual/devtools-470ca567/observations/46-default-initial.png": {
+      "sha256": "2473ed046fa2782af4b85843ce32227eb5613158bca3d84f3061e01b26bd6054",
+      "bytes": 48950,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/management-sharing/index",
+      "state": "default",
+      "viewport": "393x852",
+      "crop": "full",
+      "scope": "隔离权限首次读取，未触及正式配置",
+      "capturedAt": "2026-12-29T13:18:24.015Z"
+    },
+    "docs/evidence/visual/devtools-470ca567/route-runtime-health-focused.json": {
+      "sha256": "c257f0cc9a21ee9dd8bd3c0bb8e6cffedb4ccdb3792e8836b6120e2c2f5a547b",
+      "bytes": 9979,
+      "kind": "devtools_route_runtime_health",
+      "mimeType": "application/json",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032"
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/11-loading-design.png": {
+      "sha256": "7e251efae344d2382cdbcfc46c05a93b782478dc334bf8fd81e38945d82cf8da",
+      "bytes": 44995,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/points/index",
+      "state": "loading",
+      "fixtureSha256": "992e0a2826410afab750171be13e7f600afbdfecf1532d538fe6bad441534552",
+      "copySha256": "0f3a83dc8245fcb434c7318c295f0d4f912c1d89ccdfe56af14e40cc3a5bcd37",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/11-loading-native.png": {
+      "sha256": "f809b9ab6653ebe43379d70bfce4b23542ea7dc6fcee2186742dd36123acfa6b",
+      "bytes": 35662,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/points/index",
+      "state": "loading",
+      "fixtureSha256": "992e0a2826410afab750171be13e7f600afbdfecf1532d538fe6bad441534552",
+      "copySha256": "0f3a83dc8245fcb434c7318c295f0d4f912c1d89ccdfe56af14e40cc3a5bcd37",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/11-loading-comparison.png": {
+      "sha256": "a73cfd754d210aa16bc776d8d2dc389176fe14757e83336151ed2f8b474e0a9e",
+      "bytes": 80312,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 898,
+      "route": "pages/points/index",
+      "state": "loading",
+      "fixtureSha256": "992e0a2826410afab750171be13e7f600afbdfecf1532d538fe6bad441534552",
+      "copySha256": "0f3a83dc8245fcb434c7318c295f0d4f912c1d89ccdfe56af14e40cc3a5bcd37",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/17-loading-design.png": {
+      "sha256": "6dc0131301c4be04b3e318f549d04e08f61c4823d31ea6da0dabbb0b4719951f",
+      "bytes": 84400,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/settings/index",
+      "state": "loading",
+      "fixtureSha256": "2aece8b0a150d157352de44ece137b02e3858752fb4d812c1364e492ffe0573f",
+      "copySha256": "363d521d1ad5c04cf23cadd46dee1694b362ec29b1afb445c40b4b560777dac3",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/17-loading-native.png": {
+      "sha256": "1a08cb17218e4a03ec217cdcd0a00c6ca3f938dba7b0a1d0a397a7fcebcf2a19",
+      "bytes": 87447,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/settings/index",
+      "state": "loading",
+      "fixtureSha256": "2aece8b0a150d157352de44ece137b02e3858752fb4d812c1364e492ffe0573f",
+      "copySha256": "363d521d1ad5c04cf23cadd46dee1694b362ec29b1afb445c40b4b560777dac3",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/17-loading-comparison.png": {
+      "sha256": "4a4aae9f6683c2a6d8c48d3bdc5045fff763a7158880984dbd482c274d9880f7",
+      "bytes": 127876,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 898,
+      "route": "pages/settings/index",
+      "state": "loading",
+      "fixtureSha256": "2aece8b0a150d157352de44ece137b02e3858752fb4d812c1364e492ffe0573f",
+      "copySha256": "363d521d1ad5c04cf23cadd46dee1694b362ec29b1afb445c40b4b560777dac3",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/18-loading-design.png": {
+      "sha256": "a3f8f88b36bd33518fd0b31fcf4ca10ba854abfd768034442f35f9a4637631ae",
+      "bytes": 43885,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/invite/index",
+      "state": "loading",
+      "fixtureSha256": "4c071f7cc20726d561fb06a70634dd33b8ffd316eaa4050cb23ed2b31ce3ef43",
+      "copySha256": "92c35742a0a05434cb094bc627f3dd2ee1617607775d3dbfa17df32f1cbe5edf",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/18-loading-native.png": {
+      "sha256": "dd09b484ca9dae0a397c5f2bd3a13c2dd7d7ac355fcd9df210956df142c7f25d",
+      "bytes": 27123,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/invite/index",
+      "state": "loading",
+      "fixtureSha256": "4c071f7cc20726d561fb06a70634dd33b8ffd316eaa4050cb23ed2b31ce3ef43",
+      "copySha256": "92c35742a0a05434cb094bc627f3dd2ee1617607775d3dbfa17df32f1cbe5edf",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/18-loading-comparison.png": {
+      "sha256": "56a50fcbbe12397cab2ea3add3559902e573a0a31d674be830cab84c5ae8f022",
+      "bytes": 56798,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 898,
+      "route": "pages/invite/index",
+      "state": "loading",
+      "fixtureSha256": "4c071f7cc20726d561fb06a70634dd33b8ffd316eaa4050cb23ed2b31ce3ef43",
+      "copySha256": "92c35742a0a05434cb094bc627f3dd2ee1617607775d3dbfa17df32f1cbe5edf",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/21-loading-design.png": {
+      "sha256": "230b9183653ca6eaf790e3dda877589843c7b29aa032c878867ef814d871e5c7",
+      "bytes": 53898,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/support/index",
+      "state": "loading",
+      "fixtureSha256": "4198f3186f66b76a77f81ce04e79e4e6cc6484f860f53a8c590dda6cdc674ba2",
+      "copySha256": "11c0fafb44426db10423eeb3e2991a81117a3d85916df4178c8db4aa03ca4097",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/21-loading-native.png": {
+      "sha256": "4390c7ea5fa764454b708e89d59061ce25af8bca808502a24a31087c2a05898f",
+      "bytes": 68496,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/support/index",
+      "state": "loading",
+      "fixtureSha256": "4198f3186f66b76a77f81ce04e79e4e6cc6484f860f53a8c590dda6cdc674ba2",
+      "copySha256": "11c0fafb44426db10423eeb3e2991a81117a3d85916df4178c8db4aa03ca4097",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/21-loading-comparison.png": {
+      "sha256": "ae8e2522ac3c872284315a3d9ec2427e934ad4fa9132ea1bdb3a3f99e9222d1f",
+      "bytes": 95115,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 898,
+      "route": "pages/support/index",
+      "state": "loading",
+      "fixtureSha256": "4198f3186f66b76a77f81ce04e79e4e6cc6484f860f53a8c590dda6cdc674ba2",
+      "copySha256": "11c0fafb44426db10423eeb3e2991a81117a3d85916df4178c8db4aa03ca4097",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/24-loading-design.png": {
+      "sha256": "73de946c2dd70aefa756f5a726716c3142afaf99f5fe7ddde03c815a29744a89",
+      "bytes": 42842,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/management-product/index",
+      "state": "loading",
+      "fixtureSha256": "a22f5dbde508880d5a2cc62f34ad69f6a14e9b0f5d8307a9a016d67bc3a9a976",
+      "copySha256": "beb4f6e4ebe56f95d44ae5998613d74621f6055d250915113d10052efc6397b7",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/24-loading-native.png": {
+      "sha256": "728d6e7cabc732a7f2b1071579cbc8b3bb94f6b131b5702903f7dbcf14e0ddf3",
+      "bytes": 25782,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/management-product/index",
+      "state": "loading",
+      "fixtureSha256": "a22f5dbde508880d5a2cc62f34ad69f6a14e9b0f5d8307a9a016d67bc3a9a976",
+      "copySha256": "beb4f6e4ebe56f95d44ae5998613d74621f6055d250915113d10052efc6397b7",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/24-loading-comparison.png": {
+      "sha256": "f79ec992e81239a78f7cb285c2dfc33930965a45cc1979a4d758e551f923a462",
+      "bytes": 55343,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 898,
+      "route": "pages/management-product/index",
+      "state": "loading",
+      "fixtureSha256": "a22f5dbde508880d5a2cc62f34ad69f6a14e9b0f5d8307a9a016d67bc3a9a976",
+      "copySha256": "beb4f6e4ebe56f95d44ae5998613d74621f6055d250915113d10052efc6397b7",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/27-loading-design.png": {
+      "sha256": "4ddfc18f57c4ae35b5bcb5f30a929463397d55fbfab99f757b5b85ab76b3f80f",
+      "bytes": 43174,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/management-support/index",
+      "state": "loading",
+      "fixtureSha256": "ffcfd9cac3587f02f19d81dc3ae3fe284159a5e08d53ed68ce8fce7f71658ce8",
+      "copySha256": "1a7f9f633ec2becff8972b4277ab28baedf089ee1d366fb0908ed7796e1f3889",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/27-loading-native.png": {
+      "sha256": "f46244030dcd1a28dbe1ee062d606764caf001cccf9d48a270be4df0bfab3f0b",
+      "bytes": 26123,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/management-support/index",
+      "state": "loading",
+      "fixtureSha256": "ffcfd9cac3587f02f19d81dc3ae3fe284159a5e08d53ed68ce8fce7f71658ce8",
+      "copySha256": "1a7f9f633ec2becff8972b4277ab28baedf089ee1d366fb0908ed7796e1f3889",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/27-loading-comparison.png": {
+      "sha256": "c3e24a1be6c39a7eb64f00d09be252be6dea38490594db202f41902dc3ac7eb3",
+      "bytes": 55945,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 898,
+      "route": "pages/management-support/index",
+      "state": "loading",
+      "fixtureSha256": "ffcfd9cac3587f02f19d81dc3ae3fe284159a5e08d53ed68ce8fce7f71658ce8",
+      "copySha256": "1a7f9f633ec2becff8972b4277ab28baedf089ee1d366fb0908ed7796e1f3889",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/28-loading-design.png": {
+      "sha256": "fe8b7a1473fd3cef7d3b98e11cae5ac5319bed5ec114c467729f172fd8b6c769",
+      "bytes": 48850,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/management-support-chat/index",
+      "state": "loading",
+      "fixtureSha256": "9bac96538df5265318f4659c89c2db57784d57958628c71940ffa0fc4e4d6c38",
+      "copySha256": "ffee2b541088b447441d902cdeab7d7a91f4a8f964b29d65ad2b787e133ed646",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/28-loading-native.png": {
+      "sha256": "407bda1b6444b375f231ac6b6ed0b463492d5c42e95c8863834a6c0b4929d8e3",
+      "bytes": 58907,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/management-support-chat/index",
+      "state": "loading",
+      "fixtureSha256": "9bac96538df5265318f4659c89c2db57784d57958628c71940ffa0fc4e4d6c38",
+      "copySha256": "ffee2b541088b447441d902cdeab7d7a91f4a8f964b29d65ad2b787e133ed646",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/28-loading-comparison.png": {
+      "sha256": "b409eb7fa83753a47d5ae72cd535286163385b9698d97fd694235b65817fe64a",
+      "bytes": 86078,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 898,
+      "route": "pages/management-support-chat/index",
+      "state": "loading",
+      "fixtureSha256": "9bac96538df5265318f4659c89c2db57784d57958628c71940ffa0fc4e4d6c38",
+      "copySha256": "ffee2b541088b447441d902cdeab7d7a91f4a8f964b29d65ad2b787e133ed646",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/33-loading-design.png": {
+      "sha256": "c8e1588819450266eb3813bf7bc7231b88d7a5fc4bcc317aab511b801def56f6",
+      "bytes": 65685,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/referral/index",
+      "state": "loading",
+      "fixtureSha256": "36683c9d4a38b70597c148c39511d4788fbeeed862094aa517aea05a823f24d8",
+      "copySha256": "23d3efe3eff03b65ed4745c7b6ab38ddc7340a0a2952151e2373da8684f67d8a",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/33-loading-native.png": {
+      "sha256": "94604340506241f0df0075d191ad965ece8c641db4d0d68f408ef07f836514ac",
+      "bytes": 69131,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/referral/index",
+      "state": "loading",
+      "fixtureSha256": "36683c9d4a38b70597c148c39511d4788fbeeed862094aa517aea05a823f24d8",
+      "copySha256": "23d3efe3eff03b65ed4745c7b6ab38ddc7340a0a2952151e2373da8684f67d8a",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/33-loading-comparison.png": {
+      "sha256": "b8c41827e96b3becc87f184d8c247812359c3c7fe84cb91ef1ed8f770fe65c45",
+      "bytes": 102419,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 898,
+      "route": "pages/referral/index",
+      "state": "loading",
+      "fixtureSha256": "36683c9d4a38b70597c148c39511d4788fbeeed862094aa517aea05a823f24d8",
+      "copySha256": "23d3efe3eff03b65ed4745c7b6ab38ddc7340a0a2952151e2373da8684f67d8a",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/36-loading-design.png": {
+      "sha256": "c5702830db46d0cccd5e3a979695023356242766c79ddb976e9fd63d604a4461",
+      "bytes": 42525,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-author/index",
+      "state": "loading",
+      "fixtureSha256": "9716661487b262b8528c158a2d5e00f619c11442f74af708edd6327cb06bfcd7",
+      "copySha256": "bdf6a1edc4e29c726ddaac359b9a908b1738432cb98cba9f9e12642f7ad1193f",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/36-loading-native.png": {
+      "sha256": "61ce710679c88874841d951ff1d61559df439cc7a2f9ad695d401fee38e9a369",
+      "bytes": 25783,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/community-author/index",
+      "state": "loading",
+      "fixtureSha256": "9716661487b262b8528c158a2d5e00f619c11442f74af708edd6327cb06bfcd7",
+      "copySha256": "bdf6a1edc4e29c726ddaac359b9a908b1738432cb98cba9f9e12642f7ad1193f",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/36-loading-comparison.png": {
+      "sha256": "dc22dc400c40e336e4a1926ac7209cb7d264610108a5cc80b76014c5d86d75fc",
+      "bytes": 54147,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 898,
+      "route": "pages/community-author/index",
+      "state": "loading",
+      "fixtureSha256": "9716661487b262b8528c158a2d5e00f619c11442f74af708edd6327cb06bfcd7",
+      "copySha256": "bdf6a1edc4e29c726ddaac359b9a908b1738432cb98cba9f9e12642f7ad1193f",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/45-loading-design.png": {
+      "sha256": "7bd6be31ff5ed790c7e504c4c089ebb84503d2b0143311c9f8380386bbad74bb",
+      "bytes": 41794,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/sharing-officer/index",
+      "state": "loading",
+      "fixtureSha256": "66baf029e0414c7860da3c7e32cb6a95aff7541efe4b9d70bf9eb2cee658f8c7",
+      "copySha256": "d42185f5a43c85ec627eb5f855d5821af7467238feb15311292207132296a4be",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/45-loading-native.png": {
+      "sha256": "ad5f684dc87b5c2ce0ff168ccfd746807113389c81f3ddcb6017522cce6c6fa0",
+      "bytes": 25151,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 670,
+      "heightPx": 1450,
+      "route": "pages/sharing-officer/index",
+      "state": "loading",
+      "fixtureSha256": "66baf029e0414c7860da3c7e32cb6a95aff7541efe4b9d70bf9eb2cee658f8c7",
+      "copySha256": "d42185f5a43c85ec627eb5f855d5821af7467238feb15311292207132296a4be",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/pairs/45-loading-comparison.png": {
+      "sha256": "314ffdfcc7a63c38d9a8cd173516acec6f357076c2459cdeae06bab65ceb2b9d",
+      "bytes": 54591,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
+      "widthPx": 804,
+      "heightPx": 898,
+      "route": "pages/sharing-officer/index",
+      "state": "loading",
+      "fixtureSha256": "66baf029e0414c7860da3c7e32cb6a95aff7541efe4b9d70bf9eb2cee658f8c7",
+      "copySha256": "d42185f5a43c85ec627eb5f855d5821af7467238feb15311292207132296a4be",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-470ca567/route-runtime-health-load.json": {
+      "sha256": "e2b075a311a967e3ec0bb2d1b5ebdba1da1ed455a5443f744651074d7708bd51",
+      "bytes": 33919,
+      "kind": "devtools_route_runtime_health",
+      "mimeType": "application/json",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032"
     }
   },
   "devtools": {
-    "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
+    "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
     "compileErrors": 0,
-    "compileEvidenceFiles": [
-      "docs/evidence/visual/devtools-62433772/workbench/compile.json"
-    ],
     "consoleErrors": 0,
-    "consoleEvidenceFiles": [
-      "docs/evidence/visual/devtools-62433772/workbench/console.json"
-    ],
     "networkFailures": 0,
+    "compileEvidenceFiles": [
+      "docs/evidence/visual/devtools-470ca567/compile.json"
+    ],
+    "consoleEvidenceFiles": [
+      "docs/evidence/visual/devtools-470ca567/console.json"
+    ],
     "networkEvidenceFiles": [
-      "docs/evidence/visual/devtools-62433772/workbench/network.json"
+      "docs/evidence/visual/devtools-470ca567/network.json"
     ],
     "routeRuntimeHealthFiles": [
-      "docs/evidence/visual/devtools-62433772/workbench/route-runtime-health.json"
+      "docs/evidence/visual/devtools-470ca567/route-runtime-health.json",
+      "docs/evidence/visual/devtools-470ca567/route-runtime-health-links.json",
+      "docs/evidence/visual/devtools-470ca567/route-runtime-health-focused.json",
+      "docs/evidence/visual/devtools-470ca567/route-runtime-health-load.json"
     ]
   },
   "routeCoverage": [
@@ -943,9 +2117,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/00-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -963,9 +2135,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/00-stress.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -1005,9 +2175,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/01-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -1075,9 +2243,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/02-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -1149,9 +2315,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/03-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -1219,9 +2383,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/04-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -1251,9 +2413,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/04-stress.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -1293,9 +2453,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/05-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -1339,9 +2497,7 @@
           "state": "modal",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/05-stress.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "scroll-bottom",
@@ -1379,9 +2535,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/06-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -1437,9 +2591,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/07-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -1499,21 +2651,29 @@
     },
     {
       "route": "pages/task/index",
-      "matrixComplete": false,
-      "result": "blocked",
+      "matrixComplete": true,
+      "result": "passed",
       "evidenceFiles": [],
       "states": [
         {
           "state": "default",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/08-default-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/08-default-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/08-default-comparison.png"
+          ]
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/08-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/08-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/08-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -1526,14 +2686,22 @@
         {
           "state": "error",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/08-error-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/08-error-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/08-error-comparison.png"
+          ]
         },
         {
           "state": "unauthorized",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/08-unauthorized-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/08-unauthorized-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/08-unauthorized-comparison.png"
+          ]
         },
         {
           "state": "long-copy",
@@ -1570,28 +2738,40 @@
         {
           "state": "back-restore",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/08-back-restore-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/08-back-restore-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/08-back-restore-comparison.png"
+          ]
         }
       ]
     },
     {
       "route": "pages/submit/index",
-      "matrixComplete": false,
-      "result": "blocked",
+      "matrixComplete": true,
+      "result": "passed",
       "evidenceFiles": [],
       "states": [
         {
           "state": "default",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/09-default-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/09-default-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/09-default-comparison.png"
+          ]
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/09-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/09-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/09-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -1604,14 +2784,22 @@
         {
           "state": "error",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/09-error-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/09-error-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/09-error-comparison.png"
+          ]
         },
         {
           "state": "unauthorized",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/09-unauthorized-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/09-unauthorized-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/09-unauthorized-comparison.png"
+          ]
         },
         {
           "state": "long-copy",
@@ -1648,28 +2836,40 @@
         {
           "state": "back-restore",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/09-back-restore-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/09-back-restore-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/09-back-restore-comparison.png"
+          ]
         }
       ]
     },
     {
       "route": "pages/progress/index",
-      "matrixComplete": false,
-      "result": "blocked",
+      "matrixComplete": true,
+      "result": "passed",
       "evidenceFiles": [],
       "states": [
         {
           "state": "default",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/10-default-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/10-default-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/10-default-comparison.png"
+          ]
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/10-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/10-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/10-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -1682,14 +2882,22 @@
         {
           "state": "error",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/10-error-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/10-error-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/10-error-comparison.png"
+          ]
         },
         {
           "state": "unauthorized",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/10-unauthorized-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/10-unauthorized-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/10-unauthorized-comparison.png"
+          ]
         },
         {
           "state": "long-copy",
@@ -1726,8 +2934,12 @@
         {
           "state": "back-restore",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/10-back-restore-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/10-back-restore-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/10-back-restore-comparison.png"
+          ]
         }
       ]
     },
@@ -1741,15 +2953,17 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/11-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/11-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/11-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/11-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -1773,9 +2987,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/11-stress.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -1813,9 +3025,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/12-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -1883,9 +3093,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/13-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -1953,9 +3161,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/14-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -2023,9 +3229,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/15-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -2097,9 +3301,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/16-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -2167,15 +3369,17 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/17-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/17-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/17-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/17-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -2237,15 +3441,17 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/18-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/18-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/18-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/18-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -2309,9 +3515,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/19-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -2383,9 +3587,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/20-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -2453,15 +3655,17 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/21-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/21-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/21-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/21-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -2523,9 +3727,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/22-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -2597,9 +3799,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/23-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -2671,15 +3871,17 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/24-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/24-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/24-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/24-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -2741,9 +3943,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/25-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -2813,9 +4013,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/26-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -2883,15 +4081,17 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/27-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/27-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/27-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/27-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -2955,15 +4155,17 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/28-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/28-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/28-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/28-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -3025,9 +4227,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/29-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -3057,9 +4257,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/29-calculated.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3097,10 +4295,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/30-base.png",
-            "docs/evidence/visual/devtools-62433772/workbench/30-orders.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -3130,9 +4325,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/30-stress.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3172,9 +4365,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/31-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -3242,9 +4433,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/32-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -3312,15 +4501,17 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/33-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/33-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/33-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/33-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -3344,7 +4535,11 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": []
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/observations/33-long-copy-open-ui-393.png",
+            "docs/evidence/visual/devtools-470ca567/observations/33-long-copy-open-ui-361.png",
+            "docs/evidence/visual/devtools-470ca567/observations/33-long-copy-open-ui-430.png"
+          ]
         },
         {
           "state": "keyboard",
@@ -3394,9 +4589,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/34-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -3414,9 +4607,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/34-stress.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3446,41 +4637,59 @@
     },
     {
       "route": "pages/community-post/index",
-      "matrixComplete": false,
-      "result": "blocked",
+      "matrixComplete": true,
+      "result": "passed",
       "evidenceFiles": [],
       "states": [
         {
           "state": "default",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/35-default-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/35-default-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/35-default-comparison.png"
+          ]
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/35-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/35-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/35-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/35-empty-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/35-empty-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/35-empty-comparison.png"
+          ]
         },
         {
           "state": "error",
           "applicability": "applicable",
-          "result": "blocked",
+          "result": "passed",
           "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/35-base.png"
+            "docs/evidence/visual/devtools-470ca567/pairs/35-error-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/35-error-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/35-error-comparison.png"
           ]
         },
         {
           "state": "unauthorized",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/35-unauthorized-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/35-unauthorized-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/35-unauthorized-comparison.png"
+          ]
         },
         {
           "state": "long-copy",
@@ -3517,8 +4726,12 @@
         {
           "state": "back-restore",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/35-back-restore-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/35-back-restore-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/35-back-restore-comparison.png"
+          ]
         }
       ]
     },
@@ -3532,15 +4745,17 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/36-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/36-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/36-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/36-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -3614,9 +4829,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/37-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -3684,9 +4897,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/38-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -3704,9 +4915,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/38-stress.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -3758,9 +4967,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/39-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -3816,9 +5023,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/40-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -3886,9 +5091,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/41-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -3968,9 +5171,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/42-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -4026,11 +5227,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/43-base.png",
-            "docs/evidence/visual/devtools-62433772/workbench/43-editing.png",
-            "docs/evidence/visual/devtools-62433772/workbench/43-preflight.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -4060,7 +5257,11 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": []
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/observations/43-long-copy-open-ui-393.png",
+            "docs/evidence/visual/devtools-470ca567/observations/43-long-copy-open-ui-361.png",
+            "docs/evidence/visual/devtools-470ca567/observations/43-long-copy-open-ui-430.png"
+          ]
         },
         {
           "state": "keyboard",
@@ -4098,9 +5299,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/44-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -4168,15 +5367,17 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/45-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
           "applicability": "applicable",
-          "result": "blocked",
-          "evidenceFiles": []
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/pairs/45-loading-design.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/45-loading-native.png",
+            "docs/evidence/visual/devtools-470ca567/pairs/45-loading-comparison.png"
+          ]
         },
         {
           "state": "empty",
@@ -4238,7 +5439,9 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": []
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/observations/46-default-initial.png"
+          ]
         },
         {
           "state": "loading",
@@ -4250,9 +5453,7 @@
           "state": "empty",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/46-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "error",
@@ -4270,9 +5471,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/46-stress.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -4284,7 +5483,11 @@
           "state": "modal",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": []
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-470ca567/observations/46-modal-open-ui-393.png",
+            "docs/evidence/visual/devtools-470ca567/observations/46-modal-open-ui-361.png",
+            "docs/evidence/visual/devtools-470ca567/observations/46-modal-open-ui-430.png"
+          ]
         },
         {
           "state": "scroll-bottom",
@@ -4310,9 +5513,7 @@
           "state": "default",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/47-base.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "loading",
@@ -4342,9 +5543,7 @@
           "state": "long-copy",
           "applicability": "applicable",
           "result": "blocked",
-          "evidenceFiles": [
-            "docs/evidence/visual/devtools-62433772/workbench/47-stress.png"
-          ]
+          "evidenceFiles": []
         },
         {
           "state": "keyboard",
@@ -4377,13 +5576,13 @@
     {
       "platform": "ios",
       "result": "not_tested",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
       "evidenceFiles": []
     },
     {
       "platform": "android",
       "result": "not_tested",
-      "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
+      "packageSourceSha256": "470ca56783e2b446d0a1d7b725e0a6b9d330aba6de7214217d971ad9cf4e0032",
       "evidenceFiles": []
     }
   ],
@@ -4392,14 +5591,14 @@
       "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
       "severity": "P1",
       "status": "blocked",
-      "reason": "仍需各适用状态相同数据、文案、视口及裁切的独立设计和原生记录，以及逐项对照结果。"
+      "reason": "仍有适用状态缺同一场景数据、文案、视口与裁切的独立设计、原生记录或交互验证。详见逐页清单。"
     }
   ],
   "previousSourceRecord": {
-    "packageSourceSha256": "9e082148f5e9da6946d40bb06d8a86c52d61b7df25595a4febae2c8112dd961e",
-    "path": "docs/evidence/visual/source-acceptance-9e082148f5e9da6946d40bb06d8a86c52d61b7df25595a4febae2c8112dd961e-d61953017125f4173e66a8b5ec8bf97ca589fc799a43e1cb78a96dd8e517d02a.json",
-    "sha256": "d61953017125f4173e66a8b5ec8bf97ca589fc799a43e1cb78a96dd8e517d02a",
-    "bytes": 132126
+    "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+    "path": "docs/evidence/visual/source-acceptance-a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad-a2ea15c2ee0a791ef7c4fe1c2ab916bc57997a08385610343333764baf1bbb5c.json",
+    "sha256": "a2ea15c2ee0a791ef7c4fe1c2ab916bc57997a08385610343333764baf1bbb5c",
+    "bytes": 188252
   },
-  "note": "按 436b0d28b08a 选稿实施。保留经复核的状态适用范围，历史通过结论保存在原摘要归档。选择版式不代表所有状态已通过原生视觉对照。 本包 48 个入口已在开发工具隔离环境查看，3 个停用入口正常返回社区。展示样例单独标记，未作真实操作。"
+  "note": "按 436b0d28b08a 核对。真实微信开发者工具隔离验证。历史记录按原摘要存档，未将上一版的通过状态移植到当前包。仅对同数据、文案、视口和裁切均经核对且交互已验证的状态签署通过。"
 }

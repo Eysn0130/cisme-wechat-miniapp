@@ -97,12 +97,19 @@
   </view>
   <block wx:if="{{shipment && !shipmentLoading}}">
     <view wx:if="{{shipment.id}}" class="shipment-admin__waybill">
-      <text>{{shipment.carrierName}}</text>
+      <view wx:if="{{shipment.carrierName}}" class="shipment-admin__meta">
+        <text>{{shipment.deliveryMethod && shipment.deliveryMethod!=='express'?'配送方式':'承运商'}}</text>
+        <text>{{shipment.carrierName}}</text>
+      </view>
       <view wx:if="{{shipment.trackingNumber}}" class="shipment-admin__number">
-        <text>{{shipment.trackingNumber}}</text>
+        <text class="shipment-admin__label">运单号</text>
+        <text class="shipment-admin__tracking">{{shipment.trackingNumber}}</text>
         <button class="manage-copy {{refreshing||shipmentLoading||dispatchBusy?'control--disabled':''}}" disabled="{{refreshing||shipmentLoading||dispatchBusy}}" bindtap="copyManagedWaybill" aria-label="复制运单号"><image src="/assets/icons/copy-plum.svg" aria-hidden="true"/></button>
       </view>
-      <text wx:if="{{shippedLabel}}">北京时间 {{shippedLabel}} {{shipment.autoReceiptAt ? '登记发货' : '交寄'}}</text>
+      <view wx:if="{{shippedLabel}}" class="shipment-admin__meta">
+        <text>{{shipment.autoReceiptAt ? '登记发货时间' : '交寄时间'}}</text>
+        <text>{{shippedLabel}} 北京时间</text>
+      </view>
     </view>
     <text wx:if="{{shipment.id&&caseAmount}}">{{syncLabel}}</text>
     <text wx:if="{{shipment.id && messageLabel}}">{{messageLabel}}</text>

@@ -436,3 +436,17 @@ it('pairs catalog reservations with the same first active SKU as the displayed i
   {active:false,reservedQuantity:10,label:'旧规格'},{active:true,reservedQuantity:2,label:'100 mL'}]}]);
  expect(item).toMatchObject({priceYuan:'¥298.00',reserved:2,skuLabel:'100 mL',stockOnHand:9});
 });
+
+it('keeps a sole active SKU visible without repeating a product name or embedded capacity',async()=>{
+ await vi.importActual("../../apps/miniprogram/pages/management-catalog/index");
+ const page=mount();
+ const rows=[
+   {name:'修护精华',label:'修护精华 · 100 mL',active:true},
+   {name:'修护精华 100 mL',label:'100 mL',active:true},
+   {name:'修护精华 120 mL',label:'20 mL',active:true},
+   {name:'未上架套装',label:'旧规格',active:false}
+ ].map(({name,label,active})=>({name,price:null,image:null,variants:[{label,active,reservedQuantity:2}]}));
+ expect(page.normalize(rows).map((item:any)=>[item.skuLabel,item.reserved])).toEqual([
+   ['100 mL',2],['',2],['20 mL',2],['',0]
+ ]);
+});

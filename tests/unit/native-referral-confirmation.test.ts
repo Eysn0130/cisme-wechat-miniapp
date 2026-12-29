@@ -18,6 +18,25 @@ beforeEach(()=>{
 });
 
 describe("native referral confirmation dialog recovery",()=>{
+ it("clears the previous member's typed code and preview when the account changes",async()=>{
+  await mount();page.editCode({detail:{value:code}});await page.preview();mocks.request.mockClear();
+  page.onHide();mocks.token="other-member";page.onShow();
+  expect(page.data).toMatchObject({code:"",preview:null,busy:false,confirmed:false});
+  await page.preview();expect(mocks.request).not.toHaveBeenCalled();
+ });
+ it("does not send a typed code under another active session before the next show",async()=>{
+  await mount();page.editCode({detail:{value:code}});mocks.token="other-member";
+  await page.preview();
+  expect(mocks.request).not.toHaveBeenCalled();
+  expect(page.data).toMatchObject({code:"",busy:false,preview:null});
+ });
+ it("retains the guest's code on the initial login handoff without confirming automatically",async()=>{
+  mocks.token="";await mount();expect(mocks.resume).toHaveBeenCalledWith("/pages/referral/index?code="+code);
+  page.onHide();mocks.token="first-member";page.onShow();
+  expect(page.data).toMatchObject({code,preview:null,busy:false,confirmed:false});
+  expect(mocks.request).not.toHaveBeenCalled();
+  await page.preview();expect(mocks.request).toHaveBeenCalledExactlyOnceWith({path:"/v1/me/referral/preview?code="+code});
+ });
  it("reports a failed native dialog without submitting or replacing the confirmation key, then permits an explicit retry",async()=>{
   await mount();const key=page.data.key,preview=structuredClone(page.data.preview);
   (globalThis as any).wx.showModal.mockRejectedValueOnce({errMsg:"showModal:fail"});

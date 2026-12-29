@@ -1,0 +1,652 @@
+{
+  "packageSourceSha256": "2140c3f5d7f7e65b2696ef132b5b9d7d67707d6eadc34d4ab0645d2e052ff15d",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "隔离空态与筛选、电话显示、订单预览、换号清除和弹层测试。显示投影与自然空态分开记录。未测内容未签署。",
+  "emptyReview": [
+    {
+      "i": 20,
+      "route": "pages/privacy-rights/index",
+      "name": "empty",
+      "native": "sim/frames/20-empty-no-requests-e124-f00ee2c4.png",
+      "prefix": "20-empty",
+      "context": {
+        "fixtureSha256": "d80aaac7a2eb38ad86946704c2705ed8270e7ec4fc71829af13e1b153ec47ee0",
+        "copySha256": "06071dc04f5d33184413de7328a5a19a40d677423988e2f5937f9ecb1ff0237d",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "97fc617d232f9943663b648de97577153696c43a7c08a5a7554d101c45223be7",
+      "comparison": "d56290becb93b975e170a56f654fe9906e032a5340db5c37f6abbb1fb1490163",
+      "nativeHash": "5fea909695b25542a588b37cd73fb13d4d83a00244072da954200bc41d573670",
+      "fixture": {
+        "seedSha256": "840dbbe7ab95320a7778c7d3e391679299df160f3d0b1bd947823e2d1ae5852c",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/privacy-rights/index",
+        "state": "empty",
+        "phase": "no-history",
+        "role": "会员本人",
+        "condition": {
+          "records": [],
+          "nextCursor": null,
+          "topic": "查阅或复制个人信息",
+          "draft": "",
+          "formOpen": true
+        },
+        "top": 0,
+        "pageProjection": true,
+        "transport": "local-mock",
+        "mode": "ok"
+      },
+      "copy": [
+        "数据与账号权利",
+        "申请事项",
+        "联系客服",
+        "查阅或复制个人信息",
+        "申请说明（必填）",
+        "请勿填密码、证件号或他人资料。",
+        "提交申请",
+        "申请进度",
+        "还没有申请记录"
+      ],
+      "geometry": [],
+      "source": "选稿 D 的可展开申请区及联系客服，申请记录零行，不提供撤回和下载。",
+      "interaction": "首次申请显示还没有申请记录，仍可选择事项和填写说明。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T12:30:59.301Z",
+        "method": "逐字核对原生静帧、页面断言及隔离网络记录。",
+        "flags": [
+          "authenticated",
+          "recordsLoaded",
+          "alive"
+        ],
+        "findings": "本人申请记录投影为空，表单展开，原生使用多行说明输入框，进度排在提交按钮下方。",
+        "scenario": "rights-no-requests",
+        "frameSize": [
+          670,
+          1450
+        ],
+        "batchComplete": true,
+        "projection": true,
+        "readRoute": "/v1/me/privacy-requests",
+        "reads": [
+          [
+            "/v1/me/privacy-requests",
+            200
+          ]
+        ],
+        "limitation": "隔离投影仅展示零数据，不证明接口返回零行或实际权限。不签署验收。",
+        "admittedToGate": false
+      },
+      "sourceSha256": "2140c3f5d7f7e65b2696ef132b5b9d7d67707d6eadc34d4ab0645d2e052ff15d",
+      "independentInputSha256": "3f15346e19b3729211e80fdcf1273cf2a89956505c677e76b5a9731587f3cbca",
+      "prd": [
+        "P20",
+        "LIC-01",
+        "AUTH-PRIVACY-01",
+        "UM-06"
+      ]
+    },
+    {
+      "i": 27,
+      "route": "pages/management-support/index",
+      "name": "empty",
+      "native": "sim/frames/27-empty-queue-e124-f00ee2c4.png",
+      "prefix": "27-empty",
+      "context": {
+        "fixtureSha256": "983fd0861a6dfbbe65be8b34172b764dcc41277fc45dcc8e71c95c3273e31026",
+        "copySha256": "058c5656e32129264305b1cb6230d0cddc3420888e3bcf18ebef7637e2e6069c",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "60b13c497adcdb72a900995b810cb05099bfa8134dbd713b907fc282e2152729",
+      "comparison": "85e10e0103b76d025ae0b4cb2aacea17ea404a7b52d95e85dd9e116cd91691b5",
+      "nativeHash": "7e783f69b9e2c9b055fbf4eb5b0af845006a52d53289dc0a79414f9231c26a4a",
+      "fixture": {
+        "seedSha256": "840dbbe7ab95320a7778c7d3e391679299df160f3d0b1bd947823e2d1ae5852c",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-support/index",
+        "state": "empty",
+        "phase": "contract",
+        "role": "有客服读取权限的坐席",
+        "condition": {
+          "items": [],
+          "nextCursor": null,
+          "canRead": true
+        },
+        "top": 0,
+        "pageProjection": true,
+        "transport": "local-mock",
+        "mode": "ok"
+      },
+      "copy": [
+        "客服工作台",
+        "暂无客服会话"
+      ],
+      "geometry": [
+        {
+          "time": "2026-12-29T12:31:35.641Z",
+          "i": 27,
+          "selector": ".cisme-empty__title",
+          "expected": "暂无客服会话",
+          "w": 96,
+          "h": 24
+        }
+      ],
+      "source": "空态定义原始参考。仅适用于同一身份、同一数据和相同选稿语义。",
+      "interaction": "没有会话时只显示暂无客服会话，不保留之前的未读角标。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T12:31:36.781Z",
+        "method": "逐字核对原生静帧、页面断言及隔离网络记录。",
+        "flags": [
+          "pageAlive",
+          "visible",
+          "coreReady"
+        ],
+        "findings": "原生空队列以居中会话图标和提示呈现，画板为左对齐单行。未显示会话、未读角标或删除操作。",
+        "scenario": "empty-queue",
+        "frameSize": [
+          670,
+          1450
+        ],
+        "batchComplete": true,
+        "projection": true,
+        "readRoute": "/v1/management/support/conversations",
+        "reads": [
+          [
+            "/v1/me/authority",
+            200
+          ],
+          [
+            "/v1/management/support/conversations",
+            200
+          ]
+        ],
+        "limitation": "隔离投影仅展示零数据，不证明接口返回零行或实际权限。不签署验收。",
+        "admittedToGate": false
+      },
+      "sourceSha256": "2140c3f5d7f7e65b2696ef132b5b9d7d67707d6eadc34d4ab0645d2e052ff15d",
+      "independentInputSha256": "3f15346e19b3729211e80fdcf1273cf2a89956505c677e76b5a9731587f3cbca",
+      "prd": [
+        "SUPPORT-NATIVE-02",
+        "SUPPORT-IDENTITY-02",
+        "SUPPORT-HANDOVER-01",
+        "SUPPORT-COLLAB-TARGET-01"
+      ]
+    },
+    {
+      "i": 33,
+      "route": "pages/referral/index",
+      "name": "empty",
+      "native": "sim/frames/33-empty-referral-e124-f00ee2c4.png",
+      "prefix": "33-empty",
+      "context": {
+        "fixtureSha256": "851881c7259886d64dc75d6293d3a96d619ba10b802cbc2649ebe766838aba6b",
+        "copySha256": "ab89409af3ae9c3af1a224874f59845c172af7c35f0b3ea1115288ddc7516b0d",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "c298d7802dec1d5d41c58dbf2c10fb68f47682a68efc2de059c185ad430ad582",
+      "comparison": "6bc8bb123b5188bc0575f4e30b4af778f802edc51534fbd6551f436b8ad8b823",
+      "nativeHash": "ff0481ec4f9ea57e4bd7122e3ab63be8161ba06fe54d2dc982cc7e8cfc6e136c",
+      "fixture": {
+        "seedSha256": "840dbbe7ab95320a7778c7d3e391679299df160f3d0b1bd947823e2d1ae5852c",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/referral/index",
+        "state": "empty",
+        "phase": "pristine",
+        "role": "使用商业会员推荐码的买家",
+        "condition": {
+          "input": "",
+          "lookup": false,
+          "submitted": false
+        },
+        "top": 0,
+        "pageProjection": false,
+        "transport": "local-mock",
+        "mode": "ok"
+      },
+      "copy": [
+        "确认推荐人",
+        "会员推荐码",
+        "确认后不能更换推荐人。",
+        "CM 开头，共 12 位",
+        "不共享电话、地址、私聊或完整订单。",
+        "查看推荐人"
+      ],
+      "geometry": [],
+      "source": "选稿 D 首次打开。将不可更换的确认放在推荐码上方，未点击查询，不提前报错。",
+      "interaction": "未输入完整 12 位会员推荐码时只提示校验要求，不提交绑定。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T12:31:08.653Z",
+        "method": "逐字核对原生静帧、页面断言及隔离网络记录。",
+        "flags": [
+          "alive"
+        ],
+        "findings": "空白推荐码首屏，原生在占位提示前另有锁形图标。未触发查询，不能说明校验与最终绑定。",
+        "scenario": "referral-empty",
+        "frameSize": [
+          670,
+          1450
+        ],
+        "batchComplete": true,
+        "projection": false,
+        "readRoute": null,
+        "reads": [],
+        "limitation": "仅限隔离会话的当前空白状态，不证明生产数据或后续操作。不签署验收。",
+        "admittedToGate": false
+      },
+      "sourceSha256": "2140c3f5d7f7e65b2696ef132b5b9d7d67707d6eadc34d4ab0645d2e052ff15d",
+      "independentInputSha256": "3f15346e19b3729211e80fdcf1273cf2a89956505c677e76b5a9731587f3cbca",
+      "prd": [
+        "COM-M02",
+        "COM-R01",
+        "AUTH-RESTORE-03"
+      ]
+    },
+    {
+      "i": 38,
+      "route": "pages/community-activity/index",
+      "name": "empty",
+      "native": "sim/frames/38-empty-saves-e124-f00ee2c4.png",
+      "prefix": "38-empty",
+      "context": {
+        "fixtureSha256": "7ca49583684ab18a4b433968977f34ee0474a2d774ca6e67a2f5e701b7648cd2",
+        "copySha256": "bdcac49b2929c5af8a7a3648026d9a637034b7922a3f40f4a0c6bf44e3837739",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "54d80944a510229e471973ce80da598c55f3555f5f7160e9138fe37db57b09b5",
+      "comparison": "37ce6abf07c36d3077e507cf4b7ebbc7e028b78ada0a6f0d794f6cb6f766f4c8",
+      "nativeHash": "e35b03e86a4fa4ca3622a3910f737b4b88762f5927f2b3db1f8193579c4a3eda",
+      "fixture": {
+        "seedSha256": "840dbbe7ab95320a7778c7d3e391679299df160f3d0b1bd947823e2d1ae5852c",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/community-activity/index",
+        "state": "empty",
+        "phase": "saves",
+        "role": "查看本人互动的会员",
+        "condition": {
+          "source": "投稿",
+          "section": "收藏",
+          "items": []
+        },
+        "top": 0,
+        "pageProjection": false,
+        "transport": "local-mock",
+        "mode": "ok"
+      },
+      "copy": [
+        "互动记录",
+        "精选",
+        "投稿",
+        "评论",
+        "收藏",
+        "举报",
+        "申诉",
+        "屏蔽",
+        "还没有收藏"
+      ],
+      "geometry": [],
+      "source": "选稿 B 的投稿记录双层分类，当前分类为收藏。",
+      "interaction": "没有收藏显示「还没有收藏」，没有举报显示「暂无举报记录」。精选无申诉入口，投稿可查申诉。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T12:33:24.200Z",
+        "method": "逐字核对原生静帧、页面断言及隔离网络记录。",
+        "flags": [
+          "activityReady"
+        ],
+        "findings": "投稿与收藏两层分类均选中，独立稿的第二行未标选中短线。另有举报空帧，未合并为同一次验收。",
+        "scenario": "empty-saves",
+        "frameSize": [
+          670,
+          1450
+        ],
+        "batchComplete": true,
+        "projection": false,
+        "readRoute": "/v1/me/ugc/activity/saves",
+        "reads": [
+          [
+            "/v1/me/ugc/activity/comments",
+            200
+          ],
+          [
+            "/v1/me/ugc/activity/saves",
+            200
+          ]
+        ],
+        "limitation": "仅限隔离会话的当前空白状态，不证明生产数据或后续操作。不签署验收。",
+        "admittedToGate": false
+      },
+      "sourceSha256": "2140c3f5d7f7e65b2696ef132b5b9d7d67707d6eadc34d4ab0645d2e052ff15d",
+      "independentInputSha256": "3f15346e19b3729211e80fdcf1273cf2a89956505c677e76b5a9731587f3cbca",
+      "prd": [
+        "ED-ACTIVITY-01",
+        "ED-ACTIVITY-02",
+        "ED-ACTIVITY-03",
+        "ED-ACTIVITY-04",
+        "COMM-STORY-COMMENT-01"
+      ]
+    },
+    {
+      "i": 41,
+      "route": "pages/management-privacy/index",
+      "name": "empty",
+      "native": "sim/frames/41-empty-privacy-e124-f00ee2c4.png",
+      "prefix": "41-empty",
+      "context": {
+        "fixtureSha256": "10d6cf858cfc629dbec257f0571549e0eeaec8daad1fedfb593286c0281398cd",
+        "copySha256": "1b381cbcb2ed7a9b4bfd05d61d283d862627d79960ceca8fbe23a00325dab6a6",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "05a790ad6b2da443d8c15528e5ac68c6d69733fc251aa45843d5fcfb3ca62b94",
+      "comparison": "092c34d22c33d315591fef1493d0ff99366f2a7950be736fce7a9a990c20c1e7",
+      "nativeHash": "96a6aa0cfaee0f8f4b3ff1184f8b7ab176c02a4df763927f096f336e21aaed4b",
+      "fixture": {
+        "seedSha256": "840dbbe7ab95320a7778c7d3e391679299df160f3d0b1bd947823e2d1ae5852c",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-privacy/index",
+        "state": "empty",
+        "phase": "contract",
+        "role": "有隐私受理权限的工作人员",
+        "condition": {
+          "items": [],
+          "nextCursor": null,
+          "selected": null,
+          "canRead": true
+        },
+        "top": 0,
+        "pageProjection": true,
+        "transport": "local-mock",
+        "mode": "ok"
+      },
+      "copy": [
+        "隐私请求",
+        "暂无待处理申请"
+      ],
+      "geometry": [
+        {
+          "time": "2026-12-29T12:32:04.947Z",
+          "i": 41,
+          "selector": ".cisme-empty__title",
+          "expected": "暂无待处理申请",
+          "w": 112,
+          "h": 24
+        }
+      ],
+      "source": "空态定义原始参考。仅适用于同一身份、同一数据和相同选稿语义。",
+      "interaction": "无待处理申请时关闭旧详情，列表只显示暂无待处理申请。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T12:32:06.134Z",
+        "method": "逐字核对原生静帧、页面断言及隔离网络记录。",
+        "flags": [
+          "coreReady"
+        ],
+        "findings": "队列投影清空后原生以居中盾牌和标题提示。画板为单行，未回显上次选中申请或会员资料。",
+        "scenario": "empty-privacy",
+        "frameSize": [
+          670,
+          1450
+        ],
+        "batchComplete": true,
+        "projection": true,
+        "readRoute": "/v1/management/privacy-requests",
+        "reads": [
+          [
+            "/v1/me/authority",
+            200
+          ],
+          [
+            "/v1/management/privacy-requests",
+            200
+          ]
+        ],
+        "limitation": "隔离投影仅展示零数据，不证明接口返回零行或实际权限。不签署验收。",
+        "admittedToGate": false
+      },
+      "sourceSha256": "2140c3f5d7f7e65b2696ef132b5b9d7d67707d6eadc34d4ab0645d2e052ff15d",
+      "independentInputSha256": "3f15346e19b3729211e80fdcf1273cf2a89956505c677e76b5a9731587f3cbca",
+      "prd": [
+        "P20",
+        "UM-05",
+        "UM-06",
+        "AUTH-PRIVACY-01"
+      ]
+    },
+    {
+      "i": 42,
+      "route": "pages/aftersale/index",
+      "name": "empty",
+      "native": "sim/frames/42-empty-aftersale-e124-f00ee2c4.png",
+      "prefix": "42-empty",
+      "context": {
+        "fixtureSha256": "34016261df063aa893a0c9beb3ac37acbeaf619bee91ff147adad7206fe0273e",
+        "copySha256": "817ab6c6c1cae1036cd2f03d7e9836083346b77ea374d0e022a29ffa3193f3e8",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "034e0fb861b8be9bb19c2036e888dbb58d422355a9177d96132656bbad96a1de",
+      "comparison": "4ebcde29d556bfce8a7a50f0f76dff2e03925801f5cdb203e9e4a05c717c4724",
+      "nativeHash": "e9ed10609484c7bfc6fa6d3e8a65c666a644d47e264b2e1d69752592537a7ce2",
+      "fixture": {
+        "seedSha256": "840dbbe7ab95320a7778c7d3e391679299df160f3d0b1bd947823e2d1ae5852c",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/aftersale/index",
+        "state": "empty",
+        "phase": "contract",
+        "role": "查看本人售后单的买家",
+        "condition": {
+          "owner": "buyer",
+          "items": [],
+          "selected": null
+        },
+        "top": 0,
+        "pageProjection": false,
+        "transport": "local-mock",
+        "mode": "ok"
+      },
+      "copy": [
+        "订单售后",
+        "暂无售后记录"
+      ],
+      "geometry": [],
+      "source": "空态定义原始参考。仅适用于同一身份、同一数据和相同选稿语义。",
+      "interaction": "无售后记录时区分尚未申请与当前筛选无结果；无可约时段不伪造上门时间，保留适用的自行寄回方式。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T12:33:31.003Z",
+        "method": "逐字核对原生静帧、页面断言及隔离网络记录。",
+        "flags": [
+          "motionActive",
+          "coreReady",
+          "reconciliationReady"
+        ],
+        "findings": "未选中订单的买家空列表，原生与独立稿均保留包裹图标，垂直位置有差异。未发起售后。",
+        "scenario": "empty-aftersale",
+        "frameSize": [
+          670,
+          1450
+        ],
+        "batchComplete": true,
+        "projection": false,
+        "readRoute": "/v1/me/aftersales",
+        "reads": [
+          [
+            "/v1/me/aftersales",
+            200
+          ]
+        ],
+        "limitation": "仅限隔离会话的当前空白状态，不证明生产数据或后续操作。不签署验收。",
+        "admittedToGate": false
+      },
+      "sourceSha256": "2140c3f5d7f7e65b2696ef132b5b9d7d67707d6eadc34d4ab0645d2e052ff15d",
+      "independentInputSha256": "3f15346e19b3729211e80fdcf1273cf2a89956505c677e76b5a9731587f3cbca",
+      "prd": [
+        "AFTERSALE-DIRECT-01",
+        "AFTERSALE-RETURN-01",
+        "AFTERSALE-RETURN-02",
+        "AFTERSALE-RETURN-03",
+        "SUPPORT-AFTERSALE-CLOSE-01"
+      ]
+    },
+    {
+      "i": 46,
+      "route": "pages/management-sharing/index",
+      "name": "empty",
+      "native": "sim/frames/46-empty-promotions-e124-f00ee2c4.png",
+      "prefix": "46-empty",
+      "context": {
+        "fixtureSha256": "d4ebd869c45e781f0c4a8ab03b4ac4322718016b500dada66fdb684bcc1706fe",
+        "copySha256": "1dca5914611a52d107a76718d40820ad3ee3f7f4831209f14cdc3832aa256b1d",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "f74fd21549777454abfe3f02829d4584a6562fcb259d478264384f96d1f320be",
+      "comparison": "23303f747ebf8377fd339f45dfdb3b6feb26f38882d1fa7125085d929b20b17e",
+      "nativeHash": "c82719fc2655c819af864609aea403eae4c5d3020788d7a8770e779d320ffe45",
+      "fixture": {
+        "seedSha256": "840dbbe7ab95320a7778c7d3e391679299df160f3d0b1bd947823e2d1ae5852c",
+        "scope": "local_devtools_synthetic_nonproduction",
+        "route": "pages/management-sharing/index",
+        "state": "empty",
+        "phase": "contract",
+        "role": "有分享官管理和佣金查看权限的管理员",
+        "condition": {
+          "scope": "finance",
+          "tab": "推广订单",
+          "items": []
+        },
+        "top": 0,
+        "pageProjection": false,
+        "transport": "local-mock",
+        "mode": "ok"
+      },
+      "copy": [
+        "分享官管理",
+        "分享官",
+        "规则",
+        "推广订单",
+        "暂无已核验付款的推广订单"
+      ],
+      "geometry": [],
+      "source": "空态定义原始参考。仅适用于同一身份、同一数据和相同选稿语义。",
+      "interaction": "无已核验付款的推广订单时仅本分类显示空态，不能用普通分享或未付款记录代替。",
+      "observed": {
+        "source": "微信开发者工具隔离会话",
+        "captureAt": "2026-12-29T12:33:38.233Z",
+        "method": "逐字核对原生静帧、页面断言及隔离网络记录。",
+        "flags": [],
+        "findings": "管理端选中推广订单，实际提示在居中图标下，独立稿为左对齐标题。仅此分类为空，不证明已付款或资金到账。",
+        "scenario": "empty-promotions",
+        "frameSize": [
+          670,
+          1450
+        ],
+        "batchComplete": true,
+        "projection": false,
+        "readRoute": "/v1/management/sharing-officer",
+        "reads": [
+          [
+            "/v1/me/authority",
+            200
+          ],
+          [
+            "/v1/management/sharing-officer",
+            200
+          ],
+          [
+            "/v1/me/authority",
+            200
+          ],
+          [
+            "/v1/management/sharing-officer",
+            200
+          ]
+        ],
+        "limitation": "仅限隔离会话的当前空白状态，不证明生产数据或后续操作。不签署验收。",
+        "admittedToGate": false
+      },
+      "sourceSha256": "2140c3f5d7f7e65b2696ef132b5b9d7d67707d6eadc34d4ab0645d2e052ff15d",
+      "independentInputSha256": "3f15346e19b3729211e80fdcf1273cf2a89956505c677e76b5a9731587f3cbca",
+      "prd": [
+        "SO-V2-ADMIN-REVIEW-02",
+        "SO-V2-VERIFY-01",
+        "SO-WX-05",
+        "SO-WX-07",
+        "SO-WX-15",
+        "SO-WX-21",
+        "SO-WX-22"
+      ]
+    }
+  ],
+  "emptyRun": {
+    "frameCount": 62,
+    "pages": 43,
+    "reset": true,
+    "nonReadRequests": 0,
+    "guard": 0
+  },
+  "referral": {
+    "time": "2026-12-29T12:34:03.478Z",
+    "i": 33,
+    "source": "2140c3f5d7f7e65b2696ef132b5b9d7d67707d6eadc34d4ab0645d2e052ff15d",
+    "mode": "devtools isolated session removed, onShow",
+    "cleared": true,
+    "requests": 0
+  },
+  "fulfillment": {
+    "time": "2026-12-29T12:34:06.881Z",
+    "i": 43,
+    "sha": "66f3a0e821e4ec979150c7de7b404ee474eed0037bfa365addede91b1b4fa7c8",
+    "projected": true,
+    "rawUtc": "02:10:00Z",
+    "shown": "10:10:00",
+    "submitted": false
+  },
+  "detailFiles": [
+    "d7ec187e36e4d11cbe1cc1c9dbe110f5f24d6c713f4a6fccb12149a75b37d8e9",
+    "242ca1cb36797c45911fefa30abd4b7a114509ce4493076ba9dd20ee637e1e35",
+    "8e503c3b314ec5c969efa8e0d6610aab04c13aa133e852892ae47c3be7314cc4",
+    "552a990b9d30f19e22bbbc8329b542f9ee84fccddc832a0ac1533e83e2c009ba"
+  ]
+}
