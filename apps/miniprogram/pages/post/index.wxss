@@ -16,9 +16,9 @@ page,
 .post-topbar { border-bottom:0; background:#ffffff; }
 .post-back { border:0; background:transparent; }
 .post-nav-title { font-family:inherit; font-size:1.125rem; line-height:1.575rem; letter-spacing:0; }
-.post-authorbar { display:flex; align-items:center; min-height:56px; box-sizing:border-box; padding:0 16px; background:#ffffff; }
+.post-authorbar { display:flex; align-items:center; min-height:60px; box-sizing:border-box; padding:4px 18px; background:#ffffff; }
 .post-topbar__copy { display:flex; flex:1; align-items:center; gap:12px; min-width:0; min-height:44px; margin:0; padding:0; color:rgba(51,51,51,.8); background:transparent; text-align:left; }
-.post-topbar__avatar-wrap { flex:none; position:relative; width:36px; height:36px; }
+.post-topbar__avatar-wrap { flex:none; position:relative; width:38px; height:38px; }
 .post-topbar__avatar { display:block; width:100%; height:100%; border:1px solid rgba(0,0,0,.08); border-radius:50%; }
 .post-topbar__name { flex:1; min-width:0; overflow:hidden; font-size:0.875rem; font-weight:500; line-height:1.125rem; text-overflow:ellipsis; white-space:nowrap; }
 .post-follow { display:flex; flex:none; align-items:center; justify-content:center; width:80px; height:44px; min-height:44px; margin:0 0 0 12px; padding:0; border:0; box-shadow:none; background:transparent; }
@@ -34,7 +34,7 @@ page,
 .post-owner-edit { color:var(--cisme-plum); }
 .post-owner-delete { color:#d83b4e; }
 .post-owner-actions .post-owner-error { flex-basis:100%; padding:0; border:0; color:#b33d4c; font-size:.75rem; line-height:1.2rem; text-align:left; }
-.post-gallery { position:relative; width:100%; }
+.post-gallery { position:relative; width:calc(100% - 36px); margin:8px auto 6px; border-radius:var(--cisme-radius-card); overflow:hidden; }
 .post-swiper,
 .post-cover,
 .post-video { display:block; width:100%; height:1000rpx; }
@@ -47,10 +47,10 @@ page,
 .post-gallery-dot.is-current { background:#ff2442; }
 .post-video-wrap { width:100%; }
 
-.post-content { padding:0 16px; }
+.post-content { padding:0 18px; }
 .post-page .state { font-size:0.75rem; line-height:1.2rem; }
 .post-page .text-button { font-size:0.875rem; line-height:1.25rem; }
-.post-title { display:block; margin:0 0 8px; color:#333333; font-size:1.125rem; font-weight:500; line-height:1.75rem; word-break:break-word; }
+.post-title { display:block; margin:5px 0 11px; color:var(--cisme-ink); font-size:1.125rem; font-weight:500; line-height:1.75rem; word-break:break-word; }
 .post-copy { display:block; margin:0; color:#333333; font-size:1rem; font-weight:400; line-height:1.625rem; white-space:pre-wrap; word-break:break-word; }
 .post-copy__body,
 .post-copy__heading { color:#333333; font-weight:400; }
@@ -61,7 +61,7 @@ page,
 .post-ai-label { margin-left:8px; color:rgba(51,51,51,.6); font-size:.75rem; line-height:1.125rem; }
 .post-source-link { display:flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; margin:0 0 0 auto; padding:0 4px; border:0; box-shadow:none; color:#707070; background:transparent; font-size:.75rem; line-height:1.125rem; }
 
-.post-comments { margin-top:16px; padding-top:16px; border-top:1px solid rgba(51,51,51,.1); }
+.post-comments { margin-top:20px; padding-top:16px; border-top:1px solid var(--cisme-line); }
 
 .post-comments-count { margin:0; color:rgba(51,51,51,.6); font-size:0.875rem; line-height:1.25rem; }
 .comment-entry { display:flex; align-items:flex-start; gap:12px; padding:8px 0; }
@@ -199,7 +199,8 @@ page,
   from { transform:translateY(100%); }
   to { transform:translateY(0); }
 }
-.post-sheet-header { display:flex; align-items:center; justify-content:space-between; min-height:44px; font-size:1rem; line-height:1.5rem; font-weight:500; }
+.post-sheet-header button{position:absolute;right:0;min-width:44px}
+.post-sheet-header { position:relative; display:flex; align-items:center; justify-content:center; padding:0 48px; min-height:44px; font-size:1rem; line-height:1.5rem; font-weight:500; }
 .post-block-scroll { height:50vh; }
 .post-block-row { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:56px; border-bottom:1px solid rgba(51,51,51,.08); font-size:.875rem; line-height:1.25rem; }
 .post-block-name { flex:1; min-width:0; word-break:break-word; }

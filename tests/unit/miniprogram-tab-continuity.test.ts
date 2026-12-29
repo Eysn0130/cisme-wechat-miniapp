@@ -394,6 +394,9 @@ describe("native tab return presentation while real read paths revalidate", () =
     expect(m.request.mock.calls.map(([input])=>input.path)).toEqual([path]);
     expect(page.data.item.catalogBound).toBe(sourceKind==="admin");
     expect(page.data.item.variants.length>0).toBe(sourceKind==="admin");
+    expect(rendered.querySelectorAll(".gallery-thumb")).toHaveLength(3);
+    expect(rendered.querySelector(".product-subline").dom.textContent).toBe("买 280 mL，享 600 mL");
+    expect(rendered.querySelector(".product-gift").dom.textContent).toBe("赠 正装护发素");
     const badge=()=>rendered.querySelector(".product-price-row .product-points-badge");
     if(sourceKind==="admin"){
       expect(badge().dom.textContent).toBe("3×");
@@ -401,6 +404,17 @@ describe("native tab return presentation while real read paths revalidate", () =
       await page.load();
     }
     expect(badge()).toBeUndefined();
+  });
+
+  it("shows the full essence gift condition only once beside the selector",async()=>{
+    const code="aigerong-scalp-repair-essence-100";
+    replies.set(`/v1/catalog/${code}`,{...product,id:code,code,sourceKind:"admin",price:29800});
+    const {page,rendered}=await mount("product");
+    page.setData({id:code});
+    await page.load();
+    expect(rendered.querySelector(".product-gift").dom.textContent).toBe("买正装头皮精华，赠洗护双正装");
+    expect(rendered.querySelector(".product-subline")).toBeFalsy();
+    expect(rendered.querySelector(".product-value").dom.textContent).toBe("套组价值 ¥763");
   });
 
   it("preserves a valid product selection while refreshing and clamps quantity to freshly confirmed inventory", async () => {

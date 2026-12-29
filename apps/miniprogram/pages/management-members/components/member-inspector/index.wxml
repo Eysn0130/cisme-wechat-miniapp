@@ -1,10 +1,10 @@
 <view wx:if="{{visible}}" class="inspector-host {{full?'inspector-full':'inspector-mask'}}" bindtap="{{full?'stop':'close'}}">
- <view class="inspector-panel" catchtap="stop"><view wx:if="{{!full}}" class="inspector-grip"/><view wx:if="{{!full}}" class="inspector-heading"><text class="inspector-title">用户详情</text><view class="inspector-heading-actions"><button wx:if="{{!full&&member}}" class="action-text" bindtap="expand">展开</button><button wx:if="{{!full}}" class="action-text" bindtap="close">关闭</button></view></view>
- <view wx:if="{{member}}" class="inspector-identity"><member-avatar src="{{member.avatar}}" kind="{{member.displayIdentity}}" size="{{52}}" badge-size="{{34}}"/><view class="inspector-identity-copy"><text class="inspector-name">{{member.displayName}}</text><text class="inspector-number">{{member.cardNumber||'编号待生成'}}<text class="inspector-status"> · {{memberStatus}}</text></text><text wx:if="{{member.userCode}}" class="inspector-number" user-select>用户编号 {{member.userCode}}</text></view></view>
+ <view class="inspector-panel" catchtap="stop"><view wx:if="{{!full}}" class="inspector-grip"/><view wx:if="{{!full}}" class="inspector-heading"><button wx:if="{{member}}" class="action-text" bindtap="expand">展开</button><view wx:else/><text class="inspector-title">用户详情</text><button class="action-text" bindtap="close">关闭</button></view>
+ <view wx:if="{{member}}" class="inspector-identity"><member-avatar src="{{member.avatar}}" kind="{{member.displayIdentity}}" size="{{44}}" badge-size="{{30}}"/><view class="inspector-identity-copy"><text class="inspector-name">{{member.displayName}}</text><view class="inspector-number"><text>{{member.cardNumber||'编号待生成'}}</text><text wx:if="{{member.userCode}}" user-select aria-label="用户编号 {{member.userCode}}"> · {{member.userCode}}</text></view></view><text class="inspector-status">{{memberStatus}}</text></view>
  <view wx:if="{{loading&&!member&&!error}}" class="inspector-identity inspector-identity-placeholder" aria-hidden="true"><view class="inspector-avatar"/><view class="inspector-identity-copy"><view class="inspector-placeholder-line"/><view class="inspector-placeholder-line inspector-placeholder-line--short"/></view></view>
  <section-tabs fill="{{true}}" wx:if="{{member}}" items="{{tabs}}" value="{{tab}}" bindchange="tabChange" label="用户详情分类"/>
  <view wx:if="{{loading&&!member&&!error}}" class="inspector-tabs-placeholder" aria-hidden="true"><view wx:for="{{[1,2,3,4]}}" wx:key="*this"/></view>
- <view wx:if="{{member&&tab==='business'}}" class="inspector-business-nav"><section-tabs items="{{sections}}" value="{{section}}" bindchange="businessChange" label="用户业务分类"/></view>
+ <view wx:if="{{member&&tab==='business'}}" class="inspector-business-nav"><section-tabs fill="{{true}}" items="{{sections}}" value="{{section}}" bindchange="businessChange" label="用户业务分类"/></view>
  <scroll-view class="inspector-scroll"  scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" bindscrolltolower="more">
   <view wx:if="{{loading&&!error&&(!member||tab==='profile'&&!profile)}}" class="inspector-skeleton" aria-role="status" aria-label="正在读取用户资料"><view class="inspector-skeleton-line"/><view class="inspector-skeleton-line inspector-skeleton-line--short"/><view class="inspector-skeleton-line inspector-skeleton-line--medium"/></view>
   <view wx:if="{{error}}" class="{{member?'inspector-error':'cisme-empty'}}" aria-role="alert">
@@ -70,7 +70,7 @@
   </block>
  </scroll-view>
  <view wx:if="{{roleSheet}}" class="administrator-sheet" catchtap="stop">
-  <view class="inspector-heading"><text class="inspector-title">管理权限</text><button class="action-text" bindtap="closeAdministrator">关闭</button></view>
+  <view class="inspector-heading"><view/><text class="inspector-title">管理权限</text><button class="action-text" bindtap="closeAdministrator">关闭</button></view>
   <text class="administrator-subject">{{member.displayName}} · {{member.cardNumber}} · {{member.userCode}}<text wx:if="{{roleRootOwner}}"> · 最高管理员</text></text>
   <view wx:if="{{roleError}}" class="inspector-error"><text>{{roleError}}</text><button class="action-text {{roleBusy?'control--disabled':''}}" disabled="{{roleBusy}}" bindtap="openAdministrator">重新读取</button></view>
   <scroll-view class="administrator-options" scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">

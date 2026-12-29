@@ -45,7 +45,12 @@ export function rowView(r:UserRow,fields:Column[],selected:string[]=[]){
 export function memberTable(rows:UserRow[],columns:Column[],selected:string[]){
   const fields=columns.map(field=>({...field}));
   const items=rows.map(row=>rowView(row,fields,selected));
+  // 11px monospace: 21 characters (No. 00000 + the 12-character code), plus gap and insets.
+  // Longer member numbers expand the whole sticky column, just like large order totals.
+  let identityWidth=150;
   for(const item of items){
+    const characters=(item.cardNumber?.length||9)+(item.userCode?.length||0);
+    identityWidth=Math.max(identityWidth,150+(characters-21)*7);
     item.cells.forEach((cell,index)=>{
       if(!/^[¥-]?[0-9][0-9,.]*$/.test(cell.value))return;
       const field=fields[index]!;
@@ -53,7 +58,7 @@ export function memberTable(rows:UserRow[],columns:Column[],selected:string[]){
     });
   }
   for(const item of items)item.cells.forEach((cell,index)=>{cell.width=fields[index]!.width;});
-  return {fields,items};
+  return {fields,items,identityWidth};
 }
 
 export const sections=[{id:'orders',label:'订单',scope:'orders'},{id:'aftersales',label:'售后',scope:'orders'},{id:'care',label:'护理记录',scope:'care'},{id:'points',label:'积分明细',scope:'points'},{id:'vouchers',label:'券与兑换',scope:'rewardsOrPoints'},{id:'sharing',label:'分享官与归属',scope:'sharing'},{id:'sharing-orders',label:'推广订单',scope:'commission'},{id:'posts',label:'公开内容',scope:'profile'},{id:'comments',label:'公开评论',scope:'profile'},{id:'support',label:'客服',scope:'support'},{id:'addresses',label:'地址',scope:'contact'},{id:'privacy',label:'隐私请求',scope:'privacy'}];

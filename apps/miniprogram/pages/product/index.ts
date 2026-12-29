@@ -104,7 +104,10 @@ Page({
       const displayPrice=formatCnyCents(sku.priceCents);
       return {...sku,displayPrice,priceQualifier:displayPrice===product.displayPrice?product.qualifier:"当前售价"};
     });
-    const item={...product,variants};
+    // Keep the approved offer intact when it already names the gift. Avoid showing that gift twice.
+    const offer=product.subtitle||'';
+    const includesGift=!!materials?.gift&&offer.replace(/\s/g,'').includes(materials.gift.replace(/\s/g,''));
+    const item={...product,variants,selectorOffer:includesGift?offer:materials?.gift||'',showSubtitle:!!offer&&!includesGift};
     const previous=item.variants.find(s=>s.id===previousSku&&s.active&&s.purchaseEnabled);
     const selectedSku=previous??item.variants.find(s=>s.active&&s.purchaseEnabled)??item.variants.find(s=>s.active)??null;
     const quantity=Math.max(1,Math.min(previousQuantity,99,Math.max(1,selectedSku?.availableQuantity??1)));

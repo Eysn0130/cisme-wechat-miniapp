@@ -39,10 +39,11 @@
       </view>
       <view wx:for="{{drafts}}" wx:key="id" class="composer-list-row">
         <button class="composer-list-row__open {{busy || recoveryBusy ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="openDraft" disabled="{{busy || recoveryBusy}}" aria-label="{{item.title || '未命名护理故事'}}，{{item.status}}">
+          <view class="composer-list-row__type"><image src="{{item.imageCount ? '/assets/icons/images-plum.svg' : '/assets/icons/note-pencil-plum.svg'}}" mode="aspectFit" aria-hidden="true"/></view>
           <view class="composer-list-row__copy"><text class="composer-list-row__title">{{item.title || (item.imageCount ? '图片护理故事' : '未命名草稿')}}</text><text class="composer-list-row__meta">{{item.imageCount ? item.imageCount + ' 张图片' : '文字分享'}}{{item.publicVersionActive && item.state !== 'published' ? (publicGateEnabled ? ' · 旧版仍公开' : publicGateUnknown ? ' · 公开状态待核对' : ' · 已发布版本保留') : ''}}</text></view>
           <text class="composer-list-row__status">{{item.status}}</text>
         </button>
-        <button wx:if="{{(item.state === 'draft' || item.state === 'rejected') && !item.publicVersionActive}}" class="composer-list-row__delete {{busy || recoveryBusy ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="deleteListDraft" disabled="{{busy || recoveryBusy}}" aria-label="删除{{item.title || '未命名草稿'}}">删除</button>
+        <button wx:if="{{(item.state === 'draft' || item.state === 'rejected') && !item.publicVersionActive}}" class="composer-list-row__delete {{busy || recoveryBusy ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="deleteListDraft" disabled="{{busy || recoveryBusy}}" aria-label="删除{{item.title || '未命名草稿'}}"><image src="/assets/icons/trash-danger.svg" mode="aspectFit" aria-hidden="true"/></button>
       </view>
       <button wx:if="{{listCursor}}" class="text-button {{listLoadingMore ? 'control--disabled' : ''}}" bindtap="loadMoreList" disabled="{{listLoadingMore}}" loading="{{listLoadingMore}}">加载更多</button>
       <text wx:if="{{listMoreError}}" class="state state--error">{{listMoreError}}</text>

@@ -15,16 +15,16 @@
    <image class="offer-image" src="{{item.displayImage}}" mode="aspectFit" aria-hidden="true"/>
    <view class="offer-copy">
     <text class="offer-name">{{item.name}}</text>
-    <text wx:if="{{item.displayLabel}}" class="offer-spec">{{item.displayLabel}}</text>
     <view class="offer-values">
+     <text wx:if="{{item.displayLabel}}" class="offer-spec">{{item.displayLabel}}</text>
      <text>{{item.shoppingPointsMultiplier}} 倍购物积分</text>
-     <text>{{item.redeemable ? item.points + ' 分兑换' : '未开放兑换'}}</text>
     </view>
    </view>
+   <text class="offer-redemption">{{item.redeemable ? item.points + ' 分兑换' : '未开放兑换'}}</text>
   </view>
   <view class="workbench-actions offer-actions">
-   <button class="workbench-link {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="openOffer" data-id="{{item.skuId}}" data-mode="shopping" disabled="{{busy || commandPending}}" aria-label="{{item.name}} {{item.label}} 购物活动">购物活动</button>
-   <button class="workbench-link {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="openOffer" data-id="{{item.skuId}}" data-mode="redeem" disabled="{{busy || commandPending}}" aria-label="{{item.name}} {{item.label}} 兑换设置">兑换设置</button>
+   <button class="workbench-link {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="openOffer" data-id="{{item.skuId}}" data-mode="shopping" disabled="{{busy || commandPending}}" aria-label="{{item.name}} {{item.label}} 购物活动"><image src="/assets/icons/note-pencil-plum.svg" aria-hidden="true"/>购物活动</button>
+   <button class="workbench-link {{busy || commandPending ? 'control--disabled' : ''}}" bindtap="openOffer" data-id="{{item.skuId}}" data-mode="redeem" disabled="{{busy || commandPending}}" aria-label="{{item.name}} {{item.label}} 兑换设置"><image src="/assets/icons/gear-plum.svg" aria-hidden="true"/>兑换设置</button>
   </view>
  </view>
  <text wx:if="{{!loading && !error && !offers.length}}" class="points-muted">暂无商品规格</text>

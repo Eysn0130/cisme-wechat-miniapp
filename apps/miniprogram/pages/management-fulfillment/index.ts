@@ -1,3 +1,4 @@
+import { beijingCivilInstant, beijingDateTimeLabel } from "../../services/business-time";
 import { cancelPageScrollRestore, clearPageScroll, pausePageScroll, rememberPageScroll, resumePageScroll } from "../../services/native-scroll-restore";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { authorityProjection, hasCapability } from "../../services/authority";
@@ -11,6 +12,53 @@ const labels:Record<string,string>={awaiting_dispatch:"待发货",shipped:"已�
 type Row={id:string;orderNumber:string;items:string;logisticsState:string;carrierName:string|null;receiptConfirmedAt:string|null;stateLabel?:string};
 type BatchResult={orderId:string;orderNumber?:string;status:"accepted"|"rejected";code?:string;resultLabel?:string};
 const resultCopy:Record<string,string>={ORDER_ALREADY_SHIPPED:"已登记发货，请打开订单核对",SHIPMENT_PAID_ORDER_REQUIRED:"须先确认订单已支付",VERSION_CONFLICT:"订单已更新，请核对后再操作",SHIPMENT_REFUND_REVIEW_REQUIRED:"请先处理该订单的退款",SHIPMENT_AFTERSALE_REVIEW_REQUIRED:"请先处理该订单的售后",SHIPMENT_TIME_INVALID:"请核对实际交寄时间"};
+type ShipmentPreview={number:string;code:string;carrier:string;waybill:string;time:string};
+// The preview and editor share Beijing wall time. Keep the original ISO rows if untouched.
+function shipmentPreview(rows:string):ShipmentPreview[]{
+ return rows.split(/\r?\n/).filter(Boolean).map(line=>{
+  const [number,code,carrier,waybill,instant]=line.split('\t') as [string,string,string,string,string];
+  const local=beijingDateTimeLabel(instant);
+  return {number,code,carrier,waybill,time:local?local+instant.slice(16).replace(/(?:\.000)?Z$/,""):instant};
+ });
+}
+function shipmentInstant(value:string){
+ const parts=/^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)(?::([0-5]\d)(?:\.(\d{1,3}))?)?(Z|\+08:00)?$/.exec(value);
+ if(!parts)return null;
+ const base=beijingCivilInstant(parts[1]!,parts[2]!);
+ if(!base)return null;
+ const millis=Number((parts[4]||"").padEnd(3,"0"));
+ return new Date(Date.parse(base)+(parts[5]==="Z"?28800000:0)+Number(parts[3]||0)*1000+millis).toISOString();
+}
+// Match importRows / deliveryParcel before starting any 25-row request. The server
+// still checks each order, operator authority and the payment / handoff interval.
+function prepareBatch(raw:string){
+ const lines=raw.split(/\r?\n/);
+ if(!raw||raw.length>320000||lines.length>500)return {error:"请上传发货XLSX，或粘贴不含表头的5列物流信息，每批1–500行。"};
+ const seen=new Map<string,number>();
+ let bytes=0;
+ for(const [i,line] of lines.entries()){
+  const cells=line.split("\t"),at="第 "+(i+1)+" 行";
+  if(cells.length!==5||line.includes("\0"))return {error:at+"请核对五列物流信息。"};
+  const number=cells[0]!.trim(),code=cells[1]!.normalize("NFKC").trim().toUpperCase();
+  const name=cells[2]!.normalize("NFKC").trim(),tracking=cells[3]!.normalize("NFKC").trim();
+  if(!/^[A-Za-z0-9_*-]{1,32}$/.test(number))return {error:at+"订单号格式有误。"};
+  const first=seen.get(number);
+  if(first!==undefined)return {error:"第 "+first+" 行与"+at+"订单号重复。"};
+  seen.set(number,i+1);
+  if(!/^[A-Z0-9_]{2,32}$/.test(code))return {error:at+"快递代码有误。"};
+  if(!name||Array.from(name).length>80||/[\u0000-\u001f\u007f]/.test(name))return {error:at+"快递名称有误。"};
+  if(!/^[A-Za-z0-9-]{6,64}$/.test(tracking))return {error:at+"运单号有误。"};
+  const instant=shipmentInstant(cells[4]!.trim());
+  if(!instant)return {error:at+"请填写有效的北京时间（年-月-日 时:分:秒）或带 Z 的 UTC 时间。"};
+  cells[4]=instant;
+  const wire=cells.join("\t");
+  bytes=i%25?bytes+1:0;
+  for(const char of wire)bytes+=char.length===2?4:char<"\x80"?1:char<"\u0800"?2:3;
+  if(bytes>16000)return {error:at+"所在批次过长，请去掉多余空格。"};
+  lines[i]=wire;
+ }
+ return {lines};
+}
 Page({
  onPageScroll(event: { scrollTop: number }) {
    if (this.visible) rememberPageScroll(this, event);
@@ -18,8 +66,8 @@ Page({
  cancelScrollRestore() { cancelPageScrollRestore(this); },
   dismissNativeKeyboardOnTap,
  visible:false,epoch:0,lastToken:"",lastRevision:-1,timer:null as ReturnType<typeof setInterval>|null,
- download:null as ReturnType<typeof downloadPrivateMedia>|null,batchKey:"",frozenRows:"",
- data:{chromeStyle:currentChromeStyle(),states:["待发货","已发货","快递已签收","物流异常","全部已支付"],stateIndex:0,orderNumber:"",items:[] as Row[],nextCursor:null as string|null,loadedFilter:"",rows:"",fileName:"",importCount:0,skippedRows:0,completedRows:0,confirmed:false,results:[] as BatchResult[],loading:true,busy:false,coreReady:false,error:"",notice:"",batchLocked:false,batchPending:false,canOrders:false},
+ download:null as ReturnType<typeof downloadPrivateMedia>|null,batchKey:"",frozenRows:"",frozenLines:[] as string[],
+ data:{chromeStyle:currentChromeStyle(),states:["待发货","已发货","快递已签收","物流异常","全部已支付"],stateIndex:0,orderNumber:"",items:[] as Row[],nextCursor:null as string|null,loadedFilter:"",rows:"",editorText:"",fileName:"",previewRows:[] as ShipmentPreview[],importCount:0,skippedRows:0,completedRows:0,confirmed:false,results:[] as BatchResult[],loading:true,busy:false,coreReady:false,error:"",notice:"",batchLocked:false,batchPending:false,canOrders:false},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
  onShow(){this.visible=true;return this.load();},
  scrollKey() {
@@ -28,7 +76,7 @@ Page({
  onHide(){
   if(this.canAct() && !this.data.error && this.data.loadedFilter===this.filter()) pausePageScroll(this,this.scrollKey());
   else clearPageScroll(this);
-  this.visible=false;this.epoch++;cancelPageReads(this);this.stopPolling();this.releaseDownload();this.batchKey="";this.frozenRows="";this.setData({items:[],rows:"",fileName:"",importCount:0,skippedRows:0,completedRows:0,orderNumber:"",confirmed:false,results:[],nextCursor:null,coreReady:false,canOrders:false,busy:false,batchLocked:false,notice:""});},
+  this.visible=false;this.epoch++;cancelPageReads(this);this.stopPolling();this.releaseDownload();this.batchKey="";this.frozenRows="";this.frozenLines=[];this.setData({items:[],rows:"",editorText:"",fileName:"",previewRows:[],importCount:0,skippedRows:0,completedRows:0,orderNumber:"",confirmed:false,results:[],nextCursor:null,coreReady:false,canOrders:false,busy:false,batchLocked:false,notice:""});},
  onUnload(){this.onHide();clearPageScroll(this);},
  current(epoch?:number,token?:string){epoch ??= this.epoch;token ??= this.lastToken;return this.visible&&epoch===this.epoch&&token===this.lastToken&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastRevision===commerceContextRevision();},
  canAct(){return this.current()&&this.data.coreReady&&!this.data.busy&&!this.data.loading;},
@@ -39,9 +87,9 @@ Page({
   // End this generation before aborting reads. Writes may still settle remotely.
   this.epoch++;
   cancelPageReads(this);clearPageScroll(this);this.stopPolling();this.releaseDownload();
-  this.batchKey="";this.frozenRows="";
+  this.batchKey="";this.frozenRows="";this.frozenLines=[];
   // A pending flag survives without its private rows; only reconciliation is safe.
-  this.setData({items:[],rows:"",fileName:"",importCount:0,skippedRows:0,completedRows:0,results:[],orderNumber:"",loadedFilter:"",nextCursor:null,confirmed:false,batchLocked:false,coreReady:false,canOrders:false,loading:false,busy:false,notice:"",error:message});
+  this.setData({items:[],rows:"",editorText:"",fileName:"",previewRows:[],importCount:0,skippedRows:0,completedRows:0,results:[],orderNumber:"",loadedFilter:"",nextCursor:null,confirmed:false,batchLocked:false,coreReady:false,canOrders:false,loading:false,busy:false,notice:"",error:message});
  },
  finishOperation(epoch:number,token:string){
   if(!this.visible||this.epoch!==epoch)return;
@@ -70,7 +118,12 @@ Page({
   if(!this.data.batchPending)return this.canEditBatch();
   return this.canAct()&&this.data.batchLocked&&!!this.batchKey;
  },
- onRows(e:WechatMiniprogram.Input){if(this.canEditBatch())this.setData({rows:e.detail.value,fileName:"",importCount:0,skippedRows:0,confirmed:false});},
+ onRows(e:WechatMiniprogram.Input){if(this.canEditBatch())this.setData({rows:e.detail.value,editorText:"",notice:"",fileName:"",previewRows:[],importCount:0,skippedRows:0,confirmed:false});},
+ editImportedRows(){
+  if(!this.canEditBatch()||!this.data.fileName)return;
+  const editorText=this.data.previewRows.map(row=>[row.number,row.code,row.carrier,row.waybill,row.time].join("\t")).join("\n");
+  this.setData({editorText,fileName:"",previewRows:[],importCount:0,skippedRows:0,confirmed:false,notice:""});
+ },
  async chooseXlsx(){
   if(!this.canEditBatch())return;const epoch=this.epoch,token=this.lastToken;this.setData({busy:true,notice:""});
   try{
@@ -81,7 +134,7 @@ Page({
    if(!this.current(epoch,token))return;
    const preview=await request<{rows:string;rowCount:number;skippedRows:number;sha256:string}>({path:"/v1/management/shipments/import-xlsx/preview",method:"POST",data:{filename:file.name,contentBase64:encoded}});
    if(!this.current(epoch,token))return;
-   this.setData({rows:preview.rows,fileName:file.name,importCount:preview.rowCount,skippedRows:preview.skippedRows,completedRows:0,confirmed:false,results:[],notice:`已读取${preview.rowCount}单，请核对物流信息后确认登记。${preview.skippedRows?'已跳过'+preview.skippedRows+'行未填写物流的订单。':''}`});
+   this.setData({rows:preview.rows,editorText:"",fileName:file.name,previewRows:shipmentPreview(preview.rows),importCount:preview.rowCount,skippedRows:preview.skippedRows,completedRows:0,confirmed:false,results:[],notice:""});
   }catch(e){if(this.current(epoch,token)&&!String((e as {errMsg?:string})?.errMsg??'').includes('cancel'))this.setData({notice:(e as {title?:string}).title??"文件未读取，请使用导出的XLSX发货表并重试。"});}
   finally{this.finishOperation(epoch,token);}
  },
@@ -117,25 +170,18 @@ Page({
   if(!this.canAct())return;
   if(this.data.batchPending&&!this.batchKey){this.setData({notice:"上批在离开页面时中断，请先查询订单核对结果，再结束上批。"});return;}
   if(!this.canSubmitBatch()||!this.data.confirmed)return;
-  const raw=this.data.rows.trim();const lines=raw.split(/\r?\n/);
-  if(!raw||raw.length>320000||lines.length>500||lines.some(line=>line.split("\t").length!==5)){this.setData({notice:"请上传发货XLSX，或粘贴不含表头的5列物流信息，每批1–500行。"});return;}
+  const raw=this.data.rows.replace(/^[\r\n]+|[\r\n]+$/g,"");
   if(this.batchKey&&raw!==this.frozenRows){this.setData({notice:"重试必须保持原批次内容，请先核对订单结果。"});return;}
-  // The server validates each 25-row chunk independently. Validate the full
-  // first column before any write, using importRows' trimmed, case-sensitive key.
-  const orderRows=new Map<string,number>();
-  for(const [index,line] of lines.entries()){
-   const orderNumber=line.split("\t",1)[0]?.trim()??"";
-   if(!/^[A-Za-z0-9_*-]{1,32}$/.test(orderNumber)){
-    this.setData({notice:`第 ${index+1} 行订单号格式有误。`});return;
-   }
-   const first=orderRows.get(orderNumber);
-   if(first!==undefined){
-    this.setData({notice:`第 ${first} 行与第 ${index+1} 行订单号重复。`});return;
-   }
-   orderRows.set(orderNumber,index+1);
+  // A retry sends the exact prepared payload. Never reinterpret a locked batch.
+  let lines:string[]=this.frozenLines;
+  if(!this.batchKey){
+   const prepared=prepareBatch(raw);
+   if(!prepared.lines){this.setData({notice:prepared.error,confirmed:false});return;}
+   lines=prepared.lines;
   }
+  if(!lines?.length){this.setData({notice:"上批记录不完整，请先查询订单核对结果。"});return;}
   const epoch=this.epoch,token=this.lastToken,batchKey=this.batchKey||clientOperationKey("shipment");
-  this.batchKey=batchKey;this.frozenRows=raw;
+  this.batchKey=batchKey;this.frozenRows=raw;this.frozenLines=lines;
   this.setData({busy:true,batchLocked:true,batchPending:true,completedRows:0,notice:"正在登记物流，离开页面不会取消已提交的操作。",results:[]});
   const active=()=>this.current(epoch,token)&&this.data.coreReady&&this.data.busy&&this.data.batchPending&&
    this.data.batchLocked&&this.data.confirmed&&!!batchKey&&this.batchKey===batchKey&&this.frozenRows===raw;
@@ -165,8 +211,8 @@ Page({
    this.setData({notice:"筛选条件已更改，请先查询订单，再核对上批结果。"});
    return;
   }
-  const epoch=this.epoch,token=this.lastToken;this.setData({busy:true});try{const approved=await new Promise<boolean>(resolve=>wx.showModal({title:"结束未确认批次",content:"请先逐单核对发货记录。结束本批只会清除本页的重试记录，不会撤销已保存的发货信息，也不代表微信同步成功。核对完成后再开始下一批。",confirmText:"已核对",success:r=>resolve(r.confirm),fail:()=>resolve(false)}));if(approved&&this.current(epoch,token)){this.batchKey="";this.frozenRows="";this.setData({rows:"",fileName:"",importCount:0,skippedRows:0,completedRows:0,confirmed:false,results:[],batchPending:false,batchLocked:false,notice:"上批重试记录已清除，已保存的订单信息不变。"});}}finally{this.finishOperation(epoch,token);}},
- newBatch(){if(!this.canAct())return;if(this.data.batchPending){this.setData({notice:"上批结果未确认，请先核对订单。"});return;}if(!this.data.batchLocked||!this.batchKey)return;this.batchKey="";this.frozenRows="";this.setData({rows:"",fileName:"",importCount:0,skippedRows:0,completedRows:0,confirmed:false,results:[],notice:"",batchLocked:false,batchPending:false});},
+  const epoch=this.epoch,token=this.lastToken;this.setData({busy:true});try{const approved=await new Promise<boolean>(resolve=>wx.showModal({title:"结束未确认批次",content:"请先逐单核对发货记录。结束本批只会清除本页的重试记录，不会撤销已保存的发货信息，也不代表微信同步成功。核对完成后再开始下一批。",confirmText:"已核对",success:r=>resolve(r.confirm),fail:()=>resolve(false)}));if(approved&&this.current(epoch,token)){this.batchKey="";this.frozenRows="";this.frozenLines=[];this.setData({rows:"",editorText:"",fileName:"",previewRows:[],importCount:0,skippedRows:0,completedRows:0,confirmed:false,results:[],batchPending:false,batchLocked:false,notice:"上批重试记录已清除，已保存的订单信息不变。"});}}finally{this.finishOperation(epoch,token);}},
+ newBatch(){if(!this.canAct())return;if(this.data.batchPending){this.setData({notice:"上批结果未确认，请先核对订单。"});return;}if(!this.data.batchLocked||!this.batchKey)return;this.batchKey="";this.frozenRows="";this.frozenLines=[];this.setData({rows:"",editorText:"",fileName:"",previewRows:[],importCount:0,skippedRows:0,completedRows:0,confirmed:false,results:[],notice:"",batchLocked:false,batchPending:false});},
  openOrder(e:WechatMiniprogram.TouchEvent){
   if(!this.canAct()||!this.data.canOrders||this.data.busy)return;
   const id=String(e.currentTarget.dataset.id??'');

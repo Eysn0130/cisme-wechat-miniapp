@@ -46,14 +46,15 @@
  <block wx:elif="{{tab==='orders'&&scope}}">
   <button wx:for="{{items}}" wx:key="id" class="officer-record managed-order {{busy||pending||loading ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="order" disabled="{{busy||pending||loading}}">
    <view class="managed-title">
-    <text>分享官 {{item.officerCode||'—'}}</text><text class="managed-number">{{item.orderNumber}}</text>
+    <text>分享官 {{item.officerCode||'—'}}</text>
+    <text wx:if="{{item.payment}}" aria-live="polite" class="managed-status {{item.profit.review||item.legacyGross?'officer-danger-text':''}}">{{item.payment===item.stage&&item.profit.transfer?'佣金补发':item.payment}}</text>
    </view>
    <template is="officer-order-product" data="{{order:item}}"/>
    <view wx:if="{{item.refundedMerchandiseCents}}" class="managed-summary">已退商品款 ¥{{item.refund}}</view>
-   <view wx:if="{{item.payment}}" class="managed-summary managed-result">
-    <text aria-live="polite" class="managed-status {{item.profit.review||item.legacyGross?'officer-danger-text':''}}">{{item.payment===item.stage&&item.profit.transfer?'佣金补发':item.payment}}</text>
-    <view wx:if="{{item.profit.net}}" class="managed-total"><text>{{item.profit.amountLabel}}</text><text class="managed-value">¥{{item.profit.net}}</text></view>
-    <view wx:elif="{{item.legacyGross}}" class="managed-total"><text>{{item.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}}</text><text class="managed-value">{{item.legacyGross}}</text></view>
+   <view class="managed-summary managed-result">
+    <text class="managed-number">{{item.orderNumber}}</text>
+    <view wx:if="{{item.payment&&item.profit.net}}" class="managed-total"><text>{{item.profit.amountLabel}}</text><text class="managed-value">¥{{item.profit.net}}</text></view>
+    <view wx:elif="{{item.payment&&item.legacyGross}}" class="managed-total"><text>{{item.paymentHeldCents?'未预占税前佣金':'未付税前佣金'}}</text><text class="managed-value">{{item.legacyGross}}</text></view>
    </view>
   </button>
  </block>

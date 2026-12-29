@@ -84,7 +84,7 @@ Page({
   if(!requestId||this.data.visibleParts?.requestId===requestId)this.setData({visibleParts:null});
  },
  onLoad(){clearExportFile();clearAbandonedExportFiles();},
- data:{chromeStyle:currentChromeStyle(),authenticated:false,closedRights:false,labels,selected:0,deleteScopes,deleteScopeIndex:0,consentGrants:[] as Array<{id:string;label:string}>,consentGrantIndex:0,consentAttempt:0,consentsLoading:false,consentsReady:false,consentsError:'',submitError:'',message:'',records:[] as any[],recordToken:'',nextCursor:null as string|null,recordsLoaded:false,loadingMore:false,moreError:'',busy:false,exportBusy:false,exportRequestId:'',loading:false,error:'',notice:'',alive:true,loadAttempt:0,operationAttempt:0,visibleExport:null as null|{requestId:string;displayName:string;wechatHandle:string},visibleParts:null as ExportSelection|null,replyFor:'',replyDraft:'',replyKey:'',replyBusy:false,supportOpening:false,historicalBalance:null as null|{available:string;pending:string;held:string}},
+ data:{chromeStyle:currentChromeStyle(),authenticated:false,closedRights:false,labels,formCollapsed:false,selected:0,deleteScopes,deleteScopeIndex:0,consentGrants:[] as Array<{id:string;label:string}>,consentGrantIndex:0,consentAttempt:0,consentsLoading:false,consentsReady:false,consentsError:'',submitError:'',message:'',records:[] as any[],recordToken:'',nextCursor:null as string|null,recordsLoaded:false,loadingMore:false,moreError:'',busy:false,exportBusy:false,exportRequestId:'',loading:false,error:'',notice:'',alive:true,loadAttempt:0,operationAttempt:0,visibleExport:null as null|{requestId:string;displayName:string;wechatHandle:string},visibleParts:null as ExportSelection|null,replyFor:'',replyDraft:'',replyKey:'',replyBusy:false,supportOpening:false,historicalBalance:null as null|{available:string;pending:string;held:string}},
  onShow(){this.data.alive=true;const token=privacyToken(),revision=commerceContextRevision(),changed=token!==this.identityToken||revision!==this.identityRevision;
   if(changed){clearExportFile();this.hiddenParts=null;this.hiddenRecords=[];this.hiddenRecordToken='';this.hiddenNextCursor=null;}
   this.identityToken=token;this.identityRevision=revision;const closedRights=Boolean(getApp<IAppOption>().globalData.privacyRightsToken && !getApp<IAppOption>().globalData.sessionToken);
@@ -93,7 +93,7 @@ Page({
   this.recordScroll=0;
   this.setData({authenticated:Boolean(token),closedRights,labels:closedRights?closedLabels:labels,
     ...(restore?{records:this.hiddenRecords,recordToken:token,nextCursor:this.hiddenNextCursor}:{records:[],recordToken:token,nextCursor:null}),
-    ...(changed?{selected:0,deleteScopeIndex:0,consentGrantIndex:0,message:'',replyFor:'',replyDraft:'',replyKey:'',notice:'',error:'',submitError:'',consentsReady:false,consentsError:''}:{}),
+    ...(changed?{formCollapsed:false,selected:0,deleteScopeIndex:0,consentGrantIndex:0,message:'',replyFor:'',replyDraft:'',replyKey:'',notice:'',error:'',submitError:'',consentsReady:false,consentsError:''}:{}),
     ...(this.hiddenParts?{notice:'正在核对上次的数据副本位置…'}:{}),
     visibleExport:null,visibleParts:null,recordsLoaded:false,busy:false,replyBusy:false,exportBusy:false,exportRequestId:'',supportOpening:false,historicalBalance:null});void this.load(restoreY);if((closedRights?closedKinds:kinds)[this.data.selected]==='withdraw')void this.loadConsents();if(closedRights&&token)void this.loadHistoricalBalance(token);},
  onHide(){this.data.alive=false;this.stopTracking();cancelPageReads(this);this.data.loadAttempt+=1;this.data.consentAttempt+=1;this.data.operationAttempt+=1;this.supplementaryDownload?.abort();this.supplementaryDownload=null;
@@ -103,6 +103,10 @@ Page({
  onUnload(){this.data.alive=false;this.stopTracking();cancelPageReads(this);this.data.loadAttempt+=1;this.data.consentAttempt+=1;this.data.operationAttempt+=1;this.supplementaryDownload?.abort();this.supplementaryDownload=null;
   this.hiddenRecordToken='';this.hiddenRecords=[];this.hiddenNextCursor=null;this.hiddenParts=null;},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
+ toggleRequestForm(){
+  if(!this.data.authenticated||this.actionBusy())return;
+  this.setData({formCollapsed:!this.data.formCollapsed});
+ },
  choose(e:WechatMiniprogram.PickerChange){if(this.actionBusy())return;const selected=Number(e.detail.value);if(!Number.isInteger(selected)||!this.data.labels[selected])return;this.setData({selected,error:'',submitError:'',notice:''});if((this.data.closedRights?closedKinds:kinds)[selected]==='withdraw')void this.loadConsents();},
  chooseDeleteScope(e:WechatMiniprogram.PickerChange){if(this.actionBusy())return;this.setData({deleteScopeIndex:Number(e.detail.value),error:'',submitError:''});},
  chooseConsentGrant(e:WechatMiniprogram.PickerChange){if(this.actionBusy())return;this.setData({consentGrantIndex:Number(e.detail.value),error:'',submitError:''});},

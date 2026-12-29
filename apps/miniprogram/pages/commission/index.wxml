@@ -25,7 +25,7 @@
         <view><text>待追偿</text><strong>¥{{recoveryLabel}}</strong></view>
       </view>
 
-      <view wx:if="{{runtimeMode==='formal'}}" class="commission-note">暂不支持结算和提现。</view>
+      <view wx:if="{{runtimeMode==='formal'}}" class="commission-note"><image src="/assets/icons/lock-key-plum.svg" aria-hidden="true"/>暂不支持结算和提现。</view>
       <view wx:if="{{runtimeMode==='test'}}" class="commission-note">测试记录，不涉及真实结算或提现。</view>
       <view wx:if="{{runtimeMode==='test'||creditTotal>0||creditError}}" class="commission-section">
         <view class="commission-section__heading"><strong>{{runtimeMode==='test'?'测试购物权益':'购物权益历史'}}</strong><text wx:if="{{runtimeMode==='test'&&!creditLoading&&!creditError}}" class="commission-credit">¥{{creditAvailableLabel}}</text></view>

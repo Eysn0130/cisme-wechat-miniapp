@@ -2,12 +2,12 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  gap: 18rpx;
+  gap: var(--cisme-order-inset);
 }
 .order-product__image {
   flex: none;
-  width: 112rpx;
-  height: 112rpx;
+  width: var(--cisme-product-thumb);
+  height: var(--cisme-product-thumb);
   border-radius: var(--cisme-radius-control);
   background: var(--cisme-page);
 }
@@ -16,14 +16,14 @@
   flex: 1;
   min-width: 0;
   flex-direction: column;
-  gap: 5rpx;
+  gap: 3px;
   overflow-wrap: anywhere;
 }
 .order-product__name {
   color: var(--cisme-ink);
   font-size:var(--cisme-text-body);
   font-weight: 500;
-  line-height: 1.45;
+  line-height: 1.4;
 }
 .order-product__spec {
   color: var(--cisme-muted);

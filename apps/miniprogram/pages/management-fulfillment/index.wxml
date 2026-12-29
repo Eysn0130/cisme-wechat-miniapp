@@ -10,30 +10,46 @@
    </view>
    <view class="order-search">
    <input data-keyboard-field="input" hold-keyboard="{{false}}" aria-label="精确订单号" placeholder="完整订单号（选填）" value="{{orderNumber}}" maxlength="32" bindinput="onNumber" disabled="{{busy}}"/>
-   <button class="workbench-link query-action {{busy ? 'control--disabled' : ''}}" bindtap="retry" disabled="{{busy}}" aria-label="查询订单">查询</button>
+   <button class="workbench-link query-action {{busy ? 'control--disabled' : ''}}" bindtap="retry" disabled="{{busy}}" aria-label="查询订单"><image class="fulfill-icon" src="/assets/icons/magnifying-glass-ink.svg" aria-hidden="true"/></button>
    </view>
    <view wx:if="{{!items.length}}" class="state order-empty" aria-live="polite">当前筛选没有订单</view>
    <view wx:for="{{items}}" wx:key="id" class="order">
-     <text class="order-number">{{item.orderNumber}}</text><text>{{item.items}}</text>
+     <view class="order-line"><text class="order-product">{{item.items}}</text><text class="order-number">{{item.orderNumber}}</text></view>
      <text class="muted">{{item.receiptConfirmedAt ? '已收货' : item.stateLabel}}{{item.carrierName ? ' · ' + item.carrierName : ''}}</text>
      <button wx:if="{{canOrders}}" class="text-button {{busy ? 'control--disabled' : ''}}" bindtap="openOrder" data-id="{{item.id}}" disabled="{{busy}}">{{item.logisticsState==='awaiting_dispatch' ? '去发货' : '查看订单'}}</button>
    </view>
    <button wx:if="{{nextCursor}}" bindtap="next" disabled="{{busy}}" class="workbench-link {{busy ? 'control--disabled' : ''}}">下一页</button>
    <view class="export-row"><text class="hint">每批最多 500 单</text>
-    <button bindtap="exportExcel" disabled="{{busy}}" loading="{{busy}}" class="workbench-link export-action {{busy ? 'control--disabled' : ''}}">导出拣货表</button>
+    <button bindtap="exportExcel" disabled="{{busy}}" loading="{{busy}}" class="workbench-link export-action {{busy ? 'control--disabled' : ''}}"><image class="fulfill-icon" src="/assets/icons/list-checks-plum.svg" aria-hidden="true"/>导出拣货表</button>
    </view>
   </view>
   <view wx:if="{{coreReady}}" class="section-card">
    <view class="dispatch-head"><text class="section-title">登记物流</text>
-   <button wx:if="{{!batchPending && !batchLocked}}" class="workbench-link upload-action {{busy || batchLocked ? 'control--disabled' : ''}}" bindtap="chooseXlsx" disabled="{{busy || batchLocked}}">上传 XLSX</button>
+   <button wx:if="{{!batchPending && !batchLocked}}" class="workbench-link upload-action {{busy || batchLocked ? 'control--disabled' : ''}}" bindtap="chooseXlsx" disabled="{{busy || batchLocked}}"><image class="fulfill-icon" src="/assets/icons/upload-simple-plum.svg" aria-hidden="true"/>上传 XLSX</button>
    </view>
    <text wx:if="{{batchPending && !batchLocked}}" class="hint" aria-live="polite">上批结果未确认，请先查询并逐单核对。</text>
    <text wx:elif="{{batchLocked && !batchPending}}" class="hint" aria-live="polite">已处理 {{completedRows}} 单</text>
    <block wx:else>
-   <view wx:if="{{fileName}}" class="import-file" aria-live="polite"><text>{{fileName}}</text><text>将登记 {{importCount}} 单{{skippedRows ? '，已跳过未填写物流的 ' + skippedRows + ' 行' : ''}}</text></view>
+   <block wx:if="{{fileName}}">
+    <view class="import-file" aria-live="polite">
+      <text class="import-file__name">{{fileName}}</text>
+      <text>将登记 {{importCount}} 单</text>
+      <button wx:if="{{!batchLocked && !batchPending}}" class="text-button {{busy?'control--disabled':''}}" bindtap="editImportedRows" disabled="{{busy}}">编辑</button>
+    </view>
+    <text wx:if="{{skippedRows}}" class="hint">已跳过 {{skippedRows}} 行未填写物流的订单</text>
+    <scroll-view scroll-y class="preview-rows" aria-label="物流登记明细">
+      <view wx:for="{{previewRows}}" wx:key="number" class="preview-row">
+        <view><text>{{item.number}}</text><text>{{item.carrier}} · {{item.code}}</text></view>
+        <view><text>{{item.waybill}}</text><text>{{item.time}}</text></view>
+      </view>
+    </scroll-view>
+    <text class="hint">交寄时间为北京时间</text>
+   </block>
+   <block wx:else>
    <text class="hint">订单号、快递代码、快递名称、运单号、交寄时间</text>
-   <textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" aria-label="五列物流信息" placeholder="粘贴五列数据，不含表头" value="{{rows}}" maxlength="320000" bindinput="onRows" disabled="{{busy || batchLocked}}"/>
-   <text class="hint">每批 1–500 行，运单号用文本格式。</text>
+   <textarea data-keyboard-field="input" hold-keyboard="{{false}}" show-confirm-bar="{{false}}" confirm-type="return" aria-label="五列物流信息" placeholder="粘贴五列数据，不含表头" value="{{editorText||rows}}" maxlength="320000" bindinput="onRows" disabled="{{busy || batchLocked}}"/>
+   <text class="hint">交寄时间填北京时间（年-月-日 时:分:秒），Z 结尾为 UTC。每批 1–500 行，运单号用文本格式。</text>
+   </block>
    <checkbox-group bindchange="onConfirm"><label class="confirmation"><checkbox value="confirmed" checked="{{confirmed}}" disabled="{{busy}}" color="#56306f"/><text>已核对订单、运单与实际交寄时间</text></label></checkbox-group>
    <button class="primary {{busy || !confirmed ? 'primary--disabled' : ''}}" bindtap="submit" disabled="{{busy || !confirmed}}" loading="{{busy}}">{{batchPending?'重试原批次':'确认登记物流'}}</button>
    </block>

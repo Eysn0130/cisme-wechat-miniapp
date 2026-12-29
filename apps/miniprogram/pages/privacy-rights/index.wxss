@@ -5,6 +5,10 @@
 .rights-intro{display:flex;flex-direction:column;align-items:flex-end;gap:var(--cisme-space-2)}
 .rights-contact{min-height:var(--cisme-hit-target);margin:0;padding:0 var(--cisme-space-2);background:transparent;font-weight:400}
 .rights-form{padding-top:var(--cisme-space-2)}
+.rights-form-toggle{display:flex;align-items:center;gap:6px;margin:0;padding:0;min-height:var(--cisme-hit-target);background:transparent;color:var(--cisme-ink);border:0}
+.rights-fold,.rights-copy-icon{flex:none;width:16px;height:16px}
+.rights-fold--open{transform:rotate(90deg)}
+.rights-copy-icon{margin-left:6px}
 .rights-form-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;min-height:var(--cisme-hit-target)}
 .rights-form-head .rights-contact{padding-right:0;color:var(--cisme-plum)}
 .rights-form-label{margin-top:var(--cisme-space-1);font-weight:500;color:var(--cisme-ink);font-size:var(--cisme-text-body);line-height:1.5}

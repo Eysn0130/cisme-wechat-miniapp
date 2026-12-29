@@ -16,7 +16,14 @@ it('keeps the member code readable and the system status bar clear when the memb
   const users=css('management-members');
   const width=Number(users.match(/\.users-identity\{[^}]*min-width:(\d+)px/)?.[1]);
   expect(width).toBeGreaterThanOrEqual(150);
-  expect(users).toMatch(/\.users-number\{[^}]*white-space:normal;[^}]*word-break:break-all/);
+  const list=readFileSync('apps/miniprogram/pages/management-members/index.wxml','utf8');
+  const number=users.match(/\.users-number\{([^}]+)\}/)?.[1]??'';
+  expect(number).toMatch(/flex:none;white-space:nowrap/);
+  expect(number).not.toMatch(/text-overflow:ellipsis|overflow:hidden/);
+  expect(users).toMatch(/\.users-codes\{[^}]*display:flex;[^}]*flex:0 0 100%/);
+  expect(list).toMatch(/class="users-codes">[^]*?{{item.cardNumber[^]*?{{item.userCode}}/);
+  expect(list.match(/min-width:{{identityWidth}}px/g)).toHaveLength(2);
+  expect(list).toContain('class="users-table" scroll-x="{{true}}"');
   expect(css('profile')).toMatch(/\.profile-bar\{[^}]*position:fixed;[^}]*--cisme-topbar-height[^}]*pointer-events:none/);
   expect(css('post')).toMatch(/\.post-published\s*\{[^}]*color:#746c78/);
 });

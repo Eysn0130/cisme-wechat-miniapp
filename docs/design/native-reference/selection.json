@@ -1,0 +1,400 @@
+{
+  "edition": "436b0d28b08a",
+  "referenceSha256": "95afed8ce05de87f5aa7d00f2472f5dcd1c3fe0ab72be45b4f78e0417c65e92f",
+  "components": {
+    "primary": "胶囊形",
+    "identity": "双编号分层",
+    "productImagePx": 54,
+    "order": "紧凑行距",
+    "tabs": "等宽短线",
+    "secondary": "分隔操作",
+    "list": "标准",
+    "sheetTitle": "标题居中"
+  },
+  "pages": [
+    {
+      "page": 1,
+      "route": "pages/community/index",
+      "name": "社区",
+      "choice": "C",
+      "layout": "攻略并排",
+      "detail": "积分攻略移至页签右侧，压低长封面，首屏多看一条。"
+    },
+    {
+      "page": 2,
+      "route": "pages/home/index",
+      "name": "护理首页",
+      "choice": "B",
+      "layout": "居中节奏",
+      "detail": "沿用原版日期与标题顺序，收窄水滴分隔线，记录入口与主按钮对齐。"
+    },
+    {
+      "page": 3,
+      "route": "pages/shop/index",
+      "name": "商城",
+      "choice": "C",
+      "layout": "紧凑货架",
+      "detail": "减少横幅高度与卡间距，规格和赠品靠近标题。"
+    },
+    {
+      "page": 4,
+      "route": "pages/account/index",
+      "name": "会员登录",
+      "choice": "C",
+      "layout": "单行勾选",
+      "detail": "协议名紧接勾选项，按钮紧跟在下一行。"
+    },
+    {
+      "page": 5,
+      "route": "pages/profile/index",
+      "name": "我的",
+      "choice": "C",
+      "layout": "细纹窄卡",
+      "detail": "缩短卡面，雕花跟随指尖，露出更多服务。"
+    },
+    {
+      "page": 6,
+      "route": "pages/records/index",
+      "name": "护理记录",
+      "choice": "B",
+      "layout": "三项并列",
+      "detail": "产品与护理首页共用水滴，三列并排，积分明细依次列出。"
+    },
+    {
+      "page": 7,
+      "route": "pages/rewards/index",
+      "name": "我的奖励",
+      "choice": "B",
+      "layout": "券面留白",
+      "detail": "券名、两款选择与期限分三层，右下角进入领取。"
+    },
+    {
+      "page": 8,
+      "route": "pages/management-rewards/index",
+      "name": "活动奖励",
+      "choice": "D",
+      "layout": "按领取人核对",
+      "detail": "头像和会员号置顶，用套装图与容量复核待寄内容。"
+    },
+    {
+      "page": 9,
+      "route": "pages/task/index",
+      "name": "旧任务入口",
+      "choice": "C",
+      "layout": "文字收紧",
+      "detail": "一次说明跳转中断，右侧保留返回箭头。"
+    },
+    {
+      "page": 10,
+      "route": "pages/submit/index",
+      "name": "旧投稿入口",
+      "choice": "C",
+      "layout": "文字收紧",
+      "detail": "一次说明跳转中断，右侧保留返回箭头。"
+    },
+    {
+      "page": 11,
+      "route": "pages/progress/index",
+      "name": "旧进度入口",
+      "choice": "C",
+      "layout": "文字收紧",
+      "detail": "一次说明跳转中断，右侧保留返回箭头。"
+    },
+    {
+      "page": 12,
+      "route": "pages/points/index",
+      "name": "我的积分",
+      "choice": "D",
+      "layout": "积分靠右",
+      "detail": "可用积分靠前，每项右侧对齐奖励与去向。"
+    },
+    {
+      "page": 13,
+      "route": "pages/post/index",
+      "name": "护理故事详情",
+      "choice": "B",
+      "layout": "图文顺读",
+      "detail": "保留原图比例，标题独立成行，日期仍在正文下。"
+    },
+    {
+      "page": 14,
+      "route": "pages/product/index",
+      "name": "商品详情",
+      "choice": "D",
+      "layout": "细节选图",
+      "detail": "套组、正装和梳齿图可点选，价格跟随品名，赠品紧邻规格。"
+    },
+    {
+      "page": 15,
+      "route": "pages/checkout/index",
+      "name": "确认订单",
+      "choice": "B",
+      "layout": "分段核对",
+      "detail": "沿用原有顺序，规格选中态只显示容量，商品单价独立靠右。"
+    },
+    {
+      "page": 16,
+      "route": "pages/orders/index",
+      "name": "我的订单",
+      "choice": "C",
+      "layout": "图文两层",
+      "detail": "把日期和状态并入商品行，让同屏多看一笔。"
+    },
+    {
+      "page": 17,
+      "route": "pages/order-detail/index",
+      "name": "订单详情",
+      "choice": "D",
+      "layout": "付款期限靠近操作",
+      "detail": "应付金额与到期时间靠近微信支付，取消订单退居次位。"
+    },
+    {
+      "page": 18,
+      "route": "pages/settings/index",
+      "name": "设置",
+      "choice": "C",
+      "layout": "靠右摘要",
+      "detail": "编号、昵称和地址数量靠右排列，三组都按单行高度收紧。"
+    },
+    {
+      "page": 19,
+      "route": "pages/invite/index",
+      "name": "邀请与分享",
+      "choice": "D",
+      "layout": "状态分列",
+      "detail": "把规则入口放在邀请记录标题旁，当前卡片只留分享操作。"
+    },
+    {
+      "page": 20,
+      "route": "pages/legal/index",
+      "name": "协议与隐私",
+      "choice": "C",
+      "layout": "版本合行",
+      "detail": "版本和主体合在一行，正文段落略收紧。"
+    },
+    {
+      "page": 21,
+      "route": "pages/privacy-rights/index",
+      "name": "数据与账号权利",
+      "choice": "D",
+      "layout": "快速查进度",
+      "detail": "申请表可收起，查看多笔进度时不必反复滚过输入框。"
+    },
+    {
+      "page": 22,
+      "route": "pages/support/index",
+      "name": "客服",
+      "choice": "B",
+      "layout": "收发分明",
+      "detail": "问题下方注明发送时间，输入框和附件保持原位。"
+    },
+    {
+      "page": 23,
+      "route": "pages/management/index",
+      "name": "管理中心",
+      "choice": "D",
+      "layout": "待办对应业务",
+      "detail": "待办沿用所属业务的图标，计数靠近右侧详情入口。"
+    },
+    {
+      "page": 24,
+      "route": "pages/management-catalog/index",
+      "name": "商品管理",
+      "choice": "C",
+      "layout": "规格随图",
+      "detail": "商品图旁并排显示价格，编码独立，压低卡片高度。"
+    },
+    {
+      "page": 25,
+      "route": "pages/management-product/index",
+      "name": "维护商品",
+      "choice": "D",
+      "layout": "先看商品再编辑",
+      "detail": "用同一商品缩略图核对当前款式，再编辑文字和售价。"
+    },
+    {
+      "page": 26,
+      "route": "pages/management-orders/index",
+      "name": "订单管理",
+      "choice": "C",
+      "layout": "高密度订单",
+      "detail": "图旁放品名、买家与规格，缩短每单高度。"
+    },
+    {
+      "page": 27,
+      "route": "pages/management-order-detail/index",
+      "name": "管理端订单详情",
+      "choice": "D",
+      "layout": "同步状态前置",
+      "detail": "在交寄状态旁显示微信同步进度，物流卡保留可复制单号。"
+    },
+    {
+      "page": 28,
+      "route": "pages/management-support/index",
+      "name": "客服工作台",
+      "choice": "D",
+      "layout": "归属靠上",
+      "detail": "未读数贴在头像上，先看谁在接待，再读问题和时间。"
+    },
+    {
+      "page": 29,
+      "route": "pages/management-support-chat/index",
+      "name": "客服会话",
+      "choice": "D",
+      "layout": "选题提示",
+      "detail": "在问题旁保留选中位，点选后出现对勾，下方带出原句。"
+    },
+    {
+      "page": 30,
+      "route": "pages/management-members/index",
+      "name": "用户管理",
+      "choice": "C",
+      "layout": "双号并排",
+      "detail": "两个编号收在头像下方的同一行，四位用户可以更快扫完。"
+    },
+    {
+      "page": 31,
+      "route": "pages/management-members/detail/index",
+      "name": "用户详情",
+      "choice": "C",
+      "layout": "短行订单",
+      "detail": "身份区减少一行，缩略图收至 48 像素，保留独立的订单金额行。"
+    },
+    {
+      "page": 32,
+      "route": "pages/management-members/commercial/index",
+      "name": "会员管理",
+      "choice": "D",
+      "layout": "推荐量对齐",
+      "detail": "直接推荐量单独靠右，左侧集中看成员姓名和资格。"
+    },
+    {
+      "page": 33,
+      "route": "pages/management-member/index",
+      "name": "成员详情",
+      "choice": "B",
+      "layout": "资格与费率",
+      "detail": "金额与费率靠右，并排保留开通与设置入口。"
+    },
+    {
+      "page": 34,
+      "route": "pages/referral/index",
+      "name": "确认推荐人",
+      "choice": "D",
+      "layout": "风险居前",
+      "detail": "把不可更换的提醒放在输入框前，其余隐私范围跟在框下。"
+    },
+    {
+      "page": 35,
+      "route": "pages/community-compose/index",
+      "name": "我的投稿",
+      "choice": "D",
+      "layout": "图文辨认",
+      "detail": "用图片和文字图标分类型，标题下看张数，状态与删除分开。"
+    },
+    {
+      "page": 36,
+      "route": "pages/community-post/index",
+      "name": "旧故事链接",
+      "choice": "D",
+      "layout": "明确出口",
+      "detail": "状态居中，返回社区作为唯一主按钮，触区加宽。"
+    },
+    {
+      "page": 37,
+      "route": "pages/community-author/index",
+      "name": "社区作者主页",
+      "choice": "B",
+      "layout": "头像对齐",
+      "detail": "头像、昵称和关注同轴，完整简介留在作品上方。"
+    },
+    {
+      "page": 38,
+      "route": "pages/community-review/index",
+      "name": "举报与申诉",
+      "choice": "B",
+      "layout": "证据分层",
+      "detail": "类型、内容与说明分行，查看原帖和处理按钮留出间距。"
+    },
+    {
+      "page": 39,
+      "route": "pages/community-activity/index",
+      "name": "互动记录",
+      "choice": "B",
+      "layout": "按主题阅读",
+      "detail": "原帖标题与状态齐顶，评论居中，时间和操作共用卡底。"
+    },
+    {
+      "page": 40,
+      "route": "pages/management-finance/index",
+      "name": "资金核对",
+      "choice": "C",
+      "layout": "紧凑查单",
+      "detail": "合并日期和次数，单号置于原因下方，缩短相邻记录间距。"
+    },
+    {
+      "page": 41,
+      "route": "pages/commission/index",
+      "name": "商业会员与佣金",
+      "choice": "B",
+      "layout": "余额与四项明细",
+      "detail": "保留二乘二金额布局，资格与可用佣金同排。"
+    },
+    {
+      "page": 42,
+      "route": "pages/management-privacy/index",
+      "name": "隐私请求",
+      "choice": "D",
+      "layout": "期限靠前",
+      "detail": "先看类型、状态与办理期限，最后读申请内容。"
+    },
+    {
+      "page": 43,
+      "route": "pages/aftersale/index",
+      "name": "订单售后",
+      "choice": "C",
+      "layout": "收起长清单",
+      "detail": "先看两件，展开余下六件。运单与处理记录可直接查看。"
+    },
+    {
+      "page": 44,
+      "route": "pages/management-fulfillment/index",
+      "name": "批量发货",
+      "choice": "C",
+      "layout": "双行清单",
+      "detail": "订单与运单分别占一行，完整交寄时间跟在快递代码后。"
+    },
+    {
+      "page": 45,
+      "route": "pages/management-points/index",
+      "name": "积分管理",
+      "choice": "B",
+      "layout": "商品下方双操作",
+      "detail": "图片旁显示规格和两类积分，操作排在同一行。"
+    },
+    {
+      "page": 46,
+      "route": "pages/sharing-officer/index",
+      "name": "分享官",
+      "choice": "B",
+      "layout": "到账与税前分层",
+      "detail": "累计到账单列，待处理和已解冻对齐，整行按钮显示笔数。"
+    },
+    {
+      "page": 47,
+      "route": "pages/management-sharing/index",
+      "name": "分享官管理",
+      "choice": "D",
+      "layout": "按分账进度核对",
+      "detail": "分账状态靠近分享官编号，实付及收益分行对比。"
+    },
+    {
+      "page": 48,
+      "route": "pages/management-community/index",
+      "name": "社区管理",
+      "choice": "B",
+      "layout": "作者在上",
+      "detail": "作者与日期同行，图文留两行摘要，点赞评论和操作分列。"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+@import "./read-loading.wxss";
+.redirect-failure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 2px 14px;
+  border-radius: var(--cisme-radius-control);
+  background: var(--cisme-card);
+}
+.redirect-failure .text-button { display:flex; align-items:center; gap:6px; margin:0; padding:0; }
+.redirect-failure image { width:14px; height:14px; }

@@ -1,4 +1,4 @@
-.action-main,.action-secondary{min-height:50px;font-size:var(--cisme-text-action);font-weight:500;line-height:1.375}
+.action-main,.action-secondary{min-height:50px;border-radius:var(--cisme-button-pill);font-size:var(--cisme-text-action);font-weight:500;line-height:1.375}
 .action-main .action-label,.action-secondary .action-label{font-weight:500;line-height:1.375}
 .action-text{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8rpx 12rpx;border:0;border-radius:0;color:var(--cisme-plum);background:transparent;font-size:var(--cisme-text-body);font-weight:500;line-height:1.43}
 .action-text .action-label{font-size:var(--cisme-text-body);font-weight:500;line-height:1.43}

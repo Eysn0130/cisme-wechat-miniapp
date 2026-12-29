@@ -10,16 +10,24 @@
 </view>
 <view hidden="{{!error}}"><view wx:if="{{error}}" class="state state--error"><text>{{error}}</text><button class="text-button" bindtap="load">重试</button></view></view>
 <view wx:if="{{hasSnapshot || items.length}}" class="order-list" aria-label="{{refreshing?'订单列表，正在更新':'订单列表'}}"><button wx:for="{{items}}" wx:key="id" class="order-card {{!coreReady||navigating?'control--disabled':''}}" data-id="{{item.id}}" aria-label="{{item.createdLabel}}，{{item.summary}}，{{item.statusLabel}}，{{item.amountLabel}}{{item.amountYuan}}元{{item.refundYuan?'，已退'+item.refundYuan+'元':''}}" bindtap="open" disabled="{{!coreReady||navigating}}">
- <view class="order-card__head"><text class="order-time">{{item.createdLabel}}</text><text class="order-status order-status--{{item.status}}">{{item.statusLabel}}</text></view>
+ <view wx:if="{{!item.products.length}}" class="order-card__head"><text class="order-time">{{item.createdLabel}}</text><text class="order-status order-status--{{item.status}}">{{item.statusLabel}}</text></view>
  <view wx:for="{{item.products}}" wx:for-item="product" wx:key="key" class="order-product order-card__items">
   <image class="order-product__image order-card__thumb" src="{{product.image}}" mode="aspectFill" aria-hidden="true"/>
-  <view class="order-product__content"><text class="order-product__name">{{product.name}}</text><text class="order-product__spec">{{product.spec ? product.spec+' · ' : ''}}× {{product.quantity}}</text></view>
-  <image wx:if="{{!index}}" class="order-arrow" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+  <view class="order-product__content">
+   <view class="order-card__head">
+    <text class="order-product__name">{{product.name}}</text>
+    <text wx:if="{{!index}}" class="order-status order-status--{{item.status}}">{{item.statusLabel}}</text>
+   </view>
+   <view class="order-card__head">
+    <text class="order-product__spec">{{product.spec ? product.spec+' · ' : ''}}× {{product.quantity}}</text>
+    <text wx:if="{{!index}}" class="order-time">{{item.createdLabel}}</text>
+   </view>
+  </view>
  </view>
  <text wx:if="{{item.wechatReceipt && item.wechatReceipt.label!==item.statusLabel}}" class="order-hint">{{item.wechatReceipt.label}}</text>
  <view class="order-card__foot">
   <text class="order-card__number">{{item.orderNumber}}</text>
-  <view class="order-amount"><text>{{item.amountLabel}}</text><text class="order-amount__value">¥{{item.amountYuan}}</text></view>
+  <view class="order-amount"><text>{{item.amountLabel}}</text><text class="order-amount__value">¥{{item.amountYuan}}</text><image class="order-arrow" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></view>
  </view>
  <text wx:if="{{item.refundYuan}}" class="order-refund">已退 ¥{{item.refundYuan}}</text>
 </button></view>

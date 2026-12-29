@@ -18,7 +18,7 @@
       </view>
       <view class="author-stories">
         <view wx:if="{{author.isMine || author.postCount}}" class="author-stories-head"><text class="author-count">{{author.isMine ? '作品' : author.postCount + ' 篇故事'}}</text><view wx:if="{{author.isMine}}" class="author-tools"><button class="{{navigating ? 'control--disabled' : ''}}" bindtap="openDrafts" disabled="{{navigating}}">草稿箱</button><button class="{{navigating ? 'control--disabled' : ''}}" bindtap="openActivity" disabled="{{navigating}}">互动记录</button></view></view>
-        <template is="communityFeed" data="{{feedColumns, navigating}}"/>
+        <template is="communityFeed" data="{{feedColumns, navigating, authorPage:true}}"/>
         <view wx:if="{{!feedColumns[0].length && !feedColumns[1].length && !error && !moreError}}" class="author-empty cisme-empty">
           <image class="cisme-empty__icon" src="/assets/icons/note-pencil-plum.svg" mode="aspectFit" aria-hidden="true"/>
           <text class="cisme-empty__title">还没有故事</text>

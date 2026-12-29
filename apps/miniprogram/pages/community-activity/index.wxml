@@ -2,8 +2,8 @@
 <view class="chrome-root" style="{{chromeStyle}}">
   <view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回我的"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg" mode="aspectFit"/></button><text class="topbar__title">互动记录</text></view>
   <view class="page page--stack activity-page">
-    <view class="page-section-tabs page-section-tabs--compact"><section-tabs id="page-tabs" items="{{sources}}" value="{{source}}" label="社区内容来源" bindchange="selectSource" item-key="key"/></view>
-    <view class="page-section-tabs"><section-tabs id="page-tabs2" items="{{tabs}}" value="{{section}}" label="互动记录分类" bindchange="selectSection" item-key="key"/></view>
+    <view class="page-section-tabs page-section-tabs--compact"><section-tabs fill="{{true}}" id="page-tabs" items="{{sources}}" value="{{source}}" label="社区内容来源" bindchange="selectSource" item-key="key"/></view>
+    <view class="page-section-tabs"><section-tabs fill="{{true}}" id="page-tabs2" items="{{tabs}}" value="{{section}}" label="互动记录分类" bindchange="selectSection" item-key="key"/></view>
     <view wx:if="{{notice}}" class="activity-notice" aria-live="polite">{{notice}}</view>
     <view wx:if="{{loading && !activityReady}}" class="page-read-loading" aria-role="status" aria-label="正在加载…"><view class="page-read-loading__indicator"/></view>
     <view wx:if="{{error && !moreFailed}}" class="activity-state activity-state--error" aria-live="assertive"><text>{{error}}</text><button class="text-button" bindtap="retry">重试</button></view>
@@ -14,8 +14,8 @@
     </view>
     <block wx:if="{{section==='comments'}}"><view wx:for="{{items}}" wx:key="id" class="activity-row">
       <view class="activity-row__top"><text class="activity-row__title">{{item.postTitle || '内容暂不可见'}}</text><text class="activity-status">{{item.stateLabel}}</text></view>
-      <text class="activity-row__body">{{item.body || '评论已删除'}}</text><text class="activity-row__time">{{item.createdLabel}}</text>
-      <view wx:if="{{(item.postTitle && (source==='ugc' || item.available)) || (source==='ugc' && item.state!=='deleted')}}" class="activity-row__actions"><button wx:if="{{item.postTitle && (source==='ugc' || item.available)}}" data-id="{{item.postId}}" data-source="{{source}}" bindtap="openPost" class="text-button">查看内容</button><button wx:if="{{source==='ugc' && item.state!=='deleted'}}" data-id="{{item.id}}" data-source="{{source}}" bindtap="deleteComment" class="text-button activity-row__remove {{loading||busy?'control--disabled':''}}" disabled="{{loading||busy}}">删除评论</button></view>
+      <text class="activity-row__body">{{item.body || '评论已删除'}}</text>
+      <view class="activity-row__actions"><text class="activity-row__time">{{item.createdLabel}}</text><button wx:if="{{item.postTitle && (source==='ugc' || item.available)}}" data-id="{{item.postId}}" data-source="{{source}}" bindtap="openPost" class="text-button">查看内容</button><button wx:if="{{source==='ugc' && item.state!=='deleted'}}" data-id="{{item.id}}" data-source="{{source}}" bindtap="deleteComment" class="text-button activity-row__remove {{loading||busy?'control--disabled':''}}" disabled="{{loading||busy}}">删除评论</button></view>
     </view></block>
     <block wx:if="{{section==='saves'}}"><view wx:for="{{items}}" wx:key="id" class="activity-row">
       <view class="activity-row__top"><text class="activity-row__title">{{item.available?item.title:'内容已下架或暂不可见'}}</text></view>

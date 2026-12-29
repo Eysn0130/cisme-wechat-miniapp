@@ -1,2 +1,1 @@
-@import "../../styles/action-hierarchy.wxss";
-@import "../../styles/read-loading.wxss";
+@import "../../styles/redirect.wxss";

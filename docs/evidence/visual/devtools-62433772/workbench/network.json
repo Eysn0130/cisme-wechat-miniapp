@@ -1,0 +1,18 @@
+{
+  "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
+  "environment": "微信开发者工具 develop，393×852，隔离数据，无正式写入",
+  "scope": "当前单窗口验收后开发工具过滤取样，不包含真机。",
+  "captures": [
+    {
+      "tool": "get_simulator_network",
+      "at": 1798540181065,
+      "matches": 0,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "filter": "ECONN|ERR_|error|fail|status[^0-9]*(0|4[0-9][0-9]|5[0-9][0-9])"
+    }
+  ],
+  "loopback": {
+    "http200": 241,
+    "writesToProduction": 0
+  }
+}

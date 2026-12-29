@@ -6,15 +6,20 @@
   <view wx:if="{{error}}" class="state state--error"><text>{{error}}</text><button class="text-button" bindtap="load">重试</button></view>
   <view class="catalog-list">
     <button wx:for="{{items}}" wx:key="productId" class="catalog-row {{navigating ? 'control--disabled' : ''}}" data-id="{{item.productId}}" bindtap="open" disabled="{{navigating}}">
-      <image class="catalog-row__image" src="{{item.image || '/assets/icons/spray-bottle-plum.svg'}}" mode="aspectFill" aria-hidden="true"/>
-      <view class="catalog-row__body">
-        <text class="catalog-name">{{item.name}}</text>
-        <text class="catalog-code">{{item.code}}</text>
-        <view class="catalog-row__states"><text>{{item.publicationLabel}}</text><text wx:if="{{item.sourceKind === 'synthetic_test'}}">测试商品</text><text wx:elif="{{item.sourceKind === 'legacy_preview'}}">历史预览</text><text class="{{item.qualificationStatus==='blocked'?'catalog-alert':''}}">{{item.qualificationLabel}}</text></view>
-        <text wx:if="{{item.skuLabel}}" class="catalog-code">{{item.skuLabel}}</text>
-        <view class="catalog-stock"><text class="catalog-price">{{item.priceYuan}}</text><text>库存 {{item.stockOnHand}}</text><text wx:if="{{item.reserved}}">预留 {{item.reserved}}</text></view>
+      <view class="catalog-main">
+        <image class="catalog-row__image" src="{{item.image || '/assets/icons/spray-bottle-plum.svg'}}" mode="aspectFill" aria-hidden="true"/>
+        <view class="catalog-row__body">
+          <text class="catalog-name">{{item.name}}</text>
+          <text wx:if="{{item.skuLabel}}" class="catalog-code">{{item.skuLabel}}</text>
+        </view>
+        <text class="catalog-price">{{item.priceYuan}}</text>
+        <image class="catalog-row__caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
       </view>
-      <image class="catalog-row__caret" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
+      <text class="catalog-code">{{item.code}}</text>
+      <view class="catalog-meta">
+        <view class="catalog-row__states"><text>{{item.publicationLabel}}</text><text wx:if="{{item.sourceKind === 'synthetic_test'}}">测试商品</text><text wx:elif="{{item.sourceKind === 'legacy_preview'}}">历史预览</text><text class="{{item.qualificationStatus==='blocked'?'catalog-alert':''}}">{{item.qualificationLabel}}</text></view>
+        <view class="catalog-stock"><text>库存 {{item.stockOnHand}}</text><text wx:if="{{item.reserved}}">预留 {{item.reserved}}</text></view>
+      </view>
     </button>
   </view>
   <view wx:if="{{!loading && !error && !items.length}}" class="state catalog-empty" aria-live="polite">{{canCreate?'暂无商品，可新建草稿。':'当前没有可查看的商品。'}}</view>

@@ -173,12 +173,10 @@
      <block wx:if="{{tab==='overview'}}">
       <block wx:if="{{wallet.canShare}}">
       <button class="officer-gift-entry {{busy||pending?'control--disabled':''}}" bindtap="openGiftSharing" disabled="{{busy||pending}}"><image src="/assets/cisme/travel-reward-share-v2.jpg" mode="aspectFill"/><view><text class="officer-strong">旅行洗护礼遇</text><text class="officer-muted">分享体验装</text></view><image class="officer-gift-chevron" src="/assets/icons/caret-right-muted.svg"/></button><view class="officer-between officer-section officer-promotion-section"><text>推广商品</text></view>
-      <button wx:for="{{products}}" wx:key="code" class="officer-product {{busy||pending||!wallet.canShare ? 'control--disabled' : ''}}" data-code="{{item.code}}" bindtap="promote" disabled="{{busy||pending||!wallet.canShare}}">
-       <view class="officer-product__thumb">
-        <image class="officer-product__image" src="{{item.displayImage}}" mode="aspectFill"/>
-       </view>
+      <button wx:for="{{products}}" wx:key="code" class="officer-product {{busy||pending||!wallet.canShare ? 'control--disabled' : ''}}" aria-label="分享{{item.name}} {{item.price}}" data-code="{{item.code}}" bindtap="promote" disabled="{{busy||pending||!wallet.canShare}}">
+       <image class="officer-product__image" src="{{item.displayImage}}" mode="aspectFill" aria-hidden="true"/>
        <view><text class="officer-strong">{{item.name}}</text><text class="officer-muted">{{item.price?'¥'+item.price:''}}</text></view>
-       <text class="officer-link">分享</text>
+       <image class="share-icon" src="/assets/icons/share-network-plum.svg" aria-hidden="true"/>
       </button>
       <view wx:if="{{!products.length&&!loading&&!error}}" class="officer-empty">暂无可推广商品</view><button wx:if="{{moreProducts}}" class="action-text officer-more {{loading||busy ? 'control--disabled' : ''}}" bindtap="moreProducts" disabled="{{loading||busy}}">加载更多</button>
       </block>

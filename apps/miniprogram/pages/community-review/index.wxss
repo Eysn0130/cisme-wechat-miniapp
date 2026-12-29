@@ -52,10 +52,13 @@
 .review-comment-more { width:100%; margin:20rpx 0; }
 .review-control--pressed { opacity:.65; }
 .governance-heading{display:flex;align-items:center;justify-content:space-between;min-height:var(--cisme-hit-target);color:var(--cisme-muted);font-size:var(--cisme-text-small)}
-.governance-row{padding:24rpx 24rpx 12rpx;margin-bottom:16rpx;border-radius:var(--cisme-radius-card);background:var(--cisme-card)}
+.governance-row{padding:12px 14px 4px;margin-bottom:10px;border-radius:var(--cisme-radius-card);background:var(--cisme-card)}
+.governance-row .governance-type{margin:0 0 4px}
 .governance-title{display:block;color:var(--cisme-ink);font-size:var(--cisme-text-action);line-height:1.5;font-weight:600;overflow-wrap:anywhere}
 .governance-copy{display:block;margin-top:12rpx;color:var(--cisme-ink);font-size:var(--cisme-text-body);line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
 .governance-meta{display:block;margin-top:12rpx;color:var(--cisme-muted);font-size:var(--cisme-text-small);line-height:1.6}
 .governance-evidence{margin-top:20rpx;padding-top:8rpx;border-top:1rpx solid var(--cisme-line)}
-.governance-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8rpx;margin-top:12rpx}
+.governance-actions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:0 14px;margin-top:10px;border-top:1rpx solid var(--cisme-line)}
+.management-ui .governance-actions button{margin:0;min-height:var(--cisme-hit-target);padding:0 2px;font-size:.8125rem}
+.management-ui .governance-actions .governance-original{margin-right:auto}
 .management-ui .governance-danger{color:var(--cisme-danger)}

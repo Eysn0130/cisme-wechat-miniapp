@@ -4,7 +4,7 @@
 .officer-heading{display:block;font-size:1.875rem;line-height:1.45;font-weight:500;letter-spacing:1rpx;margin:28rpx 0}
 .officer-copy{display:block;font-size:var(--cisme-text-body);line-height:1.8;color:var(--cisme-muted);margin:20rpx 0}
 .officer-code{font-size:.8125rem;letter-spacing:2rpx;font-variant-numeric:tabular-nums}
-.officer-income{margin:10px 0 0;padding:6px 16px 16px;color:var(--cisme-ink);background:linear-gradient(125deg,#fff 32%,#f5f0fa);border:1rpx solid #fff;border-radius:var(--cisme-radius-card);font-variant-numeric:tabular-nums}
+.officer-income{margin:10px 0 0;padding:5px 14px 12px;background:var(--cisme-card);border-radius:var(--cisme-radius-card);font-variant-numeric:tabular-nums}
 .officer-income>.officer-between{min-height:44px}
 .officer-income .officer-request-all{margin-top:16px;white-space:normal;overflow-wrap:anywhere}
 .officer-claim-scope{display:block;margin-top:8px;color:var(--cisme-muted);font-size:.8125rem;line-height:1.5;text-align:center}
@@ -12,12 +12,12 @@
 .officer-rules-toggle .officer-filter-chevron--up{margin-top:3px;transform:rotate(225deg)}
 .officer-received{font-size:2rem;line-height:1.2;color:var(--cisme-plum);font-weight:600;overflow-wrap:anywhere}
 .officer-unit{font-size:1.1875rem;margin-right:4px}
-.officer-metrics{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px;padding-top:14px;border-top:1rpx solid var(--cisme-line)}
-.officer-metrics>view{display:flex;flex:1 0 auto;flex-direction:column;gap:5px;min-width:44%;max-width:100%;font-size:.8125rem;line-height:1.4;color:var(--cisme-muted)}
-.officer-money{font-size:1.125rem;font-weight:500;color:var(--cisme-ink);overflow-wrap:anywhere}
+.officer-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px;padding-top:12px;border-top:1rpx solid var(--cisme-line)}
+.officer-metrics>view{display:flex;flex-direction:column;gap:3px;font-size:var(--cisme-text-small);color:var(--cisme-muted)}.officer-metrics>view+view{padding-left:14px;border-left:1rpx solid var(--cisme-line)}
+.officer-money{font-size:1.0625rem;font-weight:600;color:var(--cisme-ink);overflow-wrap:anywhere}
 .officer-recovery-sum{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;color:var(--cisme-danger);font-size:.8125rem}
-.officer-product{display:flex;align-items:center;gap:24rpx;text-align:left;width:100%;padding:28rpx 0;background:transparent;border-radius:0;border-bottom:1rpx solid #e6deec}
-.officer-product>view{display:flex;flex-direction:column;gap:14rpx;flex:1;min-width:0}
+.officer-product{display:flex;align-items:center;gap:11px;text-align:left;width:100%;padding:10px 0;background:transparent;border-radius:0;border-bottom:1rpx solid #e6deec}
+.officer-product>view{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
 .officer-qr{display:block;width:430rpx;height:430rpx;margin:30rpx auto;max-width:100%}
 .officer-referrer{padding:30rpx 0}
 .officer-referrer>text{display:block;line-height:1.8}
@@ -26,8 +26,7 @@
 .officer-summary__title{ font-size:.9375rem;line-height:1.35;color:var(--cisme-plum);font-weight:600;}
 /* 申请未开放与空订单共用全局空态。 */
 .officer-between.officer-promotion-section{margin-top:0;padding-top:28rpx}
-.officer-product>.officer-product__thumb{position:relative;display:block;flex:none;width:124rpx;height:124rpx;overflow:hidden;border-radius:20rpx;background:var(--cisme-lilac)}
-.officer-product__image{display:block;width:100%;height:100%}
+.share-icon{flex:none;width:21px;height:21px;margin:0 10px}
 .officer-qualification{display:flex;flex-direction:column;margin:28rpx 0 0}
 .officer-qualification--purchase{flex-direction:row;align-items:center;gap:14px;padding:9px;border:1rpx solid var(--cisme-line);border-radius:var(--cisme-radius-card);background:var(--cisme-surface)}
 .officer-qualification__product{flex:none;width:45%;height:107px;border-radius:9px;background:var(--cisme-lilac)}
@@ -119,7 +118,7 @@ to { opacity:1;transform:scale(1);}
 .officer-qualification__glint{ display:none;}
 }
 
-.officer-gift-entry{display:flex;align-items:center;gap:16px;width:100%;padding:16px 0;margin:10px 0 4px;background:transparent;text-align:left;border-bottom:1rpx solid var(--cisme-line);border-radius:0}.officer-gift-entry>image{flex:none;width:64px;height:64px;border-radius:8px}.officer-gift-entry>view{flex:1;display:flex;flex-direction:column;gap:8px}.officer-gift-entry>.officer-gift-chevron{width:20px;height:20px}
+.officer-gift-entry{display:flex;align-items:center;gap:11px;width:100%;padding:10px 0;margin:10px 0 4px;background:transparent;text-align:left;border-bottom:1rpx solid var(--cisme-line);border-radius:0}.officer-product__image,.officer-gift-entry>image{flex:none;width:var(--cisme-product-thumb);height:var(--cisme-product-thumb);border-radius:var(--cisme-radius-control)}.officer-gift-entry>view{flex:1;display:flex;flex-direction:column;gap:3px}.officer-gift-entry>.officer-gift-chevron{width:20px;height:20px}
 .officer-root--gift .officer-page{padding-bottom:calc(120px + env(safe-area-inset-bottom))}.officer-gift-intro{display:flex;flex-direction:column;gap:8px;margin:8px 0 20px}.officer-gift-heading{font-size:1.375rem;line-height:1.4;font-weight:600;color:var(--cisme-plum)}.officer-gift-heading>text{display:block}.officer-gift-card{margin-bottom:12px;padding:14px;background:#fffafd;border-radius:12px;box-shadow:0 6px 18px rgba(66,35,83,.06)}.officer-gift-card .officer-strong{font-size:1.0625rem;line-height:1.45}.officer-gift-card .action-text{flex:none;min-height:44px;margin:-8px -8px -8px 0;padding:0 8px}.officer-gift-product{display:flex;align-items:center;gap:14px;margin:10px 0}.officer-gift-photo{position:relative;flex:0 0 38%;height:112px}.officer-gift-photo>image{width:100%;height:100%}.officer-gift-copy{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;font-size:.8125rem;line-height:1.5;color:#63546c}.officer-gift-benefit{font-size:var(--cisme-text-body);font-weight:600;color:var(--cisme-plum);margin-bottom:2px}.officer-gift-state{display:block;color:var(--cisme-plum);font-size:.8125rem;padding-top:10px;border-top:1rpx solid var(--cisme-line)}.officer-gift-soldout{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(240,235,243,.65);border-radius:8px;font-size:var(--cisme-text-action);font-weight:600;color:#51425b}.officer-gift-footer{position:fixed;z-index:20;bottom:0;left:0;right:0;padding:12px 20px calc(16px + env(safe-area-inset-bottom));background:#faf6fc}.officer-gift-footer .officer-error{display:block;margin:0 0 10px}.officer-gift-activity{display:flex;align-items:center;justify-content:space-between;min-height:44px;color:var(--cisme-plum);font-size:var(--cisme-text-body)}.officer-gift-activity>image{width:18px;height:18px}@media(max-width:360px){.officer-gift-product{gap:10px}.officer-gift-photo{height:108px}.officer-gift-copy{font-size:var(--cisme-text-small)}.officer-gift-benefit{font-size:var(--cisme-text-body)}}
 .officer-gift-activity>image{transform:rotate(90deg)}
 

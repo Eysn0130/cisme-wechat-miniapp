@@ -1,0 +1,580 @@
+{
+  "packageSourceSha256": "624337729f367f06e139427e26e680f03b0546e7811897c21d4c994709cb5237",
+  "environment": "微信开发者工具 develop，393×852，隔离数据，无正式写入",
+  "scope": "48 个入口在微信开发者工具单窗口逐一访问。3 个停用入口仅记录返回社区，失效故事链接保留错误状态。额外长内容及发货表为隔离展示样例，未真实交寄或收款。",
+  "edition": "436b0d28b08a",
+  "samples": [
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/00-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/00-stress.png",
+      "projectionOnly": true,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/01-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/02-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/03-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/04-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/04-stress.png",
+      "projectionOnly": true,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/05-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/05-stress.png",
+      "projectionOnly": true,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/06-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/07-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "route": "pages/task/index",
+      "target": "pages/community/index",
+      "observedAt": "2026-12-29T10:22:33.800Z"
+    },
+    {
+      "route": "pages/submit/index",
+      "target": "pages/community/index",
+      "observedAt": "2026-12-29T10:22:35.652Z"
+    },
+    {
+      "route": "pages/progress/index",
+      "target": "pages/community/index",
+      "observedAt": "2026-12-29T10:22:37.466Z"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/11-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/11-stress.png",
+      "projectionOnly": true,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/12-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/13-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/14-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/15-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/16-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/17-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/18-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/19-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/20-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/21-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/22-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/23-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/24-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/25-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/26-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/27-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/28-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/29-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/29-calculated.png",
+      "projectionOnly": true,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/30-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/30-orders.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/30-stress.png",
+      "projectionOnly": true,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/31-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/32-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/33-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/34-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/34-stress.png",
+      "projectionOnly": true,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/35-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/36-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/37-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/38-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/38-stress.png",
+      "projectionOnly": true,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/39-base.png",
+      "projectionOnly": false,
+      "sourceMode": "finance",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/40-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/41-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/42-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/43-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/43-editing.png",
+      "projectionOnly": true,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/43-preflight.png",
+      "projectionOnly": true,
+      "sourceMode": "ok",
+      "selection": "C"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/44-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/45-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/46-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/46-stress.png",
+      "projectionOnly": true,
+      "sourceMode": "ok",
+      "selection": "D"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/47-base.png",
+      "projectionOnly": false,
+      "sourceMode": "ok",
+      "selection": "B"
+    },
+    {
+      "file": "docs/evidence/visual/devtools-62433772/workbench/47-stress.png",
+      "projectionOnly": true,
+      "sourceMode": "ok",
+      "selection": "B"
+    }
+  ],
+  "tabMeasurements": {
+    "time": "2026-12-29T10:29:16.047Z",
+    "image": {
+      "width": 54,
+      "height": 54
+    },
+    "stages": [
+      "全部",
+      "待付款",
+      "付款待核对",
+      "待发货",
+      "已发货",
+      "已完成",
+      "已退款",
+      "已关闭"
+    ],
+    "probe": [
+      [
+        87,
+        44
+      ],
+      [
+        87,
+        44
+      ],
+      [
+        87,
+        44
+      ],
+      [
+        87,
+        44
+      ],
+      [
+        87,
+        44
+      ],
+      [
+        87,
+        44
+      ],
+      [
+        87,
+        44
+      ],
+      [
+        87,
+        44
+      ]
+    ],
+    "a": {
+      "labels": [
+        "退款申请",
+        "履约核验",
+        "结算意向",
+        "结算候选",
+        "异常任务",
+        "交易账单"
+      ],
+      "widths": [
+        [
+          72,
+          44
+        ],
+        [
+          72,
+          44
+        ],
+        [
+          72,
+          44
+        ],
+        [
+          72,
+          44
+        ],
+        [
+          72,
+          44
+        ],
+        [
+          72,
+          44
+        ]
+      ]
+    }
+  },
+  "memberLayout": {
+    "time": "2026-12-29T10:27:17.317Z",
+    "result": [
+      [
+        [
+          12,
+          171,
+          37
+        ],
+        [
+          12,
+          171,
+          65
+        ],
+        [
+          12,
+          171,
+          66.484375
+        ],
+        [
+          12,
+          171,
+          65
+        ]
+      ],
+      [
+        [
+          54,
+          127,
+          18.890625
+        ],
+        [
+          54,
+          127,
+          18.890625
+        ],
+        [
+          54,
+          127,
+          18.890625
+        ]
+      ],
+      [
+        [
+          14,
+          59.609375,
+          13.75
+        ],
+        [
+          78.609375,
+          79.484375,
+          13.75
+        ],
+        [
+          14,
+          59.609375,
+          13.75
+        ],
+        [
+          78.609375,
+          79.484375,
+          13.75
+        ],
+        [
+          14,
+          79.484375,
+          13.75
+        ],
+        [
+          98.484375,
+          79.484375,
+          13.75
+        ]
+      ],
+      [
+        [
+          183,
+          98,
+          65
+        ],
+        [
+          183,
+          98,
+          66.484375
+        ],
+        [
+          183,
+          98,
+          65
+        ]
+      ],
+      [
+        [
+          183,
+          98,
+          37
+        ],
+        [
+          281,
+          58,
+          37
+        ],
+        [
+          339,
+          50,
+          37
+        ],
+        [
+          389,
+          44,
+          37
+        ]
+      ]
+    ]
+  },
+  "shipmentEdit": {
+    "time": "2026-12-29T10:27:21.019Z",
+    "raw": true,
+    "local": true,
+    "confirmed": false,
+    "file": ""
+  }
+}

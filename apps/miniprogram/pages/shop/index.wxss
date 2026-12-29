@@ -1,32 +1,32 @@
 @import "../../styles/read-loading.wxss";
-.shop-page {min-height:100vh;padding:0 36rpx calc(var(--cisme-safe-bottom, env(safe-area-inset-bottom)) + 166rpx);background:var(--cisme-page);color:var(--cisme-ink);}
+.shop-page {min-height:100vh;padding:0 30rpx calc(var(--cisme-safe-bottom, env(safe-area-inset-bottom)) + 166rpx);background:var(--cisme-page);color:var(--cisme-ink);}
 .shop-head {padding-top:var(--cisme-status-bar, 20px);}
 .shop-title-row,.shop-utility,.shop-orders,.shop-product__bottom {display:flex;align-items:center;}
 .shop-title-row {min-height:var(--cisme-navbar-height, 44px);padding-right:var(--cisme-nav-side, 112rpx);}
 .shop-title {color:var(--cisme-ink);font-size:1.625rem;font-weight:600;line-height:1.2;letter-spacing:-.025em;}
-.shop-utility {justify-content:space-between;gap:16rpx;min-height:50px;margin:8rpx 0 18rpx;border-bottom:1rpx solid var(--cisme-line);}
+.shop-utility {justify-content:space-between;gap:16rpx;min-height:50px;margin:4rpx 0 16rpx;border-bottom:1rpx solid var(--cisme-line);}
 .shop-brand {min-width:0;overflow-wrap:anywhere;color:var(--cisme-muted);font-size:.8125rem;line-height:1.4;}
 .shop-orders {gap:10rpx;flex:none;min-height:var(--cisme-hit-target);margin:0;padding:0;border:0;background:transparent;color:var(--cisme-plum);font-size:.875rem;}
 .shop-orders image {width:34rpx;height:34rpx;flex:none;}
 .shop-catalog {position:relative;}
-.shop-product {position:relative;display:block;min-width:0;min-height:var(--cisme-hit-target);width:100%;margin:0 0 22rpx;padding:0;overflow:hidden;border:0;border-radius:var(--cisme-radius-card);background:var(--cisme-lilac);color:var(--cisme-ink);text-align:left;}
+.shop-product {position:relative;display:block;min-width:0;min-height:var(--cisme-hit-target);width:100%;margin:0 0 16rpx;padding:0;overflow:hidden;border:0;border-radius:var(--cisme-radius-card);background:var(--cisme-lilac);color:var(--cisme-ink);text-align:left;}
 .shop-product__media {position:absolute;top:0;right:0;bottom:0;width:50%;overflow:hidden;background:var(--cisme-lilac);}
 .shop-product__image {display:block;width:100%;height:100%;}
 .shop-product--campaign .shop-product__media {width:100%;}
 .shop-product--campaign .shop-product__image {position:absolute;right:0;}
-.shop-product__copy {position:relative;display:flex;flex-direction:column;justify-content:center;width:50%;min-width:0;min-height:326rpx;white-space:normal;overflow-wrap:anywhere;padding:28rpx 10rpx 26rpx 28rpx;}
+.shop-product__copy {position:relative;display:flex;flex-direction:column;justify-content:center;width:50%;min-width:0;min-height:311rpx;white-space:normal;overflow-wrap:anywhere;padding:28rpx 10rpx 26rpx 28rpx;}
 .shop-product__name,.shop-product__subtitle {display:block;min-width:0;max-width:100%;white-space:normal;word-break:break-all;overflow-wrap:anywhere;}
 .shop-volume {display:inline-block;word-break:normal;white-space:nowrap;}
 .shop-product__name {font-size:var(--cisme-text-action);font-weight:600;line-height:1.35;}
-.shop-product__subtitle {margin-top:7rpx;color:#574863;font-size:.8125rem;line-height:1.4;}
-.shop-product__bottom {gap:8rpx;margin-top:12rpx;}
+.shop-product__subtitle {margin-top:4rpx;color:#574863;font-size:.8125rem;line-height:1.4;}
+.shop-product__bottom {gap:8rpx;margin-top:6rpx;}
 .shop-product__offer {min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:baseline;gap:4rpx;}
 .shop-product__price {color:var(--cisme-plum);font-size:1.125rem;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums;}
 .shop-product__availability {color:#574863;font-size:.75rem;line-height:1.4;}
 .shop-product--campaign .shop-product__copy {padding-top:clamp(12rpx,calc(28rpx + 16px - 1rem),28rpx);padding-bottom:clamp(10rpx,calc(26rpx + 16px - 1rem),26rpx);}
 .shop-product--campaign .shop-product__name {font-size:min(var(--cisme-text-action),19.5px);}
 .shop-product--campaign .shop-product__subtitle {font-size:min(.8125rem,15.75px,4.4vw);}
-.shop-product--campaign .shop-product__price {font-size:min(1.125rem,22px);}
+.shop-product--campaign .shop-product__price {font-size:min(1.1875rem,22px);}
 .shop-product--campaign .shop-product__availability {font-size:min(.75rem,14.5px);}
 @media (max-width:360px){.shop-product__name{font-size:.9375rem;}.shop-product--campaign .shop-product__name{font-size:min(.9375rem,5.25vw);}}
 .shop-product__arrow {width:25rpx;height:25rpx;flex:none;}

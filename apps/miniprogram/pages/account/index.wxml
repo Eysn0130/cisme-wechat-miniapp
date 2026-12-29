@@ -17,15 +17,17 @@
 
     <form class="account-content" bindsubmit="saveLoginNickname">
       <view wx:if="{{loginStage === 'login' && (!pendingDestination || renewalMode)}}" class="account-consent">
+        <view class="account-consent-line">
         <checkbox-group class="account-agreement__selector" bindchange="toggleAgreement">
-          <label class="account-agreement__label">
+          <label class="account-agreement__label" aria-label="我已阅读并同意以下条款">
             <checkbox class="account-checkbox" value="accepted" checked="{{agreementAccepted}}" disabled="{{loading || leaving || !legalTextsReady}}" color="#56306f"/>
-            <text class="account-row__title">我已阅读并同意以下条款</text>
+            <text class="account-row__title">我已阅读并同意</text>
           </label>
         </checkbox-group>
         <view class="account-legal-links">
           <button class="account-legal-entry {{loading || leaving ? 'control--disabled' : ''}}" bindtap="openTerms" disabled="{{loading || leaving}}" aria-label="查看用户协议">《用户协议》</button>
           <button class="account-legal-entry {{loading || leaving ? 'control--disabled' : ''}}" bindtap="openPrivacy" disabled="{{loading || leaving}}" aria-label="查看隐私保护指引">《隐私保护指引》</button>
+        </view>
         </view>
         <text wx:if="{{legalAcceptanceStarted || identityCommitStarted || localLegalFixture || !legalTextsReady}}" class="account-row__meta {{legalLoadError ? 'account-legal-status--error' : ''}}" aria-live="polite">{{legalAcceptanceStarted ? '正在确认协议…' : identityCommitStarted ? '登录已提交，正在确认…' : localLegalFixture ? '本地测试协议，仅用于开发验证' : legalTextsReady ? '' : legalLoading ? '正在加载协议…' : legalLoadError === 'invalid' ? '协议信息暂不可用，请稍后重试' : legalLoadError === 'unreachable' ? '协议暂时无法加载，请重试' : '协议暂未发布，请稍后重试'}}</text>
         <view wx:if="{{crossBorderRequired && !renewalMode}}" class="account-cross-border">
