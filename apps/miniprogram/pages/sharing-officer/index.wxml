@@ -339,7 +339,7 @@
  <view wx:if="{{agreementOpen}}" class="officer-agreement-overlay {{agreementClosing ? 'officer-agreement-overlay--closing' : ''}} {{agreementReduced ? 'officer-agreement-overlay--still' : ''}}">
   <view class="officer-agreement-scrim" catchtouchmove="stop" aria-hidden="true"/>
   <view class="officer-agreement-panel" aria-role="dialog" aria-modal="true" aria-label="{{doc.title}}">
-   <view class="officer-agreement-head">
+   <view class="officer-sheet-head officer-agreement-head">
     <text class="officer-agreement-title">{{doc.title}}</text>
     <button class="officer-agreement-close" bindtap="closeAgreement" aria-label="关闭协议"><image src="/assets/icons/close-plum.svg" aria-hidden="true"/></button>
    </view>

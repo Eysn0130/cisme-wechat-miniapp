@@ -704,6 +704,19 @@ describe("design QA independent evidence files", () => {
     expect(status.structuralErrors).toContain(`DESIGN_QA_EVIDENCE_ROLE_COLLISION:${devtools.consoleEvidenceFiles[0]}`);
   });
 
+  it("rejects a PNG with intact pixels and an incorrect chunk CRC even when the file digest matches", async () => {
+    const root = await createEvidenceFixture(() => {});
+    const { devtools } = JSON.parse(await readFile(resolve(root, "docs/evidence/visual/current-source-acceptance.json"), "utf8"));
+    const path = devtools.compileEvidenceFiles[0];
+    const image = validPng(10);
+    // The last four bytes are the IEND checksum, outside the encoded pixel data.
+    image[image.length - 1] = image[image.length - 1]! ^ 1;
+    await replaceEvidence(root, path, image, "image/png");
+    const status = await evaluateDesignQaEvidence(root);
+    expect(status.structuralErrors).toContain(`DESIGN_QA_EVIDENCE_IMAGE_STRUCTURE_INVALID:${path}`);
+    expect(status.structuralErrors).not.toContain(`DESIGN_QA_EVIDENCE_DIGEST_MISMATCH:${path}`);
+  });
+
   it("rejects a valid PNG container with undecodable DevTools pixels", async () => {
     const root = await createEvidenceFixture(() => {});
     const { devtools } = JSON.parse(await readFile(resolve(root, "docs/evidence/visual/current-source-acceptance.json"), "utf8"));

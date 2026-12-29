@@ -1,0 +1,14 @@
+{
+  "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "基准访问取样。故障注入在单独批次中核对。",
+  "captures": [
+    {
+      "tool": "get_simulator_console",
+      "at": "2026-12-29T12:54:08.559773+00:00",
+      "matches": 0,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "filter": "uncaught|error|exception|fail"
+    }
+  ]
+}

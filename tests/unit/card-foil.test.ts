@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import{afterEach,beforeEach,describe,it,expect,vi}from'vitest';
 const m=vi.hoisted(()=>({reduce:false,revision:1}));
 vi.mock('../../apps/miniprogram/services/layout',()=>({shouldReduceMotion:()=>m.reduce}));
@@ -50,4 +51,33 @@ it('does not attach a viewport observer on a reduced-performance device',async()
 it('falls back to static material when viewport observation cannot attach',async()=>{
  const{definition:d,component:c,observer}=await materialFixture();let late:any;observer.observe.mockImplementation((_selector:any,callback:any)=>{late=callback;throw Error('OBSERVATION_UNAVAILABLE');});
  expect(()=>d.lifetimes.attached.call(c)).not.toThrow();expect(observer.disconnect).toHaveBeenCalledOnce();expect(c.data.ambientOn).toBe(false);const writes=c.setData.mock.calls.length;late({intersectionRatio:1});expect(c.setData).toHaveBeenCalledTimes(writes);
+});
+
+it('keeps the member texture moving through intro, touch and long press without replaying feedback',async()=>{
+ const {definition:d,component:c,intersect}=await materialFixture();
+ Object.assign(c.properties,{tone:'member',intro:true});
+ d.lifetimes.attached.call(c);
+ for(const texture of ['silk','engraving'])d.methods.textureLoaded.call(c,{currentTarget:{dataset:{texture}}});
+ intersect(1);
+ expect(c.data).toMatchObject({ambientOn:true,introActive:true});
+ d.methods.finishSweep.call(c);
+ c.properties.active=true;d.observers.flash.call(c,true);
+ expect(c.data).toMatchObject({ambientOn:true,flashActive:true});
+ d.methods.finishSweep.call(c);
+ expect(c.data).toMatchObject({ambientOn:true,introActive:false,flashActive:false});
+ expect(vi.getTimerCount()).toBe(0);
+});
+
+it('loops only the two member background layers and honours reduced motion',()=>{
+ const source=(file:string)=>readFileSync('apps/miniprogram/'+file,'utf8');
+ const css=source('components/card-foil/index.wxss'),xml=source('components/card-foil/index.wxml');
+ for(const page of ['profile','points'])expect(source('pages/'+page+'/index.wxml')).toMatch(/<card-foil [^>]*tone="member"/);
+ expect(xml).toContain("ambientOn&&(tone==='member'||(!active&&!introActive&&!flashActive))");
+ expect(xml).toMatch(/class="foil__weave">\s*<image class="foil__silk"[^>]+>\s*<image class="foil__engraving"/);
+ expect(css).toMatch(/\.foil--member \.foil__weave\{[^}]*animation:foil-wave 7s ease-in-out infinite alternate paused/);
+ expect(css).toContain('.foil--running .foil__ambient,.foil--running .foil__weave{animation-play-state:running}');
+ expect(css).toContain('foil-breathe 16s ease-in-out infinite alternate');
+ expect(css).toContain('.foil--member .foil__ambient{animation-name:foil-lustre;animation-duration:5.5s}');
+ expect(css).toContain('prefers-reduced-motion:reduce){.foil .foil__ambient,.foil .foil__weave{animation:none;transform:none}');
+ expect(css).not.toMatch(/animation:foil-(arrive|touch)[^;}]*infinite/);
 });

@@ -1,6 +1,20 @@
 import {existsSync,readFileSync} from 'node:fs';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 
+it('centres the agreement in the shared commission sheet grid without crowding the close target',()=>{
+ const root='apps/miniprogram/';
+ const xml=readFileSync(root+'pages/sharing-officer/index.wxml','utf8');
+ const css=readFileSync(root+'pages/sharing-officer/index.wxss','utf8');
+ const shared=readFileSync(root+'styles/sharing-officer.wxss','utf8');
+ expect(xml).toMatch(/class="officer-sheet-head officer-agreement-head">\s*<text class="officer-agreement-title">\{\{doc\.title\}\}<\/text>\s*<button class="officer-agreement-close" bindtap="closeAgreement" aria-label="关闭协议"/);
+ expect(shared).toMatch(/\.officer-sheet-head\{[^}]*grid-template-columns:44px minmax\(0,1fr\) 44px;[^}]*text-align:center/);
+ expect(shared).toContain('.officer-sheet-head>text{grid-column:2;overflow-wrap:anywhere}');
+ const header=css.match(/\.officer-agreement-head\{([^}]*)\}/)?.[1];
+ expect(header).toContain('padding:24rpx 26rpx 20rpx;');
+ expect(header).not.toMatch(/display:|justify-content:|text-align:/);
+ expect(css).toMatch(/\.officer-agreement-close\{[^}]*width:var\(--cisme-hit-target\);height:var\(--cisme-hit-target\)/);
+});
+
 const api=vi.hoisted(()=>({read:vi.fn(),command:vi.fn(),authority:vi.fn(),request:vi.fn()}));
 vi.mock('../../apps/miniprogram/services/api',()=>({requireMemberAccess:()=>true,request:api.request}));
 vi.mock('../../apps/miniprogram/services/authority',()=>({authorityProjection:api.authority}));

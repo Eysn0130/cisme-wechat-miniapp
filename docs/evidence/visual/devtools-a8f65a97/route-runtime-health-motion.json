@@ -1,0 +1,5762 @@
+{
+  "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "前台原生卡片两轮以上，不拖动、不触发到账。逐帧核验原始文件摘要，按时间点选存 6 张。",
+  "measurement": {
+    "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+    "view": "微信开发者工具原生开发包 393 × 852，隔离环境。时长按原生采样时间戳计算。",
+    "pages": [
+      {
+        "page": 5,
+        "route": "pages/profile/index",
+        "samples": 35,
+        "durationMs": 32323,
+        "cardAndBalanceBoxesStable": true,
+        "textureReady": true,
+        "frames": [
+          {
+            "elapsedMs": 37,
+            "sha256": "47f7b155a224212548fcc9d83abddb71f966b5ca8689ab9dc8477aaf8cbb040a",
+            "file": "sim/frames/04-motion-1798548733799-0.png",
+            "changedVsPrevious": null
+          },
+          {
+            "elapsedMs": 5456,
+            "sha256": "a5ca208aaa8e8cd360d9c7255aa04750ff3aa21472d5a6b7d07be6d4bccdfd07",
+            "file": "sim/frames/04-motion-1798548733799-1.png",
+            "changedVsPrevious": 32435
+          },
+          {
+            "elapsedMs": 10108,
+            "sha256": "bacfd844f469b5de374487740713a5450d10dece1b2591759b55b0a5ba4c9e11",
+            "file": "sim/frames/04-motion-1798548733799-2.png",
+            "changedVsPrevious": 51671
+          },
+          {
+            "elapsedMs": 14743,
+            "sha256": "d7b001f028cb3d485a4d5ac3e8c0bdc809376e7331f55ffec2454d4e97e5d805",
+            "file": "sim/frames/04-motion-1798548733799-3.png",
+            "changedVsPrevious": 78529
+          },
+          {
+            "elapsedMs": 19406,
+            "sha256": "7ca68df374d729e8c235995dd284330600506ffadb34db24bfd2054d961e8151",
+            "file": "sim/frames/04-motion-1798548733799-4.png",
+            "changedVsPrevious": 92682
+          },
+          {
+            "elapsedMs": 24230,
+            "sha256": "886c4d23c589cbfd40c2105ef02d7551ee6a73f5afd4b9fb10f723af0a2a700c",
+            "file": "sim/frames/04-motion-1798548733799-5.png",
+            "changedVsPrevious": 86623
+          },
+          {
+            "elapsedMs": 29004,
+            "sha256": "dfceeff29fa449db6ca14aeea4c6f05f5c0b32e1a7c2a6ed58109130b8a81c6b",
+            "file": "sim/frames/04-motion-1798548733799-6.png",
+            "changedVsPrevious": 57235
+          }
+        ],
+        "weave": {
+          "directionReversals": 4,
+          "mode": [
+            "running",
+            "7s",
+            "infinite"
+          ],
+          "uniqueTransformCount": 33
+        },
+        "ambient": {
+          "directionReversals": 6,
+          "mode": [
+            "running",
+            "5.5s",
+            "infinite"
+          ],
+          "uniqueTransformCount": 35
+        }
+      },
+      {
+        "page": 12,
+        "route": "pages/points/index",
+        "samples": 36,
+        "durationMs": 32108,
+        "cardAndBalanceBoxesStable": true,
+        "textureReady": true,
+        "frames": [
+          {
+            "elapsedMs": 39,
+            "sha256": "0ae817a224119513e1130103ca1ec05a7efb0a73cbfe4f0083899ca11599fc35",
+            "file": "sim/frames/11-motion-1798548733799-0.png",
+            "changedVsPrevious": null
+          },
+          {
+            "elapsedMs": 5384,
+            "sha256": "6319bba046c2f654e7f4572fb72e63aeb9aabe3839d52371be78bd95f1598114",
+            "file": "sim/frames/11-motion-1798548733799-1.png",
+            "changedVsPrevious": 43605
+          },
+          {
+            "elapsedMs": 9965,
+            "sha256": "919f5457308510f1cad8850f75c455152d360db0d4babb9a4ff0210fdb6baf5c",
+            "file": "sim/frames/11-motion-1798548733799-2.png",
+            "changedVsPrevious": 82021
+          },
+          {
+            "elapsedMs": 14558,
+            "sha256": "5170956cc567dd84213311c8279831ed46c026912977c42b30f74f97b7b6e862",
+            "file": "sim/frames/11-motion-1798548733799-3.png",
+            "changedVsPrevious": 118139
+          },
+          {
+            "elapsedMs": 19150,
+            "sha256": "d6c43bd164f0f851a461c64a1ad999f23edbf91a3cb4f3b20568642d74a7b353",
+            "file": "sim/frames/11-motion-1798548733799-4.png",
+            "changedVsPrevious": 128443
+          },
+          {
+            "elapsedMs": 23754,
+            "sha256": "f8b5cb5d29299a08f03bfe31b51923716dbf6d09f1ccd654974e348408cb5876",
+            "file": "sim/frames/11-motion-1798548733799-5.png",
+            "changedVsPrevious": 111033
+          },
+          {
+            "elapsedMs": 29033,
+            "sha256": "c1e9002dbd3a6bd49210f41ea821310e0a96fdad50ad68b4a9955e842c9690f8",
+            "file": "sim/frames/11-motion-1798548733799-6.png",
+            "changedVsPrevious": 69173
+          }
+        ],
+        "weave": {
+          "directionReversals": 4,
+          "mode": [
+            "running",
+            "7s",
+            "infinite"
+          ],
+          "uniqueTransformCount": 36
+        },
+        "ambient": {
+          "directionReversals": 6,
+          "mode": [
+            "running",
+            "5.5s",
+            "infinite"
+          ],
+          "uniqueTransformCount": 36
+        }
+      }
+    ],
+    "ruleSheet": {
+      "paused": true,
+      "resumed": true,
+      "session": 1798548733799
+    }
+  },
+  "trace": [
+    {
+      "time": 1798548736104,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 37,
+      "image": {
+        "file": "sim/frames/04-motion-1798548733799-0.png",
+        "sha256": "47f7b155a224212548fcc9d83abddb71f966b5ca8689ab9dc8477aaf8cbb040a"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -11.3192138671875,
+          152.9151611328125,
+          405.7172546386719,
+          200.7161865234375,
+          "matrix(1.0993, -0.0393456, 0.0393456, 1.0993, -4.96059, 3.47639)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -75.316162109375,
+          127.89435577392578,
+          530.544921875,
+          255.77587890625,
+          "matrix(1.11429, -0.0214256, 0.0214256, 1.11429, -6.54369, 5.98541)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548737837,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 1770,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -2.953411102294922,
+          155.24732971191406,
+          400.096923828125,
+          188.2650604248047,
+          "matrix(1.09999, 0.00472079, -0.00472079, 1.09999, 0.595061, -0.417019)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -50.61103057861328,
+          127.32304382324219,
+          527.7197265625,
+          256.45379638671875,
+          "matrix(1.10577, 0.0268416, -0.0268416, 1.10577, 16.7488, 5.75306)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548738563,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 2496,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -2.1085872650146484,
+          150.04519653320312,
+          403.28790283203125,
+          195.24896240234375,
+          "matrix(1.09974, 0.0240786, -0.0240786, 1.09974, 3.03537, -2.12719)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -27.143444061279297,
+          113.51835632324219,
+          525.075927734375,
+          272.7760009765625,
+          "matrix(1.07793, 0.0744373, -0.0744373, 1.07793, 38.8945, 0.109497)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548739291,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 3224,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -1.3525009155273438,
+          145.7087860107422,
+          405.865966796875,
+          201.0553741455078,
+          "matrix(1.09926, 0.040296, -0.040296, 1.09926, 5.08048, -3.5604)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -10.04205322265625,
+          104.20382690429688,
+          522.3010864257812,
+          283.3960876464844,
+          "matrix(1.05696, 0.106741, -0.106741, 1.05696, 54.6085, -3.89501)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548740019,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 3952,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -0.814213752746582,
+          142.7781219482422,
+          407.56536865234375,
+          204.9712677001953,
+          "matrix(1.0988, 0.0512979, -0.0512979, 1.0988, 6.46848, -4.53311)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -9.663259506225586,
+          104.00419616699219,
+          522.232177734375,
+          283.61981201171875,
+          "matrix(1.05649, 0.107435, -0.107435, 1.05649, 54.9528, -3.98276)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548740760,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 4693,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -0.5383319854736328,
+          141.3214111328125,
+          408.3970642089844,
+          206.9151611328125,
+          "matrix(1.09853, 0.0567789, -0.0567789, 1.09853, 7.1602, -5.01788)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -26.06053924560547,
+          112.91056060791016,
+          524.9205322265625,
+          273.47930908203125,
+          "matrix(1.07662, 0.0765406, -0.0765406, 1.07662, 39.8997, -0.146657)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548741523,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 5456,
+      "image": {
+        "file": "sim/frames/04-motion-1798548733799-1.png",
+        "sha256": "a5ca208aaa8e8cd360d9c7255aa04750ff3aa21472d5a6b7d07be6d4bccdfd07"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -0.5263843536376953,
+          141.25900268554688,
+          408.4325256347656,
+          206.99844360351562,
+          "matrix(1.09852, 0.0570139, -0.0570139, 1.09852, 7.18986, -5.03866)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -51.06401062011719,
+          127.60188293457031,
+          527.7564697265625,
+          256.11761474609375,
+          "matrix(1.10629, 0.0258838, -0.0258838, 1.10629, 16.3142, 5.86382)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548743267,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 7200,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -1.5569915771484375,
+          146.85494995117188,
+          405.19183349609375,
+          199.52206420898438,
+          "matrix(1.09941, 0.0360024, -0.0360024, 1.09941, 4.53894, -3.18089)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -76.34706115722656,
+          127.28594970703125,
+          530.705078125,
+          256.5142517089844,
+          "matrix(1.11379, -0.0232245, 0.0232245, 1.11379, -7.49454, 5.7462)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548743993,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 7926,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -2.3395214080810547,
+          151.4268798828125,
+          402.45074462890625,
+          193.39596557617188,
+          "matrix(1.09984, 0.0189268, -0.0189268, 1.09984, 2.38586, -1.67201)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -103.9290542602539,
+          111.08090209960938,
+          534.39013671875,
+          275.9737854003906,
+          "matrix(1.09913, -0.0713092, 0.0713092, 1.09913, -33.234, -0.729091)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548744726,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 8659,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -3.449077606201172,
+          156.38816833496094,
+          399.54034423828125,
+          187.06813049316406,
+          "matrix(1.1, -0.00141923, 0.00141923, 1.1, -0.178895, 0.125369)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -125.01239013671875,
+          98.80017852783203,
+          536.4021606445312,
+          290.4334716796875,
+          "matrix(1.08627, -0.107959, 0.107959, 1.08627, -53.3113, -5.77996)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548745450,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 9383,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -7.650110244750977,
+          154.53309631347656,
+          402.8738098144531,
+          194.3303985595703,
+          "matrix(1.09979, -0.0215234, 0.0215234, 1.09979, -2.71321, 1.90142)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -127.1268310546875,
+          97.5741958618164,
+          536.5641479492188,
+          291.8623352050781,
+          "matrix(1.0849, -0.111627, 0.111627, 1.0849, -55.3448, -6.29152)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548746175,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 10108,
+      "image": {
+        "file": "sim/frames/04-motion-1798548733799-2.png",
+        "sha256": "bacfd844f469b5de374487740713a5450d10dece1b2591759b55b0a5ba4c9e11"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -11.051897048950195,
+          153.032958984375,
+          405.5123291015625,
+          200.24957275390625,
+          "matrix(1.09934, -0.0380386, 0.0380386, 1.09934, -4.79575, 3.36086)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -110.78497314453125,
+          107.0765609741211,
+          535.1226806640625,
+          280.71722412109375,
+          "matrix(1.09511, -0.0832403, 0.0832403, 1.09511, -39.7236, -2.3617)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548747908,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 11841,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -14.953441619873047,
+          151.3155059814453,
+          408.4678649902344,
+          207.0815887451172,
+          "matrix(1.09851, -0.0572487, 0.0572487, 1.09851, -7.2195, 5.05943)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -63.044517517089844,
+          135.15036010742188,
+          528.518310546875,
+          246.92837524414062,
+          "matrix(1.12, -8.16805e-06, 8.16805e-06, 1.12, 4.71463, 8.81768)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548748635,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 12568,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -14.817970275878906,
+          151.37509155273438,
+          408.3665466308594,
+          206.84353637695312,
+          "matrix(1.09854, -0.0565767, 0.0565767, 1.09854, -7.13468, 4.99999)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -55.53419494628906,
+          130.37973022460938,
+          528.08837890625,
+          252.75570678710938,
+          "matrix(1.11145, 0.0163497, -0.0163497, 1.11145, 12.01, 6.9607)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548749360,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 13293,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -13.674530029296875,
+          151.87806701660156,
+          407.5075988769531,
+          204.83692932128906,
+          "matrix(1.09882, -0.0509195, 0.0509195, 1.09882, -6.42074, 4.49966)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -33.91966247558594,
+          117.3786849975586,
+          525.9837036132812,
+          268.2777404785156,
+          "matrix(1.08609, 0.0610933, -0.0610933, 1.08609, 32.5722, 1.72067)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548750086,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 14019,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -11.384513854980469,
+          152.8863983154297,
+          405.76727294921875,
+          200.83021545410156,
+          "matrix(1.09928, -0.039665, 0.039665, 1.09928, -5.00088, 3.50462)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -13.079185485839844,
+          105.81459045410156,
+          522.8426513671875,
+          281.58447265625,
+          "matrix(1.06072, 0.101144, -0.101144, 1.06072, 51.8421, -3.19004)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548750810,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 14743,
+      "image": {
+        "file": "sim/frames/04-motion-1798548733799-3.png",
+        "sha256": "d7b001f028cb3d485a4d5ac3e8c0bdc809376e7331f55ffec2454d4e97e5d805"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -8.092573165893555,
+          154.33786010742188,
+          403.2200927734375,
+          195.09832763671875,
+          "matrix(1.09975, -0.0236594, 0.0236594, 1.09975, -2.98251, 2.09015)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -8.078836441040039,
+          103.17229461669922,
+          521.9403076171875,
+          284.55047607421875,
+          "matrix(1.05452, 0.110328, -0.110328, 1.05452, 56.3913, -4.34934)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548752560,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 16493,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -2.1085872650146484,
+          150.04519653320312,
+          403.28790283203125,
+          195.24896240234375,
+          "matrix(1.09974, 0.0240786, -0.0240786, 1.09974, 3.03537, -2.12719)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -51.946861267089844,
+          128.146728515625,
+          527.826416015625,
+          255.4600830078125,
+          "matrix(1.10732, 0.0240126, -0.0240126, 1.10732, 15.4664, 6.07989)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548753296,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 17229,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -1.3533992767333984,
+          145.7137908935547,
+          405.8630065917969,
+          201.0486602783203,
+          "matrix(1.09926, 0.0402773, -0.0402773, 1.09926, 5.07811, -3.55874)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -62.795196533203125,
+          134.99533081054688,
+          528.506103515625,
+          247.11880493164062,
+          "matrix(1.11972, 0.000539772, -0.000539772, 1.11972, 4.95786, 8.75786)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548754023,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 17956,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -0.8141460418701172,
+          142.77781677246094,
+          407.5655517578125,
+          204.97169494628906,
+          "matrix(1.0988, 0.051299, -0.051299, 1.0988, 6.46862, -4.53321)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -69.5835952758789,
+          131.28082275390625,
+          529.6257934570312,
+          251.65597534179688,
+          "matrix(1.11701, -0.0114213, 0.0114213, 1.11701, -1.27071, 7.31194)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548754748,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 18681,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -0.5383319854736328,
+          141.3214111328125,
+          408.3970642089844,
+          206.9151611328125,
+          "matrix(1.09853, 0.0567789, -0.0567789, 1.09853, 7.1602, -5.01788)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -94.48199462890625,
+          116.6147232055664,
+          533.2596435546875,
+          269.3749694824219,
+          "matrix(1.10442, -0.0548525, 0.0548525, 1.10442, -24.3522, 1.50532)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548755473,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 19406,
+      "image": {
+        "file": "sim/frames/04-motion-1798548733799-4.png",
+        "sha256": "7ca68df374d729e8c235995dd284330600506ffadb34db24bfd2054d961e8151"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -0.5188207626342773,
+          141.2195281982422,
+          408.4549255371094,
+          207.0510711669922,
+          "matrix(1.09851, 0.0571625, -0.0571625, 1.09851, 7.20863, -5.05181)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -119.89584350585938,
+          101.77120971679688,
+          535.9798583984375,
+          286.9595031738281,
+          "matrix(1.08952, -0.0990767, 0.0990767, 1.08952, -48.4059, -4.54591)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548757291,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 21224,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -1.5733909606933594,
+          146.94772338867188,
+          405.1370849609375,
+          199.39791870117188,
+          "matrix(1.09942, 0.0356551, -0.0356551, 1.09942, 4.49514, -3.1502)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -106.50936126708984,
+          109.57263946533203,
+          534.674560546875,
+          277.7635803222656,
+          "matrix(1.09763, -0.0758009, 0.0758009, 1.09763, -35.6721, -1.34244)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548758016,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 21949,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -2.378589630126953,
+          151.6634521484375,
+          402.30670166015625,
+          193.07855224609375,
+          "matrix(1.09985, 0.0180455, -0.0180455, 1.09985, 2.27475, -1.59415)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -77.96421813964844,
+          126.3319320678711,
+          530.9530029296875,
+          257.6709899902344,
+          "matrix(1.11299, -0.0260463, 0.0260463, 1.11299, -8.98771, 5.37056)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548758768,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 22701,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -3.747415542602539,
+          156.25636291503906,
+          399.77972412109375,
+          187.58216857910156,
+          "matrix(1.1, -0.00283655, 0.00283655, 1.1, -0.357549, 0.250571)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -63.426612854003906,
+          134.92405700683594,
+          528.584716796875,
+          247.20545959472656,
+          "matrix(1.11983, -0.000675092, 0.000675092, 1.11983, 4.36575, 8.72991)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548759569,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 23502,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -8.265876770019531,
+          154.2613983154297,
+          403.3554992675781,
+          195.3992462158203,
+          "matrix(1.09973, -0.024497, 0.024497, 1.09973, -3.08812, 2.16416)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -56.894012451171875,
+          131.23428344726562,
+          528.17822265625,
+          251.71676635742188,
+          "matrix(1.11301, 0.0134196, -0.0134196, 1.11301, 10.6951, 7.29579)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548760297,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 24230,
+      "image": {
+        "file": "sim/frames/04-motion-1798548733799-5.png",
+        "sha256": "886c4d23c589cbfd40c2105ef02d7551ee6a73f5afd4b9fb10f723af0a2a700c"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -11.57675552368164,
+          152.80169677734375,
+          405.91436767578125,
+          201.16595458984375,
+          "matrix(1.09925, -0.040606, 0.040606, 1.09925, -5.11958, 3.5878)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -35.655052185058594,
+          118.38333892822266,
+          526.1979370117188,
+          267.0982971191406,
+          "matrix(1.08816, 0.0576248, -0.0576248, 1.08816, 30.9439, 2.13562)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548762166,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 26099,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -15.018104553222656,
+          151.28707885742188,
+          408.5162048339844,
+          207.19522094726562,
+          "matrix(1.09849, -0.0575696, 0.0575696, 1.09849, -7.26, 5.08781)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -11.653257369995117,
+          105.05606079101562,
+          522.5909423828125,
+          282.4389343261719,
+          "matrix(1.05895, 0.103779, -0.103779, 1.05895, 53.1422, -3.52135)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548762893,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 26826,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -14.537900924682617,
+          151.49826049804688,
+          408.15679931640625,
+          206.35165405273438,
+          "matrix(1.09861, -0.0551887, 0.0551887, 1.09861, -6.9595, 4.87722)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -30.488574981689453,
+          115.41165161132812,
+          525.5382080078125,
+          270.5765686035156,
+          "matrix(1.08197, 0.0678894, -0.0678894, 1.08197, 35.7805, 0.903066)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548763623,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 27556,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -12.975130081176758,
+          152.18588256835938,
+          406.9788818359375,
+          203.61154174804688,
+          "matrix(1.09898, -0.0474716, 0.0474716, 1.09898, -5.98569, 4.19477)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -53.618003845214844,
+          129.18309020996094,
+          527.9530029296875,
+          254.2068328857422,
+          "matrix(1.10925, 0.020455, -0.020455, 1.10925, 13.8585, 6.48963)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548764347,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 28280,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -10.27528190612793,
+          153.37522888183594,
+          404.91485595703125,
+          198.8951873779297,
+          "matrix(1.09947, -0.0342493, 0.0342493, 1.09947, -4.31785, 3.02595)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -62.978919982910156,
+          135.11380004882812,
+          528.5147094726562,
+          246.97329711914062,
+          "matrix(1.11993, 0.000134482, -0.000134482, 1.11993, 4.77843, 8.80358)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548765071,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 29004,
+      "image": {
+        "file": "sim/frames/04-motion-1798548733799-6.png",
+        "sha256": "dfceeff29fa449db6ca14aeea4c6f05f5c0b32e1a7c2a6ed58109130b8a81c6b"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -6.649974822998047,
+          154.97451782226562,
+          402.0875549316406,
+          192.59674072265625,
+          "matrix(1.09987, -0.0167084, 0.0167084, 1.09987, -2.10618, 1.47601)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -70.75241088867188,
+          130.58990478515625,
+          529.817138671875,
+          252.49786376953125,
+          "matrix(1.11647, -0.0134612, 0.0134612, 1.11647, -2.34384, 7.04197)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548766977,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 30910,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -1.6572380065917969,
+          147.423828125,
+          404.8553161621094,
+          198.76068115234375,
+          "matrix(1.09948, 0.0338733, -0.0338733, 1.09948, 4.27043, -2.99272)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -127.80130004882812,
+          97.1833724975586,
+          536.6142578125,
+          292.3172302246094,
+          "matrix(1.08446, -0.112797, 0.112797, 1.08446, -55.9942, -6.45489)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548767703,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 31636,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -1.015634536743164,
+          143.86061096191406,
+          406.94171142578125,
+          203.5256805419922,
+          "matrix(1.09899, 0.0472303, -0.0472303, 1.09899, 5.95524, -4.17343)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -123.568359375,
+          99.63804626464844,
+          536.2872924804688,
+          289.45538330078125,
+          "matrix(1.0872, -0.105453, 0.105453, 1.0872, -51.9247, -5.43114)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548768427,
+      "i": 4,
+      "run": 1798548733799,
+      "elapsed": 32360,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/profile/index",
+      "layout": [
+        [
+          14,
+          164,
+          365,
+          171.59375,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          34,
+          243.796875,
+          209,
+          41.796875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -0.6305637359619141,
+          141.80514526367188,
+          408.121826171875,
+          206.26986694335938,
+          "matrix(1.09863, 0.0549579, -0.0549579, 1.09863, 6.93036, -4.8568)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -101.27891540527344,
+          112.63143920898438,
+          534.0870971679688,
+          274.1298522949219,
+          "matrix(1.10064, -0.0666944, 0.0666944, 1.10064, -30.7354, -0.100513)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -269.5755310058594,
+          88.6875,
+          271.49481201171875,
+          339.1875,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548771865,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 39,
+      "image": {
+        "file": "sim/frames/11-motion-1798548733799-0.png",
+        "sha256": "0ae817a224119513e1130103ca1ec05a7efb0a73cbfe4f0083899ca11599fc35"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -15.193601608276367,
+          96.89982604980469,
+          413.46795654296875,
+          236.4022979736328,
+          "matrix(1.09932, -0.0386985, 0.0386985, 1.09932, -4.95962, 4.07364)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -79.1772232055664,
+          67.3050765991211,
+          539.9118041992188,
+          302.255126953125,
+          "matrix(1.11477, -0.0196923, 0.0196923, 1.11477, -5.72133, 7.4053)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548773622,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 1796,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -6.280643463134766,
+          98.1224594116211,
+          407.132568359375,
+          224.51919555664062,
+          "matrix(1.09998, 0.00613137, -0.00613137, 1.09998, 0.785642, -0.645296)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -53.84125518798828,
+          65.3169937133789,
+          537.468505859375,
+          304.3121643066406,
+          "matrix(1.10414, 0.0298004, -0.0298004, 1.10414, 18.393, 6.44572)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548774349,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 2523,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -5.696552276611328,
+          92.47074127197266,
+          410.9888916015625,
+          231.69570922851562,
+          "matrix(1.0997, 0.0257354, -0.0257354, 1.0997, 3.29789, -2.70876)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -30.174652099609375,
+          50.478790283203125,
+          536.4660034179688,
+          320.1506652832031,
+          "matrix(1.07533, 0.078593, -0.078593, 1.07533, 41.5583, -0.47322)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548775063,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 3237,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -5.178550720214844,
+          87.94451904296875,
+          414.00054931640625,
+          237.42355346679688,
+          "matrix(1.09922, 0.0415225, -0.0415225, 1.09922, 5.32171, -4.37104)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -14.807647705078125,
+          41.57707214355469,
+          534.9635009765625,
+          329.22332763671875,
+          "matrix(1.05607, 0.108056, -0.108056, 1.05607, 56.1741, -4.83861)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548775774,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 3948,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -4.822988510131836,
+          85.0472640991211,
+          415.8918762207031,
+          241.08053588867188,
+          "matrix(1.09879, 0.0516685, -0.0516685, 1.09879, 6.62294, -5.43982)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -15.514150619506836,
+          41.974456787109375,
+          535.0462646484375,
+          328.82586669921875,
+          "matrix(1.05696, 0.106738, -0.106738, 1.05696, 55.509, -4.63995)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548776485,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 4659,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -4.63481330871582,
+          83.573486328125,
+          416.8428955078125,
+          242.93783569335938,
+          "matrix(1.09853, 0.0568418, -0.0568418, 1.09853, 7.28662, -5.98494)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -31.742156982421875,
+          51.41807556152344,
+          536.5831909179688,
+          319.1734619140625,
+          "matrix(1.07727, 0.0754924, -0.0754924, 1.07727, 40.0494, -0.0225416)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548777210,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 5384,
+      "image": {
+        "file": "sim/frames/11-motion-1798548733799-1.png",
+        "sha256": "6319bba046c2f654e7f4572fb72e63aeb9aabe3839d52371be78bd95f1598114"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -4.622989654541016,
+          83.48210144042969,
+          416.9015808105469,
+          243.0529327392578,
+          "matrix(1.09851, 0.0571628, -0.0571628, 1.09851, 7.32781, -6.01877)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -54.302154541015625,
+          65.6204605102539,
+          537.4710083007812,
+          303.97979736328125,
+          "matrix(1.10469, 0.0288067, -0.0288067, 1.10469, 17.9333, 6.58301)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548778935,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 7109,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -5.318820953369141,
+          89.13187408447266,
+          413.2171630859375,
+          235.92269897460938,
+          "matrix(1.09936, 0.0373736, -0.0373736, 1.09936, 4.78976, -3.93412)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -79.173095703125,
+          67.30756378173828,
+          539.910888671875,
+          302.2523498535156,
+          "matrix(1.11477, -0.0196855, 0.0196855, 1.11477, -5.71767, 7.40638)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548779660,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 7834,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -5.853630065917969,
+          93.92689514160156,
+          410.0054016113281,
+          229.84922790527344,
+          "matrix(1.09981, 0.0206729, -0.0206729, 1.09981, 2.64907, -2.17584)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -107.48298645019531,
+          50.36266326904297,
+          545.4825439453125,
+          321.0907287597656,
+          "matrix(1.10064, -0.0666917, 0.0666917, 1.10064, -31.2417, -0.119308)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548780367,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 8541,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -6.437166213989258,
+          99.76026153564453,
+          405.9955139160156,
+          222.43463134765625,
+          "matrix(1.1, 0.000472875, -0.000472875, 1.1, 0.0605915, -0.0497674)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -131.21453857421875,
+          36.28874969482422,
+          549.2597045898438,
+          336.3578796386719,
+          "matrix(1.087, -0.105991, 0.105991, 1.087, -53.0847, -6.55965)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548781075,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 9249,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -10.757143020629883,
+          98.41383361816406,
+          409.6639709472656,
+          229.2108917236328,
+          "matrix(1.09984, -0.0189258, 0.0189258, 1.09984, -2.42516, 1.99193)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -135.44540405273438,
+          33.79347229003906,
+          549.84423828125,
+          339.02587890625,
+          "matrix(1.08439, -0.112981, 0.112981, 1.08439, -57.0233, -7.72093)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548781791,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 9965,
+      "image": {
+        "file": "sim/frames/11-motion-1798548733799-2.png",
+        "sha256": "919f5457308510f1cad8850f75c455152d360db0d4babb9a4ff0210fdb6baf5c"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -14.592741012573242,
+          97.10399627685547,
+          412.9572448730469,
+          235.42642211914062,
+          "matrix(1.09941, -0.0360037, 0.0360037, 1.09941, -4.61412, 3.78986)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -120.99885559082031,
+          42.331398010253906,
+          547.7364501953125,
+          329.84759521484375,
+          "matrix(1.09308, -0.08909, 0.08909, 1.09308, -43.6306, -3.77215)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548783521,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 11695,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -19.233854293823242,
+          95.53469848632812,
+          416.8643493652344,
+          242.97991943359375,
+          "matrix(1.09852, -0.0569592, 0.0569592, 1.09852, -7.30168, 5.99731)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -67.57267761230469,
+          74.29448699951172,
+          537.306884765625,
+          294.35137939453125,
+          "matrix(1.1199, -0.000406445, 0.000406445, 1.1199, 4.58075, 10.4428)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548784246,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 12420,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -19.245899200439453,
+          95.53064727783203,
+          416.8743896484375,
+          242.99957275390625,
+          "matrix(1.09852, -0.057014, 0.057014, 1.09852, -7.30871, 6.00309)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -62.252052307128906,
+          70.94730377197266,
+          537.4041137695312,
+          298.094970703125,
+          "matrix(1.11408, 0.0113941, -0.0113941, 1.11408, 9.95, 8.96745)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548784952,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 13126,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -18.18560028076172,
+          95.88755798339844,
+          415.98956298828125,
+          241.2707061767578,
+          "matrix(1.09876, -0.0521977, 0.0521977, 1.09876, -6.69082, 5.49558)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -42.8549690246582,
+          58.25068664550781,
+          537.2119750976562,
+          311.95867919921875,
+          "matrix(1.09091, 0.0529857, -0.0529857, 1.09091, 29.251, 3.20269)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548785659,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 13833,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -16.022018432617188,
+          96.61880493164062,
+          414.16973876953125,
+          237.748779296875,
+          "matrix(1.09918, -0.0424227, 0.0424227, 1.09918, -5.43714, 4.46585)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -21.57660675048828,
+          45.430747985839844,
+          535.702880859375,
+          325.3385925292969,
+          "matrix(1.0646, 0.0952839, -0.0952839, 1.0646, 49.7748, -2.92729)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548786384,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 14558,
+      "image": {
+        "file": "sim/frames/11-motion-1798548733799-3.png",
+        "sha256": "5170956cc567dd84213311c8279831ed46c026912977c42b30f74f97b7b6e862"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -12.658084869384766,
+          97.7632827758789,
+          411.3031921386719,
+          232.28829956054688,
+          "matrix(1.09966, -0.0273629, 0.0273629, 1.09966, -3.50648, 2.88008)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -13.334678649902344,
+          40.752174377441406,
+          534.7870483398438,
+          330.0459899902344,
+          "matrix(1.0542, 0.110793, -0.110793, 1.0542, 57.5588, -5.25218)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548788109,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 16283,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -5.893642425537109,
+          94.30486297607422,
+          409.74896240234375,
+          229.36962890625,
+          "matrix(1.09983, 0.0193602, -0.0193602, 1.09983, 2.48083, -2.03766)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -51.41816711425781,
+          63.730979919433594,
+          537.4443359375,
+          306.0439453125,
+          "matrix(1.10124, 0.0349961, -0.0349961, 1.10124, 20.804, 5.72561)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548788835,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 17009,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -5.341571807861328,
+          89.32694244384766,
+          413.0880432128906,
+          235.67599487304688,
+          "matrix(1.09939, 0.0366925, -0.0366925, 1.09939, 4.70244, -3.8624)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -65.96511840820312,
+          73.49633026123047,
+          537.3001708984375,
+          295.2459716796875,
+          "matrix(1.11842, 0.00308102, -0.00308102, 1.11842, 6.18494, 10.092)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548789560,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 17734,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -4.923490524291992,
+          85.8507308959961,
+          415.3702392578125,
+          240.06710815429688,
+          "matrix(1.09891, 0.0488516, -0.0488516, 1.09891, 6.26163, -5.14305)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -70.32042694091797,
+          72.63739013671875,
+          537.9401245117188,
+          296.2319641113281,
+          "matrix(1.11872, -0.00497328, 0.00497328, 1.11872, 2.14964, 9.72603)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548790268,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 18442,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -4.672458648681641,
+          83.86520385742188,
+          416.65521240234375,
+          242.57034301757812,
+          "matrix(1.09858, 0.0558171, -0.0558171, 1.09858, 7.15515, -5.87696)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -91.8943862915039,
+          59.67372512817383,
+          542.5542602539062,
+          310.7976989746094,
+          "matrix(1.10871, -0.0408191, 0.0408191, 1.10871, -17.1172, 4.04525)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548790976,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 19150,
+      "image": {
+        "file": "sim/frames/11-motion-1798548733799-4.png",
+        "sha256": "d6c43bd164f0f851a461c64a1ad999f23edbf91a3cb4f3b20568642d74a7b353"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -4.6091156005859375,
+          83.37515258789062,
+          416.97027587890625,
+          243.1876220703125,
+          "matrix(1.09849, 0.0575386, -0.0575386, 1.09849, 7.37603, -6.05838)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -120.43293762207031,
+          42.66686248779297,
+          547.6475219726562,
+          329.4841613769531,
+          "matrix(1.09341, -0.0881529, 0.0881529, 1.09341, -43.1092, -3.6184)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548792692,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 20866,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -5.1580810546875,
+          87.77349090576172,
+          414.11297607421875,
+          237.63961791992188,
+          "matrix(1.09919, 0.0421205, -0.0421205, 1.09919, 5.3984, -4.43403)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -124.69834899902344,
+          40.14030456542969,
+          548.3062133789062,
+          332.21624755859375,
+          "matrix(1.09091, -0.0952135, 0.0952135, 1.09091, -47.0452, -4.77893)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548793419,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 21593,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -5.670007705688477,
+          92.22892761230469,
+          411.1515197753906,
+          232.0021514892578,
+          "matrix(1.09968, 0.0265769, -0.0265769, 1.09968, 3.40574, -2.79734)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -96.10702514648438,
+          57.15266799926758,
+          543.3797607421875,
+          313.59906005859375,
+          "matrix(1.1066, -0.0478141, 0.0478141, 1.1066, -20.9171, 2.92486)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548794147,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 22321,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -6.254194259643555,
+          97.851318359375,
+          407.3199462890625,
+          224.86407470703125,
+          "matrix(1.09998, 0.0070691, -0.0070691, 1.09998, 0.9058, -0.743988)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -72.0557632446289,
+          71.59152221679688,
+          538.3347778320312,
+          297.416748046875,
+          "matrix(1.11796, -0.00785744, 0.00785744, 1.11796, 0.611628, 9.27255)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548794871,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 23045,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -9.430566787719727,
+          98.86936950683594,
+          408.511962890625,
+          227.0668182373047,
+          "matrix(1.09992, -0.0130687, 0.0130687, 1.09992, -1.67458, 1.37544)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -66.7044906616211,
+          74.00867462158203,
+          537.2737426757812,
+          294.6708679199219,
+          "matrix(1.11928, 0.00141165, -0.00141165, 1.11928, 5.43237, 10.3168)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548795580,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 23754,
+      "image": {
+        "file": "sim/frames/11-motion-1798548733799-5.png",
+        "sha256": "f8b5cb5d29299a08f03bfe31b51923716dbf6d09f1ccd654974e348408cb5876"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -13.620073318481445,
+          97.43509674072266,
+          412.12750244140625,
+          233.84793090820312,
+          "matrix(1.09954, -0.0316526, 0.0316526, 1.09954, -4.05633, 3.33171)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -54.304054260253906,
+          65.6217041015625,
+          537.4710083007812,
+          303.9784240722656,
+          "matrix(1.10469, 0.0288027, -0.0288027, 1.10469, 17.9315, 6.58357)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548797261,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 25435,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -18.961206436157227,
+          95.62638092041016,
+          416.63726806640625,
+          242.53518676757812,
+          "matrix(1.09859, -0.0557191, 0.0557191, 1.09859, -7.14258, 5.86664)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -13.585844039916992,
+          40.89250183105469,
+          534.8175048828125,
+          329.90625,
+          "matrix(1.05452, 0.110327, -0.110327, 1.05452, 57.3229, -5.18172)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548797988,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 26162,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -19.361160278320312,
+          95.49191284179688,
+          416.97027587890625,
+          243.1876220703125,
+          "matrix(1.09849, -0.0575386, 0.0575386, 1.09849, -7.37603, 6.05838)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -18.49094581604004,
+          43.6611328125,
+          535.380615234375,
+          327.130859375,
+          "matrix(1.06072, 0.101146, -0.101146, 1.06072, 52.6994, -3.80078)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548798714,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 26888,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -18.6844425201416,
+          95.71952056884766,
+          416.40643310546875,
+          242.08389282226562,
+          "matrix(1.09865, -0.0544615, 0.0544615, 1.09865, -6.98124, 5.73411)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -38.90654373168945,
+          55.78767013549805,
+          537.0298461914062,
+          314.58056640625,
+          "matrix(1.08609, 0.0610891, -0.0610891, 1.08609, 33.1084, 2.05059)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548799439,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 27613,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -16.86890983581543,
+          96.33210754394531,
+          414.8843078613281,
+          239.12644958496094,
+          "matrix(1.09903, -0.0462405, 0.0462405, 1.09903, -5.92674, 4.86799)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -60.004371643066406,
+          69.42340087890625,
+          537.4442138671875,
+          299.78814697265625,
+          "matrix(1.11144, 0.01637, -0.01637, 1.11144, 12.2177, 8.29013)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548800152,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 28326,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -13.78807258605957,
+          97.37785339355469,
+          412.2710876464844,
+          234.1204376220703,
+          "matrix(1.09952, -0.0324031, 0.0324031, 1.09952, -4.15255, 3.41074)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -67.33302307128906,
+          74.43907928466797,
+          537.2511596679688,
+          294.1871032714844,
+          "matrix(1.12, -8.12983e-06, 8.12983e-06, 1.12, 4.79255, 10.5053)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548800859,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 29033,
+      "image": {
+        "file": "sim/frames/11-motion-1798548733799-6.png",
+        "sha256": "c1e9002dbd3a6bd49210f41ea821310e0a96fdad50ad68b4a9955e842c9690f8"
+      },
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -9.847892761230469,
+          98.7259292602539,
+          408.8750915527344,
+          227.74102783203125,
+          "matrix(1.0999, -0.0149086, 0.0149086, 1.0999, -1.91036, 1.56909)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -77.21721649169922,
+          68.48390197753906,
+          539.4846801757812,
+          300.92730712890625,
+          "matrix(1.11566, -0.0164353, 0.0164353, 1.11566, -3.97489, 7.92023)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548802517,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 30691,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -5.5569000244140625,
+          91.21078491210938,
+          411.8341064453125,
+          233.29193115234375,
+          "matrix(1.09959, 0.0301223, -0.0301223, 1.09959, 3.86017, -3.17059)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -133.64639282226562,
+          34.85395050048828,
+          549.5989990234375,
+          337.89349365234375,
+          "matrix(1.08551, -0.110009, 0.110009, 1.08551, -55.3469, -7.22665)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548803243,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 31417,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -5.089122772216797,
+          87.20108795166016,
+          414.4885559082031,
+          238.36264038085938,
+          "matrix(1.09911, 0.0441229, -0.0441229, 1.09911, 5.65517, -4.64493)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -134.06922912597656,
+          34.604637145996094,
+          549.6571044921875,
+          338.1598815917969,
+          "matrix(1.08524, -0.110708, 0.110708, 1.08524, -55.7407, -7.34276)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548803973,
+      "i": 11,
+      "run": 1798548733799,
+      "elapsed": 32147,
+      "packageSourceSha256": "a8f65a97365574c6f6eeecfc0b987feddd7f3a807fdeef617254a1bd3f4f6fad",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -4.757480621337891,
+          84.52979278564453,
+          416.22662353515625,
+          241.73291015625,
+          "matrix(1.0987, 0.053484, -0.053484, 1.0987, 6.85583, -5.63111)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -114.9432601928711,
+          45.92469024658203,
+          546.7598876953125,
+          325.94403076171875,
+          "matrix(1.09653, -0.0790595, 0.0790595, 1.09653, -38.0633, -2.13064)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    }
+  ],
+  "pauses": [
+    {
+      "time": 1798548804603,
+      "i": 11,
+      "run": 1798548733799,
+      "reason": "rules",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -4.726739883422852,
+          84.28855895996094,
+          416.38238525390625,
+          242.0369110107422,
+          "matrix(1.09866, 0.0543307, -0.0543307, 1.09866, 6.96445, -5.72033)",
+          "paused",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -43.34375,
+          79.6953125,
+          479.6875,
+          262.6640625,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": false,
+      "active": false,
+      "quiet": true,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    },
+    {
+      "time": 1798548805325,
+      "i": 11,
+      "run": 1798548733799,
+      "reason": "close",
+      "route": "pages/points/index",
+      "layout": [
+        [
+          12,
+          110,
+          369,
+          202.0546875,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ],
+        [
+          96,
+          167.296875,
+          30.046875,
+          53.7578125,
+          "none",
+          "running",
+          "0s",
+          "1",
+          "1"
+        ]
+      ],
+      "layers": [
+        [
+          -4.6146087646484375,
+          83.4174575805664,
+          416.943115234375,
+          243.13436889648438,
+          "matrix(1.0985, 0.05739, -0.05739, 1.0985, 7.35696, -6.04271)",
+          "running",
+          "7s",
+          "infinite",
+          "1"
+        ],
+        [
+          -128.70664978027344,
+          37.7698974609375,
+          548.9003295898438,
+          334.7685241699219,
+          "matrix(1.08852, -0.101844, 0.101844, 1.08852, -50.7565, -5.87319)",
+          "running",
+          "5.5s",
+          "infinite",
+          "1"
+        ],
+        [
+          -285.7820129394531,
+          19.078125,
+          292.99371337890625,
+          404.109375,
+          "matrix(1, 0, -0.286745, 1, 0, 0)",
+          "running",
+          "0s",
+          "1",
+          "0"
+        ]
+      ],
+      "ambient": true,
+      "active": false,
+      "quiet": false,
+      "intro": false,
+      "flash": false,
+      "loaded": true,
+      "show": true,
+      "intersect": true,
+      "low": false
+    }
+  ]
+}

@@ -7,7 +7,7 @@
  <view wx:if="{{loading && !points && !taskRows.length}}" class="page-read-loading" aria-role="status" aria-label="正在加载积分"><view class="page-read-loading__indicator"/></view>
  <button wx:if="{{guideMode && points}}" class="guide-balance" bindtap="openLedger"><text>我的积分</text><text>{{points.projection.available}} <text>›</text></text></button>
  <view wx:if="{{points && !guideMode}}" class="points-hero">
-  <card-foil tone="member" intro="{{true}}" quiet="{{rulesOpen || giftSelected !== null || suggestionOpen}}"/>
+  <card-foil id="points-foil" tone="member" intro="{{true}}" quiet="{{rulesOpen || giftSelected !== null || suggestionOpen}}"/>
   <view class="points-hero__content">
    <text class="points-hero__eyebrow">CISME MEMBERS CLUB</text>
    <view class="points-hero__total">
