@@ -19,7 +19,7 @@ type Grant={
   schemaVersion:1;enabled:true;environment:'production'|'test';mode:'wdt-yto-tracking';
   appId:string;merchantId:string;actorId:string;approvalReference:string;wdtScope:string;
   startsAt:string;expiresAt:string;plan:'free'|'prepaid';noOverage:true;autoRenew:false;
-  maxQueries:number;customer:string;key:string;
+  maxQueries:number;maxParcels?:number;customer:string;key:string;
   historical?:{approvalReference:string;parcels:HistoricalParcel[]};
   existing?:{approvalReference:string;inTransitSince:string;warehouseVerifiedAt:string};
 };
@@ -49,12 +49,13 @@ export function kuaidi100Profile(config:AppConfig,raw:string,now=Date.now()):Gra
   const identity=config.commerce.fulfillment;
   if(!identity||!matches(config.contacts.hashKey,hex)||!exact(p,['schemaVersion','enabled','environment','mode','appId',
     'merchantId','actorId','approvalReference','wdtScope','startsAt','expiresAt','plan','noOverage','autoRenew',
-    'maxQueries','customer','key','existing','historical'])||p.enabled!==true||p.schemaVersion!==1||p.mode!=='wdt-yto-tracking'||
+    'maxQueries','maxParcels','customer','key','existing','historical'])||p.enabled!==true||p.schemaVersion!==1||p.mode!=='wdt-yto-tracking'||
     (config.env!=='production'&&config.env!=='test')||p.environment!==config.env||
     !identity.appId||!identity.merchantId||p.appId!==identity.appId||p.merchantId!==identity.merchantId||
     !matches(p.actorId,uuid)||!matches(p.approvalReference,ref)||!matches(p.wdtScope,hex)||
     !(instant(p.startsAt)<=now&&now<instant(p.expiresAt))||(p.plan!=='free'&&p.plan!=='prepaid')||
     p.noOverage!==true||p.autoRenew!==false||!Number.isSafeInteger(p.maxQueries)||p.maxQueries<1||p.maxQueries>2147483647||
+    (p.maxParcels!==undefined&&(!Number.isSafeInteger(p.maxParcels)||p.maxParcels<1||p.maxParcels>p.maxQueries))||
     !matches(p.customer,token)||!matches(p.key,token))return;
   const prior=p.existing;
   if(prior!==undefined&&(!exact(prior,['approvalReference','inTransitSince','warehouseVerifiedAt'])||
@@ -203,7 +204,13 @@ export async function runKuaidi100Cycle(config:AppConfig,pool:pg.Pool,sync:Sync,
         [row.id,row.revision,parcel?.tag??null]);
     }
     if(!await complete(c))return;
+    // The prepaid allowance counts distinct waybills; polling an admitted
+    // parcel during its 14-day watch uses only the separate request budget.
+    // The grant row lock serializes admissions, including failed first calls.
+    const full=p.maxParcels!==undefined&&(await c.query(`SELECT count(*) >= $1::integer AS full
+      FROM commerce_kuaidi100_watch WHERE first_check_at >= $2`,[p.maxParcels,p.startsAt])).rows[0].full;
     const row=(await c.query<Candidate>(candidate+unique+
+      (full?' AND k.first_check_at IS NOT NULL':'')+
       ' AND k.next_check_at<=clock_timestamp() ORDER BY k.next_check_at,s.id LIMIT 1'+lock,scope)).rows[0];
     if(!row)return;
     const parcel=await resolve(c,row);
@@ -220,7 +227,8 @@ export async function runKuaidi100Cycle(config:AppConfig,pool:pg.Pool,sync:Sync,
       AND lease_id IS NULL AND used_queries<max_queries AND expires_at>clock_timestamp() RETURNING lease_id`,[ref,lease]);
     if(!debit.rowCount)return;
     // A crash cannot refund a charge or create an immediate retry.
-    await c.query(`UPDATE commerce_kuaidi100_watch SET next_check_at=clock_timestamp()+interval '61 minutes'
+    await c.query(`UPDATE commerce_kuaidi100_watch SET first_check_at=coalesce(first_check_at,clock_timestamp()),
+      next_check_at=clock_timestamp()+interval '61 minutes'
       WHERE shipment_id=$1`,[row.id]);
     return {row,lease,number:parcel.number,payment:parcel.payment};
   });
@@ -259,8 +267,6 @@ export async function runKuaidi100Cycle(config:AppConfig,pool:pg.Pool,sync:Sync,
     const budget=completed.rows[0];
     if(!budget||budget.stopped_reason)return 'stopped';
     if(!budget.active||reason==='changed'||!current())return 'changed';
-    if(result)await c.query(`UPDATE commerce_kuaidi100_watch SET first_check_at=coalesce(first_check_at,clock_timestamp())
-      WHERE shipment_id=$1 AND parcel_revision=$2`,[row.id,row.revision]);
     if(reason==='phone'||reason==='parcel'){
       await c.query('UPDATE commerce_kuaidi100_watch SET next_check_at=NULL WHERE shipment_id=$1 AND parcel_revision=$2',
         [row.id,row.revision]);

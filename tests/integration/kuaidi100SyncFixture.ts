@@ -12,7 +12,7 @@ const config={env:'test',commerce:{fulfillment:{appId,merchantId}},contacts:{has
 const hour=3600000,ago=(hours:number)=>new Date(Date.now()-hours*hour).toISOString();
 const observed=(state='in_transit')=>({observedAt:ago(0),events:state?[{time:ago(0.25),state,message:''}]:[]});
 
-export async function kdScenario(pool:pg.Pool,scenario:'worker'|'conflicts'|'denied'|'prior'|'quota'|'revoked'|'age'|'historical'|'historyHold'){
+export async function kdScenario(pool:pg.Pool,scenario:'worker'|'conflicts'|'denied'|'prior'|'quota'|'revoked'|'age'|'historical'|'historyHold'|'parcels'){
   const actorId=randomUUID(),buyer=randomUUID(),product=randomUUID(),sku=randomUUID(),address=randomUUID();
   const history=scenario==='historical'||scenario==='historyHold';
   const grant={schemaVersion:1,enabled:true,environment:'test',mode:'wdt-yto-tracking',actorId,
@@ -22,7 +22,7 @@ export async function kdScenario(pool:pg.Pool,scenario:'worker'|'conflicts'|'den
   let raw=JSON.stringify(grant);
   const parse=(patch:Record<string,unknown>)=>kuaidi100Profile(config,JSON.stringify({...grant,...patch}));
   for(const invalid of [{enabled:false},{autoRenew:true},{plan:'uncapped'},{noOverage:false},{maxQueries:0},
-    {maxQueries:1.5},{startsAt:ago(-2)},{expiresAt:ago(1)},{environment:'production'},{merchantId:'99999999'},
+    {maxParcels:0},{maxParcels:1.5},{maxParcels:17},{maxQueries:1.5},{startsAt:ago(-2)},{expiresAt:ago(1)},{environment:'production'},{merchantId:'99999999'},
     {endpoint:'https://example.invalid'},{existing:{inTransitSince:ago(10)}},{wdtScope:'*'},{customer:''}])
     assert.equal(parse(invalid),undefined);
   assert.equal(parse({plan:'prepaid'})?.plan,'prepaid');
@@ -173,6 +173,18 @@ export async function kdScenario(pool:pg.Pool,scenario:'worker'|'conflicts'|'den
     assert.equal(await run(),'idle');assert.equal(calls,1);return;
   }
   const one=await seed(1);
+  if(scenario==='parcels'){
+    raw=JSON.stringify({...grant,maxParcels:1});
+    assert.equal(await run(async()=>{throw Error('Synthetic connection loss');}),'unavailable');
+    await seed(2);
+    assert.equal(await run(),'idle');
+    await due();
+    assert.equal(await run(async()=>observed('delivered')),'saved');
+    assert.equal((await snapshots())[0].shipment_id,one.id);
+    assert.equal(await run(),'idle');
+    assert.equal(calls,2);assert.equal((await budget()).used_queries,2);
+    return;
+  }
   if(scenario==='revoked'){
     assert.equal(await run(async()=>{raw='{}';return observed();}),'changed');
     assert.equal((await snapshots()).length,0);
