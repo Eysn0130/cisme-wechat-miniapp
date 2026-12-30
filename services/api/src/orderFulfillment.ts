@@ -91,7 +91,9 @@ export class OrderFulfillmentService {
         parcelRevision:parcel.correctionId??row.shipping_sync_id},!!row.receipt_confirmed_at):null;
     const deliveryEvents=snapshot?.events.map(({time,state,label})=>({time,...(state?{state}:{}),...(label?{label}:{})}));
     return {id:row.id,orderId:row.order_id,deliveryMethod:row.delivery_method,carrierCode:parcel.carrierCode??null,carrierName:parcel.correctedCarrierName??row.carrier_name,
-      trackingNumber:parcel.trackingNumber??null,logisticsState,version:row.version,
+      // A disputed number may identify another customer's parcel. Keep it
+      // available only to the fulfillment operator for reconciliation.
+      trackingNumber:sync.parcel_review&&!management?null:parcel.trackingNumber??null,logisticsState,version:row.version,
       ...(deliveryEvents?.length?{deliveryEvents}:{}),
       shippedAt:row.shipped_at.toISOString(),deliveredAt:sync.parcel_review?null:(row.delivered_at??sync.signed_at)?.toISOString()??null,
       autoReceiptAt:row.delivery_method==='express'?null:new Date(row.shipped_at.getTime()+autoReceiptHours*3_600_000).toISOString(),

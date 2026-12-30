@@ -5731,6 +5731,9 @@ components:
       properties:
         orderId: {$ref: '#/components/schemas/Uuid'}
         logisticsState: {type: string, enum: [not_ready, awaiting_dispatch, shipped, delivered, exception]}
+        trackingNumber:
+          type: [string, 'null']
+          description: A disputed parcel number is withheld from buyer views until reconciliation.
         deliveryEvents:
           type: array
           description: Newest-first scan times and normalized statuses for the current undisputed waybill. Omitted when unavailable. A carrier scan does not confirm buyer receipt or payment settlement.

@@ -1563,6 +1563,8 @@ it('reads back a corrected WeChat parcel without rewriting dispatch, settlement 
   expect(historical.events).toEqual(expectedScans.map(event=>({...event,message:''})));
   await expect(service.trackingMine(buyer,order.id,true)).rejects.toMatchObject({code:'LOGISTICS_ACTIVE_SESSION_REQUIRED'});
   await pool.query("INSERT INTO commerce_wdt_review VALUES($1,'WDT_PARCEL_CONFLICT',false,now())",[order.id]);
+  expect(await service.detailMine(buyer,order.id)).toMatchObject({trackingNumber:null,logisticsState:'exception'});
+  expect(await service.detailManagement(actor,order.id)).toMatchObject({trackingNumber:initial});
   expect(await service.detailMine(buyer,order.id)).not.toHaveProperty('deliveryEvents');
   expect(await service.detailManagement(actor,order.id)).not.toHaveProperty('deliveryEvents');
   await expect(service.trackingMine(buyer,order.id)).rejects.toMatchObject({code:'LOGISTICS_BINDING_CHANGED'});
