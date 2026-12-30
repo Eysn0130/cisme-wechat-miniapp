@@ -5,6 +5,7 @@ import type {AppConfig} from '@cisme/config';
 import {sharingOfficerAgreement,sharingOfficerProfitAgreement,sharingOfficerWalletAgreement,type Capability} from '@cisme/contracts';
 import {AuthorityService,memberAdministrationCapabilities,matchesMemberAdministrationRoot,requireActiveMemberWithClient} from './authority.js';
 import {transaction,type DbClient} from './db.js';
+import {aigerongCatalog} from './aigerongCatalog.js';
 import {sharingWalletSql,sharingWalletResult} from './sharingWalletTotals.js';
 import {commissionBuckets,roundedCommissionCents,sharingProfitAmounts} from './commissionPolicy.js';
 import {sharingFail as fail,sharingText as text,sharingId as id,sharingInt as int,sharingPolicyInput} from './sharingOfficerPolicy.js';
@@ -107,6 +108,7 @@ async function recordProfitConsent(client:DbClient,actor:string,document:Agreeme
 }
 export const currentSharingPolicySql=`SELECT p.* FROM sharing_policy p ORDER BY p.version DESC LIMIT 1`;
 export const sharingQualificationProduct='aigerong-scalp-repair-essence-100';
+const qualifyingSet=aigerongCatalog.find(item=>item.id==='05')!;
 export async function pendingSharingReferrer(client:DbClient,buyer:string,enabled:boolean){
  const row=(await client.query(`SELECT o.referral_code AS code,m.display_name AS label,i.id AS id,
      $2::boolean AND o.state='active' AND m.status='active'
@@ -135,9 +137,13 @@ export async function officerShareLink(client: DbClient, owner: string, productC
 /** Paid canonical product units, excluding units reserved by an open return or
  * already refunded. Unallocated external refunds require reconciliation first. */
 export async function sharingQualification(client:DbClient,memberId:string){
- const row=(await client.query<{met:boolean}>(`SELECT EXISTS(SELECT 1 FROM commerce_order_line l
+ // An earned purchase uses its immutable order line (even after delisting).
+ // The next purchase, in contrast, needs a currently published catalog SKU.
+ const row=(await client.query<{met:boolean;code:string;amount:number}>(`WITH earned AS (
+   SELECT true AS met,l.product_code AS code,l.unit_price_cents AS amount FROM commerce_order_line l
    JOIN commerce_order o ON o.id=l.order_id JOIN commission_payment_inbox p ON p.order_id=o.id AND p.state='applied'
-   WHERE o.member_id=$1 AND o.status='paid' AND o.transaction_source_kind='verified_commerce' AND l.product_code=$2 AND l.unit_price_cents>0
+   WHERE o.member_id=$1 AND o.status='paid' AND o.transaction_source_kind='verified_commerce' AND l.unit_price_cents>0
+   AND (l.product_code=$2 OR (l.product_code=$3 AND l.sku_code=$4))
    AND l.quantity>COALESCE((SELECT sum((x->>'quantity')::integer) FROM commerce_aftersale_case c
      LEFT JOIN commission_refund_intent i ON i.request_id=c.refund_request_id
      CROSS JOIN LATERAL jsonb_array_elements(c.lines) x
@@ -146,8 +152,17 @@ export async function sharingQualification(client:DbClient,memberId:string){
    AND NOT EXISTS(SELECT 1 FROM commission_refund_intent i WHERE i.order_id=o.id AND i.request_id IS NULL AND i.state<>'closed')
    AND NOT EXISTS(SELECT 1 FROM commerce_refund_request r WHERE r.order_id=o.id AND r.state IN ('requested','approved')
      AND NOT EXISTS(SELECT 1 FROM commerce_aftersale_case c WHERE c.refund_request_id=r.id))
- ) AS met`,[memberId,sharingQualificationProduct])).rows[0];
- return {met:row?.met===true,productCode:sharingQualificationProduct,quantity:1,priceCents:29800};
+   ORDER BY o.created_at DESC,l.id LIMIT 1
+ ), offer AS (
+   SELECT false AS met,c.code,pr.amount_cents AS amount FROM catalog_product c
+   JOIN catalog_sku s ON s.product_id=c.id AND s.active
+   JOIN catalog_price pr ON pr.sku_id=s.id
+   WHERE c.source_kind='admin' AND c.publication_status='published' AND c.qualification_status='eligible'
+   AND (c.code=$2 OR (c.code=$3 AND s.code=$4 AND pr.amount_cents=$5))
+   ORDER BY (c.code=$3) DESC,s.sort_order,s.id LIMIT 1
+ ) SELECT * FROM earned UNION ALL SELECT * FROM offer WHERE NOT EXISTS(SELECT 1 FROM earned)`,
+ [memberId,sharingQualificationProduct,qualifyingSet.code,qualifyingSet.sku.code,qualifyingSet.sku.priceCents])).rows[0];
+ return {met:row?.met===true,productCode:row?.code??null,quantity:1,priceCents:row?.amount??null};
 }
 // A pause, an expired merchant grant, or removal of payment credentials
 // cannot turn deployed sharing-officer payments back into new bank wires.
@@ -601,7 +616,7 @@ export class SharingOfficerService {
     if(officer?.state==='promotion_only'&&!rootException)fail('SHARING_OFFICER_INACTIVE','分享官资格当前不可推广',403);
     const effectiveOn=this.effectiveAgreementDate();
     if(this.bankPayoutRetired&&!effectiveOn)fail('SHARING_AGREEMENT_NOT_EFFECTIVE','分享官申请暂未开放',409);
-    if(!rootException&&!(await sharingQualification(client,actor)).met)fail('SHARING_PURCHASE_REQUIRED','购买精华套组1组后可申请；退款或售后中的商品暂不计入',409);
+    if(!rootException&&!(await sharingQualification(client,actor)).met)fail('SHARING_PURCHASE_REQUIRED','请先购买指定商品，退款或售后中的商品暂不计入',409);
     const document=effectiveOn?applicationAgreement(effectiveOn,this.bankPayoutRetired,legacyTransferFixture(this.config)):null;
     if(document)requireAcceptance(input,document);
     else if(this.bankPayoutRetired||rootException||input.agreement!==undefined||officer?.v2_application_version)
@@ -907,7 +922,7 @@ export class SharingOfficerService {
     if(!allowed[row.state]?.includes(desired))fail('SHARING_STATE_INVALID','当前不能切换到此资格状态');
     const approving=row.state==='pending'&&desired==='active';
     if(approving&&!(await sharingQualification(client,target)).met)
-      fail('SHARING_PURCHASE_REQUIRED','该会员的精华套组购买条件未达成，请核对退款及售后状态',409);
+      fail('SHARING_PURCHASE_REQUIRED','该会员的购买条件未达成，请核对退款及售后状态',409);
     const reason=text(approving?input.reason??'':input.reason,'处理依据',approving?0:2);
     const updated=(await client.query('UPDATE sharing_officer SET state=$2,review_reason=$3,version=version+1,updated_at=clock_timestamp() WHERE member_id=$1 RETURNING *',[target,desired,reason])).rows[0];
     if(desired==='terminated'){

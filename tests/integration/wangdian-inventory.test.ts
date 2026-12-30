@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import { resetDatabase, testPool } from '@cisme/testkit';
 import type { WdtCall } from '../../services/worker/src/wangdianClient.js';
-import { applyWdtStock, refreshWdtInventory, type WdtInventoryTarget } from '../../services/worker/src/wangdianInventory.js';
-import { cismeWdtMapping, cismeWdtStockProducts } from '../../services/worker/src/wangdianProducts.js';
+import { applyWdtStock, refreshWdtInventory, reviewWdtV4OpeningStock, type WdtInventoryTarget } from '../../services/worker/src/wangdianInventory.js';
+import { transaction } from '../../services/api/src/db.js';
+import { cismeWdtMapping, cismeWdtStockProducts, cismeWdtV4Mapping, wdtV4KitSha256 } from '../../services/worker/src/wangdianProducts.js';
 import { syncWdtStock } from '../../services/worker/src/wangdianSync.js';
 
 const pool = testPool();
@@ -139,4 +140,47 @@ it('commits before ACK and serializes concurrent delivery, stale counters and re
   expect(await applyWdtStock(pool, target, { ...stock, stockChangeCount: 42, syncStock: 100 })).toBe(true);
   expect(await levels()).toEqual([[4, 2, 2], [2, 1, 2]]);
   expect(await evidence()).toEqual({ snapshots: 7, adjustments: 2, audits: 2, events: 2 });
+});
+
+it('uses the approved V4 composition while preserving unshipped and reserved legacy orders',async()=>{
+  const approved={...target,approvedKitSha256:wdtV4KitSha256};
+  const call=inventory([20,9,20,100,100,20]);
+  const incomplete=await refreshWdtInventory(pool,call,approved);
+  expect(incomplete.warnings).toContain('WDT_STOCK_MAPPING_INCOMPLETE');
+  expect(incomplete.lowered).toBe(0);
+  // Retire only the unreserved old quotas. Existing reservations (2+1) plus
+  // the paid but unshipped legacy order still consume four conditioners.
+  await pool.query('UPDATE catalog_sku SET active=false WHERE id=ANY($1::uuid[])',[[shampooId,essenceId]]);
+  const ids=new Map<string,string>();
+  for(const [code,sku] of Object.entries(cismeWdtV4Mapping)){
+    if(!sku.offer)continue;
+    const id=randomUUID();
+    ids.set(code,id);
+    await pool.query(`INSERT INTO catalog_sku(id,product_id,code,label,created_by,updated_by)
+      VALUES($1,$2,$3,$3,'fixture','fixture')`,[id,product,code]);
+    await pool.query(`INSERT INTO catalog_inventory_level(sku_id,stock_on_hand,updated_by)
+      VALUES($1,0,'fixture')`,[id]);
+  }
+  const caps=Object.fromEntries([...ids.keys()].map(code=>[code,code==='AIGERONG_V4_05'?10:0]));
+  const review=()=>transaction(pool,db=>reviewWdtV4OpeningStock(db,approved,caps),'SERIALIZABLE');
+  const opening=await review();
+  expect(opening.targets.get('AIGERONG_V4_05')).toBe(5);
+  expect(opening.targets.get(shampoo.specId)).toBe(2);
+  expect(opening.targets.get(essence.specId)).toBe(1);
+  expect(await levels()).toEqual([[8,2,1],[6,1,1]]);
+  expect((await evidence()).adjustments).toBe(0);
+  await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=10,version=2 WHERE sku_id=$1',[ids.get('AIGERONG_V4_05')]);
+  await expect(review()).rejects.toThrow('WDT_OPENING_ALREADY_ALLOCATED');
+  const plan=await refreshWdtInventory(pool,call,approved);
+  expect(plan).toEqual({observed:6,lowered:3,warnings:['WDT_STOCK_PENDING_DISPATCH']});
+  expect((await pool.query('SELECT stock_on_hand FROM catalog_inventory_level WHERE sku_id=$1',
+    [ids.get('AIGERONG_V4_05')])).rows[0].stock_on_hand).toBe(5);
+  expect((await levels()).map(([n,r])=>[n,r])).toEqual([[2,2],[1,1]]);
+  expect((await refreshWdtInventory(pool,call,approved)).lowered).toBe(0);
+  // Cancellation frees a hold but must not give an unpublished SKU a quota.
+  await pool.query('UPDATE catalog_inventory_level SET reserved_quantity=1,version=version+1 WHERE sku_id=$1',[shampooId]);
+  expect((await refreshWdtInventory(pool,call,approved)).lowered).toBe(1);
+  expect((await levels()).map(([n,r])=>[n,r])).toEqual([[1,1],[1,1]]);
+  await pool.query("UPDATE commerce_wdt_stock SET observed_at=now()-interval '6 minutes'");
+  await expect(review()).rejects.toThrow('WDT_STOCK_WAREHOUSE_INCOMPLETE');
 });

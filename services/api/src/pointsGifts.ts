@@ -1,3 +1,4 @@
+import {mappedOffer,offerImage,unverifiedReleases} from './aigerongCatalog.js';
 import {giftAutoReceiptAt} from './rewardLedger.js';
 import {createHash,randomUUID} from 'node:crypto';
 import type pg from 'pg';
@@ -26,12 +27,12 @@ export class PointsGiftService{
    carrierName:r.carrier_name,...(r.carrier_code?{carrierCode:r.carrier_code}:{}),trackingNumber:r.tracking_number,createdAt:r.created_at,updatedAt:r.updated_at};}
  async offers(memberId:string|undefined,now=new Date(),management=false){
   const member=owner(memberId);if(management)await this.authority.require(member,'commerce.product.manage');return transaction(this.pool,async c=>{await lockPointWallet(c,member,true);const policy=await activePointPolicy(c,now);
-   const rows=(await c.query(`SELECT s.id AS sku_id,p.id AS product_id,p.version AS product_version,effective_shopping_points_multiplier(p.id,$3::timestamptz) AS shopping_points_multiplier,p.points_promotion_starts_at,p.points_promotion_ends_at,p.points_discount_enabled,p.publication_status,p.qualification_status,p.name,p.image_path,s.label,s.version AS sku_version,s.points_price,s.points_redeemable,s.points_member_limit,(pr.version+s.version-1) AS version,pr.amount_cents AS unit_price_cents,
+   const rows=(await c.query(`SELECT p.code AS product_code,s.code AS sku_code,s.id AS sku_id,p.id AS product_id,p.version AS product_version,effective_shopping_points_multiplier(p.id,$3::timestamptz) AS shopping_points_multiplier,p.points_promotion_starts_at,p.points_promotion_ends_at,p.points_discount_enabled,p.publication_status,p.qualification_status,p.name,p.image_path,s.label,s.version AS sku_version,s.points_price,s.points_redeemable,s.points_member_limit,(pr.version+s.version-1) AS version,pr.amount_cents AS unit_price_cents,
     GREATEST(0,i.stock_on_hand-i.reserved_quantity)::int AS available_quantity
     FROM catalog_sku s JOIN catalog_product p ON p.id=s.product_id JOIN catalog_price pr ON pr.sku_id=s.id
     JOIN catalog_inventory_level i ON i.sku_id=s.id WHERE ($2::boolean OR p.qualification_status='eligible' AND p.publication_status='published' AND s.active AND s.points_redeemable)
      AND ($1::boolean OR p.source_kind='admin') ORDER BY p.created_at DESC,p.id,s.sort_order,s.id`,[this.environment==='test'||management,management,now])).rows;
-   return {enabled:Boolean(policy),items:policy?rows.map(r=>({publicationStatus:r.publication_status,qualificationStatus:r.qualification_status,productId:r.product_id,productVersion:r.product_version,shoppingPointsMultiplier:r.shopping_points_multiplier,promotionStartsAt:r.points_promotion_starts_at,promotionEndsAt:r.points_promotion_ends_at,discountEnabled:r.points_discount_enabled,skuVersion:r.sku_version,redeemable:r.points_redeemable,memberLimit:r.points_member_limit,skuId:r.sku_id,name:r.name,label:r.label,image:r.image_path,
+   return {enabled:Boolean(policy),items:policy?rows.filter(r=>management||mappedOffer(r.product_code,r.sku_code,r.unit_price_cents)).map(r=>({publicationStatus:r.publication_status,qualificationStatus:r.qualification_status,productId:r.product_id,productVersion:r.product_version,shoppingPointsMultiplier:r.shopping_points_multiplier,promotionStartsAt:r.points_promotion_starts_at,promotionEndsAt:r.points_promotion_ends_at,discountEnabled:r.points_discount_enabled,skuVersion:r.sku_version,redeemable:r.points_redeemable,memberLimit:r.points_member_limit,skuId:r.sku_id,name:r.name,label:r.label,image:offerImage(r.product_code,r.image_path,this.environment),
     points:r.points_price??this.unitPoints(r.unit_price_cents,policy.rules.pointsPerYuan),version:r.version,policyVersion:policy.version,availableQuantity:r.available_quantity})):[]};
   });
  }
@@ -73,16 +74,21 @@ export class PointsGiftService{
    if(priorCommand)fail(priorCommand.action==='abandoned'?'POINTS_COMMAND_ABANDONED':'IDEMPOTENCY_CONFLICT',priorCommand.action==='abandoned'?'该待确认兑换已取消，请重新核对后再兑换':'该操作编号已用于其他业务',409);
    const policy=await activePointPolicy(c,now);if(!policy)fail('POINTS_POLICY_UNAVAILABLE','积分兑换当前未开放',503);
    await sweepMemberPoints(c,member,now);
-   const offer=(await c.query(`SELECT (pr.version+s.version-1) AS version,s.points_price,s.points_redeemable,s.points_member_limit,pr.amount_cents AS unit_price_cents,p.name,p.image_path,p.source_kind,p.publication_status,p.qualification_status,s.label,s.active
+   const offer=(await c.query(`SELECT p.code AS product_code,s.code AS sku_code,(pr.version+s.version-1) AS version,s.points_price,s.points_redeemable,s.points_member_limit,pr.amount_cents AS unit_price_cents,p.name,p.image_path,p.source_kind,p.publication_status,p.qualification_status,s.label,s.active
     FROM catalog_sku s JOIN catalog_product p ON p.id=s.product_id JOIN catalog_price pr ON pr.sku_id=s.id
     WHERE s.id=$1 FOR SHARE OF pr,p,s`,[args.skuId])).rows[0];
-   if(!offer||!offer.active||!offer.points_redeemable||offer.publication_status!=='published'||offer.qualification_status!=='eligible'||this.environment!=='test'&&offer.source_kind!=='admin')fail('POINTS_GIFT_UNAVAILABLE','商品当前不可兑换',409);
+   if(!offer||!mappedOffer(offer.product_code,offer.sku_code,offer.unit_price_cents)||!offer.active||!offer.points_redeemable||offer.publication_status!=='published'||offer.qualification_status!=='eligible'||this.environment!=='test'&&offer.source_kind!=='admin')fail('POINTS_GIFT_UNAVAILABLE','商品当前不可兑换',409);
    const unitPoints=offer.points_price??this.unitPoints(offer.unit_price_cents,policy.rules.pointsPerYuan);
    if(offer.points_member_limit){const used=(await c.query<{n:number}>(`SELECT COALESCE(sum(quantity),0)::int AS n FROM member_points_redemption WHERE member_id=$1 AND sku_id=$2 AND state NOT IN ('cancelled','returned')`,[member,args.skuId])).rows[0]!.n;if(used+args.quantity>offer.points_member_limit)fail('POINTS_GIFT_LIMIT','已达到这件商品的兑换数量上限',409);}
    if(offer.version!==args.offerVersion||policy.version!==args.policyVersion||unitPoints!==args.expectedPoints)fail('POINTS_OFFER_CHANGED','商品价格或积分规则已有更新，请重新确认',409);
    const cost=int(unitPoints*args.quantity,1,2147483647),wallet=await lockPointWallet(c,member,true);
    if(wallet.debt||wallet.available<cost)fail('POINTS_INSUFFICIENT','可用积分不足或存在待冲抵欠分',409);
    const address=await this.addresses.checkoutSnapshot(c,member,args.addressId,args.addressVersion);const fulfillment=launchFulfillmentPolicy(address.payload);
+   if(offer.product_code.startsWith('aigerong-v4-')){
+    const level=(await c.query('SELECT stock_on_hand-reserved_quantity AS available FROM catalog_inventory_level WHERE sku_id=$1 FOR UPDATE',[args.skuId])).rows[0];
+    if(!level||level.available-await unverifiedReleases(c,offer.product_code,args.skuId)<args.quantity)
+      fail('POINTS_GIFT_SOLD_OUT','礼品库存不足，请重新选择',409);
+   }
    const stock=await c.query(`UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand-$2,version=version+1,updated_by=$3,updated_at=$4
     WHERE sku_id=$1 AND stock_on_hand-reserved_quantity>=$2 RETURNING sku_id`,[args.skuId,args.quantity,`member:${member}`,now]);
    if(!stock.rowCount)fail('POINTS_GIFT_SOLD_OUT','礼品库存不足，请重新选择',409);
@@ -90,7 +96,7 @@ export class PointsGiftService{
    const row=(await c.query(`INSERT INTO member_points_redemption(id,member_id,sku_id,policy_version,offer_version,quantity,points_cost,item_snapshot,
     encrypted_address,address_hmac,key_version,operation_id,request_sha256,created_at,updated_at)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$14) RETURNING *`,[redemptionId,member,args.skuId,policy.version,offer.version,args.quantity,cost,
-    {name:offer.name,label:offer.label,image:offer.image_path,unitPoints,cashPriceCents:Number(offer.unit_price_cents),pointsPerYuan:policy.rules.pointsPerYuan,fulfillmentPolicy:fulfillment},sealed.encryptedPayload,sealed.payloadHmac,sealed.keyVersion,operation,fingerprint,now])).rows[0];
+    {name:offer.name,label:offer.label,image:offerImage(offer.product_code,offer.image_path,this.environment),unitPoints,cashPriceCents:Number(offer.unit_price_cents),pointsPerYuan:policy.rules.pointsPerYuan,fulfillmentPolicy:fulfillment},sealed.encryptedPayload,sealed.payloadHmac,sealed.keyVersion,operation,fingerprint,now])).rows[0];
    const tx=(await pointTransaction(c,member,`gift-spend:${redemptionId}`,'spend',now,'纯积分礼品兑换',policy.version))!;
    const lots=(await c.query<Lot>(`SELECT l.* FROM points_lot l JOIN points_grant g ON g.id=l.grant_id WHERE g.member_id=$1 AND l.available_amount>0 AND NOT g.blocked_for_use
     ORDER BY l.expires_at NULLS LAST,l.id FOR UPDATE OF l`,[member])).rows;let remaining=cost;

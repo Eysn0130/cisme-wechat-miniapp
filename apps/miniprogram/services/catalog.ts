@@ -1,10 +1,17 @@
 export const catalogPlaceholderImage = "/assets/icons/spray-bottle-plum.svg";
 export const syntheticOwnedCatalogImage = "/assets/cisme/synthetic-owned-acceptance.jpg";
 
-// Historic catalog and order snapshots may still name unapproved prototype
-// images. Never show or fetch those paths after their removal from the package.
+export const catalogEdition=(code?:string|null)=>/^aigerong-v4-(0[1-7])$/.exec(code||"")?.[1];
+export const catalogCover=(id:string)=>"/v1/catalog/aigerong-v4/"+id+"/cover.jpg";
 export function nativeCatalogImage(image: string | null | undefined): string {
   if (!image || (image.startsWith("/assets/cisme/") && image !== syntheticOwnedCatalogImage)) return catalogPlaceholderImage;
+  if(image.includes("/v1/catalog/aigerong-v4/")){
+    const match=/^(https:\/\/(?:staging-)?api\.cisme\.cn)?(\/v1\/catalog\/aigerong-v4\/0[1-7]\/cover\.jpg)$/.exec(image);
+    if(!match)return catalogPlaceholderImage;
+    const url=getApp<IAppOption>().globalData.apiBaseUrl;
+    const origin=url==="https://api.cisme.cn"?url:"https://staging-api.cisme.cn";
+    return match[1]&&match[1]!==origin?catalogPlaceholderImage:origin+match[2];
+  }
   return image.replace(/^\/assets\/commerce\/(product[12])-glass-v4b\.jpg$/, '/assets/commerce/$1-hero-v2.jpg');
 }
 
@@ -22,8 +29,8 @@ export function catalogSkuLabel(productName: string, skuLabel: string): string {
   return product&&variant.startsWith(product)?variant.slice(product.length).replace(/^[\s·｜|:：-]+/u,""):variant;
 }
 
-// Resolve by the ordered product, even for historical snapshots with a stale cover.
+export const legacyProduct=(code?:string|null)=>code==='aigerong-moisture-shampoo-280'?1:code==='aigerong-scalp-repair-essence-100'?2:0;
 export function orderThumbnail(code:string|null|undefined,image:string|null|undefined,dir:string){
- const n=code==='aigerong-moisture-shampoo-280'?1:code==='aigerong-scalp-repair-essence-100'?2:0;
- return n?dir+'/order-product-'+n+'.jpg':nativeCatalogImage(image);
+ const n=legacyProduct(code),id=catalogEdition(code);
+ return n?dir+'/order-product-'+n+'.jpg':nativeCatalogImage(id?catalogCover(id):image);
 }

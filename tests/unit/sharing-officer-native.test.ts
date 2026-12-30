@@ -36,11 +36,12 @@ afterEach(()=>{page?.stopProfitPolling?.();page?.stopAgreementTimers?.();page?.s
 
 it('shows the agreement before qualification and uses the same main action for the scoped purchase',async()=>{
  vi.useFakeTimers();
- const pending={...wallet,canApply:false,qualification:{met:false},applicationAgreement:agreement};
+ const pending={...wallet,canApply:false,qualification:{met:false,productCode:'aigerong-scalp-repair-essence-100',priceCents:29800},applicationAgreement:agreement};
  m.read.mockResolvedValue(pending);
  const p=await mount('consumer');
  p.onShow();await flush();
  expect(p.data.qualificationPurchaseNeeded).toBe(true);
+ expect(p.data.wallet.qualifyingItem).toMatchObject({name:'精华套组',price:'¥298'});
  p.openAgreement();scrollToEnd(p);await vi.advanceTimersByTimeAsync(12_000);p.agree();
  expect(p.data).toMatchObject({agreementOpen:true,agreementChecked:false,agreementReady:false});
  p.closeAgreement();await vi.advanceTimersByTimeAsync(160);
@@ -63,6 +64,33 @@ it('shows the agreement before qualification and uses the same main action for t
  p.onShow();await flush();
  expect(p.data.qualificationMotion).toBe('entry');
  expect(p.data.agreementChecked).toBe(false);
+});
+
+it('uses the eligible set returned by the server and binds the journey to that exact product',async()=>{
+ const code='aigerong-v4-05',id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ m.read.mockResolvedValue({...wallet,canApply:false,qualification:{met:false,productCode:code,priceCents:32800},applicationAgreement:agreement});
+ const p=await mount('consumer');p.onShow();await flush();
+ expect(p.data.wallet.qualifyingItem).toEqual({code,price:'¥328',name:'净护养三件套',image:'https://staging-api.cisme.cn/v1/catalog/aigerong-v4/05/cover.jpg'});
+ p.open(applyButton);
+ expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:`/pages/product/index?id=${code}&sharingQualification=${p.qualificationKey}`}));
+ const {bindQualificationOrder,qualificationOrderProduct}=await import('../../apps/miniprogram/services/sharing-qualification-purchase');
+ for(const other of ['aigerong-scalp-repair-essence-100','aigerong-v4-01','aigerong-v4-06'])
+  expect(bindQualificationOrder(p.qualificationKey,other,id)).toBe('');
+ expect(qualificationOrderProduct(p.qualificationKey,id)).toBeUndefined();
+ expect(bindQualificationOrder(p.qualificationKey,code,id)).toContain('sharingQualification=');
+ expect(qualificationOrderProduct(p.qualificationKey,id)).toBe(code);
+ m.context++;
+ expect(qualificationOrderProduct(p.qualificationKey,id)).toBeUndefined();
+});
+it.each([null,'aigerong-v4-06','aigerong-v4-01','other&sharingQualification=spoof'])('does not infer qualification from a matching price or an arbitrary route %s',async productCode=>{
+ m.read.mockResolvedValue({...wallet,canApply:false,qualification:{met:false,productCode,priceCents:29800},applicationAgreement:agreement});
+ const p=await mount('consumer');p.onShow();await flush();p.open(applyButton);
+ expect(p.data.qualificationPurchaseNeeded).toBe(false);
+ expect(p.data.wallet.canReadBeforePurchase).toBe(true);
+ p.openAgreement();await flush();
+ expect(p.data.agreementOpen).toBe(true);
+ expect(p.data.canConfirm).toBe(false);
+ expect(wx.navigateTo).not.toHaveBeenCalled();
 });
 
 it('uses the server-granted highest administrator promotion and shows immediate opening after confirmation',async()=>{

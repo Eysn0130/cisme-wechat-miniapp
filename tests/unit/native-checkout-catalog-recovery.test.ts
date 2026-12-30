@@ -354,7 +354,7 @@ it('uses the authorized product link and the same cover for chat and Timeline',a
 it.each(['aigerong-moisture-shampoo-280','aigerong-scalp-repair-essence-100'])(
  'rotates the three photos for %s after three seconds and resumes after direct interaction',async code=>{
   await import('../../apps/miniprogram/pages/product/index');
-  const {approvedCommerceContent}=await import('../../apps/miniprogram/services/commerce-content');
+  const {approvedCommerceContent}=await import('../../apps/miniprogram/pages/product/product-details');
   vi.useFakeTimers();
   try{
    const page=mount();

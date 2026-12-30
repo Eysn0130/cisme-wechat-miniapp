@@ -3,15 +3,15 @@ import { requireGuestCommunityAccess, requireMemberAccess } from "../../services
 import { cancelPageReads } from "../../services/page-requests";
 import {retainReadPresentation} from "../../services/read-presentation";
 import {catalogList} from "../../services/commerce";
+import {catalogPlaceholderImage} from "../../services/catalog";
 import {commerceShopItems as shopCatalog} from "../../services/commerce-content";
 import {currentChromeStyle} from "../../services/layout";
 
-// Only the display spans change. Keep product names and catalog identifiers intact.
-function volumeParts(text:string){
-  return text.split(/(\d{1,4}(?:\.\d{1,2})? ?(?:ml|l|毫升|升)(?![a-z]))/i);
+function displayParts(text:string){
+  return text.split(/(\d{1,4}(?:\.\d{1,2})? ?(?:ml|l|毫升|升)(?![a-z])|洗发水$|护发乳$|精华液$|两件套$|三件套$|双瓶套组$|旅行套装$|各 *\d+ *条|及.{1,10}$)/i);
 }
 function commerceShopItems(items:Parameters<typeof shopCatalog>[0]){
-  return shopCatalog(items).map(item=>({...item,nameParts:volumeParts(item.name),subtitleParts:volumeParts(item.subtitle||'')}));
+  return shopCatalog(items).map(c=>({...c,nameParts:displayParts(c.name),subtitleParts:displayParts(c.subtitle||''),giftParts:displayParts(c.gift||'')}));
 }
 
 Page({
@@ -29,6 +29,10 @@ Page({
   onUnload(){stopOpening(this);this.data.pageAlive = false;this.onHide();},
   onResize(){this.setData({chromeStyle:currentChromeStyle()});},
   async onPullDownRefresh(){await this.load();wx.stopPullDownRefresh();},
+  imageFailed(e:WechatMiniprogram.CustomEvent){
+    const {index,src}=e.currentTarget.dataset;
+    if(src!==catalogPlaceholderImage&&this.data.items[index]?.image===src)this.setData({[`items[${index}].image`]:catalogPlaceholderImage});
+  },
   async load(){
     cancelPageReads(this);
     const attempt=this.data.loadAttempt+1;

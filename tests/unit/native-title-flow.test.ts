@@ -8,6 +8,9 @@ import {nativePageComponents,nativePageTemplate} from '../helpers/native-page-te
 vi.mock('../../apps/miniprogram/services/layout',()=>({currentChromeStyle:()=>''}));
 vi.mock('../../apps/miniprogram/services/api',()=>({requireGuestCommunityAccess:()=>true,requireMemberAccess:()=>true}));
 vi.mock('../../apps/miniprogram/services/commerce',()=>({catalogList:async()=>({items:[{
+  id:'aigerong-moisture-shampoo-280',code:'aigerong-moisture-shampoo-280',sourceKind:'admin',
+  name:'净润小紫瓶 280mL',subtitle:'买 280 mL，享 600 mL',price:19800
+},{
   id:'live',code:'serum',name:'精华 30ml',subtitle:'另赠 12.5 毫升',price:26900
 }]})}));
 vi.mock('../../apps/miniprogram/services/page-requests',()=>({cancelPageReads:vi.fn()}));
@@ -38,13 +41,13 @@ it('keeps volume and unit together in both the campaign and live catalog without
   await import('../../apps/miniprogram/pages/shop/index');
   const shop=render('shop',structuredClone(page.data));
   const volumes=()=>shop.querySelectorAll('.shop-volume').map((node:any)=>node.dom.textContent);
-  expect(volumes()).toEqual(['280mL','280 mL','600 mL']);
-  expect(shop.querySelector('.shop-product__name').dom.textContent).toBe('净润小紫瓶 280mL');
-  expect(shop.querySelector('.shop-product__subtitle').dom.textContent).toBe('买 280 mL，享 600 mL');
+  expect(shop.querySelectorAll('.shop-product')).toHaveLength(0);
   await page.load();
   shop.setData(page.data);
+  expect(shop.querySelector('.shop-product__name').dom.textContent).toBe('净润小紫瓶 280mL');
+  expect(shop.querySelector('.shop-product__subtitle').dom.textContent).toBe('买 280 mL，享 600 mL');
   expect(volumes()).toEqual(['280mL','280 mL','600 mL','30ml','12.5 毫升']);
-  expect(page.data.items[2]).toMatchObject({id:'live',name:'精华 30ml',displayPrice:'269'});
+  expect(page.data.items[1]).toMatchObject({id:'live',name:'精华 30ml',displayPrice:'269'});
   expect(styles('shop')).toMatch(/\.shop-volume\{[^}]*display:inline-block;[^}]*white-space:nowrap/);
 });
 

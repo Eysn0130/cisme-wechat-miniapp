@@ -1,9 +1,29 @@
 <page-meta root-font-size="16px"/>
-<view bindtouchstart="cancelScrollRestore" capture-bind:tap="dismissNativeKeyboardOnTap" class="management-ui management-shell" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">{{id ? '维护商品' : '新建商品'}}</text></view><view class="page page--stack product-admin">
+<view bindtouchstart="cancelScrollRestore" capture-bind:tap="dismissNativeKeyboardOnTap" class="management-ui management-shell" style="{{chromeStyle}}"><view class="topbar"><button class="topbar__back" bindtap="back" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">{{offerPhotos.length ? '商品详情' : id ? '维护商品' : '新建商品'}}</text></view><view class="page page--stack product-admin">
   <view wx:if="{{loading}}" class="page-read-loading" aria-role="status" aria-label="正在读取商品…"><read-skeleton shape="editor"/></view><view wx:if="{{refreshing}}" class="state">正在核对最新内容…</view><read-notice wx:if="{{error}}" message="{{error}}"/>
   <view wx:if="{{!accessPending && !product && createCodeTaken}}" class="state state--error" aria-live="assertive">商品编码已使用，请核对商品列表或更换编码。</view>
   <view wx:if="{{!accessPending && !latestUnavailable && conflict && canProduct}}" class="draft-conflict" aria-live="assertive"><strong>商品已更新</strong><text>本地草稿已保留</text><view><button class="workbench-link {{loading || refreshing || saving ? 'control--disabled' : ''}}" disabled="{{loading || refreshing || saving}}" bindtap="keepLocalDraft">保留当前草稿</button><button class="workbench-link {{loading || refreshing || saving ? 'control--disabled' : ''}}" disabled="{{loading || refreshing || saving}}" bindtap="loadRemoteDraft">加载最新内容</button></view></view>
   <block wx:if="{{!accessPending && !loading && (!error || product || dirty)}}"><view class="status-strip" wx:if="{{product}}"><text>{{product.sourceKind === 'synthetic_test' ? '测试商品' : product.sourceKind === 'admin' ? '运营商品' : '历史预览商品'}}</text><text>资质 {{product.qualificationStatus === 'eligible' ? '已确认' : product.qualificationStatus === 'blocked' ? '已阻止' : '待核验'}}</text><text>{{product.publicationStatus === 'published' ? '已上架' : product.publicationStatus === 'unpublished' ? '已下架' : '草稿'}}</text></view>
+  <view wx:if="{{offerPhotos.length}}" class="form-section managed-offer">
+    <view class="managed-offer__media">
+      <swiper indicator-dots="{{true}}" indicator-active-color="#56306f" class="managed-offer__gallery">
+        <swiper-item wx:for="{{offerPhotos}}" wx:key="*this">
+          <image class="managed-offer__photo" mode="aspectFit" src="{{item}}" aria-label="{{product.name}} 第 {{index+1}} 张"/>
+        </swiper-item>
+      </swiper>
+    </view>
+    <text class="form-section__title">{{product.name}}</text>
+    <text>{{product.variants[0].label}}</text>
+    <text wx:if="{{product.description}}">{{product.description}}</text>
+    <view class="managed-offer__price"><text>统一售价</text><text>¥{{priceYuan}}</text></view>
+    <view class="managed-offer__stock">
+      <text>库存 {{product.stockOnHand}}</text>
+      <text>预留 {{product.variants[0].reservedQuantity || 0}}</text>
+      <text wx:if="{{!product.inStock}}">暂时缺货</text>
+    </view>
+    <text class="form-hint" user-select="{{true}}">{{product.code}} · {{product.variants[0].code}}</text>
+  </view>
+  <block wx:else>
   <view class="form-section"><text class="form-section__title">基础资料</text>
   <view class="product-preview">
     <view class="image-preview"><catalog-thumbnail src="{{imagePath}}" mode="aspectFit" label="商品展示图"/></view>
@@ -20,5 +40,6 @@
   <view wx:if="{{product && canQualify}}" class="form-section"><text class="form-section__title">商品资质</text><label>判断理由<input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{qualificationReason}}" bindinput="qualificationReasonChange" disabled="{{saving}}" maxlength="1000"/></label><label>证据引用<input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{qualificationEvidence}}" bindinput="qualificationEvidenceChange" disabled="{{saving}}" maxlength="500" placeholder="确认可售时必填"/></label><view class="button-row workbench-actions"><button class="workbench-link {{saving || conflict || !canSaveDraft || latestUnavailable || refreshing ? 'control--disabled' : ''}}" data-status="eligible" bindtap="qualify" disabled="{{saving || conflict || !canSaveDraft || latestUnavailable || refreshing}}">确认可售</button><button class="product-danger workbench-link workbench-link--danger {{saving || conflict || !canSaveDraft || latestUnavailable || refreshing ? 'control--disabled' : ''}}" data-status="blocked" bindtap="qualify" disabled="{{saving || conflict || !canSaveDraft || latestUnavailable || refreshing}}">阻止销售</button><button class="workbench-link {{saving || conflict || !canSaveDraft || latestUnavailable || refreshing ? 'control--disabled' : ''}}" data-status="pending" bindtap="qualify" disabled="{{saving || conflict || !canSaveDraft || latestUnavailable || refreshing}}">标记待核验</button></view></view>
   <view wx:if="{{product && canProduct}}" class="form-section"><text class="form-section__title">发布状态</text><label>操作理由<input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{publicationReason}}" bindinput="publicationReasonChange" disabled="{{saving}}" maxlength="500"/></label><view class="button-row workbench-actions"><button class="workbench-link {{saving || conflict || !canSaveDraft || latestUnavailable || refreshing ? 'control--disabled' : ''}}" data-action="publish" bindtap="publication" disabled="{{saving || conflict || !canSaveDraft || latestUnavailable || refreshing}}">上架</button><button class="product-danger workbench-link workbench-link--danger {{saving || conflict || !canSaveDraft || latestUnavailable || refreshing ? 'control--disabled' : ''}}" data-action="unpublish" bindtap="publication" disabled="{{saving || conflict || !canSaveDraft || latestUnavailable || refreshing}}">下架</button></view></view>
   <view wx:if="{{product && canInventory}}" class="form-section"><text class="form-section__title">库存调整</text><text class="form-hint">库存 {{product.stockOnHand}} · 正数入库，负数出库</text><label>调整数量<input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{stockDelta}}" bindinput="stockDeltaChange" disabled="{{saving}}" type="text" placeholder="入库如 10，出库如 -2"/></label><label>调整原因<input data-keyboard-field="input" hold-keyboard="{{false}}" value="{{stockReason}}" bindinput="stockReasonChange" disabled="{{saving}}" maxlength="500"/></label><button class="workbench-link inventory-link {{saving || conflict || !canSaveDraft || latestUnavailable || refreshing ? 'control--disabled' : ''}}" bindtap="inventory" disabled="{{saving || conflict || !canSaveDraft || latestUnavailable || refreshing}}">记录库存调整</button></view>
+  </block>
   </block>
 </view></view>

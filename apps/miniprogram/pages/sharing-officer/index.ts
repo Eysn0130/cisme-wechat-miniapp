@@ -11,9 +11,8 @@ import {commerceContextRevision} from '../../services/commerce-command-store';
 import {catalogList} from '../../services/commerce';
 import {catalogShareCover,catalogSkuLabel,nativeCatalogImage,orderThumbnail} from '../../services/catalog';
 import {approvedCommerceContent} from '../../services/commerce-content';
-import {campaignEssenceCode} from '../../services/home-campaign';
 import {sectionTabValue} from '../../services/section-tabs';
-import {beginQualificationPurchase,consumeQualificationReturn,discardQualificationPurchase,qualificationPurchaseQuery} from '../../services/sharing-qualification-purchase';
+import {beginQualificationPurchase,consumeQualificationReturn,discardQualificationPurchase,qualificationItem,qualificationPurchaseQuery} from '../../services/sharing-qualification-purchase';
 import {officerRead,officerCommand,officerPending,resolveOfficerPending,officerMoney,officerDate,officerError,officerLabels,officerHistoryRow,officerOrderStatus,type OfficerPending} from '../../services/sharing-officer';
 import {identityLabel,memberIdentityBadge} from '../../services/display-identity';
 import {localMemberAvatar} from '../../services/member-avatar';
@@ -277,8 +276,10 @@ Page({
    if(!sameMember)this.resumeOrder='';
    if(!canConfirm||!sameMember||confirmingProfit!==this.data.confirmingProfit||!sameAgreement(agreement,this.agreementConsent))this.agreementConsent=null;
    const inQualificationView=!this.data.giftMode&&!this.data.referrerOnly&&(!wallet.officer||wallet.officer.state==='rejected');
-   const qualificationPurchaseNeeded=inQualificationView&&wallet.applicationOpen!==false&&!!agreement?.effectiveOn&&
+   wallet.qualifyingItem=qualificationItem(wallet.qualification);
+   wallet.canReadBeforePurchase=inQualificationView&&wallet.applicationOpen!==false&&!!agreement?.effectiveOn&&
     !confirmingProfit&&!wallet.rootException&&wallet.policy?.enabled===true&&wallet.qualification?.met===false;
+   const qualificationPurchaseNeeded=wallet.canReadBeforePurchase&&!!wallet.qualifyingItem;
    const returnedAfterCelebration=wallet.qualification?.met===true&&consumeQualificationReturn(this,wallet.memberId);
    let qualificationMotion:QualificationMotion='';
    if(inQualificationView&&wallet.applicationOpen!==false&&wallet.qualification?.met===true&&!shouldReduceMotion()){
@@ -391,11 +392,13 @@ Page({
  qualifyPurchase(){
   if(!this.current()||!this.data.qualificationPurchaseNeeded||this.data.wallet?.applicationOpen===false||!this.data.agreement?.effectiveOn||
     this.data.loading||this.data.busy||this.data.pending||this.data.qualificationOpening)return;
-  const key=beginQualificationPurchase(this,this.data.memberId);
+  const code=qualificationItem(this.data.wallet?.qualification)?.code;
+  if(!code)return;
+  const key=beginQualificationPurchase(this,this.data.memberId,code);
   if(!key)return;
   this.qualificationKey=key;
   this.setData({qualificationOpening:true});
-  wx.navigateTo({url:`/pages/product/index?id=${campaignEssenceCode}${qualificationPurchaseQuery(key,campaignEssenceCode)}`,fail:()=>{
+  wx.navigateTo({url:`/pages/product/index?id=${code}${qualificationPurchaseQuery(key,code)}`,fail:()=>{
    discardQualificationPurchase(key);
    if(this.current()&&key===this.qualificationKey)this.setData({qualificationOpening:false,error:'商品页暂时无法打开，请重试。'});
   }});

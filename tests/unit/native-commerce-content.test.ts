@@ -1,7 +1,8 @@
 import {describe,it,expect,vi} from 'vitest';
 import {existsSync,readFileSync} from 'node:fs';
 import sharp from 'sharp';
-import {commerceContent,commerceShopItems,commercePresentation,catalogGalleryPhoto} from '../../apps/miniprogram/services/commerce-content';
+import {commerceShopItems} from '../../apps/miniprogram/services/commerce-content';
+import {commerceContent,commercePresentation,catalogGalleryPhoto} from '../../apps/miniprogram/pages/product/product-details';
 import {catalogShareCover,nativeCatalogImage,syntheticOwnedCatalogImage,catalogPlaceholderImage} from '../../apps/miniprogram/services/catalog';
 import {productDetailImages} from '../../apps/miniprogram/pages/product/product-details';
 import {productGalleryPreviewUrls} from '../../apps/miniprogram/pages/product/gallery-preview';
@@ -31,8 +32,9 @@ describe('approved commerce content and server authority',()=>{
     expect(card).toEqual(readFileSync('apps/miniprogram'+officerCard));
     expect(await sharp(card).metadata()).toMatchObject({width:520,height:416,format:'jpeg'});
   });
-  it('shows both supplied materials without inventing inventory or purchase availability',()=>{
-    const items=commerceShopItems([]);expect(items).toHaveLength(2);
+  it('keeps both historical materials available without inventing listings or inventory',()=>{
+    expect(commerceShopItems([])).toEqual([]);
+    const items=commerceContent.map(item=>commercePresentation(null,item)!);
     expect(items.map(p=>p.displayPrice)).toEqual(['198','298']);
     for(const p of items){expect(p.catalogBound).toBe(false);expect(p.purchaseEnabled).toBe(false);expect(p.variants).toEqual([]);}
   });
@@ -60,21 +62,22 @@ describe('approved commerce content and server authority',()=>{
       expect(photo).toEqual({src,label:"展示图",width:actual.width,height:actual.height});
       expect(src).not.toContain("-glass-v4b");
     });
-  it('shows the 600 mL shampoo offer on the shop and detail pages even with an older catalog subtitle',()=>{
+  it('keeps the confirmed 600 mL shampoo offer on the legacy detail and never substitutes a retired listing for a missing product',()=>{
     const shampoo=commerceContent[0]!;
     const catalog=live({subtitle:'买 280 mL，享 620 mL'});
-    for(const item of [commerceShopItems([])[0],commerceShopItems([catalog])[0],commercePresentation(catalog,shampoo)]){
+    for(const item of [commercePresentation(null,shampoo),commercePresentation(catalog,shampoo)]){
       expect(item?.subtitle).toBe('买 280 mL，享 600 mL');
     }
   });
   it('binds the exact admin product and preserves server stock and quote identifiers',()=>{
-    const p=commerceShopItems([live()])[0]!;expect(p.catalogBound).toBe(true);expect(p.purchaseEnabled).toBe(true);
+    const p=commercePresentation(live(),commerceContent[0])!;expect(p.catalogBound).toBe(true);expect(p.purchaseEnabled).toBe(true);
+    expect(commerceShopItems([live()])[0]).toMatchObject({id:p.id,purchaseEnabled:true,displayPrice:'198'});
     expect(p.variants[0]).toMatchObject({id:'sku-1',availableQuantity:100,inventoryVersion:2,priceVersion:1});
   });
   it('does not bind a synthetic product or similar name to an approved physical product',()=>{
     expect(commerceShopItems([live({sourceKind:'synthetic_test'})])[0]!.purchaseEnabled).toBe(false);
     const items=commerceShopItems([live({id:'different-code',code:'different-code'})]);
-    expect(items[0]!.catalogBound).toBe(false);expect(items[2]!.code).toBe('different-code');
+    expect(items).toHaveLength(1);expect(items[0]!.materials).toBeUndefined();expect(items[0]!.code).toBe('different-code');
   });
   it('uses newly confirmed server prices and disables depleted inventory',()=>{
     const p=commercePresentation(live({price:20100,purchaseEnabled:false,inStock:false,sellability:'out_of_stock'}),commerceContent[0])!;

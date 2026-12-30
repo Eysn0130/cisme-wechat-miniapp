@@ -1,3 +1,4 @@
+import {offerImage,checkOffer,mappedOffer} from './aigerongCatalog.js';
 import { createHash, randomUUID } from "node:crypto";
 import type pg from "pg";
 import type { Capability } from "@cisme/contracts";
@@ -107,13 +108,13 @@ function mapSku(row: SkuRow, checkoutEnabled = false, discloseReserved = false) 
     active: row.active, sortOrder: row.sort_order, version: row.version,
     createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString() };
 }
-function mapProduct(row: ProductRow, skus: SkuRow[], orderFlowEnabled = false, discloseReserved = false, formal = false) {
+function mapProduct(env:AppEnvironment,row: ProductRow, skus: SkuRow[], orderFlowEnabled = false, discloseReserved = false, formal = false) {
   const checkoutEnabled = orderFlowEnabled && row.source_kind === (formal?"admin":"synthetic_test") && row.qualification_status === "eligible" && row.publication_status === "published";
-  const variants = skus.filter((sku) => sku.product_id === row.id).map((sku) => mapSku(sku, checkoutEnabled, discloseReserved));
+  const variants = skus.filter((sku) => sku.product_id === row.id).map((sku) => mapSku(sku, checkoutEnabled && mappedOffer(row.code,sku.code,sku.price_cents), discloseReserved));
   const defaultSku = variants.find((sku) => sku.active) ?? null;
   const purchaseEnabled = Boolean(variants.some((sku) => sku.purchaseEnabled));
   return { id: row.code, productId: row.id, code: row.code, name: row.name, subtitle: row.subtitle, description: row.description,
-    image: row.image_path, sourceKind: row.source_kind, qualificationStatus: row.qualification_status,
+    image: offerImage(row.code,row.image_path,env), sourceKind: row.source_kind, qualificationStatus: row.qualification_status,
     shoppingPointsMultiplier:row.shopping_points_multiplier,publicationStatus: row.publication_status, version: row.version, publishedAt: iso(row.published_at),
     unpublishedAt: iso(row.unpublished_at), createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(),
     currency: "CNY" as const, price: defaultSku?.priceCents ?? null, stockOnHand: defaultSku?.stockOnHand ?? 0, inStock: defaultSku?.inStock ?? false,
@@ -123,7 +124,9 @@ function mapProduct(row: ProductRow, skus: SkuRow[], orderFlowEnabled = false, d
 export class CommerceCatalogService {
   constructor(private readonly pool: pg.Pool, private readonly authority: AuthorityService, private readonly environment: AppEnvironment,
     private readonly orderFlowEnabled = false, private readonly formalAvailability?:()=>boolean,
-    private readonly publicCheckoutAvailability?:()=>Promise<boolean>) {}
+    private readonly publicCheckoutAvailability?:()=>Promise<boolean>,
+    // Set only by the offline, serializable warehouse allocation transaction.
+    private readonly openingUnits?:ReadonlyMap<string,number>) {}
 
   private checkoutAvailable(){return this.formalAvailability?this.formalAvailability():this.orderFlowEnabled;}
 
@@ -170,7 +173,7 @@ export class CommerceCatalogService {
       i.stock_on_hand,i.reserved_quantity,i.version inventory_version,i.updated_at inventory_updated_at FROM catalog_sku s JOIN catalog_price p ON p.sku_id=s.id
       JOIN catalog_inventory_level i ON i.sku_id=s.id WHERE s.product_id=ANY($1::uuid[]) AND s.active=true ORDER BY s.product_id,s.sort_order,s.id`, [products.map((row) => row.id)])).rows : [];
     const available=this.checkoutAvailable()&&(!this.publicCheckoutAvailability||await this.publicCheckoutAvailability());
-    return { version: 3, source: "cisme_catalog", checkoutEnabled: available, items: products.map((row) => mapProduct(row, skus, available,false,Boolean(this.formalAvailability))),
+    return { version: 3, source: "cisme_catalog", checkoutEnabled: available, items: products.map((row) => mapProduct(this.environment,row, skus, available,false,Boolean(this.formalAvailability))),
       nextCursor: hasMore ? encodeCursor(products[products.length - 1]!) : null };
   }
 
@@ -183,7 +186,7 @@ export class CommerceCatalogService {
       i.stock_on_hand,i.reserved_quantity,i.version inventory_version,i.updated_at inventory_updated_at FROM catalog_sku s JOIN catalog_price p ON p.sku_id=s.id
       JOIN catalog_inventory_level i ON i.sku_id=s.id WHERE s.product_id=$1 AND s.active=true ORDER BY s.sort_order,s.id`, [product.rows[0].id]);
     const available=this.checkoutAvailable()&&(!this.publicCheckoutAvailability||await this.publicCheckoutAvailability());
-    return mapProduct(product.rows[0], skus.rows, available,false,Boolean(this.formalAvailability));
+    return mapProduct(this.environment,product.rows[0], skus.rows, available,false,Boolean(this.formalAvailability));
   }
 
   async managementList(memberId: string | undefined, query: { limit?: unknown; cursor?: unknown }) {
@@ -195,14 +198,14 @@ export class CommerceCatalogService {
     const skus = products.length ? (await this.pool.query<SkuRow>(`SELECT s.*,p.id price_id,p.currency,p.amount_cents price_cents,p.version price_version,
       i.stock_on_hand,i.reserved_quantity,i.version inventory_version,i.updated_at inventory_updated_at FROM catalog_sku s JOIN catalog_price p ON p.sku_id=s.id
       JOIN catalog_inventory_level i ON i.sku_id=s.id WHERE s.product_id=ANY($1::uuid[]) ORDER BY s.product_id,s.sort_order,s.id`, [products.map((row) => row.id)])).rows : [];
-    return { items: products.map((row) => mapProduct(row, skus, false, true)), nextCursor: hasMore ? encodeCursor(products[products.length - 1]!) : null };
+    return { items: products.map((row) => mapProduct(this.environment,row, skus, false, true)), nextCursor: hasMore ? encodeCursor(products[products.length - 1]!) : null };
   }
 
   async managementDetail(memberId: string | undefined, idInput: string) {
     await this.requireAny(memberId); const id = uuid(idInput, "PRODUCT_ID_INVALID");
     const rows = await this.rows(this.pool, [id]);
     if (!rows.products[0]) throw new DomainError("CATALOG_PRODUCT_NOT_FOUND", "Product was not found", 404);
-    return mapProduct(rows.products[0], rows.skus, false, true);
+    return mapProduct(this.environment,rows.products[0], rows.skus, false, true);
   }
 
   async create(memberId: string | undefined, principalIdInput: string | undefined, keyInput: string, input: Record<string, unknown>, traceId: string) {
@@ -217,13 +220,14 @@ export class CommerceCatalogService {
       await this.require(client, memberId, "commerce.product.manage");
       const replay = await this.replay<unknown>(client, principalId, "catalog.product.create", key, `product:${normalized.code}`, hash);
       if (replay) return replay;
+      checkOffer(normalized.code,normalized.sku.code,normalized.sku.priceCents,false);
       const product = (await client.query<ProductRow>(`INSERT INTO catalog_product(id,code,name,subtitle,description,image_path,source_kind,created_by,updated_by)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$8) RETURNING *`, [productId, normalized.code, normalized.name, normalized.subtitle, normalized.description, normalized.imagePath, normalized.sourceKind, principalId])).rows[0]!;
       await client.query(`INSERT INTO catalog_sku(id,product_id,code,label,created_by,updated_by)
         VALUES($1,$2,$3,$4,$5,$5)`, [skuId, productId, normalized.sku.code, normalized.sku.label, principalId]);
       await client.query(`INSERT INTO catalog_price(sku_id,amount_cents,created_by,updated_by) VALUES($1,$2,$3,$3)`, [skuId, normalized.sku.priceCents, principalId]);
       await client.query(`INSERT INTO catalog_inventory_level(sku_id,updated_by) VALUES($1,$2)`, [skuId, principalId]);
-      const rows = await this.rows(client, [productId]); const response = mapProduct(product, rows.skus, false, true);
+      const rows = await this.rows(client, [productId]); const response = mapProduct(this.environment,product, rows.skus, false, true);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,before_state,after_state,trace_id)
         VALUES($1,'catalog.product.create','catalog_product',$2,NULL,$3,$4)`, [principalId, productId, { code: product.code, sourceKind: product.source_kind, version: 1 }, traceId]);
       await enqueue(client, { eventType: "catalog.product.changed.v1", aggregateType: "catalog_product", aggregateId: productId, aggregateVersion: 1,
@@ -253,6 +257,10 @@ export class CommerceCatalogService {
         JOIN catalog_inventory_level i ON i.sku_id=s.id WHERE s.id=$1 AND s.product_id=$2 FOR UPDATE OF s,p`, [normalized.sku.id, id])).rows[0];
       if (!skuBefore) throw new DomainError("CATALOG_SKU_NOT_FOUND", "SKU was not found", 404);
       if (skuBefore.version !== normalized.sku.expectedVersion) throw new DomainError("CATALOG_VERSION_CONFLICT", "SKU changed; reload before saving", 409);
+      checkOffer(before.code,normalized.sku.code,normalized.sku.priceCents,false);
+      if(normalized.sku.code!==skuBefore.code && (skuBefore.code.startsWith("AIGERONG_V4_") ||
+         ["AIGERONG_MOISTURE_280","AIGERONG_SCALP_ESSENCE_100"].includes(skuBefore.code)))
+        throw new DomainError("CATALOG_WAREHOUSE_BOUND","云仓已绑定该规格，不能直接修改编码",409);
       if (skuBefore.price_version !== normalized.sku.expectedPriceVersion) throw new DomainError("CATALOG_VERSION_CONFLICT", "Price changed; reload before saving", 409);
       if (before.publication_status === "published" && !normalized.sku.active) throw new DomainError("CATALOG_ACTIVE_SKU_REQUIRED", "Published product needs an active SKU", 409);
       const product = (await client.query<ProductRow>(`UPDATE catalog_product SET name=$2,subtitle=$3,description=$4,image_path=$5,
@@ -262,7 +270,7 @@ export class CommerceCatalogService {
       await client.query(`UPDATE catalog_sku SET code=$2,label=$3,active=$4,version=version+1,
         updated_by=$5,updated_at=now() WHERE id=$1`, [normalized.sku.id, normalized.sku.code, normalized.sku.label, normalized.sku.active, principalId]);
       await client.query(`UPDATE catalog_price SET amount_cents=$2,version=version+1,updated_by=$3,updated_at=now() WHERE sku_id=$1`, [normalized.sku.id, normalized.sku.priceCents, principalId]);
-      const currentRows = await this.rows(client, [id]); const response = mapProduct(product, currentRows.skus, false, true);
+      const currentRows = await this.rows(client, [id]); const response = mapProduct(this.environment,product, currentRows.skus, false, true);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,before_state,after_state,trace_id)
         VALUES($1,'catalog.product.update','catalog_product',$2,$3,$4,$5)`, [principalId, id, { version: before.version, skuVersion: skuBefore.version, priceVersion: skuBefore.price_version }, { version: product.version, skuVersion: skuBefore.version + 1, priceVersion: skuBefore.price_version + 1 }, traceId]);
       await enqueue(client, { eventType: "catalog.product.changed.v1", aggregateType: "catalog_product", aggregateId: id, aggregateVersion: product.version,
@@ -291,7 +299,7 @@ export class CommerceCatalogService {
         version=version+1,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *`, [id, status, principalId])).rows[0]!;
       await client.query(`INSERT INTO catalog_qualification_decision(product_id,from_status,to_status,reason,evidence_ref,decided_by)
         VALUES($1,$2,$3,$4,$5,$6)`, [id, before.qualification_status, status, normalized.reason, normalized.evidenceRef, principalId]);
-      const rows = await this.rows(client, [id]); const response = mapProduct(product, rows.skus, false, true);
+      const rows = await this.rows(client, [id]); const response = mapProduct(this.environment,product, rows.skus, false, true);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,before_state,after_state,trace_id)
         VALUES($1,'catalog.product.qualify','catalog_product',$2,$3,$4,$5,$6)`, [principalId, id, normalized.reason, { qualificationStatus: before.qualification_status, publicationStatus: before.publication_status }, { qualificationStatus: status, publicationStatus: product.publication_status, evidenceRef: normalized.evidenceRef }, traceId]);
       await enqueue(client, { eventType: "catalog.product.qualified.v1", aggregateType: "catalog_product", aggregateId: id, aggregateVersion: product.version,
@@ -323,7 +331,7 @@ export class CommerceCatalogService {
         published_at=CASE WHEN $2='published' THEN now() ELSE published_at END,
         unpublished_at=CASE WHEN $2='unpublished' THEN now() ELSE unpublished_at END,
         version=version+1,updated_by=$3,updated_at=now() WHERE id=$1 RETURNING *`, [id, target, principalId])).rows[0]!;
-      const rows = await this.rows(client, [id]); const response = mapProduct(product, rows.skus, false, true);
+      const rows = await this.rows(client, [id]); const response = mapProduct(this.environment,product, rows.skus, false, true);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,before_state,after_state,trace_id)
         VALUES($1,'catalog.product.publication','catalog_product',$2,$3,$4,$5,$6)`, [principalId, id, normalized.reason, { status: before.publication_status, version: before.version }, { status: target, version: product.version }, traceId]);
       await enqueue(client, { eventType: "catalog.product.publication_changed.v1", aggregateType: "catalog_product", aggregateId: id, aggregateVersion: product.version,
@@ -347,6 +355,14 @@ export class CommerceCatalogService {
       const afterQuantity = before.stock_on_hand + normalized.delta;
       if (!Number.isSafeInteger(afterQuantity) || afterQuantity < 0 || afterQuantity > 2000000000) throw new DomainError("INVENTORY_QUANTITY_INVALID", "Inventory adjustment would produce an invalid quantity", 409);
       if (afterQuantity < before.reserved_quantity) throw new DomainError("INVENTORY_RESERVED_QUANTITY_CONFLICT", "Inventory cannot be reduced below the active reserved quantity", 409);
+      if(normalized.delta>0){
+        const current=(await client.query(`SELECT p.code,s.code AS sku,pr.amount_cents FROM catalog_sku s
+          JOIN catalog_product p ON p.id=s.product_id JOIN catalog_price pr ON pr.sku_id=s.id WHERE s.id=$1`,[skuId])).rows[0];
+        checkOffer(current.code,current.sku,current.amount_cents);
+        if(this.environment==="production"&&current.code.startsWith("aigerong-v4-")&&
+           (before.version!==1||before.stock_on_hand!==0||this.openingUnits?.get(current.sku)!==normalized.delta))
+          throw new DomainError("CATALOG_WAREHOUSE_BOUND","请先核对云仓共用库存",409);
+      }
       const adjustmentId = randomUUID();
       await client.query(`INSERT INTO catalog_inventory_adjustment(id,sku_id,delta,before_quantity,after_quantity,reason,adjusted_by,idempotency_key)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, [adjustmentId, skuId, normalized.delta, before.stock_on_hand, afterQuantity, normalized.reason, principalId, key]);

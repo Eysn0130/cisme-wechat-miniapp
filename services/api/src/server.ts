@@ -330,6 +330,7 @@ export async function createApp(dependencies: AppDependencies): Promise<FastifyI
     }
   };
   const orders = new CommerceOrderService(pool, authority, deliveryAddresses, commercial, {
+    catalogEnvironment:config.env,
     sharing:officers,
     requireSharingRoute:config.env==='production'||config.env==='staging',
     ...(config.wechatProfitSharing?{profitSharing:{

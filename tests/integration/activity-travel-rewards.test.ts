@@ -414,6 +414,68 @@ it('previews real gift shipment rows and registers a confirmed workbook atomical
  const wrong=await rewards.previewShipments(operator.memberId,activity.id,ra.claimNumber+'\t合成承运商\tSYNBULKWRONG','synthetic-hash');expect(wrong.errorCount).toBe(1);
 });
 
+it.each([
+ {legacy:'aigerong-moisture-shampoo-280',oldPrice:19800,kit:'04',price:19800,delayed:false},
+ {legacy:'aigerong-scalp-repair-essence-100',oldPrice:29800,kit:'05',price:32800,delayed:true}
+])('TRV-08: honours only the mapped kit for $legacy without reissuing a voucher or changing its original terms',async({legacy,oldPrice,kit,price,delayed})=>{
+ const post=(actor:any,url:string,payload:Record<string,unknown>)=>app.inject({method:'POST',url,headers:{...auth(actor),'idempotency-key':key()},payload});
+ async function catalog(path:string,payload:Record<string,unknown>){
+  const response=await post(operator,'/v1/management/catalog/'+path,payload);
+  expect(response.statusCode,response.body).toBe(200);
+  return response.json();
+ }
+ async function publish(code:string,skuCode:string,priceCents:number){
+  const initial=await catalog('products',{code,name:'隔离套组',sourceKind:'synthetic_test',sku:{code:skuCode,priceCents,label:'隔离规格'}});
+  const prefix='products/'+initial.productId;
+  const approved=await catalog(prefix+'/qualification',{status:'eligible',expectedVersion:initial.version,reason:'隔离资格验证',evidenceRef:'fixture://reward/'+code});
+  return catalog(prefix+'/publication',{action:'publish',expectedVersion:approved.version,reason:'隔离测试上架'});
+ }
+ const original=await publish(legacy,'SYNTH_LEGACY_'+kit,oldPrice);
+ const oldActivity=await rewards.configure(operator.memberId,key(),{code:'old-travel-'+kit,title:'隔离历史礼遇',expectedVersion:0,action:'publish',
+  terms:{maxAwardsPerMember:1,voucherValidityDays:30,shippingCents:0,dispatchHours:72,restoreGraceDays:0,stockoutPolicy:'retain_until_expiry',eligibleProductIds:[original.productId]}});
+ const p=await person(),a=await address(p),s=await survey(p);
+ const award=await rewards.issue(operator.memberId,oldActivity.id,key(),{batchId:'isolated-batch',awards:[{sourceRecordId:key(),memberId:p.memberId}]});
+ const receive=async()=>{
+  const r=await claim({p,a,s,v:award.items[0]!.voucherId});
+  await rewards.operate(operator.memberId,r.id,key(),'ship',{expectedVersion:1,carrierName:'隔离快递',trackingNumber:'V4COUPONTEST'+kit});
+  await rewards.operate(p.memberId,r.id,key(),'receive',{expectedVersion:2});
+ };
+ if(!delayed)await receive();
+ const first=await rewards.mine(p.memberId);
+ expect(first.coupons).toHaveLength(delayed?0:1);
+ await catalog('products/'+original.productId+'/publication',{action:'unpublish',expectedVersion:original.version,reason:'旧套组停止新售'});
+ const current=await publish('aigerong-v4-'+kit,'AIGERONG_V4_'+kit,price),sku=current.variants[0];
+ await catalog('skus/'+sku.id+'/inventory-adjustments',{expectedVersion:sku.inventoryVersion,delta:3,reason:'隔离测试库存'});
+ const editor=await rewards.management(operator.memberId,{activityId:oldActivity.id});
+ expect(editor.activities.find(a=>a.id===oldActivity.id).terms.eligibleProductIds).toEqual([current.productId]);
+ expect((await pool.query('SELECT terms FROM reward_activity WHERE id=$1',[oldActivity.id])).rows[0].terms.eligibleProductIds).toEqual([original.productId]);
+ if(delayed)await receive();
+ const wallet=async()=> (await rewards.mine(p.memberId)).coupons;
+ const [coupon]=await wallet();
+ expect(coupon).toMatchObject({thresholdCents:19800,discountCents:2000,state:'available',
+  products:[{id:current.productId,code:current.code,priceCents:price,image:'https://staging-api.cisme.cn/v1/catalog/aigerong-v4/'+kit+'/cover.jpg'}]});
+ if(!delayed)expect(coupon!.id).toBe(first.coupons[0]!.id);
+ const unchanged={id:coupon!.id,issuedAt:coupon!.issuedAt,expiresAt:coupon!.expiresAt,state:'available'};
+ expect((await rewards.eligibleCoupons(p.memberId,sku.id,1)).items).toMatchObject([{id:coupon!.id}]);
+ expect((await rewards.eligibleCoupons(p.memberId,product.variants[0].id,1)).items).toHaveLength(0);
+ expect((await rewards.eligibleCoupons(operator.memberId,sku.id,1)).items).toHaveLength(0);
+ const checkout=(skuId:string)=>post(p,'/v1/me/commerce/quotes',{skuId,quantity:1,addressId:a.id,addressVersion:a.version,couponId:coupon!.id});
+ expect((await checkout(product.variants[0].id)).json().code).toBe('COUPON_NOT_ELIGIBLE');
+ const orderQuote=await checkout(sku.id);
+ expect(orderQuote.statusCode,orderQuote.body).toBe(200);
+ expect(orderQuote.json()).toMatchObject({subtotalCents:price,couponDiscountCents:2000,totalCents:price-2000});
+ const order=await post(p,'/v1/me/orders',{quoteId:orderQuote.json().id});
+ expect(order.statusCode,order.body).toBe(200);
+ expect((await wallet())[0]!.state).toBe('locked');
+ expect((await rewards.eligibleCoupons(p.memberId,sku.id,1)).items).toHaveLength(0);
+ const cancel=await post(p,'/v1/me/orders/'+order.json().id+'/cancel',{expectedVersion:order.json().version,reason:'隔离测试取消'});
+ expect(cancel.statusCode,cancel.body).toBe(200);
+ expect(await wallet()).toMatchObject([unchanged]);
+ expect((await rewards.eligibleCoupons(p.memberId,sku.id,1)).items).toMatchObject([{id:coupon!.id}]);
+ expect((await pool.query('SELECT eligible_product_ids FROM member_purchase_coupon WHERE member_id=$1',[p.memberId])).rows)
+  .toEqual([{eligible_product_ids:[original.productId]}]);
+});
+
 it('awards the last set once under contention and leaves only the other bundle selectable',async()=>{
  const a=await ready(),b=await ready(),share=await rewards.prepareShare(operator.memberId,activity.id,key());
  await pool.query("UPDATE reward_component_inventory SET stock_on_hand=CASE WHEN code='conditioner100' THEN 2 ELSE 1 END,reserved_quantity=0,confirmed=true,version=version+1");

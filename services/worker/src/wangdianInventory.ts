@@ -5,28 +5,34 @@ import { AuthorityService } from '../../api/src/authority.js';
 import { transaction, type DbClient } from '../../api/src/db.js';
 import { enqueue } from '../../api/src/outbox.js';
 import type { WdtCall } from './wangdianClient.js';
-import { cismeWdtMapping, cismeWdtProducts, cismeWdtStockProducts } from './wangdianProducts.js';
+import {
+  cismeWdtMapping, cismeWdtV4Mapping, cismeWdtProducts, cismeWdtStockProducts, wdtV4KitSha256, wdtBindingsConfigured
+} from './wangdianProducts.js';
 import type { WdtStock } from './wangdianSync.js';
 
 export type WdtInventoryTarget = {
   env: AppEnvironment; shopId: string; warehouseId: string; warehouseNo: string;
-  lowerOnly?: boolean; actorId?: string; scope?: string;
+  lowerOnly?: boolean; actorId?: string; scope?: string; approvedKitSha256?: string | undefined;
 };
 type Snapshot = {
   source: 'warehouse' | 'shop'; spec_no: string; rec_id: string; revision: string;
   available: number; applied: boolean; observed_at: Date;
 };
-type Level = { code: string; stock_on_hand: number; reserved_quantity: number; pending: number };
-type LockedLevel = Level & { sku_id: string; version: number };
+type Level = {
+  code:string; stock_on_hand:number; reserved_quantity:number; pending:number;
+  reservedOrders?:number; pendingOrders?:number;
+};
+type LockedLevel = Level & { sku_id: string; version: number; retired:boolean };
 type Report = { observed: number; lowered: number; warnings: string[] };
 const numberId = (v: unknown) => (typeof v === 'string' || Number.isSafeInteger(v)) && /^[1-9]\d{0,19}$/.test(String(v))
   ? String(v) : undefined;
 const zero = (value: unknown) => value === 0 || value === '0';
-const codes = Object.keys(cismeWdtMapping);
 const specs = cismeWdtStockProducts.map(p => p.specNo);
-const components = Object.values(cismeWdtMapping).flatMap(sku => [sku.specNo, ...sku.gifts.map(gift => gift.specNo)]);
-const required = [...new Set(components)];
-const physicalCodes = cismeWdtStockProducts.filter(p => required.includes(p.specNo)).map(p => p.specId);
+function requiredSpecs(mapping:typeof cismeWdtMapping) {
+  return [...new Set(Object.values(mapping).flatMap(sku => [
+    sku.specNo,...(sku.offer?.parts ?? []).map(p=>p.specNo),...sku.gifts.map(p=>p.specNo)
+  ]))];
+}
 
 function scope(target: WdtInventoryTarget) {
   if ((target.scope !== undefined && !/^[a-f0-9]{64}$/.test(target.scope)) ||
@@ -65,36 +71,42 @@ function warehouseRow(value: unknown, target: WdtInventoryTarget, at: Date): Sna
     available, observed_at: at, applied: false };
 }
 
-/** Allocate each physical component once across the actual paid SKU plus
- * its per-unit gifts. Individual limits precede shared limits. Already paid
- * units reduce only the ERP ceiling, never the already-debited local level. */
-export function wdtInventoryPlan(levels: Level[], available: ReadonlyMap<string, number>) {
+/** Reserve actual committed units or gift sets first. Unsold stock must cover
+ * the worst case of one independent order per unit. Already paid units reduce
+ * only the warehouse ceiling, never the already-debited local level. */
+export function wdtInventoryPlan(levels: Level[], available: ReadonlyMap<string, number>, mapping=cismeWdtMapping) {
+  const codes = Object.keys(mapping), required = requiredSpecs(mapping);
   const warnings = new Set<string>();
   const targets = new Map<string, number>();
+  const invalidCount = (count:number|undefined, quantity:number) => count!==undefined &&
+    (units(count)===undefined || count>quantity || (quantity>0 && count===0));
   if (levels.length !== codes.length || codes.some(code => levels.filter(l => l.code === code).length !== 1) ||
       levels.some(l => units(l.stock_on_hand) === undefined || units(l.reserved_quantity) === undefined ||
-        units(l.pending) === undefined || l.stock_on_hand < l.reserved_quantity) ||
+        units(l.pending) === undefined || l.stock_on_hand < l.reserved_quantity ||
+        invalidCount(l.reservedOrders,l.reserved_quantity) || invalidCount(l.pendingOrders,l.pending)) ||
       required.some(spec => units(available.get(spec)) === undefined))
     return { targets, warnings: ['WDT_STOCK_MAPPING_INCOMPLETE'] };
-  const needs = new Map<string, Array<{ code: string; perUnit: number }>>();
+  const needs = new Map<string, Array<{ code: string; perUnit: number; committed: number }>>();
   for (const level of levels) {
-    const sku = cismeWdtMapping[level.code]!;
+    const sku = mapping[level.code]!;
     if (level.pending) warnings.add('WDT_STOCK_PENDING_DISPATCH');
     targets.set(level.code, level.stock_on_hand - level.reserved_quantity);
-    for (const part of [{ specNo: sku.specNo, quantity: 1 }, ...sku.gifts]) {
+    const ordered = level.pending + level.reserved_quantity;
+    const giftSets = sku.offer?.giftBasis==='order'
+      ? (level.pendingOrders ?? level.pending)+(level.reservedOrders ?? level.reserved_quantity) : ordered;
+    const paid = [{specNo:sku.specNo,quantity:1},...(sku.offer?.parts ?? [])];
+    for (const part of [...paid,...sku.gifts]) {
       const uses = needs.get(part.specNo) ?? [];
       if (uses.some(u => u.code === level.code) || !Number.isSafeInteger(part.quantity) || part.quantity < 1)
         return { targets: new Map<string, number>(), warnings: ['WDT_STOCK_MAPPING_CONFLICT'] };
-      uses.push({ code: level.code, perUnit: part.quantity });
+      uses.push({ code: level.code, perUnit: part.quantity,
+        committed:part.quantity*(paid.includes(part)?ordered:giftSets) });
       needs.set(part.specNo, uses);
     }
   }
   for (const [spec, uses] of [...needs].sort((a, b) => a[1].length - b[1].length)) {
     let capacity = available.get(spec)!;
-    for (const use of uses) {
-      const level = levels.find(l => l.code === use.code)!;
-      capacity -= (level.reserved_quantity + level.pending) * use.perUnit;
-    }
+    for (const use of uses) capacity -= use.committed;
     if (capacity < 0) warnings.add('WDT_STOCK_COMMITTED_SHORTFALL');
     capacity = Math.max(capacity, 0);
     const demand = uses.reduce((sum, u) => sum + targets.get(u.code)! * u.perUnit, 0);
@@ -151,37 +163,92 @@ async function lower(client: DbClient, actor: string, level: LockedLevel, after:
     payload: { skuId: level.sku_id, adjustmentId, delta, afterQuantity: after } });
 }
 
-async function reconcile(client: DbClient, pool: pg.Pool, target: WdtInventoryTarget, rows: Snapshot[], report: Report) {
+async function readCapacity(client:DbClient, rows:Snapshot[], mapping:typeof cismeWdtMapping) {
+  const required = requiredSpecs(mapping);
+  const codes = Object.keys(mapping);
+  const physicalCodes = cismeWdtStockProducts.filter(p => required.includes(p.specNo)).map(p => p.specId);
   const physical = rows.filter(r => r.source === 'warehouse' && required.includes(r.spec_no));
   const at = physical[0]?.observed_at;
   if (!at || physical.length !== required.length || physical.some(r => r.observed_at.getTime() !== at.getTime())
-    || Math.abs(Date.now() - at.getTime()) > 300_000) {
-    report.warnings.push('WDT_STOCK_WAREHOUSE_INCOMPLETE');
-    return false;
-  }
+    || Math.abs(Date.now() - at.getTime()) > 300_000) return;
   const available = new Map(physical.map(row => [row.spec_no, row.available]));
   for (const row of rows) if (row.source === 'shop' && available.has(row.spec_no))
     available.set(row.spec_no, Math.min(available.get(row.spec_no)!, row.available));
-  const levels = (await client.query<LockedLevel>(`SELECT s.code,i.sku_id,i.version,i.stock_on_hand,i.reserved_quantity
+  const levels = (await client.query<LockedLevel>(`SELECT s.code,i.sku_id,i.version,i.stock_on_hand,i.reserved_quantity,
+      (p.publication_status<>'published' OR NOT s.active) AS retired
     FROM catalog_sku s JOIN catalog_inventory_level i ON i.sku_id=s.id
+    JOIN catalog_product p ON p.id=s.product_id
     WHERE s.code=ANY($1::text[]) OR (s.code=ANY($2::text[]) AND i.stock_on_hand>0)
     ORDER BY i.sku_id FOR UPDATE OF i`, [codes, physicalCodes])).rows;
   // Read after locking levels. Concurrent reservations, payments and point
   // redemptions use these same rows. Don't release an outbound hold for a
   // shipment that happened after the external observation began.
-  const pending = (await client.query<{ sku_id: string; quantity: string }>(`SELECT sku_id,sum(quantity) AS quantity FROM (
-    SELECT l.sku_id,l.quantity FROM commerce_order_line l JOIN commerce_order o ON o.id=l.order_id
+  const skuIds = levels.map(l=>l.sku_id);
+  const pending = (await client.query<{ sku_id: string; quantity: string; orders: string }>(`
+    SELECT sku_id,sum(quantity) AS quantity,sum(orders) AS orders FROM (
+    SELECT l.sku_id,l.quantity,1 AS orders FROM commerce_order_line l JOIN commerce_order o ON o.id=l.order_id
     WHERE l.sku_id=ANY($1::uuid[]) AND o.status='paid' AND o.transaction_source_kind='verified_commerce'
       AND NOT EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id AND s.created_at<=$2)
       AND NOT EXISTS(SELECT 1 FROM commerce_wdt_trade w WHERE w.order_id=o.id AND w.state='intercepted')
       AND NOT EXISTS(SELECT 1 FROM commission_refund_intent i WHERE i.order_id=o.id AND i.state='succeeded'
         AND i.refund_cents=o.total_cents)
     UNION ALL
-    SELECT sku_id,quantity FROM member_points_redemption WHERE sku_id=ANY($1::uuid[])
+    SELECT sku_id,quantity,quantity AS orders FROM member_points_redemption WHERE sku_id=ANY($1::uuid[])
       AND (state='placed' OR (state IN ('shipped','received','return_requested') AND updated_at>$2))
-    ) held GROUP BY sku_id`, [levels.map(l => l.sku_id), at])).rows;
-  for (const level of levels) level.pending = Number(pending.find(row => row.sku_id === level.sku_id)?.quantity ?? 0);
-  const plan = wdtInventoryPlan(levels, available);
+    ) held GROUP BY sku_id`, [skuIds, at])).rows;
+  const reserved = (await client.query<{ sku_id:string; quantity:string; orders:string }>(`
+    SELECT sku_id,sum(quantity) AS quantity,count(*) AS orders FROM commerce_inventory_reservation
+    WHERE sku_id=ANY($1::uuid[]) AND status='active' GROUP BY sku_id`,[skuIds])).rows;
+  for (const level of levels) {
+    const paid=pending.find(row=>row.sku_id===level.sku_id);
+    const active=reserved.find(row=>row.sku_id===level.sku_id);
+    level.pending = Number(paid?.quantity ?? 0);
+    if (paid) level.pendingOrders=Number(paid.orders);
+    // Do not under-reserve when a legacy hold cannot be attributed.
+    if (active && Number(active.quantity)===level.reserved_quantity) level.reservedOrders=Number(active.orders);
+  }
+  return {levels,available};
+}
+
+/** Plan one initial allocation inside the caller's serializable catalog
+ * cutover transaction. All seven targets are stock_on_hand, INCLUDING existing
+ * reservations. The caller applies the plan with its own approval and audit.
+ * This function takes locks but never adjusts inventory or calls the ERP. */
+export async function reviewWdtV4OpeningStock(client:DbClient, target:WdtInventoryTarget,
+  caps:Readonly<Record<string,number>>) {
+  const offers=Object.keys(cismeWdtV4Mapping).filter(code=>cismeWdtV4Mapping[code]!.offer);
+  if (target.approvedKitSha256!==wdtV4KitSha256 || (target.env==='production' && !wdtBindingsConfigured) ||
+      Object.keys(caps).length!==offers.length || offers.some(code=>!Object.hasOwn(caps,code) ||
+        !Number.isSafeInteger(caps[code]) || caps[code]!<0 || caps[code]!>2_000_000_000))
+    throw new Error('WDT_OPENING_PLAN_INVALID');
+  const snapshot=await readCapacity(client,await lockSnapshots(client,scope(target)),cismeWdtV4Mapping);
+  if (!snapshot) throw new Error('WDT_STOCK_WAREHOUSE_INCOMPLETE');
+  const proposed=snapshot.levels.map(level=>{
+    if (!offers.includes(level.code)) return {...level,stock_on_hand:level.reserved_quantity};
+    if (level.stock_on_hand || level.reserved_quantity || level.pending || level.version!==1)
+      throw new Error('WDT_OPENING_ALREADY_ALLOCATED');
+    return {...level,stock_on_hand:caps[level.code]!};
+  });
+  const plan=wdtInventoryPlan(proposed,snapshot.available,cismeWdtV4Mapping);
+  const blocked=plan.warnings.find(code=>code!=='WDT_STOCK_PENDING_DISPATCH');
+  if (blocked || !plan.targets.size) throw new Error(blocked??'WDT_OPENING_PLAN_INVALID');
+  return plan;
+}
+
+async function reconcile(client: DbClient, pool: pg.Pool, target: WdtInventoryTarget, rows: Snapshot[], report: Report) {
+  const v4 = target.approvedKitSha256===wdtV4KitSha256;
+  const mapping = v4 ? cismeWdtV4Mapping : cismeWdtMapping;
+  const snapshot=await readCapacity(client,rows,mapping);
+  if (!snapshot) {
+    report.warnings.push('WDT_STOCK_WAREHOUSE_INCOMPLETE');
+    return false;
+  }
+  const {levels,available}=snapshot;
+  // Expiry, cancellation or a later restock can release units on an obsolete
+  // SKU. Keep pending claims covered but never reserve free stock for it.
+  const sellable=levels.map(level=>v4 && level.retired && Object.hasOwn(cismeWdtMapping,level.code)
+    ? {...level,stock_on_hand:level.reserved_quantity} : level);
+  const plan = wdtInventoryPlan(sellable, available, mapping);
   report.warnings.push(...plan.warnings);
   if (!plan.targets.size) return false;
   const changes = levels.filter(l => plan.targets.get(l.code)! < l.stock_on_hand);
@@ -194,13 +261,14 @@ async function reconcile(client: DbClient, pool: pg.Pool, target: WdtInventoryTa
   for (const level of changes) await lower(client, actor, level, plan.targets.get(level.code)!);
   if (changes.length) await authority.requireWithClient(client, actor, 'commerce.inventory.manage');
   report.lowered = changes.length;
-  return true;
+  // A lower ceiling still protects unsold stock, but a quantity below actual
+  // commitments cannot be acknowledged as fully applied. Preserve the callback
+  // revision so stale or inconsistent replays remain ineligible.
+  return !plan.warnings.includes('WDT_STOCK_COMMITTED_SHORTFALL');
 }
 
-/** One physical snapshot, no external writes. No costs, customer records,
- * supplier details, or warehouse contacts are persisted. */
-export async function refreshWdtInventory(pool: pg.Pool, call: WdtCall, target: WdtInventoryTarget): Promise<Report> {
-  const key = scope(target), at = new Date();
+async function warehouseSnapshot(call:WdtCall, target:WdtInventoryTarget) {
+  const at=new Date();
   const response = await call('stock_query', { warehouse_no: target.warehouseNo, spec_no_list: JSON.stringify(specs),
     defect: '0', page_no: '0', page_size: '100' });
   // Confirmed empty result in the Y sandbox. Missing records do not mean
@@ -210,26 +278,44 @@ export async function refreshWdtInventory(pool: pg.Pool, call: WdtCall, target: 
       (response.errors != null && (!Array.isArray(response.errors) || response.errors.length)) ||
       !Array.isArray(rows) || rows.length > specs.length ||
       units(response.total_count) !== rows.length || response.message) throw new Error('WDT_STOCK_QUERY_INVALID');
-  const snapshots = rows.map(row => warehouseRow(row, target, at));
-  return transaction(pool, async client => {
-    const saved = await lockSnapshots(client, key);
-    const report: Report = { observed: 0, lowered: 0, warnings: [] };
-    const verified: Snapshot[] = [];
-    for (const row of snapshots) {
-      if (!row || snapshots.filter(r => r?.spec_no === row.spec_no || r?.rec_id === row.rec_id).length !== 1 ||
-          compare(saved, row) === 'conflict') {
-        report.warnings.push('WDT_STOCK_CONFLICT');
-        continue;
-      }
-      await save(client, key, row);
-      verified.push(row);
+  return rows.map(row => warehouseRow(row, target, at));
+}
+
+// ERP "modified" is not a version of available_num. Reservations can change
+// the available quantity while the physical stock timestamp stays unchanged.
+// Only a second matching, complete warehouse read can resolve that conflict.
+// Never relax the version rule for shop callbacks, or hold locks over HTTP.
+export async function refreshWdtInventory(pool: pg.Pool, call: WdtCall, target: WdtInventoryTarget): Promise<Report> {
+  const key=scope(target);
+  const snapshots=await warehouseSnapshot(call,target);
+  const conflict=():Report=>({observed:0,lowered:0,warnings:['WDT_STOCK_CONFLICT','WDT_STOCK_INCOMPLETE']});
+  const verified=snapshots.filter((row):row is Snapshot=>!!row);
+  if(verified.length!==snapshots.length||new Set(verified.map(v=>v.spec_no)).size!==verified.length||
+    new Set(verified.map(v=>v.rec_id)).size!==verified.length)return conflict();
+  if(verified.length!==specs.length)return {observed:0,lowered:0,warnings:['WDT_STOCK_INCOMPLETE','WDT_STOCK_WAREHOUSE_INCOMPLETE']};
+  const commit=(confirmed:boolean)=>transaction(pool,async (client):Promise<Report|null>=>{
+    const saved=await lockSnapshots(client,key);
+    let needsConfirmation=false;
+    for(const row of verified){
+      if(compare(saved,row)!=='conflict')continue;
+      const old=saved.find(s=>s.source==='warehouse'&&s.spec_no===row.spec_no);
+      if(!old||old.rec_id!==row.rec_id||old.revision!==row.revision||old.observed_at>=row.observed_at||
+        saved.some(s=>s.source==='warehouse'&&s.rec_id===row.rec_id&&s.spec_no!==row.spec_no))return conflict();
+      needsConfirmation=true;
     }
-    report.observed = verified.length;
-    if (verified.length !== specs.length) report.warnings.push('WDT_STOCK_INCOMPLETE');
-    if (verified.length === snapshots.length)
-      await reconcile(client, pool, target, [...verified, ...saved.filter(row => row.source === 'shop')], report);
+    if(needsConfirmation&&!confirmed)return null;
+    const report:Report={observed:verified.length,lowered:0,warnings:[]};
+    for(const row of verified)await save(client,key,row);
+    await reconcile(client,pool,target,[...verified,...saved.filter(s=>s.source==='shop')],report);
     return report;
   });
+  const initial=await commit(false);
+  if(initial)return initial;
+  const confirm=await warehouseSnapshot(call,target);
+  if(confirm.length!==verified.length||!verified.every(row=>confirm.some(next=>
+    next?.spec_no===row.spec_no&&next.rec_id===row.rec_id&&next.revision===row.revision&&
+    next.available===row.available)))return conflict();
+  return (await commit(true))??conflict();
 }
 
 /** Pass this to syncWdtStock. A lower-only bound is the store's effective

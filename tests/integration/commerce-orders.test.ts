@@ -1,3 +1,4 @@
+import {aigerongCatalog} from '../../services/api/src/aigerongCatalog';
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import type { FastifyInstance } from "fastify";
@@ -536,4 +537,59 @@ it('filters administrator orders by stage and Beijing dates and rejects cursors 
  const closed=await app.inject({url:'/v1/management/commerce/orders?stage=closed',headers:auth(actor.sessionToken)});expect(closed.statusCode,closed.body).toBe(200);expect(closed.json().items.every((r:any)=>['cancelled','expired'].includes(r.status))).toBe(true);
  for(const query of ['from=2026-02-30','from=2026-11-18&through=2026-11-17','stage=not-a-state'])expect((await app.inject({url:'/v1/management/commerce/orders?'+query,headers:auth(actor.sessionToken)})).statusCode).toBe(422);
  const empty=await app.inject({url:'/v1/management/commerce/orders?from=2000-01-01&through=2000-01-01',headers:auth(actor.sessionToken)});expect(empty.statusCode,empty.body).toBe(200);expect(empty.json()).toMatchObject({totalCount:0,items:[],nextCursor:null});
+});
+
+it('binds the seven offers across catalog, quote and purchase and blocks unsupported warehouse gifts',async()=>{
+ const buyer=await identity('isolated-catalog-v4-buyer');
+ const target=await address(buyer,'8801');
+ for(const row of aigerongCatalog){
+  const image='https://staging-api.cisme.cn/v1/catalog/aigerong-v4/'+row.id+'/cover.jpg';
+  const post=(url:string,action:string,payload:object)=>app.inject({method:'POST',url:'/v1/management/catalog/'+url,
+    headers:{...auth(operator.sessionToken),'idempotency-key':'catalog-v4-'+row.id+'-'+action},payload});
+  const result=await post('products','create',{code:row.code,name:row.name,subtitle:row.subtitle,description:row.description,
+    sourceKind:'synthetic_test',sku:row.sku});
+  expect(result.statusCode,result.body).toBe(200);
+  const item=result.json(),prefix='products/'+item.productId;
+  const decision=await post(prefix+'/qualification','qualify',{status:'eligible',expectedVersion:item.version,
+    reason:'Synthetic catalog integration',evidenceRef:'fixture://v4/'+row.id});
+  expect(decision.statusCode,decision.body).toBe(200);
+  const publish=await post(prefix+'/publication','publish',{action:'publish',expectedVersion:decision.json().version,reason:'Synthetic catalog integration'});
+  expect(publish.statusCode,publish.body).toBe(200);
+  const sku=publish.json().variants[0];
+  const changed=await app.inject({method:'PUT',url:'/v1/management/catalog/'+prefix,headers:{
+    ...auth(operator.sessionToken),'idempotency-key':'catalog-v4-recode-'+row.id},payload:{name:row.name,expectedVersion:publish.json().version,
+    sku:{id:sku.id,code:'WRONG_'+row.id,label:row.sku.label,priceCents:row.sku.priceCents,expectedVersion:sku.version,expectedPriceVersion:sku.priceVersion}}});
+  expect(changed.statusCode,changed.body).toBe(409);
+  const stock=await post('skus/'+sku.id+'/inventory-adjustments','stock',{expectedVersion:sku.inventoryVersion,delta:10,reason:'Synthetic component allocation'});
+  expect(stock.statusCode,stock.body).toBe(row.stockMapped?200:409);
+  const detail=await app.inject({url:'/v1/catalog/'+row.code});
+  expect(detail.json()).toMatchObject({code:row.code,price:row.sku.priceCents,image,purchaseEnabled:row.stockMapped});
+  const submit=()=>app.inject({method:'POST',url:'/v1/me/commerce/quotes',headers:{...auth(buyer.sessionToken),
+    'idempotency-key':'catalog-v4-quote-'+row.id},payload:{skuId:sku.id,quantity:2,addressId:target.id,addressVersion:target.version}});
+  const response=await submit();
+  if(!row.stockMapped){expect(response.statusCode,response.body).toBe(409);continue;}
+  expect(response.statusCode,response.body).toBe(200);
+  expect(response.json()).toMatchObject({item:{productCode:row.code,skuCode:row.sku.code,image},
+    subtotalCents:row.sku.priceCents*2,totalCents:row.sku.priceCents*2,unitPriceCents:row.sku.priceCents});
+  const placed=await createOrder(buyer,response.json().id,'catalog-v4-pending-'+row.id);
+  expect(placed.statusCode,placed.body).toBe(200);
+  expect(placed.json()).toMatchObject({status:'pending_payment',totalCents:row.sku.priceCents*2,
+    lines:[{productCode:row.code,skuCode:row.sku.code,quantity:2,image}]});
+  const replay=await createOrder(buyer,response.json().id,'catalog-v4-pending-'+row.id);
+  expect(replay.json().id).toBe(placed.json().id);
+  if(row.id==='05'){
+   await pool.query("INSERT INTO commerce_wdt_route(scope,start_at) VALUES(repeat('b',64),now())");
+   await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=reserved_quantity WHERE sku_id=$1',[sku.id]);
+   const cancelled=await app.inject({method:'POST',url:'/v1/me/orders/'+placed.json().id+'/cancel',
+    headers:{...auth(buyer.sessionToken),'idempotency-key':'catalog-v4-cancel-kit'},payload:{expectedVersion:placed.json().version,reason:'合成取消订单'}});
+   expect(cancelled.statusCode,cancelled.body).toBe(200);
+   const requote=()=>app.inject({method:'POST',url:'/v1/me/commerce/quotes',headers:{...auth(buyer.sessionToken),
+    'idempotency-key':'catalog-v4-after-reset'},payload:{skuId:sku.id,quantity:1,addressId:target.id,addressVersion:target.version}});
+   expect((await requote()).json().code).toBe('INVENTORY_NOT_AVAILABLE');
+   await pool.query(`INSERT INTO commerce_wdt_stock(scope,source,spec_no,rec_id,revision,available,observed_at)
+    SELECT repeat('a',64),'warehouse','TEST-'||n,n::text,1,1,statement_timestamp() FROM generate_series(1,6) n`);
+   await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=1 WHERE sku_id=$1',[sku.id]);
+   expect((await requote()).statusCode).toBe(200);
+  }
+ }
 });

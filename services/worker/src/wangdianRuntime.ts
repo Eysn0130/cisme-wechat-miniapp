@@ -6,7 +6,7 @@ import {DeliveryAddressService} from '../../api/src/deliveryAddress.js';
 import {safeFailureFields} from '../../api/src/observability.js';
 import type {OrderFulfillmentService} from '../../api/src/orderFulfillment.js';
 import {createWdtClient,preflightWdt,type WdtCall,type WdtCredentials} from './wangdianClient.js';
-import {wdtKitSha256,wdtBindingsConfigured} from './wangdianProducts.js';
+import {wdtKitSha256,wdtV4KitSha256,wdtBindingsConfigured} from './wangdianProducts.js';
 import {verifyWdtMappings} from './wangdianCatalog.js';
 import {WdtOrders,type WdtOrdersConfig} from './wangdianOrders.js';
 import {refreshWdtInventory,applyWdtStock} from './wangdianInventory.js';
@@ -30,6 +30,21 @@ export async function verifyWdtCarriers(call:WdtCall,carriers:WdtOrdersConfig['c
     throw new Error('WDT_CARRIER_DIRECTORY_MISMATCH');
 }
 
+// A stale shop limit may itself be the cause of the shortfall. Keep reading
+// updates in that case, but require a fresh clean warehouse cycle before export.
+// Any other blocking warning also forbids processing the callbacks.
+export async function wdtStockReady(warnings:readonly string[],poll?:()=>ReturnType<typeof syncWdtStock>){
+  if(warnings.some(w=>w!=='WDT_STOCK_PENDING_DISPATCH'&&w!=='WDT_STOCK_COMMITTED_SHORTFALL'))return false;
+  if(poll){
+    const result=await poll();
+    if(result.skipped||result.failed){
+      console.warn('CISME_WDT_STOCK_ACK_REVIEW',result);
+      return false;
+    }
+  }
+  return !warnings.includes('WDT_STOCK_COMMITTED_SHORTFALL');
+}
+
 export function wdtProfile(config:AppConfig, text:string, now=Date.now()){
   const p:Profile=JSON.parse(text),binding=config.commerce.fulfillment;
   if(!p || !binding || p.appId!==binding.appId || p.merchantId!==binding.merchantId ||
@@ -39,7 +54,8 @@ export function wdtProfile(config:AppConfig, text:string, now=Date.now()){
     !Number.isFinite(Date.parse(p.startAt)) || typeof p.expiresAt!=='string' || !(Date.parse(p.expiresAt)>now) ||
     Date.parse(p.expiresAt)<=Date.parse(p.startAt) || !/^[a-f0-9-]{36}$/i.test(p.actorId) ||
     typeof p.approvalReference!=='string' || !reference.test(p.approvalReference) ||
-    (p.mode==='live' && p.approvedKitSha256!==wdtKitSha256) || typeof p.lowerOnly!=='boolean' || (p.mode!=='live'&&p.lowerOnly) ||
+    (p.mode==='live' && p.approvedKitSha256!==wdtKitSha256 && p.approvedKitSha256!==wdtV4KitSha256)
+    || typeof p.lowerOnly!=='boolean' || (p.mode!=='live'&&p.lowerOnly) ||
     (p.environment==='production' && (!p.shopName?.trim()||!p.shopNo?.trim()||!p.warehouseName?.trim()
       ||!p.warehouseId||!/^[1-9]\d{0,19}$/.test(p.warehouseId))) ||
     ![0,2,3,4].includes(p.warehouseType) || !/^[1-9]\d{0,9}$/.test(p.shopId) ||
@@ -136,17 +152,11 @@ export function startWdt(config:AppConfig,pool:pg.Pool,service:OrderFulfillmentS
           mappingUntil=Date.now()+3_600_000;
         }
         const target={env:config.env,scope:p.scope,warehouseId,warehouseNo:p.warehouseNo,shopId:p.shopId,
-          lowerOnly:p.lowerOnly,actorId:p.actorId};
+          lowerOnly:p.lowerOnly,actorId:p.actorId,approvedKitSha256:p.approvedKitSha256};
         const report=await refreshWdtInventory(pool,call,target);
         if(report.warnings.length)console.warn('CISME_WDT_STOCK_REVIEW',report);
-        if(report.warnings.some(w=>w!=='WDT_STOCK_PENDING_DISPATCH'))return;
-        if(p.lowerOnly){
-          const result=await syncWdtStock(call,p.shopId,item=>applyWdtStock(pool,target,item));
-          if(result.skipped||result.failed){
-            console.warn('CISME_WDT_STOCK_ACK_REVIEW',result);
-            return;
-          }
-        }
+        const poll=p.lowerOnly?()=>syncWdtStock(call,p.shopId,item=>applyWdtStock(pool,target,item)):undefined;
+        if(!await wdtStockReady(report.warnings,poll))return;
         if(!readyForExport && p.mode==='live') console.info('CISME_WDT_READY',{observed:report.observed,
           lowered:report.lowered, approvalReference:p.approvalReference});
         readyForExport=true;
