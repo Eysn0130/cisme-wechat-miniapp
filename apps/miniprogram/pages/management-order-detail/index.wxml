@@ -109,7 +109,7 @@
       </view>
       <view wx:if="{{shippedLabel}}" class="shipment-admin__meta">
         <text>{{shipment.autoReceiptAt ? '登记发货时间' : '交寄时间'}}</text>
-        <text>{{shippedLabel}} 北京时间</text>
+        <text>{{shippedLabel}}</text>
       </view>
     </view>
     <block wx:if="{{canDispatch && !shippingQueryPending && !correcting && shipment.wechatSyncState==='manual_review'}}">
@@ -143,7 +143,7 @@
   <view wx:if="{{order.creditTenderCents > 0}}" class="manage-order-row"><text class="manage-order-subtle">现金部分</text><text>¥{{order.cashYuan}}</text></view>
   <view class="manage-order-row">
     <text class="manage-order-subtle">下单时间</text>
-    <text class="manage-order-date">{{order.createdLabel}} 北京时间</text>
+    <text class="manage-order-date">{{order.createdLabel}}</text>
   </view>
 </view>
 </block></view></scroll-view></view>

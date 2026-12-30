@@ -122,16 +122,19 @@ it('offers one on-demand WeChat entry for JD alongside a stored timeline, never 
 });
 
 it('labels express shipping separately from pickup and exposes no fulfillment details after access is lost',()=>{
-  const order={id:'ord',status:'paid',orderNumber:'CM00001',lines:[]};
+  const order={id:'ord',status:'paid',orderNumber:'CM00001',lines:[],createdLabel:'2026-12-27 09:45'};
   const shipment={id:'parcel',deliveryMethod:'express',carrierName:'快递公司',trackingNumber:'000001234567890'};
-  const page=render('management-order-detail',{order,shipment,canReadShipment:true,shippedLabel:'2026-12-28 10:00',carrierMark:''});
+  const page=render('management-order-detail',{order,shipment,canReadShipment:true,shippedLabel:'2026-12-28 10:00:53',carrierMark:''});
   const waybill=()=>page.querySelector('.shipment-admin__waybill')?.dom.textContent;
-  for(const copy of ['承运商','运单号','000001234567890','交寄时间','北京时间'])expect(waybill()).toContain(copy);
+  for(const copy of ['承运商','运单号','000001234567890','交寄时间','2026-12-28 10:00:53'])expect(waybill()).toContain(copy);
+  expect(waybill()).not.toContain('北京时间');
+  expect(page.querySelector('.manage-order-date').dom.textContent).toBe(order.createdLabel);
   expect(page.querySelector('.manage-order-number .manage-copy')).toBeTruthy();
   expect(style('management-order-detail')).toMatch(/\.manage-order-number\{grid-column:1\/-1;grid-row:2;/);
   page.setData({shipment:{id:'pickup',deliveryMethod:'pickup',carrierName:'用户自提',autoReceiptAt:'2027-01-04'}});
   expect(waybill()).toContain('配送方式');
   expect(waybill()).toContain('登记发货时间');
+  expect(waybill()).not.toContain('北京时间');
   expect(waybill()).not.toMatch(/承运商|运单号|交寄时间/);
   expect(page.querySelector('.shipment-admin__number')).toBeFalsy();
   page.setData({canReadShipment:false,shipment:null});
