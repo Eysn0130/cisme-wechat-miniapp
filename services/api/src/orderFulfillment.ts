@@ -184,12 +184,13 @@ export class OrderFulfillmentService {
       const owner=await requireActiveMemberWithClient(client,actor);
       const order=(await client.query('SELECT id,order_number FROM commerce_order WHERE id=$1 AND member_id=$2',[orderId,owner])).rows[0];
       if(!order)fail('ORDER_NOT_FOUND',404);
-      const row=(await client.query<Shipment & {warehouse:boolean}>(`SELECT s.*,
+      const row=(await client.query<Shipment & {warehouse:boolean;held:boolean}>(`SELECT s.*,
+        ${parcelReview('s.order_id')} AS held,
         EXISTS(SELECT 1 FROM commerce_wdt_trade w WHERE w.order_id=s.order_id AND w.state='shipped') AS warehouse
         FROM commerce_shipment s WHERE s.order_id=$1 FOR SHARE OF s`,[orderId])).rows[0];
       if(!row)fail('SHIPMENT_NOT_FOUND',404);
       if(row.delivery_method!=='express')fail('LOGISTICS_NO_COURIER',404);
-      if(expectedVersion!==undefined&&row.version!==expectedVersion)fail('LOGISTICS_BINDING_CHANGED');
+      if(row.held||expectedVersion!==undefined&&row.version!==expectedVersion)fail('LOGISTICS_BINDING_CHANGED');
       const payments=(await client.query(`SELECT p.app_id,p.merchant_id,p.payer_openid,p.out_trade_no,
         i.provider_transaction_id,v.payer_total_cents FROM commerce_payment_attempt p
         JOIN commission_payment_inbox i ON i.order_id=p.order_id AND i.app_id=p.app_id AND i.merchant_id=p.merchant_id
@@ -210,7 +211,8 @@ export class OrderFulfillmentService {
     const recheck=async(client:DbClient)=>{
       await requireActiveMemberWithClient(client,actor);
       if(!(await client.query('SELECT 1 FROM commerce_order WHERE id=$1 AND member_id=$2',[orderId,source.owner])).rowCount)fail('ORDER_NOT_FOUND',404);
-      if(!(await client.query('SELECT 1 FROM commerce_shipment WHERE id=$1 AND version=$2 FOR SHARE',[source.shipmentId,source.version])).rowCount)
+      if(!(await client.query(`SELECT 1 FROM commerce_shipment s WHERE s.id=$1 AND s.version=$2
+        AND NOT ${parcelReview('s.order_id')} FOR SHARE OF s`,[source.shipmentId,source.version])).rowCount)
         fail('LOGISTICS_BINDING_CHANGED');
     };
     const finish=(provider:TrackingProvider,result:TrackingObservation,carrierObservation:ParcelTracking)=>transaction(this.pool,async client=>{

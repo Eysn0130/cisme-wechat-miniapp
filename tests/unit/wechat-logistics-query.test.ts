@@ -59,9 +59,26 @@ it('invalidates a rejected access token without automatically replaying the wayb
 it('rechecks grant revocation before dispatch and after response',async()=>{
   let checks=0;const fetcher=vi.fn(async()=>response({errcode:0,waybill_token:'synthetic-query-token-123456789'}));
   const revoked=new WechatLogisticsQueryClient(async()=>'synthetic-access',()=>{if(++checks===2)throw Error('revoked');},fetcher);
-  await expect(revoked.register(input)).rejects.toThrow('revoked');expect(fetcher).not.toHaveBeenCalled();
+  await expect(revoked.register(input)).rejects.toMatchObject({code:'LOGISTICS_QUERY_NOT_DISPATCHED'});expect(fetcher).not.toHaveBeenCalled();
   checks=0;const late=new WechatLogisticsQueryClient(async()=>'synthetic-access',()=>{if(++checks===3)throw Error('revoked');},fetcher);
   await expect(late.register(input)).rejects.toThrow('revoked');expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it('records a bounded WeChat diagnostic without retaining the provider text or assigning a meaning to 9300561',async()=>{
+  for(const [msg,hint] of [['opaque rid: fake-private-identifier',undefined],['service not enabled rid: fake-private-identifier','not_enabled'],
+    ['permission denied rid: fake-private-identifier','permission'],['unknown rid: invalid openid',undefined]]){
+    const channel=new WechatLogisticsQueryClient(async()=>'synthetic-access',()=>{},async()=>response({errcode:9300561,errmsg:msg}));
+    const err=await channel.register(input).catch(e=>e);
+    expect(err).toBeInstanceOf(LogisticsRegistrationRejected);
+    expect(err.diagnostic()).toMatchObject({providerCode:9300561,rejectedAt:expect.any(String)});
+    expect(err.diagnostic().providerHint).toBe(hint);
+    expect(JSON.stringify(err)).not.toMatch(/identifier|opaque|invalid openid|rid:/);
+  }
+});
+it('distinguishes failure to obtain a query credential from a response lost after dispatch',async()=>{
+  const fetcher=vi.fn();
+  const channel=new WechatLogisticsQueryClient(async()=>{throw Error('temporary token failure');},()=>{},fetcher);
+  await expect(channel.register(input)).rejects.toMatchObject({code:'LOGISTICS_QUERY_NOT_DISPATCHED'});
+  expect(fetcher).not.toHaveBeenCalled();
 });
 it('serves only byte-identical approved photographs with immutable names and pinned origins',()=>{
   for(const [code,file] of [['aigerong-moisture-shampoo-280','product1-clean-v2.jpg'],['aigerong-scalp-repair-essence-100','product2-clean-v2.jpg']]){

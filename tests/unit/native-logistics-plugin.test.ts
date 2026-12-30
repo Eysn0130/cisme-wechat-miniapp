@@ -12,12 +12,13 @@ beforeEach(async()=>{
   (globalThis as any).requirePlugin=Object.assign(vi.fn(),{async:vi.fn().mockResolvedValue({openWaybillTracking:open})});
   (globalThis as any).Page=(definition:any)=>{page={...definition,data:structuredClone(definition.data),setData(patch:any){Object.assign(this.data,patch);}};};
   await import('../../apps/miniprogram/pages/order-detail/index');page.onLoad({id});page.syncSession();
-  Object.assign(page.data,{coreReady:true,visible:true,order:{transactionSourceKind:'verified_commerce'},shipment:{id:shipmentId,trackingNumber:'SF123456789001'}});
+  Object.assign(page.data,{coreReady:true,visible:true,order:{id,status:'paid',transactionSourceKind:'verified_commerce'},
+    shipment:{...expressParcel,version:1},showWechatTracking:true});
 });
 it('opens one official view after duplicate taps and keeps the token out of page data',async()=>{
   const pending=deferred();mocks.request.mockReturnValue(pending.promise);
   const first=page.openLogistics();await page.openLogistics();expect(mocks.request).toHaveBeenCalledTimes(1);
-  expect(mocks.request.mock.calls[0]![0]).toEqual({path:`/v1/me/orders/${id}/shipment/logistics-view`,method:'POST',data:{}});
+  expect(mocks.request.mock.calls[0]![0]).toEqual({path:`/v1/me/orders/${id}/shipment/logistics-view?version=1`,method:'POST',data:{}});
   pending.resolve(result);await first;
   expect(open).toHaveBeenCalledExactlyOnceWith({waybillToken:result.waybillToken});expect(JSON.stringify(page.data)).not.toContain(result.waybillToken);
   expect(page.data.trackingLoading).toBe(false);
@@ -35,7 +36,7 @@ it('recovers a failed plugin download without losing waybill copying',async()=>{
     observedAt:'2026-11-30T06:30:00Z',events:[{time:'2026-11-30T06:26:00Z',message:'合成轨迹：已揽收'}]});
   (globalThis as any).requirePlugin.async.mockRejectedValue(Error('offline'));
   await page.openLogistics();expect(open).not.toHaveBeenCalled();expect(page.data.trackingLoading).toBe(false);
-  expect(mocks.request.mock.calls[1]![0].path).toBe(`/v1/me/orders/${id}/shipment/tracking`);
+  expect(mocks.request.mock.calls[1]![0].path).toBe(`/v1/me/orders/${id}/shipment/tracking?version=1`);
   expect(page.data.tracking.events).toMatchObject([{message:'合成轨迹：已揽收'}]);
   await page.copyWaybill();expect((globalThis as any).wx.setClipboardData).toHaveBeenCalledWith({data:'SF123456789001'});
 });
@@ -46,9 +47,9 @@ it.each(['hidden','changed member','changed shipment'])('never opens a stale res
 });
 it('keeps waybill copying available when official query is unavailable',async()=>{
   mocks.request.mockRejectedValue({title:'物流详情暂未开通，可以复制运单号查询或联系客服'});await page.openLogistics();
-  expect(page.data.trackingError).toBe('暂时无法获取轨迹，可复制运单号查询');expect(open).not.toHaveBeenCalled();
+  expect(page.data.trackingError).toBe('微信物流暂不可用，可复制运单号查询');expect(open).not.toHaveBeenCalled();
   await page.copyWaybill();expect((globalThis as any).wx.setClipboardData).toHaveBeenCalledWith({data:'SF123456789001'});
-  page.data.closedRights=true;await page.openLogistics();expect(mocks.request).toHaveBeenCalledTimes(2);
+  page.data.closedRights=true;await page.openLogistics();expect(mocks.request).toHaveBeenCalledOnce();
 });
 it('uses the same versioned shipment for the plugin and the inline carrier fallback',async()=>{
   page.data.shipment.version=3;
@@ -104,7 +105,7 @@ it('paints a cached timeline before an overdue background refresh returns',async
   await page.loadTracking(true,true);
   expect(page.data.tracking.events[0].label).toBe('已揽收');expect(page.data.trackingLoading).toBe(true);
   expect(mocks.request.mock.calls.map(([options])=>options.path)).toEqual([
-    `/v1/me/orders/${id}/shipment/tracking?cache=prefer`,`/v1/me/orders/${id}/shipment/tracking`
+    `/v1/me/orders/${id}/shipment/tracking?version=1&cache=prefer`,`/v1/me/orders/${id}/shipment/tracking?version=1`
   ]);
   network.resolve({...track,events:[{...track.events[0],label:'派送中'}]});
   await vi.waitFor(()=>expect(page.data.tracking.events[0].label).toBe('派送中'));
@@ -114,6 +115,100 @@ const expressParcel={orderId:id,id:shipmentId,version:2,carrierCode:'SF',carrier
   deliveryMethod:'express',logisticsState:'shipped',receiptConfirmedAt:null};
 const scanTime='2026-01-01T00:00:00Z';
 const observation={orderId:id,shipmentId,source:'wechat_logistics',observedAt:scanTime,events:[{time:scanTime,state:'collected',message:'已揽收'}]};
+const jdParcel={...expressParcel,carrierCode:'JD',carrierName:'京东快递',trackingNumber:'JD123456789001'};
+const jdScans={...observation,source:'jd_logistics'};
+it.each([jdParcel,expressParcel])('offers WeChat on empty $carrierCode scans and retries only on tap after rejection',async parcel=>{
+  mocks.request.mockResolvedValueOnce(parcel).mockResolvedValueOnce({...jdScans,events:[]})
+    .mockRejectedValueOnce({status:503,code:'LOGISTICS_QUERY_REJECTED',title:'内部错误'}).mockResolvedValueOnce(result);
+  await page.loadShipment();
+  expect(page.data).toMatchObject({showWechatTracking:true,trackingError:'',tracking:{events:[]}});
+  expect(mocks.request).toHaveBeenCalledTimes(2);
+  expect(open).not.toHaveBeenCalled();
+  await page.openLogistics();
+  expect(page.data).toMatchObject({showWechatTracking:true,trackingLoading:false,trackingError:'微信物流暂不可用，可复制运单号查询'});
+  expect(mocks.request).toHaveBeenCalledTimes(3);
+  expect((globalThis as any).requirePlugin.async).not.toHaveBeenCalled();
+  await page.copyWaybill();expect(wx.setClipboardData).toHaveBeenCalledWith({data:parcel.trackingNumber});
+  await page.openLogistics();
+  expect(mocks.request.mock.calls.slice(2).map(([o])=>o.path)).toEqual(Array(2).fill(`/v1/me/orders/${id}/shipment/logistics-view?version=2`));
+  expect(open).toHaveBeenCalledExactlyOnceWith({waybillToken:result.waybillToken});
+  expect(page.data.trackingError).toBe('');
+});
+it.each(['failed','stale','empty'])('keeps old JD scans and offers manual query after a %s refresh',async state=>{
+  mocks.request.mockResolvedValueOnce(jdParcel).mockResolvedValueOnce({...jdScans,refreshDue:true});
+  if(state==='failed')mocks.request.mockRejectedValueOnce({status:503});
+  else mocks.request.mockResolvedValueOnce(state==='empty'?{...jdScans,events:[]}:{...jdScans,refreshDue:true});
+  mocks.request.mockResolvedValueOnce(result);
+  await page.loadShipment();
+  await vi.waitFor(()=>expect(page.data.trackingLoading).toBe(false));
+  expect(page.data).toMatchObject({showWechatTracking:true,trackingError:'',tracking:{events:[{label:'已揽收'}]}});
+  page.showTrackingHistory();expect(page.data.trackingSheetOpen).toBe(true);page.closeTrackingHistory();
+  expect(mocks.request).toHaveBeenCalledTimes(3);expect(open).not.toHaveBeenCalled();
+  await page.openLogistics();
+  expect(open).toHaveBeenCalledOnce();expect(page.data.tracking.events[0].label).toBe('已揽收');
+});
+it('offers WeChat after JD fails and removes the extra entry when a fresh timeline arrives',async()=>{
+  mocks.request.mockResolvedValueOnce(jdParcel).mockRejectedValueOnce({status:503})
+    .mockResolvedValueOnce(jdParcel).mockResolvedValueOnce(jdScans);
+  await page.loadShipment();
+  expect(page.data).toMatchObject({showWechatTracking:true,trackingError:''});
+  await page.loadShipment();expect(page.data.showWechatTracking).toBe(false);
+  await page.openLogistics();expect(mocks.request).toHaveBeenCalledTimes(4);expect(open).not.toHaveBeenCalled();
+});
+it('retains the closed JD archive policy and rejects gift, held, unbound or revoked orders',async()=>{
+  mocks.request.mockResolvedValueOnce({...jdParcel,receiptConfirmedAt:scanTime}).mockResolvedValueOnce({...jdScans,events:[]});
+  await page.loadShipment();expect(page.data.showWechatTracking).toBe(false);
+  await page.openLogistics();expect(mocks.request).toHaveBeenCalledTimes(2);
+  mocks.request.mockClear();
+  for(const patch of [{transactionSourceKind:'synthetic_nonproduction'},{id:'other'},{status:'cancelled'}]){
+    page.data.order={id,status:'paid',transactionSourceKind:'verified_commerce',...patch};
+    page.data.showWechatTracking=true;page.data.shipment=jdParcel;
+    await page.openLogistics();
+  }
+  page.data.order={id,status:'paid',transactionSourceKind:'verified_commerce'};
+  for(const patch of [{orderId:'other'},{version:0},{version:undefined},{deliveryMethod:'pickup'},{deliveryMethod:'local_delivery'},
+      {logisticsState:'exception'},{holdReason:'aftersale'},{trackingNumber:''}]){
+    page.data.shipment={...jdParcel,...patch};await page.openLogistics();
+  }
+  page.data.shipment=jdParcel;page.data.coreReady=false;await page.openLogistics();
+  expect(mocks.request).not.toHaveBeenCalled();
+});
+it.each(['order','version','waybill','exception','closure'])('rechecks %s after the plugin download',async kind=>{
+  const loading=deferred();(globalThis as any).requirePlugin.async.mockReturnValue(loading.promise);
+  mocks.request.mockResolvedValueOnce(result);const pending=page.openLogistics();
+  await vi.waitFor(()=>expect((globalThis as any).requirePlugin.async).toHaveBeenCalledOnce());
+  if(kind==='order')page.data.id='other';
+  if(kind==='version')page.data.shipment.version++;
+  if(kind==='waybill')page.data.shipment.trackingNumber='UPDATED';
+  if(kind==='exception')page.data.shipment.logisticsState='exception';
+  if(kind==='closure')page.data.closedRights=true;
+  loading.resolve({openWaybillTracking:open});await pending;
+  expect(open).not.toHaveBeenCalled();expect(page.data.trackingLoading).toBe(false);
+});
+it('refreshes a revoked waybill once without opening an old token or replaying a registration',async()=>{
+  mocks.request.mockRejectedValueOnce({code:'LOGISTICS_BINDING_CHANGED',status:409})
+    .mockResolvedValueOnce({...jdParcel,logisticsState:'exception'});
+  page.data.tracking={events:[{message:'OLD'}]};
+  await page.openLogistics();await page.openLogistics();
+  expect(page.data).toMatchObject({tracking:null,showWechatTracking:false,shipment:{logisticsState:'exception'}});
+  expect(mocks.request.mock.calls.map(([o])=>o.method||'GET')).toEqual(['POST','GET']);
+  expect(open).not.toHaveBeenCalled();
+});
+it('never offers a plugin based on a timeline belonging to a different shipment',async()=>{
+  mocks.request.mockResolvedValueOnce(jdParcel).mockResolvedValueOnce({...jdScans,shipmentId:'another'})
+    .mockRejectedValueOnce({status:503});
+  await page.loadShipment();await page.openLogistics();
+  expect(page.data).toMatchObject({shipment:null,tracking:null,showWechatTracking:false});
+  expect(mocks.request.mock.calls.every(([o])=>!o.method||o.method==='GET')).toBe(true);
+});
+it('keeps an actionable retry after a failed plugin launch and empty carrier fallback',async()=>{
+  mocks.request.mockResolvedValueOnce(jdParcel).mockResolvedValueOnce({...jdScans,events:[]})
+    .mockResolvedValueOnce(result).mockResolvedValueOnce({...jdScans,events:[]});
+  (globalThis as any).requirePlugin.async.mockRejectedValueOnce(Error('offline'));
+  await page.loadShipment();await page.openLogistics();
+  expect(page.data).toMatchObject({showWechatTracking:true,trackingLoading:false,trackingError:'微信物流暂不可用，可复制运单号查询'});
+  expect(mocks.request.mock.calls.filter(([o])=>o.method==='POST')).toHaveLength(1);
+});
 it.each(['SHIPPING_OUTBOUND_NOT_AUTHORIZED','LOGISTICS_OUTBOUND_NOT_AUTHORIZED','LOGISTICS_NOT_ENABLED'])(
   'offers the buyer plugin on %s and does not poll an unavailable provider',async code=>{
     mocks.request.mockResolvedValueOnce(expressParcel).mockRejectedValueOnce({code,status:503})

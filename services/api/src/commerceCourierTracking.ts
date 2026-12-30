@@ -7,6 +7,7 @@ import type {ShippingSyncService} from './shippingSync.js';
 import {signedDelivery,type ParcelLookup,type ParcelTracking} from './parcelTracking.js';
 import {saveTrackingSnapshot,type TrackingObservation,type TrackingProvider} from './shipmentTrackingSnapshot.js';
 import {shippingPayment} from './shippingPayment.js';
+import {parcelReview} from './shipmentReceipt.js';
 import type {LogisticsTrack,WechatLogisticsClient} from './wechatLogistics.js';
 
 type ParcelVersion={shipmentId:string;version:number};
@@ -97,7 +98,7 @@ export class CommerceCourierWatch {
       const row=(await c.query(`SELECT s.id,s.order_id,s.version,s.shipping_sync_id,s.carrier_name,o.member_id,
           EXISTS (SELECT FROM commerce_wdt_trade w WHERE w.order_id=s.order_id AND w.state='shipped') AS warehouse
         FROM commerce_shipment s JOIN commerce_order o ON o.id=s.order_id JOIN member m ON m.id=o.member_id
-        WHERE s.id=$1 AND s.delivery_method='express' AND s.receipt_confirmed_at IS NULL
+        WHERE s.id=$1 AND s.delivery_method='express' AND s.receipt_confirmed_at IS NULL AND NOT ${parcelReview('s.order_id')}
         AND m.status='active' AND o.status='paid' AND o.transaction_source_kind='verified_commerce'
         FOR SHARE OF s,m`,[shipmentId])).rows[0];
       if(!row)return null;
@@ -117,7 +118,7 @@ export class CommerceCourierWatch {
       const row=(await this.pool.query(`SELECT a.encrypted_payload,a.payload_hmac,a.key_version FROM commerce_order_address a
         JOIN commerce_shipment s ON s.order_id=a.order_id JOIN commerce_order o ON o.id=s.order_id
         JOIN member m ON m.id=o.member_id AND m.status='active'
-        WHERE s.id=$1 AND s.version=$2 AND s.receipt_confirmed_at IS NULL`,
+        WHERE s.id=$1 AND s.version=$2 AND s.receipt_confirmed_at IS NULL AND NOT ${parcelReview('s.order_id')}`,
         [shipmentId,source.version])).rows[0];
       return row?this.addresses.orderPhoneSuffix(source.owner,source.orderId,row.encrypted_payload,row.payload_hmac,row.key_version):null;
     }):undefined,wechat?async()=>{
@@ -126,14 +127,14 @@ export class CommerceCourierWatch {
       const paid=await shippingPayment(this.pool,{orderId:source.orderId},wechat.appId,wechat.merchantId);
       if(!paid||paid.owner!==source.owner||!(await this.pool.query(`SELECT 1 FROM commerce_shipment s
         JOIN commerce_order o ON o.id=s.order_id JOIN member m ON m.id=o.member_id AND m.status='active'
-        WHERE s.id=$1 AND s.version=$2 AND s.receipt_confirmed_at IS NULL AND o.member_id=$3`,
+        WHERE s.id=$1 AND s.version=$2 AND s.receipt_confirmed_at IS NULL AND o.member_id=$3 AND NOT ${parcelReview('s.order_id')}`,
       [shipmentId,source.version,source.owner])).rowCount)throw new Error('LOGISTICS_BINDING_CHANGED');
       return wechat.client.query({...paid.binding,appId:wechat.appId},source.parcel.carrierCode,source.parcel.trackingNumber);
     }:undefined);
     if(!observed || (observed.provider==='wechat_logistics'&&!wechat?.authorized()))return;
     await transaction(this.pool,async c=>{
       if(!(await c.query(`SELECT 1 FROM commerce_shipment s JOIN member m ON m.id=$3 AND m.status='active'
-        WHERE s.id=$1 AND s.version=$2 AND s.receipt_confirmed_at IS NULL FOR SHARE OF s,m`,
+        WHERE s.id=$1 AND s.version=$2 AND s.receipt_confirmed_at IS NULL AND NOT ${parcelReview('s.order_id')} FOR SHARE OF s,m`,
       [shipmentId,source.version,source.owner])).rowCount)return;
       await rememberCourierTracking(c,source,observed.tracking);
       await saveTrackingSnapshot(c,source,observed.provider,observed.observation);

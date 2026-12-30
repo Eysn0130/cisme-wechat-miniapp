@@ -11,12 +11,38 @@ export type QueryRegistration={binding:LogisticsBinding;carrierCode:string;track
 export type LogisticsAuthorityBinding=Pick<LogisticsBinding,'appId'|'merchantId'>&Partial<Pick<LogisticsBinding,'merchantOrderNumber'>>;
 export type LogisticsCarrier={id:string;name:string};
 export interface LogisticsQueryChannel {
+  /** Local, revocable permission only. Never look up carrier metadata for an already registered token. */
+  assertAuthorized?(binding:LogisticsBinding):void;
   assertReady(binding:LogisticsBinding):Promise<void>;
   register(input:QueryRegistration):Promise<string>;
   carriers?(binding:LogisticsAuthorityBinding):Promise<LogisticsCarrier[]>;
 }
+// errmsg may include an OpenID, phone, waybill, access token or rid. Never
+// persist or log it. A category describes the response text, not a guessed
+// meaning of an undocumented number such as 9300561.
+function diagnosticHint(message:unknown){
+  if(typeof message!=='string')return;
+  const text=message.split(/\brid\s*[:=]/i,1)[0]!.slice(0,180);
+  if(/未开通|未申请|not (?:opened|activated|enabled)|service is disabled/i.test(text))return 'not_enabled';
+  if(/无权限|没有权限|not authori[sz]ed|no permission|permission denied/i.test(text))return 'permission';
+  if(/达到修改次数|modification.*limit/i.test(text))return 'change_limit';
+  if(/超出配额|out of quota/i.test(text))return 'quota';
+  if(/运单不存在|waybill not exist/i.test(text))return 'waybill_missing';
+  if(/交易单号|transaction[_ ]id|trans_id/i.test(text))return 'transaction';
+  if(/openid/i.test(text))return 'payer';
+  if(/快递公司|delivery_id|carrier/i.test(text))return 'carrier';
+}
 export class LogisticsRegistrationRejected extends DomainError {
-  constructor(readonly providerCode:number){super('LOGISTICS_QUERY_REJECTED','微信暂时不能提供物流详情，请复制运单号查询或联系客服',503);}
+  readonly providerHint:ReturnType<typeof diagnosticHint>;
+  constructor(readonly providerCode:number,message?:unknown){
+    super('LOGISTICS_QUERY_REJECTED','微信暂时不能提供物流详情，请复制运单号查询或联系客服',503);
+    this.providerHint=diagnosticHint(message);
+  }
+  diagnostic(){return {providerCode:this.providerCode,...(this.providerHint?{providerHint:this.providerHint}:{}),
+    rejectedAt:new Date().toISOString()};}
+}
+export class LogisticsQueryNotDispatched extends DomainError {
+  constructor(){super('LOGISTICS_QUERY_NOT_DISPATCHED','物流查询暂不可用，请稍后重试',503);}
 }
 export function validQueryToken(value:unknown):value is string{return typeof value==='string'&&value.length>=20&&value.length<=4096&&!/[\s\u0000-\u001f\u007f]/.test(value);}
 function unavailable():never{throw new DomainError('LOGISTICS_QUERY_NOT_READY','暂时无法查看物流，可复制运单号查询或联系客服',503);}
@@ -32,20 +58,25 @@ export class WechatLogisticsQueryClient implements LogisticsQueryChannel {
     let token:string;
     try{this.authorize(this.capability,binding);token=await this.token();this.authorize(this.capability,binding);
       if(typeof token!=='string'||!token||token.length>4096)unavailable();}
-    catch(error){if(this.mode==='message')throw new DomainError('LOGISTICS_MESSAGE_NOT_DISPATCHED','物流消息尚未登记，将稍后重试',503);throw error;}
+    catch{if(this.mode==='message')throw new DomainError('LOGISTICS_MESSAGE_NOT_DISPATCHED','物流消息尚未登记，将稍后重试',503);
+      throw new LogisticsQueryNotDispatched();}
     let body:Record<string,unknown>;
     try{body=await boundedWechatJson<Record<string,unknown>>(await this.fetcher(`https://api.weixin.qq.com/cgi-bin/express/delivery/open_msg/${path}?access_token=${encodeURIComponent(token)}`,{
       method:'POST',redirect:'error',signal:dependencySignal(15000),headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),path==='get_delivery_list'?262_144:65_536);}
     catch{throw new DomainError('LOGISTICS_QUERY_OUTCOME_UNKNOWN','物流详情请求尚未确认，请保留运单并联系客服核对',503);}
     if(body.errcode!==undefined&&body.errcode!==0){
-      if(!Number.isSafeInteger(body.errcode))throw new DomainError('LOGISTICS_QUERY_OUTCOME_UNKNOWN','物流详情请求尚未确认，请稍后核对',503);
+      if(!Number.isSafeInteger(body.errcode)||Math.abs(Number(body.errcode))>99_999_999)
+        throw new DomainError('LOGISTICS_QUERY_OUTCOME_UNKNOWN','物流详情请求尚未确认，请稍后核对',503);
       if(body.errcode===40001||body.errcode===40014||body.errcode===42001)this.invalidateToken();
-      throw new LogisticsRegistrationRejected(Number(body.errcode));
+      throw new LogisticsRegistrationRejected(Number(body.errcode),body.errmsg);
     }
     this.authorize(this.capability,binding);return body;
   }
-  async assertReady(binding:LogisticsBinding){
+  assertAuthorized(binding:LogisticsBinding){
     validateShippingBinding(binding);this.authorize(this.capability,binding);
+  }
+  async assertReady(binding:LogisticsBinding){
+    this.assertAuthorized(binding);
     await this.carriers(binding);
   }
   /** Official query/message carrier metadata; never an electronic-waybill

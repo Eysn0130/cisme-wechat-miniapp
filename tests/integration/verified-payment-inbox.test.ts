@@ -773,9 +773,28 @@ it('commits local shipment and WeChat intent together without network I/O; recei
   await pool.query("UPDATE member SET status='active' WHERE id=$1",[buyer]);
   await resetMessage();let preflightReady=false,retryMessageCalls=0;
   const {LogisticsRegistrationRejected:MessageRejected}=await import('../../services/api/src/wechatLogisticsQuery.js');
+  const refusedMessages=new LogisticsMessageService(pool,messageSource,{assertReady:async()=>{},register:async()=>{
+    throw new MessageRejected(9300561,'unclassified rid: private-reference');
+  }},messageOptions);
+  expect(await refusedMessages.processOne(one.id)).toBe('review');
+  expect(await refusedMessages.processOne(one.id)).toBe('busy');
+  const refused=(await pool.query('SELECT response_body FROM idempotency_operation WHERE operation=$1 AND idempotency_key=$2',
+    [logisticsMessageOperation,one.id])).rows[0].response_body;
+  expect(refused).toMatchObject({providerCode:9300561,attempts:1,rejectedAt:expect.any(String)});
+  expect(JSON.stringify(refused)).not.toMatch(/private-reference|unclassified|providerHint/);
+  await resetMessage();
   const retriedMessages=new LogisticsMessageService(pool,messageSource,{assertReady:async()=>{if(!preflightReady)throw Error('synthetic permission pending');},register:async()=>{retryMessageCalls++;if(retryMessageCalls===1)throw new MessageRejected(-1);return 'synthetic-message-retry-token-12345';}},messageOptions);
   expect(await retriedMessages.processOne(one.id)).toBe('retry');expect(retryMessageCalls).toBe(0);
   const due=()=>pool.query(`UPDATE idempotency_operation SET response_body=jsonb_set(response_body,'{nextAttemptAt}','"2000-01-01T00:00:00Z"') WHERE operation=$1 AND idempotency_key=$2`,[logisticsMessageOperation,one.id]);
+  await due();
+  const expiredCredential=new LogisticsMessageService(pool,messageSource,{assertReady:async()=>{},register:async()=>{
+    throw new MessageRejected(40014,'invalid access token rid: never-persist-this');
+  }},messageOptions);
+  expect(await expiredCredential.processOne(one.id)).toBe('retry');
+  const pendingRetry=(await pool.query('SELECT response_body FROM idempotency_operation WHERE operation=$1 AND idempotency_key=$2',
+    [logisticsMessageOperation,one.id])).rows[0].response_body;
+  expect(pendingRetry).toMatchObject({providerCode:40014,attempts:2,bindingHash:expect.stringMatching(/^[0-9a-f]{64}$/)});
+  expect(JSON.stringify(pendingRetry)).not.toContain('never-persist-this');
   preflightReady=true;await due();expect(await retriedMessages.processOne(one.id)).toBe('retry');expect(retryMessageCalls).toBe(1);
   await retriedMessages.processOne(one.id);expect(retryMessageCalls).toBe(1);await due();expect(await retriedMessages.processOne(one.id)).toBe('registered');expect(retryMessageCalls).toBe(2);
   expect((await pool.query('SELECT quantity FROM commerce_shipment_line WHERE shipment_id=$1',[one.id])).rows).toEqual([{quantity:1}]);
@@ -892,8 +911,30 @@ it('commits local shipment and WeChat intent together without network I/O; recei
   let rejectedCalls=0;
   const rejectedQuery=new LogisticsViewService(pool,addresses,sync,{assertReady:async()=>{},register:async()=>{rejectedCalls++;if(rejectedCalls===1)throw new LogisticsRegistrationRejected(9300559);return 'synthetic-second-waybill-token-12345';}},queryOptions);
   await expect(rejectedQuery.view(buyer,bulkB.id)).rejects.toMatchObject({code:'LOGISTICS_QUERY_REJECTED'});
+  const readQuery=async()=> (await pool.query(`SELECT response_body FROM idempotency_operation WHERE
+    operation='commerce.logistics.query' AND idempotency_key=(SELECT id::text FROM commerce_shipment WHERE order_id=$1)`,
+    [bulkB.id])).rows[0].response_body;
+  expect(await readQuery()).toMatchObject({state:'rejected',providerCode:9300559,rejectedAt:expect.any(String)});
+  const {LogisticsQueryNotDispatched}=await import('../../services/api/src/wechatLogisticsQuery.js');
+  const beforeSend=new LogisticsViewService(pool,addresses,sync,{assertReady:async()=>{},register:async()=>{
+    throw new LogisticsQueryNotDispatched();
+  }},queryOptions);
+  await expect(beforeSend.view(buyer,bulkB.id)).rejects.toMatchObject({code:'LOGISTICS_QUERY_NOT_DISPATCHED'});
+  expect(await readQuery()).toEqual({state:'rejected',notDispatched:true});
   const concurrentViews=await Promise.allSettled([rejectedQuery.view(buyer,bulkB.id),rejectedQuery.view(buyer,bulkB.id)]);
   expect(concurrentViews.some(r=>r.status==='fulfilled')).toBe(true);expect(rejectedCalls).toBe(2);
+  let grantActive=true,probes=0;
+  const offline=new LogisticsViewService(pool,addresses,sync,{assertAuthorized(){if(!grantActive)throw Error('revoked');},
+    assertReady:async()=>{probes++;throw Error('directory outage');},register:async()=>{throw Error('no replay');}},queryOptions);
+  expect(await offline.view(buyer,bulkB.id)).toMatchObject({waybillToken:'synthetic-second-waybill-token-12345'});
+  grantActive=false;
+  await expect(offline.view(buyer,bulkB.id)).rejects.toThrow('revoked');
+  grantActive=true;
+  await pool.query("INSERT INTO commerce_wdt_review VALUES($1,'WDT_PARCEL_CANCELLED',false,now())",[bulkB.id]);
+  await expect(offline.view(buyer,bulkB.id)).rejects.toMatchObject({code:'LOGISTICS_BINDING_CHANGED'});
+  await expect(service.trackingMine(buyer,bulkB.id)).rejects.toMatchObject({code:'LOGISTICS_BINDING_CHANGED'});
+  expect(probes).toBe(0);
+  await pool.query("DELETE FROM commerce_wdt_review WHERE order_id=$1 AND reason='WDT_PARCEL_CANCELLED'",[bulkB.id]);
 
   const partialOrder=await readyParcel('LOCALPARTIAL');
   const partialEntries=[{orderId:partialOrder.id,...input,shippedAt:(await dbNow()).toISOString(),expectedOrderVersion:partialOrder.version},

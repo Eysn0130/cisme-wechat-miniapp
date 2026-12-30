@@ -23,6 +23,18 @@ const paymentLabels={wechat_pay:'微信支付',wechat_pay_and_credit:'微信支�
 const labels:Record<string,string>={pending_payment:"待支付",cancelled:"已取消",expired:"已超时",paid:"已支付"};
 const shipmentLabels:Record<string,string>={not_ready:"付款后安排发货",awaiting_dispatch:"待发货",shipped:"已发货",delivered:"已签收",exception:"物流异常，请联系客服"};
 const inlineUnavailable=new Set(['SHIPPING_OUTBOUND_NOT_AUTHORIZED','LOGISTICS_OUTBOUND_NOT_AUTHORIZED','LOGISTICS_NOT_ENABLED']);
+const wechatTrackingError='微信物流暂不可用，可复制运单号查询';
+function canQueryWaybill(id:string,order:Pick<CommerceOrder,'id'|'status'|'transactionSourceKind'>|null,parcel:OrderShipment|null){
+  return order?.id===id&&order.status==='paid'&&order.transactionSourceKind==='verified_commerce'
+    &&parcel?.orderId===id&&!!parcel.id&&Number.isSafeInteger(parcel.version)&&parcel.version!>0
+    &&parcel.deliveryMethod==='express'&&!!parcel.trackingNumber?.trim()&&!parcel.holdReason
+    &&(parcel.logisticsState==='shipped'||parcel.logisticsState==='delivered');
+}
+function needsWechatTracking(parcel:OrderShipment,hasScans:boolean,stale:boolean){
+  // Retain the existing archived-order policy. Fresh scans need no second entry.
+  if(parcel.receiptConfirmedAt)return !hasScans&&parcel.carrierCode!=='JD'&&parcel.carrierName!=='京东快递';
+  return !hasScans||stale;
+}
 type RefundRow={id:string;orderId:string;amountCents:number;state:string;refundState:string|null;reason:string;createdAt:string;
   cashRefundCents:number|null;creditReturnCents:number|null;amountLabel?:string;stateLabel?:string;
   cashLabel?:string;creditLabel?:string};
@@ -58,7 +70,7 @@ Page({
   wechatReturn:null as 'success'|'fail'|'cancel'|null,shipmentAttempt:0,receiptQueryAttempt:0,receiptOpeningAttempt:-1,receiptAutoKey:"",
   launchAftersale:false,
   sheetTimer:null as ReturnType<typeof setTimeout>|null,sheetFailures:0,sheetReadEpoch:0,sheetPollInFlight:false,sheetValidationError:false,
-  data:{trackingUnavailable:false,rewardOwner:'',fulfillmentOpen:false,orderInfoExpanded:false,addressExpanded:false,addressCanExpand:false,...initialRuntimeView(),closedRights:false,coreReady:false,visible:true,readEpoch:0,runtimeEpoch:0,refreshOnShow:false,chromeStyle:currentChromeStyle(),id:"",order:null as (CommerceOrder<MemberOrderAddress>&Record<string,unknown>)|null,
+  data:{trackingUnavailable:false,showWechatTracking:false,rewardOwner:'',fulfillmentOpen:false,orderInfoExpanded:false,addressExpanded:false,addressCanExpand:false,...initialRuntimeView(),closedRights:false,coreReady:false,visible:true,readEpoch:0,runtimeEpoch:0,refreshOnShow:false,chromeStyle:currentChromeStyle(),id:"",order:null as (CommerceOrder<MemberOrderAddress>&Record<string,unknown>)|null,
     tracking:null as {events:ReturnType<typeof trackingRows>;preview:ReturnType<typeof trackingRows>}|null,logisticsOpen:true,detailPanelMode:'support' as 'support'|'tracking',trackingSheetOpen:false,reducedTrackingMotion:false,trackingLoading:false,trackingError:"",shipment:null as (OrderShipment&{mark:string;stateLabel:string;shippedLabel:string;fulfillmentLabel:string|null;noCourier:boolean})|null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,isolatedPayment:false,paymentRecovery:false,refunds:[] as RefundRow[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null as string|null,refundLoading:false,refundMoreLoading:false,refundError:"",
     refundFormVisible:false,refundAmount:"",refundReason:"",refundKey:"",actionStatus:"",actionError:"",
     loading:true,busy:false,navigating:false,error:"",invalidId:false,cancelKey:"",pageAlive:true,epoch:0,
@@ -103,7 +115,7 @@ Page({
     await Promise.all(reads);
   },
   syncSession(){const token=historicalCommerceToken(),changed=token!==this.lastSessionToken||this.lastSessionRevision!==commerceContextRevision();
-    if(changed){this.stopQualificationMoment();this.stopPaymentFollowup();this.paymentFollowupPending=false;this.setData({trackingUnavailable:false});}
+    if(changed){this.stopQualificationMoment();this.stopPaymentFollowup();this.paymentFollowupPending=false;this.setData({trackingUnavailable:false,showWechatTracking:false});}
     if(changed&&this.merchantOrderNumber)this.setData({id:''});
     if(changed){clearWechatReceiptReturn();this.wechatReturn=null;this.receiptQueryAttempt+=1;this.lastSessionToken=token;this.lastSessionRevision=commerceContextRevision();this.data.epoch+=1;this.setData({fulfillmentOpen:false,orderInfoExpanded:false,addressExpanded:false,addressCanExpand:false,...initialRuntimeView(),busy:false,coreReady:false,isolatedPayment:false,paymentRecovery:false,order:null,logisticsOpen:true,trackingSheetOpen:false,tracking:null,trackingLoading:false,trackingError:"",shipment:null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,refunds:[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null,
       refundFormVisible:false,refundAmount:"",refundReason:"",refundKey:"",cancelKey:"",actionError:"",actionStatus:""});}
@@ -162,7 +174,7 @@ Page({
   onHide(){stopWatchingSessionRejection(this);stopWatchingParcel(this);this.data.visible=false;this.data.readEpoch+=1;this.data.runtimeEpoch+=1;this.receiptQueryAttempt+=1;this.trackingAttempt+=1;
     this.stopQualificationMoment();
     this.stopPaymentFollowup();
-    this.stopSheetPoll();this.sheetReadEpoch+=1;this.data.refreshOnShow=true;this.setData({isolatedPayment:false,paymentRecovery:false,receiptQueryLoading:false,trackingSheetOpen:false,tracking:null,trackingLoading:false,trackingUnavailable:false,trackingError:'',sheetKeyboardHeight:0});cancelPageReads(this);cancelRuntimeRead(this);},
+    this.stopSheetPoll();this.sheetReadEpoch+=1;this.data.refreshOnShow=true;this.setData({isolatedPayment:false,paymentRecovery:false,receiptQueryLoading:false,trackingSheetOpen:false,tracking:null,trackingLoading:false,trackingUnavailable:false,showWechatTracking:false,trackingError:'',sheetKeyboardHeight:0});cancelPageReads(this);cancelRuntimeRead(this);},
   finishAction(epoch:number,token:string,refreshCore=false){if(!this.current(epoch,token))return;
     this.setData({busy:false});if(this.data.visible&&(refreshCore||this.data.refreshOnShow)){this.data.refreshOnShow=false;void this.load();}else if(this.data.visible)void this.loadRecovery();},
 
@@ -374,8 +386,10 @@ Page({
       const label=sameParcel&&previous.logisticsState===row.logisticsState&&row.logisticsState==='shipped'&&!row.receiptConfirmedAt&&this.data.tracking?.events.length?previous.stateLabel:stateLabel;
       const fulfillmentLabel=row.id?row.logisticsState==='exception'?'物流异常':orderFulfillmentLabel(row.receiptConfirmedAt?'completed':label==='已签收'?'delivered':'shipped'):null;
       this.setData({...(sameParcel?{}:{tracking:null,trackingError:'',trackingUnavailable:false,trackingSheetOpen:false}),shipment:{...row,mark:!noCourier&&row.trackingNumber?carrierMark(row.carrierName,row.carrierCode):"",stateLabel:label,shippedLabel,fulfillmentLabel,noCourier},shipmentLoading:false,
+        showWechatTracking:sameParcel&&this.data.trackingUnavailable&&canQueryWaybill(this.data.id,order,row),
         ...(!sameParcel||row.receiptConfirmedAt?{receiptKey:"",receiptVersion:0}:{})});
-      if(!this.data.closedRights&&row.id&&row.trackingNumber&&!noCourier&&!this.data.trackingUnavailable)await this.loadTracking(recoverBinding!==false,true);
+      if(!this.data.closedRights&&row.id&&row.trackingNumber&&!noCourier&&!this.data.trackingUnavailable
+        &&(recoverBinding!==false||row.logisticsState!=='exception'))await this.loadTracking(recoverBinding!==false,true);
       if(!this.readCurrent(epoch,token,readEpoch)||attempt!==this.shipmentAttempt)return;
       const receiptInterval=120_000;
       const receiptKey=`${epoch}:${row.id}:${row.version}:${Math.floor(Date.now()/receiptInterval)}`;
@@ -388,13 +402,13 @@ Page({
       }
     }catch(error){if(this.readCurrent(epoch,token,readEpoch)&&attempt===this.shipmentAttempt){
       const denied=[401,403,404].includes((error as {status?:number})?.status??0);
-      this.setData({...(denied?{shipment:null,tracking:null,trackingSheetOpen:false}:{}),shipmentLoading:false,shipmentError:'暂时无法获取物流信息，可联系售后'});
+      this.setData({...(denied?{shipment:null,tracking:null,trackingSheetOpen:false}:{}),showWechatTracking:false,shipmentLoading:false,shipmentError:'暂时无法获取物流信息，可联系售后'});
       retryVisibleRead(this,error);
     }}
   },
   async replaceStaleParcel(reload:boolean){
     this.shipmentAttempt+=1;this.trackingAttempt+=1;this.receiptQueryAttempt+=1;
-    this.setData({shipment:null,tracking:null,trackingSheetOpen:false,trackingLoading:false,trackingUnavailable:false,
+    this.setData({shipment:null,tracking:null,trackingSheetOpen:false,trackingLoading:false,trackingUnavailable:false,showWechatTracking:false,
       shipmentError:'暂时无法获取物流信息，可联系售后',trackingError:'',receiptQueryLoading:false,receiptKey:'',receiptVersion:0});
     if(reload)await this.loadShipment(false);
     else retryVisibleRead(this);
@@ -406,21 +420,24 @@ Page({
     catch{if(this.readCurrent(epoch,token,readEpoch))wx.showToast({title:'复制未完成，请长按运单号',icon:'none'});}
   },
   async openLogistics(){
-    if(this.data.closedRights||!this.canAct()||this.data.busy||this.data.shipmentLoading||this.data.trackingLoading||!this.data.shipment?.id||this.data.shipment.noCourier
-      ||!this.data.shipment.trackingNumber)return;
-    const parcel=this.data.shipment;
-    if((!this.data.trackingUnavailable&&(parcel.carrierCode==='JD'||(!parcel.carrierCode&&parcel.carrierName==='京东快递')||this.data.tracking?.events.length))
-      ||this.data.order?.transactionSourceKind!=='verified_commerce'){await this.loadTracking();return;}
-    const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=historicalCommerceToken(),shipmentId=this.data.shipment.id,
-      version=this.data.shipment.version,attempt=++this.trackingAttempt;
-    const current=()=>this.readCurrent(epoch,token,readEpoch)&&attempt===this.trackingAttempt&&this.data.shipment?.id===shipmentId&&this.data.shipment.version===version;
+    const {id,epoch,readEpoch,shipment}=this.data,token=historicalCommerceToken();
+    const eligible=()=>this.data.id===id&&this.data.showWechatTracking&&!this.data.closedRights&&!historicalCommerceClosed()
+      &&this.canAct()&&!this.data.busy&&!this.data.navigating&&!this.data.shipmentLoading&&!this.data.shipmentError
+      &&!this.data.shipment?.noCourier&&canQueryWaybill(id,this.data.order,this.data.shipment);
+    if(!token||!shipment||!eligible()||this.data.trackingLoading)return;
+    const {id:shipmentId,version,trackingNumber,carrierCode,carrierName}=shipment,attempt=++this.trackingAttempt;
+    const active=()=>this.readCurrent(epoch,token,readEpoch)&&attempt===this.trackingAttempt;
+    const current=()=>active()&&eligible()&&this.data.shipment?.id===shipmentId&&this.data.shipment?.version===version
+      &&this.data.shipment?.trackingNumber===trackingNumber&&this.data.shipment?.carrierCode===carrierCode
+      &&this.data.shipment?.carrierName===carrierName;
     this.setData({trackingLoading:true,trackingError:''});
-    let fallback=false;
+    let capabilityReceived=false;
     try{
-      const result=await myLogisticsView(this.data.id,version);if(!current())return;
-      if(result.orderId!==this.data.id||result.shipmentId!==shipmentId||result.source!=='wechat_logistics_plugin'
+      const result=await myLogisticsView(id,version);if(!current())return;
+      if(result.orderId!==id||result.shipmentId!==shipmentId||result.source!=='wechat_logistics_plugin'
         ||typeof result.waybillToken!=='string'||result.waybillToken.length<20||result.waybillToken.length>4096||/[\s\u0000-\u001f\u007f]/.test(result.waybillToken))throw Error('Invalid logistics view');
       // A buyer-only capability stays in this call, never page data or storage.
+      capabilityReceived=true;
       const plugin=await requirePlugin.async('logisticsPlugin') as {openWaybillTracking:(options:{waybillToken:string})=>void|Promise<unknown>};
       if(!current())return;
       if(typeof plugin?.openWaybillTracking!=='function')throw Error('Logistics plugin unavailable');
@@ -428,13 +445,17 @@ Page({
     }catch(error){
       if(!current())return;
       if((error as {code?:string})?.code==='LOGISTICS_BINDING_CHANGED'){await this.replaceStaleParcel(true);return;}
-      if(this.data.trackingUnavailable){
-        this.setData({trackingError:'微信物流暂不可用，可复制运单号查询'});return;
+      if(!capabilityReceived||this.data.trackingUnavailable||this.data.tracking?.events.length){
+        this.setData({trackingError:wechatTrackingError});return;
       }
-      fallback=true;
+      // Only a failed plugin launch can fall back to the versioned read.
+      // A denied or ambiguous registration must wait for the buyer's next tap.
+      this.setData({trackingLoading:false});
+      await this.loadTracking();
+      if(this.trackingAttempt===attempt+1&&this.readCurrent(epoch,token,readEpoch)&&eligible()
+        &&!this.data.tracking?.events.length&&!this.data.trackingError)this.setData({trackingError:wechatTrackingError});
     }
-    finally{if(current())this.setData({trackingLoading:false});}
-    if(fallback&&current())await this.loadTracking();
+    finally{if(active())this.setData({trackingLoading:false});}
   },
   async loadTracking(recoverBinding=true,preferCached=false){
     if(this.data.closedRights||!this.canAct()||this.data.busy||this.data.shipmentLoading||this.data.trackingLoading||!this.data.shipment?.id||this.data.shipment.noCourier)return;
@@ -444,7 +465,8 @@ Page({
     this.setData({trackingLoading:true,trackingError:""});
     try{const row=await myTracking(this.data.id,this,version,preferCached);
       if(!current())return;
-      if(row.orderId!==this.data.id||row.shipmentId!==shipmentId||!['wechat_logistics','jd_logistics'].includes(row.source)||!Number.isFinite(Date.parse(row.observedAt))
+      if(row.orderId!==this.data.id||row.shipmentId!==shipmentId){await this.replaceStaleParcel(recoverBinding);return;}
+      if(!['wechat_logistics','jd_logistics'].includes(row.source)||!Number.isFinite(Date.parse(row.observedAt))
         ||!Array.isArray(row.events)||row.events.length>200||row.events.some(e=>!Number.isFinite(Date.parse(e.time))||typeof e.message!=="string"||e.message.length>2000
           ||(e.label!==undefined&&(typeof e.label!=='string'||e.label.length>64))))throw Error("Invalid tracking");
       const shipment=this.data.shipment;
@@ -458,6 +480,8 @@ Page({
       const preview=display.length>1?[display[0]!,display[display.length-1]!]:display;
       const keepScans=!display.length&&!!this.data.tracking?.events.length;
       this.setData({tracking:keepScans?this.data.tracking:{events:display,preview},trackingLoading:false,
+        showWechatTracking:!!shipment&&canQueryWaybill(this.data.id,this.data.order,shipment)
+          &&needsWechatTracking(shipment,!!display.length||keepScans,keepScans||(!preferCached&&row.refreshDue===true)),
         trackingError:'',
         ...(!keepScans&&shipment&&!shipment.receiptConfirmedAt&&shipment.logisticsState==='shipped'
           ?{shipment:{...shipment,stateLabel:label??'已发货',fulfillmentLabel:orderFulfillmentLabel(label==='已签收'?'delivered':'shipped')}}:{})});
@@ -467,12 +491,15 @@ Page({
       if(!current())return;
       const code=(error as {code?:string})?.code??'';
       if(code==='LOGISTICS_BINDING_CHANGED'){await this.replaceStaleParcel(recoverBinding);return;}
+      const {shipment,order,id,tracking}=this.data;
+      const eligible=canQueryWaybill(id,order,shipment);
       if(inlineUnavailable.has(code)){
-        this.setData({trackingUnavailable:true,trackingLoading:false,trackingError:''});return;
+        this.setData({trackingUnavailable:true,showWechatTracking:eligible,trackingLoading:false,trackingError:''});return;
       }
       const denied=[401,403,404].includes((error as {status?:number})?.status??0);
-      this.setData({...(denied?{tracking:null,trackingSheetOpen:false}:{}),trackingLoading:false,
-        trackingError:this.data.shipment?.trackingNumber?'暂时无法获取轨迹，可复制运单号查询':'暂时无法获取物流信息，可联系售后'});
+      const showWechatTracking=!denied&&eligible&&!!shipment&&needsWechatTracking(shipment,!!tracking?.events.length,true);
+      this.setData({...(denied?{tracking:null,trackingSheetOpen:false}:{}),trackingLoading:false,showWechatTracking,
+        trackingError:showWechatTracking?'':shipment?.trackingNumber?'暂时无法获取轨迹，可复制运单号查询':'暂时无法获取物流信息，可联系售后'});
       retryVisibleRead(this,error);
     }
   },

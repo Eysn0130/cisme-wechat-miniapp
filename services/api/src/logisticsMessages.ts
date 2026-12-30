@@ -11,7 +11,7 @@ type Saved={state:State;attempts:number;nextAttemptAt?:string;bindingHash?:strin
 type Job={principal_id:string;idempotency_key:string;business_key:string;request_hash:string;response_body:Saved};
 type Options={encryptionKey:string;hashKey:string;keyVersion:string};
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-const retryable=new Set([-1,40001,42001,45009,48001,48002,9300513]);
+const retryable=new Set([-1,40001,40014,42001,45009,48001,48002,9300513]);
 const terminalSource=new Set(['MEMBER_NOT_ACTIVE','ORDER_NOT_FOUND','SHIPMENT_NOT_FOUND','LOGISTICS_PAYMENT_BINDING_REQUIRED']);
 
 /** New real shipments only. This journal contains IDs, HMACs and an encrypted
@@ -41,14 +41,15 @@ export class LogisticsMessageService {
   }
   private async save(client:Pick<DbClient,'query'>,job:Job,saved:Saved,expected:State[]){
     await client.query(`UPDATE idempotency_operation SET response_body=$4,response_status=$5
-      WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3 AND response_body->>'state'=ANY($6::text[])`,
-      [job.principal_id,logisticsMessageOperation,job.idempotency_key,saved,saved.state==='registered'?200:202,expected]);
+      WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3 AND response_body->>'state'=ANY($6::text[])
+        AND response_body->>'attempts'=$7`,
+      [job.principal_id,logisticsMessageOperation,job.idempotency_key,saved,saved.state==='registered'?200:202,expected,String(job.response_body.attempts)]);
   }
-  private reschedule(job:Job,providerCode?:number):Saved {
+  private reschedule(job:Job,bindingHash:string,refusal?:LogisticsRegistrationRejected):Saved {
     const attempts=job.response_body.attempts+1;
     return {state:attempts>=8?'review':'retry',attempts,
       nextAttemptAt:new Date(Date.now()+Math.min(3_600_000,60_000*2**Math.min(attempts,6))).toISOString(),
-      ...(providerCode===undefined?{}:{providerCode})};
+      bindingHash,...refusal?.diagnostic()};
   }
   private seal(token:string,source:PaidParcel){
     const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',Buffer.from(this.options.encryptionKey,'hex'),iv);
@@ -64,7 +65,12 @@ export class LogisticsMessageService {
       try{
         const source=await this.parcels.read(client,job.principal_id.slice(7),job.business_key);
         if(source.shipmentId!==shipmentId)throw Error('LOGISTICS_MESSAGE_JOB_INVALID');
-        return {job,source,hash:this.hash(source)};
+        const hash=this.hash(source);
+        if(source.correctionId||saved.bindingHash&&saved.bindingHash!==hash){
+          await this.save(client,job,{state:'review',attempts:saved.attempts},['queued','retry']);
+          return null;
+        }
+        return {job,source,hash};
       }catch(error){
         const code=error instanceof DomainError?error.code:'';
         await this.save(client,job,{state:terminalSource.has(code)?'cancelled':'review',attempts:saved.attempts},['queued','retry']);
@@ -75,7 +81,7 @@ export class LogisticsMessageService {
     const {job,source,hash}=candidate;
     // Read-only capability probe before the durable mutating dispatch boundary.
     try{await this.channel.assertReady(source.registration.binding);}
-    catch{await this.save(this.pool,job,this.reschedule(job),['queued','retry']);return 'retry';}
+    catch{const saved=this.reschedule(job,hash);await this.save(this.pool,job,saved,['queued','retry']);return saved.state;}
     const acquired=await transaction(this.pool,async client=>{
       const current=await this.job(client,shipmentId);
       if(!current||!['queued','retry'].includes(current.response_body.state)||current.response_body.attempts!==job.response_body.attempts
@@ -94,8 +100,8 @@ export class LogisticsMessageService {
     }catch(error){
       const definitelyNotSent=error instanceof DomainError&&error.code==='LOGISTICS_MESSAGE_NOT_DISPATCHED';
       const rejected=error instanceof LogisticsRegistrationRejected;
-      const saved:Saved=definitelyNotSent||rejected&&retryable.has(error.providerCode)?this.reschedule(job,rejected?error.providerCode:undefined):
-        {state:rejected?'review':'unknown',attempts:job.response_body.attempts+1,bindingHash:hash,...(rejected?{providerCode:error.providerCode}:{})};
+      const saved:Saved=definitelyNotSent||rejected&&retryable.has(error.providerCode)?this.reschedule(job,hash,rejected?error:undefined):
+        {state:rejected?'review':'unknown',attempts:job.response_body.attempts+1,bindingHash:hash,...(rejected?error.diagnostic():{})};
       await this.save(this.pool,job,saved,['dispatching']);return saved.state;
     }
   }
