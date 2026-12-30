@@ -202,7 +202,7 @@ it("carries the coupon, qualifying purchase and matching officer visit through t
  expect(key).not.toBe("");
  m.catalogDetail.mockResolvedValue(item);
  page.visible=true;page.onLoad({id:item.code,coupon,sharingQualification:key});await page.load();
- const visit={origin:shareVisitOrigin(),productCode:item.code,shareId:"a".repeat(32),visitKey:"synthetic-visit-123"};
+ const visit={origin:shareVisitOrigin(),productCode:item.code,shareId:"a".repeat(32),visitKey:"v".repeat(20)};
  page.incomingVisit=visit;page.openSku();page.confirmSku();
  expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:"/pages/checkout/index?product="+item.code+
    "&sku="+item.variants[0]!.id+"&quantity=1&coupon="+coupon+"&sharingQualification="+key+
