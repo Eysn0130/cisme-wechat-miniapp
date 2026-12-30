@@ -31,8 +31,10 @@ const offers=names.map((name,i):CatalogProduct=>{
 let page:any,rendered:any,origin:string;
 beforeEach(()=>{
  vi.resetModules();vi.resetAllMocks();origin=staging;
+ vi.stubGlobal("getCurrentPages",()=>[page]);
+ const query={select:()=>({boundingClientRect:vi.fn()}),selectViewport:()=>({scrollOffset:vi.fn()}),exec:vi.fn()};
  vi.stubGlobal("getApp",()=>({globalData:{sessionToken:"synthetic-member",apiBaseUrl:origin}}));
- vi.stubGlobal("wx",{pageScrollTo:vi.fn(),showShareMenu:vi.fn(),hideShareMenu:vi.fn(),previewImage:vi.fn(),navigateTo:vi.fn()});
+ vi.stubGlobal("wx",{createSelectorQuery:()=>query,pageScrollTo:vi.fn(),showShareMenu:vi.fn(),hideShareMenu:vi.fn(),previewImage:vi.fn(),navigateTo:vi.fn()});
  vi.stubGlobal("Page",(definition:any)=>{page={...definition,setData(values:any,done?:()=>void){
    for(const [name,value] of Object.entries(values)){
      const match=/^(gallery|details)\[(\d+)\].failed$/.exec(name);
@@ -139,7 +141,10 @@ it.each(offers.map((item,index)=>({item,index})))("binds cover, slides, full-hei
  await import("../../apps/miniprogram/pages/product/index");
  m.catalogDetail.mockResolvedValue(item);
  page.visible=true;page.onLoad({id:item.code});await page.load();
- const folder=staging+item.image!.slice(0,-9),rev=index===5?"?set=2":"";
+ expect(page.data.fulfillmentOpen).toBe(false);
+ page.toggleFulfillment();expect(page.data.fulfillmentOpen).toBe(true);
+ page.toggleFulfillment();expect(page.data.fulfillmentOpen).toBe(false);
+ const folder=staging+item.image!.slice(0,-9),rev=index===5?"?set=3":"";
  expect(page.data.gallery.map((p:any)=>p.src)).toEqual(["cover","main-01","main-02","main-03","main-04","main-05"].map(key=>folder+key+".jpg"+rev));
  expect(page.data.details).toHaveLength(index===6?8:11);
  expect(page.data.details.every((p:any,n:number)=>p.width===750&&p.src===folder+"detail-"+String(n+1).padStart(2,"0")+".jpg"+rev)).toBe(true);
@@ -173,4 +178,11 @@ it("retries only the failed image, invalidates a changed price selection, and cl
  m.catalogDetail.mockRejectedValue({status:404,code:"CATALOG_PRODUCT_NOT_FOUND"});
  await page.load();expect(page.data.item).toBeNull();expect(page.data.errorKind).toBe("missing");
  page.openCheckout();expect(wx.navigateTo).not.toHaveBeenCalled();
+});
+
+it('upgrades a stale double-serum cover while rejecting unrelated query strings',async()=>{
+ const {nativeCatalogImage,catalogPlaceholderImage}=await import('../../apps/miniprogram/services/catalog');
+ const path='/v1/catalog/aigerong-v4/06/cover.jpg';
+ for(const rev of ['', '?set=2','?set=3'])expect(nativeCatalogImage(path+rev)).toBe(staging+path+'?set=3');
+ expect(nativeCatalogImage(path+'?set=3&other=1')).toBe(catalogPlaceholderImage);
 });

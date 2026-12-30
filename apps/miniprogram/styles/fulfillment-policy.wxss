@@ -1,6 +1,16 @@
-.delivery-head{display:flex;align-items:center;justify-content:space-between;gap:16rpx;min-height:44px}
-.delivery-head strong{font-size:var(--cisme-text-action);font-weight:500;color:var(--cisme-ink)}
-.delivery-head .text-button{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;margin:0;padding:0 4rpx;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--cisme-plum);font-size:var(--cisme-text-body)}
-.delivery-head .text-button::after{border:0}
-.delivery-line,.delivery-terms text{display:block;color:var(--cisme-muted);font-size:var(--cisme-text-body);line-height:1.7}
-.delivery-terms{display:flex;flex-direction:column;margin-top:12rpx;padding-top:12rpx;border-top:1rpx solid var(--cisme-line)}
+.delivery-head,.freight-strip,.freight-services,.freight-item{display:flex;align-items:center}
+.delivery-head{justify-content:space-between;flex-wrap:wrap;gap:8rpx 16rpx;padding:6rpx 0 10rpx;font-size:var(--cisme-text-action);font-weight:600;color:var(--cisme-ink)}
+.freight-strip{width:100%;min-height:44px;box-sizing:border-box;margin:0;padding:10rpx 0;gap:10rpx;border:0;background:transparent;box-shadow:none;color:var(--cisme-ink);font-size:.8125rem;line-height:1.55;font-weight:400;text-align:left}
+.freight-strip--order{padding:20rpx 0 0}
+.freight-strip::after{border:0}
+.freight-services{flex:1;min-width:0;flex-wrap:wrap;gap:10rpx 32rpx}
+.freight-item{gap:8rpx;white-space:nowrap}
+.freight-item image,.freight-arrow{width:32rpx;height:32rpx;flex:none}
+.freight-arrow{width:26rpx;height:26rpx;transition:transform var(--cisme-motion-sheet,220ms) ease}
+.freight-fold{display:grid;grid-template-rows:0fr;overflow:hidden;overflow-anchor:none;transition:grid-template-rows var(--cisme-motion-sheet,220ms) cubic-bezier(.2,0,.2,1)}
+.freight-fold--open{grid-template-rows:1fr}
+.freight-clip{min-height:0;overflow:hidden}
+.freight-arrow--open{transform:rotate(90deg)}
+.delivery-line,.delivery-terms text{display:block;color:var(--cisme-muted);font-size:.8125rem;line-height:1.7;font-weight:400}
+.delivery-terms{display:flex;flex-direction:column;gap:6rpx;padding:14rpx 0;border-top:1rpx solid var(--cisme-line)}
+@media(max-width:350px){.freight-services{column-gap:16rpx}.freight-item{gap:5rpx}}

@@ -491,7 +491,7 @@ it.each(['aigerong-scalp-repair-essence-100','aigerong-v4-06'])('shares the disp
  m.command.mockResolvedValue({shareId,path});
  const p=await mount('consumer');p.onShow();await flush();
  const cover=p.data.products[0].displayImage;
- expect(cover).toBe(image?'https://staging-api.cisme.cn'+image+'?set=2':'/pages/sharing-officer/assets/product2-share.jpg');
+ expect(cover).toBe(image?'https://staging-api.cisme.cn'+image+'?set=3':'/pages/sharing-officer/assets/product2-share.jpg');
  await p.promote({currentTarget:{dataset:{code}}});
  expect(p.onShareAppMessage()).toEqual({title:'合成头皮精华',path,imageUrl:cover});
  p.openTimeline();
@@ -1243,7 +1243,7 @@ it('shows real scoped profiles and purchases and drops stale data',async()=>{
   {id:'earlier',orderedAt:'2026-12-01T15:59:00Z',paidAt:'2026-12-01T16:02:00Z',paidCents:200,lines:[]}
  ]});
  await p.purchases();
- expect(p.data.history[1].lines[0].image).toBe('https://staging-api.cisme.cn/v1/catalog/aigerong-v4/06/cover.jpg?set=2');
+ expect(p.data.history[1].lines[0].image).toBe('https://staging-api.cisme.cn/v1/catalog/aigerong-v4/06/cover.jpg?set=3');
  expect(p.data.history).toMatchObject([{dayEnd:false},{dateHeading:'',orderTime:'00:00',dayEnd:true},
   {dateHeading:'2026年12月1日',orderTime:'23:59',paymentTime:'2026-12-02 00:02',dayEnd:true}]);
  p.purchaseProduct({currentTarget:{dataset:{code:'other-product'}}});expect(wx.navigateTo).not.toHaveBeenCalled();

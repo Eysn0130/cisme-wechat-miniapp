@@ -1,7 +1,7 @@
 import { checkoutAddressView } from "./address-view";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {validateRuntime} from "../../services/commerce-runtime";
-import {catalogEdition,catalogSkuLabel,nativeCatalogImage} from "../../services/catalog";
+import {catalogSkuLabel,nativeCatalogImage} from "../../services/catalog";
 import { requireMemberAccess, resumeAuthentication, retainMemberSnapshot } from "../../services/api";
 import { catalogDetail, centsToYuan, type CatalogProduct, type CatalogSku } from "../../services/commerce";
 import {
@@ -71,7 +71,6 @@ Page({
   mounted: false,
   visible: false,
   data: {
-    v4Freight:false,
     rewardMode:false,rewardVoucherId:'',rewardActive:false,rewardBusy:false,rewardFromCare:false,
     couponId:'',eligibleCoupons:[] as EligibleCoupon[],couponSheetOpen:false,couponState:'idle' as 'idle'|'loading'|'ready'|'error',couponError:'',couponLabel:'不使用优惠券',couponDiscountYuan:'',pointsDiscountYuan:'',
     pointsInput:0,
@@ -334,7 +333,7 @@ Page({
       if(!this.verifySelection(quote))return;
       const quoteClock = createQuoteClock(quote.expiresAt, quote.serverTime);
       this.setData({
-        quote, quoteView:quote, v4Freight:!!catalogEdition(quote.item?.productCode)&&quote.fulfillmentPolicy?.returnFreight?.noReason==="merchant_reasonable_cost", quoteClock, quoteExpired: false, subtotalYuan: centsToYuan(quote.subtotalCents),
+        quote, quoteView:quote, quoteClock, quoteExpired: false, subtotalYuan: centsToYuan(quote.subtotalCents),
         pointsInput:quote.pointsSpent??0,
         pointsMaximum:Number.isSafeInteger(quote.pointsMaximum)&&(quote.pointsMaximum??-1)>=0?quote.pointsMaximum!:null,
         discountYuan: centsToYuan(quote.memberDiscountCents), shippingYuan: centsToYuan(quote.shippingCents),
