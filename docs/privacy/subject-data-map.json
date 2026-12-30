@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "12b75ba0dfc8bcb924da41b8ff2e2dc8cc68f00ce9a21f4ad98ea56faea2df47",
+  "migrationSetSha256": "13608a70c60116af0d89670473d90e1135a9fe3c81d7e4021daeb54a8063aaa3",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -1620,6 +1620,619 @@
       "productionErasure": "DISABLED",
       "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
       "fullSubjectResolverStatus": "RELATIONSHIPS_MAPPED_NOT_EXPORT_AUTHORIZATION"
+    },
+    {
+      "table": "commerce_kuaidi100_budget",
+      "subjectPaths": [],
+      "actorColumns": [],
+      "specialHandling": "Operational allowance for a protected carrier grant. No personal contact fields or API credentials.",
+      "exportFields": [],
+      "excludedFields": [
+        "approval_reference",
+        "profile_hmac",
+        "starts_at",
+        "expires_at",
+        "max_queries",
+        "used_queries",
+        "lease_id",
+        "lease_until",
+        "stopped_reason"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
+      "fullSubjectResolverStatus": "RESTRICTED_RECONCILIATION_EVIDENCE"
+    },
+    {
+      "table": "commerce_kuaidi100_watch",
+      "subjectPaths": [
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.created_by_member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.address_id -> member_delivery_address.id",
+          "member_delivery_address.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.points_policy_version -> member_points_policy.version",
+          "member_points_policy.approved_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.points_policy_version -> member_points_policy.version",
+          "member_points_policy.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.points_share_referrer -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.points_share_visit_id -> share_visit.id",
+          "share_visit.share_link_id -> share_link.id",
+          "share_link.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.points_share_visit_id -> share_visit.id",
+          "share_visit.visitor_member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.address_id -> member_delivery_address.id",
+          "member_delivery_address.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.address_id -> member_delivery_address.id",
+          "member_delivery_address.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.points_policy_version -> member_points_policy.version",
+          "member_points_policy.approved_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.points_policy_version -> member_points_policy.version",
+          "member_points_policy.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.created_by_member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.address_id -> member_delivery_address.id",
+          "member_delivery_address.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.activity_id -> reward_activity.id",
+          "reward_activity.updated_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.award_id -> reward_award.id",
+          "reward_award.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.points_policy_version -> member_points_policy.version",
+          "member_points_policy.approved_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.points_policy_version -> member_points_policy.version",
+          "member_points_policy.created_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.points_share_referrer -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.points_share_visit_id -> share_visit.id",
+          "share_visit.share_link_id -> share_link.id",
+          "share_link.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.points_share_visit_id -> share_visit.id",
+          "share_visit.visitor_member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.address_id -> member_delivery_address.id",
+          "member_delivery_address.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.quote_id -> reward_quote.id",
+          "reward_quote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.coupon_id -> member_purchase_coupon.id",
+          "member_purchase_coupon.source_claim_id -> activity_reward_claim.id",
+          "activity_reward_claim.voucher_id -> reward_voucher.id",
+          "reward_voucher.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.points_policy_version -> member_points_policy.version",
+          "member_points_policy.approved_by -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_kuaidi100_watch.shipment_id -> commerce_shipment.id",
+          "commerce_shipment.shipping_sync_id -> commerce_shipping_sync.id",
+          "commerce_shipping_sync.order_id -> commerce_order.id",
+          "commerce_order.source_quote_id -> commerce_checkout_quote.id",
+          "commerce_checkout_quote.points_policy_version -> member_points_policy.version",
+          "member_points_policy.created_by -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "Internal per-parcel tracking eligibility and throttling. Do not disclose binding tags or control state.",
+      "exportFields": [],
+      "excludedFields": [
+        "shipment_id",
+        "parcel_revision",
+        "binding_hmac",
+        "next_check_at",
+        "first_check_at",
+        "empty_count"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
+      "fullSubjectResolverStatus": "RESTRICTED_RECONCILIATION_EVIDENCE"
     },
     {
       "table": "commerce_order",

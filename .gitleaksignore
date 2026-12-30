@@ -15,3 +15,6 @@ a80040cab5a17e632af3470ff0e55b0ade7f78d5:tests/integration/privacy-rights.test.t
 # Reviewed 2026-10-29: fixed daily-care operation identifier in a mocked unit
 # test, not an authentication credential. Exact historical finding only.
 016261b640764dddc39139119a8f3cc3a55da323:tests/unit/native-daily-care.test.ts:generic-api-key:66
+# Reviewed 2026-12-31. The synthetic-visit-123 test marker in the original
+# checkout fixture was local to the mock. Only this historical line matches.
+330964d88dc958bf757b684820cee995dba056b5:tests/unit/native-aigerong-catalog.test.ts:generic-api-key:205

@@ -445,7 +445,10 @@ describe("native tab return presentation while real read paths revalidate", () =
 
   it("preserves a valid product selection while refreshing and clamps quantity to freshly confirmed inventory", async () => {
     const { page, rendered } = await mount("product"); page.setData({ id: "synthetic-product" }); await page.load();
-    page.openSku(); page.selectSku({ currentTarget: { dataset: { id: "sku-b" } } }); page.confirmSku(); page.setData({ quantity: 4 });
+    page.openSku(); page.selectSku({ currentTarget: { dataset: { id: "sku-b" } } });
+    page.increase();page.increase();page.increase();page.confirmSku();
+    expect(wxMock.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:expect.stringContaining("sku=sku-b&quantity=4")}));
+    wxMock.navigateTo.mockClear();page.onHide();page.visible=true;
     const pending = later(); held.set("/v1/catalog/synthetic-product", pending);
     const reading = page.load(); await flush();
     expect(page.data).toMatchObject({ selectedSku: { id: "sku-b" }, quantity: 4, loading: true });
@@ -468,7 +471,7 @@ describe("native tab return presentation while real read paths revalidate", () =
     expect(rendered.querySelector(".product-sheet .product-qualifier").dom.textContent).toBe("当前售价");
     page.confirmSku();
     expect(rendered.querySelector(".product-info .product-amount").dom.textContent).toBe("258.50");
-    page.openCheckout();
+    expect(wxMock.navigateTo).toHaveBeenCalledOnce();
     expect(wxMock.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:expect.stringContaining("sku=sku-b")}));
   });
 

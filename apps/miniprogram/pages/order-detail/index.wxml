@@ -188,6 +188,10 @@
           <text class="shipment-card__tracking" user-select>{{shipment.trackingNumber}}</text>
           <button class="detail-link {{!coreReady || shipmentLoading ? 'text-button--disabled' : ''}}" hover-class="detail-pressed" bindtap="copyWaybill" disabled="{{!coreReady || shipmentLoading}}" aria-label="复制运单号"><image class="detail-copy-icon" src="/assets/icons/copy-plum.svg" aria-hidden="true"/></button>
         </view>
+        <view wx:if="{{!tracking.events.length && shipment.shippedLabel}}" class="shipment-card__meta">
+          <text class="shipment-card__label">交寄时间</text>
+          <text class="shipment-card__carrier-name">{{shipment.shippedLabel}}</text>
+        </view>
       </view>
       <button wx:if="{{tracking.events.length}}" class="detail-link tracking-preview__history" bindtap="showTrackingHistory">查看全部 {{tracking.events.length}} 条轨迹</button>
       <text wx:if="{{shipment.noCourier && shipment.shippedLabel}}" class="detail-copy">{{shipment.carrierName}} · {{shipment.shippedLabel}}</text>

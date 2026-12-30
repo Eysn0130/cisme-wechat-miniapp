@@ -286,3 +286,64 @@ it('does not replay a disabled provider when the on-demand logistics plugin fail
   expect(page.data).toMatchObject({trackingLoading:false,trackingError:'微信物流暂不可用，可复制运单号查询'});
   await page.copyWaybill();expect(wx.setClipboardData).toHaveBeenCalledWith({data:expressParcel.trackingNumber});
 });
+
+it('paints embedded scans before a slow buyer query and keeps newer warehouse observations over late responses',async()=>{
+  const read=deferred();
+  const earlier={time:'2026-01-02T00:01:00Z',state:'collected'};
+  const newer={time:'2026-01-02T01:02:00Z',state:'out_for_delivery',message:'private annotation'};
+  mocks.request.mockResolvedValueOnce({...expressParcel,deliveryEvents:[earlier,newer]}).mockReturnValueOnce(read.promise);
+  const pending=page.loadShipment();
+  await vi.waitFor(()=>expect(page.data.tracking?.events[0]).toMatchObject({label:'派送中',date:'2026.01.02 09:02',message:''}));
+  expect(JSON.stringify(page.data)).not.toContain('private annotation');
+  expect(page.data.tracking.preview.map((e:any)=>e.label)).toEqual(['派送中','已揽收']);
+  read.resolve({...observation,source:'huice_logistics'});
+  await pending;
+  expect(page.data.tracking.events[0].label).toBe('派送中');
+  mocks.request.mockResolvedValueOnce({...observation,source:'huice_logistics',events:[
+    {time:'2026-01-02T01:30:00Z',state:'delivered',message:''}]});
+  await page.loadTracking();
+  expect(page.data.shipment).toMatchObject({stateLabel:'已签收',fulfillmentLabel:'已签收',receiptConfirmedAt:null});
+  expect(page.data.showWechatTracking).toBe(false);
+  expect(open).not.toHaveBeenCalled();
+});
+
+it('refreshes scans from the shipment even after upstream access is disabled, then drops them on a hold',async()=>{
+  const events=[{time:'2026-01-02T00:05:00Z',state:'in_transit'}];
+  mocks.request.mockResolvedValueOnce(expressParcel).mockRejectedValueOnce({code:'LOGISTICS_NOT_ENABLED',status:503})
+    .mockResolvedValueOnce({...expressParcel,deliveryEvents:events})
+    .mockResolvedValueOnce({...expressParcel,holdReason:'refund',deliveryEvents:events});
+  await page.loadShipment();
+  expect(page.data.trackingUnavailable).toBe(true);
+  await page.loadShipment();
+  expect(page.data.tracking.preview[0].label).toBe('运输中');
+  expect(page.data.showWechatTracking).toBe(false);
+  page.showTrackingHistory();
+  expect(page.data.trackingSheetOpen).toBe(true);
+  await page.loadShipment();
+  expect(page.data).toMatchObject({tracking:null,trackingSheetOpen:false,showWechatTracking:false});
+  expect(mocks.request.mock.calls.filter(([o])=>o.path.includes('/tracking'))).toHaveLength(1);
+});
+
+it('rejects embedded scans after account closure and skips malformed or future events',async()=>{
+  const events=[{time:'invalid',label:'已签收'},
+    {time:'2099-10-07T12:00:00Z',label:'已签收'},{time:'2026-01-02T03:05:00Z',state:'collected'}];
+  const parcel={...expressParcel,shippedAt:'2026-01-02T02:00:00Z',deliveryEvents:events};
+  mocks.request.mockResolvedValueOnce(parcel).mockRejectedValueOnce({status:503}).mockResolvedValueOnce(parcel);
+  await page.loadShipment();
+  expect(page.data.tracking.events.map((e:any)=>e.label)).toEqual(['已揽收']);
+  page.data.closedRights=true;
+  await page.loadShipment();
+  expect(page.data.tracking).toBeNull();
+  expect(JSON.stringify(page.data)).not.toContain('deliveryEvents');
+  expect(mocks.request).toHaveBeenCalledTimes(3);
+});
+
+it.each(['huice_logistics','kuaidi100'])('preserves an authenticated %s delivery before manual entry, without marking buyer receipt',async(source)=>{
+  const events=[{time:'2026-01-02T00:05:00Z',state:'delivered',message:''}];
+  const parcel={...expressParcel,shippedAt:'2026-01-03T00:00:00Z',deliveryEvents:events};
+  mocks.request.mockResolvedValueOnce(parcel).mockResolvedValueOnce({...observation,source,events});
+  await page.loadShipment();
+  expect(page.data.tracking.preview[0].label).toBe('已签收');
+  expect(page.data.shipment).toMatchObject({fulfillmentLabel:'已签收',receiptConfirmedAt:null});
+  expect(open).not.toHaveBeenCalled();
+});

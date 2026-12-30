@@ -3168,7 +3168,12 @@ paths:
       operationId: myShipment
       security: [{session: []}]
       parameters: [{$ref: '#/components/parameters/OrderId'}]
-      responses: {'200': {description: 'Owner-only shipment, local receipt and separate WeChat observation. Local delivery and pickup return null carrierCode and trackingNumber, with autoReceiptAt set to the earliest automatic confirmation time.'}, '404': {$ref: '#/components/responses/Problem'}, '503': {$ref: '#/components/responses/Problem'}}
+      responses:
+        '200':
+          description: Owner-only shipment, local receipt and separate WeChat observation. Local delivery and pickup return null carrierCode and trackingNumber, with autoReceiptAt set to the earliest automatic confirmation time.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ShipmentDeliveryDetail'}}}
+        '404': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Problem'}
   /v1/me/orders/{orderId}/shipment/logistics-view:
     post:
       tags: [Commerce]
@@ -3185,7 +3190,30 @@ paths:
       parameters: [{$ref: '#/components/parameters/OrderId'}, {in: query, name: version, schema: {type: integer, minimum: 1, maximum: 2000000000}}, {in: query, name: cache, schema: {type: string, enum: [prefer]}}]
       description: Active owner only. Reads the current waybill using an authorized carrier or the bound WeChat logistics account. Rechecks membership and shipment after external I/O. The optional version rejects superseded parcels. cache=prefer returns stored events immediately and sets refreshDue when the active snapshot needs refresh. Confirmed shipments use their archived snapshot. A verified warehouse shipment with no terminal event may be refreshed on an active owner request when the carrier permits it.
       responses:
-        '200': {description: Newest-first observations from wechat_logistics or jd_logistics, with shipment and order identifiers, observedAt and events}
+        '200':
+          description: Newest-first observations. HuiCe and Kuaidi100 timelines are read locally from verified observations for the current waybill. If an outbound query is refused, the valid snapshot for the current waybill remains available.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orderId, shipmentId, source, observedAt, refreshDue, events]
+                properties:
+                  orderId: {$ref: '#/components/schemas/Uuid'}
+                  shipmentId: {$ref: '#/components/schemas/Uuid'}
+                  source: {type: string, enum: [wechat_logistics, jd_logistics, huice_logistics, kuaidi100]}
+                  observedAt: {type: string, format: date-time}
+                  refreshDue: {type: boolean}
+                  events:
+                    type: array
+                    maxItems: 200
+                    items:
+                      type: object
+                      required: [time, message]
+                      properties:
+                        time: {type: string, format: date-time}
+                        message: {type: string, const: '', description: Compatibility field. Carrier remarks are omitted.}
+                        state: {type: string}
+                        label: {type: string}
         '403': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
         '409': {$ref: '#/components/responses/Problem'}
@@ -3221,7 +3249,11 @@ paths:
       parameters:
         - {$ref: '#/components/parameters/OrderId'}
         - {in: query, name: includeDeliveryAddress, schema: {type: string, enum: ['1']}, description: Include the recipient name phone and full address from the original order snapshot for dispatch.}
-      responses: {'200': {description: Private no-store shipment detail restricted to current commerce.fulfillment.manage authority. Address access is audited without recording its contents.}, '403': {$ref: '#/components/responses/Problem'}}
+      responses:
+        '200':
+          description: Private no-store shipment detail restricted to current commerce.fulfillment.manage authority. Address access is audited without recording its contents.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ShipmentDeliveryDetail'}}}
+        '403': {$ref: '#/components/responses/Problem'}
     post:
       tags: [Commerce]
       operationId: dispatchShipment
@@ -5693,6 +5725,31 @@ components:
         replayed: {type: boolean}
         current: {type: boolean, description: False acknowledges a superseded operation without restoring old answers}
         appliedVersion: {type: integer, minimum: 1}
+    ShipmentDeliveryDetail:
+      type: object
+      required: [orderId, logisticsState]
+      properties:
+        orderId: {$ref: '#/components/schemas/Uuid'}
+        logisticsState: {type: string, enum: [not_ready, awaiting_dispatch, shipped, delivered, exception]}
+        trackingNumber:
+          type: [string, 'null']
+          description: A disputed parcel number is withheld from buyer views until reconciliation.
+        deliveryEvents:
+          type: array
+          description: Newest-first scan times and normalized statuses for the current undisputed waybill. Omitted when unavailable. A carrier scan does not confirm buyer receipt or payment settlement.
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [time]
+            oneOf:
+              - required: [state]
+              - required: [label]
+            properties:
+              time: {type: string, format: date-time}
+              state: {type: string, enum: [assigned, collected, collect_failed, in_transit, out_for_delivery, delivered, delivery_failed, cancelled, held, unknown]}
+              label: {type: string, enum: [待揽收, 揽收中, 已揽收, 运输中, 派送中, 已签收, 部分签收, 待自提, 运输异常, 已拒收, 退回途中, 已退回, 已取消, 物流更新]}
     ShipmentDispatchInput:
       oneOf:
         - allOf: [{$ref: '#/components/schemas/CourierShipmentDispatchInput'}]

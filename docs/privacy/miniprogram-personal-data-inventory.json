@@ -945,8 +945,8 @@
       "state": "按指定应用、店仓和运营授权启用，隔离测试使用合成数据。具体委托范围及存留按商户协议与隐私告知核实。"
     }
   ],
-  "migrationSetSha256": "3f733e61e7a33d3fbadae828e909282fd2c33dc860f5c0894adc9bd39b9fdc41",
-  "egressSignatureSha256": "be890a48713e2ba32c14413e490fc7b38b3a1ff425ff9e26c34ef254c0d7d2b6",
+  "migrationSetSha256": "2c8d76614da4b5ba4f4e0e4c6bef68c9dcf1f4bc5f3f6afeafdf06906f7e9c46",
+  "egressSignatureSha256": "6007770051d6f1e1e467b0e3287660a0252e298a4077bd0cff192c2a2617d49b",
   "performanceRepairReview": {
     "date": "2026-09-20",
     "scope": "Reviewed changed direct/cloud request and server identity/phone/storage cancellation callsites. Destinations remain existing configured API, WeChat identity/phone endpoints and configured private storage; no new telemetry destination. No real personal data or credential used.",
@@ -1035,11 +1035,11 @@
     "requiresFormalPrivacyApproval": true
   },
   "commerceTrackingSnapshot20261210": {
-    "purpose": "商城本人回看同一运单概要与完整状态时间线；确认收货后复用归档，减少重复承运商查询。",
+    "purpose": "订单本人及获授权的履约管理人员可查看当前运单的状态和时间。已保存的节点可减少重复查询。",
     "storage": "commerce_shipment_tracking_snapshot 只保存当前发货标识、运单修订、来源、查询或观察时间、最多 200 条规范化状态及发生时间；不归档原始物流备注、手机号、收货地址、完整运单号或平台凭据。",
-    "authorization": "现有活跃会员订单归属、运单版本及已授权承运商通道；响应 private, no-store。账号切换、退出详情及运单修订不复用小程序内旧轨迹。",
+    "authorization": "买家核验有效会员和订单归属，管理端核验履约权限。换单、争议、撤权和账号切换时禁止沿用旧轨迹。响应 private, no-store。",
     "retention": "与原商城履约事实和法律保全一并处理，不作为独立公开或可携带数据导出范围。",
-    "egress": "沿用京东或微信物流已授权查询；没有新增外发接收方。"
+    "egress": "沿用京东或微信物流已授权查询。经核验的慧策商家报表只在受控服务内按店铺、平台订单和圆通运单的组合摘要匹配。仅接收状态和时间，不外发客户资料，不保存匹配摘要，不改变收货和结算状态。"
   },
   "shippingManualQueryReview": {
     "date": "2026-09-22",
@@ -1721,5 +1721,13 @@
     ],
     "scope": "保存订单关联、无地址的核对行、版本、处理状态、回执引用、授权操作者和库存。运单沿用原有加密包裹。个人可见订单、售后与物流继续走原投影，不向用户导出内部调度、授权或幂等记录。既有交易追溯和保全规则适用，未新增自动删除。",
     "tracking": "店铺和仓库均由受保护文件绑定。快递轨迹后台读取仅限既有京东路径和已验证的新云仓运单，微信读取另需有效授权。接口缺权时保留本人主动查看微信物流插件。撤销核对保留原始交寄事实，切换前订单不补推。"
+  },
+  "kuaidi100Tracking": {
+    "purpose": "给已交寄的订单提供真实物流进度。买家仅能读取本人订单，管理端须有履约权限。",
+    "scope": "经营者授权的自研商城圆通运单。历史订单限定独立审核过的精确运单版本。仅后台可按已批准范围查询，切换账户、冲突、版本变动、撤权或预算耗尽时禁止继续。",
+    "provider": "深圳前海百递网络有限公司（快递100）",
+    "egress": "仅向 https://poll.kuaidi100.com/poll/query.do 发送圆通代码及运单号、固定查询选项和接口认证所需参数。不发送订单号、姓名、电话、地址、微信身份、商品、金额或支付资料。不开启地图、快递员信息或其他增值服务。",
+    "storage": "只保存当前包裹修订号及关联、带密钥的相等性校验摘要、授权和额度记录、轮询控制字段、规范状态和时间。原始运输备注、联系电话、地址与完整响应不得进入快照或日志。接口凭据与历史范围独立受保护，禁止写入小程序。",
+    "retention": "遵循原订单履约记录与保全规则。内部去重、预算和轮询字段排除独立导出。只读物流观察不能变更收货、交易或资金。"
   }
 }

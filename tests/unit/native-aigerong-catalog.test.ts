@@ -8,7 +8,7 @@ import {nativePageComponents,nativePageTemplate} from "../helpers/native-page-te
 
 const m=vi.hoisted(()=>({catalogList:vi.fn(),catalogDetail:vi.fn(),prepareShareDetails:vi.fn(),requireMemberAccess:vi.fn()}));
 vi.mock("../../apps/miniprogram/services/layout",()=>({currentChromeStyle:()=>"",shouldReduceMotion:()=>true}));
-vi.mock("../../apps/miniprogram/services/api",()=>({requireGuestCommunityAccess:()=>true,requireMemberAccess:m.requireMemberAccess}));
+vi.mock("../../apps/miniprogram/services/api",()=>({requireGuestCommunityAccess:()=>true,requireMemberAccess:m.requireMemberAccess,clearAuthenticationRedirectSuppression:vi.fn()}));
 vi.mock("../../apps/miniprogram/services/commerce",()=>({catalogList:m.catalogList,catalogDetail:m.catalogDetail}));
 vi.mock("../../apps/miniprogram/services/share",()=>({prepareShareDetails:m.prepareShareDetails,registerIncomingShare:vi.fn()}));
 vi.mock("../../apps/miniprogram/services/page-requests",()=>({cancelPageReads:vi.fn()}));
@@ -34,7 +34,7 @@ beforeEach(()=>{
  vi.stubGlobal("getCurrentPages",()=>[page]);
  const query={select:()=>({boundingClientRect:vi.fn()}),selectViewport:()=>({scrollOffset:vi.fn()}),exec:vi.fn()};
  vi.stubGlobal("getApp",()=>({globalData:{sessionToken:"synthetic-member",apiBaseUrl:origin}}));
- vi.stubGlobal("wx",{createSelectorQuery:()=>query,pageScrollTo:vi.fn(),showShareMenu:vi.fn(),hideShareMenu:vi.fn(),previewImage:vi.fn(),navigateTo:vi.fn()});
+ vi.stubGlobal("wx",{createSelectorQuery:()=>query,pageScrollTo:vi.fn(),showShareMenu:vi.fn(),hideShareMenu:vi.fn(),previewImage:vi.fn(),navigateTo:vi.fn(),showToast:vi.fn()});
  vi.stubGlobal("Page",(definition:any)=>{page={...definition,setData(values:any,done?:()=>void){
    for(const [name,value] of Object.entries(values)){
      const match=/^(gallery|details)\[(\d+)\].failed$/.exec(name);
@@ -154,12 +154,59 @@ it.each(offers.map((item,index)=>({item,index})))("binds cover, slides, full-hei
  expect(view.querySelector(".product-gift").dom.textContent).toBe(item.description);
  expect(view.querySelectorAll(".product-detail-image")).toHaveLength(page.data.details.length);
  expect(page.onShareAppMessage()).toMatchObject({title:item.name,imageUrl:staging+item.image+rev,path:"/pages/product/index?id="+item.code+"&share_id=synthetic-share"});
- page.openSku();page.increase();view.setData(page.data);
+ if(index<6)page.buy();else page.openSku();
+ expect(wx.navigateTo).not.toHaveBeenCalled();
+ page.increase();view.setData(page.data);
  expect(view.querySelector(".product-sheet .product-amount").dom.textContent).toBe(display[index]);
  expect(view.querySelector(".product-sheet").dom.textContent).toContain(item.description);
- page.confirmSku();page.openCheckout();
+ expect(view.querySelector(".product-sheet__confirm").dom.textContent).toBe(index<6?"立即购买":"暂时缺货");
+ page.confirmSku();
+ expect(wx.navigateTo).toHaveBeenCalledTimes(index<6?1:0);
  if(index<6)expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:"/pages/checkout/index?product="+item.code+"&sku="+item.variants[0]!.id+"&quantity=2"}));
  else expect(wx.navigateTo).not.toHaveBeenCalled();
+ page.confirmSku();
+ expect(wx.navigateTo).toHaveBeenCalledTimes(index<6?1:0);
+});
+it("keeps an editable selection on navigation failure and discards cancelled or stale drafts",async()=>{
+ await import("../../apps/miniprogram/pages/product/index");
+ const item=offers[5]!;
+ m.catalogDetail.mockResolvedValue(item);
+ page.visible=true;page.onLoad({id:item.code});await page.load();
+ page.buy();page.increase();page.closeSku();page.confirmSku();
+ expect(page.data).toMatchObject({selected:false,quantity:1});
+ page.openSku();page.increase();
+ const sku=page.data.draftSku;
+ for(const patch of [{id:"gone"},{active:false},{priceCents:1},{availableQuantity:1},{inStock:false},{purchaseEnabled:false}]){
+   page.data.item.variants=[{...sku,...patch}];page.confirmSku();
+ }
+ expect(wx.navigateTo).not.toHaveBeenCalled();
+ page.data.item.variants=[sku];
+ page.confirmSku();
+ expect(wx.navigateTo).toHaveBeenCalledOnce();
+ page.increase();page.closeSku();
+ expect(page.data).toMatchObject({navigating:true,sheetOpen:true,draftQuantity:2});
+ vi.mocked(wx.navigateTo).mock.calls[0]![0].fail!({errMsg:"test"});
+ expect(page.data).toMatchObject({navigating:false,sheetOpen:true,draftQuantity:2});
+ page.increase();page.confirmSku();
+ expect(wx.navigateTo).toHaveBeenLastCalledWith(expect.objectContaining({url:expect.stringContaining("&quantity=3")}));
+ page.onHide();expect(page.data.sheetOpen).toBe(false);
+ page.visible=true;await page.load();page.openSku();
+ expect(page.data.draftQuantity).toBe(3);
+});
+it("carries the coupon, qualifying purchase and matching officer visit through the sheet",async()=>{
+ const {beginQualificationPurchase}=await import("../../apps/miniprogram/services/sharing-qualification-purchase");
+ const {shareVisitOrigin}=await import("../../apps/miniprogram/services/share-visit-store");
+ await import("../../apps/miniprogram/pages/product/index");
+ const item=offers[4]!,coupon="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+ const key=beginQualificationPurchase({},"synthetic-member",item.code);
+ expect(key).not.toBe("");
+ m.catalogDetail.mockResolvedValue(item);
+ page.visible=true;page.onLoad({id:item.code,coupon,sharingQualification:key});await page.load();
+ const visit={origin:shareVisitOrigin(),productCode:item.code,shareId:"a".repeat(32),visitKey:"v".repeat(20)};
+ page.incomingVisit=visit;page.openSku();page.confirmSku();
+ expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:"/pages/checkout/index?product="+item.code+
+   "&sku="+item.variants[0]!.id+"&quantity=1&coupon="+coupon+"&sharingQualification="+key+
+   "&officerShare="+visit.shareId+"&officerVisit="+visit.visitKey}));
 });
 it("retries only the failed image, invalidates a changed price selection, and closes on a withdrawn item",async()=>{
  await import("../../apps/miniprogram/pages/product/index");
@@ -173,6 +220,8 @@ it("retries only the failed image, invalidates a changed price selection, and cl
  await page.previewDetail(media(src));expect(page.data.details[0].failed).toBe(false);
  expect(wx.previewImage).toHaveBeenCalledWith(expect.objectContaining({current:src}));
  page.openSku();page.confirmSku();expect(page.data.selected).toBe(true);
+ expect(wx.navigateTo).toHaveBeenCalledOnce();
+ vi.mocked(wx.navigateTo).mockClear();page.onHide();page.visible=true;
  m.catalogDetail.mockResolvedValue({...item,price:15700,variants:[{...item.variants[0],priceCents:15700}]});
  await page.load();expect(page.data.selected).toBe(false);
  m.catalogDetail.mockRejectedValue({status:404,code:"CATALOG_PRODUCT_NOT_FOUND"});

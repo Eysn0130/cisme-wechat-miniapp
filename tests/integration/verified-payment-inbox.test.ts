@@ -817,14 +817,15 @@ it('commits local shipment and WeChat intent together without network I/O; recei
       // no database transaction is held over this external dependency.
       const check=await pool.connect();try{await check.query('BEGIN');await check.query('SELECT id FROM member WHERE id=$1 FOR UPDATE NOWAIT',[buyer]);await check.query('ROLLBACK');}finally{check.release();}
       if(blockDuringTracking)await pool.query("UPDATE member SET status='blocked' WHERE id=$1",[buyer]);
-      return {observedAt:new Date().toISOString(),events:[{time:new Date().toISOString(),code:300003,state:'delivered' as const,message:'合成签收轨迹'}]};
+      const observedAt=new Date().toISOString();
+      return {observedAt,events:[{time:observedAt,code:300003,state:'delivered' as const,message:'合成签收轨迹'}]};
     },capabilities:async()=>{
       return {observedAt:new Date().toISOString(),accounts:[{carrierCode:'SF',bindingStatusCode:0,quotaAvailable:true}],carriers:[{carrierCode:'SF',name:'顺丰速运',cashOrdersSupported:false}]};
     }});
   await expect(tracked.trackingMine(referrer,order.id)).rejects.toMatchObject({code:'ORDER_NOT_FOUND'});expect(trackingCalls).toBe(0);
   await expect(tracked.trackingMine(buyer,order.id,false,one.version+1)).rejects.toMatchObject({code:'LOGISTICS_BINDING_CHANGED'});
   expect(trackingCalls).toBe(0);
-  expect(await tracked.trackingMine(buyer,order.id)).toMatchObject({orderId:order.id,shipmentId:one.id,source:'wechat_logistics',events:[{state:'delivered'}]});
+  expect(await tracked.trackingMine(buyer,order.id)).toMatchObject({orderId:order.id,shipmentId:one.id,source:'wechat_logistics',events:[{state:'delivered',message:''}]});
   expect(await service.detailMine(buyer,order.id)).toMatchObject({logisticsState:'delivered',deliveredAt:expect.any(String),receiptConfirmedAt:null});
   const trackingAudit=(await pool.query("SELECT after_state FROM audit_log WHERE action='commerce.shipment.tracking_read' AND object_id=$1",[one.id])).rows;
   expect(trackingAudit).toHaveLength(1);expect(trackingAudit[0].after_state).toEqual({source:'wechat_logistics',eventCount:1});
@@ -835,6 +836,21 @@ it('commits local shipment and WeChat intent together without network I/O; recei
   const stale=await tracked.trackingMine(buyer,order.id,false,one.version,true);
   expect(stale).toMatchObject({refreshDue:true,events:[{state:'delivered'}]});
   expect(trackingCalls).toBe(1);
+  // An outbound denial only blocks the remote request. Local data still
+  // requires active membership, the correct owner, parcel and version.
+  const {DomainError}=await import('@cisme/domain');
+  const deniedTracking=new OrderFulfillmentService(pool,authority,addresses,sync,true,{
+    query:async()=>{throw new DomainError('SHIPPING_OUTBOUND_NOT_AUTHORIZED','合成接口拒绝',503);},
+    capabilities:async()=>{throw Error('unexpected carrier probe');}
+  });
+  expect(await deniedTracking.trackingMine(buyer,order.id,false,one.version)).toEqual(stale);
+  await expect(deniedTracking.trackingMine(referrer,order.id)).rejects.toMatchObject({code:'ORDER_NOT_FOUND'});
+  await expect(deniedTracking.trackingMine(buyer,order.id,false,one.version+1)).rejects.toMatchObject({code:'LOGISTICS_BINDING_CHANGED'});
+  const deliveryEvents=[{time:stale.events[0]!.time,state:'delivered'}];
+  for(const result of [await service.detailMine(buyer,order.id),await service.detailManagement(actor,order.id)]){
+    expect(result).toHaveProperty('deliveryEvents',deliveryEvents);
+    expect(JSON.stringify(result)).not.toContain('合成签收轨迹');
+  }
   blockDuringTracking=true;
   await expect(tracked.trackingMine(buyer,order.id)).rejects.toMatchObject({code:'MEMBER_NOT_ACTIVE'});
   await pool.query("UPDATE member SET status='active' WHERE id=$1",[buyer]);
@@ -1512,8 +1528,9 @@ it('reads back a corrected WeChat parcel without rewriting dispatch, settlement 
       uploadOnce:async()=>{throw Error('Correction may not upload a parcel');}});
   const service=new OrderFulfillmentService(pool,authority,addresses,sync,true);
   const dbTime=()=>pool.query('SELECT clock_timestamp() AS time').then(r=>r.rows[0].time as Date);
-  const order=await seedOrder('SHIPCOR01',null,await dbTime());
-  const paid=notification(order.number,'4200000000000000SHIPCOR01','EV-CORRECTION-001',(await dbTime()).toISOString());
+  const createdAt=new Date(+(await dbTime())-120_000);
+  const order=await seedOrder('SHIPCOR01',null,createdAt);
+  const paid=notification(order.number,'4200000000000000SHIPCOR01','EV-CORRECTION-001',new Date(+createdAt+20_000).toISOString());
   const received=await processor.receive(paid.rawBody,paid.headers);
   expect(await processor.processOne(received.inboxId)).toBe('applied');
   const originalOrder=(await pool.query('SELECT * FROM commerce_order WHERE id=$1',[order.id])).rows[0];
@@ -1525,6 +1542,33 @@ it('reads back a corrected WeChat parcel without rewriting dispatch, settlement 
   const original=(await pool.query('SELECT * FROM commerce_shipment WHERE id=$1',[staged.id])).rows[0];
   expect(await sync.processOne(original.shipping_sync_id)).toBe('synced');
   const originalSync=(await pool.query('SELECT * FROM commerce_shipping_sync WHERE id=$1',[original.shipping_sync_id])).rows[0];
+  const observedAt=await dbTime(),historicalTime=originalOrder.paid_at.toISOString();
+  const reportEvents=[{time:historicalTime,state:'collected',message:'PRIVATE-FIXTURE',operator:'PRIVATE-OPERATOR'},
+    {time:'2000-01-01T00:00:00.000Z',state:'held'},
+    {time:new Date(+createdAt+10_000).toISOString(),state:'held'},
+    {time:observedAt.toISOString(),state:'delivered',label:'PRIVATE-LABEL'},
+    {time:historicalTime,state:'collected'}];
+  await pool.query(`INSERT INTO commerce_shipment_tracking_snapshot(shipment_id,parcel_revision,source,observed_at,checked_at,events)
+    VALUES($1,$2,'huice_logistics',$3,$3::timestamptz-interval '1 day',$4)`,
+    [staged.id,original.shipping_sync_id,observedAt,JSON.stringify(reportEvents)]);
+  const expectedScans=[{time:observedAt.toISOString(),state:'delivered'},{time:historicalTime,state:'collected'}];
+  for(const result of [await service.detailMine(buyer,order.id),await service.detailManagement(actor,order.id)]){
+    expect(result).toHaveProperty('deliveryEvents',expectedScans);
+    expect(result).toMatchObject({logisticsState:'shipped',receiptConfirmedAt:null,deliveredAt:null});
+    expect(JSON.stringify(result)).not.toContain('PRIVATE-');
+  }
+  await expect(service.detailManagement(buyer,order.id)).rejects.toMatchObject({code:'CAPABILITY_REQUIRED'});
+  const historical=await service.trackingMine(buyer,order.id,false,1);
+  expect(historical).toMatchObject({source:'huice_logistics',refreshDue:false});
+  expect(historical.events).toEqual(expectedScans.map(event=>({...event,message:''})));
+  await expect(service.trackingMine(buyer,order.id,true)).rejects.toMatchObject({code:'LOGISTICS_ACTIVE_SESSION_REQUIRED'});
+  await pool.query("INSERT INTO commerce_wdt_review VALUES($1,'WDT_PARCEL_CONFLICT',false,now())",[order.id]);
+  expect(await service.detailMine(buyer,order.id)).toMatchObject({trackingNumber:null,logisticsState:'exception'});
+  expect(await service.detailManagement(actor,order.id)).toMatchObject({trackingNumber:initial});
+  expect(await service.detailMine(buyer,order.id)).not.toHaveProperty('deliveryEvents');
+  expect(await service.detailManagement(actor,order.id)).not.toHaveProperty('deliveryEvents');
+  await expect(service.trackingMine(buyer,order.id)).rejects.toMatchObject({code:'LOGISTICS_BINDING_CHANGED'});
+  await pool.query("DELETE FROM commerce_wdt_review WHERE order_id=$1 AND reason='WDT_PARCEL_CONFLICT'",[order.id]);
   const newFact={evidenceReference:'fixture-correction',correction:{shipmentVersion:1,carrierCode:'YTO',carrierName:'圆通速递',trackingNumber:changed}};
   expect(await service.reconcileShipping(actor,order.id,'parcel-unmatched-0001',newFact)).toMatchObject({queryOnly:true,correctionRecorded:false});
   expect(await service.detailMine(buyer,order.id)).toMatchObject({carrierName:'顺丰速运',trackingNumber:initial,version:1});
@@ -1536,6 +1580,10 @@ it('reads back a corrected WeChat parcel without rewriting dispatch, settlement 
   expect(queries).toBe(beforeReplay);
   await expect(service.reconcileShipping(actor,order.id,'parcel-stale-0001',newFact)).rejects.toMatchObject({code:'SHIPMENT_CORRECTION_STATE_CHANGED'});
   expect(await service.detailMine(buyer,order.id)).toMatchObject({carrierName:'圆通速递',trackingNumber:changed,version:2,receiptConfirmedAt:null});
+  expect(await service.detailMine(buyer,order.id)).not.toHaveProperty('deliveryEvents');
+  expect(await service.detailManagement(actor,order.id)).not.toHaveProperty('deliveryEvents');
+  await expect(service.trackingMine(buyer,order.id,false,1)).rejects.toMatchObject({code:'LOGISTICS_BINDING_CHANGED'});
+  await expect(service.trackingMine(buyer,order.id,false,2)).rejects.toMatchObject({code:'LOGISTICS_NOT_ENABLED'});
   expect(await service.managementList(actor,{state:'shipped',orderNumber:order.number})).toMatchObject({items:[{carrierName:'圆通速递'}]});
   expect((await pool.query('SELECT * FROM commerce_shipment WHERE id=$1',[staged.id])).rows[0]).toEqual({...original,version:2});
   expect((await pool.query('SELECT * FROM commerce_shipping_sync WHERE id=$1',[original.shipping_sync_id])).rows[0]).toEqual(originalSync);

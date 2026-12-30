@@ -17,6 +17,7 @@ import { RefundCommandService } from "../../api/src/refundCommand.js";
 import { AuthorityService } from "../../api/src/authority.js";
 import { SettlementCommandService } from "../../api/src/settlementCommand.js";
 import { safeFailureFields } from "../../api/src/observability.js";
+import {startKuaidi100} from './kuaidi100Sync.js';
 import { fulfillmentRuntime } from "../../api/src/fulfillmentRuntime.js";
 import { AftersalePickup } from "../../api/src/aftersalePickup.js";
 import { DeliveryAddressService } from "../../api/src/deliveryAddress.js";
@@ -88,6 +89,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const safetyWorker=startStandaloneUgcSafety(config,pool,storage,
     error=>console.error('CISME_UGC_SAFETY_TICK_FAILED',safeFailureFields(error)));
   const shipping=fulfillmentRuntime(config,pool);
+  const carrierTracking=startKuaidi100(config,pool,shipping?.sync,process.env.CISME_KUAIDI100_PROFILE_FILE);
   const warehouse=startWdt(config,pool,shipping?.service,process.env.CISME_WANGDIAN_PROFILE_FILE);
   const shippingWorker=shipping?startWorkerLoop(async()=>{await shipping.runCycle();return false;},
     error=>console.error('CISME_SHIPPING_WORKER_FAILED',safeFailureFields(error)),5000):null;
@@ -149,7 +151,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const recoveryWorker=formalProtocol
     ?startFormalRecoveryWorker(config,pool,formalProtocol,error=>console.error("CISME_FORMAL_RECOVERY_FAILED",safeFailureFields(error))):null;
   const stop = async () => {
-    await warehouse?.stop();
+    await Promise.all([warehouse?.stop(),carrierTracking?.stop()]);
     await Promise.all([sharingPayments?.stop(),pickupWorker?.stop(),shippingWorker?.stop(),receiptWorker?.stop(),giftReceiptWorker?.stop(),logisticsMessageWorker?.stop(),tradeWorker?.stop(),recoveryWorker?.stop(),moneyWorker?.stop(),safetyWorker?.stop(),sharingWorker.stop(),worker.stop()]);
     await pool.end();
   };

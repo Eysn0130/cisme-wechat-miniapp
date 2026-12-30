@@ -11,6 +11,6 @@
 .freight-fold--open{grid-template-rows:1fr}
 .freight-clip{min-height:0;overflow:hidden}
 .freight-arrow--open{transform:rotate(90deg)}
-.delivery-line,.delivery-terms text{display:block;color:var(--cisme-muted);font-size:.8125rem;line-height:1.7;font-weight:400}
+.delivery-terms text{display:block;color:var(--cisme-muted);font-size:.8125rem;line-height:1.7;font-weight:400}
 .delivery-terms{display:flex;flex-direction:column;gap:6rpx;padding:14rpx 0;border-top:1rpx solid var(--cisme-line)}
 @media(max-width:350px){.freight-services{column-gap:16rpx}.freight-item{gap:5rpx}}

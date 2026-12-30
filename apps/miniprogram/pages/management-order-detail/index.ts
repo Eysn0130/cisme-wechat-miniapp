@@ -1,4 +1,5 @@
 import {carrierMark} from "../../services/carrier-mark";
+import {sameWaybill,shipmentTracking} from "../../services/order-tracking";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { authorityProjection } from "../../services/authority";
 import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
@@ -62,6 +63,7 @@ function releaseMotion(angularSpeed:number){
  const endSlope=(1-spinSpeed*slopeScale).toFixed(3);
  return {releaseTurn:Number(turn.toFixed(2)),releaseEasing:"cubic-bezier(0.333, "+startSlope+", 0.667, "+endSlope+")"};
 }
+type ManagedShipment=OrderShipment&{scans:NonNullable<ReturnType<typeof shipmentTracking>>["events"];scansOpen:boolean;registeredLater:boolean};
 type DeliveryAddress = NonNullable<Awaited<ReturnType<typeof managementShipment>>["deliveryAddress"]> & {region:string};
 const noCourierOptions=[{method:"local_delivery",label:"同城配送"},{method:"pickup",label:"用户自提"}] as const;
 function chooseNoCourierDelivery():Promise<NoCourierDelivery|null>{
@@ -84,7 +86,7 @@ Page({
  caseImageRead:null as CaseImageRead|null,
  pendingDecision:null as DecisionAttempt|null,
  dispatchScan:null as DispatchScan|null,scanReady:true,
- data:{scanError:"",chromeStyle:currentChromeStyle(),refreshThreshold,refreshHandoffMs,refreshSpinMs,...idleOrderPull,refreshing:false,reducedMotion:false,id:"",order:null as any,shipment:null as OrderShipment|null,shipmentLabel:"",shippedLabel:"",carrierMark:"",canReadShipment:false,canDispatch:false,canOpenAftersale:false,...emptyAftersale,
+ data:{scanError:"",chromeStyle:currentChromeStyle(),refreshThreshold,refreshHandoffMs,refreshSpinMs,...idleOrderPull,refreshing:false,reducedMotion:false,id:"",order:null as any,shipment:null as ManagedShipment|null,shipmentLabel:"",shippedLabel:"",carrierMark:"",canReadShipment:false,canDispatch:false,canOpenAftersale:false,...emptyAftersale,
   ...emptyWarehouse,caseImages:[] as CaseImage[],caseImagesBusy:false,caseImagesMore:false,caseImagesError:false,caseImagePath:"",deliveryAddress:null as DeliveryAddress|null,
   decisionBusy:false,decisionRetry:false,decisionFeedback:"",shipmentLoading:false,shipmentError:"",carriers:[] as ShipmentCarrier[],carrierLabels:["请选择快递公司"],carrierIndex:0,carriersLoading:false,carriersError:"",carrierRecovery:false,dispatchBusy:false,dispatchRecovery:false,dispatchMessage:"",correcting:false,shippingQueryPending:false,autoCarrier:false,manualCarrier:false,carrierSuggestions:[] as ShipmentCarrier[],form:emptyForm(),loading:true,navigating:false,error:"",invalidId:false,pageAlive:true,epoch:0},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
@@ -535,9 +537,15 @@ Page({
  async readShipment(epoch:number,token:string,background=false){
   const read=++this.shipmentRead;
   if(!background)this.setData({shipmentLoading:true,shipmentError:"",deliveryAddress:null});
-  try{const {deliveryAddress,...shipment}=await managementShipment(this.data.id,this,!background);if(!this.current(epoch,token)||!this.data.canReadShipment)return false;
+  try{const {deliveryAddress,deliveryEvents,...shipment}=await managementShipment(this.data.id,this,!background);if(!this.current(epoch,token)||!this.data.canReadShipment)return false;
    if(read!==this.shipmentRead||background&&this.pendingDispatch)return false;
    if(shipment.orderId!==this.data.id||!deliveryLabels[shipment.logisticsState])throw Error('Invalid shipment');
+   const prior=this.data.shipment;
+   if(shipment.id&&prior?.id===shipment.id&&(shipment.version??0)<(prior.version??0))return false;
+   const timeline=shipmentTracking(shipment,deliveryEvents);
+   const scans=timeline?.events??[];
+   const registeredLater=!!shipment.shippedAt&&scans.some(scan=>scan.at<Date.parse(shipment.shippedAt!));
+   const scansOpen=scans.length>1&&!!prior?.scansOpen&&sameWaybill(prior,shipment);
    const shippedLabel=shipment.shippedAt?beijingDateTimeLabel(shipment.shippedAt,'second'):'';
    // A conflict can arrive before the corresponding warehouse projection.
    if(shipment.id||shipment.warehouseState)this.warehouseConflict=false;
@@ -549,12 +557,13 @@ Page({
     :!shipment.id&&!this.data.order?.aftersale&&(this.data.order?.refundedCents??0)>0?"退款后暂停发货"
     :shipment.holdReason==='aftersale'?"售后处理中，暂停发货"
     :shipment.holdReason==='refund'?"退款处理中，暂停发货"
+    :shipment.logisticsState==="shipped"&&timeline?.latestLabel==="已签收"?"已签收"
     :shipment.autoReceiptAt&&shipment.logisticsState==='shipped'?"已发货":deliveryLabels[shipment.logisticsState]??"状态待核对";
    const canDispatch=this.data.canReadShipment&&!this.data.order?.aftersale&&!shipment.holdReason&&!warehouse;
    const address=deliveryAddress?{...deliveryAddress,
     region:deliveryAddress.province+(deliveryAddress.city===deliveryAddress.province?'':deliveryAddress.city)+deliveryAddress.district}:null;
    if(warehouse){this.pendingDispatch=null;this.dispatchScan=null;}
-   this.setData({shipment,...(!background?{deliveryAddress:address}:{}),canDispatch,shippedLabel,shipmentLabel,shipmentError:"",
+   this.setData({shipment:{...shipment,scans,scansOpen,registeredLater},...(!background?{deliveryAddress:address}:{}),canDispatch,shippedLabel,shipmentLabel,shipmentError:"",
     warehouseHint:warehouse?.[1]??"",warehouseRefundBlocked,
     ...(warehouse?{form:emptyForm(),correcting:false,dispatchRecovery:false,dispatchMessage:"",scanError:"",carrierIndex:0,manualCarrier:false,autoCarrier:false,carrierSuggestions:[]}:{}),
     carrierMark:shipment.trackingNumber?carrierMark(shipment.carrierName,shipment.carrierCode):""});
@@ -567,6 +576,12 @@ Page({
    else if(!background)this.setData({...emptyWarehouse,shipment:null,deliveryAddress:null,canDispatch:false,shipmentError:(error as {title?:string}).title??"暂时无法核验履约状态，请稍后重试。"});}
    return false;
   }finally{if(!background&&this.current(epoch,token))this.setData({shipmentLoading:false});}
+ },
+ toggleManagedTracking(){
+  const {shipment,epoch,canReadShipment,shipmentLoading}=this.data;
+  if(!canReadShipment||shipmentLoading||!shipment||shipment.orderId!==this.data.id||shipment.scans.length<2||
+    !this.current(epoch,this.lastReadToken))return;
+  this.setData({shipment:{...shipment,scansOpen:!shipment.scansOpen}});
  },
  retryShipment(){
   const epoch=this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;

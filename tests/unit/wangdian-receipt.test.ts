@@ -35,16 +35,21 @@ describe('warehouse parcel review',()=>{
         return {rows:[{observed_at:signed,platform_order_state:2,in_complaint:false,receipt_held:review}]};
       }
       if(sql.includes('FROM idempotency_operation'))return {rows:[]};
+      if(sql.includes('FROM commerce_shipment_tracking_snapshot')){
+        expect(review).toBe(false);
+        return {rows:[]};
+      }
       throw new Error('unexpected projection query');
     });
     const service=new OrderFulfillmentService({query} as unknown as pg.Pool,authority,{} as never,
       {parcelWithClient:async()=>({trackingNumber:'TEST-00001'})} as never,true);
-    const blocked={deliveredAt:null,wechatReceipt:{canOpenComponent:false},trackingNumber:'TEST-00001'};
-    expect(await service.detailMine('owner',orderId)).toMatchObject({...blocked,logisticsState:'exception'});
-    expect(await service.detailManagement('admin',orderId)).toMatchObject({...blocked,logisticsState:'shipped'});
+    const blocked={deliveredAt:null,wechatReceipt:{canOpenComponent:false}};
+    expect(await service.detailMine('owner',orderId)).toMatchObject({...blocked,logisticsState:'exception',trackingNumber:null});
+    expect(await service.detailManagement('admin',orderId)).toMatchObject({...blocked,logisticsState:'shipped',trackingNumber:'TEST-00001'});
     review=false;
     expect(await service.detailMine('owner',orderId)).toMatchObject({deliveredAt:signed.toISOString(),
       logisticsState:'delivered',wechatReceipt:{canOpenComponent:true}});
+    expect(query.mock.calls.filter(([sql])=>sql.includes('FROM commerce_shipment_tracking_snapshot'))).toHaveLength(1);
   });
 
   it('checks each unresolved parcel reason inside the same SQL update used by the receipt watcher',async()=>{

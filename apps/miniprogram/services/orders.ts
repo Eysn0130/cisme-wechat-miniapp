@@ -15,7 +15,9 @@ export interface FulfillmentPolicy {
   returnFreight:{noReason:string;qualityWrongMissingTransport:string};
 }
 export type NoCourierDelivery = "local_delivery" | "pickup";
+export interface DeliveryEvent {time:string;state?:string;label?:string}
 export interface OrderShipment {
+  deliveryEvents?:DeliveryEvent[];
   orderId:string; id?:string; version?:number; carrierCode?:string|null; carrierName?:string; trackingNumber?:string|null;
   deliveryMethod?:"express"|NoCourierDelivery;
   logisticsState:"not_ready"|"awaiting_dispatch"|"shipped"|"delivered"|"exception";

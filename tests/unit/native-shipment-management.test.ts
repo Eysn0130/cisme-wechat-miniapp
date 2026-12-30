@@ -315,3 +315,33 @@ it('discards a scan if a different operator returns from the camera or the order
   page.onUnload();
  }
 });
+
+it('refreshes redacted courier scans on the authorized shipment read without re-reading the address',async()=>{
+  const events=[{time:'2026-01-02T03:05:00Z',state:'in_transit',message:'private annotation'},
+    {time:'2026-01-02T02:00:00Z',state:'collected'}];
+  const parcel={id:'parcel',orderId:fixture.id,logisticsState:'shipped',deliveryMethod:'express',version:1,
+    carrierCode:'YTO',trackingNumber:'SYNTHETIC123',receiptConfirmedAt:null,shippedAt:'2026-01-03T00:00:00Z',deliveryEvents:events};
+  calls.shipment.mockResolvedValueOnce(parcel);
+  const page=mount();await page.onShow();
+  expect(page.data.shipment).toMatchObject({scansOpen:false,registeredLater:true});
+  expect(page.data.shipment.scans.map((v:any)=>v.label)).toEqual(['运输中','已揽收']);
+  expect(JSON.stringify(page.data)).not.toContain('private annotation');
+  page.toggleManagedTracking();
+  expect(page.data.shipment.scansOpen).toBe(true);
+  expect(calls.shipment).toHaveBeenCalledTimes(1);
+  calls.shipment.mockResolvedValueOnce({...parcel,deliveryEvents:[{time:'2026-01-02T04:00:00Z',state:'delivered'},...events]});
+  await page.recheckOrder();
+  expect(calls.shipment).toHaveBeenLastCalledWith(fixture.id,page,false);
+  expect(page.data).toMatchObject({shipmentLabel:'已签收',shipment:{scansOpen:true,receiptConfirmedAt:null}});
+  expect(page.data.shipment.scans[0]).toMatchObject({label:'已签收',date:'2026.01.02 12:00'});
+  calls.shipment.mockResolvedValueOnce({...parcel,version:2,trackingNumber:'REPLACED123',deliveryEvents:[]});
+  await page.recheckOrder();
+  expect(page.data.shipment).toMatchObject({scans:[],scansOpen:false});
+  calls.shipment.mockResolvedValueOnce(parcel);
+  await page.recheckOrder();
+  expect(page.data.shipment).toMatchObject({trackingNumber:'REPLACED123',scans:[]});
+  calls.shipment.mockRejectedValueOnce({status:403});
+  await page.recheckOrder();
+  expect(page.data).toMatchObject({canReadShipment:false,shipment:null});
+  page.onHide();
+});

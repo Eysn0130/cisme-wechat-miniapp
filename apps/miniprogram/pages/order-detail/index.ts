@@ -13,7 +13,8 @@ import { aftersaleLabels } from '../../services/order-aftersale';
 import { orderThumbnail } from "../../services/catalog";
 import { clientOperationKey, myOrder, orderFulfillmentLabel, orderPaymentReviewLabel, orderSkuLabel, type OrderShipment, orderRuntimeStatus, type CommerceOrder, type MemberOrderAddress } from "../../services/orders";
 import {beijingDateTimeLabel} from '../../services/business-time';
-import { myShipment, myTracking, myLogisticsView, confirmMyReceipt, queryMyWechatReceipt, trackingRows } from "./shipment";
+import { myShipment, myTracking, myLogisticsView, confirmMyReceipt, queryMyWechatReceipt } from "./shipment";
+import {sameWaybill, shipmentTracking, trackingView} from "../../services/order-tracking";
 import { beginWechatReceiptReturn, clearWechatReceiptReturn, takeWechatReceiptReturn } from "../../services/wechat-receipt-return";
 import { currentChromeStyle, shouldReduceMotion } from "../../services/layout";
 import { supportPollDelay } from "../../services/support-thread-state";
@@ -70,7 +71,7 @@ Page({
   launchAftersale:false,
   sheetTimer:null as ReturnType<typeof setTimeout>|null,sheetFailures:0,sheetReadEpoch:0,sheetPollInFlight:false,sheetValidationError:false,
   data:{trackingUnavailable:false,showWechatTracking:false,rewardOwner:'',fulfillmentOpen:false,orderInfoExpanded:false,addressExpanded:false,addressCanExpand:false,...initialRuntimeView(),closedRights:false,coreReady:false,visible:true,readEpoch:0,runtimeEpoch:0,refreshOnShow:false,chromeStyle:currentChromeStyle(),id:"",order:null as (CommerceOrder<MemberOrderAddress>&Record<string,unknown>)|null,
-    tracking:null as {events:ReturnType<typeof trackingRows>;preview:ReturnType<typeof trackingRows>}|null,logisticsOpen:true,detailPanelMode:'support' as 'support'|'tracking',trackingSheetOpen:false,reducedTrackingMotion:false,trackingLoading:false,trackingError:"",shipment:null as (OrderShipment&{mark:string;stateLabel:string;shippedLabel:string;fulfillmentLabel:string|null;noCourier:boolean})|null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,isolatedPayment:false,paymentRecovery:false,refunds:[] as RefundRow[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null as string|null,refundLoading:false,refundMoreLoading:false,refundError:"",
+    tracking:null as ReturnType<typeof trackingView>|null,logisticsOpen:true,detailPanelMode:'support' as 'support'|'tracking',trackingSheetOpen:false,reducedTrackingMotion:false,trackingLoading:false,trackingError:"",shipment:null as (OrderShipment&{mark:string;stateLabel:string;shippedLabel:string;fulfillmentLabel:string|null;noCourier:boolean})|null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,isolatedPayment:false,paymentRecovery:false,refunds:[] as RefundRow[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null as string|null,refundLoading:false,refundMoreLoading:false,refundError:"",
     refundFormVisible:false,refundAmount:"",refundReason:"",refundKey:"",actionStatus:"",actionError:"",
     loading:true,busy:false,navigating:false,error:"",invalidId:false,cancelKey:"",pageAlive:true,epoch:0,
     qualificationPurchase:false,qualificationMoment:false,qualificationReduced:false,
@@ -365,7 +366,7 @@ Page({
     this.trackingAttempt+=1;this.setData({trackingLoading:false});
     const epoch=this.data.epoch,readEpoch=this.data.readEpoch,token=historicalCommerceToken();
     this.setData({shipmentLoading:true,shipmentError:""});
-    try{const row=await myShipment(this.data.id,this);
+    try{const {deliveryEvents,...row}=await myShipment(this.data.id,this);
       if(!this.readCurrent(epoch,token,readEpoch)||attempt!==this.shipmentAttempt)return;
       const previous=this.data.shipment;
       if(row.orderId!==this.data.id||!Object.prototype.hasOwnProperty.call(shipmentLabels,row.logisticsState)
@@ -380,14 +381,19 @@ Page({
         :!row.id&&order?.paymentReview?"订单核对中"
         :!row.id&&order?.status==='cancelled'?"订单已取消":!row.id&&order?.status==='expired'?"订单已关闭":shipmentLabels[row.logisticsState]!;
       const shippedLabel=row.shippedAt?beijingDateTimeLabel(row.shippedAt):'';
-      const sameParcel=!!row.id&&previous?.id===row.id&&previous.version===row.version&&previous.trackingNumber===row.trackingNumber
-        &&previous.carrierCode===row.carrierCode&&previous.carrierName===row.carrierName&&previous.deliveryMethod===row.deliveryMethod;
-      const label=sameParcel&&previous.logisticsState===row.logisticsState&&row.logisticsState==='shipped'&&!row.receiptConfirmedAt&&this.data.tracking?.events.length?previous.stateLabel:stateLabel;
+      const sameParcel=sameWaybill(previous,row);
+      const eligible=!this.data.closedRights&&canQueryWaybill(this.data.id,order,row);
+      const prior=eligible&&sameParcel?this.data.tracking:null;
+      const embedded=eligible?shipmentTracking(row,deliveryEvents):null;
+      // A disabled live provider must not freeze the warehouse snapshot.
+      const tracking=embedded&&(!prior?.events.length||embedded.events[0]!.at>=prior.events[0]!.at)?embedded:prior;
+      const label=tracking?.latestLabel&&row.logisticsState==='shipped'&&!row.receiptConfirmedAt?tracking.latestLabel:stateLabel;
       const fulfillmentLabel=row.id?row.logisticsState==='exception'?'物流异常':orderFulfillmentLabel(row.receiptConfirmedAt?'completed':label==='已签收'?'delivered':'shipped'):null;
-      this.setData({...(sameParcel?{}:{tracking:null,trackingError:'',trackingUnavailable:false,trackingSheetOpen:false}),shipment:{...row,mark:!noCourier&&row.trackingNumber?carrierMark(row.carrierName,row.carrierCode):"",stateLabel:label,shippedLabel,fulfillmentLabel,noCourier},shipmentLoading:false,
-        showWechatTracking:sameParcel&&this.data.trackingUnavailable&&canQueryWaybill(this.data.id,order,row),
+      this.setData({tracking,trackingSheetOpen:!!prior&&!!tracking?.events.length&&this.data.trackingSheetOpen,
+        trackingUnavailable:eligible&&sameParcel&&this.data.trackingUnavailable,trackingError:'',shipment:{...row,mark:!noCourier&&row.trackingNumber?carrierMark(row.carrierName,row.carrierCode):"",stateLabel:label,shippedLabel,fulfillmentLabel,noCourier},shipmentLoading:false,
+        showWechatTracking:eligible&&sameParcel&&this.data.trackingUnavailable&&!tracking?.events.length,
         ...(!sameParcel||row.receiptConfirmedAt?{receiptKey:"",receiptVersion:0}:{})});
-      if(!this.data.closedRights&&row.id&&row.trackingNumber&&!noCourier&&!this.data.trackingUnavailable
+      if(!this.data.closedRights&&row.id&&row.trackingNumber&&!noCourier&&!row.holdReason&&!this.data.trackingUnavailable
         &&(recoverBinding!==false||row.logisticsState!=='exception'))await this.loadTracking(recoverBinding!==false,true);
       if(!this.readCurrent(epoch,token,readEpoch)||attempt!==this.shipmentAttempt)return;
       const receiptInterval=120_000;
@@ -465,22 +471,18 @@ Page({
     try{const row=await myTracking(this.data.id,this,version,preferCached);
       if(!current())return;
       if(row.orderId!==this.data.id||row.shipmentId!==shipmentId){await this.replaceStaleParcel(recoverBinding);return;}
-      if(!['wechat_logistics','jd_logistics'].includes(row.source)||!Number.isFinite(Date.parse(row.observedAt))
+      if(!['wechat_logistics','jd_logistics','huice_logistics','kuaidi100'].includes(row.source)||!Number.isFinite(Date.parse(row.observedAt))
         ||!Array.isArray(row.events)||row.events.length>200||row.events.some(e=>!Number.isFinite(Date.parse(e.time))||typeof e.message!=="string"||e.message.length>2000
           ||(e.label!==undefined&&(typeof e.label!=='string'||e.label.length>64))))throw Error("Invalid tracking");
       const shipment=this.data.shipment;
-      const events=[...row.events].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
-      const latest=events[0];
-      const display=trackingRows(events);
-      const latestLabel=display[0]?.label;
-      const label=latest&&Date.parse(latest.time)<=Date.now()
-        &&(latestLabel!=='已签收'||!shipment?.shippedAt||Date.parse(latest.time)>=Date.parse(shipment.shippedAt))
-        &&!events.some((event,i)=>Date.parse(event.time)===Date.parse(latest.time)&&display[i]?.label!==latestLabel)?latestLabel:null;
-      const preview=display.length>1?[display[0]!,display[display.length-1]!]:display;
-      const keepScans=!display.length&&!!this.data.tracking?.events.length;
-      this.setData({tracking:keepScans?this.data.tracking:{events:display,preview},trackingLoading:false,
+      const imported=row.source==='huice_logistics'||row.source==='kuaidi100';
+      const next=trackingView(row.events,imported?undefined:shipment?.shippedAt,!imported);
+      const previous=this.data.tracking?.events[0],latest=next.events[0];
+      const keepScans=!!previous&&(!latest||latest.at<previous.at);
+      const label=next.latestLabel;
+      this.setData({tracking:keepScans?this.data.tracking:next,trackingLoading:false,
         showWechatTracking:!!shipment&&canQueryWaybill(this.data.id,this.data.order,shipment)
-          &&needsWechatTracking(shipment,!!display.length||keepScans,keepScans||(!preferCached&&row.refreshDue===true)),
+          &&needsWechatTracking(shipment,!!latest||keepScans,keepScans||(!preferCached&&row.refreshDue===true)),
         trackingError:'',
         ...(!keepScans&&shipment&&!shipment.receiptConfirmedAt&&shipment.logisticsState==='shipped'
           ?{shipment:{...shipment,stateLabel:label??'已发货',fulfillmentLabel:orderFulfillmentLabel(label==='已签收'?'delivered':'shipped')}}:{})});
@@ -493,7 +495,7 @@ Page({
       const {shipment,order,id,tracking}=this.data;
       const eligible=canQueryWaybill(id,order,shipment);
       if(inlineUnavailable.has(code)){
-        this.setData({trackingUnavailable:true,showWechatTracking:eligible,trackingLoading:false,trackingError:''});return;
+        this.setData({trackingUnavailable:true,showWechatTracking:eligible&&!tracking?.events.length,trackingLoading:false,trackingError:''});return;
       }
       const denied=[401,403,404].includes((error as {status?:number})?.status??0);
       const showWechatTracking=!denied&&eligible&&!!shipment&&needsWechatTracking(shipment,!!tracking?.events.length,true);
