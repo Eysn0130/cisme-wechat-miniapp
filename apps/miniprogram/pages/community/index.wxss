@@ -17,7 +17,13 @@
 .community-publisher-cancel { display:flex; align-items:center; justify-content:center; width:100%; min-height:50px; margin:12px 0 0; padding:10px; border:0; border-radius:14px; background:var(--cisme-page); color:var(--cisme-ink); font-size:var(--cisme-text-action); line-height:1.5; }
 .community-publisher-sheet .control--disabled { opacity:.45; }
 
-.community-points-guide{display:flex;align-items:center;gap:6px;flex:none;min-height:44px;margin:0;padding:0;background:transparent;color:var(--cisme-plum);font-size:.8125rem}.community-points-guide image{width:29rpx;height:29rpx}
+/* Match the tab label axis, reserving the marker's 4px gap and 2px stroke. */
+.community-points-guide {
+  box-sizing:border-box; display:flex; flex:none; align-items:center; gap:4px;
+  min-height:44px; margin:0; padding:0 0 6px; background:transparent;
+  color:var(--cisme-plum); font-size:.8125rem; line-height:1.25; white-space:nowrap;
+}
+.community-points-guide image { display:block; flex:none; width:17px; height:17px; }
 
 .community-skeleton__card { position:relative; overflow:hidden; margin-bottom:16rpx; border-radius:var(--cisme-radius-control); background:rgba(255,252,255,.82); }
 .community-skeleton__media { background:var(--cisme-load-bone,#eee7f2); }
