@@ -1,3 +1,4 @@
+import {revealFreight} from "../../services/freight";
 import {incomingOfficerShare} from '../../services/officer-attribution';
 import {canRecoverShareVisit,type OfficerVisit} from '../../services/share-visit-store';
 import{sectionTabValue}from'../../services/section-tabs';
@@ -21,7 +22,7 @@ function validProductCode(value:string){return /^[a-z0-9][a-z0-9-]{2,63}$/.test(
 const anchors=["goods","details","reviews"];
 const galleryDwell=3000,galleryTransition=220;
 Page({
-  data:{qrScene:"",incomingResolving:false,requestedCouponId:'',chromeStyle:currentChromeStyle(),id:"",item:null as any,catalog:null as any,gallery:[] as ProductMedia[],galleryIndex:0,galleryDuration:galleryTransition,details:[] as ProductDetailImage[],anchor:"goods",selectedSku:null as any,quantity:1,selected:false,sheetOpen:false,draftSku:null as any,draftQuantity:1,shareId:"",officerShareId:"",loading:true,navigating:false,loadAttempt: 0,pageAlive:true,leaving:false,errorKind:"none" as "none"|"selection"|"missing"|"load",errorTitle:"",error:""},
+  data:{fulfillmentOpen:false,qrScene:"",incomingResolving:false,requestedCouponId:'',chromeStyle:currentChromeStyle(),id:"",item:null as any,catalog:null as any,gallery:[] as ProductMedia[],galleryIndex:0,galleryDuration:galleryTransition,details:[] as ProductDetailImage[],anchor:"goods",selectedSku:null as any,quantity:1,selected:false,sheetOpen:false,draftSku:null as any,draftQuantity:1,shareId:"",officerShareId:"",loading:true,navigating:false,loadAttempt: 0,pageAlive:true,leaving:false,errorKind:"none" as "none"|"selection"|"missing"|"load",errorTitle:"",error:""},
   anchorTimer:null as ReturnType<typeof setTimeout>|null,visible:false,shareOwner:'',shareContext:-1,shareImage:'',timelineHint:false,qualificationKey:'', incomingVisit:null as OfficerVisit|null,previewOpening:false,requestedReviews:false,
   galleryRotation:null as CampaignRotation|null,galleryObserver:null as WechatMiniprogram.IntersectionObserver|null,
   onLoad(query:Record<string,string|undefined>){const id=query.id??"",requestedCouponId=/^[0-9a-f-]{36}$/i.test(query.coupon??'')?query.coupon!: '';this.qualificationKey=query.sharingQualification??'';this.timelineHint=query.shareTimeline==='1';this.requestedReviews=query.tab==='reviews';this.setData({id,pageAlive:true,requestedCouponId});if(validProductCode(id)){void registerIncomingShare(query.share_id,"product",id);if(query.officer_share)void incomingOfficerShare(query.officer_share,id,{onVisit:visit=>{
@@ -203,6 +204,9 @@ Page({
     finally{this.previewOpening=false;this.galleryRotation?.configure({suspended:this.data.sheetOpen});}
   },
   imageLoaded(){this.syncAnchor();},
+  toggleFulfillment(){
+    if(this.data.item?.edition&&!this.data.sheetOpen&&!this.data.navigating)this.setData({fulfillmentOpen:!this.data.fulfillmentOpen},()=>revealFreight(this,'.product-buybar'));
+  },
   openSku(){if(!this.data.item||this.data.navigating||this.data.loading)return;this.galleryRotation?.configure({suspended:true});this.setData({sheetOpen:true,draftSku:this.data.selectedSku,draftQuantity:this.data.quantity});},
   closeSku(){this.setData({sheetOpen:false});this.galleryRotation?.configure({suspended:this.previewOpening});},
   stopPropagation(){},
@@ -231,7 +235,7 @@ Page({
     const own=this.shareOwner===getApp<IAppOption>().globalData.sessionToken&&this.shareContext===commerceContextRevision();
     const query=`id=${encodeURIComponent(this.data.id)}${own&&this.data.shareId?`&share_id=${this.data.shareId}`:""}${own&&this.data.officerShareId?`&officer_share=${this.data.officerShareId}`:""}`;
     return {title:this.data.item?.name??"CISME 商城",query,
-      ...(own&&/(?:\.(?:jpe?g|png)|\/06\/cover\.jpg\?set=2)$/i.test(this.shareImage)?{imageUrl:this.shareImage}:{})};
+      ...(own&&/(?:\.(?:jpe?g|png)|\/06\/cover\.jpg\?set=3)$/i.test(this.shareImage)?{imageUrl:this.shareImage}:{})};
   },
   onShareAppMessage(){
     const {query,...content}=this.productShare();

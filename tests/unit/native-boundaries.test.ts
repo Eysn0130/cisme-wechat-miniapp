@@ -273,9 +273,9 @@ describe("native mini program boundary", () => {
       "points": ["back", "openRules", "openLedger", "openTask", "openCommunity", "openShop", "openInvite", "selectSource", "loadMore", "recoverGift", "recoverGift", "recoverGift", "chooseGift", "copyGiftTracking", "loadGiftTracking", "giftAction", "giftAction", "giftAction", "openSupport", "moreRedemptions", "closeRules", "closeGift", "changeGiftQuantity", "changeGiftQuantity", "chooseAddress", "openAddresses", "redeemGift", "closeSuggestion", "submitSuggestion", "toggleRule"],
       post: ["replyComment", "deleteComment", "likeComment", "loginToViewComments", "back", "openAuthor", "toggleFollow", "loadSocial", "copySource", "expandReplies", "loadMoreEditorialComments", "expandReplies", "backToCommunity", "loadSocial", "cancelReply", "sendComment", "startComment", "toggleLike", "toggleSave", "openShareDestinations", "sendComment", "toggleLike", "toggleSave", "showComments", "openShareDestinations", "openShareDestinations", "editOwn", "deleteOwn", "@share", "showTimelineGuide", "retryShare", "closeShareOverlay", "closeShareOverlay", "closeEditorialBlocks", "unblockEditorialAuthor", "loadMoreEditorialBlocks"],
       "privacy-rights": ["back", "@contact", "openHistoricalOrders", "toggleRequestForm", "openSupport", "submit", "startReply", "cancelReply", "sendReply", "viewSupplementary", "viewExport", "revokeExport", "retryExport", "changeManifestPage", "changeManifestPage", "sendManifestPage", "changePart", "changePart", "sendPart", "copyRequestId", "loadMore", "login"],
-      "product": ["back", "previewGallery", "selectGallery", "openSku", "previewDetail", "back", "openSupport", "buy", "closeSku", "selectSku", "decrease", "increase", "confirmSku"],
+      "product": ["back", "previewGallery", "selectGallery", "toggleFulfillment", "openSku", "previewDetail", "back", "openSupport", "buy", "closeSku", "selectSku", "decrease", "increase", "confirmSku"],
       "product/reviews": ["action", "action", "loadMore", "publish"],
-      "checkout": ["back", "retryLoad", "selectSku", "decrease", "increase", "editAddresses", "selectAddress", "openCoupons", "confirmOrder", "requestQuote", "refreshQuote", "confirmOrder", "closeCoupons", "chooseCoupon", "chooseCoupon", "back", "retryLoad"],
+      "checkout": ["back", "retryLoad", "selectSku", "decrease", "increase", "editAddresses", "selectAddress", "openCoupons", "toggleFulfillment", "confirmOrder", "requestQuote", "refreshQuote", "confirmOrder", "closeCoupons", "chooseCoupon", "chooseCoupon", "back", "retryLoad"],
       orders: ["back", "open", "openShop", "loadMore"],
       "order-detail": ["back", "back", "closeSupportSheet", "openFullAftersale", "copySheetReturnInstruction", "startSheetReapply", "chooseSheetQuantity", "chooseSheetQuantity", "submitSheetAftersale", "openOrderSupport", "closeTrackingHistory", "copyReceivingAddress", "toggleAddress", "openOrderSupport", "toggleLogistics", "copyWaybill", "showTrackingHistory", "openLogistics", "confirmWechatReceipt", "confirmReceipt", "openAftersale", "copyOrderNumber", "toggleOrderInfo", "toggleFulfillment", "showRefundForm", "closeRefundForm", "submitRefund", "loadMoreRefunds", "recheckPayment", "cancel", "preparePayment"],
       "profile": ["openAccount", "openAccount", "openSettings", "openPoints", "openSupport", "openOrders", "openSharingOfficer", "openMyReferrer", "openInvite", "openCommission", "openManagement", "openRewards", "openCommunityActivity", "openSettings"],
@@ -299,6 +299,11 @@ describe("native mini program boundary", () => {
       task: ["returnToCommunity"]
     };
 
+    const policies=await readFile("apps/miniprogram/templates/fulfillment-policy.wxml","utf8");
+    const policyTemplates=new Map([...policies.matchAll(/<template name="([^"]+)">([\s\S]*?)<\/template>/g)]
+      .map(m=>[m[1]!,m[2]!] as const));
+    const expandDelivery=(markup:string):string=>markup.replace(/<template\b[^>]*?\bis="(freight-strip|fulfillment-policy|return-cost)"[^>]*?\/>/g,
+      (_,name:string)=>expandDelivery(policyTemplates.get(name)!));
     const recovery: Record<string,string[]> = {};
     const actual: Record<string, string[]> = {};
     for (const { path, source } of await pageMarkup(root)) {
@@ -306,7 +311,7 @@ describe("native mini program boundary", () => {
       const route = relative.endsWith("/index.wxml")?relative.slice(0,-11):relative.split("/")[0]!;
       // Explicit notice navigation is an action of its owning page. Include it in
       // markup order so moving a button into a component cannot hide a change.
-      const actions = [...nativePageTemplate(path).matchAll(/<(?:button|read-notice)\b(?:[^>"']|"[^"]*"|'[^']*')*>/g)]
+      const actions = [...expandDelivery(nativePageTemplate(path)).matchAll(/<(?:button|read-notice)\b(?:[^>"']|"[^"]*"|'[^']*')*>/g)]
       .map(([tag]) => tag).filter(tag => tag.startsWith("<button") || attributeValue(tag, "action") !== undefined).map((tag) => {
         if (tag.startsWith("<read-notice")) return attributeValue(tag, "bind:navigate") || "@missing";
         const handler = attributeValue(tag, "bindtap") ?? attributeValue(tag, "catchtap") ?? attributeValue(tag, "bindtouchstart") ?? attributeValue(tag, "bindgetphonenumber") ?? attributeValue(tag,"bindchooseavatar") ?? (attributeValue(tag,"form-type") === "submit" ? source.match(/<form[^>]*bindsubmit="([^"]+)"/)?.[1] : undefined);

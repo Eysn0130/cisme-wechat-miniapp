@@ -1,3 +1,4 @@
+import {revealFreight} from "../../services/freight";
 import {carrierMark} from "../../services/carrier-mark";
 import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
 import {watchVisibleParcel,stopWatchingParcel,retryVisibleRead} from '../../services/parcel-refresh';
@@ -221,7 +222,7 @@ Page({
     catch{wx.showToast({title:'复制失败，请重试',icon:'none'});}
   },
   toggleOrderInfo(){this.setData({orderInfoExpanded:!this.data.orderInfoExpanded});},
-  toggleFulfillment(){this.setData({fulfillmentOpen:!this.data.fulfillmentOpen});},
+  toggleFulfillment(){this.setData({fulfillmentOpen:!this.data.fulfillmentOpen},()=>revealFreight(this,'.order-paymentbar'));},
   recoveryScope(){return {group:"order" as const,objectId:this.data.id};},
   async loadRecovery(){
     if(!this.data.visible||!this.data.coreReady||this.data.busy)return;

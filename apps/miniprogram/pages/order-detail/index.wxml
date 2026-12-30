@@ -229,21 +229,8 @@
     </button>
   </block>
 </view>
-<view wx:if="{{order.status==='paid'}}" class="detail-panel order-assurance">
-  <view class="detail-panel__head">
-    <view class="order-assurance__heading">
-      <text class="detail-heading" aria-role="heading">安心保障</text>
-      <image class="order-assurance__icon" src="./assets/assurance-shield-gold.png" mode="aspectFit" aria-hidden="true"/>
-    </view>
-    <button wx:if="{{order.fulfillmentPolicy}}" class="detail-link" hover-class="detail-pressed" bindtap="toggleFulfillment" aria-expanded="{{fulfillmentOpen}}">{{fulfillmentOpen?'收起':'配送与售后'}}</button>
-  </view>
-  <view class="order-assurance__row">
-    <text class="order-assurance__label">价格保障</text><text class="order-assurance__status">本单暂无价保约定</text>
-  </view>
-  <view class="order-assurance__row order-assurance__row--divided">
-    <text class="order-assurance__label">退货运费险</text><text class="order-assurance__status">暂无保单</text>
-  </view>
-  <template wx:if="{{fulfillmentOpen}}" is="fulfillment-policy" data="{{policy:order.fulfillmentPolicy,open:true,detailsOnly:true}}"/>
+<view wx:if="{{order.fulfillmentPolicy && (order.status==='paid'||order.status==='pending_payment')}}" class="detail-panel order-assurance">
+  <template is="fulfillment-policy" data="{{policy:order.fulfillmentPolicy,shipping:order.shippingCents,open:fulfillmentOpen}}"/>
 </view>
 <view wx:if="{{refunds.length||refundError||refundLoading||order.status==='paid'&&runtimeMode==='test'}}" class="order-section refund-card">
   <view class="detail-heading">退款记录</view>

@@ -154,16 +154,6 @@
   width: 100%; justify-content: space-between; margin-top: 5rpx;
   border-top: 1rpx solid var(--cisme-line); border-radius: 0;
 }
-.order-assurance__heading { display: flex; align-items: center; gap: 9rpx; }
-.order-assurance__icon { width: 36rpx; height: 36rpx; flex: none; }
-.order-assurance__row {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx;
-  padding: 10rpx 0; font-size: .8125rem; line-height: 1.5;
-}
-.order-assurance__row--divided { border-top: 1rpx solid var(--cisme-line); }
-.order-assurance__label { color: var(--cisme-ink); font-weight: 500; }
-.order-assurance__status { color: var(--cisme-muted); text-align: right; overflow-wrap: anywhere; }
-
 .order-section {
   margin-top: 0;
   padding: 22rpx 0;

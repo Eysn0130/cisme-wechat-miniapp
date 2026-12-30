@@ -41,7 +41,7 @@ it("keeps zero-stock published products distinct from sellable offers in the exi
  await import("../../apps/miniprogram/pages/management-catalog/index");
  const rows=page.normalize([offer(5),offer(6),offer(7),{...offer(5),image:offer(6).image}]);
  expect(rows[0]).toMatchObject({publicationLabel:"已上架",image:offer(5).image,priceYuan:"¥328.00"});
- expect(rows[1]).toMatchObject({publicationLabel:"已上架",priceYuan:"¥298.00",image:offer(6).image+"?set=2"});
+ expect(rows[1]).toMatchObject({publicationLabel:"已上架",priceYuan:"¥298.00",image:offer(6).image+"?set=3"});
  expect(rows[2]).toMatchObject({publicationLabel:"已上架 · 暂时缺货",priceYuan:"¥39.90"});
  expect(rows[3].image).not.toContain("/06/");
 });
@@ -50,7 +50,7 @@ it.each([1,2,3,4,5,6,7])("displays the bound images, price and gifts for managed
  const item=offer(n);await load(item);
  expect(page.data).toMatchObject({loading:false,canProduct:false,canQualify:false,canInventory:false});
  expect(page.data.offerPhotos).toHaveLength(6);
- const revision=n===6?"?set=2":"";
+ const revision=n===6?"?set=3":"";
  expect(page.data.offerPhotos[0]).toBe(item.image+revision);
  expect(page.data.offerPhotos[5]).toBe(item.image.replace("cover.jpg","main-05.jpg")+revision);
  const detail=render();
