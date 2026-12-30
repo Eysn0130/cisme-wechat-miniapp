@@ -1,38 +1,69 @@
 <page-meta root-font-size="16px"/>
-<view class="shop-page" style="{{chromeStyle}}">
+<view capture-bind:tap="dismissNativeKeyboardOnTap" class="shop-page" style="{{chromeStyle}}">
   <view class="shop-head">
-    <view class="shop-title-row"><text class="shop-title" aria-role="heading">商城</text></view>
+    <view class="shop-title-row">
+      <text class="shop-title" aria-role="heading">商城</text>
+      <button class="shop-orders {{navigating ? 'control--disabled' : ''}}" bindtap="openOrders" disabled="{{navigating}}">
+        <image src="/assets/icons/receipt-plum.svg" mode="aspectFit" aria-hidden="true"/><text>我的订单</text>
+      </button>
+    </view>
   </view>
-  <view class="shop-utility">
-    <text class="shop-brand">AIGERONG 爱格荣</text>
-    <button class="shop-orders {{navigating ? 'control--disabled' : ''}}" bindtap="openOrders" disabled="{{navigating}}">
-      <image src="/assets/icons/receipt-plum.svg" mode="aspectFit" aria-hidden="true"/>
-      <text>我的订单</text>
-    </button>
+  <view class="shop-brand"><image src="/assets/commerce/aigerong-wordmark-v1.png" mode="aspectFit" aria-label="AIGERONG 爱格荣"/></view>
+  <view hidden="{{!error}}" aria-hidden="{{!error}}"><read-notice message="{{error}}" busy="{{loading}}" read-key="{{(!catalogLoaded) ? 'load' : ''}}" bind:recover="load"/></view>
+  <view wx:if="{{slides.length}}" hidden="{{!showcase}}" id="shop-feature">
+    <swiper class="shop-swiper" current="{{current}}" duration="{{duration}}" circular="{{slides.length > 1}}" autoplay="{{false}}" easing-function="easeInOutCubic"
+      bindchange="slideChanged" bindanimationfinish="slideFinished" bindtouchstart="beginSlide" bindtouchend="endSlide" bindtouchcancel="cancelSlide">
+      <swiper-item wx:for="{{slides}}" wx:key="id" aria-hidden="{{current !== index}}">
+        <view class="feature feature--{{item.edition}}" data-index="{{index}}" data-id="{{item.id}}" bindtap="openSlide" aria-role="link" aria-label="本期推荐，{{item.name}}，{{item.subtitle}}，{{item.displayPrice}} 元">
+          <image class="feature-photo" src="{{item.image}}" mode="aspectFill" data-index="{{index}}" data-id="{{item.id}}" bindload="slideLoaded" binderror="slideFailed" aria-hidden="true"/>
+          <image wx:if="{{item.edition==='01'}}" class="feature-serum" src="/assets/commerce/shop-serum.png" mode="aspectFit" data-id="{{item.id}}" data-layer="tube" bindload="slideLoaded" binderror="slideFailed" aria-hidden="true"/>
+          <view class="feature-copy">
+            <text class="feature-label">本期推荐</text>
+            <text class="feature-name">{{item.name}}</text>
+            <text class="feature-size">{{item.subtitle}}</text>
+            <text class="feature-price">¥{{item.displayPrice}}</text>
+          </view>
+        </view>
+      </swiper-item>
+    </swiper>
   </view>
-  <view class="shop-content">
-    <view hidden="{{!error}}" aria-hidden="{{!error}}"><read-notice message="{{error}}" busy="{{loading}}" read-key="{{(!catalogLoaded) ? 'load' : ''}}" bind:recover="load"/></view>
-    <view class="shop-catalog">
-      <view wx:if="{{loading}}" class="page-read-loading shop-read-loading" aria-role="status" aria-label="正在更新商品信息"><read-skeleton shape="{{catalogLoaded?'hint':'products'}}"/></view>
-      <text wx:elif="{{catalogLoaded && !items.length}}" class="shop-empty">暂无在售商品</text>
-      <button wx:for="{{items}}" wx:key="id" class="shop-product shop-product--{{item.layout}} {{item.materials ? 'shop-product--campaign' : ''}} {{navigating ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="openProduct" disabled="{{navigating}}" aria-label="{{item.name}} {{item.subtitle}} {{item.gift}}，{{item.displayPrice}} 元{{!item.purchaseEnabled ? '，'+item.availability : ''}}，查看商品">
+  <view wx:if="{{catalogLoaded}}" class="shop-filter">
+    <block wx:if="{{!searching}}">
+      <view class="shop-tabs"><section-tabs items="{{categories}}" value="{{category}}" label="商品品类" fill="{{true}}" bind:change="chooseCategory"/></view>
+      <button class="shop-search" aria-label="搜索商品" bindtap="search"><image src="/assets/icons/magnifying-glass-ink.svg" mode="aspectFit" aria-hidden="true"/></button>
+    </block>
+    <block wx:else>
+      <input data-keyboard-field="input" hold-keyboard="{{false}}" class="shop-query" value="{{query}}" placeholder="搜索商品名称或规格" aria-label="搜索商品名称或规格" maxlength="40" confirm-type="search" focus="{{searching}}" bindinput="typeSearch"/>
+      <button class="shop-search" bindtap="search">取消</button>
+    </block>
+  </view>
+  <view class="shop-catalog">
+    <view wx:if="{{loading}}" class="page-read-loading shop-read-loading {{catalogLoaded?'shop-read-loading--refresh':''}}" aria-role="status" aria-label="正在更新商品信息"><read-skeleton wx:if="{{!catalogLoaded}}" shape="shop" still="{{!manualRead}}"/><view wx:elif="{{manualRead}}" class="shop-refresh"><read-skeleton shape="hint"/></view></view>
+    <text wx:elif="{{catalogLoaded && !items.length}}" class="shop-empty">{{searching?'没有相关商品':'暂无商品'}}</text>
+    <block wx:for="{{items}}" wx:key="id">
+      <text wx:if="{{index===split}}" class="shop-group" aria-role="heading">组合套装</text>
+      <button class="shop-product tone-{{item.edition}} shop-product--{{showcase && item.category==='single'?'single':'set'}} {{item.materials?'shop-product--campaign':''}} {{navigating ? 'control--disabled' : ''}}"
+        data-id="{{item.id}}" bindtap="openProduct" disabled="{{navigating}}" aria-label="{{item.name}} {{item.subtitle}} {{item.gift}}，{{item.displayPrice}} 元{{item.sold?'，暂时缺货':!item.purchaseEnabled?'，暂未开售':''}}，查看商品">
         <view class="shop-product__media">
-          <image class="shop-product__image" src="{{item.image}}" mode="{{item.materials ? 'aspectFill' : 'aspectFit'}}" aria-hidden="true" data-index="{{index}}" data-src="{{item.image}}" binderror="imageFailed"/>
+          <view wx:if="{{item.parts.length}}" class="pack pack-{{item.edition}}">
+            <image wx:for="{{item.parts}}" wx:for-item="part" wx:for-index="position" wx:key="key" class="pack-item part-{{position}}" mode="aspectFit"
+              src="/assets/commerce/shop-{{part.name}}.png" data-index="{{index}}" data-id="{{item.id}}" binderror="imageFailed" aria-hidden="true"/>
+          </view>
+          <image wx:else class="shop-product__image" src="{{item.image}}" mode="{{item.materials ? 'aspectFill' : 'aspectFit'}}" aria-hidden="true" data-index="{{index}}" data-id="{{item.id}}" binderror="imageFailed"/>
+          <view wx:if="{{item.sold}}" class="shop-frost"><text class="shop-product__availability">暂时缺货</text></view>
         </view>
         <view class="shop-product__copy">
-          <view class="shop-product__name"><text wx:for="{{item.nameParts}}" wx:key="index" wx:for-item="part" class="{{index % 2 ? 'shop-volume' : ''}}">{{part}}</text></view>
+          <text wx:if="{{showcase && item.category==='single'}}" class="shop-product__name">{{item.short}}</text>
+          <view wx:else class="shop-product__name"><text wx:for="{{item.nameParts}}" wx:key="index" wx:for-item="part" class="{{index % 2 ? 'shop-volume' : ''}}">{{part}}</text></view>
           <view wx:if="{{item.subtitle}}" class="shop-product__subtitle"><text wx:for="{{item.subtitleParts}}" wx:key="index" wx:for-item="part" class="{{index % 2 ? 'shop-volume' : ''}}">{{part}}</text></view>
-          <view wx:if="{{item.gift}}" class="shop-gift"><text wx:for="{{item.giftParts}}" wx:key="index" wx:for-item="part" class="{{index % 2 ? 'shop-volume' : ''}}">{{part}}</text></view>
+          <view wx:if="{{!showcase && item.gift}}" class="shop-gift"><text wx:for="{{item.giftParts}}" wx:key="index" wx:for-item="part" class="{{index % 2 ? 'shop-volume' : ''}}">{{part}}</text></view>
           <view class="shop-product__bottom">
-            <view class="shop-product__offer">
-              <text class="shop-product__price">¥{{item.displayPrice}}</text>
-              <text wx:if="{{!item.purchaseEnabled}}" class="shop-product__availability">{{item.availability}}</text>
-            </view>
-            <image class="shop-product__arrow" src="/assets/icons/caret-right-muted.svg" mode="aspectFit" aria-hidden="true"/>
+            <text class="shop-product__price">¥{{item.displayPrice}}</text>
+            <text wx:if="{{!item.sold && !item.purchaseEnabled}}" class="shop-unavailable">暂未开售</text>
           </view>
         </view>
       </button>
-    </view>
+    </block>
   </view>
 </view>
 <include src="/templates/package-opening.wxml"/>

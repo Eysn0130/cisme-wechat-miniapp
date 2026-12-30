@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "packageSourceSha256": "b1e196d36bf9851efadf523e85163c1bcdb08b9d2bd24258a36a0e675e8c462e",
+  "packageSourceSha256": "12183ec2acd0621e592ad55ac77aba0ac5717aa50352db5e7b40c3d7fe16814c",
   "finalResult": "blocked",
   "evidenceIndex": {},
   "devtools": null,
@@ -187,19 +187,17 @@
         },
         {
           "state": "keyboard",
-          "applicability": "not_applicable",
-          "result": "passed",
-          "evidenceFiles": [],
-          "reason": "仅商品卡、订单入口与页面导航，未登录时转到独立账号页。商品规格、数量和地址输入均在后续页面处理。",
-          "source": "apps/miniprogram/pages/shop/index.{wxml,ts,json}；同根 custom-tab-bar/index、services/api.ts:132–139、pages/shop/index.ts:46–65；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P15、AUTH-PUBLIC-01、NATIVE-LOAD-01至03、NATIVE-LOAD-06、§8.1；docs/design/commerce-20261110/design-contract.json、docs/design/loading-state-contract.json"
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
         },
         {
           "state": "modal",
           "applicability": "not_applicable",
           "result": "passed",
           "evidenceFiles": [],
-          "reason": "商城的商品卡及订单按钮直接导航，会员校验导航至账号页。当前模板和自定义底栏没有确认面板，失败只用行内提示或轻提示。",
-          "source": "apps/miniprogram/pages/shop/index.{wxml,ts,json}；同根 custom-tab-bar/index、services/api.ts:132–139、pages/shop/index.ts:46–65；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P15、AUTH-PUBLIC-01、NATIVE-LOAD-01至03、NATIVE-LOAD-06、§8.1；docs/design/commerce-20261110/design-contract.json、docs/design/loading-state-contract.json"
+          "reason": "商品详情及订单通过页面导航打开。商品搜索在页内展开，无弹窗。",
+          "source": "apps/miniprogram/pages/shop/index.{wxml,ts,json}；PRD P15"
         },
         {
           "state": "scroll-bottom",
@@ -3348,13 +3346,13 @@
     {
       "platform": "ios",
       "result": "not_tested",
-      "packageSourceSha256": "b1e196d36bf9851efadf523e85163c1bcdb08b9d2bd24258a36a0e675e8c462e",
+      "packageSourceSha256": "12183ec2acd0621e592ad55ac77aba0ac5717aa50352db5e7b40c3d7fe16814c",
       "evidenceFiles": []
     },
     {
       "platform": "android",
       "result": "not_tested",
-      "packageSourceSha256": "b1e196d36bf9851efadf523e85163c1bcdb08b9d2bd24258a36a0e675e8c462e",
+      "packageSourceSha256": "12183ec2acd0621e592ad55ac77aba0ac5717aa50352db5e7b40c3d7fe16814c",
       "evidenceFiles": []
     }
   ],
@@ -3366,9 +3364,9 @@
     }
   ],
   "previousSourceRecord": {
-    "packageSourceSha256": "42f4be37eb207801b75074dfbe84711003694775f1a38cfaf56e21ea2711b1cc",
-    "path": "docs/evidence/visual/source-acceptance-42f4be37eb207801b75074dfbe84711003694775f1a38cfaf56e21ea2711b1cc-e4de8b804fb3585eaaaae92d5223565aa7d09e5ce24fa5c070ea858b6e80c48a.json",
-    "sha256": "e4de8b804fb3585eaaaae92d5223565aa7d09e5ce24fa5c070ea858b6e80c48a",
-    "bytes": 101824
+    "packageSourceSha256": "38acdfd920a8fcec8a242f933457f76abed926742916019d959c10bddc4166ce",
+    "path": "docs/evidence/visual/source-acceptance-38acdfd920a8fcec8a242f933457f76abed926742916019d959c10bddc4166ce-f844864ffd03bbe1f9347634d73e786f8a17e483e65dbe5e34a917548a33f7b4.json",
+    "sha256": "f844864ffd03bbe1f9347634d73e786f8a17e483e65dbe5e34a917548a33f7b4",
+    "bytes": 100800
   }
 }

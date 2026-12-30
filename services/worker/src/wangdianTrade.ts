@@ -24,7 +24,7 @@ type PickLine = Product & { name: string; quantity: number };
 export type WdtSku = Product & {
   gifts: readonly PickLine[];
   offer?: {
-    productCode:string; unitPriceCents:number; primaryName:string;
+    productCode:string; unitPriceCents:number; primaryName:string; primaryUnits?:2;
     parts:readonly PickLine[]; giftBasis:'order'|'unit';
   };
 };
@@ -132,7 +132,11 @@ export function buildWdtTrade(order: WdtOrder, lines: readonly WdtLine[], addres
     // Charge the bundle once. Extra purchased components have zero *additional*
     // price, but their B identities require them on physical returns. Persist
     // gift basis in the OID too, so claims use the original picks after upgrades.
-    items.push(item(sku, lineId, offer?.primaryName ?? line.product_name, line.quantity, line.unit_price_cents,
+    // Multiple bottles of the same spec share one OID. Keep line-level
+    // discounts intact and require exact integer cents per physical unit.
+    const units = offer?.primaryUnits ?? 1;
+    check(Number.isSafeInteger(units) && units>0 && line.unit_price_cents%units===0, 'WDT_OFFER_MISMATCH');
+    items.push(item(sku, lineId, offer?.primaryName ?? line.product_name, line.quantity*units, line.unit_price_cents/units,
       off - couponPart, couponPart + channelPart));
     const seen = new Set([sku.specNo]);
     const add = (parts:readonly PickLine[], kind:'B'|'G'|'P') => {

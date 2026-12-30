@@ -486,41 +486,21 @@
           "我的订单"
         ],
         [
-          "image",
-          "assets/commerce/product1-hero-v2.jpg",
-          "150"
+          "chips",
+          "全部",
+          "单品",
+          "套装",
+          "旅行装",
+          "搜索"
         ],
-        [
-          "row",
-          "净润小紫瓶 280mL",
-          "商品准备中"
-        ],
-        [
-          "image",
-          "assets/commerce/product2-hero-v2.jpg",
-          "150"
-        ],
-        [
-          "row",
-          "头皮紧致修护精华液",
-          "商品准备中"
-        ]
-      ]
-    },
-    "error": {
-      "blocks": [
         [
           "text",
-          "商品库存暂未更新，请重试。"
-        ],
-        [
-          "action",
-          "重试"
+          "暂无商品"
         ]
       ],
-      "footer": ""
+      "context": "成功读取空目录时不补入历史商品。"
     },
-    "long-copy": {
+    "error": {
       "blocks": [
         [
           "section",
@@ -528,28 +508,61 @@
           "我的订单"
         ],
         [
-          "image",
-          "assets/commerce/product1-hero-v2.jpg",
-          "158"
-        ],
-        [
-          "row",
-          "净润小紫瓶 280mL",
-          "¥198.00",
-          "买 280 mL，享 600 mL"
-        ],
-        [
-          "image",
-          "assets/commerce/product2-hero-v2.jpg",
-          "158"
-        ],
-        [
-          "row",
-          "头皮紧致修护精华液 100 mL · 精华与洗护双正装组合",
-          "¥298.00",
-          "买正装头皮精华，赠洗护双正装"
+          "text",
+          "商品库存暂未更新"
         ]
-      ]
+      ],
+      "context": "保留统一读取提示，核对网络恢复后重新读取的商品、价格和库存。"
+    },
+    "long-copy": {
+      "tabs": [
+        "全部",
+        "单品",
+        "套装",
+        "旅行装"
+      ],
+      "selected": 2,
+      "blocks": [
+        [
+          "section",
+          "爱格荣",
+          "我的订单"
+        ],
+        [
+          "product",
+          "净护养三件套",
+          "洗护各 280 mL · 精华 100 mL",
+          "¥328",
+          "assets/commerce/product2-hero-v2.jpg"
+        ],
+        [
+          "note",
+          "每单赠洗护体验装各 4 条及干发巾 1 条"
+        ],
+        [
+          "product",
+          "净润强韧洗护两件套",
+          "洗护各 280 mL",
+          "¥198",
+          "assets/commerce/product1-hero-v2.jpg"
+        ],
+        [
+          "note",
+          "每单赠洗护体验装各 3 条"
+        ],
+        [
+          "product",
+          "头皮精华双瓶套组",
+          "100 mL × 2",
+          "¥298",
+          "assets/commerce/shop-serum.png"
+        ],
+        [
+          "note",
+          "每单赠洗护体验装各 5 条"
+        ]
+      ],
+      "context": "仅展示三款套装，旅行装独立归类。双瓶套组每份两支 100 mL 精华，售价 ¥298。购买两份时正装共四支，洗发水和护发乳体验装仍各赠 5 条。"
     },
     "loading": {
       "blocks": [
@@ -561,21 +574,14 @@
         [
           "note",
           "正在更新商品信息"
-        ],
-        [
-          "image",
-          "assets/commerce/product1-hero-v2.jpg",
-          "152"
-        ],
-        [
-          "image",
-          "assets/commerce/product2-hero-v2.jpg",
-          "152"
         ]
       ],
-      "context": "保留商品素材尺寸，购买状态待核对。"
+      "context": "以占位示意首次等待，检查延迟、切出与返回时的内容更新。"
     },
     "unauthorized": {
+      "context": "访客取消订单登录后仍显示同一份公开目录，不展示订单记录。"
+    },
+    "keyboard": {
       "blocks": [
         [
           "section",
@@ -583,58 +589,83 @@
           "我的订单"
         ],
         [
-          "image",
-          "assets/commerce/product1-hero-v2.jpg",
-          "150"
+          "field",
+          "搜索商品名称或规格",
+          "洗发水",
+          "",
+          "focus"
         ],
         [
-          "row",
-          "净润小紫瓶 280mL",
-          "¥198.00",
-          "买 280 mL，享 600 mL"
+          "section",
+          "",
+          "取消"
         ],
         [
-          "image",
-          "assets/commerce/product2-hero-v2.jpg",
-          "150"
+          "product",
+          "头皮净润氨基酸洗发水",
+          "280 mL",
+          "¥128",
+          "assets/commerce/shop-shampoo.png"
         ],
         [
-          "row",
-          "头皮紧致修护精华液",
-          "¥298.00",
-          "买正装头皮精华，赠洗护双正装"
+          "note",
+          "每单赠洗护体验装各 2 条"
         ]
       ],
-      "context": "取消订单登录的访客。订单历史不对访客可见。取消登录后恢复公开商品和规格入口。登录由会员入口承接，本页不重画授权流程。"
+      "context": "搜索替换品类栏，取消位于输入框右侧。输入「洗发水」只显示对应单品。另用「280毫升」核对规格匹配，清空后恢复全目录。实机另验中文输入、光标移动、键盘遮挡和取消后的焦点。"
     },
     "scroll-bottom": {
+      "tabs": [
+        "全部",
+        "单品",
+        "套装",
+        "旅行装"
+      ],
+      "selected": 0,
       "blocks": [
         [
-          "image",
-          "assets/commerce/product1-hero-v2.jpg",
-          "176"
+          "section",
+          "组合套装"
         ],
         [
-          "row",
-          "净润小紫瓶 280mL",
-          "¥198.00",
-          "买 280 mL，享 600 mL"
+          "product",
+          "净护养三件套",
+          "洗护各 280 mL · 精华 100 mL",
+          "¥328",
+          "assets/commerce/product2-hero-v2.jpg"
         ],
         [
-          "image",
-          "assets/commerce/product2-hero-v2.jpg",
-          "236"
+          "product",
+          "净润强韧洗护两件套",
+          "洗护各 280 mL",
+          "¥198",
+          "assets/commerce/product1-hero-v2.jpg"
         ],
         [
-          "row",
-          "头皮紧致修护精华液",
-          "¥298.00",
-          "买正装头皮精华，赠洗护双正装"
+          "product",
+          "头皮精华双瓶套组",
+          "100 mL × 2",
+          "¥298",
+          "assets/commerce/shop-serum.png"
+        ],
+        [
+          "product",
+          "净润洗护旅行套装",
+          "10 mL × 10 · 暂时缺货",
+          "¥39.90",
+          "assets/commerce/shop-sachets.png"
         ]
       ],
-      "context": "只定义末段内容和操作位置，翻页及滚动边界另核。"
+      "context": "双瓶套组在此场景可售，图片只显示两支精华。旅行套装的化妆包尚未确认，维持停售。缺货文字在旅行套装图片中央，不支持模糊时保留浅底深字，读屏能区分两款名称、价格和可售状态。"
     },
     "back-restore": {
+      "tabs": [
+        "全部",
+        "单品",
+        "套装",
+        "旅行装"
+      ],
+      "selected": 3,
       "blocks": [
         [
           "section",
@@ -642,18 +673,18 @@
           "我的订单"
         ],
         [
-          "image",
-          "assets/commerce/product2-hero-v2.jpg",
-          "202"
+          "product",
+          "净润洗护旅行套装",
+          "10 mL × 10 · 暂时缺货",
+          "¥39.90",
+          "assets/commerce/shop-sachets.png"
         ],
         [
-          "row",
-          "头皮紧致修护精华液",
-          "¥298.00",
-          "买正装头皮精华，赠洗护双正装"
+          "note",
+          "每单赠洗护体验装各 1 条及化妆包 1 只"
         ]
       ],
-      "context": "详情返回后，恢复至第二件商品并以最新目录核对可售性。只定义恢复后的目标状态，身份隔离及请求顺序另核。"
+      "context": "从详情返回「旅行装」只显示该款，保留本体 10 mL × 10 和单列的赠品说明。重新核对库存，补货后按实际状态移除缺货标识。"
     }
   },
   "5": {

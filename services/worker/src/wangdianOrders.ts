@@ -9,7 +9,7 @@ import type { OrderFulfillmentService } from '../../api/src/orderFulfillment.js'
 import { shipmentAftersaleHold, shipmentRefundHold } from '../../api/src/fulfillmentPolicy.js';
 import { shippingPayment } from '../../api/src/shippingPayment.js';
 import { buildWdtTrade, pushWdtTrade, queryWdtTrade, type WdtTradeCheck } from './wangdianTrade.js';
-import { cismeWdtMapping, cismeWdtV4Mapping, wdtV4KitSha256 } from './wangdianProducts.js';
+import { cismeWdtMapping, approvedV4Mapping } from './wangdianProducts.js';
 import type { WdtCall } from './wangdianClient.js';
 import {queryWdtParcelHistory} from './wangdianParcel.js';
 import {originalTrade,originalAftersale} from './wangdianOriginal.js';
@@ -103,7 +103,7 @@ export class WdtOrders {
         if (!payment || payment.owner!==order.member_id) throw new Error('WDT_PAYMENT_UNVERIFIED');
         const lines = (await db.query('SELECT * FROM commerce_order_line WHERE order_id=$1 ORDER BY line_number',[order.id])).rows;
         const address = this.addresses.openOrderSnapshot(order.member_id,order.id,order.encrypted_payload,order.payload_hmac,order.key_version);
-        const mapping=cfg.approvedKitSha256===wdtV4KitSha256?cismeWdtV4Mapping:cismeWdtMapping;
+        const mapping=approvedV4Mapping(cfg.approvedKitSha256)??cismeWdtMapping;
         const value = buildWdtTrade(order,lines,address,mapping,payment.binding);
         const expected: WdtTradeCheck = {tid:value.tid,paid:value.paid,
           order_list:value.order_list.map(({oid,spec_no,num})=>({oid,spec_no,num}))};

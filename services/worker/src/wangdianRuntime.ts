@@ -6,7 +6,7 @@ import {DeliveryAddressService} from '../../api/src/deliveryAddress.js';
 import {safeFailureFields} from '../../api/src/observability.js';
 import type {OrderFulfillmentService} from '../../api/src/orderFulfillment.js';
 import {createWdtClient,preflightWdt,type WdtCall,type WdtCredentials} from './wangdianClient.js';
-import {wdtKitSha256,wdtV4KitSha256,wdtBindingsConfigured} from './wangdianProducts.js';
+import {wdtKitSha256,approvedV4Mapping,wdtBindingsConfigured} from './wangdianProducts.js';
 import {verifyWdtMappings} from './wangdianCatalog.js';
 import {WdtOrders,type WdtOrdersConfig} from './wangdianOrders.js';
 import {refreshWdtInventory,applyWdtStock} from './wangdianInventory.js';
@@ -54,7 +54,7 @@ export function wdtProfile(config:AppConfig, text:string, now=Date.now()){
     !Number.isFinite(Date.parse(p.startAt)) || typeof p.expiresAt!=='string' || !(Date.parse(p.expiresAt)>now) ||
     Date.parse(p.expiresAt)<=Date.parse(p.startAt) || !/^[a-f0-9-]{36}$/i.test(p.actorId) ||
     typeof p.approvalReference!=='string' || !reference.test(p.approvalReference) ||
-    (p.mode==='live' && p.approvedKitSha256!==wdtKitSha256 && p.approvedKitSha256!==wdtV4KitSha256)
+    (p.mode==='live' && p.approvedKitSha256!==wdtKitSha256 && !approvedV4Mapping(p.approvedKitSha256))
     || typeof p.lowerOnly!=='boolean' || (p.mode!=='live'&&p.lowerOnly) ||
     (p.environment==='production' && (!p.shopName?.trim()||!p.shopNo?.trim()||!p.warehouseName?.trim()
       ||!p.warehouseId||!/^[1-9]\d{0,19}$/.test(p.warehouseId))) ||

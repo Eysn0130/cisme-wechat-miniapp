@@ -52,16 +52,14 @@ export const wdtKitSha256=createHash('sha256').update(JSON.stringify([cismeWdtPr
 // carts and paid orders. A new shop SKU is a recipe, never an ERP spec_no.
 // Only the verified, individually bound warehouse items are transmitted.
 function v4(id:string, unitPriceCents:number, primary:typeof shampoo,
-  otherUnits:readonly (typeof shampoo)[], gifts:ReturnType<typeof gift>[]):WdtSku{
+  otherUnits:readonly (typeof shampoo)[], gifts:ReturnType<typeof gift>[], primaryUnits?:2):WdtSku{
   return {...sku(primary),gifts,offer:{
     productCode:'aigerong-v4-'+id, unitPriceCents, primaryName:primary.name,
-    parts:otherUnits.map(p=>gift(p)), giftBasis:'order'
+    parts:otherUnits.map(p=>gift(p)), giftBasis:'order', ...(primaryUnits?{primaryUnits}:{})
   }};
 }
 
-// No warehouse bindings for the comb and the cosmetic bag yet. In particular,
-// do not allow orders 06 / 07 to ship as a partial kit, even if the old
-// standalone samples or the legacy offer happen to match quantity or price.
+// The original approval stays limited to offers 01–05, even during rollout.
 export const cismeWdtV4Mapping:Record<string,WdtSku>={
   ...cismeWdtMapping,
   AIGERONG_V4_01:v4('01',16800,essence,[],samples(3)),
@@ -71,3 +69,15 @@ export const cismeWdtV4Mapping:Record<string,WdtSku>={
   AIGERONG_V4_05:v4('05',32800,shampoo,[conditioner,essence],[...samples(4),gift(towel)])
 };
 export const wdtV4KitSha256=createHash('sha256').update(JSON.stringify([cismeWdtProducts,cismeWdtV4Mapping])).digest('hex');
+
+// Two units of one bound spec, never two order lines or an extra ERP item.
+// 07 remains unavailable until the cosmetic bag is bound and approved.
+export const cismeWdtV4DoubleMapping:Record<string,WdtSku>={
+  ...cismeWdtV4Mapping,
+  AIGERONG_V4_06:v4('06',29800,essence,[],samples(5),2)
+};
+export const wdtV4DoubleKitSha256=createHash('sha256').update(JSON.stringify([cismeWdtProducts,cismeWdtV4DoubleMapping])).digest('hex');
+export function approvedV4Mapping(hash?:string){
+  if(hash===wdtV4DoubleKitSha256)return cismeWdtV4DoubleMapping;
+  if(hash===wdtV4KitSha256)return cismeWdtV4Mapping;
+}

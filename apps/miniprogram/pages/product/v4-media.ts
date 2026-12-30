@@ -13,7 +13,7 @@ const heights:Record<string,number[]>={
 };
 
 export function editionMedia(id:string,cover:string,title:string){
-  const photo=(kind:string,n:number)=>cover.replace(/cover\.jpg$/,kind+"-"+String(n).padStart(2,"0")+".jpg");
+  const photo=(kind:string,n:number)=>cover.replace(/cover\.jpg(?=\?|$)/,kind+"-"+String(n).padStart(2,"0")+".jpg");
   const gallery:ProductMedia[]=Array.from({length:6},(_,index)=>({
     src:index?photo("main",index):cover,label:title+(index?"主图 "+index:"封面"),width:1000,height:1000
   }));

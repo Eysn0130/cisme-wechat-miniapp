@@ -51,7 +51,7 @@ it("maps every applicable state to an independent design without accepting a tes
     expect(Object.keys(page.variants).sort(), page.route).toEqual(expected.sort());
     applicable += expected.length;
   }
-  expect(applicable).toBe(443);
+  expect(applicable).toBe(444);
 });
 
 it("keeps identifiers, headings and amounts intact at narrow and wide reference sizes", () => {

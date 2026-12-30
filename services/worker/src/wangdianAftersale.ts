@@ -8,7 +8,7 @@ type Case = {
   id: string; version: number; kind: 'refund_only' | 'return_refund'; state: string; created_at: Date;
   shipped: boolean; exception_kind: string | null; return_carrier: string | null; return_tracking: string | null;
   amount_cents: string; total_cents: string; channel_state: string | null; confirmed_cents: string | null;
-  lines: Array<{ line: number; claimed: number; ordered: number }>;
+  lines: Array<{ line: number; claimed: number; ordered: number; product:string; sku:string; price:number }>;
 };
 type Row = Record<string, unknown>;
 export type WdtAftersale = {
@@ -32,12 +32,17 @@ const zero = (v: unknown) => v === 0 || v === '0';
 function claimLines(row: Case, trade: WdtTradeCheck) {
   const selected: WdtAftersale['lines'] = [];
   check(row.lines.length && new Set(row.lines.map(line => line.line)).size === row.lines.length);
-  for (const { line, claimed, ordered } of row.lines) {
+  for (const { line, claimed, ordered, product, sku, price } of row.lines) {
     const oid = trade.tid + '-' + line;
     const bought = trade.order_list.find(item => item.oid === oid);
-    check(Number.isSafeInteger(line) && line > 0 && bought && ordered === bought.num &&
+    // An order line counts sets. The fixed two-bottle offer is identified
+    // by its immutable product and SKU, not the reused 298 price or today's grant.
+    const pair=product==='aigerong-v4-06'||sku==='AIGERONG_V4_06';
+    check(!pair || (product==='aigerong-v4-06' && sku==='AIGERONG_V4_06' && price===29800));
+    const units=pair?2:1;
+    check(Number.isSafeInteger(line) && line > 0 && bought && Number.isSafeInteger(ordered) && ordered*units === bought.num &&
       Number.isSafeInteger(claimed) && claimed > 0 && claimed <= ordered && identifier(bought.spec_no));
-    selected.push({ oid, num: claimed, specNo: bought.spec_no });
+    selected.push({ oid, num: claimed*units, specNo: bought.spec_no });
     // Read the original pick identities, never today's catalog. B components
     // are part of the paid kit. G gifts are per unit, P gifts stop only if the
     // whole order is intercepted. Neither gift is owed on a physical return.
@@ -109,7 +114,8 @@ export async function loadWdtAftersales(pool: pg.Pool, shopId: string, orderId: 
     f.payer_refund_cents AS confirmed_cents,
     (EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id AND s.created_at<=c.created_at)
       OR EXISTS(SELECT 1 FROM commerce_shipping_sync s WHERE s.order_id=o.id AND s.created_at<=c.created_at)) AS shipped,
-    (SELECT jsonb_agg(jsonb_build_object('line',l.line_number,'claimed',entry->'quantity','ordered',l.quantity)
+    (SELECT jsonb_agg(jsonb_build_object('line',l.line_number,'claimed',entry->'quantity','ordered',l.quantity,
+      'product',l.product_code,'sku',l.sku_code,'price',l.unit_price_cents)
       ORDER BY l.line_number) FROM jsonb_array_elements(c.lines) AS claims(entry)
       LEFT JOIN commerce_order_line l ON l.order_id=o.id AND l.id::text=(entry->>'lineId')) AS lines
     FROM commerce_aftersale_case c

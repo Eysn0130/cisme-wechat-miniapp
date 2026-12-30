@@ -165,3 +165,11 @@ describe("native tab lens", () => {
   });
 
 });
+
+it("enters the shop with its tab already selected and no lens travel",()=>{
+  const source=instance(),target=instance();
+  source.switchTab(tap(1));
+  expect(wxMock.switchTab).toHaveBeenCalledWith(expect.objectContaining({url:"/pages/shop/index"}));
+  route="pages/shop/index";target.syncActive(1);
+  expect(target.data).toMatchObject({active:1,lensOffset:0,lensRevision:0});
+});

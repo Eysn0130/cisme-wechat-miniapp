@@ -2,7 +2,10 @@ import type pg from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 import { buildWdtTrade, type WdtLine, type WdtOrder, type WdtTradeCheck } from '../../services/worker/src/wangdianTrade.js';
 import { loadWdtAftersales } from '../../services/worker/src/wangdianAftersale.js';
-import { cismeWdtMapping, cismeWdtProducts, cismeWdtV4Mapping, wdtKitSha256, wdtV4KitSha256 } from '../../services/worker/src/wangdianProducts.js';
+import {
+  cismeWdtMapping, cismeWdtProducts, cismeWdtV4Mapping, cismeWdtV4DoubleMapping,
+  wdtKitSha256, wdtV4KitSha256, wdtV4DoubleKitSha256
+} from '../../services/worker/src/wangdianProducts.js';
 import { wdtInventoryPlan } from '../../services/worker/src/wangdianInventory.js';
 
 const tid='CM20261231TEST12345678';
@@ -25,6 +28,35 @@ const actual=(rows:readonly {spec_no:string;num:number}[])=>cismeWdtProducts.map
   rows.filter(r=>r.spec_no===p.specNo).reduce((q,r)=>q+r.num,0));
 
 describe('V4 paid warehouse picks',()=>{
+  it('preserves the exact synthetic five-offer grant and all six original warehouse bindings',()=>{
+    // Digest of the pre-upgrade TEST-SPEC fixtures only, never a live approval.
+    expect(wdtV4KitSha256).toBe('b133a208be61e0048e54d25c1f2fe2a3fc244373bc40248e315fb28e72215913');
+    expect(wdtV4DoubleKitSha256).not.toBe(wdtV4KitSha256);
+    expect(cismeWdtProducts).toHaveLength(6);
+    expect(cismeWdtV4DoubleMapping).toMatchObject(cismeWdtV4Mapping);
+    expect(()=>buy('07',3990,1,{},cismeWdtV4DoubleMapping)).toThrow();
+    expect(()=>buy('06',29800,1,{product_code:'aigerong-scalp-repair-essence-100'},cismeWdtV4DoubleMapping)).toThrow();
+  });
+  it.each([1,2,99])('sends %d double sets as a single priced spec line plus one pair of sample lines',quantity=>{
+    const trade=buy('06',29800,quantity,{},cismeWdtV4DoubleMapping);
+    expect(trade.paid).toBe((298*quantity).toFixed(2));
+    expect(actual(trade.order_list)).toEqual([0,0,2*quantity,5,5,0]);
+    expect(trade.order_list.map(r=>[r.oid,r.price,r.num])).toEqual([
+      [tid+'-1','149.00',quantity*2],[tid+'-1P1','0.00',5],[tid+'-1P2','0.00',5]
+    ]);
+    expect(new Set(trade.order_list.map(r=>r.spec_no)).size).toBe(3);
+    expect(trade.order_list.reduce((sum,r)=>sum+Number(r.price)*r.num,0)).toEqual(298*quantity);
+  });
+  it('keeps all discounts at line level when a pair is split into bottles',()=>{
+    const {order,line,payment}=fixture('06',29800,2);
+    const trade=buildWdtTrade({...order,member_discount_cents:101,total_cents:59499},
+      [{...line,line_discount_cents:101,line_total_cents:59499}],receiver,cismeWdtV4DoubleMapping,
+      {...payment,payerTotalCents:59498,verifiedDiscount:{paymentTotalCents:59499,discountCents:1}});
+    expect(trade.paid).toBe('594.98');
+    expect(trade.order_list[0]).toMatchObject({price:'149.00',num:4,discount:'1.01',share_discount:'0.01'});
+    const single=fixture('06',29800).line;
+    expect(()=>buildWdtTrade(order,[single,{...single,line_number:2}],receiver,cismeWdtV4DoubleMapping,payment)).toThrow();
+  });
   it.each([
     ['01',16800,[0,0,1,3,3,0],[0,0,2,3,3,0]],
     ['02',12800,[1,0,0,2,2,0],[2,0,0,2,2,0]],
@@ -34,6 +66,7 @@ describe('V4 paid warehouse picks',()=>{
   ] as const)('expands %s into verified individual warehouse products', (id,price,one,two)=>{
     expect(actual(buy(id,price).order_list)).toEqual(one);
     const trade=buy(id,price,2);
+    expect(buy(id,price,2,{},cismeWdtV4DoubleMapping)).toEqual(trade);
     expect(actual(trade.order_list)).toEqual(two);
     expect(trade.paid).toBe((price*2/100).toFixed(2));
     expect(trade.order_list.reduce((sum,r)=>sum+Number(r.price)*r.num,0)).toBe(price*2/100);
@@ -76,14 +109,27 @@ describe('V4 paid warehouse picks',()=>{
   });
 });
 
-async function claim(trade:WdtTradeCheck,claimed:number,shipped:boolean){
+async function claim(trade:WdtTradeCheck,claimed:number,shipped:boolean,product='aigerong-v4-05',sku='AIGERONG_V4_05'){
+  const price=product==='aigerong-v4-06'?29800:32800;
   const row={id:'fixture',version:1,created_at:new Date('2026-12-31T03:00:00Z'),state:'requested',
-    amount_cents:String(claimed*32800),total_cents:'65600',shipped,kind:shipped?'return_refund':'refund_only',
-    lines:[{line:1,claimed,ordered:2}],return_tracking:null,return_carrier:null,channel_state:null};
+    amount_cents:String(claimed*price),total_cents:String(2*price),shipped,kind:shipped?'return_refund':'refund_only',
+    lines:[{line:1,claimed,ordered:2,product,sku,price}],return_tracking:null,return_carrier:null,channel_state:null};
   const pool={query:vi.fn().mockResolvedValue({rows:[row]})} as unknown as pg.Pool;
   const [request]=await loadWdtAftersales(pool,'123','order',trade);
   return actual(request!.lines.map(l=>({spec_no:l.specNo,num:l.num})));
 }
+it('returns two bottles per selected set, rejects contradictory original line identities, and retains the other set’s gifts',async()=>{
+  const trade=buy('06',29800,2,{},cismeWdtV4DoubleMapping);
+  const product='aigerong-v4-06', sku='AIGERONG_V4_06';
+  expect(await claim(trade,1,true,product,sku)).toEqual([0,0,2,0,0,0]);
+  expect(await claim(trade,2,true,product,sku)).toEqual([0,0,4,0,0,0]);
+  expect(await claim(trade,1,false,product,sku)).toEqual([0,0,2,0,0,0]);
+  expect(await claim(trade,2,false,product,sku)).toEqual([0,0,4,5,5,0]);
+  await expect(claim(trade,1,true,product,'AIGERONG_SCALP_ESSENCE_100')).rejects.toThrow();
+  await expect(claim(trade,1,true,'aigerong-v4-05',sku)).rejects.toThrow();
+  const corrupt=trade.order_list.map(r=>r.oid.endsWith('-1')?{...r,num:2}:r);
+  await expect(claim({...trade,order_list:corrupt},1,true,product,sku)).rejects.toThrow();
+});
 it('requires all paid components on return, never gifts, and stops gifts on a full pre-shipment intercept',async()=>{
   const trade=buy('05',32800,2);
   expect(await claim(trade,1,true)).toEqual([1,1,1,0,0,0]);
@@ -95,6 +141,17 @@ it('requires all paid components on return, never gifts, and stops gifts on a fu
 });
 
 describe('V4 and historical inventory share physical ceilings',()=>{
+  it('charges two serum bottles for reserved and paid pairs and five sachets per committed order',()=>{
+    const pair='AIGERONG_V4_06';
+    const rows=Object.keys(cismeWdtV4DoubleMapping).map(code=>({code,stock_on_hand:code===pair?10:0,
+      reserved_quantity:code===pair?3:0,pending:code===pair?2:0,...(code===pair?{reservedOrders:1,pendingOrders:1}:{})}));
+    const plan=(bottles:number,samples:number)=>wdtInventoryPlan(rows,
+      inventory([0,0,bottles,samples,samples,0]),cismeWdtV4DoubleMapping);
+    expect(plan(14,100).targets.get(pair)).toBe(5);
+    expect(plan(100,15).targets.get(pair)).toBe(4);
+    expect(plan(9,100).warnings).toContain('WDT_STOCK_COMMITTED_SHORTFALL');
+    expect(plan(100,9).warnings).toContain('WDT_STOCK_COMMITTED_SHORTFALL');
+  });
   const inventory=(limits:number[])=>new Map(cismeWdtProducts.map((p,i)=>[p.specNo,limits[i]!]));
   const levels=()=>Object.keys(cismeWdtV4Mapping).map(code=>({code,stock_on_hand:8,reserved_quantity:0,pending:0}));
   it('does not assign the same bottle, sachet or towel twice across seven offers',()=>{

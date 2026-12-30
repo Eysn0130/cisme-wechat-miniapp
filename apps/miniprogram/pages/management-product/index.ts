@@ -200,7 +200,7 @@ Page({
           this.denyAccess("商品与规格不匹配，请重新加载。");
           return;
         }
-        const offerPhotos = [product.image, ...[1,2,3,4,5].map(n => product.image.replace(/cover\.jpg$/, "main-0"+n+".jpg"))];
+        const offerPhotos = [product.image, ...[1,2,3,4,5].map(n => product.image.replace(/cover\.jpg(?=\?|$)/, "main-0"+n+".jpg"))];
         this.setData({product,offerPhotos,canProduct:false,canQualify:false,canInventory:false,canSaveDraft:false,
           loading:false,refreshing:false,latestUnavailable:false,priceYuan:centsToYuan(sku.priceCents)});
         return;

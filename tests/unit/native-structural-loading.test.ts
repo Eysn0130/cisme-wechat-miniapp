@@ -51,7 +51,7 @@ const shapes:Record<string,Record<string,number>>={
   wallet:{balance:1,tabs:0},promotion:{balance:1,product:3,tabs:1},invite:{balance:1,tabs:0},tickets:{tabs:1,ticket:2},
   calendar:{day:7,week:1,meta:1},chat:{message:3,bubble:3,face:3},media:{image:1,list:0},
   feed:{column:2,cover:4,meta:2},story:{feature:1,face:1,text:3},author:{face:1,text:2,column:2,cover:4,grid:1},
-  product:{gallery:1,title:2},products:{paper:3,product:3,chip:0},orders:{product:3,chip:3,amount:3},
+  shop:{"shop-hero":1,"shop-tab":4,"shop-card":3,"shop-set":2},product:{gallery:1,title:2},products:{paper:3,product:3,chip:0},orders:{product:3,chip:3,amount:3},
   detail:{paper:3,product:1,amount:4},checkout:{paper:3,product:1,amount:4},
   form:{field:3,control:3,feature:0},editor:{field:3,control:3,feature:1},line:{inline:1},hint:{inline:1}
 };
