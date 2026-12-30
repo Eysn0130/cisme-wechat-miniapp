@@ -35,6 +35,10 @@ describe('warehouse parcel review',()=>{
         return {rows:[{observed_at:signed,platform_order_state:2,in_complaint:false,receipt_held:review}]};
       }
       if(sql.includes('FROM idempotency_operation'))return {rows:[]};
+      if(sql.includes('FROM commerce_shipment_tracking_snapshot')){
+        expect(review).toBe(false);
+        return {rows:[]};
+      }
       throw new Error('unexpected projection query');
     });
     const service=new OrderFulfillmentService({query} as unknown as pg.Pool,authority,{} as never,
@@ -45,6 +49,7 @@ describe('warehouse parcel review',()=>{
     review=false;
     expect(await service.detailMine('owner',orderId)).toMatchObject({deliveredAt:signed.toISOString(),
       logisticsState:'delivered',wechatReceipt:{canOpenComponent:true}});
+    expect(query.mock.calls.filter(([sql])=>sql.includes('FROM commerce_shipment_tracking_snapshot'))).toHaveLength(1);
   });
 
   it('checks each unresolved parcel reason inside the same SQL update used by the receipt watcher',async()=>{
