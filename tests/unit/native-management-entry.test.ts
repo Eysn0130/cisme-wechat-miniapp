@@ -53,6 +53,52 @@ it('keeps the new navigation busy when an old workspace fails after returning', 
  old.fail();expect(page.data.navigating).toBe(true);
  current.fail();expect(page.data.navigating).toBe(false);
 });
+it('keeps the same management layout behind orders and throughout the authority recheck',async()=>{
+ capabilities=['commerce.order.read','support.read'];
+ await import('../../apps/miniprogram/pages/management/index');await page.load();
+ await vi.waitFor(()=>expect(page.data.attention).toEqual({}));
+ const rendered=simulate.render(simulate.load({template:nativePageTemplate("apps/miniprogram/pages/management/index.wxml"),
+  data:structuredClone(page.data),usingComponents:nativePageComponents(simulate)}));
+ rendered.attach(document.body);
+ wxMock.nextTick=(fn:()=>void)=>fn();wxMock.pageScrollTo=vi.fn();
+ const update=page.setData.bind(page);
+ const frames:string[]=[];
+ page.setData=(patch:object)=>{update(patch);rendered.setData(patch);frames.push(rendered.dom.textContent);};
+ try{
+  const prior=rendered.dom.textContent;
+  expect(prior).toContain('订单管理');expect(prior).toContain('暂无待办');
+  page.onPageScroll({scrollTop:156});page.openOrders();page.onHide();
+  holdAuthority=true;page.onShow();
+  expect(page.data).toMatchObject({returning:true,coreReady:false,authority:null,navigating:false,loading:false});
+  expect(rendered.querySelector('.page-read-loading')).toBeFalsy();
+  expect(rendered.querySelectorAll('.management-row.control--disabled')).toHaveLength(2);
+  page.openOrders();page.openSupport();expect(wxMock.navigateTo).toHaveBeenCalledOnce();
+  holdAuthority();await vi.waitFor(()=>expect(page.canNavigate()).toBe(true));
+  expect(frames.length).toBeGreaterThan(1);expect(frames.every(text=>text===prior)).toBe(true);
+  expect(rendered.querySelector('.management-row.control--disabled')).toBeFalsy();
+  expect(wxMock.pageScrollTo).not.toHaveBeenCalled();
+ }finally{rendered.detach();}
+});
+it.each(['background','revision','lost access','error','switch during read'])('drops the return layout after %s',async reason=>{
+ capabilities=['commerce.order.read'];wxMock.onAppHide=vi.fn();wxMock.offAppHide=vi.fn();
+ await import('../../apps/miniprogram/pages/management/index');page.onLoad();await page.load();
+ page.openOrders();page.onHide();
+ const hidden=wxMock.onAppHide.mock.calls[0][0];
+ if(reason==='background')hidden();
+ if(reason==='revision')(await import('../../apps/miniprogram/services/commerce-command-store')).invalidateCommerceRecoveryContext();
+ capabilities=[];
+ if(reason==='error')wxMock.request.mockImplementation((o:any)=>{queueMicrotask(()=>o.success({statusCode:200,data:{}}));return {abort:vi.fn()};});
+ else holdAuthority=true;
+ page.onShow();
+ if(reason==='revision'||reason==='background')expect(page.data).toMatchObject({returning:false,canOrders:false,loading:true});
+ else expect(page.data).toMatchObject({returning:true,canOrders:true,loading:false});
+ if(reason==='switch during read')runtime.globalData.sessionToken='synthetic-change';
+ if(reason!=='error')holdAuthority();
+ await vi.waitFor(()=>expect(page.data.error).toBeTruthy());
+ expect(page.data).toMatchObject({returning:false,authority:null,canOrders:false,attention:null,coreReady:false});
+ page.openOrders();expect(wxMock.navigateTo).toHaveBeenCalledOnce();
+ page.onUnload();expect(wxMock.offAppHide).toHaveBeenCalledExactlyOnceWith(hidden);
+});
 it.each([
  ['commerce.order.read','openOrders','订单管理'],['support.read','openSupport','客服工作台'],
  ['member.manage','openSharing','分享官管理'],['commerce.product.manage','openCatalog','商品与库存'],
