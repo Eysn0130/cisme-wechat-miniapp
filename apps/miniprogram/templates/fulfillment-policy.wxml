@@ -1,5 +1,5 @@
 <template name="freight-strip">
-  <button class="freight-strip" bindtap="toggleFulfillment" aria-expanded="{{open}}" aria-label="{{open?'收起':'查看'}}配送与退货说明{{merchant?'及运费险说明':''}}">
+  <button class="freight-strip {{policy?'freight-strip--order':''}}" hover-class="none" bindtap="toggleFulfillment" aria-expanded="{{open}}" aria-label="{{open?'收起':'查看'}}配送与退货说明{{merchant?'及运费险说明':''}}">
     <view class="freight-services">
       <view wx:if="{{free}}" class="freight-item"><image src="/assets/icons/package-plum.svg" mode="aspectFit" aria-hidden="true"/><text>包邮</text></view>
       <view wx:if="{{merchant}}" class="freight-item"><image src="/assets/icons/shield-check-plum.svg" mode="aspectFit" aria-hidden="true"/><text>运费险说明</text></view>
@@ -7,11 +7,15 @@
     </view>
     <image class="freight-arrow {{open?'freight-arrow--open':''}}" src="/assets/icons/caret-right-muted.svg" mode="aspectFit" aria-hidden="true"/>
   </button>
-  <view wx:if="{{open}}" class="delivery-terms">
-    <text wx:if="{{free}}">包邮范围为中国大陆快递可达地区</text>
-    <text>7天无理由退货需保持商品及必要密封完好</text>
-    <text wx:if="{{merchant}}">商家直接补贴合理退货运费，无需申请保险理赔。</text>
-    <template wx:elif="{{policy}}" is="return-cost" data="{{policy:policy}}"/>
+  <view class="freight-fold {{open?'freight-fold--open':''}}" aria-hidden="{{!open}}">
+    <view class="freight-clip">
+      <view class="delivery-terms">
+        <text wx:if="{{free}}">包邮范围为中国大陆快递可达地区</text>
+        <text>7天无理由退货需保持商品及必要密封完好</text>
+        <text wx:if="{{merchant}}">商家直接补贴合理退货运费，无需申请保险理赔。</text>
+        <template wx:elif="{{policy}}" is="return-cost" data="{{policy:policy}}"/>
+      </view>
+    </view>
   </view>
 </template>
 <template name="return-cost">

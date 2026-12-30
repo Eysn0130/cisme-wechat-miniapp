@@ -1,22 +1,21 @@
-import {afterEach,expect,it,vi} from 'vitest';
-import {revealFreight} from '../../apps/miniprogram/services/freight';
-vi.mock('../../apps/miniprogram/services/layout',()=>({shouldReduceMotion:()=>true}));
-afterEach(()=>vi.unstubAllGlobals());
-it('reveals only the clipped shipping terms, honours reduced motion and drops stale navigation',()=>{
-  const page={data:{fulfillmentOpen:true}};
-  let visible:object=page;
-  let done!:(rows:unknown[])=>void;
-  const wx={pageScrollTo:vi.fn(),createSelectorQuery:()=>({
-    select:()=>({boundingClientRect(){}}),selectViewport:()=>({scrollOffset(){}}),
-    exec:(fn:typeof done)=>{done=fn;}
-  })};
-  vi.stubGlobal('getCurrentPages',()=>[visible]);
-  vi.stubGlobal('wx',wx);
-  const layout=[{bottom:820},{top:740},{top:690},{bottom:143},{bottom:85},{scrollTop:10}];
-  revealFreight(page,'.product-buybar');done(layout);
-  expect(wx.pageScrollTo).toHaveBeenCalledWith({scrollTop:102,duration:0});
-  revealFreight(page,'.checkout-action');done([{bottom:680},...layout.slice(1)]);
-  revealFreight(page,'.order-paymentbar');visible={};done(layout);
-  visible=page;revealFreight(page,'.order-paymentbar');page.data.fulfillmentOpen=false;done(layout);
-  expect(wx.pageScrollTo).toHaveBeenCalledTimes(1);
+import {readFileSync} from 'node:fs';
+import {expect,it} from 'vitest';
+const read=(path:string)=>readFileSync('apps/miniprogram/'+path,'utf8');
+const markup=read('templates/fulfillment-policy.wxml');
+const style=read('styles/fulfillment-policy.wxss');
+it('keeps the same tappable service row in both states and only expands its contents',()=>{
+  expect(markup).toContain('aria-expanded="{{open}}"');
+  expect(markup).toContain('aria-hidden="{{!open}}"');
+  expect(markup).not.toContain('wx:if="{{open}}"');
+  expect(markup).toContain("{{policy?'freight-strip--order':''}}");
+  expect(style).toContain('.freight-strip--order{padding:20rpx 0 0}');
+  expect(style).toMatch(/\.freight-fold\{[^}]*grid-template-rows:0fr[^}]*transition:grid-template-rows var\(--cisme-motion-sheet/);
+  expect(style).toContain('.freight-fold--open{grid-template-rows:1fr}');
+  expect(style).toContain('.freight-clip{min-height:0;overflow:hidden}');
+  expect(style).not.toMatch(/transition:\s*all\b/);
+});
+it.each(['product','checkout','order-detail'])('toggles %s delivery details without a competing page scroll',name=>{
+  const handler=read('pages/'+name+'/index.ts').split('toggleFulfillment(){')[1]?.split('\n  },')[0]?.split('},\n')[0];
+  expect(handler).toContain('this.setData({fulfillmentOpen:!this.data.fulfillmentOpen})');
+  expect(handler).not.toMatch(/pageScrollTo|revealFreight|setTimeout/);
 });

@@ -1,4 +1,3 @@
-import {revealFreight} from "../../services/freight";
 import { checkoutAddressView } from "./address-view";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {validateRuntime} from "../../services/commerce-runtime";
@@ -371,7 +370,7 @@ Page({
     this.invalidateQuote({pointsInput:points,pointsMaximum:this.data.pointsMaximum,fulfillmentOpen:this.data.fulfillmentOpen,quoteView:this.data.quoteView});
     void this.requestQuote();
   },
-  toggleFulfillment(){this.setData({fulfillmentOpen:!this.data.fulfillmentOpen},()=>revealFreight(this,'.checkout-action'));},
+  toggleFulfillment(){this.setData({fulfillmentOpen:!this.data.fulfillmentOpen});},
   async loadCoupons(){const sku=this.data.selectedSku;if(!sku||!this.mounted||!this.visible)return;const attempt=++this.couponAttempt,epoch=this.requestEpoch,token=currentSessionToken(),quantity=this.data.quantity;
     this.setData({couponState:'loading',eligibleCoupons:[],couponError:''});
     try{const result=await eligibleCoupons(this,sku.id,quantity);if(!requestStillOwned(this.ownership(),epoch,token)||attempt!==this.couponAttempt)return;

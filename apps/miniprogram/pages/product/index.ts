@@ -1,4 +1,3 @@
-import {revealFreight} from "../../services/freight";
 import {incomingOfficerShare} from '../../services/officer-attribution';
 import {canRecoverShareVisit,type OfficerVisit} from '../../services/share-visit-store';
 import{sectionTabValue}from'../../services/section-tabs';
@@ -205,7 +204,7 @@ Page({
   },
   imageLoaded(){this.syncAnchor();},
   toggleFulfillment(){
-    if(this.data.item?.edition&&!this.data.sheetOpen&&!this.data.navigating)this.setData({fulfillmentOpen:!this.data.fulfillmentOpen},()=>revealFreight(this,'.product-buybar'));
+    if(this.data.item?.edition&&!this.data.sheetOpen&&!this.data.navigating)this.setData({fulfillmentOpen:!this.data.fulfillmentOpen});
   },
   openSku(){if(!this.data.item||this.data.navigating||this.data.loading)return;this.galleryRotation?.configure({suspended:true});this.setData({sheetOpen:true,draftSku:this.data.selectedSku,draftQuantity:this.data.quantity});},
   closeSku(){this.setData({sheetOpen:false});this.galleryRotation?.configure({suspended:this.previewOpening});},
