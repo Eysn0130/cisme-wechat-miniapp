@@ -7,15 +7,22 @@
           <text wx:else class="feed-card__takedown-title">{{card.title}}</text>
           <view class="feed-card__takedown-mask">已下架</view>
         </view>
-        <block wx:elif="{{card.image}}">
-          <view wx:if="{{card.imagePhase}}" data-index="{{row*2+columnIndex}}" class="feed-card__media feed-card__media--{{card.imagePhase}} {{card.imagePhase==='loading' && card.imageKey?'loading-bone':''}}" style="padding-top:{{card.imageRatio ? (card.imageRatio>150?150:card.imageRatio) : (row===0?(columnIndex?64:50):(columnIndex?83:75))}}%">
+        <view wx:elif="{{card.image}}" data-index="{{row*2+columnIndex}}"
+          class="feed-card__media {{card.imagePhase ? 'feed-card__media--'+card.imagePhase : ''}} {{card.imagePhase==='loading' && card.imageKey?'loading-bone':''}}"
+          style="padding-top:{{card.imageRatio ? (card.imageRatio>133.3333?133.3333:(card.imageRatio<56.25?56.25:card.imageRatio)) : authorPage ? (columnIndex && !row?95.7:113.5) : (row===0?(columnIndex?64:56.25):(columnIndex?83:75))}}%">
+          <block wx:if="{{card.imagePhase}}">
             <block wx:for="{{card.imageKey && card.imagePhase!=='error' ? [card.imageKey] : []}}" wx:for-item="imageKey" wx:key="*this">
-              <image class="feed-card__image feed-card__image--{{card.imagePhase}}" src="{{card.image}}" mode="aspectFit" lazy-load="{{card.imagePhase==='ready' && row>1}}" data-image-key="{{imageKey}}" bindload="feedImageLoaded" binderror="feedImageFailed" bindanimationend="feedImageSettled"/>
+              <image class="feed-card__image feed-card__image--{{card.imagePhase}}" src="{{card.image}}" mode="aspectFill" lazy-load="{{card.imagePhase==='ready' && row>1}}" data-image-key="{{imageKey}}" bindload="feedImageLoaded" binderror="feedImageFailed" bindanimationend="feedImageSettled"/>
             </block>
             <image wx:if="{{card.imagePhase === 'error'}}" class="feed-card__image-missing" src="/assets/icons/images-plum.svg" mode="aspectFit" aria-label="图片暂不可用"/>
-          </view>
-          <block wx:else><block wx:for="{{[coverRounds[row*2+columnIndex] || 0]}}" wx:key="*this" wx:for-item="round" wx:for-index="slot"><image class="feed-card__image" src="{{card.image}}" mode="widthFix" lazy-load="{{true}}" data-id="{{card.id}}" data-index="{{row*2+columnIndex}}" data-round="{{round}}" data-epoch="{{epoch}}" binderror="authorCoverFailed"/></block></block>
-        </block>
+          </block>
+          <block wx:elif="{{authorPage}}">
+            <block wx:for="{{[card.imageKey+'-'+(coverRounds[row*2+columnIndex] || 0)]}}" wx:key="*this" wx:for-item="key" wx:for-index="slot">
+              <image class="feed-card__image" src="{{card.image}}" mode="aspectFill" lazy-load="{{true}}" data-id="{{card.id}}" data-image-key="{{card.imageKey}}" data-index="{{row*2+columnIndex}}" data-round="{{coverRounds[row*2+columnIndex] || 0}}" data-epoch="{{epoch}}" bindload="authorCoverLoaded" binderror="authorCoverFailed"/>
+            </block>
+          </block>
+          <image wx:else class="feed-card__image" src="{{card.image}}" mode="aspectFill" lazy-load="{{true}}"/>
+        </view>
         <view class="feed-card__body"><view class="card-title feed-card__title">{{card.title}}</view><view wx:if="{{!authorPage}}" class="feed-card__meta"><view wx:if="{{card.avatar}}" class="feed-card__avatar-wrap"><member-avatar fill="{{true}}" src="{{card.avatar}}" kind="{{card.identityBadge}}" badge-size="{{20}}" lazy-load="{{true}}"/></view><text class="feed-card__author">{{card.author}}</text></view></view>
       </button>
     </view>
@@ -26,7 +33,7 @@
   <view class="feed-grid community-skeleton" aria-role="status" aria-label="正在加载护理故事">
     <view wx:for="{{[0, 1]}}" wx:for-item="column" wx:key="*this" class="feed-column" aria-hidden="true">
       <view wx:for="{{[0, 1, 2]}}" wx:key="*this" class="community-skeleton__card">
-        <view class="community-skeleton__media" style="padding-top:{{index===0?(column?64:50):(column?83:75)}}%"/>
+        <view class="community-skeleton__media" style="padding-top:{{index===0?(column?64:56.25):(column?83:75)}}%"/>
         <view class="feed-card__body"><view class="community-skeleton__line"/><view class="community-skeleton__line community-skeleton__line--short"/><view wx:if="{{!authorPage}}" class="feed-card__meta"><view class="community-skeleton__avatar"/><view class="community-skeleton__author"/></view></view>
         <view class="loading-shine"/>
       </view>

@@ -1,0 +1,315 @@
+{
+  "packageSourceSha256": "bc6bb496a6b343c01a4f4c6efb2f753c8b96fb9c835e4651934ee844212dade5",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "隔离社区首页顶部积分攻略对齐。相同合成内容与视口，比较 335×725 整屏 PNG 解码后的像素，变化仅为状态栏时钟和攻略图文。封面样本含受控延迟与缺图恢复。",
+  "direct": [
+    {
+      "time": "2026-12-30T04:34:36.529Z",
+      "i": 8,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-30T04:34:56.069Z",
+      "i": 9,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-30T04:35:16.445Z",
+      "i": 10,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-30T04:35:45.121Z",
+      "i": 35,
+      "ok": true,
+      "actual": [
+        "pages/post/index"
+      ]
+    }
+  ],
+  "feed": {
+    "run": "1798605234695",
+    "sha": "bc6bb496a6b343c01a4f4c6efb2f753c8b96fb9c835e4651934ee844212dade5",
+    "fixtureOnly": true,
+    "gaps": [],
+    "reads": 29,
+    "writes": 0,
+    "sharePreparationRejected": 3,
+    "frames": [
+      "cold",
+      "mixed",
+      "settled",
+      "bottom",
+      "refresh",
+      "returned"
+    ],
+    "sizes": [
+      [
+        1,
+        851,
+        1849,
+        851,
+        1849,
+        133.33333333333334,
+        133.32765667574932,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        2,
+        1870,
+        841,
+        1870,
+        841,
+        56.25,
+        56.25,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        3,
+        640,
+        640,
+        640,
+        640,
+        100,
+        100,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        4,
+        1448,
+        1086,
+        1448,
+        1086,
+        75,
+        75,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        5,
+        780,
+        780,
+        780,
+        780,
+        100,
+        100,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        6,
+        1448,
+        1086,
+        1448,
+        1086,
+        75,
+        75,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        7,
+        1870,
+        841,
+        1870,
+        841,
+        56.25,
+        56.25,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        8,
+        851,
+        1849,
+        851,
+        1849,
+        133.33333333333334,
+        133.32765667574932,
+        "aspectFill",
+        "8px"
+      ]
+    ],
+    "animated": true,
+    "recover": true,
+    "retained": true,
+    "manualTarget": false,
+    "observedBottom": 452,
+    "returned": 120,
+    "samples": 248
+  },
+  "guide": {
+    "sha": "bc6bb496a6b343c01a4f4c6efb2f753c8b96fb9c835e4651934ee844212dade5",
+    "run": "1798605234695",
+    "header": {
+      "left": 0,
+      "right": 393,
+      "top": 0,
+      "bottom": 144,
+      "width": 393,
+      "height": 144,
+      "fontSize": "14px",
+      "lineHeight": "normal",
+      "paddingBottom": "0px",
+      "boxSizing": "border-box"
+    },
+    "guide": {
+      "left": 301,
+      "right": 374,
+      "top": 100,
+      "bottom": 144,
+      "width": 73,
+      "height": 44,
+      "fontSize": "13px",
+      "lineHeight": "16.25px",
+      "paddingBottom": "6px",
+      "boxSizing": "border-box"
+    },
+    "labels": [
+      {
+        "left": 50,
+        "right": 80,
+        "top": 109.625,
+        "bottom": 128.375,
+        "width": 30,
+        "height": 18.75,
+        "fontSize": "15px",
+        "lineHeight": "18.75px",
+        "paddingBottom": "0px",
+        "boxSizing": "border-box"
+      },
+      {
+        "left": 142,
+        "right": 172,
+        "top": 109.625,
+        "bottom": 128.375,
+        "width": 30,
+        "height": 18.75,
+        "fontSize": "15px",
+        "lineHeight": "18.75px",
+        "paddingBottom": "0px",
+        "boxSizing": "border-box"
+      },
+      {
+        "left": 234,
+        "right": 264,
+        "top": 109.625,
+        "bottom": 128.375,
+        "width": 30,
+        "height": 18.75,
+        "fontSize": "15px",
+        "lineHeight": "18.75px",
+        "paddingBottom": "0px",
+        "boxSizing": "border-box"
+      }
+    ],
+    "content": [
+      {
+        "type": "image",
+        "left": 301,
+        "top": 110.5,
+        "width": 17,
+        "height": 17
+      },
+      {
+        "type": "text",
+        "left": 322,
+        "top": 110.875,
+        "width": 52,
+        "height": 16
+      }
+    ],
+    "click": [
+      {
+        "left": 19,
+        "right": 111,
+        "top": 100,
+        "bottom": 144,
+        "width": 92,
+        "height": 44,
+        "fontSize": "15px",
+        "lineHeight": "18.75px",
+        "paddingBottom": "0px",
+        "boxSizing": "border-box"
+      },
+      {
+        "left": 111,
+        "right": 203,
+        "top": 100,
+        "bottom": 144,
+        "width": 92,
+        "height": 44,
+        "fontSize": "15px",
+        "lineHeight": "18.75px",
+        "paddingBottom": "0px",
+        "boxSizing": "border-box"
+      },
+      {
+        "left": 203,
+        "right": 295,
+        "top": 100,
+        "bottom": 144,
+        "width": 92,
+        "height": 44,
+        "fontSize": "15px",
+        "lineHeight": "18.75px",
+        "paddingBottom": "0px",
+        "boxSizing": "border-box"
+      }
+    ]
+  },
+  "delta": {
+    "width": 335,
+    "height": 725,
+    "before": "41eb285ff37fc5a0f2c5675a36bb64c7e5572da09d84b0b87081e68e55d53e0a",
+    "after": "bf34c6ebb824d68fe338dd34770c810d35fd4f737369802285c0a5789ec1b1fb",
+    "zones": {
+      "system": 79,
+      "guide": 574,
+      "head": 0,
+      "feed": 0,
+      "nav": 0
+    },
+    "limits": {
+      "system": [
+        15,
+        18,
+        28,
+        26
+      ],
+      "guide": [
+        258,
+        96,
+        318,
+        110
+      ]
+    }
+  },
+  "guard": [
+    {
+      "time": "2026-12-30T04:34:09.838Z",
+      "sha": "bc6bb496a6b343c01a4f4c6efb2f753c8b96fb9c835e4651934ee844212dade5",
+      "run": "1798605234695",
+      "fixture": "53a1fa659136366f05fb9c0e16acd596c6f96c67ec8f52a93b145b1b4bd89baa",
+      "ok": true,
+      "route": "pages/community/index",
+      "interceptedSharePreparations": 3,
+      "denied": 0,
+      "writeRequests": 0,
+      "getRequests": 29,
+      "errors": 0
+    }
+  ]
+}

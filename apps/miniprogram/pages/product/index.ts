@@ -6,7 +6,7 @@ import { cancelPageReads } from "../../services/page-requests";
 import {retainReadPresentation} from "../../services/read-presentation";
 import {catalogShareCover,nativeCatalogImage} from "../../services/catalog";
 import {catalogDetail} from "../../services/commerce";
-import {approvedCommerceContent,commercePresentation,type ProductMedia} from "../../services/commerce-content";
+import {approvedCommerceContent,catalogGalleryPhoto,commercePresentation,type ProductMedia} from "../../services/commerce-content";
 import {requireMemberAccess} from "../../services/api";
 import {currentChromeStyle,shouldReduceMotion} from "../../services/layout";
 import {CampaignRotation} from "../../services/campaign-rotation";
@@ -111,7 +111,8 @@ Page({
     const previous=item.variants.find(s=>s.id===previousSku&&s.active&&s.purchaseEnabled);
     const selectedSku=previous??item.variants.find(s=>s.active&&s.purchaseEnabled)??item.variants.find(s=>s.active)??null;
     const quantity=Math.max(1,Math.min(previousQuantity,99,Math.max(1,selectedSku?.availableQuantity??1)));
-    const gallery=materials?.gallery??[{src:nativeCatalogImage(raw?.image),label:item.name,width:1254,height:1254}];
+    // Reserve the first photo’s canvas before loading. Changing slides never moves the price or detail anchors.
+    const gallery=materials?.gallery??[catalogGalleryPhoto(item.image,item.name)];
     const sameGallery=this.data.item?.code===item.code&&gallery.every((photo,index)=>photo.src===this.data.gallery[index]?.src)
       &&gallery.length===this.data.gallery.length;
     const galleryIndex=sameGallery?this.data.galleryIndex:0;

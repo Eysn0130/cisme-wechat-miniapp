@@ -12,7 +12,7 @@
  <text class="title">商品积分与兑换</text>
  <view wx:for="{{offers}}" wx:key="skuId" class="policy offer">
   <view class="offer-product">
-   <image class="offer-image" src="{{item.displayImage}}" mode="aspectFit" aria-hidden="true"/>
+   <view class="offer-image"><catalog-thumbnail src="{{item.displayImage}}" mode="aspectFit"/></view>
    <view class="offer-copy">
     <text class="offer-name">{{item.name}}</text>
     <view class="offer-values">
@@ -93,7 +93,7 @@
   <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="sheet-scroll">
    <view class="offer-content">
     <view class="offer-product">
-     <image class="offer-image" src="{{offerSelected.displayImage}}" mode="aspectFit" aria-hidden="true"/>
+     <view class="offer-image"><catalog-thumbnail src="{{offerSelected.displayImage}}" mode="aspectFit"/></view>
      <view class="offer-copy">
       <text class="offer-name">{{offerSelected.name}}</text>
       <text wx:if="{{offerSelected.displayLabel}}" class="offer-spec">{{offerSelected.displayLabel}}</text>

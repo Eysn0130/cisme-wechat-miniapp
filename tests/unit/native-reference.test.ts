@@ -30,6 +30,7 @@ it("keeps the short retired-link recovery distinct from the story recovery", () 
     expect(during.svg).not.toEqual(start.svg);
     expect(drawBoard(variants.loading,393,852,false,1700).svg).toEqual(during.svg);
     expect(during.svg.match(/fill="#eee7f2"/g)).toHaveLength(8);
+    expect(during.svg.match(/width="178.5"[^>]*rx="8" fill="#eee7f2"/g)).toHaveLength(4);
     expect(()=>drawBoard(variants.loading,393,852,false,-1)).toThrow("Invalid transition time");
   }
   expect(drawBoard(pages[35]!.variants.error).svg).toContain("重新打开");

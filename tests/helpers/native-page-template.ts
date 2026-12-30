@@ -52,9 +52,13 @@ export function nativePageComponents(simulate:{load:(definition:any)=>string}):R
  const toast=readFileSync('apps/miniprogram/components/status-toast/index.ts','utf8');
  runInNewContext(stripTypeScriptTypes(toast),{Component:(value:any)=>{definition=value;}});
  const statusToast=simulate.load({...definition,template:readFileSync('apps/miniprogram/components/status-toast/index.wxml','utf8')});
+ const thumbnail=readFileSync('apps/miniprogram/components/catalog-thumbnail/index.ts','utf8');
+ runInNewContext(stripTypeScriptTypes(thumbnail),{Component:(value:any)=>{definition=value;}});
+ const catalogThumbnail=simulate.load({...definition,template:readFileSync('apps/miniprogram/components/catalog-thumbnail/index.wxml','utf8')});
  // The independent reward lifecycle is exercised by onboarding-feedback.test.ts;
  // tab snapshot fixtures have no first-completion intent or points receipt.
  return {'read-notice':readNotice,'read-skeleton':readSkeleton,'care-campaign':nativeCampaignComponent(simulate),'section-tabs':section,'card-foil':cardFoil,'member-avatar':memberAvatar,'status-toast':statusToast,
+  'catalog-thumbnail':catalogThumbnail,
   'reward-checkout':simulate.load({properties:{voucher:String,active:Boolean},template:'<view></view>'}),
   'reward-moment':simulate.load({properties:{owner:String,open:Boolean},template:'<view></view>'}),
   'points-celebration':simulate.load({properties:{owner:String,enabled:Boolean},template:'<view></view>'})};

@@ -5,7 +5,7 @@
   <view wx:if="{{loading && !product}}" class="page-read-loading" aria-role="status" aria-label="正在加载商品与地址…"><read-skeleton shape="checkout"/></view><read-notice wx:if="{{syncError}}" message="{{syncError}}" action="{{missingProduct?'查看商品':authenticationRequired?'重新登录' : ''}}" bind:navigate="retryLoad" busy="{{loading}}" disabled="{{busy||navigating}}"/><view wx:if="{{error}}" class="state state--error" aria-live="assertive">{{error}}</view>
   <block wx:if="{{product&&!recoveryQuoteId}}">
     <view class="checkout-card order-product">
-      <image class="order-product__image" src="{{product.image}}" mode="aspectFill" aria-hidden="true"/>
+      <view class="order-product__image"><catalog-thumbnail src="{{product.image}}"/></view>
       <view class="order-product__content">
         <text class="order-product__name">{{product.name}}</text>
         <text wx:if="{{selectedSku}}" class="order-product__spec">{{selectedSku.label}} × {{quantity}}</text>

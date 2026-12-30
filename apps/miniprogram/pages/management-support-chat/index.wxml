@@ -77,7 +77,7 @@
             </button>
           </view>
           <button wx:if="{{item.orderCard}}" class="operator-order-card" data-id="{{item.orderCard.orderId}}" bindtap="openOrder" aria-label="打开订单尾号 {{item.orderCard.orderNumberTail}}">
-            <image class="operator-order-card__image" src="{{item.orderCard.productImage || '/assets/icons/package-plum.svg'}}" mode="aspectFill"/>
+            <view class="operator-order-card__image"><catalog-thumbnail src="{{item.orderCard.productImage || '/assets/icons/package-plum.svg'}}"/></view>
             <view class="operator-order-card__content"><small>订单 · 尾号 {{item.orderCard.orderNumberTail}}</small><strong>{{item.orderCard.productName}}</strong><text>{{item.orderCard.statusLabel}} · ¥{{item.orderCard.totalYuan}}</text></view>
             <image class="operator-order-card__arrow" src="/assets/icons/caret-right-muted.svg"/>
           </button>

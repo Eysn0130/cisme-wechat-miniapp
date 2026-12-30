@@ -1,6 +1,6 @@
 import type {CatalogProduct} from "./commerce";
 import {formatCnyCents} from "./presentation";
-import {nativeCatalogImage} from "./catalog";
+import {nativeCatalogImage,syntheticOwnedCatalogImage} from "./catalog";
 
 export interface ProductMedia {src:string; label:string; width:number; height:number}
 export interface CommerceContent {
@@ -24,6 +24,14 @@ export const commerceContent:readonly CommerceContent[]=[
     ["tube-v1","头皮紧致修护精华液正装与管身"],["comb-v1","头皮精华梳齿导头细节"]
   ])
 ];
+// The catalog maps the two historical 4:3 paths to wide shop artwork.
+// The remaining local choices (test photo and fallback icon) are square.
+export function catalogGalleryPhoto(src:string,label:string):ProductMedia {
+  if (/^\/assets\/commerce\/product[12]-hero-v2\.jpg$/.test(src)) return {src,label,width:1870,height:841};
+  const size=src===syntheticOwnedCatalogImage?320:256;
+  return {src,label,width:size,height:size};
+}
+
 export function approvedCommerceContent(code:string){return commerceContent.find(item=>item.code===code);}
 
 export function commercePresentation(live:CatalogProduct|null,materials?:CommerceContent){

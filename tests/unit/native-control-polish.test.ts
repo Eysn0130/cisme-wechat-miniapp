@@ -9,6 +9,16 @@ const rule=(css:string,selector:string)=>{
 };
 
 describe("targeted native control polish contracts (not visual acceptance)",()=>{
+  it("aligns the community guide with the tab labels while preserving the touch target",()=>{
+    const tabs=readFileSync("apps/miniprogram/components/section-tabs/index.wxss","utf8");
+    const marker=rule(tabs,".section-tabs__marker");
+    const guide=rule(read("community","wxss"),".community-points-guide");
+    const markerSpace=Number(marker.match(/\bheight:\s*(\d+)px/)?.[1])+Number(marker.match(/margin-top:\s*(\d+)px/)?.[1]);
+    assert.equal(Number(guide.match(/padding:\s*0 0 (\d+)px/)?.[1]),markerSpace);
+    assert.match(guide,/box-sizing:\s*border-box/);
+    assert.match(guide,/min-height:\s*44px/);
+    assert.match(guide,/white-space:\s*nowrap/);
+  });
   it("uses the community-standard tab component for both activity categories",()=>{
     const template=read("community-activity","wxml"),css=readFileSync('apps/miniprogram/components/section-tabs/index.wxss','utf8');
     assert.equal((template.match(/<section-tabs /g)||[]).length,2);

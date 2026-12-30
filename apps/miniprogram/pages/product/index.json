@@ -1,1 +1,1 @@
-{"navigationBarTitleText":"商品详情","usingComponents":{"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index","section-tabs":"/components/section-tabs/index","product-reviews":"./reviews/index"}}
+{"navigationBarTitleText":"商品详情","usingComponents":{"catalog-thumbnail":"/components/catalog-thumbnail/index","read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index","section-tabs":"/components/section-tabs/index","product-reviews":"./reviews/index"}}

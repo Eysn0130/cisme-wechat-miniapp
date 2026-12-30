@@ -1,0 +1,18 @@
+{
+  "packageSourceSha256": "bc6bb496a6b343c01a4f4c6efb2f753c8b96fb9c835e4651934ee844212dade5",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "社区首页读取取样。隔离代理按设计拒绝一次预备分享请求（403），未写入业务数据。延迟与失败注入另计。",
+  "captures": [
+    {
+      "tool": "get_simulator_network",
+      "at": "2026-12-30T04:33:27.746625+00:00",
+      "matches": 0,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "filter": "ECONN|ERR_|error|fail|status[^0-9]*(0|4[0-9][0-9]|5[0-9][0-9])"
+    }
+  ],
+  "loopback": {
+    "http200": 8,
+    "productionWrites": 0
+  }
+}

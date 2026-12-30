@@ -1,0 +1,467 @@
+{
+  "packageSourceSha256": "1ee036d627315c30e70f72e7b16f5f32b0c0b58c20d48a2c1880d2ca72615a92",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "隔离回环，首页延迟与单张错误注入，作者页和管理列表投影，商品详情读取两份公开目录只读快照。仅核对图片与原生交互，不作为全状态通过。",
+  "direct": [
+    {
+      "time": "2026-12-30T03:57:58.465Z",
+      "i": 8,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-30T03:58:18.185Z",
+      "i": 9,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-30T03:58:39.578Z",
+      "i": 10,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-30T03:59:08.238Z",
+      "i": 35,
+      "ok": true,
+      "actual": [
+        "pages/post/index"
+      ]
+    }
+  ],
+  "feed": {
+    "run": "1798602821165",
+    "sha": "1ee036d627315c30e70f72e7b16f5f32b0c0b58c20d48a2c1880d2ca72615a92",
+    "fixtureOnly": true,
+    "gaps": [],
+    "reads": 29,
+    "writes": 0,
+    "sharePreparationRejected": 3,
+    "frames": [
+      "cold",
+      "mixed",
+      "settled",
+      "bottom",
+      "refresh",
+      "returned"
+    ],
+    "sizes": [
+      [
+        1,
+        851,
+        1849,
+        851,
+        1849,
+        133.33333333333334,
+        133.32765667574932,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        2,
+        1870,
+        841,
+        1870,
+        841,
+        56.25,
+        56.25,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        3,
+        640,
+        640,
+        640,
+        640,
+        100,
+        100,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        4,
+        1448,
+        1086,
+        1448,
+        1086,
+        75,
+        75,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        5,
+        780,
+        780,
+        780,
+        780,
+        100,
+        100,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        6,
+        1448,
+        1086,
+        1448,
+        1086,
+        75,
+        75,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        7,
+        1870,
+        841,
+        1870,
+        841,
+        56.25,
+        56.25,
+        "aspectFill",
+        "8px"
+      ],
+      [
+        8,
+        851,
+        1849,
+        851,
+        1849,
+        133.33333333333334,
+        133.32765667574932,
+        "aspectFill",
+        "8px"
+      ]
+    ],
+    "animated": true,
+    "recover": true,
+    "retained": true,
+    "manualTarget": false,
+    "observedBottom": 452,
+    "returned": 120,
+    "samples": 240
+  },
+  "author": [
+    {
+      "t": 1798602838172,
+      "card": [
+        15,
+        263,
+        177.5,
+        293.25
+      ],
+      "box": [
+        15,
+        263,
+        177.5,
+        236.65625
+      ],
+      "image": [
+        15,
+        263,
+        177.5,
+        236.65625
+      ],
+      "radius": "8px"
+    },
+    {
+      "t": 1798602839371,
+      "card": [
+        15,
+        263,
+        177.5,
+        156.4375
+      ],
+      "box": [
+        15,
+        263,
+        177.5,
+        99.84375
+      ],
+      "image": [
+        15,
+        263,
+        177.5,
+        99.84375
+      ],
+      "radius": "8px"
+    },
+    {
+      "t": 1798602840561,
+      "card": [
+        15,
+        263,
+        177.5,
+        189.71875
+      ],
+      "box": [
+        15,
+        263,
+        177.5,
+        133.125
+      ],
+      "image": [
+        15,
+        263,
+        177.5,
+        133.125
+      ],
+      "radius": "8px"
+    },
+    {
+      "t": 1798602840939,
+      "card": [
+        15,
+        263,
+        177.5,
+        234.09375
+      ],
+      "box": [
+        15,
+        263,
+        177.5,
+        177.5
+      ],
+      "image": [
+        15,
+        263,
+        177.5,
+        177.5
+      ],
+      "radius": "8px"
+    }
+  ],
+  "products": [
+    {
+      "code": "aigerong-moisture-shampoo-280",
+      "gallery": [
+        [
+          0,
+          150,
+          393,
+          393,
+          null
+        ]
+      ],
+      "images": [
+        [
+          0,
+          150,
+          393,
+          393,
+          "aspectFit"
+        ],
+        [
+          393,
+          150,
+          393,
+          393,
+          "aspectFit"
+        ],
+        [
+          786,
+          150,
+          393,
+          393,
+          "aspectFit"
+        ]
+      ],
+      "variants": [
+        1,
+        2,
+        0
+      ],
+      "sheetImage": [
+        [
+          19,
+          522.90625,
+          54,
+          54,
+          "aspectFit"
+        ]
+      ],
+      "time": "2026-12-30T03:53:28.752Z"
+    },
+    {
+      "code": "aigerong-scalp-repair-essence-100",
+      "gallery": [
+        [
+          0,
+          150,
+          393,
+          393,
+          null
+        ]
+      ],
+      "images": [
+        [
+          0,
+          150,
+          393,
+          393,
+          "aspectFit"
+        ],
+        [
+          393,
+          150,
+          393,
+          393,
+          "aspectFit"
+        ],
+        [
+          786,
+          150,
+          393,
+          393,
+          "aspectFit"
+        ]
+      ],
+      "variants": [
+        1,
+        2,
+        0
+      ],
+      "sheetImage": [
+        [
+          19,
+          522.90625,
+          54,
+          54,
+          "aspectFit"
+        ]
+      ],
+      "time": "2026-12-30T03:53:34.226Z"
+    }
+  ],
+  "thumbnails": [
+    {
+      "n": 1,
+      "box": [
+        27,
+        176,
+        54,
+        54,
+        null,
+        "visible",
+        "8px"
+      ],
+      "mask": [
+        27,
+        176,
+        54,
+        54,
+        null,
+        "hidden",
+        "8px"
+      ],
+      "image": [
+        -29.15625,
+        176,
+        120.0625,
+        54,
+        "aspectFill",
+        "hidden",
+        "0px"
+      ],
+      "left": 874.646017699115,
+      "right": 1715.7079646017698,
+      "sha256": "5e68eaf0621bf0872201bc9b48dd83465fd95f602222b43e5810b355f5e84399"
+    },
+    {
+      "n": 2,
+      "box": [
+        27,
+        176,
+        54,
+        54,
+        null,
+        "visible",
+        "8px"
+      ],
+      "mask": [
+        27,
+        176,
+        54,
+        54,
+        null,
+        "hidden",
+        "8px"
+      ],
+      "image": [
+        -32.734375,
+        176,
+        120.0625,
+        54,
+        "aspectFill",
+        "hidden",
+        "0px"
+      ],
+      "left": 930.3761061946902,
+      "right": 1771.4380530973451,
+      "sha256": "5e7942fbec44c778557f0b362ccbea90f6bd0b1c30eab08776e9a0cb01f569e7"
+    }
+  ],
+  "guard": [
+    {
+      "time": "2026-12-30T03:53:34.307Z",
+      "sha": "1ee036d627315c30e70f72e7b16f5f32b0c0b58c20d48a2c1880d2ca72615a92",
+      "run": "1798602803757",
+      "fixture": "c39fd61e0dfe4ad02120f977e22e1776dbee8d7cc4c536dd518b019bc0e8a244",
+      "ok": true,
+      "route": "pages/product/index",
+      "interceptedSharePreparations": 2,
+      "denied": 0,
+      "writeRequests": 0,
+      "getRequests": 2,
+      "errors": 0
+    },
+    {
+      "time": "2026-12-30T03:53:56.264Z",
+      "sha": "1ee036d627315c30e70f72e7b16f5f32b0c0b58c20d48a2c1880d2ca72615a92",
+      "run": "1798602821165",
+      "fixture": "c39fd61e0dfe4ad02120f977e22e1776dbee8d7cc4c536dd518b019bc0e8a244",
+      "ok": true,
+      "route": "pages/community/index",
+      "interceptedSharePreparations": 3,
+      "denied": 0,
+      "writeRequests": 0,
+      "getRequests": 29,
+      "errors": 0
+    },
+    {
+      "time": "2026-12-30T03:54:01.035Z",
+      "sha": "1ee036d627315c30e70f72e7b16f5f32b0c0b58c20d48a2c1880d2ca72615a92",
+      "run": "1798602836565",
+      "fixture": "c39fd61e0dfe4ad02120f977e22e1776dbee8d7cc4c536dd518b019bc0e8a244",
+      "ok": true,
+      "route": "pages/community-author/index",
+      "interceptedSharePreparations": 0,
+      "denied": 0,
+      "writeRequests": 0,
+      "getRequests": 1,
+      "errors": 0
+    },
+    {
+      "time": "2026-12-30T03:55:08.577Z",
+      "sha": "1ee036d627315c30e70f72e7b16f5f32b0c0b58c20d48a2c1880d2ca72615a92",
+      "run": "1798602904122",
+      "fixture": "c39fd61e0dfe4ad02120f977e22e1776dbee8d7cc4c536dd518b019bc0e8a244",
+      "ok": true,
+      "route": "pages/management-catalog/index",
+      "interceptedSharePreparations": 0,
+      "denied": 0,
+      "writeRequests": 0,
+      "getRequests": 2,
+      "errors": 0
+    }
+  ]
+}
