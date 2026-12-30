@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "12b75ba0dfc8bcb924da41b8ff2e2dc8cc68f00ce9a21f4ad98ea56faea2df47",
+  "migrationSetSha256": "60b1e3b99729183396af9a85950090acf3a5211cc383e19ac427423a8aafabe3",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
