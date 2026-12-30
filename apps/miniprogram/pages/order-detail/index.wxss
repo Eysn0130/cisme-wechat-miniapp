@@ -231,17 +231,21 @@
 .refund-row{display:flex;flex-direction:column;gap:8rpx;padding:16rpx 0;border-bottom:1rpx solid var(--cisme-line);font-size:var(--cisme-text-small);color:var(--cisme-muted)}
 .refund-row view{display:flex;justify-content:space-between;color:var(--cisme-ink)}
 .shipment-card__waybill {
-  display: flex; align-items: center; gap: 12rpx; margin-top: 10rpx; padding-top: 9rpx;
-  border-top: 1rpx solid var(--cisme-line);
+  display: flex; flex-direction: column; gap: 5rpx; margin-top: 10rpx; padding: 16rpx 0;
+  border-block: 1rpx solid var(--cisme-line); color: var(--cisme-muted); font-size: var(--cisme-text-small);
 }
-.shipment-card__waybill-data { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5rpx; }
-.shipment-card__carrier { display: flex; align-items: center; gap: 12rpx; color: var(--cisme-ink); font-size: .875rem; font-weight: 600; line-height: 1.4; }
-.shipment-card__carrier-mark { flex: none; width: 64rpx; height: 30rpx; }
-.shipment-card__carrier-mark--square { width: 40rpx; height: 40rpx; }
-.shipment-card__carrier-name { min-width: 0; overflow-wrap: anywhere; }
-.shipment-card__number { display: flex; align-items: baseline; gap: 10rpx; font-size: .8125rem; line-height: 1.5; }
-.shipment-card__number-label { flex: none; color: var(--cisme-muted); }
-.shipment-card__tracking { min-width: 0; color: var(--cisme-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.shipment-card__meta, .shipment-card__number { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.shipment-card__meta { gap: 10px; }
+.shipment-card__label { flex: none; }
+.shipment-card__carrier { display: flex; align-items: center; gap: 8rpx; min-width: 0; }
+.shipment-card__carrier-mark { flex: none; width: 42rpx; height: 38rpx; }
+.shipment-card__carrier-name, .shipment-card__tracking {
+  min-width: 0; overflow-wrap: anywhere; word-break: break-all; color: var(--cisme-ink);
+  font-size: .8125rem; line-height: 1.5; font-variant-numeric: tabular-nums;
+}
+.shipment-card__carrier-name { text-align: right; }
+.shipment-card__tracking { flex: 1; }
+.shipment-card__number .detail-link { width: var(--cisme-hit-target); height: var(--cisme-hit-target); }
 
 .shipment-card__primary{margin-top:12rpx}
 .tracking-row{padding:16rpx 0;border-bottom:1rpx solid var(--cisme-line)}
