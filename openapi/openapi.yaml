@@ -3183,7 +3183,7 @@ paths:
       operationId: myShipmentTracking
       security: [{session: []}]
       parameters: [{$ref: '#/components/parameters/OrderId'}, {in: query, name: version, schema: {type: integer, minimum: 1, maximum: 2000000000}}, {in: query, name: cache, schema: {type: string, enum: [prefer]}}]
-      description: Active owner only. Reads the current waybill using an authorized carrier or the bound WeChat logistics account. Rechecks membership and shipment after external I/O. The optional version rejects superseded parcels. cache=prefer returns stored events immediately and sets refreshDue when the active snapshot needs refresh. Confirmed shipments use their archived snapshot.
+      description: Active owner only. Reads the current waybill using an authorized carrier or the bound WeChat logistics account. Rechecks membership and shipment after external I/O. The optional version rejects superseded parcels. cache=prefer returns stored events immediately and sets refreshDue when the active snapshot needs refresh. Confirmed shipments use their archived snapshot. A verified warehouse shipment with no terminal event may be refreshed on an active owner request when the carrier permits it.
       responses:
         '200': {description: Newest-first observations from wechat_logistics or jd_logistics, with shipment and order identifiers, observedAt and events}
         '403': {$ref: '#/components/responses/Problem'}

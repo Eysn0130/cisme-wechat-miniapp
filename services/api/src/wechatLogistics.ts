@@ -52,7 +52,7 @@ const deny=()=>fail('LOGISTICS_OUTBOUND_NOT_AUTHORIZED',503);
 export class WechatLogisticsClient {
   constructor(private token:()=>Promise<string>,
     private authorize:(capability:LogisticsCapability,binding?:LogisticsBinding)=>void=deny,
-    private fetcher:typeof fetch=fetch) {}
+    private fetcher:typeof fetch=fetch, private invalidateToken?:()=>void) {}
   private async call(path:'account/getall'|'delivery/getall'|'path/get',binding?:LogisticsBinding,payload?:unknown) {
     const capability:LogisticsCapability=path==='path/get'?'logistics.tracking.read':'logistics.accounts.read';
     this.authorize(capability,binding);
@@ -67,6 +67,7 @@ export class WechatLogisticsClient {
       const body=await boundedWechatJson<ObjectValue>(response);
       // Official successful examples omit errcode. Wrong-typed or nonzero error
       // codes are never accepted; each success is additionally schema-checked.
+      if(body.errcode===40001||body.errcode===40014||body.errcode===42001)this.invalidateToken?.();
       if(body.errcode!==undefined&&body.errcode!==0)fail('LOGISTICS_PROVIDER_REJECTED');
       return body;
     }catch{fail('LOGISTICS_QUERY_UNAVAILABLE',503);} // Never expose token URLs or upstream messages.

@@ -11,6 +11,7 @@ import { AuthorityService, requireActiveMemberWithClient, requireHistoricalMembe
 import { DeliveryAddressService } from "./deliveryAddress.js";
 import { CommercialMembershipService } from "./commercialMembership.js";
 import { receiptView } from './wechatReceipt.js';
+import { parcelReview } from './shipmentReceipt.js';
 import { releaseReservedCreditForCheckout, reserveCreditForCheckout } from "./shoppingCredit.js";
 import {quoteMemberPoints,reserveMemberPoints,settleOrderPoints,pointDay} from './pointsLedger.js';
 import {quotePurchaseCoupon,reservePurchaseCoupon,settlePurchaseCoupon} from './rewardLedger.js';
@@ -335,7 +336,7 @@ export class CommerceOrderService {
       address: addressView };
   }
 
-  private orderSummaryView(row: OrderRow, lines: OrderLineRow[],receipt?:{platform_order_state:number;in_complaint:boolean;observed_at:Date},refundedCents=0) {
+  private orderSummaryView(row: OrderRow, lines: OrderLineRow[],receipt?:{platform_order_state:number;in_complaint:boolean;observed_at:Date},refundedCents=0,receiptHeld=false) {
     return { id: row.id, orderNumber: row.order_number, status: row.status, refundedCents, currency: row.currency, subtotalCents: money(row.subtotal_cents),
       ...(row.coupon_id?{couponId:row.coupon_id,couponDiscountCents:row.coupon_discount_cents}:{}),
       memberDiscountCents: money(row.member_discount_cents), shippingCents: money(row.shipping_cents), totalCents: money(row.total_cents),
@@ -344,7 +345,7 @@ export class CommerceOrderService {
       cancelledAt: row.cancelled_at?.toISOString() ?? null, expiredAt: row.expired_at?.toISOString() ?? null,
       terminalReason: row.terminal_reason, createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), paymentAvailable: this.status().paymentAvailable,
       transactionSourceKind:row.transaction_source_kind,
-      wechatReceipt:receipt?receiptView(receipt.platform_order_state,receipt.in_complaint,receipt.observed_at):null,
+      wechatReceipt:receipt?receiptView(receipt.platform_order_state,receipt.in_complaint,receipt.observed_at,receiptHeld):null,
       lines: lines.map(line => ({ id: line.id, lineNumber: line.line_number, productCode: line.product_code, productName: line.product_name,
         skuCode: line.sku_code, skuLabel: line.sku_label, image: line.image_path, quantity: line.quantity,
         unitPriceCents: line.unit_price_cents, subtotalCents: money(line.line_subtotal_cents), discountCents: money(line.line_discount_cents),
@@ -400,18 +401,22 @@ export class CommerceOrderService {
     const refunded=await this.refundedTotals(client,ids);
     const paymentReviews=await this.paymentReviews(client,rows.filter(row=>row.status!=='paid').map(row=>row.id));
     const aftersales=await this.openAftersales(client,rows.filter(row=>row.status==='paid').map(row=>row.id));
-    const fulfillment=ids.length?(await client.query<{order_id:string;receipt_confirmed_at:Date|null;delivery_method:string;delivered:boolean}>(
-      `SELECT s.order_id,s.receipt_confirmed_at,s.delivery_method,
+    const fulfillment=ids.length?(await client.query<{order_id:string;receipt_confirmed_at:Date|null;delivery_method:string;delivered:boolean;exception:boolean}>(
+      `SELECT s.order_id,s.receipt_confirmed_at,s.delivery_method,(s.logistics_state='exception' OR ${parcelReview('s.order_id')}) AS exception,
         (s.logistics_state='delivered' OR s.logistics_state='shipped' AND c.signed_at IS NOT NULL) AS delivered
         FROM commerce_shipment s LEFT JOIN commerce_courier_tracking c ON c.shipment_id=s.id WHERE s.order_id=ANY($1::uuid[])`,[ids])).rows:[];
-    const shipping=new Map(fulfillment.map(row=>[row.order_id,{fulfillmentState:row.receipt_confirmed_at?'completed':row.delivered?'delivered':'shipped',shipmentDeliveryMethod:row.delivery_method}]));
+    const shipping=new Map(fulfillment.map(row=>[row.order_id,row]));
     const total=!owner?(await client.query<{n:number}>(`SELECT count(*)::int AS n FROM commerce_order o WHERE ${predicate.replaceAll('$4','$1').replaceAll('$5','$2')}`, [filter?.from??null,filter?.through??null])).rows[0]!.n:null;
     return { totalCount:total,items: rows.map(row => {
       const aftersale=aftersales.get(row.id);
       const paymentReview=paymentReviews.get(row.id);
-      return {...this.orderSummaryView(row,byOrder.get(row.id)??[],byReceipt.get(row.id),refunded.get(row.id)??0),
+      const shipment=shipping.get(row.id);
+      const fulfillmentState=!shipment?'unshipped':shipment.receipt_confirmed_at?'completed':
+        shipment.exception?(owner?'exception':'shipped'):shipment.delivered?'delivered':'shipped';
+      return {...this.orderSummaryView(row,byOrder.get(row.id)??[],byReceipt.get(row.id),refunded.get(row.id)??0,
+        !shipment||shipment.exception||shipment.receipt_confirmed_at!==null),
         ...(paymentReview?{paymentReview}:{}),
-        ...(shipping.get(row.id)??{fulfillmentState:'unshipped'}),...(aftersale?{aftersale}:{}),
+        fulfillmentState,...(shipment?{shipmentDeliveryMethod:shipment.delivery_method}:{}),...(aftersale?{aftersale}:{}),
         ...(owner?(row.actual_paid==null?{}:{actualPaidCents:money(row.actual_paid),payerRefundCents:money(row.actual_refund??0)}):{buyerName:row.buyer_name??null,buyerNumber:row.buyer_number??null})};
     }), nextCursor: hasMore ? encodeCursor(rows[rows.length - 1]!,filter?.scope) : null };
   }

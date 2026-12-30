@@ -22,6 +22,7 @@ import { AftersalePickup } from "../../api/src/aftersalePickup.js";
 import { DeliveryAddressService } from "../../api/src/deliveryAddress.js";
 import { formalJdReturnPickup } from "../../api/src/jdReturnPickup.js";
 import { startWorkerLoop } from "./loop.js";
+import { startWdt } from "./wangdianRuntime.js";
 import { AccountClosure } from "../../api/src/accountClosure.js";
 import { createCosSuppressionRemote } from "../../api/src/accountClosureRemote.js";
 import { rename, writeFile } from "node:fs/promises";
@@ -87,13 +88,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const safetyWorker=startStandaloneUgcSafety(config,pool,storage,
     error=>console.error('CISME_UGC_SAFETY_TICK_FAILED',safeFailureFields(error)));
   const shipping=fulfillmentRuntime(config,pool);
+  const warehouse=startWdt(config,pool,shipping?.service,process.env.CISME_WANGDIAN_PROFILE_FILE);
   const shippingWorker=shipping?startWorkerLoop(async()=>{await shipping.runCycle();return false;},
     error=>console.error('CISME_SHIPPING_WORKER_FAILED',safeFailureFields(error)),5000):null;
   const pickupChannel=formalJdReturnPickup(config.env);
   const pickupWatch=pickupChannel?new AftersalePickup(pool,new DeliveryAddressService(pool,config),pickupChannel):null;
   const pickupWorker=pickupWatch?startWorkerLoop(async()=>{await pickupWatch.runCycle();return false;},
     error=>console.error('CISME_JD_PICKUP_WATCH_FAILED',safeFailureFields(error)),30_000):null;
-  const giftReceiptWorker=shipping?.giftWatch?startWorkerLoop(async()=>{await shipping.runCarrierCycle();return false;},
+  const giftReceiptWorker=shipping?.giftWatch||shipping?.courierWatch?startWorkerLoop(async()=>{await shipping.runCarrierCycle();return false;},
     error=>console.error('CISME_GIFT_RECEIPT_WATCH_FAILED',safeFailureFields(error)),60_000):null;
   const receiptWorker=shipping?startWorkerLoop(async()=>{await shipping.runReceiptCycle();return false;},
     error=>console.error('CISME_RECEIPT_WATCH_FAILED',safeFailureFields(error)),60_000):null;
@@ -147,6 +149,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const recoveryWorker=formalProtocol
     ?startFormalRecoveryWorker(config,pool,formalProtocol,error=>console.error("CISME_FORMAL_RECOVERY_FAILED",safeFailureFields(error))):null;
   const stop = async () => {
+    await warehouse?.stop();
     await Promise.all([sharingPayments?.stop(),pickupWorker?.stop(),shippingWorker?.stop(),receiptWorker?.stop(),giftReceiptWorker?.stop(),logisticsMessageWorker?.stop(),tradeWorker?.stop(),recoveryWorker?.stop(),moneyWorker?.stop(),safetyWorker?.stop(),sharingWorker.stop(),worker.stop()]);
     await pool.end();
   };

@@ -58,6 +58,26 @@ it('uses the square preview size in the product editor with enough specificity t
   expect(style('management-product')).toMatch(/\.product-preview\.image-preview\{[^}]*width:var\(--cisme-product-thumb\);height:var\(--cisme-product-thumb\)/);
 });
 
+it('shows warehouse ownership without manual dispatch and blocks only the refund approval until intercepted',()=>{
+  const order={id:'ord',status:'paid',orderNumber:'CM00001',transactionSourceKind:'verified_commerce',lines:[]};
+  const page=render('management-order-detail',{order,canReadShipment:true,canDispatch:false,
+    shipment:{logisticsState:'not_ready',holdReason:'warehouse'},shipmentLabel:'云仓处理中',
+    warehouseHint:'等待云仓回传运单',warehouseRefundBlocked:true});
+  expect(page.querySelector('.manage-order-status').dom.textContent).toContain('云仓处理中');
+  const shipping=page.querySelector('.shipment-card').dom.textContent;
+  expect(shipping).toContain('等待云仓回传运单');
+  expect(shipping).not.toMatch(/无需物流|确认发货/);
+  page.setData({'order.aftersale':{caseId:'case'},decision:'approve_pending_refund',decisionLabel:'同意退款',
+    decisionInline:true,decisionApprovesRefund:true,canReject:true,rejectLabel:'拒绝退款'});
+  expect(page.querySelector('.order-aftersale__controls').dom.textContent).toContain('请先核实云仓已拦截');
+  expect(page.querySelector('.order-aftersale__actions .primary-button.control--disabled')).toBeTruthy();
+  expect(page.querySelector('.order-aftersale__reject').dom.textContent).toContain('拒绝退款');
+  expect(page.querySelector('.order-aftersale__reject.control--disabled')).toBeFalsy();
+  page.setData({warehouseRefundBlocked:false,shipmentLabel:'云仓已拦截'});
+  expect(page.querySelector('.order-aftersale__actions .primary-button.control--disabled')).toBeFalsy();
+  expect(page.querySelector('.order-aftersale__controls').dom.textContent).not.toContain('请先核实');
+});
+
 it('labels express shipping separately from pickup and exposes no fulfillment details after access is lost',()=>{
   const order={id:'ord',status:'paid',orderNumber:'CM00001',lines:[]};
   const shipment={id:'parcel',deliveryMethod:'express',carrierName:'快递公司',trackingNumber:'000001234567890'};

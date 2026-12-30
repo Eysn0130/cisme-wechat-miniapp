@@ -28,7 +28,7 @@ const refunds=new VerifiedRefundInbox(pool,{merchantId,apiV3Key,
   platformKeys:new Map([["PUB_KEY_ID_3000000001",publicPem]])});
 let buyer:string,referrer:string,sku:string,product:string,codeId:string,ruleId:string,addressId:string;
 
-async function seedOrder(suffix:string,commissionBasis:number|null=10000,createdAt=new Date()){
+async function seedOrder(suffix:string,commissionBasis:number|null=10000,createdAt=new Date(),skuCode='VERIFIED_SKU'){
   const quoteId=randomUUID(),orderId=randomUUID(),number=`CM20260912${suffix.padStart(12,"0")}`;
   const now=createdAt,expires=new Date(now.getTime()+60*60_000);
   await pool.query(`INSERT INTO commerce_checkout_quote(id,member_id,product_id,sku_id,address_id,address_version,
@@ -47,8 +47,8 @@ async function seedOrder(suffix:string,commissionBasis:number|null=10000,created
     [orderId,number,buyer,appId,merchantId,quoteId,expires]);
   await pool.query(`INSERT INTO commerce_order_line(order_id,line_number,product_id,sku_id,product_code,
     product_name,sku_code,sku_label,quantity,unit_price_cents,line_subtotal_cents,line_discount_cents,
-    line_total_cents) VALUES($1,1,$2,$3,'verified-product','Verified fixture','VERIFIED_SKU','One',1,10000,10000,0,10000)`,
-    [orderId,product,sku]);
+    line_total_cents) VALUES($1,1,$2,$3,'verified-product','Verified fixture',$4,'One',1,10000,10000,0,10000)`,
+    [orderId,product,sku,skuCode]);
   await pool.query(`INSERT INTO commerce_inventory_reservation(order_id,sku_id,quantity,expires_at)
     VALUES($1,$2,1,$3)`,[orderId,sku,expires]);
   await pool.query(`UPDATE catalog_inventory_level SET reserved_quantity=reserved_quantity+1 WHERE sku_id=$1`,[sku]);
@@ -1791,4 +1791,199 @@ it("applies a complete coupon payment and accepts a signed full coupon refund wi
   expect((await pool.query("SELECT gross_cents,payer_refund_cents FROM commerce_refund_amount WHERE refund_intent_id=$1",[intent])).rows)
     .toEqual([{gross_cents:"10000",payer_refund_cents:"0"}]);
   expect((await pool.query("SELECT id FROM commission_ledger_entry WHERE order_id=$1",[order.id])).rows).toEqual([]);
+});
+
+it('sends a verified order to Wangdiantong once, reconciles a lost reply, and protects shipment and refund ownership',async()=>{
+  const {loadConfig}=await import('@cisme/config');
+  const {TEST_DATABASE_URL}=await import('@cisme/testkit');
+  const {ShippingSyncService}=await import('../../services/api/src/shippingSync.js');
+  const {OrderFulfillmentService}=await import('../../services/api/src/orderFulfillment.js');
+  const {DeliveryAddressService}=await import('../../services/api/src/deliveryAddress.js');
+  const {AftersaleService}=await import('../../services/api/src/aftersale.js');
+  const {WdtOrders}=await import('../../services/worker/src/wangdianOrders.js');
+  const {cismeWdtMapping}=await import('../../services/worker/src/wangdianProducts.js');
+  const {wdtBeijingTime}=await import('../../services/worker/src/wangdianTrade.js');
+  type Trade=import('../../services/worker/src/wangdianTrade.js').WdtTrade;
+  const actor=(await pool.query("INSERT INTO member(display_name) VALUES('Synthetic ERP operator') RETURNING id")).rows[0].id;
+  for(const cap of ['commerce.fulfillment.manage','commerce.aftersale.review','commerce.refund.approve']){
+    await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+      VALUES($1,$2,'fixture','Synthetic ERP ownership','test','integration_fixture')`,[actor,cap]);
+  }
+  const config=loadConfig({APP_ENV:'test',DATABASE_URL:TEST_DATABASE_URL,APP_SESSION_SECRET:'local-shipping-fixture',
+    UPLOAD_TOKEN_SECRET:'local-shipping-upload',CONTACT_ENCRYPTION_KEY:'31'.repeat(32),CONTACT_HASH_KEY:'32'.repeat(32)});
+  const addresses=new DeliveryAddressService(pool,config),authority=new AuthorityService(pool,'test');
+  const noWechatIo=vi.fn(async()=>{throw Error('Unexpected channel I/O');});
+  const sync=new ShippingSyncService(pool,authority,{enabled:true,appId,merchantId,encryptionKey:'41'.repeat(32),
+    hashKey:'42'.repeat(32),keyVersion:'local-shipping-v1'},{query:noWechatIo,uploadOnce:noWechatIo});
+  const service=new OrderFulfillmentService(pool,authority,addresses,sync,true);
+  const now=Date.now(),startAt=new Date(now-60_000).toISOString(),shippedAt=new Date(now-10_000);
+  await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+4 WHERE sku_id=$1',[sku]);
+  async function paid(suffix:string,age:number){
+    const order=await seedOrder(suffix,null,new Date(now-age),'AIGERONG_SCALP_ESSENCE_100');
+    const sealed=addresses.sealOrderSnapshot(buyer,order.id,{recipientName:'合成收件人',phone:'13800000000',
+      province:'上海市',city:'上海市',district:'浦东新区',detail:'测试地址1号',postalCode:'200000',
+      nationalCode:'310115',provinceCode:'310000',cityCode:'310100',districtCode:'310115'});
+    await pool.query(`INSERT INTO commerce_order_address(order_id,encrypted_payload,payload_hmac,key_version,source_address_id,source_address_version)
+      VALUES($1,$2,$3,$4,$5,1)`,[order.id,sealed.encryptedPayload,sealed.payloadHmac,sealed.keyVersion,addressId]);
+    const event=notification(order.number,'WX-ERP-'+suffix,'EV-ERP-'+suffix,new Date(now-20_000).toISOString());
+    const receipt=await processor.receive(event.rawBody,event.headers);
+    expect(await processor.processOne(receipt.inboxId)).toBe('applied');
+    return order;
+  }
+  // Even a verified late payment cannot enroll an order created before cutover.
+  const older=await paid('WDTOLD',90_000),pending=await seedOrder('WDTPENDING',null,new Date(now-30_000),'AIGERONG_SCALP_ESSENCE_100');
+  const candidate=await paid('WDTNEW',30_000),lost=await paid('WDTLOST',30_000);
+  const cfg={scope:randomBytes(32).toString('hex'),actorId:actor,shopId:'123',warehouseNo:'TEST-WAREHOUSE',
+    startAt,appId,merchantId,approvalReference:'synthetic-erp-ownership',
+    carriers:{'5':{erpName:'测试顺丰',code:'SF',name:'顺丰速运'}},orderNumbers:[older.number,pending.number,candidate.number]};
+  const orders:Trade[]=[],requests:Array<{tid:string;status:number;type:number;order_list:{oid:string;num:number}[]}>=[];
+  const missing={code:0,message:'',total_count:0,trades:null};
+  const journal=async(id:string)=>(await pool.query('SELECT * FROM commerce_wdt_trade WHERE order_id=$1',[id])).rows[0];
+  const gifts=cismeWdtMapping.AIGERONG_SCALP_ESSENCE_100!.gifts;
+  const expectedLines=(tid:string)=>[{oid:tid+'-1',spec_no:'TEST-SPEC-3-1',num:1},
+    ...gifts.map((gift,index)=>({oid:tid+'-1G'+(index+1),spec_no:gift.specNo,num:gift.quantity}))];
+  const row={recId:'9007199254740993187',shopId:cfg.shopId,tid:candidate.number,tradeId:'9007199254740993188',
+    oids:expectedLines(candidate.number).map(line=>line.oid),logisticsType:'5',logisticsName:'测试顺丰',
+    trackingNumber:'SF100000000123',shippedAt:shippedAt.toISOString()};
+  let visible=false,badQuantity=false,holdStatus=55;
+  const call=vi.fn(async(method:string,fields:Record<string,string>)=>{
+    if(method==='trade_push'){
+      const [trade]=JSON.parse(fields.trade_list!) as [Trade];
+      const id=trade.tid===candidate.number?candidate.id:lost.id;
+      expect((await journal(id)).state).toBe('sending'); // HTTP starts only after the DB commit.
+      orders.push(trade);
+      if(trade.tid===lost.number)throw Error('Simulated ERP timeout after acceptance');
+      return {code:0,message:'',new_count:1};
+    }
+    if(method==='trade_query'){
+      const trade=orders.find(item=>item.tid===fields.src_tid);
+      if(!trade||!visible)return missing;
+      return {code:0,message:'',trades:[{platform_id:127,shop_id:cfg.shopId,src_tids:trade.tid,warehouse_no:cfg.warehouseNo,
+        trade_id:row.tradeId,trade_status:trade.tid===lost.number?holdStatus:95,refund_status:0,paid:trade.paid,
+        logistics_no:row.trackingNumber,logistics_type:row.logisticsType,consign_time:wdtBeijingTime(shippedAt),
+        logistics_list:[{logistics_no:row.trackingNumber,related_logistics_no:'',parent_child_flag:0}],
+        goods_list:trade.order_list.map(line=>({src_tid:trade.tid,src_oid:line.oid,spec_no:line.spec_no,num:badQuantity?line.num+1:line.num}))}]};
+    }
+    if(method==='sales_refund_push'){
+      requests.push(...JSON.parse(fields.api_refund_list!));
+      return {code:0,message:'',new_count:1};
+    }
+    throw Error('Unexpected ERP method');
+  });
+  const worker=new WdtOrders(pool,cfg,call,authority,addresses,service);
+  expect(await worker.exportNext()).toBe(false);
+  expect(call).not.toHaveBeenCalled();
+  await pool.query('INSERT INTO commerce_wdt_route(scope,start_at) VALUES($1,$2)',[cfg.scope,startAt]);
+  expect(await new WdtOrders(pool,{...cfg,startAt:new Date(now-120_000).toISOString()},call,authority,addresses,service)
+    .exportNext()).toBe(false);
+  expect(call).not.toHaveBeenCalled();
+  expect(await service.detailManagement(actor,candidate.id)).toMatchObject({holdReason:'warehouse',warehouseState:'processing'});
+  expect(await service.managementList(actor,{orderNumber:candidate.number})).toMatchObject({items:[]});
+  await service.managementList(actor,{orderNumber:candidate.number},true);
+  expect((await pool.query("SELECT after_state->>'count' AS count FROM audit_log WHERE action='commerce.shipment.export' AND after_state->'filters'->>'orderNumber'=$1",[candidate.number])).rows).toEqual([{count:'0'}]);
+  expect(await service.managementList(actor,{orderNumber:older.number})).toMatchObject({items:[{id:older.id}]});
+  await expect(service.dispatch(actor,candidate.id,'manual-before-poll',{carrierName:'顺丰速运',carrierCode:'SF',
+    trackingNumber:row.trackingNumber,evidenceReference:'manual-before-poll',expectedOrderVersion:2}))
+    .rejects.toMatchObject({code:'WDT_DISPATCH_OWNED'});
+  // Park manual dispatch at its real transaction lock, after its SERIALIZABLE
+  // snapshot has been taken but before it can lock the order. Both exporters
+  // now race to commit ownership before the old snapshot is allowed to run.
+  const blocker=await pool.connect(),manualKey='manual-erp-old-snapshot';
+  await blocker.query('BEGIN');
+  await blocker.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['shipment:'+actor+':'+manualKey]);
+  const stale=service.dispatch(actor,candidate.id,manualKey,{carrierName:'顺丰速运',carrierCode:'SF',
+    trackingNumber:'SF100000000124',evidenceReference:manualKey,expectedOrderVersion:2})
+    .then(()=>({code:'unexpected_manual_dispatch'}),error=>error);
+  try{
+    await vi.waitFor(async()=>{
+      const blocked=await blocker.query(`SELECT FROM pg_locks WHERE locktype='advisory' AND NOT granted
+        AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`);
+      expect(blocked.rowCount).toBe(1);
+    },{interval:5,timeout:1000});
+    expect((await Promise.all([worker.exportNext(),worker.exportNext()])).sort()).toEqual([false,true]);
+    expect((await journal(candidate.id)).state).toBe('accepted');
+  }finally{
+    await blocker.query('ROLLBACK');blocker.release();
+  }
+  expect(await stale).toMatchObject({code:'WDT_DISPATCH_OWNED'});
+  expect((await pool.query('SELECT FROM commerce_shipment WHERE order_id=$1',[candidate.id])).rowCount).toBe(0);
+  expect(orders.map(order=>order.tid)).toEqual([candidate.number]);
+  expect(orders[0]!.order_list).toMatchObject(expectedLines(candidate.number));
+  expect(orders[0]!.order_list[0]).toMatchObject({spec_no:'TEST-SPEC-3-1',price:'100.00',num:1});
+  expect(orders[0]!.order_list.slice(1)).toEqual(expect.arrayContaining([
+    expect.objectContaining({spec_no:'TEST-SPEC-1-1',price:'0.00',num:1}),
+    expect.objectContaining({spec_no:'TEST-SPEC-2-1',price:'0.00',num:1})
+  ]));
+  expect(orders[0]).toMatchObject({receiver_name:'合成收件人',paid:'100.00'});
+  const accepted=await journal(candidate.id);
+  expect(accepted.state).toBe('accepted');
+  expect(await service.detailManagement(actor,candidate.id)).toMatchObject({holdReason:'warehouse',warehouseState:'processing'});
+  expect(await service.detailMine(buyer,candidate.id)).toMatchObject({logisticsState:'awaiting_dispatch'});
+  expect(await service.managementList(actor,{orderNumber:candidate.number})).toMatchObject({items:[]});
+  expect(JSON.stringify(accepted)).not.toMatch(/13800000000|合成收件人|测试地址|verified-buyer-openid/);
+  expect(await journal(older.id)).toBeUndefined();
+  expect(await journal(pending.id)).toBeUndefined();
+  await expect(service.dispatch(actor,candidate.id,'manual-erp-owned',{carrierName:'顺丰速运',carrierCode:'SF',
+    trackingNumber:row.trackingNumber,evidenceReference:'manual-erp-owned',expectedOrderVersion:2}))
+    .rejects.toMatchObject({code:'WDT_DISPATCH_OWNED'});
+
+  const retryWorker=new WdtOrders(pool,{...cfg,orderNumbers:[lost.number]},call,authority,addresses,service);
+  await expect(retryWorker.exportNext()).rejects.toThrow('Simulated ERP timeout');
+  expect((await journal(lost.id)).state).toBe('unknown');
+  const due=()=>pool.query('UPDATE commerce_wdt_trade SET next_check_at=clock_timestamp() WHERE order_id=$1',[lost.id]);
+  await due();
+  await expect(retryWorker.reconcileOne()).rejects.toThrow('WDT_REVIEW_REQUIRED');
+  expect(await retryWorker.exportNext()).toBe(false);
+  visible=true;
+  await due();
+  expect(await retryWorker.reconcileOne()).toBe(true);
+  expect((await journal(lost.id)).state).toBe('matched');
+  expect(orders.map(order=>order.tid)).toEqual([candidate.number,lost.number]);
+
+  expect(await worker.receive({...row,oids:row.oids.slice(0,1)})).toBe(false);
+  badQuantity=true;
+  expect(await worker.receive(row)).toBe(false);
+  badQuantity=false;
+  expect((await pool.query('SELECT FROM commerce_shipping_sync WHERE order_id=$1',[candidate.id])).rowCount).toBe(0);
+  expect(await worker.receive(row)).toBe(true);
+  expect(await worker.receive(row)).toBe(true);
+  expect(await worker.receive({...row,recId:'123'})).toBe(false);
+  expect(await journal(candidate.id)).toMatchObject({state:'shipped',logistics_rec_id:row.recId});
+  expect((await pool.query(`SELECT j.state,s.shipped_at FROM commerce_shipment s JOIN commerce_shipping_sync j
+    ON j.id=s.shipping_sync_id WHERE s.order_id=$1`,[candidate.id])).rows).toEqual([{state:'prepared',shipped_at:shippedAt}]);
+  expect(await service.detailMine(buyer,candidate.id)).toMatchObject({logisticsState:'shipped',carrierName:'顺丰速运',
+    trackingNumber:row.trackingNumber});
+  await pool.query(`INSERT INTO commerce_wdt_review VALUES($1,'WDT_PARCEL_CANCELLED',false,now())`,[candidate.id]);
+  expect(await service.detailMine(buyer,candidate.id)).toMatchObject({logisticsState:'exception',deliveredAt:null});
+  expect(await service.managementList(actor,{state:'exception',orderNumber:candidate.number})).toMatchObject({
+    items:[{id:candidate.id,logisticsState:'exception'}]});
+  expect(await service.managementList(actor,{state:'shipped',orderNumber:candidate.number})).toMatchObject({items:[]});
+  await pool.query("DELETE FROM commerce_wdt_review WHERE order_id=$1 AND reason='WDT_PARCEL_CANCELLED'",[candidate.id]);
+
+  const cases=new AftersaleService(pool,authority);
+  const claim=await cases.request(buyer,lost.id,'wdt-refund-request',{kind:'refund_only',reason:'合成未发货退款申请'});
+  await worker.syncAftersales();
+  await worker.syncAftersales();
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({tid:lost.number,type:1,status:2,
+    order_list:expectedLines(lost.number).map(({oid,num})=>({oid,num}))});
+  const channel=new WechatPayV3Client(merchantId,'SYNTHETIC-MERCHANT-SERIAL',
+    platform.privateKey.export({type:'pkcs8',format:'pem'}).toString(),new Map([['PUB_KEY_ID_3000000001',publicPem]]),noWechatIo);
+  const commands=new RefundCommandService(pool,authority,channel,refunds,{merchantId,notifyUrl:'https://synthetic.invalid/refund'});
+  const approve=()=>cases.act(actor,claim.id,'wdt-refund-approve',{action:'request_refund',expectedVersion:1,
+    approveRefund:true,note:'合成订单退款审批'},true,commands);
+  await expect(approve()).rejects.toMatchObject({code:'WDT_INTERCEPT_REQUIRED'});
+  holdStatus=5;
+  await due();
+  await expect(worker.reconcileOne()).rejects.toThrow('WDT_REVIEW_REQUIRED');
+  expect((await journal(lost.id)).state).toBe('cancelled');
+  await expect(approve()).rejects.toMatchObject({code:'WDT_INTERCEPT_REQUIRED'});
+  expect((await pool.query('SELECT FROM commission_refund_intent WHERE order_id=$1',[lost.id])).rowCount).toBe(0);
+  expect((await pool.query('SELECT state FROM commerce_aftersale_case WHERE id=$1',[claim.id])).rows[0].state).toBe('requested');
+  await worker.confirmIntercept(lost.number,'synthetic-intercept-001');
+  expect(await journal(lost.id)).toMatchObject({state:'intercepted',intercept_reference:'synthetic-intercept-001'});
+  await approve();
+  expect((await pool.query('SELECT state,submission_state FROM commission_refund_intent WHERE order_id=$1',[lost.id])).rows)
+    .toEqual([{state:'prepared',submission_state:'prepared'}]);
+  expect(noWechatIo).not.toHaveBeenCalled();
 });

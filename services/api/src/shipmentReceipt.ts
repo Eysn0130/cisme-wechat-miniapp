@@ -11,8 +11,14 @@ export async function recordShipmentReceipt(client:DbClient,row:ConfirmedShipmen
     VALUES($1,'commerce.shipment.receipt','commerce_shipment',$2,$3,$4)`,[principal,row.id,{version:row.version},eventKey]);
 }
 
-// Hold local receipt during an unresolved money operation, a return, or a verified full refund.
-export const courierReceiptHold=`EXISTS(SELECT 1 FROM commission_refund_intent i WHERE i.order_id=o.id AND i.state IN ('prepared','abnormal'))
+// The original dispatch stays immutable so a proven correction can still
+// replace its waybill. A later signature on the disputed parcel is not proof.
+export const parcelReviewReasons="('WDT_PARCEL_CANCELLED','WDT_PARCEL_MULTIPLE','WDT_PARCEL_CONFLICT')";
+export const parcelReview=(orderId:'o.id'|'s.order_id'|'y.order_id')=>
+  `EXISTS(SELECT 1 FROM commerce_wdt_review wr WHERE wr.order_id=${orderId} AND wr.reason IN ${parcelReviewReasons})`;
+
+export const courierReceiptHold=`${parcelReview('o.id')}
+  OR EXISTS(SELECT 1 FROM commission_refund_intent i WHERE i.order_id=o.id AND i.state IN ('prepared','abnormal'))
   OR EXISTS(SELECT 1 FROM commerce_refund_request r LEFT JOIN commission_refund_intent i ON i.request_id=r.id
     WHERE r.order_id=o.id AND (r.state='requested' OR r.state='approved' AND i.id IS NULL))
   OR EXISTS(SELECT 1 FROM commerce_aftersale_case c LEFT JOIN commission_refund_intent i ON i.request_id=c.refund_request_id

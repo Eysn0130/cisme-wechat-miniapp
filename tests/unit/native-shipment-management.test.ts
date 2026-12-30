@@ -24,6 +24,66 @@ it('keeps fulfillment unavailable for read-only operators and makes no shipment 
  calls.authority.mockResolvedValue({capabilities:['commerce.order.read']});const page=mount();await page.onShow();await page.submitShipment();
  expect(page.data.canDispatch).toBe(false);expect(calls.shipment).not.toHaveBeenCalled();expect(calls.dispatch).not.toHaveBeenCalled();
 });
+it.each([
+ ['processing','云仓处理中'],['review','云仓待核对'],['cancelled','云仓已取消'],['intercepted','云仓已拦截']
+])('prevents both manual handoff modes while the warehouse owns a %s order',async(warehouseState,shipmentLabel)=>{
+ calls.shipment.mockResolvedValue({orderId:fixture.id,logisticsState:'not_ready',holdReason:'warehouse',warehouseState});
+ const page=mount();await page.onShow();page.data.form={...form};
+ expect(page.data).toMatchObject({shipmentLabel,canDispatch:false,warehouseRefundBlocked:warehouseState!=='intercepted'});
+ await page.submitWithoutLogistics();await page.submitShipment();
+ expect(calls.carriers).not.toHaveBeenCalled();expect(calls.dispatch).not.toHaveBeenCalled();
+ expect(wx.showModal).not.toHaveBeenCalled();expect(wx.showActionSheet).not.toHaveBeenCalled();
+ page.onHide();expect(page.data).toMatchObject({shipment:null,warehouseHint:'',warehouseRefundBlocked:false});
+});
+it('observes warehouse takeover without a new order version or address read and retains the exception waybill',async()=>{
+ const page=mount();await page.onShow();page.data.form={...form};
+ expect(page.data.canDispatch).toBe(true);
+ calls.shipment.mockResolvedValue({orderId:fixture.id,logisticsState:'awaiting_dispatch',warehouseState:'processing'});
+ await page.recheckOrder();
+ expect(calls.shipment).toHaveBeenLastCalledWith(fixture.id,page,false);
+ expect(page.data).toMatchObject({canDispatch:false,shipmentLabel:'云仓处理中',form:{trackingNumber:''}});
+ await page.submitWithoutLogistics();expect(wx.showActionSheet).not.toHaveBeenCalled();
+ calls.shipment.mockResolvedValue({id:'parcel',orderId:fixture.id,logisticsState:'exception',trackingNumber:'SYNTHETIC123'});
+ await page.recheckOrder();await page.copyManagedWaybill();
+ expect(page.data).toMatchObject({shipmentLabel:'物流异常',warehouseHint:'',warehouseRefundBlocked:false});
+ expect(wx.setClipboardData).toHaveBeenCalledWith({data:'SYNTHETIC123'});
+ expect(calls.dispatch).not.toHaveBeenCalled();page.onHide();
+});
+it('stops manual dispatch after a warehouse ownership conflict even before the updated projection arrives',async()=>{
+ const page=mount();await page.onShow();page.data.form={...form};
+ calls.dispatch.mockRejectedValueOnce({status:409,code:'WDT_DISPATCH_OWNED'});
+ await page.submitShipment();await page.submitWithoutLogistics();
+ expect(calls.dispatch).toHaveBeenCalledOnce();expect(page.pendingDispatch).toBeNull();
+ expect(page.data).toMatchObject({dispatchRecovery:false,canDispatch:false,shipmentLabel:'云仓待核对'});
+ await page.recheckOrder();expect(page.data.canDispatch).toBe(false);
+ calls.shipment.mockResolvedValue({orderId:fixture.id,logisticsState:'not_ready',holdReason:'warehouse'});
+ await page.recheckOrder();
+ expect(page.data).toMatchObject({canDispatch:false,shipmentLabel:'云仓待核对',warehouseRefundBlocked:true,dispatchMessage:''});
+ page.onHide();
+});
+it('stops dispatch if a warehouse handoff arrives while the confirmation modal is open',async()=>{
+ const page=mount();await page.onShow();page.data.form={...form};
+ let answer!:(input:{confirm:boolean})=>void;
+ (wx.showModal as any).mockImplementationOnce((options:any)=>{answer=options.success;});
+ const submission=page.submitShipment();
+ calls.shipment.mockResolvedValue({orderId:fixture.id,logisticsState:'not_ready',holdReason:'warehouse',warehouseState:'processing'});
+ await page.readShipment(page.data.epoch,session,true);
+ answer({confirm:true});await submission;
+ expect(calls.dispatch).not.toHaveBeenCalled();expect(page.data.canDispatch).toBe(false);
+ page.onHide();
+});
+it('does not restore an obsolete warehouse hold over a newer authoritative shipment',async()=>{
+ const page=mount();await page.onShow();page.data.form={...form};
+ let finish!:(input:object)=>void;
+ calls.shipment.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}))
+  .mockResolvedValue({orderId:fixture.id,id:'parcel',trackingNumber:'SYNTHETIC123',logisticsState:'shipped'});
+ const background=page.readShipment(page.data.epoch,session,true);
+ await page.submitShipment();
+ finish({orderId:fixture.id,logisticsState:'not_ready',holdReason:'warehouse',warehouseState:'processing'});
+ await background;
+ expect(page.data).toMatchObject({shipment:{id:'parcel',trackingNumber:'SYNTHETIC123'},warehouseHint:''});
+ page.onHide();
+});
 it('copies all three fields of the current fulfillment address and clears it on leaving',async()=>{
  calls.shipment.mockResolvedValue({orderId:fixture.id,logisticsState:'awaiting_dispatch',deliveryAddress:{
   recipientName:'示例收件人',phone:'13800000000',province:'上海市',city:'上海市',district:'浦东新区',detail:'示例路88号'}});

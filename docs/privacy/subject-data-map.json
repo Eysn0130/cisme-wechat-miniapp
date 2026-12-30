@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "2bd11273db64090167e9d4725d2337b105b7d0bcf6e1e7dc97afa15f69677845",
+  "migrationSetSha256": "12b75ba0dfc8bcb924da41b8ff2e2dc8cc68f00ce9a21f4ad98ea56faea2df47",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -2939,6 +2939,134 @@
       "productionErasure": "DISABLED",
       "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
       "fullSubjectResolverStatus": "TYPED_RESOLVER_REQUIRED"
+    },
+    {
+      "table": "commerce_wdt_aftersale",
+      "subjectPaths": [
+        [
+          "commerce_wdt_aftersale.case_id -> commerce_aftersale_case.id",
+          "commerce_aftersale_case.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_wdt_aftersale.case_id -> commerce_aftersale_case.id",
+          "commerce_aftersale_case.order_id -> commerce_order.id",
+          "commerce_order.member_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "Resolve the buyer through the case and its original order. Keep the case version, ERP request status, processing state and return receipt for reconciliation. Receipt alone cannot confirm inspection, release stock or authorize a refund. Exclude all internal fields from member exports.",
+      "exportFields": [],
+      "excludedFields": [
+        "case_id",
+        "case_version",
+        "erp_status",
+        "state",
+        "receipt",
+        "updated_at"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "TRANSACTION_POLICY_AND_LEGAL_HOLD",
+      "fullSubjectResolverStatus": "RESTRICTED_RECONCILIATION_EVIDENCE"
+    },
+    {
+      "table": "commerce_wdt_review",
+      "subjectPaths": [
+        [
+          "commerce_wdt_review.order_id -> commerce_order.id",
+          "commerce_order.member_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [],
+      "specialHandling": "Resolve the buyer through the order. The internal preflight reason code, potential external order conflict and next check time support duplicate shipment prevention. Keep contacts, provider messages and request bodies out of the queue. Exclude review metadata from member exports.",
+      "exportFields": [],
+      "excludedFields": [
+        "order_id",
+        "reason",
+        "external_order",
+        "next_check_at"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "TRANSACTION_POLICY_AND_LEGAL_HOLD",
+      "fullSubjectResolverStatus": "RESTRICTED_RECONCILIATION_EVIDENCE"
+    },
+    {
+      "table": "commerce_wdt_route",
+      "subjectPaths": [],
+      "actorColumns": [],
+      "specialHandling": "Non-personal deployment setting binding a warehouse scope to the order creation and payment cutover. Keep the routing boundary intact during recovery.",
+      "exportFields": [],
+      "excludedFields": [
+        "active",
+        "scope",
+        "start_at"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
+      "fullSubjectResolverStatus": "RESTRICTED_RECONCILIATION_EVIDENCE"
+    },
+    {
+      "table": "commerce_wdt_stock",
+      "subjectPaths": [],
+      "actorColumns": [],
+      "specialHandling": "The warehouse and shop stock snapshots contain scope, product codes, ERP inventory references, revisions, quantities and observation status. They have no member relationship. Keep adjustments and their authorized operators in the separate inventory adjustment and audit records. Exclude stock reconciliation data from member exports.",
+      "exportFields": [],
+      "excludedFields": [
+        "scope",
+        "source",
+        "spec_no",
+        "rec_id",
+        "revision",
+        "available",
+        "observed_at",
+        "applied"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
+      "fullSubjectResolverStatus": "RESTRICTED_RECONCILIATION_EVIDENCE"
+    },
+    {
+      "table": "commerce_wdt_trade",
+      "subjectPaths": [
+        [
+          "commerce_wdt_trade.order_id -> commerce_order.id",
+          "commerce_order.member_id -> member.id",
+          "member.id"
+        ],
+        [
+          "commerce_wdt_trade.actor_id -> member.id",
+          "member.id"
+        ]
+      ],
+      "actorColumns": [
+        "actor_id"
+      ],
+      "specialHandling": "Resolve the buyer through the paid order. The fulfillment operator has a separate identity. The expected order number, amount, line identifiers, physical SKU codes and quantities support warehouse reconciliation. Keep the authorization reference, scope digest, logistics record ID and interception evidence internal. Never store delivery contact details or credentials here. Only the verified shipment projection is available to the order owner.",
+      "exportFields": [],
+      "excludedFields": [
+        "order_id",
+        "scope",
+        "actor_id",
+        "approval_reference",
+        "expected",
+        "state",
+        "logistics_rec_id",
+        "intercept_reference",
+        "next_check_at",
+        "aftersale_check_at",
+        "created_at",
+        "updated_at"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "TRANSACTION_POLICY_AND_LEGAL_HOLD",
+      "fullSubjectResolverStatus": "RESTRICTED_RECONCILIATION_EVIDENCE"
     },
     {
       "table": "commerce_wechat_receipt_observation",

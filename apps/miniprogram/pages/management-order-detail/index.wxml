@@ -71,14 +71,16 @@
   </view>
   <view class="order-aftersale__controls">
     <view wx:if="{{!decisionRetry && (decision || canReject)}}" class="order-aftersale__actions">
-      <button wx:if="{{decision && decisionInline}}" class="primary-button {{navigating || dispatchBusy || decisionBusy || refreshing ? 'control--disabled' : ''}}" data-action="{{decision}}" bindtap="decideAftersale" disabled="{{navigating || dispatchBusy || decisionBusy || refreshing}}" loading="{{decisionBusy}}">{{decisionLabel}}</button>
+      <button wx:if="{{decision && decisionInline}}" class="primary-button {{navigating || dispatchBusy || decisionBusy || refreshing || decisionApprovesRefund && (warehouseRefundBlocked || shipmentLoading || !!shipmentError) ? 'control--disabled' : ''}}" data-action="{{decision}}" bindtap="decideAftersale" disabled="{{navigating || dispatchBusy || decisionBusy || refreshing || decisionApprovesRefund && (warehouseRefundBlocked || shipmentLoading || !!shipmentError)}}" loading="{{decisionBusy}}">{{decisionLabel}}</button>
       <button wx:elif="{{decision}}" class="primary-button {{navigating || dispatchBusy || decisionBusy ? 'control--disabled' : ''}}" data-action="{{decision}}" bindtap="openAftersale" disabled="{{navigating || dispatchBusy || decisionBusy}}">{{decisionLabel}}</button>
       <button wx:if="{{canReject}}" class="text-button order-aftersale__reject {{navigating || dispatchBusy || decisionBusy || refreshing ? 'control--disabled' : ''}}" data-action="{{rejectAction}}" bindtap="decideAftersale" disabled="{{navigating || dispatchBusy || decisionBusy || refreshing}}">{{rejectLabel}}</button>
     </view>
     <text wx:if="{{decisionFeedback || caseHint}}" class="order-aftersale__hint" aria-live="polite">{{decisionFeedback || caseHint}}</text>
+    <text wx:if="{{order.aftersale && warehouseRefundBlocked && !decisionFeedback}}" class="order-aftersale__hint" aria-live="polite">请先核实云仓已拦截，再同意退款。</text>
+    <read-notice wx:if="{{order.aftersale && shipmentError && !shipment.id}}" message="{{shipmentError}}"/>
     <button wx:if="{{decisionRetry}}" class="text-button {{decisionBusy || navigating || refreshing ? 'control--disabled' : ''}}" bindtap="decideAftersale" disabled="{{decisionBusy || navigating || refreshing}}" loading="{{decisionBusy}}">确认提交原决定</button>
     <view class="order-aftersale__footer">
-      <text wx:if="{{order.aftersale}}" class="order-aftersale__hint">本单发货暂停</text>
+      <text wx:if="{{order.aftersale && !shipment.id && !shipmentLoading && !shipmentError}}" class="order-aftersale__hint">{{warehouseHint ? shipmentLabel : '本单发货暂停'}}</text>
       <view class="order-aftersale__links">
         <button wx:if="{{canContact}}" class="text-button {{navigating || dispatchBusy || decisionBusy ? 'control--disabled' : ''}}" bindtap="contactBuyer" disabled="{{navigating || dispatchBusy || decisionBusy}}">联系用户</button>
         <button wx:if="{{canOpenAftersale}}" class="text-button {{navigating || dispatchBusy || decisionBusy ? 'control--disabled' : ''}}" data-action="" bindtap="openAftersale" disabled="{{navigating || dispatchBusy || decisionBusy}}">售后进度</button>
@@ -95,6 +97,7 @@
   <view wx:if="{{shipmentLoading}}" aria-role="status" aria-label="正在读取发货记录"><read-skeleton shape="brief"/></view>
   <read-notice wx:if="{{shipmentError}}" message="{{shipmentError}}"/>
   <block wx:if="{{shipment && !shipmentLoading}}">
+    <text wx:if="{{warehouseHint}}" class="manage-order-subtle" aria-live="polite">{{warehouseHint}}</text>
     <view wx:if="{{shipment.id}}" class="shipment-admin__waybill">
       <view wx:if="{{shipment.carrierName}}" class="shipment-admin__meta">
         <text>{{shipment.deliveryMethod && shipment.deliveryMethod!=='express'?'配送方式':'承运商'}}</text>

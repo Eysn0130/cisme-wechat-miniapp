@@ -19,7 +19,8 @@ export interface OrderShipment {
   orderId:string; id?:string; version?:number; carrierCode?:string|null; carrierName?:string; trackingNumber?:string|null;
   deliveryMethod?:"express"|NoCourierDelivery;
   logisticsState:"not_ready"|"awaiting_dispatch"|"shipped"|"delivered"|"exception";
-  holdReason?:"aftersale"|"refund";
+  holdReason?:"aftersale"|"refund"|"warehouse";
+  warehouseState?:"processing"|"review"|"cancelled"|"intercepted";
   shippedAt?:string; deliveredAt?:string|null; receiptConfirmedAt?:string|null; autoReceiptAt?:string|null; wechatSyncState?:string;
   wechatSyncIssue?:'order_not_found';
   logisticsMessageState?:'queued'|'retry'|'dispatching'|'registered'|'unknown'|'review'|'cancelled'|null;

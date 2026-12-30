@@ -100,7 +100,8 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
       hashKey:derive(config.contacts.hashKey!,'cisme-logistics-message-binding-v1'),keyVersion:config.contacts.keyVersion});
   const queryChannel=testQueryChannel??new WechatLogisticsQueryClient(token,authorize,fetch,'query',()=>{cached=undefined;});
   const jdLookup=config.env==='production'&&config.commerce.jdTrackingFile?parcelTracking(config):undefined;
-  const service=new OrderFulfillmentService(pool,authority,addresses,sync,true,new WechatLogisticsClient(token,authorize),messages,
+  const logistics=new WechatLogisticsClient(token,authorize,fetch,()=>{cached=undefined;});
+  const service=new OrderFulfillmentService(pool,authority,addresses,sync,true,logistics,messages,
     queryChannel.carriers?()=>queryChannel.carriers!({appId:profile.appId,merchantId:profile.merchantId}):undefined,
     jdLookup);
   const logisticsView=new LogisticsViewService(pool,new DeliveryAddressService(pool,config),sync,
@@ -121,7 +122,14 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
     return {processed:rows.length,status:'processed'};
   };
   const giftWatch=jdLookup?new JdGiftReceiptWatch(pool,config,jdLookup):undefined;
-  const courierWatch=jdLookup?new CommerceCourierWatch(pool,sync,addresses,jdLookup):undefined;
+  const warehouseTracking=config.env==='production'&&profile.authorizationFile?{
+    appId:profile.appId,merchantId:profile.merchantId,client:logistics,
+    authorized:()=>{
+      try{authorize('logistics.tracking.read',{appId:profile.appId,merchantId:profile.merchantId});return true;}
+      catch{return false;}
+    }
+  }:undefined;
+  const courierWatch=jdLookup||warehouseTracking?new CommerceCourierWatch(pool,sync,addresses,jdLookup,warehouseTracking):undefined;
   const runCarrierCycle=async()=>{
     const checks=await Promise.allSettled([giftWatch?.runCycle(),courierWatch?.runCycle()]);
     for(const check of checks)if(check.status==='rejected')throw check.reason;
@@ -133,5 +141,5 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
     return {autoConfirmed,...await receiptWatch.runCycle()};
   };
   const runMessageCycle=async()=>messages?messages.runCycle():{processed:0,states:{}};
-  return {service,receipt,sync,logisticsView,messages,trade,giftWatch,runCarrierCycle,runCycle,runReceiptCycle,runMessageCycle,runTradeCycle};
+  return {service,receipt,sync,logisticsView,messages,trade,giftWatch,courierWatch,runCarrierCycle,runCycle,runReceiptCycle,runMessageCycle,runTradeCycle};
 }

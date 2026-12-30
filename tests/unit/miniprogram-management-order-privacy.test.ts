@@ -267,6 +267,68 @@ it("opens rejection and the verified case conversation while keeping shipped his
     url:`/pages/management-support-chat/index?id=${conversationId}&caseId=${caseId}`}));
 });
 
+const unshippedRefund={id:caseId,orderId,version:7,state:'requested',kind:'return_refund',canReview:true,canStartRefund:true,
+  amountCents:29800,fulfillment:{state:'unshipped',canRefundWithoutReturn:true}};
+const warehouseHold={orderId,logisticsState:'not_ready',holdReason:'warehouse',warehouseState:'processing'};
+const refundClick={currentTarget:{dataset:{action:'request_refund'}}};
+it("keeps rejection and case access while a cancelled warehouse order still lacks confirmed interception",async()=>{
+  requireCapabilityMock.mockResolvedValue({capabilities});
+  managementOrderMock.mockResolvedValue(returning);
+  managementShipmentMock.mockResolvedValue({...warehouseHold,holdReason:'aftersale',warehouseState:'cancelled'});
+  requestMock.mockImplementation(async input=>input.method==='POST'?{...unshippedRefund,version:8,state:'rejected'}:unshippedRefund);
+  vi.mocked(wx.showModal).mockResolvedValue({confirm:true,cancel:false,content:'请补发包装照片'});
+  const page=mount({id:orderId});
+  await page.onShow();
+  expect(page.data).toMatchObject({warehouseRefundBlocked:true,decisionApprovesRefund:true,canReject:true,canOpenAftersale:true});
+  await page.decideAftersale(refundClick);
+  expect(wx.showModal).not.toHaveBeenCalled();
+  await page.decideAftersale({currentTarget:{dataset:{action:'reject'}}});
+  expect(requestMock.mock.calls.map(([input])=>input).filter(input=>input.method==='POST'))
+    .toEqual([expect.objectContaining({data:{action:'reject',expectedVersion:7,note:'请补发包装照片'}})]);
+  page.onHide();
+});
+it('allows a review request without approval while a warehouse order is being checked',async()=>{
+  requireCapabilityMock.mockResolvedValue({capabilities:capabilities.filter(right=>right!=='commerce.refund.approve')});
+  managementOrderMock.mockResolvedValue(returning);
+  managementShipmentMock.mockResolvedValue(warehouseHold);
+  requestMock.mockImplementation(async input=>input.method==='POST'?{...unshippedRefund,version:8}:unshippedRefund);
+  vi.mocked(wx.showModal).mockResolvedValue({confirm:true,cancel:false});
+  const page=mount({id:orderId});await page.onShow();
+  expect(page.data).toMatchObject({warehouseRefundBlocked:true,decisionApprovesRefund:false,decisionLabel:'提交退款复核'});
+  await page.decideAftersale(refundClick);
+  expect(requestMock).toHaveBeenCalledWith(expect.objectContaining({
+    method:'POST',data:{action:'request_refund',expectedVersion:7,note:'提交退款复核'}
+  }));
+  page.onHide();
+});
+it('reloads a rejected warehouse approval and waits for an explicit interception before the next decision',async()=>{
+  requireCapabilityMock.mockResolvedValue({capabilities});
+  managementOrderMock.mockResolvedValue(returning);
+  managementShipmentMock.mockResolvedValueOnce({orderId,logisticsState:'not_ready',holdReason:'aftersale'})
+    .mockResolvedValue(warehouseHold);
+  let writes=0;
+  requestMock.mockImplementation(async input=>{
+    if(input.method!=='POST')return unshippedRefund;
+    if(++writes===1)throw {status:409,code:'WDT_INTERCEPT_REQUIRED'};
+    return {...unshippedRefund,version:8};
+  });
+  vi.mocked(wx.showModal).mockResolvedValue({confirm:true,cancel:false});
+  const page=mount({id:orderId});await page.onShow();
+  await page.decideAftersale(refundClick);
+  expect(page.data).toMatchObject({decisionRetry:false,warehouseRefundBlocked:true,shipmentLabel:'云仓处理中'});
+  await page.decideAftersale(refundClick);expect(writes).toBe(1);
+  managementShipmentMock.mockResolvedValue({...warehouseHold,warehouseState:'intercepted'});
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(page.data).toMatchObject({shipmentLabel:'云仓已拦截',warehouseRefundBlocked:false,decisionFeedback:'',canDispatch:false});
+  expect(writes).toBe(1);
+  await page.decideAftersale(refundClick);
+  expect(writes).toBe(2);
+  expect(requestMock).toHaveBeenCalledWith(expect.objectContaining({
+    method:'POST',data:expect.objectContaining({action:'request_refund',approveRefund:true})
+  }));
+  page.onHide();
+});
+
 it("approves the original unshipped order and retries an uncertain response with the same command",async()=>{
   requireCapabilityMock.mockResolvedValue({capabilities});
   managementOrderMock.mockResolvedValue(returning);

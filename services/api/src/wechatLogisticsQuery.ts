@@ -39,7 +39,7 @@ export class WechatLogisticsQueryClient implements LogisticsQueryChannel {
     catch{throw new DomainError('LOGISTICS_QUERY_OUTCOME_UNKNOWN','物流详情请求尚未确认，请保留运单并联系客服核对',503);}
     if(body.errcode!==undefined&&body.errcode!==0){
       if(!Number.isSafeInteger(body.errcode))throw new DomainError('LOGISTICS_QUERY_OUTCOME_UNKNOWN','物流详情请求尚未确认，请稍后核对',503);
-      if(body.errcode===40001||body.errcode===42001)this.invalidateToken();
+      if(body.errcode===40001||body.errcode===40014||body.errcode===42001)this.invalidateToken();
       throw new LogisticsRegistrationRejected(Number(body.errcode));
     }
     this.authorize(this.capability,binding);return body;

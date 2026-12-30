@@ -1472,7 +1472,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const pickupWatch=pickupChannel?new AftersalePickup(pool,new DeliveryAddressService(pool,config),pickupChannel):null;
   const pickupWorker=pickupWatch?startWorkerLoop(async()=>{await pickupWatch.runCycle();return false;},
     error=>app.log.error({event:'jd_pickup_watch_failed',...safeFailureFields(error)}),30_000):null;
-  const giftReceiptWorker=shipping?.giftWatch?startWorkerLoop(async()=>{await shipping.runCarrierCycle();return false;},
+  const giftReceiptWorker=shipping?.giftWatch||shipping?.courierWatch?startWorkerLoop(async()=>{await shipping.runCarrierCycle();return false;},
     error=>app.log.error({event:"gift_receipt_watch_tick_failed",...safeFailureFields(error)}),60_000):null;
   const receiptWorker=shipping?startWorkerLoop(async()=>{await shipping.runReceiptCycle();return false;},
     error=>app.log.error({event:"receipt_watch_tick_failed",...safeFailureFields(error)}),60_000):null;

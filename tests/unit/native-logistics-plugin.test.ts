@@ -109,3 +109,85 @@ it('paints a cached timeline before an overdue background refresh returns',async
   network.resolve({...track,events:[{...track.events[0],label:'派送中'}]});
   await vi.waitFor(()=>expect(page.data.tracking.events[0].label).toBe('派送中'));
 });
+
+const expressParcel={orderId:id,id:shipmentId,version:2,carrierCode:'SF',carrierName:'顺丰速运',trackingNumber:'SF123456789001',
+  deliveryMethod:'express',logisticsState:'shipped',receiptConfirmedAt:null};
+const scanTime='2026-01-01T00:00:00Z';
+const observation={orderId:id,shipmentId,source:'wechat_logistics',observedAt:scanTime,events:[{time:scanTime,state:'collected',message:'已揽收'}]};
+it.each(['SHIPPING_OUTBOUND_NOT_AUTHORIZED','LOGISTICS_OUTBOUND_NOT_AUTHORIZED','LOGISTICS_NOT_ENABLED'])(
+  'offers the buyer plugin on %s and does not poll an unavailable provider',async code=>{
+    mocks.request.mockResolvedValueOnce(expressParcel).mockRejectedValueOnce({code,status:503})
+      .mockResolvedValueOnce(expressParcel).mockResolvedValueOnce(result);
+    await page.loadShipment();await page.loadShipment();
+    expect(page.data).toMatchObject({trackingLoading:false,trackingUnavailable:true,shipment:{trackingNumber:expressParcel.trackingNumber}});
+    expect(open).not.toHaveBeenCalled();
+    expect(mocks.request.mock.calls.map(([o])=>o.path)).toEqual(['/shipment','/shipment/tracking?version=2&cache=prefer','/shipment'].map(p=>'/v1/me/orders/'+id+p));
+    await page.copyWaybill();expect(wx.setClipboardData).toHaveBeenCalledWith({data:expressParcel.trackingNumber});
+    await page.openLogistics();
+    expect(open).toHaveBeenCalledExactlyOnceWith({waybillToken:result.waybillToken});
+    expect(JSON.stringify(page.data)).not.toContain(result.waybillToken);
+  });
+it('does not use the old consignment after a changed binding even when reloading fails',async()=>{
+  page.data.shipment={...expressParcel};
+  page.data.tracking={events:[{message:'OLD'}]};page.data.trackingSheetOpen=true;
+  mocks.request.mockRejectedValueOnce({code:'LOGISTICS_BINDING_CHANGED',status:409}).mockRejectedValueOnce({status:503});
+  await page.loadTracking();await page.copyWaybill();
+  expect(mocks.request).toHaveBeenCalledTimes(2);
+  expect(page.data).toMatchObject({tracking:null,trackingSheetOpen:false,shipment:null,shipmentError:'物流暂未更新'});
+  expect(wx.setClipboardData).not.toHaveBeenCalled();
+});
+it('clears the old trajectory when the carrier or version changes and will not regress on a late version',async()=>{
+  page.data.shipment={...expressParcel};
+  page.data.tracking={events:[{message:'OLD'}]};page.data.trackingSheetOpen=true;
+  const updated={...expressParcel,carrierName:'京东快递',carrierCode:'JD',version:3};
+  mocks.request.mockResolvedValueOnce(updated).mockRejectedValueOnce({status:503}).mockResolvedValueOnce(expressParcel);
+  await page.loadShipment();
+  expect(page.data).toMatchObject({tracking:null,trackingSheetOpen:false,shipment:{version:3,carrierCode:'JD'}});
+  await page.loadShipment();
+  expect(page.data.shipment.version).toBe(3);
+  expect(mocks.request).toHaveBeenCalledTimes(3);
+});
+it('sorts scans, preserves a shipment exception and never uses a carrier scan as buyer receipt',async()=>{
+  const parcel={...expressParcel,logisticsState:'exception'};
+  mocks.request.mockResolvedValueOnce(parcel).mockResolvedValueOnce({...observation,
+    events:[...observation.events,{time:'2026-01-02T00:00:00Z',state:'held',message:'合成异常'}]});
+  await page.loadShipment();
+  expect(page.data.shipment).toMatchObject({stateLabel:'物流异常，请联系客服',fulfillmentLabel:'物流异常',receiptConfirmedAt:null});
+  expect(page.data.tracking.preview.map((e:any)=>e.label)).toEqual(['运输异常','已揽收']);
+});
+it('checks a stale snapshot once even for a received shipment, without recursion or reopening receipt',async()=>{
+  const parcel={...expressParcel,receiptConfirmedAt:scanTime};
+  const stale={...observation,refreshDue:true};
+  mocks.request.mockResolvedValueOnce(parcel).mockResolvedValueOnce(stale).mockResolvedValueOnce(stale);
+  await page.loadShipment();
+  await vi.waitFor(()=>expect(page.data.trackingLoading).toBe(false));
+  expect(mocks.request).toHaveBeenCalledTimes(3);
+  expect(page.data.shipment.fulfillmentLabel).toBe('已完成');
+  expect(page.data.trackingError).toBe('物流暂未更新');
+});
+
+it('refreshes a paid unshipped detail once per active read and preserves the parcel through an empty provider retry',async()=>{
+  page.data.order={...page.data.order,id,status:'paid'};page.data.loading=false;
+  page.data.shipment={orderId:id,logisticsState:'awaiting_dispatch'};
+  const network=deferred();
+  mocks.request.mockReturnValueOnce(network.promise).mockResolvedValueOnce(observation)
+    .mockResolvedValueOnce(expressParcel).mockResolvedValueOnce({...observation,events:[]});
+  const refresh=page.refreshVisibleOrder();
+  await page.refreshVisibleOrder();expect(mocks.request).toHaveBeenCalledTimes(1);
+  network.resolve(expressParcel);await refresh;
+  expect(page.data.shipment).toMatchObject({trackingNumber:expressParcel.trackingNumber,stateLabel:'已揽收',fulfillmentLabel:'已发货'});
+  await page.refreshVisibleOrder();
+  expect(page.data.tracking.events[0].label).toBe('已揽收');
+  expect(page.data.trackingError).toBe('物流暂未更新');
+  expect(mocks.request).toHaveBeenCalledTimes(4);
+  page.onHide();await page.refreshVisibleOrder();expect(mocks.request).toHaveBeenCalledTimes(4);
+});
+
+it('does not replay a disabled provider when the on-demand logistics plugin fails',async()=>{
+  mocks.request.mockResolvedValueOnce(expressParcel).mockRejectedValueOnce({code:'LOGISTICS_NOT_ENABLED',status:503})
+    .mockRejectedValueOnce({code:'LOGISTICS_QUERY_OUTCOME_UNKNOWN',status:503});
+  await page.loadShipment();await page.openLogistics();
+  expect(mocks.request).toHaveBeenCalledTimes(3);expect(open).not.toHaveBeenCalled();
+  expect(page.data).toMatchObject({trackingLoading:false,trackingError:'微信物流暂不可用，可复制运单号查询'});
+  await page.copyWaybill();expect(wx.setClipboardData).toHaveBeenCalledWith({data:expressParcel.trackingNumber});
+});

@@ -1,0 +1,153 @@
+import {describe,it,expect,vi} from 'vitest';
+import type pg from 'pg';
+import {DomainError} from '@cisme/domain';
+import {CommerceCourierWatch,queryCarrierObservation} from '../../services/api/src/commerceCourierTracking.js';
+import {readTrackingSnapshot,saveTrackingSnapshot} from '../../services/api/src/shipmentTrackingSnapshot.js';
+import {WechatLogisticsClient,type LogisticsTrack} from '../../services/api/src/wechatLogistics.js';
+import {WechatLogisticsQueryClient} from '../../services/api/src/wechatLogisticsQuery.js';
+import type {DbClient} from '../../services/api/src/db.js';
+
+vi.mock('../../services/api/src/db.js',()=>({
+  transaction:async(pool:pg.Pool,run:(db:unknown)=>Promise<unknown>)=>run(pool)
+}));
+
+const now=new Date('2025-12-30T11:00:00Z');
+const scan='2025-12-30T10:11:12.000Z';
+const observation:LogisticsTrack={observedAt:now.toISOString(),events:[
+  {time:scan,state:'delivered',code:300003,message:'private remark'}
+]};
+const identity={shipmentId:'shipment',version:3,parcelRevision:'corrected'};
+const failure=(code:string,status=503)=>new DomainError(code,'Unavailable',status);
+
+describe('current parcel observations',()=>{
+  it('lets the bound WeChat provider fill in missing JD events without fabricating receipt',async()=>{
+    const wechat=vi.fn(async()=>observation);
+    for(const status of ['empty','unavailable'] as const){
+      const result=await queryCarrierObservation(async()=>({status,events:[]}),wechat);
+      expect(result).toMatchObject({provider:'wechat_logistics',tracking:{status:'available',events:[{label:'已签收'}]}});
+    }
+    expect(wechat).toHaveBeenCalledTimes(2);
+    expect(await queryCarrierObservation(async()=>{throw failure('PARCEL_TRACKING_UNAVAILABLE');},wechat))
+      .toMatchObject({provider:'wechat_logistics'});
+    await expect(queryCarrierObservation(async()=>{throw failure('LOGISTICS_BINDING_CHANGED',409);},wechat))
+      .rejects.toMatchObject({code:'LOGISTICS_BINDING_CHANGED'});
+    expect(wechat).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps verified JD results and distinguishes an empty response from an unavailable service',async()=>{
+    const wechat=vi.fn(async()=>{throw failure('SHIPPING_OUTBOUND_NOT_AUTHORIZED');});
+    const events=[{time:scan,label:'已揽收',message:''}];
+    expect(await queryCarrierObservation(async()=>({status:'available',events}),wechat)).toMatchObject({provider:'jd_logistics'});
+    expect(await queryCarrierObservation(async()=>({status:'empty',events:[]}),wechat,false)).toMatchObject({provider:'jd_logistics'});
+    expect(wechat).not.toHaveBeenCalled();
+    expect(await queryCarrierObservation(async()=>({status:'empty',events:[]}),wechat))
+      .toMatchObject({provider:'jd_logistics',tracking:{status:'empty'}});
+    await expect(queryCarrierObservation(async()=>{throw failure('PARCEL_TRACKING_UNAVAILABLE');},wechat))
+      .rejects.toMatchObject({code:'PARCEL_TRACKING_UNAVAILABLE'});
+    await expect(queryCarrierObservation(undefined,wechat)).rejects.toMatchObject({code:'SHIPPING_OUTBOUND_NOT_AUTHORIZED'});
+    await expect(queryCarrierObservation(async()=>({status:'empty',events:[]}),async()=>{throw failure('LOGISTICS_BINDING_CHANGED',409);}))
+      .rejects.toMatchObject({code:'LOGISTICS_BINDING_CHANGED'});
+  });
+
+  it.each([40001,40014,42001])('evicts expired token %d without repeating the request',async errcode=>{
+    const fetcher=vi.fn(async()=>Response.json({errcode}));
+    const invalidate=vi.fn();
+    const binding={appId:'wx1234567890abcdef',merchantId:'1234567890',merchantOrderNumber:'CM20261230AAAFBBBD1111',
+      transactionId:'synthetic-transaction',payerOpenid:'synthetic-owner',payerTotalCents:123};
+    const viewer=new WechatLogisticsClient(async()=>'test-only',()=>{},fetcher,invalidate);
+    await expect(viewer.query(binding,'SF','SF1234567890')).rejects.toMatchObject({code:'LOGISTICS_QUERY_UNAVAILABLE'});
+    const query=new WechatLogisticsQueryClient(async()=>'test-only',()=>{},fetcher,'query',invalidate);
+    await expect(query.assertReady(binding)).rejects.toMatchObject({code:'LOGISTICS_QUERY_NOT_READY'});
+    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes empty and unfinished timelines even if the buyer confirmed, retaining a final delivered snapshot',async()=>{
+    const read=async(events:unknown[],ageMs:number,received:boolean,warehouse=true)=>{
+      const query=vi.fn(async()=>({rows:[{source:'wechat_logistics',checked_at:new Date(Date.now()-ageMs),observed_at:now,events}]}));
+      const snapshot=await readTrackingSnapshot({query} as unknown as DbClient,{...identity,warehouse},received);
+      expect(query).toHaveBeenCalledWith(expect.stringContaining('parcel_revision=$2'),['shipment','corrected']);
+      return snapshot?.refreshDue;
+    };
+    expect(await read([],30_000,false)).toBe(false);
+    expect(await read([],61_000,true)).toBe(true);
+    expect(await read([],301_000,true,false)).toBe(false);
+    expect(await read(observation.events,121_000,false,true)).toBe(true);
+    expect(await read(observation.events,121_000,false,false)).toBe(false);
+    expect(await read([{time:scan,state:'in_transit'}],301_000,true)).toBe(true);
+    expect(await read([{time:scan,label:'已签收'}],301_000,true)).toBe(false);
+    expect(await read(observation.events,301_000,false)).toBe(true);
+    expect(await read(observation.events,301_000,true)).toBe(false);
+    expect(await read([...observation.events,{time:scan,state:'cancelled'}],301_000,true)).toBe(true);
+  });
+
+  it('never archives provider remarks or exposes late, superseded writes as a successful observation',async()=>{
+    const query=vi.fn(async(_sql:string,_args:unknown[])=>({rowCount:0}));
+    expect(await saveTrackingSnapshot({query} as unknown as DbClient,identity,'wechat_logistics',observation)).toBe(false);
+    const [sql,args]=query.mock.calls[0]!;
+    expect(sql).toContain('version=$2 FOR SHARE');
+    expect(args.slice(0,4)).toEqual(['shipment',3,'corrected','wechat_logistics']);
+    expect(JSON.parse(String(args[5]))).toEqual([{time:scan,state:'delivered',message:''}]);
+  });
+});
+
+function fixture(opts:{warehouse?:boolean;authorized?:boolean;validPayment?:boolean;correctedDuringRequest?:boolean}={}){
+  let current=true;
+  const query=vi.fn(async(sql:string,_args?:unknown[])=>{
+    if(sql.includes('WITH due AS'))return {rows:[{shipment_id:'shipment',next_check_at:'lease'}]};
+    if(sql.includes(' AS warehouse'))return {rows:[{order_id:'order',version:3,shipping_sync_id:'original',
+      member_id:'owner',carrier_name:'旧名称',warehouse:opts.warehouse!==false}]};
+    if(sql.includes('commerce_verified_payment_amount'))return {rows:opts.validPayment===false?[]:[{
+      id:'order',member_id:'owner',order_number:'CM20261230AAAFBBBD1111',payer_openid:'synthetic-owner',payment_inbox_id:'inbox',
+      provider_transaction_id:'synthetic-transaction',payer_total_cents:'123',discount_cents:'0'
+    }]};
+    if(sql.includes('SELECT 1 FROM commerce_shipment'))return {rowCount:current?1:0};
+    if(sql.includes('SELECT s.shipped_at'))return {rows:[{shipped_at:new Date('2025-12-30T09:00:00Z')}]};
+    if(sql.includes('UPDATE commerce_courier_tracking')||sql.includes('INSERT INTO commerce_shipment_tracking_snapshot'))return {rowCount:1};
+    throw Error('Unexpected SQL');
+  });
+  const channel=vi.fn(async()=>{if(opts.correctedDuringRequest)current=false;return observation;});
+  const lookup=vi.fn(async()=>({status:'unavailable' as const,events:[]}));
+  const suffix=vi.fn();
+  const watch=new CommerceCourierWatch({query} as unknown as pg.Pool,
+    {parcelWithClient:async()=>({carrierCode:'SF',trackingNumber:'SF1234567890',description:'synthetic',
+      correctedCarrierName:'顺丰速运',correctionId:identity.parcelRevision})},
+    {orderPhoneSuffix:suffix},lookup,{
+      appId:'wx1234567890abcdef',merchantId:'1234567890',authorized:()=>opts.authorized!==false,
+      client:{query:channel}
+    });
+  return {watch,query,channel,lookup,suffix};
+}
+
+describe('warehouse courier watcher',()=>{
+  it('checks the corrected non-JD parcel and saves the verified scan without settling any payment or receipt',async()=>{
+    const {watch,query,channel,lookup,suffix}=fixture();
+    await watch.runCycle();
+    expect(channel).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      appId:'wx1234567890abcdef',merchantId:'1234567890',payerOpenid:'synthetic-owner',payerTotalCents:123
+    }),'SF','SF1234567890');
+    expect(lookup).not.toHaveBeenCalled();
+    expect(suffix).not.toHaveBeenCalled();
+    const writes=query.mock.calls.filter(([sql])=>sql.includes('INSERT INTO commerce_shipment_tracking_snapshot'));
+    expect(writes).toHaveLength(1);
+    expect(writes[0]![1]?.slice(0,4)).toEqual(['shipment',3,'corrected','wechat_logistics']);
+    expect(JSON.stringify(query.mock.calls)).not.toMatch(/private remark|UPDATE commerce_order |UPDATE commerce_shipment SET/);
+  });
+
+  it.each([{warehouse:false},{authorized:false}])('skips historical and unauthorized parcels %o',async opts=>{
+    const {watch,channel,lookup}=fixture(opts);
+    await watch.runCycle();
+    expect(channel).not.toHaveBeenCalled();
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('refuses an absent verified payment and ignores a waybill correction during the external read',async()=>{
+    const invalid=fixture({validPayment:false});
+    await expect(invalid.watch.runCycle()).rejects.toThrow('LOGISTICS_BINDING_CHANGED');
+    expect(invalid.channel).not.toHaveBeenCalled();
+    const changed=fixture({correctedDuringRequest:true});
+    await changed.watch.runCycle();
+    expect(changed.channel).toHaveBeenCalledOnce();
+    expect(changed.query.mock.calls.some(([sql])=>sql.includes('INSERT INTO commerce_shipment_tracking_snapshot'))).toBe(false);
+  });
+});
