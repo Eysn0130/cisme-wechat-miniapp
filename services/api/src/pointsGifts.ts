@@ -1,4 +1,4 @@
-import {mappedOffer,offerImage} from './aigerongCatalog.js';
+import {mappedOffer,offerImage,unverifiedReleases} from './aigerongCatalog.js';
 import {giftAutoReceiptAt} from './rewardLedger.js';
 import {createHash,randomUUID} from 'node:crypto';
 import type pg from 'pg';
@@ -84,6 +84,11 @@ export class PointsGiftService{
    const cost=int(unitPoints*args.quantity,1,2147483647),wallet=await lockPointWallet(c,member,true);
    if(wallet.debt||wallet.available<cost)fail('POINTS_INSUFFICIENT','可用积分不足或存在待冲抵欠分',409);
    const address=await this.addresses.checkoutSnapshot(c,member,args.addressId,args.addressVersion);const fulfillment=launchFulfillmentPolicy(address.payload);
+   if(offer.product_code.startsWith('aigerong-v4-')){
+    const level=(await c.query('SELECT stock_on_hand-reserved_quantity AS available FROM catalog_inventory_level WHERE sku_id=$1 FOR UPDATE',[args.skuId])).rows[0];
+    if(!level||level.available-await unverifiedReleases(c,offer.product_code,args.skuId)<args.quantity)
+      fail('POINTS_GIFT_SOLD_OUT','礼品库存不足，请重新选择',409);
+   }
    const stock=await c.query(`UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand-$2,version=version+1,updated_by=$3,updated_at=$4
     WHERE sku_id=$1 AND stock_on_hand-reserved_quantity>=$2 RETURNING sku_id`,[args.skuId,args.quantity,`member:${member}`,now]);
    if(!stock.rowCount)fail('POINTS_GIFT_SOLD_OUT','礼品库存不足，请重新选择',409);

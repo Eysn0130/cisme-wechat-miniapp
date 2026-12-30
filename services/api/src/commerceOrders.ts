@@ -1,4 +1,4 @@
-import {checkOffer,offerImage} from './aigerongCatalog.js';
+import {checkOffer,offerImage,unverifiedReleases} from './aigerongCatalog.js';
 import {recoverCheckoutContentVisits} from './shareVisitRecovery.js';
 import {managementDates} from './managementDates.js';
 import {pageScope,cursorTimestamp} from './keysetPage.js';
@@ -213,6 +213,7 @@ export class CommerceOrderService {
     if (requireSellable && (row.qualification_status !== "eligible" || row.publication_status !== "published" || !row.sku_active)) {
       throw new DomainError("CATALOG_PRODUCT_NOT_SELLABLE", "商品或规格当前不可售，请返回商品页刷新", 409);
     }
+    if(requireSellable)row.stock_on_hand-=await unverifiedReleases(client,row.product_code,row.sku_id);
     return row;
   }
 
@@ -588,7 +589,7 @@ export class CommerceOrderService {
       const inventory = await client.query<{reserved_quantity:number}>("SELECT reserved_quantity FROM catalog_inventory_level WHERE sku_id=$1 FOR UPDATE", [reservation.sku_id]);
       if (!inventory.rows[0] || inventory.rows[0].reserved_quantity < reservation.quantity) throw new DomainError("INVENTORY_RESERVATION_DRIFT", "库存预留状态不一致", 500);
       await client.query("UPDATE catalog_inventory_level SET reserved_quantity=reserved_quantity-$2,version=version+1,updated_by=$3,updated_at=$4 WHERE sku_id=$1", [reservation.sku_id,reservation.quantity,actor,now]);
-      await client.query("UPDATE commerce_inventory_reservation SET status='released',released_at=$2,release_reason=$3 WHERE id=$1", [reservation.id,now,reason]);
+      await client.query("UPDATE commerce_inventory_reservation SET status='released',released_at=CASE WHEN quantity>1 AND EXISTS(SELECT FROM catalog_sku s WHERE s.id=commerce_inventory_reservation.sku_id AND s.code~'^AIGERONG_V4_0[1-5]$') THEN clock_timestamp() ELSE $2::timestamptz END,release_reason=$3 WHERE id=$1", [reservation.id,now,reason]);
     }
   }
 
@@ -737,7 +738,7 @@ export async function expirePendingOrders(pool: pg.Pool, now = new Date(), limit
           const inventory=await client.query<{reserved_quantity:number}>("SELECT reserved_quantity FROM catalog_inventory_level WHERE sku_id=$1 FOR UPDATE",[reservation.sku_id]);
           if(!inventory.rows[0]||inventory.rows[0].reserved_quantity<reservation.quantity)throw new DomainError("INVENTORY_RESERVATION_DRIFT","Inventory reservation drift",500);
           await client.query("UPDATE catalog_inventory_level SET reserved_quantity=reserved_quantity-$2,version=version+1,updated_by='worker:order-expiry',updated_at=$3 WHERE sku_id=$1",[reservation.sku_id,reservation.quantity,now]);
-          await client.query("UPDATE commerce_inventory_reservation SET status='released',released_at=$2,release_reason='PAYMENT_WINDOW_EXPIRED' WHERE id=$1",[reservation.id,now]);
+          await client.query("UPDATE commerce_inventory_reservation SET status='released',released_at=CASE WHEN quantity>1 AND EXISTS(SELECT FROM catalog_sku s WHERE s.id=commerce_inventory_reservation.sku_id AND s.code~'^AIGERONG_V4_0[1-5]$') THEN clock_timestamp() ELSE $2::timestamptz END,release_reason='PAYMENT_WINDOW_EXPIRED' WHERE id=$1",[reservation.id,now]);
         }
         const nextVersion=order.version+1;
         await client.query("UPDATE commerce_order SET status='expired',expired_at=$2,terminal_reason='PAYMENT_WINDOW_EXPIRED',version=$3,updated_at=$2,expiry_retry_at=NULL,expiry_last_error_code=NULL WHERE id=$1",[order.id,now,nextVersion]);

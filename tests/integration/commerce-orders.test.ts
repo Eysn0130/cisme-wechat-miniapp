@@ -556,6 +556,10 @@ it('binds the seven offers across catalog, quote and purchase and blocks unsuppo
   const publish=await post(prefix+'/publication','publish',{action:'publish',expectedVersion:decision.json().version,reason:'Synthetic catalog integration'});
   expect(publish.statusCode,publish.body).toBe(200);
   const sku=publish.json().variants[0];
+  const changed=await app.inject({method:'PUT',url:'/v1/management/catalog/'+prefix,headers:{
+    ...auth(operator.sessionToken),'idempotency-key':'catalog-v4-recode-'+row.id},payload:{name:row.name,expectedVersion:publish.json().version,
+    sku:{id:sku.id,code:'WRONG_'+row.id,label:row.sku.label,priceCents:row.sku.priceCents,expectedVersion:sku.version,expectedPriceVersion:sku.priceVersion}}});
+  expect(changed.statusCode,changed.body).toBe(409);
   const stock=await post('skus/'+sku.id+'/inventory-adjustments','stock',{expectedVersion:sku.inventoryVersion,delta:10,reason:'Synthetic component allocation'});
   expect(stock.statusCode,stock.body).toBe(row.stockMapped?200:409);
   const detail=await app.inject({url:'/v1/catalog/'+row.code});
@@ -573,5 +577,19 @@ it('binds the seven offers across catalog, quote and purchase and blocks unsuppo
     lines:[{productCode:row.code,skuCode:row.sku.code,quantity:2,image}]});
   const replay=await createOrder(buyer,response.json().id,'catalog-v4-pending-'+row.id);
   expect(replay.json().id).toBe(placed.json().id);
+  if(row.id==='05'){
+   await pool.query("INSERT INTO commerce_wdt_route(scope,start_at) VALUES(repeat('b',64),now())");
+   await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=reserved_quantity WHERE sku_id=$1',[sku.id]);
+   const cancelled=await app.inject({method:'POST',url:'/v1/me/orders/'+placed.json().id+'/cancel',
+    headers:{...auth(buyer.sessionToken),'idempotency-key':'catalog-v4-cancel-kit'},payload:{expectedVersion:placed.json().version,reason:'合成取消订单'}});
+   expect(cancelled.statusCode,cancelled.body).toBe(200);
+   const requote=()=>app.inject({method:'POST',url:'/v1/me/commerce/quotes',headers:{...auth(buyer.sessionToken),
+    'idempotency-key':'catalog-v4-after-reset'},payload:{skuId:sku.id,quantity:1,addressId:target.id,addressVersion:target.version}});
+   expect((await requote()).json().code).toBe('INVENTORY_NOT_AVAILABLE');
+   await pool.query(`INSERT INTO commerce_wdt_stock(scope,source,spec_no,rec_id,revision,available,observed_at)
+    SELECT repeat('a',64),'warehouse','TEST-'||n,n::text,1,1,statement_timestamp() FROM generate_series(1,6) n`);
+   await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=1 WHERE sku_id=$1',[sku.id]);
+   expect((await requote()).statusCode).toBe(200);
+  }
  }
 });

@@ -124,7 +124,9 @@ function mapProduct(env:AppEnvironment,row: ProductRow, skus: SkuRow[], orderFlo
 export class CommerceCatalogService {
   constructor(private readonly pool: pg.Pool, private readonly authority: AuthorityService, private readonly environment: AppEnvironment,
     private readonly orderFlowEnabled = false, private readonly formalAvailability?:()=>boolean,
-    private readonly publicCheckoutAvailability?:()=>Promise<boolean>) {}
+    private readonly publicCheckoutAvailability?:()=>Promise<boolean>,
+    // Set only by the offline, serializable warehouse allocation transaction.
+    private readonly openingUnits?:ReadonlyMap<string,number>) {}
 
   private checkoutAvailable(){return this.formalAvailability?this.formalAvailability():this.orderFlowEnabled;}
 
@@ -255,7 +257,10 @@ export class CommerceCatalogService {
         JOIN catalog_inventory_level i ON i.sku_id=s.id WHERE s.id=$1 AND s.product_id=$2 FOR UPDATE OF s,p`, [normalized.sku.id, id])).rows[0];
       if (!skuBefore) throw new DomainError("CATALOG_SKU_NOT_FOUND", "SKU was not found", 404);
       if (skuBefore.version !== normalized.sku.expectedVersion) throw new DomainError("CATALOG_VERSION_CONFLICT", "SKU changed; reload before saving", 409);
-      checkOffer(before.code,skuBefore.code,normalized.sku.priceCents,false);
+      checkOffer(before.code,normalized.sku.code,normalized.sku.priceCents,false);
+      if(normalized.sku.code!==skuBefore.code && (skuBefore.code.startsWith("AIGERONG_V4_") ||
+         ["AIGERONG_MOISTURE_280","AIGERONG_SCALP_ESSENCE_100"].includes(skuBefore.code)))
+        throw new DomainError("CATALOG_WAREHOUSE_BOUND","云仓已绑定该规格，不能直接修改编码",409);
       if (skuBefore.price_version !== normalized.sku.expectedPriceVersion) throw new DomainError("CATALOG_VERSION_CONFLICT", "Price changed; reload before saving", 409);
       if (before.publication_status === "published" && !normalized.sku.active) throw new DomainError("CATALOG_ACTIVE_SKU_REQUIRED", "Published product needs an active SKU", 409);
       const product = (await client.query<ProductRow>(`UPDATE catalog_product SET name=$2,subtitle=$3,description=$4,image_path=$5,
@@ -354,6 +359,9 @@ export class CommerceCatalogService {
         const current=(await client.query(`SELECT p.code,s.code AS sku,pr.amount_cents FROM catalog_sku s
           JOIN catalog_product p ON p.id=s.product_id JOIN catalog_price pr ON pr.sku_id=s.id WHERE s.id=$1`,[skuId])).rows[0];
         checkOffer(current.code,current.sku,current.amount_cents);
+        if(this.environment==="production"&&current.code.startsWith("aigerong-v4-")&&
+           (before.version!==1||before.stock_on_hand!==0||this.openingUnits?.get(current.sku)!==normalized.delta))
+          throw new DomainError("CATALOG_WAREHOUSE_BOUND","请先核对云仓共用库存",409);
       }
       const adjustmentId = randomUUID();
       await client.query(`INSERT INTO catalog_inventory_adjustment(id,sku_id,delta,before_quantity,after_quantity,reason,adjusted_by,idempotency_key)

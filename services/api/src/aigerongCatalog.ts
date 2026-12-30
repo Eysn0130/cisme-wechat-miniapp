@@ -36,3 +36,21 @@ export function checkOffer(code:string,sku:string,priceCents:number,requireStock
   if(!mappedOffer(code,sku,priceCents,requireStock))
     throw new DomainError('CATALOG_PRODUCT_NOT_SELLABLE','商品规格或售价已更新，请返回商城刷新',409);
 }
+
+// A pending multi-unit order holds a single gift set. Once cancelled, the
+// released units might be split into separate orders (one gift set each).
+// Read AFTER locking the SKU. Reuse those units only after a complete
+// warehouse reconciliation that started after the release. No credentials
+// or warehouse-specific product IDs are needed by the HTTP service.
+export async function unverifiedReleases(db:import('./db.js').DbClient,code:string,skuId:string){
+  if(!byCode.has(code))return 0;
+  const result=await db.query(`WITH observed AS (
+    SELECT CASE WHEN count(*)=6 AND count(DISTINCT scope)=1 AND min(observed_at)=max(observed_at)
+      THEN min(observed_at) END AS at FROM commerce_wdt_stock WHERE source='warehouse'
+  )
+  SELECT coalesce(sum(r.quantity),0) AS held FROM commerce_inventory_reservation r CROSS JOIN observed
+    WHERE r.sku_id=$1 AND r.status='released' AND r.quantity>1
+    AND (observed.at IS NULL OR r.released_at>=observed.at)
+    AND EXISTS (SELECT FROM commerce_wdt_route WHERE active)`,[skuId]);
+  return Number(result.rows[0].held);
+}
