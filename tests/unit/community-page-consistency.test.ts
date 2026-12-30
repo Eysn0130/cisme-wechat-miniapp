@@ -75,7 +75,7 @@ describe("community source, privacy and recovery surfaces", () => {
   });
 
   it("aligns the stock limit with quantity and keeps the selected address unique", () => {
-    const selectedSku={id:"size",label:"100 mL",availableQuantity:14,active:true,inStock:true};
+    const selectedSku={id:"size",label:"100 mL",availableQuantity:14,active:true,inStock:true,purchaseEnabled:true};
     const addresses=[{id:"first",recipientName:"甲",phoneLabel:"138****1357",phone:"13800001357"},{id:"other",recipientName:"乙"}];
     const page=render("checkout",{product:{variants:[selectedSku]},selectedSku,addresses,selectedAddressId:"first",
       unitPriceYuan:"298",quantity:1,runtimeEnabled:true,formalPayment:true});
@@ -87,6 +87,8 @@ describe("community source, privacy and recovery surfaces", () => {
     page.setData({selectedSku:{...selectedSku,availableQuantity:103},selectedAddressId:""});
     expect(page.querySelector(".quantity__limit").dom.textContent).toBe("最多 99 件");
     expect(page.querySelectorAll(".address-check")).toHaveLength(0);
+    page.setData({selectedSku:{...selectedSku,purchaseEnabled:false,inStock:false,availableQuantity:0}});
+    expect(page.querySelector(".quantity__limit")).toBeFalsy();
   });
 
   it("keeps following and editing exclusive on the author page", () => {

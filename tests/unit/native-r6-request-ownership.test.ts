@@ -211,7 +211,7 @@ describe('checkout revalidation cannot race a purchase', () => {
   });
   it('discards the older refresh response', async () => {
     const page = await checkout(), old = deferred(); page.data.quote = null;page.data.requestedSkuId='';
-    m.catalog.mockReturnValueOnce(old.promise).mockResolvedValueOnce({ variants: [{ id: 'new', active: true, availableQuantity: 3, priceCents: 2000 }] });
+    m.catalog.mockReturnValueOnce(old.promise).mockResolvedValueOnce({ publicationStatus:'published',qualificationStatus:'eligible',sellability:'purchasable',purchaseEnabled:true,inStock:true, variants: [{ id: 'new', active: true, purchaseEnabled:true,inStock:true, availableQuantity: 3, priceCents: 2000 }] });
     m.addresses.mockResolvedValue({ enabled: true, addresses: [{ id: 'address', version: 1 }] });
     m.runtime.mockResolvedValue({ version: 2, scope: 'formal_commerce', currency: 'CNY', orderFlowEnabled: true,
       paymentAvailable: true, paymentOnboarding: 'READY', formalMoneyOperationsAvailable: true, formalRecoveryAvailable: true,

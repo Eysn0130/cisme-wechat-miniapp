@@ -482,9 +482,8 @@ it('projects paid promotion cards through real fulfillment states without a buye
  expect(m.command).not.toHaveBeenCalled();
 });
 
-it('shares the displayed promotion image and opens the public product for Timeline sharing',async()=>{
- const code='aigerong-scalp-repair-essence-100';
- const image=null;
+it.each(['aigerong-scalp-repair-essence-100','aigerong-v4-06'])('shares the displayed %s promotion image and opens its public product for Timeline sharing',async code=>{
+ const image=code==='aigerong-v4-06'?'/v1/catalog/aigerong-v4/06/cover.jpg':null;
  const shareId='a'.repeat(32),path=`/pages/product/index?id=${code}&officer_share=${shareId}`;
  m.catalog.mockResolvedValue({items:[{code,image,name:'合成头皮精华',price:29800}],nextCursor:null});
  m.read.mockImplementation(async(request:any)=>request?.path==='/v1/me/sharing-officer/share-assets'
@@ -492,7 +491,7 @@ it('shares the displayed promotion image and opens the public product for Timeli
  m.command.mockResolvedValue({shareId,path});
  const p=await mount('consumer');p.onShow();await flush();
  const cover=p.data.products[0].displayImage;
- expect(cover).toBe('/pages/sharing-officer/assets/product2-share.jpg');
+ expect(cover).toBe(image?'https://staging-api.cisme.cn'+image+'?set=2':'/pages/sharing-officer/assets/product2-share.jpg');
  await p.promote({currentTarget:{dataset:{code}}});
  expect(p.onShareAppMessage()).toEqual({title:'合成头皮精华',path,imageUrl:cover});
  p.openTimeline();
@@ -1240,10 +1239,11 @@ it('shows real scoped profiles and purchases and drops stale data',async()=>{
  expect(p.data.history[0]).toMatchObject({dateHeading:'2026年12月2日',orderTime:'10:15',paymentTime:'10:16',dayEnd:true});
  p.data.historyCursor='next';
  m.read.mockResolvedValueOnce({items:[
-  {id:'same',orderedAt:'2026-12-01T16:00:00Z',paidAt:'2026-12-01T16:01:00Z',paidCents:100,lines:[]},
+  {id:'same',orderedAt:'2026-12-01T16:00:00Z',paidAt:'2026-12-01T16:01:00Z',paidCents:29800,lines:[{lineNumber:1,productName:'双精华',skuLabel:'100mL × 2',unitPriceCents:29800,quantity:1,productCode:'aigerong-v4-06',productImage:null}]},
   {id:'earlier',orderedAt:'2026-12-01T15:59:00Z',paidAt:'2026-12-01T16:02:00Z',paidCents:200,lines:[]}
  ]});
  await p.purchases();
+ expect(p.data.history[1].lines[0].image).toBe('https://staging-api.cisme.cn/v1/catalog/aigerong-v4/06/cover.jpg?set=2');
  expect(p.data.history).toMatchObject([{dayEnd:false},{dateHeading:'',orderTime:'00:00',dayEnd:true},
   {dateHeading:'2026年12月1日',orderTime:'23:59',paymentTime:'2026-12-02 00:02',dayEnd:true}]);
  p.purchaseProduct({currentTarget:{dataset:{code:'other-product'}}});expect(wx.navigateTo).not.toHaveBeenCalled();
