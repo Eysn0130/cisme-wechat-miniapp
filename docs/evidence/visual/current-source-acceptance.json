@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "packageSourceSha256": "0a70360b30afa9dba4508ef510a78d5b307ae65e043f95106f3545eafcb77fda",
+  "packageSourceSha256": "e8a89a375118e63d0de2aefaf0cb2bf27fa2a20e7fc4c90d936a2046ab5818f9",
   "finalResult": "blocked",
   "evidenceIndex": {},
   "devtools": null,
@@ -3348,13 +3348,13 @@
     {
       "platform": "ios",
       "result": "not_tested",
-      "packageSourceSha256": "0a70360b30afa9dba4508ef510a78d5b307ae65e043f95106f3545eafcb77fda",
+      "packageSourceSha256": "e8a89a375118e63d0de2aefaf0cb2bf27fa2a20e7fc4c90d936a2046ab5818f9",
       "evidenceFiles": []
     },
     {
       "platform": "android",
       "result": "not_tested",
-      "packageSourceSha256": "0a70360b30afa9dba4508ef510a78d5b307ae65e043f95106f3545eafcb77fda",
+      "packageSourceSha256": "e8a89a375118e63d0de2aefaf0cb2bf27fa2a20e7fc4c90d936a2046ab5818f9",
       "evidenceFiles": []
     }
   ],
@@ -3366,9 +3366,9 @@
     }
   ],
   "previousSourceRecord": {
-    "packageSourceSha256": "bad7475e67500894c2469289531bf40b5d593a5873de304205900a230c670145",
-    "path": "docs/evidence/visual/source-acceptance-bad7475e67500894c2469289531bf40b5d593a5873de304205900a230c670145-c277e2b27877a0b4d9544d96385eebb4b743bb0e955eaf1a68a3ad5796ffb9e4.json",
-    "sha256": "c277e2b27877a0b4d9544d96385eebb4b743bb0e955eaf1a68a3ad5796ffb9e4",
+    "packageSourceSha256": "0a70360b30afa9dba4508ef510a78d5b307ae65e043f95106f3545eafcb77fda",
+    "path": "docs/evidence/visual/source-acceptance-0a70360b30afa9dba4508ef510a78d5b307ae65e043f95106f3545eafcb77fda-3669686e0119c253fd6832b3394608da5f2dd1900b1419de9c5fcc3834f80b96.json",
+    "sha256": "3669686e0119c253fd6832b3394608da5f2dd1900b1419de9c5fcc3834f80b96",
     "bytes": 101824
   }
 }
