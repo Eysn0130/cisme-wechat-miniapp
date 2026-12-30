@@ -57,6 +57,9 @@
 .club-filter.is-current{color:#fff;background:var(--cisme-plum);}.club-load-more{width:100%;margin-top:8px;}
 .club-gifts{display:flex;flex-direction:column;gap:var(--cisme-order-gap);margin-top:14px}
 .club-gift{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:12px;border-radius:var(--cisme-radius-card);color:var(--cisme-ink);background:var(--cisme-card);text-align:left;line-height:1.45}
+.gift-goods{display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;padding:8rpx 4rpx;background:#f6f2f8}
+.gift-piece{min-width:0;width:36%;height:100%}
+.gift-piece--serum{width:45%;height:80%}
 .club-gift-image{flex:none;width:var(--cisme-product-thumb);height:var(--cisme-product-thumb);border-radius:var(--cisme-radius-control)}
 .club-gift-body{flex:1;min-width:0;overflow-wrap:anywhere}
 .club-gift-cost{max-width:40%;overflow-wrap:anywhere;text-align:right}

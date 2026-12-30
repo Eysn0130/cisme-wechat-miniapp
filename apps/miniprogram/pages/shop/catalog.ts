@@ -1,3 +1,4 @@
+import {catalogParts} from "../../services/catalog";
 import {commerceShopItems as catalog} from "../../services/commerce-content";
 
 export const categories=[
@@ -6,10 +7,6 @@ export const categories=[
 
 // Presentation only. The validated catalog owns identity, specifications, price and stock.
 const order=["02","03","01","05","04","06","07"];
-const parts:Record<string,string[]>={
-  "01":["serum"],"02":["shampoo"],"03":["conditioner"],"04":["shampoo","conditioner"],
-  "05":["serum","shampoo","conditioner"],"06":["serum","serum"],"07":["bag","sachets"]
-};
 const shortNames:Record<string,string>={"02":"净润洗发水","03":"强韧护发乳","01":"头皮精华"};
 function displayParts(text:string){
   return text.split(/(\d{1,4}(?:\.\d{1,2})? ?(?:ml|l|毫升|升)(?![a-z])|洗发水$|护发乳$|精华液$|两件套$|三件套$|双瓶套组$|旅行套装$|各 *\d+ *条|及.{1,10}$)/i);
@@ -23,7 +20,7 @@ export function commerceShopItems(raw:Parameters<typeof catalog>[0]){
     const sold=p.sellability==="out_of_stock"||!!id&&(!p.inStock||!p.variants[0]?.inStock||!(p.variants[0].availableQuantity>0));
     const eligible=!sold&&c.purchaseEnabled&&p.sellability==="purchasable"&&p.variants[0]?.purchaseEnabled;
     const subtitle=id==="07"&&c.subtitle==="10 mL × 10"?"洗护各 5 条 · 每条 10 mL":c.subtitle;
-    return {...c,category,sold,eligible,parts:(parts[id]||[]).map((name,index)=>({name,key:name+index})),short:shortNames[id]||c.name,
+    return {...c,category,sold,eligible,parts:catalogParts(id),short:shortNames[id]||c.name,
       nameParts:displayParts(c.name),subtitleParts:displayParts(subtitle||""),giftParts:displayParts(c.gift||"")};
   });
 }

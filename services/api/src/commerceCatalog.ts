@@ -1,4 +1,4 @@
-import {offerImage,checkOffer,mappedOffer} from './aigerongCatalog.js';
+import {publicStockSql,offerImage,checkOffer,mappedOffer} from './aigerongCatalog.js';
 import { createHash, randomUUID } from "node:crypto";
 import type pg from "pg";
 import type { Capability } from "@cisme/contracts";
@@ -170,7 +170,7 @@ export class CommerceCatalogService {
       ORDER BY updated_at DESC,id DESC LIMIT $3`, [cursor?.at ?? null, cursor?.id ?? null, limit + 1]);
     const hasMore = page.rows.length > limit; const products = page.rows.slice(0, limit);
     const skus = products.length ? (await this.pool.query<SkuRow>(`SELECT s.*,p.id price_id,p.currency,p.amount_cents price_cents,p.version price_version,
-      i.stock_on_hand,i.reserved_quantity,i.version inventory_version,i.updated_at inventory_updated_at FROM catalog_sku s JOIN catalog_price p ON p.sku_id=s.id
+      ${publicStockSql} AS stock_on_hand,i.reserved_quantity,i.version inventory_version,i.updated_at inventory_updated_at FROM catalog_sku s JOIN catalog_price p ON p.sku_id=s.id
       JOIN catalog_inventory_level i ON i.sku_id=s.id WHERE s.product_id=ANY($1::uuid[]) AND s.active=true ORDER BY s.product_id,s.sort_order,s.id`, [products.map((row) => row.id)])).rows : [];
     const available=this.checkoutAvailable()&&(!this.publicCheckoutAvailability||await this.publicCheckoutAvailability());
     return { version: 3, source: "cisme_catalog", checkoutEnabled: available, items: products.map((row) => mapProduct(this.environment,row, skus, available,false,Boolean(this.formalAvailability))),
@@ -183,7 +183,7 @@ export class CommerceCatalogService {
       AND publication_status='published' AND qualification_status='eligible'`, [code]);
     if (!product.rows[0]) throw new DomainError("CATALOG_PRODUCT_NOT_FOUND", "Product is not available in the catalog", 404);
     const skus = await this.pool.query<SkuRow>(`SELECT s.*,p.id price_id,p.currency,p.amount_cents price_cents,p.version price_version,
-      i.stock_on_hand,i.reserved_quantity,i.version inventory_version,i.updated_at inventory_updated_at FROM catalog_sku s JOIN catalog_price p ON p.sku_id=s.id
+      ${publicStockSql} AS stock_on_hand,i.reserved_quantity,i.version inventory_version,i.updated_at inventory_updated_at FROM catalog_sku s JOIN catalog_price p ON p.sku_id=s.id
       JOIN catalog_inventory_level i ON i.sku_id=s.id WHERE s.product_id=$1 AND s.active=true ORDER BY s.sort_order,s.id`, [product.rows[0].id]);
     const available=this.checkoutAvailable()&&(!this.publicCheckoutAvailability||await this.publicCheckoutAvailability());
     return mapProduct(this.environment,product.rows[0], skus.rows, available,false,Boolean(this.formalAvailability));

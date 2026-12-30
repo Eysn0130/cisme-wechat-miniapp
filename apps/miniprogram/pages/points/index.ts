@@ -10,8 +10,12 @@ import {clientOperationKey,memberAddresses,type CheckoutAddress} from '../../ser
 import {pointRuleRows,type RuleRow} from "./rules";
 import {readMyPoints,readPointsClub,readPointsGifts,readMyRedemptions,redemptionLabels,type PointsTask,type PointRules,type PointsSnapshot,type PointsClub,type PointsGift,type PointsRedemption} from '../../services/points';
 import {pendingPointsGift,preparePointsGift,dispatchPointsGift,inspectPointsGift} from '../../services/points-gift-recovery';
-import {nativeCatalogImage} from '../../services/catalog';
+import {catalogEdition,catalogParts,nativeCatalogImage} from '../../services/catalog';
 import {beijingDateParts} from '../../services/business-time';
+function redemptionView(r:PointsRedemption){
+ const packing=r.warehouseManaged&&r.state==='placed'&&r.canCancel===false;
+ return {...r,stateLabel:packing?'备货中':r.state==='shipped'&&r.signedAt?'已签收':redemptionLabels[r.state]??'状态待核对'};
+}
 type GuideTaskRow=PointsTask&{complete:boolean;statusLabel:string;actionLabel:string};
 type GiftTrackEvent={time:string;label:string;message:string};
 type GiftTrackReply={status:'available'|'empty'|'unavailable';events:GiftTrackEvent[]};
@@ -126,13 +130,18 @@ Page({
   if(!this.data.guideMode&&(!quiet||this.data.giftError)){
    reads.push(Promise.allSettled([readPointsGifts(this),readMyRedemptions(null,this)]).then(([gifts,redemptions])=>{
     if(!this.current(attempt))return;
-    const offers=gifts.status==='fulfilled'&&gifts.value.enabled?gifts.value.items.map(g=>({...g,image:g.image?nativeCatalogImage(g.image):null,stockLabel:g.availableQuantity<1?'暂时兑完':'剩余 '+g.availableQuantity+' 份'})):[];
+    const offers=gifts.status==='fulfilled'&&gifts.value.enabled?gifts.value.items.map(g=>{
+     const edition=catalogEdition(g.productCode);
+     const parts=edition==='07'?[]:catalogParts(edition);
+     return {...g,parts,image:!parts.length&&g.image?nativeCatalogImage(g.image):null,
+       stockLabel:g.availableQuantity<1?'暂时兑完':'剩余 '+g.availableQuantity+' 份'};
+    }):[];
     const chosen=this.data.giftSelected;
     const offer=chosen&&offers.find(g=>g.skuId===chosen.skuId&&g.version===chosen.version&&g.policyVersion===chosen.policyVersion&&g.points===chosen.points);
     this.setData({gifts:offers,...(chosen?(offer&&offer.availableQuantity>=this.data.giftQuantity
      ?{giftSelected:offer}
      :{giftSelected:null,actionError:gifts.status==='rejected'?'兑换信息暂时无法核对。':'礼品或库存已变化，请重新选择。'}):{})});
-    if(redemptions.status==='fulfilled')this.setData({redemptionsCursor:redemptions.value.nextCursor,redemptionsError:'',redemptions:redemptions.value.items.map(r=>({...r,stateLabel:r.state==='shipped'&&r.signedAt?'已签收':redemptionLabels[r.state]??'状态待核对'}))});
+    if(redemptions.status==='fulfilled')this.setData({redemptionsCursor:redemptions.value.nextCursor,redemptionsError:'',redemptions:redemptions.value.items.map(redemptionView)});
     this.setData({giftError:gifts.status==='rejected'||redemptions.status==='rejected'?'兑换商品或记录暂时无法更新。':''});
    }));
   }
@@ -154,6 +163,7 @@ Page({
    this.setData({giftSelected:null,actionError:this.data.recoveryPending?'请先核对上次兑换。':'当前暂不可兑换。'});
   }
   if(!this.hasReadError())this.readFailures=0;
+  if(this.data.redemptions.some(r=>r.warehouseManaged&&r.state==='placed'))this.watchGifts();
   this.scheduleSync();
  },
  selectSection(e:WechatMiniprogram.TouchEvent){
@@ -210,7 +220,7 @@ Page({
  async moreRedemptions(){const cursor=this.data.redemptionsCursor;if(!cursor||!this.current()||this.data.redemptionsLoading||this.data.loading||this.data.busy||this.data.giftError)return;const attempt=this.data.loadAttempt;this.setData({redemptionsLoading:true,redemptionsError:''});try{const next=await readMyRedemptions(cursor,this);if(!this.current(attempt)||cursor!==this.data.redemptionsCursor)return;
    if(next.nextCursor===cursor)throw Error('REDEMPTION_CURSOR_STALLED');
    const ids=new Set(this.data.redemptions.map(r=>r.id));
-   this.setData({redemptions:this.data.redemptions.concat(next.items.filter(r=>{if(ids.has(r.id))return false;ids.add(r.id);return true;}).map(r=>({...r,stateLabel:r.state==='shipped'&&r.signedAt?'已签收':redemptionLabels[r.state]??'状态待核对'}))),redemptionsCursor:next.nextCursor});}catch{if(this.current(attempt))this.setData({redemptionsError:'更多兑换记录暂时无法加载。'});}finally{if(this.current(attempt))this.setData({redemptionsLoading:false});}},
+   this.setData({redemptions:this.data.redemptions.concat(next.items.filter(r=>{if(ids.has(r.id))return false;ids.add(r.id);return true;}).map(redemptionView)),redemptionsCursor:next.nextCursor});}catch{if(this.current(attempt))this.setData({redemptionsError:'更多兑换记录暂时无法加载。'});}finally{if(this.current(attempt))this.setData({redemptionsLoading:false});}},
  closeGift(){if(!this.data.busy)this.setData({giftSelected:null});},chooseAddress(e:WechatMiniprogram.TouchEvent){if(!this.data.busy)this.setData({selectedAddressId:String(e.currentTarget.dataset.id)});},
  async redeemGift(){if(!this.current()||this.data.loading||this.data.busy||this.data.recoveryPending||!this.data.giftSelected||this.data.clubError||!this.data.club?.enabled||!this.data.points||this.data.error||this.data.giftTotal>this.data.points.projection.available)return;if(this.data.addressesState!=='ready')return;const gift=this.data.giftSelected,address=this.data.addresses.find(a=>a.id===this.data.selectedAddressId);if(!address){this.setData({actionError:'请先添加并选择收货地址。'});return;}const attempt=this.data.loadAttempt;this.setData({busy:true,actionError:''});
   try{const command=preparePointsGift(this.data.club.memberId,{skuId:gift.skuId,offerVersion:gift.version,policyVersion:gift.policyVersion,expectedPoints:gift.points,quantity:this.data.giftQuantity,addressId:address.id,addressVersion:address.version});await dispatchPointsGift(command);if(this.current(attempt)){this.setData({busy:false,giftSelected:null,actionStatus:'兑换已完成，可在兑换记录中查看发货进度。'});await this.load();}}
@@ -227,11 +237,28 @@ Page({
  },
  async loadGiftTracking(e:WechatMiniprogram.TouchEvent){
   const id=String(e.currentTarget.dataset.id);
-  watchVisibleParcel(this,async()=>{
-    const active=this.data.giftTracking;
-    if(active&&this.current()&&!this.data.busy&&!this.data.navigating)await this.refreshGiftTracking(active.id);
-  });
+  this.watchGifts();
   await this.refreshGiftTracking(id);
+ },
+ watchGifts(){
+  watchVisibleParcel(this,()=>this.updateVisibleGifts());
+ },
+ async updateVisibleGifts(){
+  const attempt=this.data.loadAttempt;
+  const ready=()=>this.current(attempt)&&!this.data.busy&&!this.data.navigating&&!this.data.giftSelected
+    &&!this.data.redemptionsLoading&&!this.syncing;
+  if(!ready())return;
+  if(this.data.section==='gifts'&&this.data.redemptions.some(r=>r.warehouseManaged&&r.state==='placed')){
+   const next=await readMyRedemptions(null,this);
+   if(!ready()||this.data.section!=='gifts')return;
+   const updates=new Map(next.items.map(x=>[x.id,x]));
+   this.setData({redemptions:this.data.redemptions.map(r=>{
+    const fresh=updates.get(r.id);
+    return fresh&&fresh.version>=r.version?redemptionView(fresh):r;
+   })});
+  }
+  const active=this.data.giftTracking;
+  if(active&&ready())await this.refreshGiftTracking(active.id);
  },
  async refreshGiftTracking(giftId:string){
   const row=this.data.redemptions.find(item=>item.id===giftId);
@@ -268,11 +295,11 @@ Page({
  },
  async giftAction(e:WechatMiniprogram.TouchEvent){if(!this.current()||this.data.busy||this.data.loading)return;
   const id=String(e.currentTarget.dataset.id),action=String(e.currentTarget.dataset.action),r=this.data.redemptions.find(x=>x.id===id);
-  if(!r||!(action==='cancel'&&r.state==='placed'||action==='receive'&&r.state==='shipped'||action==='request_return'&&['shipped','received'].includes(r.state)))return;
+  if(!r||!(action==='cancel'&&r.state==='placed'&&r.canCancel!==false||action==='receive'&&r.state==='shipped'||action==='request_return'&&['shipped','received'].includes(r.state)))return;
   const attempt=this.data.loadAttempt;this.setData({busy:true});
-  const answer=await wx.showModal({title:action==='cancel'?'取消这笔礼品兑换？':action==='receive'?'已收到这份礼品？':'申请退回礼品？',content:action==='cancel'?'发货前取消会退回这笔兑换的原积分。':action==='receive'?'请在本人实际收到礼品后确认。':'请联系客服确认退货地址；工作人员收到并核对后退回原积分。',confirmText:'确认'}).catch(()=>({confirm:false}));
+  const answer=await wx.showModal({title:action==='cancel'?'取消这笔礼品兑换？':action==='receive'?'已收到这份礼品？':'申请退回礼品？',content:action==='cancel'?'取消成功后将按规则退回积分。':action==='receive'?'请在本人实际收到礼品后确认。':'请联系客服确认退货地址；工作人员收到并核对后退回原积分。',confirmText:'确认'}).catch(()=>({confirm:false}));
   if(!this.current(attempt))return;
-  if(!answer.confirm||this.giftRecheckPending||!this.data.redemptions.some(row=>row.id===id&&row.version===r.version&&row.state===r.state)){
+  if(!answer.confirm||this.giftRecheckPending||!this.data.redemptions.some(row=>row.id===id&&row.version===r.version&&row.state===r.state&&(action!=='cancel'||row.canCancel!==false))){
    this.setData({busy:false,...(answer.confirm&&this.giftRecheckPending?{actionError:'兑换状态已变化，请核对最新记录。'}:{})});
    await this.recheckGiftsWhenIdle();return;
   }

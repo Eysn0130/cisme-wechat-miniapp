@@ -136,3 +136,25 @@ it.each(['confirm','cancel','posted','failed'] as const)('does not let an obsole
  expect(m.request.mock.calls.filter(([call])=>call.method==='POST')).toHaveLength(submitted?1:0);
  expect(m.request.mock.calls.filter(([call])=>call.path==='/v1/me/points/redemptions')).toHaveLength(2);
 });
+it('shows just the two redeemed bottles, and follows the handoff without permitting a late cancellation',async()=>{
+ const placed={id:'r1',warehouseManaged:true,canCancel:true,state:'placed',version:1};
+ let record:any=placed;
+ const original=m.request.getMockImplementation()!;
+ m.request.mockImplementation(async(options:any)=>{
+  if(options.path==='/v1/me/points/redemptions')return {items:[record],nextCursor:null};
+  if(options.path==='/v1/me/points/gifts')return {enabled:true,items:[{productCode:'aigerong-v4-06',skuId:'sku',availableQuantity:2}]};
+  return original(options);
+ });
+ page.onShow();await flush();page.setData({section:'gifts'});
+ expect(page.data.gifts[0].parts.map((p:any)=>p.name)).toEqual(['serum','serum']);
+ expect(page.data.redemptions[0].stateLabel).toBe('待发货');
+ record={...record,canCancel:false,version:2};
+ await page.updateVisibleGifts();
+ expect(page.data.redemptions[0].stateLabel).toBe('备货中');
+ await page.giftAction({currentTarget:{dataset:{id:'r1',action:'cancel'}}});
+ expect(m.request.mock.calls.every(([arg])=>!arg.path.endsWith('/cancel'))).toBe(true);
+ record={...record,state:'shipped',version:3,carrierName:'圆通速递',trackingNumber:'YT000000TEST'};
+ await page.updateVisibleGifts();
+ expect(page.data.redemptions[0]).toMatchObject({stateLabel:'已发货',trackingNumber:'YT000000TEST'});
+ page.onHide();
+});

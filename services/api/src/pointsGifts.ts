@@ -1,4 +1,5 @@
-import {mappedOffer,offerImage,unverifiedReleases} from './aigerongCatalog.js';
+import {pointsBodyOnly,pointsWarehouseSeed,pointsWarehouseView,publicPointsItem} from './pointsWarehouse.js';
+import {mappedOffer,offerImage,unverifiedReleases,publicStockSql} from './aigerongCatalog.js';
 import {giftAutoReceiptAt} from './rewardLedger.js';
 import {createHash,randomUUID} from 'node:crypto';
 import type pg from 'pg';
@@ -22,17 +23,17 @@ type Lot={id:string;grant_id:string;available_amount:number;expires_at:Date|null
 export class PointsGiftService{
  constructor(private pool:pg.Pool,private authority:AuthorityService,private addresses:DeliveryAddressService,private environment:string,
   private queryTracking?:ParcelLookup){}
- private view(r:any){return {id:r.id,skuId:r.sku_id,quantity:r.quantity,pointsCost:r.points_cost,item:r.item_snapshot,state:r.state,version:r.version,
+ private view(r:any){return {id:r.id,skuId:r.sku_id,quantity:r.quantity,pointsCost:r.points_cost,item:publicPointsItem(r.item_snapshot),...pointsWarehouseView(r),state:r.state,version:r.version,
    signedAt:r.jd_signed_at??null,autoReceiptAt:r.state==='shipped'?giftAutoReceiptAt(r.jd_signed_at):null,
    carrierName:r.carrier_name,...(r.carrier_code?{carrierCode:r.carrier_code}:{}),trackingNumber:r.tracking_number,createdAt:r.created_at,updatedAt:r.updated_at};}
  async offers(memberId:string|undefined,now=new Date(),management=false){
   const member=owner(memberId);if(management)await this.authority.require(member,'commerce.product.manage');return transaction(this.pool,async c=>{await lockPointWallet(c,member,true);const policy=await activePointPolicy(c,now);
    const rows=(await c.query(`SELECT p.code AS product_code,s.code AS sku_code,s.id AS sku_id,p.id AS product_id,p.version AS product_version,effective_shopping_points_multiplier(p.id,$3::timestamptz) AS shopping_points_multiplier,p.points_promotion_starts_at,p.points_promotion_ends_at,p.points_discount_enabled,p.publication_status,p.qualification_status,p.name,p.image_path,s.label,s.version AS sku_version,s.points_price,s.points_redeemable,s.points_member_limit,(pr.version+s.version-1) AS version,pr.amount_cents AS unit_price_cents,
-    GREATEST(0,i.stock_on_hand-i.reserved_quantity)::int AS available_quantity
+    GREATEST(0,${publicStockSql}-i.reserved_quantity)::int AS available_quantity
     FROM catalog_sku s JOIN catalog_product p ON p.id=s.product_id JOIN catalog_price pr ON pr.sku_id=s.id
     JOIN catalog_inventory_level i ON i.sku_id=s.id WHERE ($2::boolean OR p.qualification_status='eligible' AND p.publication_status='published' AND s.active AND s.points_redeemable)
      AND ($1::boolean OR p.source_kind='admin') ORDER BY p.created_at DESC,p.id,s.sort_order,s.id`,[this.environment==='test'||management,management,now])).rows;
-   return {enabled:Boolean(policy),items:policy?rows.filter(r=>management||mappedOffer(r.product_code,r.sku_code,r.unit_price_cents)).map(r=>({publicationStatus:r.publication_status,qualificationStatus:r.qualification_status,productId:r.product_id,productVersion:r.product_version,shoppingPointsMultiplier:r.shopping_points_multiplier,promotionStartsAt:r.points_promotion_starts_at,promotionEndsAt:r.points_promotion_ends_at,discountEnabled:r.points_discount_enabled,skuVersion:r.sku_version,redeemable:r.points_redeemable,memberLimit:r.points_member_limit,skuId:r.sku_id,name:r.name,label:r.label,image:offerImage(r.product_code,r.image_path,this.environment),
+   return {enabled:Boolean(policy),items:policy?rows.filter(r=>management||mappedOffer(r.product_code,r.sku_code,r.unit_price_cents)).map(r=>({publicationStatus:r.publication_status,qualificationStatus:r.qualification_status,productId:r.product_id,productVersion:r.product_version,shoppingPointsMultiplier:r.shopping_points_multiplier,promotionStartsAt:r.points_promotion_starts_at,promotionEndsAt:r.points_promotion_ends_at,discountEnabled:r.points_discount_enabled,skuVersion:r.sku_version,redeemable:r.points_redeemable,memberLimit:r.points_member_limit,skuId:r.sku_id,name:r.name,label:r.label,productCode:r.product_code,image:!management&&pointsBodyOnly(r.product_code)?null:offerImage(r.product_code,r.image_path,this.environment),
     points:r.points_price??this.unitPoints(r.unit_price_cents,policy.rules.pointsPerYuan),version:r.version,policyVersion:policy.version,availableQuantity:r.available_quantity})):[]};
   });
  }
@@ -83,6 +84,7 @@ export class PointsGiftService{
    if(offer.version!==args.offerVersion||policy.version!==args.policyVersion||unitPoints!==args.expectedPoints)fail('POINTS_OFFER_CHANGED','商品价格或积分规则已有更新，请重新确认',409);
    const cost=int(unitPoints*args.quantity,1,2147483647),wallet=await lockPointWallet(c,member,true);
    if(wallet.debt||wallet.available<cost)fail('POINTS_INSUFFICIENT','可用积分不足或存在待冲抵欠分',409);
+   const redemptionId=randomUUID(),route=await pointsWarehouseSeed(c,this.environment,redemptionId,offer,now);
    const address=await this.addresses.checkoutSnapshot(c,member,args.addressId,args.addressVersion);const fulfillment=launchFulfillmentPolicy(address.payload);
    if(offer.product_code.startsWith('aigerong-v4-')){
     const level=(await c.query('SELECT stock_on_hand-reserved_quantity AS available FROM catalog_inventory_level WHERE sku_id=$1 FOR UPDATE',[args.skuId])).rows[0];
@@ -92,11 +94,11 @@ export class PointsGiftService{
    const stock=await c.query(`UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand-$2,version=version+1,updated_by=$3,updated_at=$4
     WHERE sku_id=$1 AND stock_on_hand-reserved_quantity>=$2 RETURNING sku_id`,[args.skuId,args.quantity,`member:${member}`,now]);
    if(!stock.rowCount)fail('POINTS_GIFT_SOLD_OUT','礼品库存不足，请重新选择',409);
-   const redemptionId=randomUUID(),sealed=this.addresses.sealOrderSnapshot(member,redemptionId,address.payload);
+   const sealed=this.addresses.sealOrderSnapshot(member,redemptionId,address.payload);
    const row=(await c.query(`INSERT INTO member_points_redemption(id,member_id,sku_id,policy_version,offer_version,quantity,points_cost,item_snapshot,
     encrypted_address,address_hmac,key_version,operation_id,request_sha256,created_at,updated_at)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$14) RETURNING *`,[redemptionId,member,args.skuId,policy.version,offer.version,args.quantity,cost,
-    {name:offer.name,label:offer.label,image:offerImage(offer.product_code,offer.image_path,this.environment),unitPoints,cashPriceCents:Number(offer.unit_price_cents),pointsPerYuan:policy.rules.pointsPerYuan,fulfillmentPolicy:fulfillment},sealed.encryptedPayload,sealed.payloadHmac,sealed.keyVersion,operation,fingerprint,now])).rows[0];
+    {...route,productCode:offer.product_code,name:offer.name,label:offer.label,image:pointsBodyOnly(offer.product_code)?null:offerImage(offer.product_code,offer.image_path,this.environment),unitPoints,cashPriceCents:Number(offer.unit_price_cents),pointsPerYuan:policy.rules.pointsPerYuan,fulfillmentPolicy:fulfillment},sealed.encryptedPayload,sealed.payloadHmac,sealed.keyVersion,operation,fingerprint,now])).rows[0];
    const tx=(await pointTransaction(c,member,`gift-spend:${redemptionId}`,'spend',now,'纯积分礼品兑换',policy.version))!;
    const lots=(await c.query<Lot>(`SELECT l.* FROM points_lot l JOIN points_grant g ON g.id=l.grant_id WHERE g.member_id=$1 AND l.available_amount>0 AND NOT g.blocked_for_use
     ORDER BY l.expires_at NULLS LAST,l.id FOR UPDATE OF l`,[member])).rows;let remaining=cost;
@@ -177,9 +179,13 @@ export class PointsGiftService{
    if(r.version!==version)fail('POINTS_GIFT_CHANGED','兑换状态已有更新，请重新核对',409);
    const next:Record<string,[string,string]>={cancel:['placed','cancelled'],ship:['placed','shipped'],receive:['shipped','received'],request_return:[r.state==='shipped'?'shipped':'received','return_requested'],return_received:['return_requested','returned']};
    if(r.state!==next[action]![0])fail('POINTS_GIFT_STATE_INVALID','当前状态不能执行此操作',409);
+   const ownership=pointsWarehouseView(r);
+   if(action==='ship'&&ownership.warehouseManaged)fail('POINTS_WAREHOUSE_MANAGED','已由云仓安排发货',409);
+   if(action==='cancel'&&!ownership.canCancel)fail('POINTS_WAREHOUSE_LOCKED','已进入发货流程，无法取消兑换',409);
    const parcel=action==='ship'?deliveryParcel(b,{requireCode:false,trackingLimit:80,problem:'POINTS_GIFT_TRACKING_REQUIRED'}):undefined;
    if(action==='cancel'||action==='return_received')await this.refund(c,r,now,action==='cancel');
-   const updated=(await c.query(`UPDATE member_points_redemption SET state=$2,version=version+1,updated_at=$3,
+   const updated=(await c.query(`UPDATE member_points_redemption SET state=$2,version=version+1,
+    updated_at=CASE WHEN $2='cancelled' AND item_snapshot ? 'wdt' THEN clock_timestamp() ELSE $3 END,
     carrier_name=COALESCE($4,carrier_name),tracking_number=COALESCE($5,tracking_number),carrier_code=COALESCE($6,carrier_code)
     WHERE id=$1 RETURNING *`,[redemptionId,next[action]![1],now,parcel?.carrierName??null,parcel?.trackingNumber??null,parcel?.carrierCode||null])).rows[0];
    await c.query(`INSERT INTO member_points_redemption_event(redemption_id,action,operation_id,actor_member_id,request_sha256,reason,occurred_at)
@@ -196,7 +202,7 @@ export class PointsGiftService{
    await returnSpentMemberLot(c,r.member_id,a.lot_id,a.amount,tx,now,policy?.rules.refundGraceDays??30,{redemptionId:r.id});
    await c.query('UPDATE member_points_gift_allocation SET returned=true WHERE redemption_id=$1 AND lot_id=$2',[r.id,a.lot_id]);
   }
-  if(restock)await c.query(`UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+$2,version=version+1,updated_by='points:gift-return',updated_at=$3 WHERE sku_id=$1`,[r.sku_id,r.quantity,now]);
+  if(restock)await c.query(`UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+$2,version=version+1,updated_by='points:gift-return',updated_at=clock_timestamp() WHERE sku_id=$1`,[r.sku_id,r.quantity]);
   // Returned parcels are not presumed resellable. Stock is restored only for
   // cancellation before dispatch; inspected returns use existing stock controls.
   await offsetPointDebt(c,r.member_id,tx,now);

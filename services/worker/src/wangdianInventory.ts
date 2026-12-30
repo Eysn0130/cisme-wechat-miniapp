@@ -21,7 +21,7 @@ type Snapshot = {
 };
 type Level = {
   code:string; stock_on_hand:number; reserved_quantity:number; pending:number;
-  reservedOrders?:number; pendingOrders?:number;
+  reservedOrders?:number; pendingOrders?:number; pendingBodyOnly?:number;
 };
 type LockedLevel = Level & { sku_id: string; version: number; retired:boolean };
 type Report = { observed: number; lowered: number; warnings: string[] };
@@ -84,7 +84,9 @@ export function wdtInventoryPlan(levels: Level[], available: ReadonlyMap<string,
   if (levels.length !== codes.length || codes.some(code => levels.filter(l => l.code === code).length !== 1) ||
       levels.some(l => units(l.stock_on_hand) === undefined || units(l.reserved_quantity) === undefined ||
         units(l.pending) === undefined || l.stock_on_hand < l.reserved_quantity ||
-        invalidCount(l.reservedOrders,l.reserved_quantity) || invalidCount(l.pendingOrders,l.pending)) ||
+        units(l.pendingBodyOnly??0)===undefined || (l.pendingBodyOnly??0)>l.pending ||
+        (!!l.pendingBodyOnly && !mapping[l.code]?.offer) ||
+        invalidCount(l.reservedOrders,l.reserved_quantity) || invalidCount(l.pendingOrders,l.pending-(l.pendingBodyOnly??0))) ||
       required.some(spec => units(available.get(spec)) === undefined))
     return { targets, warnings: ['WDT_STOCK_MAPPING_INCOMPLETE'] };
   const needs = new Map<string, Array<{ code: string; perUnit: number; committed: number }>>();
@@ -93,8 +95,10 @@ export function wdtInventoryPlan(levels: Level[], available: ReadonlyMap<string,
     if (level.pending) warnings.add('WDT_STOCK_PENDING_DISPATCH');
     targets.set(level.code, level.stock_on_hand - level.reserved_quantity);
     const ordered = level.pending + level.reserved_quantity;
+    const promotional = level.pending - (level.pendingBodyOnly ?? 0);
     const giftSets = sku.offer?.giftBasis==='order'
-      ? (level.pendingOrders ?? level.pending)+(level.reservedOrders ?? level.reserved_quantity) : ordered;
+      ? (level.pendingOrders ?? promotional)+(level.reservedOrders ?? level.reserved_quantity)
+      : promotional+level.reserved_quantity;
     const paid = [{specNo:sku.specNo,quantity:sku.offer?.primaryUnits??1},...(sku.offer?.parts ?? [])];
     for (const part of [...paid,...sku.gifts]) {
       const uses = needs.get(part.specNo) ?? [];
@@ -166,7 +170,10 @@ async function lower(client: DbClient, actor: string, level: LockedLevel, after:
 
 async function readCapacity(client:DbClient, rows:Snapshot[], mapping:typeof cismeWdtMapping) {
   const required = requiredSpecs(mapping);
-  const codes = Object.keys(mapping);
+  // A rolled-back five-offer grant must also see any residual stock or
+  // outstanding dispatches for 06. Only a completely idle unapproved offer
+  // can be omitted from the plan after acquiring the same inventory locks.
+  const codes = [...new Set([...Object.keys(mapping), ...Object.keys(cismeWdtV4DoubleMapping)])];
   const physicalCodes = cismeWdtStockProducts.filter(p => required.includes(p.specNo)).map(p => p.specId);
   const physical = rows.filter(r => r.source === 'warehouse' && required.includes(r.spec_no));
   const at = physical[0]?.observed_at;
@@ -185,17 +192,28 @@ async function readCapacity(client:DbClient, rows:Snapshot[], mapping:typeof cis
   // redemptions use these same rows. Don't release an outbound hold for a
   // shipment that happened after the external observation began.
   const skuIds = levels.map(l=>l.sku_id);
-  const pending = (await client.query<{ sku_id: string; quantity: string; orders: string }>(`
-    SELECT sku_id,sum(quantity) AS quantity,sum(orders) AS orders FROM (
-    SELECT l.sku_id,l.quantity,1 AS orders FROM commerce_order_line l JOIN commerce_order o ON o.id=l.order_id
+  // Only newly bound pure-point redemptions exclude promotional gifts. Keep
+  // the conservative per-unit reservation for historical or unbound rows.
+  const pending = (await client.query<{ sku_id: string; quantity: string; orders: string; body_only: string }>(`
+    SELECT sku_id,sum(quantity) AS quantity,sum(orders-body_only) AS orders,sum(body_only) AS body_only FROM (
+    SELECT l.sku_id,l.quantity,1 AS orders,0 AS body_only FROM commerce_order_line l JOIN commerce_order o ON o.id=l.order_id
     WHERE l.sku_id=ANY($1::uuid[]) AND o.status='paid' AND o.transaction_source_kind='verified_commerce'
       AND NOT EXISTS(SELECT 1 FROM commerce_shipment s WHERE s.order_id=o.id AND s.created_at<=$2)
       AND NOT EXISTS(SELECT 1 FROM commerce_wdt_trade w WHERE w.order_id=o.id AND w.state='intercepted')
       AND NOT EXISTS(SELECT 1 FROM commission_refund_intent i WHERE i.order_id=o.id AND i.state='succeeded'
         AND i.refund_cents=o.total_cents)
     UNION ALL
-    SELECT sku_id,quantity,quantity AS orders FROM member_points_redemption WHERE sku_id=ANY($1::uuid[])
-      AND (state='placed' OR (state IN ('shipped','received','return_requested') AND updated_at>$2))
+    SELECT g.sku_id,g.quantity,g.quantity AS orders,CASE WHEN
+      g.item_snapshot @> '{"wdt":{"v":1}}' AND g.item_snapshot#>>'{wdt,tid}'='CP'||upper(replace(g.id::text,'-',''))
+      AND g.item_snapshot#>>'{wdt,skuCode}'=s.code AND s.code ~ '^AIGERONG_V4_0[1-6]$'
+      AND g.item_snapshot#>>'{wdt,productCode}'='aigerong-v4-'||right(s.code,2)
+      AND g.item_snapshot->>'productCode'=g.item_snapshot#>>'{wdt,productCode}'
+      AND EXISTS(SELECT FROM commerce_wdt_route b WHERE b.active AND b.scope=g.item_snapshot#>>'{wdt,scope}'
+        AND b.start_at<=g.created_at AND g.item_snapshot#>>'{wdt,startAt}'=
+        to_char(b.start_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+      THEN g.quantity ELSE 0 END AS body_only
+    FROM member_points_redemption g JOIN catalog_sku s ON s.id=g.sku_id WHERE g.sku_id=ANY($1::uuid[])
+      AND (g.state='placed' OR (g.state IN ('shipped','received','return_requested') AND g.updated_at>$2))
     ) held GROUP BY sku_id`, [skuIds, at])).rows;
   const reserved = (await client.query<{ sku_id:string; quantity:string; orders:string }>(`
     SELECT sku_id,sum(quantity) AS quantity,count(*) AS orders FROM commerce_inventory_reservation
@@ -204,11 +222,12 @@ async function readCapacity(client:DbClient, rows:Snapshot[], mapping:typeof cis
     const paid=pending.find(row=>row.sku_id===level.sku_id);
     const active=reserved.find(row=>row.sku_id===level.sku_id);
     level.pending = Number(paid?.quantity ?? 0);
+    level.pendingBodyOnly = Number(paid?.body_only ?? 0);
     if (paid) level.pendingOrders=Number(paid.orders);
     // Do not under-reserve when a legacy hold cannot be attributed.
     if (active && Number(active.quantity)===level.reserved_quantity) level.reservedOrders=Number(active.orders);
   }
-  return {levels,available};
+  return {levels:levels.filter(l=>Object.hasOwn(mapping,l.code)||l.stock_on_hand||l.pending),available};
 }
 
 /** Plan one initial allocation inside the caller's serializable catalog
@@ -330,8 +349,8 @@ export async function refreshWdtInventory(pool: pg.Pool, call: WdtCall, target: 
     }
     if(needsConfirmation&&!confirmed)return null;
     const report:Report={observed:verified.length,lowered:0,warnings:[]};
-    for(const row of verified)await save(client,key,row);
-    await reconcile(client,pool,target,[...verified,...saved.filter(s=>s.source==='shop')],report);
+    const applied=await reconcile(client,pool,target,[...verified,...saved.filter(s=>s.source==='shop')],report);
+    for(const row of verified)await save(client,key,{...row,applied});
     return report;
   });
   const initial=await commit(false);

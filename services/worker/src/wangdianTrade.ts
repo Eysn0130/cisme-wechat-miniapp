@@ -37,6 +37,7 @@ type Item = {
 const code = /^[A-Za-z0-9._:-]{1,40}$/;
 const orderNumber = /^CM\d{8}[A-Z0-9]{12}$/;
 export const wdtSampleNumber = /^CS[A-F0-9]{32}$/;
+export const wdtPointsNumber = /^CP[A-F0-9]{32}$/;
 function check(condition: unknown, reason: string): asserts condition {
   if (!condition) throw new DomainError(reason, '云仓订单数据需核对', reason.endsWith('_UNCONFIRMED') ? 502 : 409);
 }
@@ -173,7 +174,8 @@ function success(result: Record<string, unknown>) {
 }
 function validateTarget(shopId: string, {tid, paid}: WdtTradeCheck) {
   check(typeof shopId === 'string' && /^[1-9]\d{0,9}$/.test(shopId)
-    && typeof tid === 'string' && (orderNumber.test(tid) || wdtSampleNumber.test(tid) && paid === '0.00'),
+    && typeof tid === 'string' && (orderNumber.test(tid) ||
+      (wdtSampleNumber.test(tid) || wdtPointsNumber.test(tid)) && paid === '0.00'),
   'WDT_TARGET_INVALID');
 }
 
@@ -181,7 +183,7 @@ function validateTarget(shopId: string, {tid, paid}: WdtTradeCheck) {
  * A change count means an existing tid may have been updated; reconcile first. */
 export async function pushWdtTrade(call: WdtCall, shopId: string, trade: WdtTrade): Promise<void> {
   validateTarget(shopId, trade);
-  if (wdtSampleNumber.test(trade.tid)) {
+  if (wdtSampleNumber.test(trade.tid) || wdtPointsNumber.test(trade.tid)) {
     check(trade.post_amount === '0.00' && trade.cod_amount === '0.00' && trade.order_list.length > 0
       && trade.order_list.every(line => line.oid.startsWith(trade.tid + '-') && line.price === '0.00'
         && line.adjust_amount === '0.00' && line.share_discount === '0.00' && line.discount === '0.00'),
@@ -206,7 +208,8 @@ export type WdtTradeState = 'missing' | 'conflict' | 'matched' | 'shipped' | 'ca
 /** Y trade_query.php returns system orders. Missing after a push does not
  * exclude a pending platform order and is never permission to resubmit. */
 export async function queryWdtTrade(call: WdtCall, shopId: string, trade: WdtTradeCheck,
-  warehouseNo?: string, shipment?: Pick<WdtShipment, 'tradeId' | 'trackingNumber' | 'shippedAt' | 'logisticsType'>,
+  warehouseNo?: string, shipment?: Pick<WdtShipment, 'tradeId' | 'trackingNumber' | 'shippedAt' | 'logisticsType'> &
+    Partial<Pick<WdtShipment,'logisticsName'>>,
   submittedAftersale=false, parcelCheck?: { warehouseId: string; onShipped?:(row: WdtShipment)=>void }): Promise<WdtTradeState> {
   validateTarget(shopId, trade);
   const result = await call('trade_query', { shop_id: shopId, src_tid: trade.tid });
@@ -224,6 +227,8 @@ export async function queryWdtTrade(call: WdtCall, shopId: string, trade: WdtTra
     || !decimal(remote.paid, trade.paid) || !Array.isArray(remote.goods_list)
     || !trade.order_list.length || remote.goods_list.length !== trade.order_list.length) return 'conflict';
   const status = scalar(remote.trade_status);
+  if (wdtPointsNumber.test(trade.tid) && shipment &&
+      (!shipment.logisticsName || remote.logistics_name !== shipment.logisticsName)) return 'conflict';
   // A submitted return changes both header and line refund flags. This
   // exception can keep polling a pending intercept, never validate shipping.
   const pendingRefund = submittedAftersale && !shipment && scalar(remote.refund_status)==='1';

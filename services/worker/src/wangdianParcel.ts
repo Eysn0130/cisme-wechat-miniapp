@@ -45,7 +45,7 @@ function exactItems(list: unknown, trade: WdtTradeCheck) {
 function validReference(target: ParcelTarget, trade: WdtTradeCheck, trackingNumber: string, shippedAt: string) {
   return /^[1-9]\d{0,9}$/.test(target.shopId) && (id(target.warehouseId) || target.warehouseId === '0') &&
     typeof target.warehouseNo === 'string' && !!target.warehouseNo.trim() && target.warehouseNo.length <= 40 &&
-    /^(?:CM\d{8}[A-Z0-9]{12}|CS[A-F0-9]{32})$/.test(trade.tid) &&
+    /^(?:CM\d{8}[A-Z0-9]{12}|C[SP][A-F0-9]{32})$/.test(trade.tid) &&
     /^[A-Za-z0-9-]{6,64}$/.test(trackingNumber) && Number.isFinite(Date.parse(shippedAt)) &&
     new Date(shippedAt).toISOString() === shippedAt;
 }

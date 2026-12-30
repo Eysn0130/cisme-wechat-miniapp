@@ -28,30 +28,33 @@ const refunds=new VerifiedRefundInbox(pool,{merchantId,apiV3Key,
   platformKeys:new Map([["PUB_KEY_ID_3000000001",publicPem]])});
 let buyer:string,referrer:string,sku:string,product:string,codeId:string,ruleId:string,addressId:string;
 
-async function seedOrder(suffix:string,commissionBasis:number|null=10000,createdAt=new Date(),skuCode='VERIFIED_SKU'){
+async function seedOrder(suffix:string,commissionBasis:number|null=10000,createdAt=new Date(),skuCode='VERIFIED_SKU',
+  offer?:{productId:string;skuId:string;code:string;price:number}){
+  const price=offer?.price??10000,discount=price-10000;
+  const productId=offer?.productId??product,skuId=offer?.skuId??sku;
   const quoteId=randomUUID(),orderId=randomUUID(),number=`CM20260912${suffix.padStart(12,"0")}`;
   const now=createdAt,expires=new Date(now.getTime()+60*60_000);
   await pool.query(`INSERT INTO commerce_checkout_quote(id,member_id,product_id,sku_id,address_id,address_version,
     quantity,currency,unit_price_cents,subtotal_cents,member_discount_cents,shipping_cents,total_cents,
     pricing_rule_version,product_version,sku_version,price_version,status,idempotency_key,request_hash,
-    expires_at,consumed_at,created_at) VALUES($1,$2,$3,$4,$5,1,1,'CNY',10000,10000,0,0,10000,
+    expires_at,consumed_at,created_at) VALUES($1,$2,$3,$4,$5,1,1,'CNY',$11::int,$11::int,$12,0,10000,
     'fixture-r1',1,1,1,'consumed',$6,$7,$8,$9,$10)`,
-    [quoteId,buyer,product,sku,addressId,`payment-quote-${suffix}`,"a".repeat(64),expires,now,now]);
+    [quoteId,buyer,productId,skuId,addressId,`payment-quote-${suffix}`,"a".repeat(64),expires,now,now,price,discount]);
   await pool.query(`INSERT INTO commerce_order(id,order_number,member_id,source_quote_id,status,currency,
     subtotal_cents,member_discount_cents,shipping_cents,total_cents,pricing_rule_version,expires_at,
-    created_at,updated_at,transaction_source_kind) VALUES($1,$2,$3,$4,'pending_payment','CNY',10000,0,0,10000,
-    'fixture-r1',$5,$6,$6,'verified_commerce')`,[orderId,number,buyer,quoteId,expires,now]);
+    created_at,updated_at,transaction_source_kind) VALUES($1,$2,$3,$4,'pending_payment','CNY',$7,$8,0,10000,
+    'fixture-r1',$5,$6,$6,'verified_commerce')`,[orderId,number,buyer,quoteId,expires,now,price,discount]);
   await pool.query(`INSERT INTO commerce_payment_attempt(order_id,out_trade_no,member_id,payer_openid,
     app_id,merchant_id,amount_cents,currency,quote_id,pricing_rule_version,quote_price_version,expires_at)
     VALUES($1,$2,$3,'verified-buyer-openid',$4,$5,10000,'CNY',$6,'fixture-r1',1,$7)`,
     [orderId,number,buyer,appId,merchantId,quoteId,expires]);
   await pool.query(`INSERT INTO commerce_order_line(order_id,line_number,product_id,sku_id,product_code,
     product_name,sku_code,sku_label,quantity,unit_price_cents,line_subtotal_cents,line_discount_cents,
-    line_total_cents) VALUES($1,1,$2,$3,'verified-product','Verified fixture',$4,'One',1,10000,10000,0,10000)`,
-    [orderId,product,sku,skuCode]);
+    line_total_cents) VALUES($1,1,$2,$3,$5,'Verified fixture',$4,'One',1,$6::int,$6::int,$7,10000)`,
+    [orderId,productId,skuId,skuCode,offer?.code??"verified-product",price,discount]);
   await pool.query(`INSERT INTO commerce_inventory_reservation(order_id,sku_id,quantity,expires_at)
-    VALUES($1,$2,1,$3)`,[orderId,sku,expires]);
-  await pool.query(`UPDATE catalog_inventory_level SET reserved_quantity=reserved_quantity+1 WHERE sku_id=$1`,[sku]);
+    VALUES($1,$2,1,$3)`,[orderId,skuId,expires]);
+  await pool.query(`UPDATE catalog_inventory_level SET reserved_quantity=reserved_quantity+1 WHERE sku_id=$1`,[skuId]);
   if(commissionBasis!==null)await pool.query(`INSERT INTO commission_order_snapshot(order_id,buyer_member_id,referrer_member_id,
     referral_code_id,rate_rule_id,basis_points,cash_merchandise_cents,source_kind,created_at)
     VALUES($1,$2,$3,$4,$5,2000,$6,'verified_commerce',$7)`,[orderId,buyer,referrer,codeId,ruleId,commissionBasis,now]);
@@ -2089,4 +2092,33 @@ it('sends a verified order to Wangdiantong once, reconciles a lost reply, and pr
   expect((await pool.query('SELECT FROM commission_refund_intent WHERE order_id=$1',[candidate.id])).rowCount).toBe(0);
   expect(await level()).toBe(before);
   expect(noWechatIo).not.toHaveBeenCalled();
+});
+
+it('restores a verified unshipped V4 refund only once and never releases a possible external order',async()=>{
+  const productId=randomUUID(),skuId=randomUUID(),code='aigerong-v4-02',skuCode='AIGERONG_V4_02';
+  await pool.query(`INSERT INTO catalog_product(id,code,name,source_kind,qualification_status,
+    publication_status,created_by,updated_by,published_at) VALUES($1,$2,'Synthetic shampoo',
+    'admin','eligible','published','fixture','fixture',now())`,[productId,code]);
+  await pool.query(`INSERT INTO catalog_sku(id,product_id,code,label,created_by,updated_by)
+    VALUES($1,$2,$3,'280 mL','fixture','fixture')`,[skuId,productId,skuCode]);
+  await pool.query("INSERT INTO catalog_inventory_level(sku_id,stock_on_hand,updated_by) VALUES($1,3,'fixture')",[skuId]);
+  await pool.query(`INSERT INTO commerce_wdt_route(scope,start_at) VALUES(repeat('d',64),now()-interval '1 hour')
+    ON CONFLICT(active) DO NOTHING`);
+  for(const n of [1,2]){
+    const order=await seedOrder('940'+n,null,new Date(),skuCode,{productId,skuId,code,price:12800});
+    const transactionId='42000000000000000000940'+n,refundNumber='RF202609120000940'+n;
+    const paid=notification(order.number,transactionId,'EV-TEST-940'+n,new Date(+order.createdAt+1000).toISOString());
+    const payment=await processor.receive(paid.rawBody,paid.headers);
+    expect(await processor.processOne(payment.inboxId)).toBe('applied');
+    if(n===2)await pool.query("INSERT INTO commerce_wdt_review VALUES($1,'EXTERNAL',true,now())",[order.id]);
+    await refundIntent({orderId:order.id,paymentId:payment.inboxId,refundNumber,refundCents:10000,eligibleCents:0});
+    const event=refundNotification({orderNumber:order.number,transactionId,refundNumber,providerRefundId:'50000000000000000000940'+n,
+      eventId:'EV-TEST-RETURN-940'+n,refundCents:10000,status:'SUCCESS',successTime:new Date(+order.createdAt+2000).toISOString()});
+    const result=await refunds.receive(event.rawBody,event.headers);
+    expect(await refunds.processOne(result.inboxId)).toBe('applied');
+    expect(await refunds.receive(event.rawBody,event.headers)).toMatchObject({inboxId:result.inboxId,state:'applied'});
+    expect((await pool.query('SELECT stock_on_hand,reserved_quantity FROM catalog_inventory_level WHERE sku_id=$1',[skuId])).rows[0])
+      .toEqual({stock_on_hand:n===1?3:2,reserved_quantity:0});
+    expect((await pool.query('SELECT delta FROM catalog_inventory_adjustment WHERE sku_id=$1',[skuId])).rows).toEqual([{delta:1}]);
+  }
 });

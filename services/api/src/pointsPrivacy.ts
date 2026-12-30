@@ -1,3 +1,4 @@
+import {publicPointsItem} from './pointsWarehouse.js';
 import {openPointsSuggestion} from './memberPointsTasks.js';
 import type {AppConfig} from '@cisme/config';
 import {openPointsNote} from './memberPointsClub.js';
@@ -16,6 +17,6 @@ export function pointsPortableRow(config:AppConfig,addresses:DeliveryAddressServ
  if(collection==='suggestions'){const {member_id,encrypted_body,key_version,...safe}=row;return {...safe,body:openPointsSuggestion(config,row)};}
  if(collection==='checkins'){const {member_id,note_encrypted,key_version,...safe}=row;return {...safe,note:openPointsNote(config,row as Parameters<typeof openPointsNote>[1])};}
  if(collection==='redemptions'){const {member_id,encrypted_address,address_hmac,key_version,...safe}=row;
-  return {...safe,address:addresses.openOrderSnapshot(member_id,row.id,encrypted_address,address_hmac,key_version)};}
+  return {...safe,item_snapshot:publicPointsItem(row.item_snapshot),address:addresses.openOrderSnapshot(member_id,row.id,encrypted_address,address_hmac,key_version)};}
  return row;
 }
