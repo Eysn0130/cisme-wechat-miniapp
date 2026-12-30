@@ -176,17 +176,18 @@
     </view>
     <block wx:if="{{logisticsOpen}}">
       <view wx:if="{{shipment.id && shipment.trackingNumber}}" class="shipment-card__waybill">
-        <view class="shipment-card__waybill-data">
-          <view wx:if="{{shipment.carrierName}}" class="shipment-card__carrier">
-            <image wx:if="{{shipment.mark}}" class="shipment-card__carrier-mark {{shipment.mark==='./assets/jd-logistics-mark.png'?'':'shipment-card__carrier-mark--square'}}" src="{{shipment.mark}}" mode="aspectFit" aria-hidden="true"/>
+        <view wx:if="{{shipment.carrierName}}" class="shipment-card__meta">
+          <text class="shipment-card__label">承运商</text>
+          <view class="shipment-card__carrier">
+            <image wx:if="{{shipment.mark}}" class="shipment-card__carrier-mark" src="{{shipment.mark}}" mode="aspectFit" aria-hidden="true"/>
             <text class="shipment-card__carrier-name">{{shipment.carrierName}}</text>
           </view>
-          <view class="shipment-card__number">
-            <text class="shipment-card__number-label">运单号</text>
-            <text class="shipment-card__tracking" user-select>{{shipment.trackingNumber}}</text>
-          </view>
         </view>
-        <button class="detail-link {{!coreReady || shipmentLoading ? 'text-button--disabled' : ''}}" hover-class="detail-pressed" bindtap="copyWaybill" disabled="{{!coreReady || shipmentLoading}}" aria-label="复制运单号"><image class="detail-copy-icon" src="/assets/icons/copy-plum.svg" aria-hidden="true"/></button>
+        <view class="shipment-card__number">
+          <text class="shipment-card__label">运单号</text>
+          <text class="shipment-card__tracking" user-select>{{shipment.trackingNumber}}</text>
+          <button class="detail-link {{!coreReady || shipmentLoading ? 'text-button--disabled' : ''}}" hover-class="detail-pressed" bindtap="copyWaybill" disabled="{{!coreReady || shipmentLoading}}" aria-label="复制运单号"><image class="detail-copy-icon" src="/assets/icons/copy-plum.svg" aria-hidden="true"/></button>
+        </view>
       </view>
       <button wx:if="{{tracking.events.length}}" class="detail-link tracking-preview__history" bindtap="showTrackingHistory">查看全部 {{tracking.events.length}} 条轨迹</button>
       <text wx:if="{{shipment.noCourier && shipment.shippedLabel}}" class="detail-copy">{{shipment.carrierName}} · {{shipment.shippedLabel}}</text>

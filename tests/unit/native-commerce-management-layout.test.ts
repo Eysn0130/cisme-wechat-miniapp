@@ -76,6 +76,33 @@ it('shows warehouse ownership without manual dispatch and blocks only the refund
   expect(page.querySelector('.order-aftersale__controls').dom.textContent).not.toContain('请先核实');
 });
 
+it('keeps the buyer timeline above the carrier row and copies from the separate waybill row',async()=>{
+  const copyWaybill=vi.fn(),carrierName='配送服务'.repeat(14),trackingNumber='SF'+'1234567890'.repeat(6)+'89';
+  const shipment={id:'parcel',carrierName,trackingNumber,mark:'./assets/sf-express-mark.png'};
+  const event={key:'scan',label:'已揽收',shortDate:'12月30日 09:00'};
+  const page=render('order-detail',{order:{status:'paid',lines:[]},shipment,coreReady:true,logisticsOpen:true,
+    tracking:{events:[event],preview:[event]}},{copyWaybill});
+  const card=page.querySelector('.shipment-card');
+  expect(card.dom.textContent.indexOf('已揽收')).toBeGreaterThan(-1);
+  expect(card.dom.textContent.indexOf('承运商')).toBeGreaterThan(card.dom.textContent.indexOf('已揽收'));
+  const meta=(selector:string)=>page.querySelector('.shipment-card__meta '+selector);
+  const number=(selector:string)=>page.querySelector('.shipment-card__number '+selector);
+  expect(meta('.shipment-card__carrier-mark')).toBeTruthy();
+  expect(meta('.shipment-card__carrier-name').dom.textContent).toBe(carrierName);
+  expect(meta('.detail-link')).toBeFalsy();
+  expect(number('.shipment-card__label').dom.textContent).toBe('运单号');
+  expect(number('.shipment-card__tracking').dom.textContent).toBe(trackingNumber);
+  number('.detail-link').dispatchEvent('tap');
+  await simulate.sleep(20);
+  expect(copyWaybill).toHaveBeenCalledOnce();
+  page.setData({'shipment.mark':''});
+  expect(meta('.shipment-card__carrier-mark')).toBeFalsy();
+  expect(meta('.shipment-card__carrier-name').dom.textContent).toBe(carrierName);
+  page.setData({logisticsOpen:false});
+  expect(page.querySelector('.shipment-card__waybill')).toBeFalsy();
+  expect(card.dom.textContent).toContain('已揽收');
+});
+
 it('labels express shipping separately from pickup and exposes no fulfillment details after access is lost',()=>{
   const order={id:'ord',status:'paid',orderNumber:'CM00001',lines:[]};
   const shipment={id:'parcel',deliveryMethod:'express',carrierName:'快递公司',trackingNumber:'000001234567890'};
