@@ -37,7 +37,10 @@ Page({
       const verified=item.status==='paid'&&item.actualPaidCents!=null;
       const amountLabel=verified?'实付':item.status==='pending_payment'&&!item.paymentReview?'待付':'订单金额';
       const amount=verified?item.actualPaidCents!:amountLabel==='待付'?item.cashPayableCents??item.totalCents:item.totalCents;
-      return {...item,statusLabel:orderStatusLabel(item),totalYuan:centsToYuan(item.totalCents),amountLabel,amountYuan:centsToYuan(amount),
+      const {wechatReceipt,...order}=item;
+      const receiptHint=[wechatReceipt?.inComplaint?'交易争议处理中':'',
+        wechatReceipt?.status==='refunded'&&!item.refundedCents&&!item.payerRefundCents?'微信支付已退款':''].filter(Boolean).join(' · ');
+      return {...order,receiptHint,statusLabel:orderStatusLabel(item),totalYuan:centsToYuan(item.totalCents),amountLabel,amountYuan:centsToYuan(amount),
         createdLabel:beijingDateTimeLabel(item.createdAt),refundYuan:item.payerRefundCents?centsToYuan(item.payerRefundCents):'',
         summary:item.lines.map(orderLineSummary).join("；"),products:item.lines.map(line=>({key:line.lineNumber,name:line.productName,spec:orderSkuLabel(line),quantity:line.quantity,
           image:orderThumbnail(line.productCode,line.image,'/pages/orders/assets')}))};

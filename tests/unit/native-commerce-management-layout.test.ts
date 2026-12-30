@@ -62,11 +62,9 @@ it('shows warehouse ownership without manual dispatch and blocks only the refund
   const order={id:'ord',status:'paid',orderNumber:'CM00001',transactionSourceKind:'verified_commerce',lines:[]};
   const page=render('management-order-detail',{order,canReadShipment:true,canDispatch:false,
     shipment:{logisticsState:'not_ready',holdReason:'warehouse'},shipmentLabel:'云仓处理中',
-    warehouseHint:'等待云仓回传运单',warehouseRefundBlocked:true});
+    warehouseHint:'',warehouseRefundBlocked:true});
   expect(page.querySelector('.manage-order-status').dom.textContent).toContain('云仓处理中');
-  const shipping=page.querySelector('.shipment-card').dom.textContent;
-  expect(shipping).toContain('等待云仓回传运单');
-  expect(shipping).not.toMatch(/无需物流|确认发货/);
+  expect(page.querySelector('.shipment-card')).toBeFalsy();
   page.setData({'order.aftersale':{caseId:'case'},decision:'approve_pending_refund',decisionLabel:'同意退款',
     decisionInline:true,decisionApprovesRefund:true,canReject:true,rejectLabel:'拒绝退款'});
   expect(page.querySelector('.order-aftersale__controls').dom.textContent).toContain('请先核实云仓已拦截');
@@ -81,7 +79,7 @@ it('shows warehouse ownership without manual dispatch and blocks only the refund
 it('labels express shipping separately from pickup and exposes no fulfillment details after access is lost',()=>{
   const order={id:'ord',status:'paid',orderNumber:'CM00001',lines:[]};
   const shipment={id:'parcel',deliveryMethod:'express',carrierName:'快递公司',trackingNumber:'000001234567890'};
-  const page=render('management-order-detail',{order,shipment,canReadShipment:true,shippedLabel:'2026-12-28 10:00',syncLabel:'等待微信同步'});
+  const page=render('management-order-detail',{order,shipment,canReadShipment:true,shippedLabel:'2026-12-28 10:00',carrierMark:''});
   const waybill=()=>page.querySelector('.shipment-admin__waybill')?.dom.textContent;
   for(const copy of ['承运商','运单号','000001234567890','交寄时间','北京时间'])expect(waybill()).toContain(copy);
   expect(page.querySelector('.manage-order-number .manage-copy')).toBeTruthy();
@@ -94,4 +92,20 @@ it('labels express shipping separately from pickup and exposes no fulfillment de
   page.setData({canReadShipment:false,shipment:null});
   expect(waybill()).toBeUndefined();
   expect(page.querySelector('.manage-order-sync')).toBeFalsy();
+});
+
+it('keeps real shipping problems actionable without exposing WeChat job states or duplicate receipts',()=>{
+  const order={id:'ord',status:'paid',orderNumber:'CM00001',lines:[]};
+  const shipment={id:'parcel',deliveryMethod:'express',carrierName:'圆通速递',trackingNumber:'123456789',
+    wechatReceipt:{label:'微信显示已发货'},logisticsMessageState:'review',wechatSyncState:'synced',logisticsState:'shipped'};
+  const page=render('management-order-detail',{order,shipment,canReadShipment:true,canDispatch:true,
+    carrierMark:'synthetic.png',messageLabel:'物流消息需人工核对',syncLabel:'微信已确认'});
+  const card=()=>page.querySelector('.shipment-card').dom.textContent;
+  expect(card()).not.toMatch(/微信显示|人工核对|消息|微信已确认/);
+  expect(card()).toContain('圆通速递');
+  expect(page.querySelector('.managed-carrier-mark')).toBeTruthy();
+  page.setData({shipment:{...shipment,wechatSyncState:'manual_review',wechatSyncIssue:'order_not_found'}});
+  expect(card()).toContain('微信未找到这笔交易');
+  expect(card()).toContain('重新查询微信结果');
+  expect(card()).not.toContain('物流消息需人工核对');
 });

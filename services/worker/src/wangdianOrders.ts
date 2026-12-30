@@ -3,6 +3,7 @@ import type pg from 'pg';
 import { DomainError } from '@cisme/domain';
 import { transaction } from '../../api/src/db.js';
 import type { AuthorityService } from '../../api/src/authority.js';
+import { AftersaleService } from '../../api/src/aftersale.js';
 import type { DeliveryAddressService } from '../../api/src/deliveryAddress.js';
 import type { OrderFulfillmentService } from '../../api/src/orderFulfillment.js';
 import { shipmentAftersaleHold, shipmentRefundHold } from '../../api/src/fulfillmentPolicy.js';
@@ -11,6 +12,7 @@ import { buildWdtTrade, pushWdtTrade, queryWdtTrade, type WdtTradeCheck } from '
 import { cismeWdtMapping } from './wangdianProducts.js';
 import type { WdtCall } from './wangdianClient.js';
 import {queryWdtParcelHistory} from './wangdianParcel.js';
+import {originalTrade,originalAftersale} from './wangdianOriginal.js';
 import type { WdtShipment } from './wangdianSync.js';
 import { loadWdtAftersales, pushWdtAftersale, queryWdtReturn } from './wangdianAftersale.js';
 
@@ -19,6 +21,7 @@ export type WdtOrdersConfig = {
   appId: string; merchantId: string; approvalReference: string;
   carriers: Record<string, { erpName: string; code: string; name: string }>;
   orderNumbers?: string[]; warehouseId?:string; shopName?:string; shopNo?:string; warehouseName?:string;
+  rawTradeQuery?:boolean; rawRefundQuery?:boolean;
 };
 
 const eligible = `o.status='paid' AND o.transaction_source_kind='verified_commerce'
@@ -84,6 +87,12 @@ export class WdtOrders {
       if(!(zero&&prior.trades===null&&prior.message==='' ||
         Array.isArray(prior.trades)&&!prior.trades.length&&(zero||prior.total_count===undefined)))
         throw new Error('WDT_QUERY_AMBIGUOUS');
+      if(cfg.rawTradeQuery===true){
+        if(!cfg.shopNo)throw new Error('WDT_SHOP_MISMATCH');
+        const raw=await originalTrade(this.call,{shopId:cfg.shopId,shopNo:cfg.shopNo},candidate.order_number);
+        if(raw==='exists')throw new DomainError('WDT_ORDER_EXISTS','云仓已有此订单',409);
+        if(raw!=='missing')throw new Error('WDT_QUERY_AMBIGUOUS');
+      }
       const trade = await transaction(pool, async db => {
         await this.authority.requireWithClient(db,cfg.actorId,'commerce.fulfillment.manage');
         const order = (await db.query(`SELECT o.*,a.encrypted_payload,a.payload_hmac,a.key_version FROM commerce_order o
@@ -146,7 +155,11 @@ export class WdtOrders {
     let direct:WdtShipment|undefined;
     const state=await queryWdtTrade(this.call,cfg.shopId,row.expected,cfg.warehouseNo,undefined,!!pending.rowCount,
       cfg.warehouseId ? {warehouseId:cfg.warehouseId,onShipped:value=>{direct=value;}} : undefined);
-    const next=state==='missing'?'unknown':state==='shipped'?'matched':state==='refund_hold'?'conflict':state;
+    let next=state==='missing'?'unknown':state==='shipped'?'matched':state==='refund_hold'?'conflict':state;
+    if(state==='missing'&&cfg.rawTradeQuery===true&&cfg.shopNo&&['sending','unknown','accepted'].includes(row.state)){
+      const raw=await originalTrade(this.call,{shopId:cfg.shopId,shopNo:cfg.shopNo},row.expected.tid,row.expected);
+      if(raw==='accepted'||raw==='conflict')next=raw;
+    }
     await pool.query(`UPDATE commerce_wdt_trade SET state=$2,updated_at=clock_timestamp()
       WHERE order_id=$1 AND state=$3`,[row.order_id,next,row.state]);
     // Some stores clear the sync queue independently. Direct recovery uses
@@ -263,10 +276,25 @@ export class WdtOrders {
 
   private async syncCases(row:Journal){
     const {cfg,pool}=this;
+      if(!cfg.shopNo)throw new Error('WDT_SHOP_MISMATCH');
       for(const item of await loadWdtAftersales(pool,cfg.shopId,row.order_id,row.expected)) {
-        const previous=(await pool.query(`SELECT * FROM commerce_wdt_aftersale WHERE case_id=$1
-          ORDER BY case_version DESC,erp_status DESC LIMIT 1`,[item.caseId])).rows[0];
-        if(previous && previous.state!=='accepted')throw new Error('WDT_AFTERSALE_UNKNOWN');
+        const previous=(await pool.query(`SELECT a.*,a.updated_at<clock_timestamp()-interval '1 minute' AS recoverable,EXISTS(
+          SELECT FROM commerce_aftersale_event e JOIN commerce_aftersale_case c ON c.id=e.case_id
+          WHERE e.case_id=a.case_id AND e.action='approve_refund_without_return'
+            AND e.case_version>a.case_version AND c.kind='return_refund' AND c.return_tracking IS NULL
+        ) AS changed_to_refund_only FROM commerce_wdt_aftersale a WHERE a.case_id=$1
+          ORDER BY a.case_version DESC,a.erp_status DESC LIMIT 1`,[item.caseId])).rows[0];
+        if(previous && previous.state!=='accepted'){
+          // Reconcile a lost ACK on the exact submitted version only. A
+          // different claim or an absent record never permits a second POST.
+          if(!cfg.rawRefundQuery||!previous.recoverable||previous.case_version!==item.version||previous.erp_status!==item.status||
+            !await originalAftersale(this.call,{shopId:cfg.shopId,shopNo:cfg.shopNo},item))
+            throw new Error('WDT_AFTERSALE_UNKNOWN');
+          await pool.query(`UPDATE commerce_wdt_aftersale SET state='accepted',updated_at=clock_timestamp()
+            WHERE case_id=$1 AND case_version=$2 AND erp_status=$3 AND state IN ('sending','unknown')
+            AND updated_at<clock_timestamp()-interval '1 minute'`,[item.caseId,item.version,item.status]);
+          continue;
+        }
         if(row.state==='conflict'){
           if(!previous || ![2,3,4].includes(previous.erp_status) || ![1,7].includes(item.status) ||
             previous.case_version>=item.version)continue;
@@ -275,26 +303,50 @@ export class WdtOrders {
         }
         if(!previous && (row.state==='cancelled'||row.state==='intercepted'))continue;
         if(!previous && [1,7].includes(item.status))continue;
-        const args=[item.caseId,item.version,item.status];
-        if(!previous || previous.case_version!==item.version || previous.erp_status!==item.status) {
+        if(previous && (previous.case_version>item.version || previous.erp_status===5 && item.status!==5))continue;
+        // Once a return is in transit, both its lines and waybill are
+        // immutable. Receipt, inspection and approval all map to Y status 4.
+        // Reuse the accepted journal entry without re-posting the same body.
+        // Requests for more information do not change Y status 2. The
+        // exception is a physical return changed to a refund without return.
+        const same=previous?.erp_status===item.status &&
+          (previous.case_version===item.version || item.type===2 && [3,4].includes(item.status) ||
+            item.status===2 && !(item.type===4 && previous.changed_to_refund_only));
+        const receiptVersion:number=same?previous.case_version:item.version;
+        const args=[item.caseId,receiptVersion,item.status];
+        if(!same) {
           const claimed=await pool.query(`INSERT INTO commerce_wdt_aftersale(case_id,case_version,erp_status,state)
             SELECT id,version,$3,'sending' FROM commerce_aftersale_case WHERE id=$1 AND version=$2
+            AND NOT EXISTS(SELECT FROM commerce_wdt_aftersale a WHERE a.case_id=$1 AND a.state<>'accepted')
             ON CONFLICT DO NOTHING`,args);
           if(!claimed.rowCount)continue;
           let state='unknown';
           try {
-            await pushWdtAftersale(this.call,item);
+            await pushWdtAftersale(this.call,item,cfg.shopNo);
             state='accepted';
           } finally {
             await pool.query(`UPDATE commerce_wdt_aftersale SET state=$4,updated_at=clock_timestamp()
-              WHERE case_id=$1 AND case_version=$2 AND erp_status=$3`,[...args,state]);
+              WHERE case_id=$1 AND case_version=$2 AND erp_status=$3 AND state='sending'`,[...args,state]);
           }
         }
-        if(item.type===2 && [4,5].includes(item.status) && previous?.receipt!=='received') {
-          const result=await queryWdtReturn(this.call,item,cfg.warehouseNo);
-          await pool.query(`UPDATE commerce_wdt_aftersale SET receipt=$4,updated_at=clock_timestamp()
-            WHERE case_id=$1 AND case_version=$2 AND erp_status=$3`,[...args,result]);
-          if(result==='conflict')throw new Error('WDT_RETURN_REVIEW');
+        if(item.type===2 && [4,5].includes(item.status)) {
+          let receipt=same?previous.receipt:null;
+          if(receipt!=='received'){
+            if(!cfg.warehouseId)throw new Error('WDT_WAREHOUSE_MISMATCH');
+            receipt=await queryWdtReturn(this.call,item,{warehouseNo:cfg.warehouseNo,warehouseId:cfg.warehouseId,shopNo:cfg.shopNo});
+            await pool.query(`UPDATE commerce_wdt_aftersale SET receipt=$4,updated_at=clock_timestamp()
+              WHERE case_id=$1 AND case_version=$2 AND erp_status=$3 AND state='accepted'
+              AND receipt IS DISTINCT FROM 'received'`,[...args,receipt]);
+            if(receipt==='conflict')throw new Error('WDT_RETURN_REVIEW');
+          }
+          // Retry a failed local transition from the saved receipt, even
+          // after a process restart. Never trigger inspection or payment.
+          if(receipt==='received' && item.inTransit && row.state==='shipped'){
+            const key='wdt-receive:'+item.caseId+':'+item.version;
+            await new AftersaleService(pool,this.authority).act(cfg.actorId,item.caseId,key,
+              {action:'receive_return',expectedVersion:item.version,note:'云仓已核实退货入库'},true,undefined,
+              {warehouse:{scope:cfg.scope,orderId:row.order_id,receiptVersion}});
+          }
         }
       }
   }

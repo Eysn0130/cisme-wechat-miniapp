@@ -13,6 +13,7 @@ type Case = {
 type Row = Record<string, unknown>;
 export type WdtAftersale = {
   caseId: string; version: number; refundNo: string; tid: string; shopId: string;
+  inTransit: boolean;
   type: 1 | 2 | 4; status: 1 | 2 | 3 | 4 | 5 | 7; refundTime: string; refundFee?: string;
   lines: Array<{ oid: string; num: number; specNo: string }>;
   parcel?: { name: string; number: string };
@@ -72,7 +73,7 @@ function project(row: Case, shopId: string, trade: WdtTradeCheck): WdtAftersale 
   const refundNo = 'CA' + createHash('sha256').update(trade.tid + ':' + row.id).digest('hex').slice(0, 32);
   const refundTime = new Date(row.created_at.getTime() + 8 * 3_600_000).toISOString().slice(0, 19).replace('T', ' ');
   const item: WdtAftersale = { caseId: row.id, version: row.version, refundNo, tid: trade.tid,
-    shopId, type, status, refundTime, lines: claimLines(row, trade) };
+    shopId, type, status, refundTime, inTransit: row.state === 'return_in_transit', lines: claimLines(row, trade) };
   // Channel discounts can change cash returned. Omit the optional amount
   // until the applied payment-channel fact is available in that case.
   const yuan = (cents: number) => Math.floor(cents / 100) + '.' + String(cents % 100).padStart(2, '0');
@@ -122,9 +123,11 @@ function successful(result: Row) {
 
 /** Acknowledges an ERP application/update only. No refund or physical intercept
  * can be inferred from a successful sales_refund_push response. */
-export async function pushWdtAftersale(call: WdtCall, item: WdtAftersale): Promise<void> {
+export async function pushWdtAftersale(call: WdtCall, item: WdtAftersale, shopNo: string): Promise<void> {
+  // Y gives shop_no priority over shop_id. Use only the preflighted pair.
+  check(typeof shopNo === 'string' && !!shopNo.trim() && shopNo.trim() === shopNo && shopNo.length <= 50);
   const payload = {
-    platform_id: 127, shop_id: item.shopId, tid: item.tid, refund_no: item.refundNo,
+    platform_id: 127, shop_id: item.shopId, shop_no: shopNo, tid: item.tid, refund_no: item.refundNo,
     type: item.type, status: item.status, refund_time: item.refundTime, buyer_nick: 'CISME-' + item.tid,
     refund_fee: item.refundFee, logistics_name: item.parcel?.name, logistics_no: item.parcel?.number,
     order_list: item.lines.map(({ oid, num }) => ({ oid, num }))
@@ -137,52 +140,84 @@ export async function pushWdtAftersale(call: WdtCall, item: WdtAftersale): Promi
 
 /** Read-only evidence. A completed receipt includes unsellable units and never
  * implies that stock is available, quality inspection passed or money moved. */
-export async function queryWdtReturn(call: WdtCall, item: WdtAftersale, warehouseNo: string): Promise<Receipt> {
-  if (item.type !== 2 || !warehouseNo.trim() || warehouseNo.length > 40) return 'conflict';
+export async function queryWdtReturn(call: WdtCall, item: WdtAftersale,
+  target: {warehouseNo:string; warehouseId:string; shopNo:string}): Promise<Receipt> {
+  const { warehouseNo, warehouseId, shopNo } = target;
+  if (item.type !== 2 || !warehouseNo.trim() || warehouseNo.length > 40 || !id(warehouseId) || !shopNo.trim()) return 'conflict';
   if (item.status !== 4 && item.status !== 5) return 'pending';
+  if (!item.parcel?.number || !item.lines.length) return 'conflict';
   const response = await call('refund_query', { shop_ids: item.shopId, src_no: item.refundNo, page_no: '0', page_size: '2' });
-  if (!successful(response) || !Array.isArray(response.refunds)) return 'conflict';
+  if (!successful(response) || response.message) return 'conflict';
+  if (response.refunds === null && zero(response.total_count)) return 'pending';
+  if (!Array.isArray(response.refunds)) return 'conflict';
   if (!response.refunds.length && zero(response.total_count)) return 'pending';
   const refund: unknown = response.refunds[0];
   if (response.refunds.length !== 1 || id(response.total_count) !== '1' || !record(refund) ||
-      refund.src_no !== item.refundNo || id(refund.shop_id) !== item.shopId || id(refund.platform_id) !== '127' ||
+      refund.src_no !== item.refundNo || id(refund.shop_id) !== item.shopId || refund.shop_no !== shopNo ||
+      id(refund.platform_id) !== '127' ||
       refund.tid !== item.tid || id(refund.type) !== '2' || !identifier(refund.refund_no) || !id(refund.refund_id) ||
       !['20','35','60','70','80','90'].includes(id(refund.process_status) ?? '') ||
       (refund.return_warehouse_no && refund.return_warehouse_no !== warehouseNo) ||
       (refund.return_logistics_no && refund.return_logistics_no !== item.parcel?.number)) return 'conflict';
   if (['20','35','60'].includes(String(refund.process_status))) return 'pending';
+  const partial = id(refund.process_status) === '70';
+  if (refund.return_warehouse_no !== warehouseNo || id(refund.return_warehouse_id) !== warehouseId ||
+      id(refund.stockin_status) !== (partial ? '2' : '3') ||
+      !Array.isArray(refund.refund_order_list) || refund.refund_order_list.length !== item.lines.length) return 'conflict';
+  // Join the platform line to the ERP return detail, then to each actual
+  // stock-in detail. One line can be received across several batches.
+  const left = new Map(item.lines.map(line => [line.oid, { ...line, remaining: 0, returnId: '' }]));
+  const returnIds = new Set<string>();
+  for (const detail of refund.refund_order_list) {
+    if (!record(detail) || detail.tid !== item.tid || id(detail.platform_id) !== '127' ||
+        detail.src_no !== item.refundNo || !identifier(detail.oid)) return 'conflict';
+    const line = left.get(detail.oid), returnId = id(detail.order_id);
+    if (!line || line.returnId || line.specNo !== detail.spec_no || !returnId || returnIds.has(returnId) ||
+        quantity(detail.refund_num) !== line.num) return 'conflict';
+    const received = quantity(detail.stockin_num);
+    if (received === undefined || received > line.num) return 'conflict';
+    returnIds.add(returnId);
+    line.returnId = returnId;
+    line.remaining = received;
+  }
+  if (left.size !== item.lines.length || partial !== [...left.values()].some(line => line.remaining < line.num))
+    return 'conflict';
 
   const result = await call('stockin_order_query_refund', { src_order_no: refund.refund_no, warehouse_no: warehouseNo,
     status: '80', page_no: '0', page_size: '100' });
   const list = result.stockin_list;
-  if (!successful(result) || !Array.isArray(list) || !list.length || list.length > 100 ||
+  if (!successful(result) || result.message) return 'conflict';
+  if (zero(result.total_count) && (list === null || Array.isArray(list) && !list.length)) return 'pending';
+  if (!Array.isArray(list) || !list.length || list.length > 100 ||
       id(result.total_count) !== String(list.length)) return 'conflict';
-  const left = new Map(item.lines.map(line => [line.oid, { ...line }]));
   const receipts = new Set<string>(), details = new Set<string>();
   for (const entry of list) {
     if (!record(entry) || id(entry.status) !== '80' || entry.src_order_no !== refund.refund_no ||
         id(entry.refund_id) !== id(refund.refund_id) || id(entry.shop_id) !== item.shopId ||
-        (entry.platform_id !== undefined && id(entry.platform_id) !== '127') ||
-        (entry.logistics_no && entry.logistics_no !== item.parcel?.number) ||
+        id(entry.platform_id) !== '127' || id(entry.warehouse_id) !== warehouseId ||
+        (entry.warehouse_no && entry.warehouse_no !== warehouseNo) ||
+        (entry.logistics_no && entry.logistics_no !== item.parcel.number) ||
+        (refund.return_logistics_no !== item.parcel.number && entry.logistics_no !== item.parcel.number) ||
         !Array.isArray(entry.details_list) || !entry.details_list.length) return 'conflict';
     const stockinId = id(entry.stockin_id);
     if (!stockinId || receipts.has(stockinId)) return 'conflict';
     receipts.add(stockinId);
-    if (entry.warehouse_no !== warehouseNo && (entry.warehouse_no || refund.return_warehouse_no !== warehouseNo ||
-        !id(entry.warehouse_id) || id(entry.warehouse_id) !== id(refund.return_warehouse_id))) return 'conflict';
     for (const line of entry.details_list) {
-      if (!record(line) || id(line.stockin_id) !== stockinId || id(line.platform_id) !== '127' ||
+      if (!record(line) || (line.stockin_id != null && id(line.stockin_id) !== stockinId) || id(line.platform_id) !== '127' ||
           line.tid !== item.tid || !identifier(line.oid)) return 'conflict';
       const expected = left.get(line.oid), detailId = id(line.rec_id);
+      const received = quantity(line.num);
       if (!expected || expected.specNo !== line.spec_no || !detailId || details.has(detailId) ||
-          (typeof line.num !== 'string' && typeof line.num !== 'number') ||
-          !/^[1-9]\d{0,8}(?:\.0{1,6})?$/.test(String(line.num)) || Number(line.num) > expected.num) return 'conflict';
+          expected.returnId !== id(line.src_order_detail_id) || !received || received > expected.remaining) return 'conflict';
       details.add(detailId);
-      expected.num -= Number(line.num);
+      expected.remaining -= received;
     }
   }
-  const partial = [...left.values()].some(line => line.num > 0);
-  if (partial !== (id(refund.process_status) === '70') ||
-      (refund.stockin_status !== undefined && id(refund.stockin_status) !== (partial ? '2' : '3'))) return 'conflict';
+  if ([...left.values()].some(line => line.remaining !== 0)) return 'conflict';
   return partial ? 'partial' : 'received';
+}
+
+function quantity(value: unknown) {
+  if ((typeof value === 'number' || typeof value === 'string') && /^(0|[1-9]\d{0,8})(?:\.0{1,6})?$/.test(String(value)))
+    return Number(value);
 }

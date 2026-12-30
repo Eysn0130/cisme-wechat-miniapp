@@ -66,6 +66,17 @@ export async function guardPickupAction(client:DbClient,caseId:string,action:str
   if(result.rowCount)fail('JD_RETURN_ACTIVE','本单已有京东取件，请先核对或取消预约');
 }
 
+/** A manually posted return has no active pickup. For a carrier handoff,
+ * hold automated receipt when its waybill or latest status is in dispute. */
+export async function guardWarehousePickup(client:DbClient,row:Pick<Case,'id'|'return_tracking'|'shipped_instruction_version'>){
+  const pickups=(await client.query<Booking>(`SELECT instruction_version,state,waybill_code,provider_status
+    FROM commerce_aftersale_jd_pickup WHERE case_id=$1 AND ${active} FOR SHARE`,[row.id])).rows;
+  if(pickups.length>1||pickups.some(p=>p.instruction_version!==row.shipped_instruction_version||
+    p.waybill_code!==row.return_tracking||!['collected','delivered'].includes(p.state)||!p.provider_status||
+    !moving.has(p.provider_status)||carrierExceptions.has(p.provider_status)))
+    fail('WDT_RETURN_REVIEW','请核对退货取件状态和运单');
+}
+
 export class AftersalePickup {
   constructor(private readonly pool:pg.Pool,private readonly addresses:DeliveryAddressService,
     private readonly channel?:JdReturnPickup,private readonly key?:string,

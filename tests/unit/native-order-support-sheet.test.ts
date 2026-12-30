@@ -215,12 +215,20 @@ describe('order support sheet owns reads and reflects current cases',()=>{
   p.onHide();p.data.visible=true;
   await p.queryWechatReceipt(false);
   expect(p.data.receiptQueryLoading).toBe(false);
-  expect(p.data.receiptQueryError).toBe('收货状态待同步');
+  expect(p.data.receiptQueryError).toBe('暂时无法获取收货结果，请稍后查看订单');
   expect(p.data.shipment.wechatReceipt.observedAt).toBe('2026-09-27T01:00:00Z');
   old.resolve({orderId,shipmentId,status:'confirmed',label:'微信已记录确认收货'});
   await first;
-  expect(p.data.receiptQueryError).toBe('收货状态待同步');
+  expect(p.data.receiptQueryError).toBe('暂时无法获取收货结果，请稍后查看订单');
   expect(p.data.shipment.wechatReceipt.status).toBe('shipped');
+ });
+ it('keeps a silent receipt refresh failure out of buyer notifications',async()=>{
+  const p=await page();
+  p.data.order={...p.data.order,status:'paid',transactionSourceKind:'verified_commerce'};
+  p.data.shipment={id:'shipment',wechatReceipt:{status:'shipped',inComplaint:true}};
+  m.write.mockRejectedValueOnce({status:503,title:'微信状态需人工核对'});
+  await p.queryWechatReceipt(false,undefined,0,true);
+  expect(p.data).toMatchObject({receiptQueryError:'',receiptQueryLoading:false,shipment:{wechatReceipt:{inComplaint:true}}});
  });
  it('releases a pending receipt query on order reload and ignores its late answer',async()=>{
   const p=await page(),old=deferred(),shipmentId='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -270,10 +278,10 @@ describe('order support sheet owns reads and reflects current cases',()=>{
   expect(p.data.shipment.receiptConfirmedAt).toBeUndefined();
  });
  it.each([
-   ['completed',null,false,'收货状态待同步'],
-   ['confirmed',null,false,'收货状态待同步'],
+   ['completed',null,false,'收货结果未确认，请稍后查看订单'],
+   ['confirmed',null,false,'收货结果未确认，请稍后查看订单'],
    ['confirmed',null,true,''],
-   ['refunded',null,false,'微信显示已退款'],
+   ['refunded',null,false,'微信支付已退款'],
    ['completed','2026-09-27T01:00:00Z',false,'已确认收货']
  ] as const)('uses local receipt evidence when the tap discovers %s (%s, complaint %s)',async(status,receiptConfirmedAt,inComplaint,expected)=>{
   const p=await page(),shipmentId='dddddddd-dddd-4ddd-8ddd-dddddddddddd';

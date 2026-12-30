@@ -395,7 +395,7 @@ describe('native shipment and explicit receipt boundaries',()=>{
     await ready();page.setData({shipment:{id,orderId:id,version:1,logisticsState:'shipped'},shipmentLoading:false});
     const base=mocks.request.getMockImplementation()!;let fail=true;
     mocks.request.mockImplementation((o:any)=>o.path.endsWith('/tracking?version=1')?fail?Promise.reject(Error('offline')):Promise.resolve({orderId:id,shipmentId:id,source:'wechat_logistics',observedAt:new Date().toISOString(),events:[]}):base(o));
-    await page.loadTracking();expect(page.data.trackingError).toBe('物流暂未更新');expect(page.data.trackingLoading).toBe(false);
+    await page.loadTracking();expect(page.data.trackingError).toBe('暂时无法获取物流信息，可联系售后');expect(page.data.trackingLoading).toBe(false);
     fail=false;await page.loadTracking();expect(page.data.tracking.events).toEqual([]);expect(page.data.trackingError).toBe('');
     expect(page.data.shipment.logisticsState).toBe('shipped');expect(page.data.shipment.receiptConfirmedAt).toBeUndefined();
   });

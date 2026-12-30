@@ -1833,7 +1833,7 @@ it('sends a verified order to Wangdiantong once, reconciles a lost reply, and pr
   // Even a verified late payment cannot enroll an order created before cutover.
   const older=await paid('WDTOLD',90_000),pending=await seedOrder('WDTPENDING',null,new Date(now-30_000),'AIGERONG_SCALP_ESSENCE_100');
   const candidate=await paid('WDTNEW',30_000),lost=await paid('WDTLOST',30_000);
-  const cfg={scope:randomBytes(32).toString('hex'),actorId:actor,shopId:'123',warehouseNo:'TEST-WAREHOUSE',
+  const cfg={scope:randomBytes(32).toString('hex'),actorId:actor,shopId:'123',shopNo:'TEST-SHOP',warehouseNo:'TEST-WAREHOUSE',
     startAt,appId,merchantId,approvalReference:'synthetic-erp-ownership',
     carriers:{'5':{erpName:'测试顺丰',code:'SF',name:'顺丰速运'}},orderNumbers:[older.number,pending.number,candidate.number]};
   const orders:Trade[]=[],requests:Array<{tid:string;status:number;type:number;order_list:{oid:string;num:number}[]}>=[];
@@ -1985,5 +1985,67 @@ it('sends a verified order to Wangdiantong once, reconciles a lost reply, and pr
   await approve();
   expect((await pool.query('SELECT state,submission_state FROM commission_refund_intent WHERE order_id=$1',[lost.id])).rows)
     .toEqual([{state:'prepared',submission_state:'prepared'}]);
+  expect(noWechatIo).not.toHaveBeenCalled();
+
+  // A return receipt is a separate, permissioned action. Exact stock-in
+  // evidence can survive a failed local transaction without a second POST.
+  const received=await cases.request(buyer,candidate.id,'wdt-return-request',{kind:'return_refund',reason:'合成退货收件核验'});
+  const warehouseId='100',tracking='RET-SYNTHETIC-001',carrier='合成快递';
+  const receiptRequests:number[]=[];
+  const inbound=vi.fn(async(method:string,fields:Record<string,string>)=>{
+    if(method==='sales_refund_push'){
+      const [item]=JSON.parse(fields.api_refund_list!);
+      if(item.tid===candidate.number){
+        expect(item).toMatchObject({shop_id:cfg.shopId,shop_no:cfg.shopNo,type:2});
+        receiptRequests.push(item.status);
+      }
+      return {code:0,message:'',new_count:1};
+    }
+    const line={tid:candidate.number,oid:candidate.number+'-1',platform_id:'127',spec_no:'TEST-SPEC-3-1'};
+    if(method==='refund_query')return {code:0,total_count:1,refunds:[{
+      ...line,shop_id:cfg.shopId,shop_no:cfg.shopNo,refund_id:'701',refund_no:'RT01',src_no:fields.src_no,
+      process_status:80,stockin_status:3,type:2,return_warehouse_no:cfg.warehouseNo,return_warehouse_id:warehouseId,
+      refund_order_list:[{...line,order_id:'702',src_no:fields.src_no,refund_num:'1.0000',stockin_num:'1.0000'}]
+    }]};
+    if(method==='stockin_order_query_refund')return {code:0,total_count:1,stockin_list:[{
+      status:80,shop_id:cfg.shopId,platform_id:'127',warehouse_id:warehouseId,warehouse_no:cfg.warehouseNo,
+      stockin_id:'703',refund_id:'701',src_order_no:'RT01',logistics_no:tracking,
+      details_list:[{...line,stockin_id:'703',rec_id:'704',src_order_detail_id:'702',num:'1.000000'}]
+    }]};
+    throw Error('Unexpected ERP method');
+  });
+  const inboundWorker=new WdtOrders(pool,{...cfg,warehouseId},inbound,authority,addresses,service);
+  await inboundWorker.syncAftersales();
+  await cases.act(actor,received.id,'wdt-return-need-info',{action:'request_info',expectedVersion:1,note:'合成退货补件'},true);
+  await inboundWorker.syncAftersales();
+  await cases.act(buyer,received.id,'wdt-return-more-info',{action:'provide_info',expectedVersion:2,note:'已提交合成退货补件'});
+  await inboundWorker.syncAftersales();
+  expect(receiptRequests).toEqual([2]);
+  await cases.act(actor,received.id,'wdt-return-approve',{action:'approve_return',expectedVersion:3,note:'合成实物退货审批',
+    returnInstruction:{recipientName:'合成收件人',phone:'13800000000',region:'上海市',address:'合成退货地址，仅供测试',freightPayer:'merchant'}},true);
+  await inboundWorker.syncAftersales();
+  await cases.act(buyer,received.id,'wdt-return-ship',{action:'ship_return',expectedVersion:4,note:'合成退货交寄',
+    instructionVersion:1,carrier,tracking});
+  const level=async()=>(await pool.query('SELECT stock_on_hand FROM catalog_inventory_level WHERE sku_id=$1',[sku])).rows[0].stock_on_hand;
+  const before=await level();
+  await expect(inboundWorker.syncAftersales()).rejects.toThrow('WDT_AFTERSALE_REVIEW');
+  expect((await pool.query('SELECT state,receipt FROM commerce_wdt_aftersale WHERE case_id=$1 AND erp_status=4',[received.id])).rows)
+    .toEqual([{state:'accepted',receipt:'received'}]);
+  expect(await cases.detail(buyer,received.id)).toMatchObject({state:'return_in_transit',version:5});
+  await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+    VALUES($1,'commerce.return.receive','fixture','Synthetic ERP receiving','test','integration_fixture')`,[actor]);
+  await pool.query(`INSERT INTO commerce_wdt_review VALUES($1,'WDT_PARCEL_CANCELLED',false,now())`,[candidate.id]);
+  await expect(inboundWorker.syncAftersales()).rejects.toThrow('WDT_AFTERSALE_REVIEW');
+  expect(await cases.detail(buyer,received.id)).toMatchObject({state:'return_in_transit',version:5});
+  await pool.query("DELETE FROM commerce_wdt_review WHERE order_id=$1 AND reason='WDT_PARCEL_CANCELLED'",[candidate.id]);
+  await inboundWorker.syncAftersales();
+  await inboundWorker.syncAftersales();
+  expect(receiptRequests).toEqual([2,3,4]);
+  expect(inbound.mock.calls.filter(([method])=>method==='stockin_order_query_refund')).toHaveLength(1);
+  expect(await cases.detail(buyer,received.id)).toMatchObject({state:'return_received',version:6,qualityResult:null});
+  expect(await cases.detail(actor,received.id,true)).toMatchObject({state:'return_received',version:6});
+  expect((await pool.query("SELECT FROM commerce_aftersale_event WHERE case_id=$1 AND action='receive_return'",[received.id])).rowCount).toBe(1);
+  expect((await pool.query('SELECT FROM commission_refund_intent WHERE order_id=$1',[candidate.id])).rowCount).toBe(0);
+  expect(await level()).toBe(before);
   expect(noWechatIo).not.toHaveBeenCalled();
 });

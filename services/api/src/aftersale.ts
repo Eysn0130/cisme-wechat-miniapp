@@ -8,7 +8,8 @@ import { finishPage, pageLimit, pageScope, readPageCursor } from './keysetPage.j
 import type { RefundCommandService } from './refundCommand.js';
 import { allocateAftersaleClaim } from './aftersaleAllocation.js';
 import { enqueue } from './outbox.js';
-import { guardPickupAction, type AftersalePickup } from './aftersalePickup.js';
+import { guardPickupAction, guardWarehousePickup, type AftersalePickup } from './aftersalePickup.js';
+import { unverifiedWechatRefundSql, wechatComplaintSql } from './sharingOfficerV2.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const KEY=/^[A-Za-z0-9._:-]{8,200}$/;
@@ -413,7 +414,9 @@ export class AftersaleService{
     },'REPEATABLE READ');
   }
   async act(memberId:string|undefined,caseInput:string,kInput:string,input:Record<string,unknown>,management=false,refund?:RefundCommandService,
-    context?:{conversationId:string;principalId:string|undefined},closedRights=false){
+    via?:{conversationId:string;principalId:string|undefined}|{warehouse:{orderId:string;scope:string;receiptVersion:number}},closedRights=false){
+    const context=via&&'conversationId' in via?via:undefined;
+    const warehouse=via&&'warehouse' in via?via.warehouse:undefined;
     if(!memberId)fail('AUTH_REQUIRED','请先登录后继续',401);
     const caseId=id(caseInput),k=key(kInput),action=String(input.action??''),why=note(input.note),version=input.expectedVersion;
     if(input.approveRefund!==undefined&&(action!=='request_refund'||typeof input.approveRefund!=='boolean'))
@@ -467,6 +470,31 @@ export class AftersaleService{
       const replay=(await client.query('SELECT case_id,request_hash FROM commerce_aftersale_event WHERE actor_member_id=$1 AND idempotency_key=$2',[memberId,k])).rows[0];
       if(replay){if(replay.case_id!==caseId||replay.request_hash!==fingerprint)fail('IDEMPOTENCY_CONFLICT','请求键对应不同操作');return this.view(client,row,management?memberId:undefined);}
       if(row.version!==version)fail('VERSION_CONFLICT','售后案件已更新，请刷新后核对');
+      if(warehouse){
+        // Worker-only context, never read from an HTTP body. Validate the
+        // durable inbound evidence under the same order and case locks as
+        // manual receipt. Leave exceptions and address changes with operations.
+        if(!management || action!=='receive_return' || row.order_id!==warehouse.orderId ||
+          order?.status!=='paid' || order.transaction_source_kind!=='verified_commerce' ||
+          !(await client.query(`SELECT FROM commerce_aftersale_case c
+            JOIN commerce_wdt_trade w ON w.order_id=c.order_id AND w.scope=$2 AND w.state='shipped'
+            JOIN commerce_shipment s ON s.order_id=c.order_id AND s.logistics_state<>'exception'
+            JOIN commerce_wdt_aftersale a ON a.case_id=c.id AND a.case_version=$3 AND a.case_version<=c.version
+              AND a.erp_status=4 AND a.state='accepted' AND a.receipt='received'
+            JOIN commerce_aftersale_return_instruction i ON i.case_id=c.id AND i.version=c.shipped_instruction_version
+            WHERE c.id=$1 AND c.kind='return_refund' AND c.state='return_in_transit'
+              AND c.exception_kind IS NULL AND c.refund_request_id IS NULL AND c.quality_result IS NULL
+              AND i.version::text=c.return_destination->>'version' AND c.route_review_outcome IS NULL
+              AND NOT EXISTS(SELECT FROM commerce_aftersale_return_instruction n WHERE n.case_id=c.id AND n.version>i.version)
+              AND NOT EXISTS(SELECT FROM commerce_wdt_review wr WHERE wr.order_id=c.order_id)
+              AND NOT EXISTS(SELECT FROM commission_payment_composition_observation co WHERE co.order_id=c.order_id)
+              AND NOT EXISTS(SELECT FROM commission_refund_intent ri WHERE ri.order_id=c.order_id AND ri.state IN ('prepared','abnormal'))
+              AND NOT EXISTS(SELECT FROM commerce_refund_request rr WHERE rr.order_id=c.order_id AND rr.state='requested')
+              AND NOT ${wechatComplaintSql('c')} AND NOT ${unverifiedWechatRefundSql('c')}
+            FOR SHARE OF a,w,s`,[caseId,warehouse.scope,warehouse.receiptVersion])).rowCount)
+          fail('WDT_RETURN_REVIEW','请核对退货入库凭证与本案寄回信息');
+        await guardWarehousePickup(client,row);
+      }
       await guardPickupAction(client,caseId,action);
       let state:string|undefined,destination=row.return_destination,refundId=row.refund_request_id;
       if(action==='cancel'&&['requested','need_info','awaiting_instruction','awaiting_return'].includes(row.state)
