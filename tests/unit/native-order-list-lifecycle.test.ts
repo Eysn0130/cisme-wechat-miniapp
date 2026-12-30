@@ -50,3 +50,66 @@ it('uses the ordered product for the thumbnail and separates payer amounts from 
  expect(paid).toMatchObject({amountLabel:'实付',amountYuan:'9.00',refundYuan:'3.00',products:[{image:'/pages/orders/assets/order-product-1.jpg'}]});
  expect(due).toMatchObject({amountLabel:'待付',amountYuan:'10.00'});
 });
+
+describe('visible buyer shipment updates',()=>{
+  const show=async()=>{
+    await import('../../apps/miniprogram/pages/orders/index');
+    const onNetworkStatusChange=vi.fn();
+    Object.assign(wx,{onNetworkStatusChange,offNetworkStatusChange:vi.fn()});
+    read.resolve({items:[{...item,fulfillmentState:'unshipped'}],nextCursor:'p2'});
+    await page.onShow();
+    return onNetworkStatusChange.mock.calls[0]![0] as (event:{isConnected:boolean})=>void;
+  };
+  it('updates every loaded page on reconnect without dropping existing rows or replaying a command',async()=>{
+    vi.useFakeTimers();
+    try{
+      const network=await show();
+      const second={...item,id:'other-order',orderNumber:'SECOND'};
+      read=later();read.resolve({items:[second],nextCursor:null});await page.loadMore();
+      network({isConnected:false});
+      await vi.advanceTimersByTimeAsync(150_000);expect(m.request).toHaveBeenCalledTimes(2);
+      const pending=later();
+      m.request.mockResolvedValueOnce({items:[{...item,fulfillmentState:'shipped'}],nextCursor:'fresh-2'})
+        .mockReturnValueOnce(pending.promise);
+      network({isConnected:true});await vi.advanceTimersByTimeAsync(250);
+      expect(page.data.items.map((row:any)=>row.orderNumber)).toEqual(['SYNTHETIC','SECOND']);
+      expect(page.canOpen()).toBe(true);
+      pending.resolve({items:[{...second,fulfillmentState:'delivered'}],nextCursor:null});await flush();
+      expect(page.data.items.map((row:any)=>row.statusLabel)).toEqual(['已发货','已签收']);
+      expect(m.request.mock.calls.map(([o])=>o.path)).toEqual(['','&cursor=p2','','&cursor=fresh-2'].map(q=>'/v1/me/orders?limit=20'+q));
+      expect(m.request.mock.calls.every(([o])=>(o.method??'GET')==='GET')).toBe(true);
+      page.onHide();
+      expect(wx.offNetworkStatusChange).toHaveBeenCalledWith(network);
+      await vi.advanceTimersByTimeAsync(150_000);expect(m.request).toHaveBeenCalledTimes(4);
+    }finally{page.onUnload();vi.useRealTimers();}
+  });
+  it('keeps the old snapshot during a transient outage, then clears it if the read is denied',async()=>{
+    vi.useFakeTimers();
+    try{
+      await show();
+      m.request.mockRejectedValueOnce({status:503}).mockRejectedValueOnce({status:403});
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(page.data).toMatchObject({items:[{id:item.id}],coreReady:true,error:'订单暂未更新。'});
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(page.data).toMatchObject({items:[],coreReady:false,hasSnapshot:false,nextCursor:null});
+      await vi.advanceTimersByTimeAsync(120_000);expect(m.request).toHaveBeenCalledTimes(3);
+    }finally{page.onUnload();vi.useRealTimers();}
+  });
+  it('discards a background response arriving after navigation and a different login',async()=>{
+    await show();const pending=later();
+    m.request.mockReturnValueOnce(pending.promise);
+    const refresh=page.refreshVisibleOrders();
+    page.onHide();m.token='member-b';read=later();
+    read.resolve({items:[{...item,id:'new',orderNumber:'NEW'}],nextCursor:null});
+    await page.onShow();
+    pending.resolve({items:[{...item,fulfillmentState:'delivered'}],nextCursor:null});await refresh;
+    expect(page.data.items.map((row:any)=>row.orderNumber)).toEqual(['NEW']);
+    page.onUnload();
+  });
+  it('uses explicit warehouse exception, delivery and receipt facts while preserving aftersale priority',async()=>{
+    await import('../../apps/miniprogram/pages/orders/index');
+    const rows=page.normalize([{...item,fulfillmentState:'exception'},{...item,fulfillmentState:'completed'},
+      {...item,fulfillmentState:'exception',aftersale:{phase:'refund_review'}},{...item,fulfillmentState:'shipped',refundedCents:1234}]);
+    expect(rows.map((r:any)=>r.statusLabel)).toEqual(['物流异常','已完成','待退款审核','已退款']);
+  });
+});

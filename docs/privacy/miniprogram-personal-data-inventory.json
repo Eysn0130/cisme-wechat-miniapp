@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "inventoryDate": "2026-12-28",
+  "inventoryDate": "2026-12-30",
   "wechatApis": [
     "wx.base64ToArrayBuffer",
     "wx.canIUse",
@@ -849,6 +849,12 @@
       "data": "评价标识、会员标识、赞踩选择或举报事件及时间",
       "purpose": "汇总评价有用性和发现不当评价",
       "boundary": "公开读取仅含总数，个人赞踩仅向本人返回。举报队列限有社区治理权限的人员。本人导出以及账号关闭流程覆盖赞踩和举报。"
+    },
+    {
+      "surface": "wangdian.warehouse-fulfillment",
+      "data": "核验付款的订单号、明细、数量、价格和优惠、成交与付款时间、单笔订单别名、订单收货人、手机号、行政区和详细地址。售后含原单引用、申请状态、件数、金额及必要退件物流。",
+      "purpose": "向本企业自研商城绑定的旺店通店铺提交待发订单，核实奇门云仓出库、物流回填、拦截及退货入库。",
+      "boundary": "服务端按指定店仓及生效时间取已确认订单快照，独立测试使用合成数据。凭据与地址不进入队列、审计正文或小程序包。不发送微信身份、支付凭证、护理档案、分享关系或客服记录。发货和退货沿用原权限，资金审批独立。"
     }
   ],
   "runtimeDataEgress": [
@@ -931,10 +937,16 @@
       "data": "Server access-token credentials; published product path, opaque 32-character sharing-link scene and configured trial/release environment only. No bank account, legal name, referred buyer identity or commission amount.",
       "purpose": "Official getwxacodeunlimit and generate_urllink; same multi-user URL expires after 28 days, separate from permanent customer ownership.",
       "state": "implemented; provider preflight and current-source native acceptance pending"
+    },
+    {
+      "recipient": "慧策旺店通网页版 openapi.huice.com，经指定店铺进入约定的奇门云仓。隔离测试仅 openapi.ali.huice.cc",
+      "data": "履约和售后所需的最小订单、收件信息、商品和退件明细，以及店仓、货品查询与成功回执。",
+      "purpose": "自营商城订单交仓、销售库存限制、物流及售后核对。",
+      "state": "按指定应用、店仓和运营授权启用，隔离测试使用合成数据。具体委托范围及存留按商户协议与隐私告知核实。"
     }
   ],
-  "migrationSetSha256": "5b0b215843e96a6c53d60757382b667af7b5567b934405efa0d980030eaef6ea",
-  "egressSignatureSha256": "930b5b3d863264b1e67d18e6d5329f63a2dd03ccf91275db4689c27b7812f133",
+  "migrationSetSha256": "ba916f2bb81e6271f6d323421c3dea477adb9d480d124655b3365a38fecf4523",
+  "egressSignatureSha256": "be890a48713e2ba32c14413e490fc7b38b3a1ff425ff9e26c34ef254c0d7d2b6",
   "performanceRepairReview": {
     "date": "2026-09-20",
     "scope": "Reviewed changed direct/cloud request and server identity/phone/storage cancellation callsites. Destinations remain existing configured API, WeChat identity/phone endpoints and configured private storage; no new telemetry destination. No real personal data or credential used.",
@@ -1698,5 +1710,16 @@
       ]
     },
     "scope": "订单到期重试、退款对账租约和按日账单复核。调度数据限服务端使用，不新增小程序接口或对外导出字段。复核沿用受限操作审计。"
+  },
+  "wangdianReview20261230": {
+    "reviewedAt": "2026-12-30",
+    "tables": [
+      "commerce_wdt_trade",
+      "commerce_wdt_review",
+      "commerce_wdt_aftersale",
+      "commerce_wdt_stock"
+    ],
+    "scope": "保存订单关联、无地址的核对行、版本、处理状态、回执引用、授权操作者和库存。运单沿用原有加密包裹。个人可见订单、售后与物流继续走原投影，不向用户导出内部调度、授权或幂等记录。既有交易追溯和保全规则适用，未新增自动删除。",
+    "tracking": "店铺和仓库均由受保护文件绑定。快递轨迹后台读取仅限既有京东路径和已验证的新云仓运单，微信读取另需有效授权。接口缺权时保留本人主动查看微信物流插件。撤销核对保留原始交寄事实，切换前订单不补推。"
   }
 }

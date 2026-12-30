@@ -169,6 +169,10 @@ export class RefundCommandService{
       let localCreditIntent:{id:string;sources:{sourceId:string;originOrderId:string;amount:number}[]}|null=null;
       let eligible=0;
       if(decision==="approve"){
+        if((await client.query(`SELECT 1 FROM commerce_wdt_trade
+          WHERE order_id=$1 AND state NOT IN ('shipped','intercepted')
+          UNION ALL SELECT 1 FROM commerce_wdt_review WHERE order_id=$1 AND external_order`,[order.id])).rowCount)
+          throw new DomainError("WDT_INTERCEPT_REQUIRED","请先核实云仓已拦截，再同意退款",409);
         const missingIntent=(await client.query<{has_gap:boolean}>(`SELECT EXISTS(
           SELECT 1 FROM commerce_refund_request r LEFT JOIN commission_refund_intent i
             ON i.request_id=r.id WHERE r.order_id=$1 AND r.state='approved' AND i.id IS NULL

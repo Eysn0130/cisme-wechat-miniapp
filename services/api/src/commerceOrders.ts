@@ -400,11 +400,12 @@ export class CommerceOrderService {
     const refunded=await this.refundedTotals(client,ids);
     const paymentReviews=await this.paymentReviews(client,rows.filter(row=>row.status!=='paid').map(row=>row.id));
     const aftersales=await this.openAftersales(client,rows.filter(row=>row.status==='paid').map(row=>row.id));
-    const fulfillment=ids.length?(await client.query<{order_id:string;receipt_confirmed_at:Date|null;delivery_method:string;delivered:boolean}>(
-      `SELECT s.order_id,s.receipt_confirmed_at,s.delivery_method,
+    const fulfillment=ids.length?(await client.query<{order_id:string;receipt_confirmed_at:Date|null;delivery_method:string;delivered:boolean;exception:boolean}>(
+      `SELECT s.order_id,s.receipt_confirmed_at,s.delivery_method,s.logistics_state='exception' AS exception,
         (s.logistics_state='delivered' OR s.logistics_state='shipped' AND c.signed_at IS NOT NULL) AS delivered
         FROM commerce_shipment s LEFT JOIN commerce_courier_tracking c ON c.shipment_id=s.id WHERE s.order_id=ANY($1::uuid[])`,[ids])).rows:[];
-    const shipping=new Map(fulfillment.map(row=>[row.order_id,{fulfillmentState:row.receipt_confirmed_at?'completed':row.delivered?'delivered':'shipped',shipmentDeliveryMethod:row.delivery_method}]));
+    const shipping=new Map(fulfillment.map(row=>[row.order_id,{fulfillmentState:row.receipt_confirmed_at?'completed':
+      owner&&row.exception?'exception':row.delivered?'delivered':'shipped',shipmentDeliveryMethod:row.delivery_method}]));
     const total=!owner?(await client.query<{n:number}>(`SELECT count(*)::int AS n FROM commerce_order o WHERE ${predicate.replaceAll('$4','$1').replaceAll('$5','$2')}`, [filter?.from??null,filter?.through??null])).rows[0]!.n:null;
     return { totalCount:total,items: rows.map(row => {
       const aftersale=aftersales.get(row.id);

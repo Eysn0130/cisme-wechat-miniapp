@@ -160,7 +160,7 @@
   <button class="detail-panel__head shipment-card__heading" hover-class="detail-pressed" bindtap="toggleLogistics" aria-expanded="{{logisticsOpen}}" aria-label="{{logisticsOpen?'收起物流详情':'展开物流详情'}}">
     <text class="detail-heading" aria-role="heading">物流详情</text><image class="detail-caret {{logisticsOpen?'detail-caret--open':''}}" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/>
   </button>
-  <view wx:if="{{(shipmentLoading && !shipment)||(trackingLoading&&!tracking&&shipment.id)}}" class="tracking-preview__skeleton" aria-role="status" aria-label="正在读取物流轨迹"><view class="tracking-skeleton-line"/><view wx:if="{{logisticsOpen}}" class="tracking-skeleton-line tracking-skeleton-line--short"/></view>
+  <view wx:if="{{shipmentLoading && !shipment}}" class="tracking-preview__skeleton" aria-role="status" aria-label="正在读取物流轨迹"><view class="tracking-skeleton-line"/><view wx:if="{{logisticsOpen}}" class="tracking-skeleton-line tracking-skeleton-line--short"/></view>
   <read-notice wx:elif="{{shipmentError && !shipment}}" message="{{shipmentError}}"/>
   <block wx:elif="{{shipment}}">
     <view wx:if="{{logisticsOpen && tracking.preview.length}}" class="tracking-preview" aria-live="polite">
@@ -189,14 +189,14 @@
         </view>
         <button class="detail-link {{!coreReady || shipmentLoading ? 'text-button--disabled' : ''}}" hover-class="detail-pressed" bindtap="copyWaybill" disabled="{{!coreReady || shipmentLoading}}" aria-label="复制运单号"><image class="detail-copy-icon" src="/assets/icons/copy-plum.svg" aria-hidden="true"/></button>
       </view>
-      <button wx:if="{{tracking.events.length>2}}" class="detail-link tracking-preview__history" bindtap="showTrackingHistory">查看全部 {{tracking.events.length}} 条轨迹</button>
+      <button wx:if="{{tracking.events.length}}" class="detail-link tracking-preview__history" bindtap="showTrackingHistory">查看全部 {{tracking.events.length}} 条轨迹</button>
       <text wx:if="{{shipment.noCourier && shipment.shippedLabel}}" class="detail-copy">{{shipment.carrierName}} · {{shipment.shippedLabel}}</text>
-      <read-notice wx:if="{{trackingError && !tracking.events.length}}" message="{{trackingError}}"/>
-      <button wx:if="{{!closedRights && shipment.id && shipment.trackingNumber && shipment.carrierCode!=='JD' && shipment.carrierName!=='京东快递' && trackingError && !tracking.events.length && order.transactionSourceKind==='verified_commerce'}}" class="detail-link tracking-preview__history {{busy||trackingLoading?'text-button--disabled':''}}" bindtap="openLogistics" disabled="{{busy||trackingLoading}}">微信物流详情</button>
+      <read-notice wx:if="{{shipmentError || trackingError}}" message="{{shipmentError || trackingError}}"/>
+      <button wx:if="{{!closedRights && shipment.id && shipment.trackingNumber && (trackingUnavailable || (!tracking.events.length && (tracking || trackingError) && shipment.carrierCode!=='JD' && shipment.carrierName!=='京东快递')) && order.transactionSourceKind==='verified_commerce'}}" class="detail-link tracking-preview__history {{busy||!coreReady||shipmentLoading||trackingLoading?'text-button--disabled':''}}" bindtap="openLogistics" disabled="{{busy||!coreReady||shipmentLoading||trackingLoading}}">微信物流详情</button>
     </block>
     <text wx:if="{{shipment.wechatReceipt.inComplaint}}" class="detail-copy">交易争议处理中，可联系售后。</text>
     <read-notice wx:if="{{receiptQueryError}}" message="{{receiptQueryError}}"/>
-    <button wx:if="{{!closedRights&&shipment.id&&!shipment.receiptConfirmedAt&&order.transactionSourceKind==='verified_commerce'&&shipment.wechatReceipt.canOpenComponent}}" class="primary action-main shipment-card__primary {{busy||!coreReady||shipmentLoading||receiptQueryLoading?'primary--disabled':''}}" hover-class="action-pressed" bindtap="confirmWechatReceipt" disabled="{{busy||!coreReady||shipmentLoading||receiptQueryLoading}}" loading="{{receiptQueryLoading}}">确认收货</button>
+    <button wx:if="{{!closedRights&&shipment.id&&!shipment.receiptConfirmedAt&&shipment.logisticsState!=='exception'&&!shipmentError&&order.transactionSourceKind==='verified_commerce'&&shipment.wechatReceipt.canOpenComponent}}" class="primary action-main shipment-card__primary {{busy||!coreReady||shipmentLoading||receiptQueryLoading?'primary--disabled':''}}" hover-class="action-pressed" bindtap="confirmWechatReceipt" disabled="{{busy||!coreReady||shipmentLoading||receiptQueryLoading}}" loading="{{receiptQueryLoading}}">确认收货</button>
     <button wx:if="{{!closedRights&&shipment.id&&order.transactionSourceKind!=='verified_commerce'&&!shipment.receiptConfirmedAt}}" class="secondary action-secondary {{busy||!coreReady||shipmentLoading?'secondary--disabled':''}}" hover-class="action-pressed" bindtap="confirmReceipt" disabled="{{busy||!coreReady||shipmentLoading}}" loading="{{busy}}">记录已收到全部商品</button>
   </block>
 </view>

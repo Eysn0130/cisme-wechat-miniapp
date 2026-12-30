@@ -72,7 +72,7 @@ export class ShippingSyncService {
   /** Compose local shipment + sync intent in ONE caller-owned DB transaction.
    * This method performs no external I/O and rechecks authority itself. */
   async prepareWithClient(client: DbClient, actor: string | undefined, orderId: string, requestKey: string,
-    parcel: UnifiedParcel, evidenceReference: string) {
+    parcel: UnifiedParcel, evidenceReference: string, warehouse?: {scope:string;recId:string}) {
     this.gate();
     if (!UUID.test(orderId) || !/^[A-Za-z0-9._:-]{8,200}$/.test(requestKey)
       || !/^[A-Za-z0-9._:-]{8,120}$/.test(evidenceReference)) fail('SHIPPING_REQUEST_INVALID', 422);
@@ -94,6 +94,18 @@ export class ShippingSyncService {
         fail('SHIPPING_PROPOSAL_CONFLICT');
       }
       const binding = await this.binding(client, orderId);
+      // binding() locks the same order as the warehouse exporter. Only the
+      // internal, verified callback can take over a warehouse-owned order.
+      if (warehouse) {
+        const receipt = await client.query(`UPDATE commerce_wdt_trade
+          SET state='shipped',logistics_rec_id=$3,updated_at=clock_timestamp()
+          WHERE order_id=$1 AND scope=$2 AND state IN ('sending','unknown','matched','accepted')`,
+          [orderId,warehouse.scope,warehouse.recId]);
+        if(!receipt.rowCount) fail('WDT_SHIPMENT_CONFLICT');
+      } else if ((await client.query(`SELECT 1 FROM commerce_wdt_trade WHERE order_id=$1
+        UNION ALL SELECT 1 FROM commerce_wdt_review WHERE order_id=$1 AND external_order`,[orderId])).rowCount) {
+        throw new DomainError('WDT_DISPATCH_OWNED','此订单已交云仓，请先核对仓库发货状态',409);
+      }
       if((await client.query("SELECT 1 FROM commerce_aftersale_case WHERE order_id=$1 AND state NOT IN ('cancelled','rejected')",[orderId])).rowCount)
         fail('SHIPPING_AFTERSALE_REVIEW_REQUIRED');
       const uploadTime = new Date().toISOString(); unifiedShippingPayload(binding, normalized, uploadTime);
