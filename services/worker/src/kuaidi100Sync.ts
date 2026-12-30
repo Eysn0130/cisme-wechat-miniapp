@@ -130,7 +130,7 @@ const unique=` AND k.parcel_revision=coalesce(correction.id,s.shipping_sync_id) 
 const lock=' FOR UPDATE OF s SKIP LOCKED FOR SHARE OF o,m,r,y SKIP LOCKED';
 
 type Failure=Kuaidi100ErrorKind|'changed';
-const fatal=(reason?:Failure)=>reason==='config'||reason==='quota'||reason==='limited'||reason==='invalid';
+const fatal=(reason?:Failure)=>reason==='config'||reason==='quota'||reason==='limited';
 const stopAfter=(event?:TrackingObservation['events'][number])=>event?.state==='delivered'||event?.state==='cancelled';
 
 /** One debit and at most one adapter call. No HTTP inside a retryable transaction. */
@@ -181,18 +181,22 @@ export async function runKuaidi100Cycle(config:AppConfig,pool:pg.Pool,sync:Sync,
     return {number:parcel.trackingNumber,payment:paid.paymentInboxId,
       tag:kuaidi100WatchTag(config.contacts.hashKey!,p.wdtScope,parcel.trackingNumber)};
   };
-  const job=await transaction(pool,async(c):Promise<Job|undefined>=>{
+  const job=await transaction(pool,async(c):Promise<Job|'interrupted'|undefined>=>{
     if(!await authorized(c))return;
     await c.query(`INSERT INTO commerce_kuaidi100_budget(approval_reference,profile_hmac,starts_at,expires_at,max_queries)
       VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,[ref,fingerprint,p.startsAt,p.expiresAt,p.maxQueries]);
     const budget=(await c.query(`SELECT lease_id,lease_until<=clock_timestamp() AS interrupted
       FROM commerce_kuaidi100_budget WHERE approval_reference=$1 AND profile_hmac=$2
       AND starts_at<=clock_timestamp() AND expires_at>clock_timestamp() AND stopped_reason IS NULL
-      AND used_queries<max_queries FOR UPDATE SKIP LOCKED`,[ref,fingerprint])).rows[0];
+      AND (used_queries<max_queries OR lease_id IS NOT NULL) FOR UPDATE SKIP LOCKED`,[ref,fingerprint])).rows[0];
     if(!budget)return;
     if(budget.lease_id){
-      if(budget.interrupted)await c.query("UPDATE commerce_kuaidi100_budget SET stopped_reason='interrupted' WHERE approval_reference=$1",[ref]);
-      return;
+      if(!budget.interrupted)return;
+      // Keep the original charge and the parcel's cooldown. A late response
+      // cannot publish after losing its lease, even during the next request.
+      await c.query(`UPDATE commerce_kuaidi100_budget SET lease_id=NULL,lease_until=NULL
+        WHERE approval_reference=$1 AND lease_id=$2 AND lease_until<=clock_timestamp()`,[ref,budget.lease_id]);
+      return 'interrupted';
     }
     // Bounded local admission pass. A concurrent locked or still-unindexed
     // parcel prevents all I/O until its same-number check is possible.
@@ -233,6 +237,7 @@ export async function runKuaidi100Cycle(config:AppConfig,pool:pg.Pool,sync:Sync,
     return {row,lease,number:parcel.number,payment:parcel.payment};
   });
   if(!job)return 'idle';
+  if(job==='interrupted')return job;
   const {row,lease}=job;
   const check=async(c:DbClient)=>{
     if(!await authorized(c))return false;
@@ -267,6 +272,13 @@ export async function runKuaidi100Cycle(config:AppConfig,pool:pg.Pool,sync:Sync,
     const budget=completed.rows[0];
     if(!budget||budget.stopped_reason)return 'stopped';
     if(!budget.active||reason==='changed'||!current())return 'changed';
+    if(reason==='invalid'){
+      // A malformed response for one waybill cannot suspend other parcels.
+      // Keep the last trusted timeline and retry at the maximum backoff.
+      await c.query(`UPDATE commerce_kuaidi100_watch SET next_check_at=clock_timestamp()+interval '16 hours'
+        WHERE shipment_id=$1 AND parcel_revision=$2`,[row.id,row.revision]);
+      return 'invalid';
+    }
     if(reason==='phone'||reason==='parcel'){
       await c.query('UPDATE commerce_kuaidi100_watch SET next_check_at=NULL WHERE shipment_id=$1 AND parcel_revision=$2',
         [row.id,row.revision]);
@@ -296,6 +308,8 @@ export function startKuaidi100(config:AppConfig,pool:pg.Pool,sync:Sync|undefined
   return startWorkerLoop(async()=>{
     const status=await runKuaidi100Cycle(config,pool,sync,path);
     if(status==='stopped')console.error('CISME_KUAIDI100_STOPPED');
+    if(status==='invalid')console.error('CISME_KUAIDI100_INVALID_PARCEL');
+    if(status==='interrupted')console.error('CISME_KUAIDI100_LEASE_EXPIRED');
     return false;
   },()=>console.error('CISME_KUAIDI100_SYNC_FAILED'),60_000);
 }

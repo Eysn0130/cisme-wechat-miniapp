@@ -83,19 +83,26 @@ export async function saveTrackingSnapshot(client:DbClient, parcel:ParcelIdentit
   if(observedAt===undefined)return false;
   let events=normalizedEvents(observation.events,observedAt);
   if(source==='kuaidi100'){
-    if(!events.length||observedAt>Date.now())return false;
+    if(!events.length||observedAt>Date.now()||events[1]?.time===events[0]!.time)return false;
     // The basic service can supply only a current state. Merge genuine prior
     // scans for this exact revision, never free text or a different waybill.
     await client.query('SELECT 1 FROM commerce_shipment_tracking_snapshot WHERE shipment_id=$1 FOR UPDATE',[parcel.shipmentId]);
     const prior=await readTrackingSnapshot(client,parcel,false);
     if(prior?.events.length){
       if(prior.observedAt>observation.observedAt)return false;
-      const incoming=new Map(events.map(e=>[e.time,e.state]));
-      if(prior.events.some(e=>incoming.has(e.time)&&e.state!==incoming.get(e.time)))return false;
+      const latest=events[0]!.time;
+      if(latest<prior.events[0]!.time||prior.events.some(e=>e.state==='delivered'||e.state==='cancelled'||
+        e.label==='已签收'||e.label==='已取消'||e.label==='已退回'))return false;
+      const conflicts=new Set(prior.events.filter(e=>events.some(v=>v.time===e.time&&v.state!==e.state)).map(e=>e.time));
+      // A carrier may reclassify an earlier scan. Keep the trusted version
+      // only when a strictly newer, unambiguous event advances this parcel.
+      if(conflicts.size){
+        if(latest<=prior.events[0]!.time)return false;
+        events=events.filter(e=>!conflicts.has(e.time));
+      }
       const union=normalizedEvents([...events,...prior.events],observedAt);
       // Preserve the earliest pickup even on a long journey.
       events=union.length<=200?union:[...union.slice(0,199),union[union.length-1]!];
-      if(prior.events[0]!.time>observation.events[0]!.time)return false;
     }
   }
   if(observation.events.length&&!events.length)return false;

@@ -4,6 +4,8 @@ import type pg from 'pg';
 import type {AppConfig} from '@cisme/config';
 import {Kuaidi100Error,type queryKuaidi100} from '../../services/api/src/kuaidi100Tracking.js';
 import {reportBinding} from '../../services/api/src/huiceTracking.js';
+import {transaction} from '../../services/api/src/db.js';
+import {saveTrackingSnapshot} from '../../services/api/src/shipmentTrackingSnapshot.js';
 import {kuaidi100Profile,kuaidi100WatchTag,runKuaidi100Cycle,startKuaidi100} from '../../services/worker/src/kuaidi100Sync.js';
 
 type Query=typeof queryKuaidi100;
@@ -12,7 +14,8 @@ const config={env:'test',commerce:{fulfillment:{appId,merchantId}},contacts:{has
 const hour=3600000,ago=(hours:number)=>new Date(Date.now()-hours*hour).toISOString();
 const observed=(state='in_transit')=>({observedAt:ago(0),events:state?[{time:ago(0.25),state,message:''}]:[]});
 
-export async function kdScenario(pool:pg.Pool,scenario:'worker'|'conflicts'|'denied'|'prior'|'quota'|'revoked'|'age'|'historical'|'historyHold'|'parcels'){
+export async function kdScenario(pool:pg.Pool,scenario:'worker'|'conflicts'|'denied'|'prior'|'quota'|'revoked'|'age'|'historical'|'historyHold'|'parcels'|
+  'invalid'|'interrupted'|'merge'|'config'|'limited'){
   const actorId=randomUUID(),buyer=randomUUID(),product=randomUUID(),sku=randomUUID(),address=randomUUID();
   const history=scenario==='historical'||scenario==='historyHold';
   const grant={schemaVersion:1,enabled:true,environment:'test',mode:'wdt-yto-tracking',actorId,
@@ -173,6 +176,69 @@ export async function kdScenario(pool:pg.Pool,scenario:'worker'|'conflicts'|'den
     assert.equal(await run(),'idle');assert.equal(calls,1);return;
   }
   const one=await seed(1);
+  if(scenario==='invalid'){
+    assert.equal(await run(),'saved');
+    const original=await snapshots();
+    await due();
+    assert.equal(await run(async()=>{throw new Kuaidi100Error('invalid');}),'invalid');
+    assert.deepEqual(await snapshots(),original);
+    assert.deepEqual(await budget(),{used_queries:2,stopped_reason:null});
+    const wait=(await pool.query(`SELECT extract(epoch FROM next_check_at-clock_timestamp()) AS delay
+      FROM commerce_kuaidi100_watch WHERE shipment_id=$1`,[one.id])).rows[0].delay;
+    assert.ok(Number(wait)>16*3600-30&&Number(wait)<=16*3600);
+    const other=await seed(2);
+    assert.equal(await run(async()=>observed('delivered')),'saved');
+    assert.ok((await snapshots()).some(row=>row.shipment_id===other.id));
+    assert.equal(calls,3);
+    await due();assert.equal(await run(async()=>observed('delivered')),'saved');
+    assert.equal((await snapshots()).find(row=>row.shipment_id===one.id).events[0].state,'delivered');
+    assert.equal(calls,4);return;
+  }
+  if(scenario==='interrupted'){
+    assert.equal(await run(),'saved');
+    const watch=async()=>(await pool.query(`SELECT first_check_at,next_check_at FROM commerce_kuaidi100_watch
+      WHERE shipment_id=$1`,[one.id])).rows[0];
+    const before=await watch(),lease=randomUUID();
+    await pool.query(`UPDATE commerce_kuaidi100_budget SET lease_id=$1,lease_until=now()+interval '1 minute'`,[lease]);
+    const other=await seed(2);
+    assert.equal(await run(),'idle');assert.equal(calls,1);
+    assert.equal((await pool.query('SELECT lease_id FROM commerce_kuaidi100_budget')).rows[0].lease_id,lease);
+    await pool.query(`UPDATE commerce_kuaidi100_budget SET lease_until=now()-interval '1 second'`);
+    assert.equal(await run(),'interrupted');assert.equal(calls,1);
+    assert.deepEqual((await pool.query('SELECT lease_id,lease_until FROM commerce_kuaidi100_budget')).rows[0],
+      {lease_id:null,lease_until:null});
+    assert.deepEqual(await budget(),{used_queries:1,stopped_reason:null});
+    assert.deepEqual(await watch(),before);
+    assert.equal(await run(),'saved');
+    assert.ok((await snapshots()).some(row=>row.shipment_id===other.id));
+    assert.equal(calls,2);assert.equal((await budget()).used_queries,2);return;
+  }
+  if(scenario==='merge'){
+    const early=ago(0.9),previous=ago(0.7),latest=ago(0.5);
+    const event=(time:string,state:string)=>({time,state,message:''});
+    const pickup=event(early,'collected'),transit=event(previous,'in_transit');
+    await pool.query(`INSERT INTO commerce_shipment_tracking_snapshot
+      (shipment_id,parcel_revision,source,observed_at,checked_at,events)
+      VALUES($1,$2,'wechat_logistics',now()-interval '30 minutes',now()-interval '30 minutes',$3)`,
+      [one.id,one.sync,JSON.stringify([transit,pickup])]);
+    const conflicting=event(early,'in_transit');
+    const initial=await snapshots();
+    assert.equal(await run(async()=>({observedAt:ago(0),events:[event(previous,'delivered'),conflicting]})),'stale');
+    assert.deepEqual(await snapshots(),initial);await due();
+    const delivered=event(latest,'delivered');
+    assert.equal(await run(async()=>({observedAt:ago(0),events:[delivered,event(latest,'held'),conflicting]})),'stale');
+    assert.deepEqual(await snapshots(),initial);await due();
+    assert.equal(await run(async()=>({observedAt:ago(0),events:[delivered,conflicting]})),'saved');
+    const saved=(await snapshots())[0];
+    assert.equal(saved.source,'kuaidi100');assert.equal(saved.parcel_revision,one.sync);
+    assert.deepEqual(saved.events,[delivered,transit,pickup]);
+    const signed=await snapshots();
+    const regressed=await transaction(pool,c=>saveTrackingSnapshot(c,
+      {shipmentId:one.id,version:1,parcelRevision:one.sync},'kuaidi100',
+      {observedAt:ago(0),events:[event(ago(0.1),'in_transit'),conflicting]}));
+    assert.equal(regressed,false);assert.deepEqual(await snapshots(),signed);
+    await due();assert.equal(await run(),'idle');assert.equal(calls,3);return;
+  }
   if(scenario==='parcels'){
     raw=JSON.stringify({...grant,maxParcels:1});
     assert.equal(await run(async()=>{throw Error('Synthetic connection loss');}),'unavailable');
@@ -206,9 +272,10 @@ export async function kdScenario(pool:pg.Pool,scenario:'worker'|'conflicts'|'den
     assert.equal(await run(),'idle');assert.equal(calls,1);
     return;
   }
-  if(scenario==='denied'){
-    assert.equal(await run(async()=>{throw new Kuaidi100Error('quota');}),'stopped');
-    assert.equal((await budget()).stopped_reason,'quota');await due();await run();assert.equal(calls,1);return;
+  if(scenario==='denied'||scenario==='config'||scenario==='limited'){
+    const reason=scenario==='denied'?'quota':scenario;
+    assert.equal(await run(async()=>{throw new Kuaidi100Error(reason);}),'stopped');
+    assert.equal((await budget()).stopped_reason,reason);await due();await run();assert.equal(calls,1);return;
   }
   if(scenario==='quota'){
     assert.equal(await run(async()=>{throw new Error('PRIVATE');}),'unavailable');await due();await run();
