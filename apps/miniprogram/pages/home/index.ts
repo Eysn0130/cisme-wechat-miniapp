@@ -1,3 +1,4 @@
+import { openPackage, stopOpening } from "../../services/package-navigation";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {incomingOfficerShare} from '../../services/officer-attribution';
 import { isGuestCommunityBrowsing, requireGuestCommunityAccess, resumeAuthentication } from "../../services/api";
@@ -143,7 +144,7 @@ Page({
   supportTimer:null as ReturnType<typeof setInterval>|null,
   careReadRetries:0,careReadFailed:false,
   shareOwner:'',shareContext:-1,shareAttempt:0,entryGift:'',
-  data: {
+  data: {packageOpening:"",
     shareId:'',officerShareId:'',onboardingRequired:false,onboardingOpen:false,memberId:'',giftOpen:false,giftLoading:false,giftError:'',giftInvite:'',giftVoucher:null as RewardVoucher|null,
     usageReady: false, usageLoading: false, usageToday: null as TodayUsage | null, usageAttempt: 0, usageDay: "",
     usageStreak: 0, usageRewards: null as CareDayRewards | null,
@@ -270,7 +271,7 @@ Page({
       }
     });
   },
-  onHide() {
+  onHide() {stopOpening(this);
     cancelPageReads(this);
     this.data.pageVisible = false; this.data.lifecycleEpoch++;this.setData({giftLoading:false});
     writeOwners.delete(this);
@@ -281,7 +282,7 @@ Page({
     this.getTabBar?.()?.setPresentation?.('care-onboarding',false);this.getTabBar?.()?.setPresentation?.('care-gift',false);
     if (this.data.sessionClosing) this.finishCareSessionClose();
   },
-  onUnload() { cancelPageReads(this); this.data.pageAlive = false; this.data.pageVisible = false; this.data.lifecycleEpoch++; writeOwners.delete(this);
+  onUnload() { cancelPageReads(this); this.data.pageAlive = false; stopOpening(this); this.data.pageVisible = false; this.data.lifecycleEpoch++; writeOwners.delete(this);
     homeMemberNames.delete(this);homeGiftOwners.delete(this);
     this.data.loadAttempt += 1;
     this.stopDaypartClock();
@@ -465,7 +466,7 @@ Page({
     if(this.data.accountOpening)return;
     if(!requireMemberAccess("/pages/support/index"))return;
     this.setData({accountOpening:true});
-    wx.navigateTo({url:"/pages/support/index",fail:()=>{this.setData({accountOpening:false});wx.showToast({title:"客服暂时无法打开，请重试",icon:"none"});}});
+    openPackage(this,{url:"/pages/support/index",fail:()=>{this.setData({accountOpening:false});wx.showToast({title:"客服暂时无法打开，请重试",icon:"none"});}});
   },
   openCampaign(event: WechatMiniprogram.CustomEvent<{ destination: string; productCode?: string }>) {
     if (!this.data.pageAlive || !this.data.pageVisible || this.data.accountOpening || this.data.sessionMounted || this.data.onboardingOpen||this.data.giftOpen) return;
@@ -477,13 +478,13 @@ Page({
     if (!requireMemberAccess(url)) return;
     this.setData({ accountOpening: true });
     const fail = () => { if (this.data.pageAlive) this.setData({ accountOpening: false }); wx.showToast({ title: '暂时无法打开，请重试', icon: 'none' }); };
-    if (product) wx.navigateTo({ url, fail }); else wx.switchTab({ url, fail });
+    if (product) openPackage(this,{ url, fail }); else wx.switchTab({ url, fail });
   },
   openRecords() {
     if (!this.data.pageAlive || !this.data.pageVisible || this.data.accountOpening || this.data.sessionMounted || this.data.onboardingOpen||this.data.giftOpen) return;
     if (!requireMemberAccess("/pages/records/index")) return;
     this.setData({ accountOpening: true });
-    wx.navigateTo({ url: "/pages/records/index", fail: () => { this.setData({ accountOpening: false }); wx.showToast({ title: "护理记录暂时无法打开，请重试", icon: "none" }); } });
+    openPackage(this,{ url: "/pages/records/index", fail: () => { this.setData({ accountOpening: false }); wx.showToast({ title: "护理记录暂时无法打开，请重试", icon: "none" }); } });
   },
   async prepareHomeShare(){
     const token = this.shareOwner, context = this.shareContext, attempt = ++this.shareAttempt;

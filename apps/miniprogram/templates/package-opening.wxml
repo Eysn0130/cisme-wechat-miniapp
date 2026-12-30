@@ -1,0 +1,3 @@
+<view wx:if="{{packageOpening}}" aria-role="status" aria-label="正在打开页面" catchtouchmove="" style="{{chromeStyle}};position:fixed;inset:0;z-index:500;overflow:hidden;background:var(--cisme-page);padding:var(--cisme-topbar-height,88px) 16px 0">
+  <read-skeleton shape="{{packageOpening}}"/>
+</view>

@@ -1,3 +1,4 @@
+import { openPackage, stopOpening } from "../../services/package-navigation";
 import { cancelPageScrollRestore, clearPageScroll, pausePageScroll, rememberPageScroll, resumePageScroll } from "../../services/native-scroll-restore";
 import { authorityProjection, hasCapability, type Capability, type AuthorityProjection } from "../../services/authority";
 import { currentChromeStyle } from "../../services/layout";
@@ -13,18 +14,18 @@ Page({
  },
  cancelScrollRestore() { cancelPageScrollRestore(this); },
  lastSessionToken:"",lastSessionRevision:-1,
- data:{...initialRuntimeView(),chromeStyle:currentChromeStyle(),authority:null as AuthorityProjection|null,canSupport:false,canCatalog:false,canAftersale:false,canOrders:false,canFulfillment:false,canSharing:false,canMembers:false,canPrivacy:false,canEditorialComments:false,canCommunityPosts:false,canRewards:false,canPoints:false,hasFinanceCapability:false,canFinance:false,attention:null as null|{support?:{count:number};newAftersales?:{count:number};returnInstructions?:{count:number};oldRouteShipments?:{count:number};returnsToReceive?:{count:number};returnsToInspect?:{count:number};pendingRefunds?:{count:number};privacyRequests?:{count:number};privacyOverdue?:{count:number}},attentionHasItems:false,attentionError:false,coreReady:false,loading:true,navigating:false,error:"",epoch:0,alive:true,visible:true,runtimeEpoch:0},
+ data:{packageOpening:"",...initialRuntimeView(),chromeStyle:currentChromeStyle(),authority:null as AuthorityProjection|null,canSupport:false,canCatalog:false,canAftersale:false,canOrders:false,canFulfillment:false,canSharing:false,canMembers:false,canPrivacy:false,canEditorialComments:false,canCommunityPosts:false,canRewards:false,canPoints:false,hasFinanceCapability:false,canFinance:false,attention:null as null|{support?:{count:number};newAftersales?:{count:number};returnInstructions?:{count:number};oldRouteShipments?:{count:number};returnsToReceive?:{count:number};returnsToInspect?:{count:number};pendingRefunds?:{count:number};privacyRequests?:{count:number};privacyOverdue?:{count:number}},attentionHasItems:false,attentionError:false,coreReady:false,loading:true,navigating:false,error:"",epoch:0,alive:true,visible:true,runtimeEpoch:0},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
  onShow(){this.data.alive=true;this.data.visible=true;this.setData({navigating:false});void this.load();},
  scrollKey() {
   const {authority,canFinance} = this.data;
   return JSON.stringify([this.lastSessionToken,this.lastSessionRevision,authority?.capabilities,canFinance]);
  },
- onHide(){
+ onHide(){stopOpening(this);
   if(this.data.coreReady && !this.data.error) pausePageScroll(this,this.scrollKey());
   else clearPageScroll(this);
   this.data.visible=false;this.data.epoch+=1;this.data.runtimeEpoch+=1;cancelPageReads(this);cancelRuntimeRead(this);this.setData({canSupport:false,canCatalog:false,canAftersale:false,canOrders:false,canFulfillment:false,canSharing:false,canMembers:false,canPrivacy:false,canEditorialComments:false,canCommunityPosts:false,canRewards:false,canPoints:false,hasFinanceCapability:false,canFinance:false,attention:null,attentionHasItems:false,attentionError:false,coreReady:false});},
- onUnload(){this.onHide();clearPageScroll(this);this.data.alive=false;},
+ onUnload(){stopOpening(this);this.onHide();clearPageScroll(this);this.data.alive=false;},
  current(epoch:number,token:string){return this.data.alive&&this.data.visible&&this.data.epoch===epoch&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastSessionRevision===commerceContextRevision();},
  async load(){if(!this.data.visible)return;cancelPageReads(this);cancelRuntimeRead(this);
   const epoch=++this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
@@ -74,7 +75,7 @@ Page({
  openWorkspace(url:string){
   if(!this.canNavigate()||this.data.navigating)return;
   const epoch=this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
-  this.setData({navigating:true});wx.navigateTo({url,fail:()=>{if(this.current(epoch,token))this.setData({navigating:false});}});
+  this.setData({navigating:true});openPackage(this,{url,fail:()=>{if(this.current(epoch,token))this.setData({navigating:false});}},()=>this.current(epoch,token)&&this.canNavigate());
  },
  openEditorialComments(){
   if(this.can("editorial.manage")||this.can("community.moderate"))this.openWorkspace("/pages/community-review/index?source=editorial");

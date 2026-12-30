@@ -1,6 +1,6 @@
-{
+{"initialRenderingCache":"static",
   "navigationBarTitleText": "我的",
-  "usingComponents": {"read-notice":"/components/read-notice/index",
+  "usingComponents": {"read-skeleton":"/components/read-skeleton/index","read-notice":"/components/read-notice/index",
     "card-foil": "/components/card-foil/index",
     "member-avatar": "/components/member-avatar/index",
     "points-celebration": "../../components/points-celebration/index"

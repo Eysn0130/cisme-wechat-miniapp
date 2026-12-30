@@ -1,0 +1,2887 @@
+{
+  "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "在转接前暂留 switchTab 或 redirectTo，保留真实八秒超时、转接恢复和回到单一目标的页面栈。另以未挂起的正常调用核对四个目标。",
+  "events": [
+    {
+      "time": "2026-12-30T05:52:38.578Z",
+      "i": 8,
+      "name": "default",
+      "entry": {
+        "at": 1798609957081,
+        "target": "/pages/community/index",
+        "signed": true,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            519.1875
+          ],
+          null,
+          null
+        ],
+        "cap": 90,
+        "member": true,
+        "failed": false,
+        "elapsed": 348,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              130,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              14,
+              402.59375,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              200.5,
+              130,
+              178.5,
+              170.8125,
+              "8px"
+            ],
+            [
+              200.5,
+              370.8125,
+              178.5,
+              202.59375,
+              "8px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, -235.233, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/task/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798609956844,
+      "after": 1798609958578,
+      "sha256": "b392d3f26ff1ab642cf1448720f0bcd23c5354dd0c3ad5b5d6a339413055a394",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:52:41.407Z",
+      "i": 8,
+      "name": "loading",
+      "entry": {
+        "at": 1798609958933,
+        "target": "/pages/community/index",
+        "signed": true,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            519.1875
+          ],
+          null,
+          null
+        ],
+        "cap": 90,
+        "member": true,
+        "failed": false,
+        "elapsed": 1304,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              130,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              14,
+              402.59375,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              200.5,
+              130,
+              178.5,
+              170.8125,
+              "8px"
+            ],
+            [
+              200.5,
+              370.8125,
+              178.5,
+              202.59375,
+              "8px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, 97.31, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/task/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798609958583,
+      "after": 1798609961407,
+      "sha256": "1ae9b8ee41ae6dac613b3926be1f81361362afdc6025d195d1c55eb1ee244136",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:52:51.606Z",
+      "i": 8,
+      "name": "error",
+      "entry": {
+        "at": 1798609961703,
+        "target": "/pages/community/index",
+        "signed": true,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          null,
+          [
+            14,
+            122,
+            365,
+            48
+          ],
+          [
+            297,
+            124,
+            68,
+            44
+          ]
+        ],
+        "cap": 90,
+        "member": true,
+        "failed": true,
+        "elapsed": 8758,
+        "text": "跳转中断返回社区"
+      },
+      "observed": [
+        "pages/task/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798609961419,
+      "after": 1798609971606,
+      "sha256": "5afcd895f352af9b88bb9b32f14046c8fdb471c61d465b9d77bbcbe93b060f33",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:52:53.392Z",
+      "i": 8,
+      "name": "unauthorized",
+      "entry": {
+        "at": 1798609971928,
+        "target": "/pages/community/index",
+        "signed": false,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            519.1875
+          ],
+          null,
+          null
+        ],
+        "cap": 90,
+        "member": false,
+        "failed": false,
+        "elapsed": 330,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              130,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              14,
+              402.59375,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              200.5,
+              130,
+              178.5,
+              170.8125,
+              "8px"
+            ],
+            [
+              200.5,
+              370.8125,
+              178.5,
+              202.59375,
+              "8px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, -365, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/task/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798609971624,
+      "after": 1798609973392,
+      "sha256": "b204107eb7bcd5a68005dbd81bfce38ed3c31a849126a4036d2cda590df710e6",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:52:55.177Z",
+      "i": 8,
+      "name": "back-restore",
+      "entry": {
+        "at": 1798609973708,
+        "target": "/pages/community/index",
+        "signed": true,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            519.1875
+          ],
+          null,
+          null
+        ],
+        "cap": 90,
+        "member": true,
+        "failed": false,
+        "elapsed": 334,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              130,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              14,
+              402.59375,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              200.5,
+              130,
+              178.5,
+              170.8125,
+              "8px"
+            ],
+            [
+              200.5,
+              370.8125,
+              178.5,
+              202.59375,
+              "8px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, -365, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/task/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798609973405,
+      "after": 1798609975177,
+      "sha256": "ad8020bf87300738072362bbe3838b7880ad9bfdf586f8b03e35792166494fe1",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:52:57.928Z",
+      "i": 9,
+      "name": "default",
+      "entry": {
+        "at": 1798609976267,
+        "target": "/pages/community/index",
+        "signed": true,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            519.1875
+          ],
+          null,
+          null
+        ],
+        "cap": 90,
+        "member": true,
+        "failed": false,
+        "elapsed": 540,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              130,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              14,
+              402.59375,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              200.5,
+              130,
+              178.5,
+              170.8125,
+              "8px"
+            ],
+            [
+              200.5,
+              370.8125,
+              178.5,
+              202.59375,
+              "8px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, -243.732, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/submit/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798609975831,
+      "after": 1798609977928,
+      "sha256": "38975b97e1feae9a98a4ca2a61c29bc4ff8e0be06f8f4ad0b119d83a4c70214a",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:00.882Z",
+      "i": 9,
+      "name": "loading",
+      "entry": {
+        "at": 1798609978236,
+        "target": "/pages/community/index",
+        "signed": true,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            519.1875
+          ],
+          null,
+          null
+        ],
+        "cap": 90,
+        "member": true,
+        "failed": false,
+        "elapsed": 1516,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              130,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              14,
+              402.59375,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              200.5,
+              130,
+              178.5,
+              170.8125,
+              "8px"
+            ],
+            [
+              200.5,
+              370.8125,
+              178.5,
+              202.59375,
+              "8px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, 194.678, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/submit/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798609977937,
+      "after": 1798609980882,
+      "sha256": "d46904258b49f71f205da09c23dabcbff45e4f31db73948aab35c85a56d1576a",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:11.764Z",
+      "i": 9,
+      "name": "error",
+      "entry": {
+        "at": 1798609981170,
+        "target": "/pages/community/index",
+        "signed": true,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          null,
+          [
+            14,
+            122,
+            365,
+            48
+          ],
+          [
+            297,
+            124,
+            68,
+            44
+          ]
+        ],
+        "cap": 90,
+        "member": true,
+        "failed": true,
+        "elapsed": 8769,
+        "text": "跳转中断返回社区"
+      },
+      "observed": [
+        "pages/submit/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798609980889,
+      "after": 1798609991764,
+      "sha256": "62e2118e1776f09afaf27334c2c23fd086b987862441c7f424e520a874dda767",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:13.710Z",
+      "i": 9,
+      "name": "unauthorized",
+      "entry": {
+        "at": 1798609992048,
+        "target": "/pages/community/index",
+        "signed": false,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            519.1875
+          ],
+          null,
+          null
+        ],
+        "cap": 90,
+        "member": false,
+        "failed": false,
+        "elapsed": 514,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              130,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              14,
+              402.59375,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              200.5,
+              130,
+              178.5,
+              170.8125,
+              "8px"
+            ],
+            [
+              200.5,
+              370.8125,
+              178.5,
+              202.59375,
+              "8px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, -283.89, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/submit/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798609991774,
+      "after": 1798609993710,
+      "sha256": "458fc01b32f0eae0f5a42f91ff2964962a9ac8d1aeabe5effb7e27ebd314de6a",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:15.670Z",
+      "i": 9,
+      "name": "back-restore",
+      "entry": {
+        "at": 1798609994048,
+        "target": "/pages/community/index",
+        "signed": true,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            519.1875
+          ],
+          null,
+          null
+        ],
+        "cap": 90,
+        "member": true,
+        "failed": false,
+        "elapsed": 511,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              130,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              14,
+              402.59375,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              200.5,
+              130,
+              178.5,
+              170.8125,
+              "8px"
+            ],
+            [
+              200.5,
+              370.8125,
+              178.5,
+              202.59375,
+              "8px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, -291.98, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/submit/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798609993719,
+      "after": 1798609995670,
+      "sha256": "b9224a41bc5077a1583123b1f8cfbfd01654e628a3d47c3ab33c09fc4cba26c8",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:18.661Z",
+      "i": 10,
+      "name": "default",
+      "entry": {
+        "at": 1798609996775,
+        "target": "/pages/community/index",
+        "signed": true,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            519.1875
+          ],
+          null,
+          null
+        ],
+        "cap": 90,
+        "member": true,
+        "failed": false,
+        "elapsed": 722,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              130,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              14,
+              402.59375,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              200.5,
+              130,
+              178.5,
+              170.8125,
+              "8px"
+            ],
+            [
+              200.5,
+              370.8125,
+              178.5,
+              202.59375,
+              "8px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, -154.123, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/progress/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798609996335,
+      "after": 1798609998661,
+      "sha256": "9f7d0e9387644cf4f82ab39db33356efe4f3440c5402e5bacb68336467a895f3",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:21.813Z",
+      "i": 10,
+      "name": "loading",
+      "entry": {
+        "at": 1798609998958,
+        "target": "/pages/community/index",
+        "signed": true,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            519.1875
+          ],
+          null,
+          null
+        ],
+        "cap": 90,
+        "member": true,
+        "failed": false,
+        "elapsed": 1748,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              130,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              14,
+              402.59375,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              200.5,
+              130,
+              178.5,
+              170.8125,
+              "8px"
+            ],
+            [
+              200.5,
+              370.8125,
+              178.5,
+              202.59375,
+              "8px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, 316.331, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/progress/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798609998675,
+      "after": 1798610001813,
+      "sha256": "9e6d3e11d0f71397d175ed0f291236d645c94dbabb42cc4ceb748a1aba3edca5",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:32.042Z",
+      "i": 10,
+      "name": "error",
+      "entry": {
+        "at": 1798610002123,
+        "target": "/pages/community/index",
+        "signed": true,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          null,
+          [
+            14,
+            122,
+            365,
+            48
+          ],
+          [
+            297,
+            124,
+            68,
+            44
+          ]
+        ],
+        "cap": 90,
+        "member": true,
+        "failed": true,
+        "elapsed": 8769,
+        "text": "跳转中断返回社区"
+      },
+      "observed": [
+        "pages/progress/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798610001821,
+      "after": 1798610012042,
+      "sha256": "11eafa2d7504dc2a965c345ac5180430b2696c71f4a5e1c12477e2f2450e2169",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:34.206Z",
+      "i": 10,
+      "name": "unauthorized",
+      "entry": {
+        "at": 1798610012366,
+        "target": "/pages/community/index",
+        "signed": false,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            519.1875
+          ],
+          null,
+          null
+        ],
+        "cap": 90,
+        "member": false,
+        "failed": false,
+        "elapsed": 701,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              130,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              14,
+              402.59375,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              200.5,
+              130,
+              178.5,
+              170.8125,
+              "8px"
+            ],
+            [
+              200.5,
+              370.8125,
+              178.5,
+              202.59375,
+              "8px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, -194.696, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/progress/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798610012056,
+      "after": 1798610014206,
+      "sha256": "1a82f14b58c0a269cf331189c85004b7d247281d44684da1258f907689fb7925",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:36.366Z",
+      "i": 10,
+      "name": "back-restore",
+      "entry": {
+        "at": 1798610014513,
+        "target": "/pages/community/index",
+        "signed": true,
+        "expired": false
+      },
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            519.1875
+          ],
+          null,
+          null
+        ],
+        "cap": 90,
+        "member": true,
+        "failed": false,
+        "elapsed": 699,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              130,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              14,
+              402.59375,
+              178.5,
+              202.59375,
+              "8px"
+            ],
+            [
+              200.5,
+              130,
+              178.5,
+              170.8125,
+              "8px"
+            ],
+            [
+              200.5,
+              370.8125,
+              178.5,
+              202.59375,
+              "8px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, -195.434, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/progress/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "before": 1798610014211,
+      "after": 1798610016366,
+      "sha256": "39c28cf25785b05f46ff465f6eb9bf94b80a481bb4da8feea64388c5c0b748cd",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:39.490Z",
+      "i": 35,
+      "name": "empty",
+      "mark": {
+        "boxes": [
+          null,
+          [
+            93.5,
+            388.828125,
+            206,
+            50
+          ],
+          [
+            140.5,
+            336.828125,
+            112,
+            24
+          ],
+          [
+            152.5,
+            61,
+            88,
+            29
+          ]
+        ],
+        "capsule": 299,
+        "invalid": true,
+        "failed": "帖子链接无效。",
+        "member": true,
+        "elapsed": 0,
+        "requested": ""
+      },
+      "observed": [
+        "pages/community-post/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "event": "invalid",
+      "before": 1798610017099,
+      "after": 1798610019490,
+      "sha256": "b2a35a13ee68c45bf975a43a73539fc0b2775c2db6ee1388bf227e8e1a84f685",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:41.702Z",
+      "i": 35,
+      "name": "loading",
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            346.84375
+          ],
+          null,
+          null,
+          [
+            152.5,
+            61,
+            88,
+            29
+          ]
+        ],
+        "capsule": 299,
+        "invalid": false,
+        "failed": "",
+        "member": true,
+        "elapsed": 575,
+        "requested": "/pages/post/index",
+        "correct": true,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              172,
+              365,
+              176.84375,
+              "12px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, -113.573, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/community-post/index"
+      ],
+      "target": [
+        "pages/post/index"
+      ],
+      "event": "deferred",
+      "before": 1798610019493,
+      "after": 1798610021702,
+      "sha256": "5e4beb0140d99187898f2b564246f380b26ce985f6beb02d9da6419e625a768b",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:52.269Z",
+      "i": 35,
+      "name": "error",
+      "mark": {
+        "boxes": [
+          null,
+          [
+            93.5,
+            388.828125,
+            206,
+            50
+          ],
+          [
+            92.5,
+            336.828125,
+            208,
+            24
+          ],
+          [
+            152.5,
+            61,
+            88,
+            29
+          ]
+        ],
+        "capsule": 299,
+        "invalid": false,
+        "failed": "暂时无法打开帖子，请重试。",
+        "member": true,
+        "elapsed": 8933,
+        "requested": "/pages/post/index",
+        "correct": true
+      },
+      "observed": [
+        "pages/community-post/index"
+      ],
+      "target": [
+        "pages/post/index"
+      ],
+      "event": "timeout",
+      "before": 1798610021705,
+      "after": 1798610032269,
+      "sha256": "952bcea4b5e4256364315bc820b75c240cb9611e88aa26025ad66ea7a59428b8",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:53:54.487Z",
+      "i": 35,
+      "name": "unauthorized",
+      "mark": {
+        "boxes": [
+          [
+            14,
+            110,
+            365,
+            346.84375
+          ],
+          null,
+          null,
+          [
+            152.5,
+            61,
+            88,
+            29
+          ]
+        ],
+        "capsule": 299,
+        "invalid": false,
+        "failed": "",
+        "member": false,
+        "elapsed": 577,
+        "requested": "/pages/post/index",
+        "correct": true,
+        "skeleton": {
+          "bones": [
+            [
+              14,
+              172,
+              365,
+              176.84375,
+              "12px"
+            ]
+          ],
+          "sweep": [
+            [
+              "sk-slide",
+              "1.5s",
+              "matrix(1, 0, 0, 1, -113.588, 0)"
+            ]
+          ]
+        }
+      },
+      "observed": [
+        "pages/community-post/index"
+      ],
+      "target": [
+        "pages/post/index"
+      ],
+      "event": "deferred",
+      "before": 1798610032274,
+      "after": 1798610034487,
+      "sha256": "5579385da4273927f01f819470e10c848a500a706db7878f75bca2ce9b696c86",
+      "ok": true
+    },
+    {
+      "time": "2026-12-30T05:54:05.108Z",
+      "i": 35,
+      "name": "back-restore",
+      "mark": {
+        "boxes": [
+          null,
+          [
+            93.5,
+            388.828125,
+            206,
+            50
+          ],
+          [
+            92.5,
+            336.828125,
+            208,
+            24
+          ],
+          [
+            152.5,
+            61,
+            88,
+            29
+          ]
+        ],
+        "capsule": 299,
+        "invalid": true,
+        "failed": "暂时无法返回社区，请重试。",
+        "member": true,
+        "elapsed": 8380,
+        "requested": "/pages/community/index",
+        "correct": true
+      },
+      "observed": [
+        "pages/community-post/index"
+      ],
+      "target": [
+        "pages/community/index"
+      ],
+      "event": "timeout",
+      "before": 1798610034491,
+      "after": 1798610045108,
+      "sha256": "b346c126e9374f36bf9173dbc5ddbce35bddc44fe913c5cf0c20a89d10b447d3",
+      "ok": true
+    }
+  ],
+  "review": [
+    {
+      "i": 8,
+      "route": "pages/task/index",
+      "name": "default",
+      "native": "sim/frames/08-default.png",
+      "prefix": "08-default",
+      "context": {
+        "fixtureSha256": "4c31c66d8ddb838ef4fcffd3ab1edac1bf38857dc6280c8e5b2a3946436be88d",
+        "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "0e7fb2ddcb27dff444e2385647c234af7a9a02037ed97e2083d4b6df63cfcc57",
+      "comparison": "8f565392ef3ca7598e5f0a80437522b107e1268f6b9c25a9cf314dabdd7afa63",
+      "nativeHash": "b392d3f26ff1ab642cf1448720f0bcd23c5354dd0c3ad5b5d6a339413055a394",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "default",
+        "role": "member",
+        "target": "/pages/community/index",
+        "condition": "switchPending",
+        "transitMs": 389
+      },
+      "copy": [],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          519.1875
+        ],
+        null,
+        null
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            130,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            14,
+            402.59375,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            200.5,
+            130,
+            178.5,
+            170.8125,
+            "8px"
+          ],
+          [
+            200.5,
+            370.8125,
+            178.5,
+            202.59375,
+            "8px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, -235.233, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧任务深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "旧任务深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 8,
+      "route": "pages/task/index",
+      "name": "loading",
+      "native": "sim/frames/08-loading.png",
+      "prefix": "08-loading",
+      "context": {
+        "fixtureSha256": "0934184b507077721c4a19fa505bafdf4ac53bf5c3de7adeaed9cb2c54c8ae21",
+        "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "0bf1db41b222b74e3abb427ede34b6f3df71f7af6ae5d788493eb846528acb0a",
+      "comparison": "5d488df7685a7785ed03614f443ccb3c8cf9c94809396f9a200682d1030d3816",
+      "nativeHash": "1ae9b8ee41ae6dac613b3926be1f81361362afdc6025d195d1c55eb1ee244136",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "loading",
+        "role": "member",
+        "target": "/pages/community/index",
+        "condition": "switchPending",
+        "transitMs": 1329
+      },
+      "copy": [],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          519.1875
+        ],
+        null,
+        null
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            130,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            14,
+            402.59375,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            200.5,
+            130,
+            178.5,
+            170.8125,
+            "8px"
+          ],
+          [
+            200.5,
+            370.8125,
+            178.5,
+            202.59375,
+            "8px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, 97.31, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧任务深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "旧任务链接等待转接，进度指示不占用微信胶囊。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 8,
+      "route": "pages/task/index",
+      "name": "error",
+      "native": "sim/frames/08-error.png",
+      "prefix": "08-error",
+      "context": {
+        "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+        "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+      "comparison": "c72b1501116366c84e1b485e4132e569adf93bf708579c89ebcba75831afe11d",
+      "nativeHash": "5afcd895f352af9b88bb9b32f14046c8fdb471c61d465b9d77bbcbe93b060f33",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "error",
+        "role": "member",
+        "target": "/pages/community/index",
+        "condition": "switchTimeout",
+        "transitMs": 0
+      },
+      "copy": [
+        "跳转中断",
+        "返回社区"
+      ],
+      "geometry": [
+        null,
+        [
+          14,
+          122,
+          365,
+          48
+        ],
+        [
+          297,
+          124,
+          68,
+          44
+        ]
+      ],
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧任务深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "首次转接被中断，展示失败提示和返回社区按钮，点按后恢复社区。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 8,
+      "route": "pages/task/index",
+      "name": "unauthorized",
+      "native": "sim/frames/08-unauthorized.png",
+      "prefix": "08-unauthorized",
+      "context": {
+        "fixtureSha256": "7f95e8e6bedacbd1f034a598e004341331b7da637f54fcf87e5ef357cb9aab5b",
+        "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "e18458ab6beaff3ed84ca0d708eb03d94496c48ffebd310e9eb1e9f5efedb091",
+      "comparison": "007ca486feb1e0727f6917f3a094970334798d13862ee7d5e8ccc979c8a8d557",
+      "nativeHash": "b204107eb7bcd5a68005dbd81bfce38ed3c31a849126a4036d2cda590df710e6",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "unauthorized",
+        "role": "guest",
+        "target": "/pages/community/index",
+        "condition": "switchPending",
+        "transitMs": 357
+      },
+      "copy": [],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          519.1875
+        ],
+        null,
+        null
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            130,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            14,
+            402.59375,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            200.5,
+            130,
+            178.5,
+            170.8125,
+            "8px"
+          ],
+          [
+            200.5,
+            370.8125,
+            178.5,
+            202.59375,
+            "8px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, -365, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧任务深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "访客从旧任务链接进入时只返回可浏览的社区，不读取原会员材料。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 8,
+      "route": "pages/task/index",
+      "name": "back-restore",
+      "native": "sim/frames/08-back-restore.png",
+      "prefix": "08-back-restore",
+      "context": {
+        "fixtureSha256": "b257717bfddcdaabbac85f31e59c2bc25698fecc9f5754433c888b9cb4f00de8",
+        "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "01409e26d78360044803cc01e25d78a3cb68a6d7c438945032bf81cfa3d4cf5d",
+      "comparison": "87a8113464963adc6fc3d2f6bbb68c2c2f9d83db0ee377cc739cd1f5f1f2537f",
+      "nativeHash": "ad8020bf87300738072362bbe3838b7880ad9bfdf586f8b03e35792166494fe1",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "back-restore",
+        "role": "member",
+        "target": "/pages/community/index",
+        "condition": "switchPending",
+        "transitMs": 361
+      },
+      "copy": [],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          519.1875
+        ],
+        null,
+        null
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            130,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            14,
+            402.59375,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            200.5,
+            130,
+            178.5,
+            170.8125,
+            "8px"
+          ],
+          [
+            200.5,
+            370.8125,
+            178.5,
+            202.59375,
+            "8px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, -365, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧任务深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "从旧任务进入后栈内只留社区，不能返回旧稿或重复提交。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 9,
+      "route": "pages/submit/index",
+      "name": "default",
+      "native": "sim/frames/09-default.png",
+      "prefix": "09-default",
+      "context": {
+        "fixtureSha256": "70445f4b0d3f58fc9171c3d04a7ed424b890c0a284480bdb270f80a5000a60bb",
+        "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "87ef0a6d5ef1366af88d85eb1c96487273341132e48bc956ecddcafc4c4eb7ae",
+      "comparison": "8ba806b669e827eeea55f8725f0b09c1a44083c3528f47b53a5d41848f892d9d",
+      "nativeHash": "38975b97e1feae9a98a4ca2a61c29bc4ff8e0be06f8f4ad0b119d83a4c70214a",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "default",
+        "role": "member",
+        "target": "/pages/community/index",
+        "condition": "switchPending",
+        "transitMs": 566
+      },
+      "copy": [],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          519.1875
+        ],
+        null,
+        null
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            130,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            14,
+            402.59375,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            200.5,
+            130,
+            178.5,
+            170.8125,
+            "8px"
+          ],
+          [
+            200.5,
+            370.8125,
+            178.5,
+            202.59375,
+            "8px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, -243.732, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧投稿深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "旧投稿深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 9,
+      "route": "pages/submit/index",
+      "name": "loading",
+      "native": "sim/frames/09-loading.png",
+      "prefix": "09-loading",
+      "context": {
+        "fixtureSha256": "ec0d3fcc0723c52916642fb882eb9026029745e912f6447fbb161522a41e2b9d",
+        "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "e43f485662a1fa861a471d622f3971df0c432b7efa7bf9076a230e43c2ebd402",
+      "comparison": "2912ca7efdf47443f2214b5e887601a41c6007c2267ce1486e5fc3c2dddff984",
+      "nativeHash": "d46904258b49f71f205da09c23dabcbff45e4f31db73948aab35c85a56d1576a",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "loading",
+        "role": "member",
+        "target": "/pages/community/index",
+        "condition": "switchPending",
+        "transitMs": 1541
+      },
+      "copy": [],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          519.1875
+        ],
+        null,
+        null
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            130,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            14,
+            402.59375,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            200.5,
+            130,
+            178.5,
+            170.8125,
+            "8px"
+          ],
+          [
+            200.5,
+            370.8125,
+            178.5,
+            202.59375,
+            "8px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, 194.678, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧投稿深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "旧投稿链接等待转接，进度指示不占用微信胶囊。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 9,
+      "route": "pages/submit/index",
+      "name": "error",
+      "native": "sim/frames/09-error.png",
+      "prefix": "09-error",
+      "context": {
+        "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+        "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+      "comparison": "891856ed197d22076dfd7282080faad3436db94c670f8b89005ca3ebf6ee97b6",
+      "nativeHash": "62e2118e1776f09afaf27334c2c23fd086b987862441c7f424e520a874dda767",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "error",
+        "role": "member",
+        "target": "/pages/community/index",
+        "condition": "switchTimeout",
+        "transitMs": 0
+      },
+      "copy": [
+        "跳转中断",
+        "返回社区"
+      ],
+      "geometry": [
+        null,
+        [
+          14,
+          122,
+          365,
+          48
+        ],
+        [
+          297,
+          124,
+          68,
+          44
+        ]
+      ],
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧投稿深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "首次转接被中断，展示失败提示和返回社区按钮，点按后恢复社区。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 9,
+      "route": "pages/submit/index",
+      "name": "unauthorized",
+      "native": "sim/frames/09-unauthorized.png",
+      "prefix": "09-unauthorized",
+      "context": {
+        "fixtureSha256": "1a6edb2199cdbf1e9b0a4c969b8db83c38dce8158f38533217637705a0736d0a",
+        "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "ff1c701463aac4fab1c3507c1eb72b169d8e078cb704d08c7887ae77fe83bc7b",
+      "comparison": "e5085f82fd33c06af94c965f9bcb69e8b5d9c3da7c5573b462ca5bef56a58283",
+      "nativeHash": "458fc01b32f0eae0f5a42f91ff2964962a9ac8d1aeabe5effb7e27ebd314de6a",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "unauthorized",
+        "role": "guest",
+        "target": "/pages/community/index",
+        "condition": "switchPending",
+        "transitMs": 542
+      },
+      "copy": [],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          519.1875
+        ],
+        null,
+        null
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            130,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            14,
+            402.59375,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            200.5,
+            130,
+            178.5,
+            170.8125,
+            "8px"
+          ],
+          [
+            200.5,
+            370.8125,
+            178.5,
+            202.59375,
+            "8px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, -283.89, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧投稿深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "访客从旧投稿链接进入时只返回可浏览的社区，不读取原会员材料。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 9,
+      "route": "pages/submit/index",
+      "name": "back-restore",
+      "native": "sim/frames/09-back-restore.png",
+      "prefix": "09-back-restore",
+      "context": {
+        "fixtureSha256": "313b4787b5e1b797f53c264f5ef41f039b86bc845541e47e1b84accd29ce7526",
+        "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "ab0cdbc6d9a4bb364cc39bbce79bfdd5fb24b611b71cb7b0abb8ea76191c6d65",
+      "comparison": "1cd71d5972851d71d10037d1dbfc1f5978bf5d3f7ed4db944aec5c17e67bc566",
+      "nativeHash": "b9224a41bc5077a1583123b1f8cfbfd01654e628a3d47c3ab33c09fc4cba26c8",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "back-restore",
+        "role": "member",
+        "target": "/pages/community/index",
+        "condition": "switchPending",
+        "transitMs": 538
+      },
+      "copy": [],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          519.1875
+        ],
+        null,
+        null
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            130,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            14,
+            402.59375,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            200.5,
+            130,
+            178.5,
+            170.8125,
+            "8px"
+          ],
+          [
+            200.5,
+            370.8125,
+            178.5,
+            202.59375,
+            "8px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, -291.98, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧投稿深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "从旧投稿进入后栈内只留社区，不能返回旧稿或重复提交。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 10,
+      "route": "pages/progress/index",
+      "name": "default",
+      "native": "sim/frames/10-default.png",
+      "prefix": "10-default",
+      "context": {
+        "fixtureSha256": "f7842d48da59ee2c6177dc02e2b7ff92d5a90614b324a15dda2fe119b14d9d2d",
+        "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "cfa8f6430804617de4ef455aad2284b0f262d51c866256447be703e991d4443e",
+      "comparison": "e1b0f9f108f75412020f0bd744fa257d2d8f5a487418d4238ebf01865562e675",
+      "nativeHash": "9f7d0e9387644cf4f82ab39db33356efe4f3440c5402e5bacb68336467a895f3",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "default",
+        "role": "member",
+        "target": "/pages/community/index",
+        "condition": "switchPending",
+        "transitMs": 754
+      },
+      "copy": [],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          519.1875
+        ],
+        null,
+        null
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            130,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            14,
+            402.59375,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            200.5,
+            130,
+            178.5,
+            170.8125,
+            "8px"
+          ],
+          [
+            200.5,
+            370.8125,
+            178.5,
+            202.59375,
+            "8px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, -154.123, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧进度深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "旧进度深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 10,
+      "route": "pages/progress/index",
+      "name": "loading",
+      "native": "sim/frames/10-loading.png",
+      "prefix": "10-loading",
+      "context": {
+        "fixtureSha256": "63894e670ccac0addb9f713781239351cc77f012a2357932e121add49a11dc07",
+        "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "f925f267cd49a6dd73fc42e4e5017d1eaa36bd00b40e5e0814e4389f81aea70b",
+      "comparison": "fd1d185d2aad0ce237aab4ccae1395f7c7105649fdf383cadde3e7492ff26b93",
+      "nativeHash": "9e6d3e11d0f71397d175ed0f291236d645c94dbabb42cc4ceb748a1aba3edca5",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "loading",
+        "role": "member",
+        "target": "/pages/community/index",
+        "condition": "switchPending",
+        "transitMs": 1781
+      },
+      "copy": [],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          519.1875
+        ],
+        null,
+        null
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            130,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            14,
+            402.59375,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            200.5,
+            130,
+            178.5,
+            170.8125,
+            "8px"
+          ],
+          [
+            200.5,
+            370.8125,
+            178.5,
+            202.59375,
+            "8px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, 316.331, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧进度深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "旧进度链接等待转接，进度指示不占用微信胶囊。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 10,
+      "route": "pages/progress/index",
+      "name": "error",
+      "native": "sim/frames/10-error.png",
+      "prefix": "10-error",
+      "context": {
+        "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+        "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+      "comparison": "1816ce72372125dc37bf17a5a0975157e444488c5dbc9ba17e254e3ed473b767",
+      "nativeHash": "11eafa2d7504dc2a965c345ac5180430b2696c71f4a5e1c12477e2f2450e2169",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "error",
+        "role": "member",
+        "target": "/pages/community/index",
+        "condition": "switchTimeout",
+        "transitMs": 0
+      },
+      "copy": [
+        "跳转中断",
+        "返回社区"
+      ],
+      "geometry": [
+        null,
+        [
+          14,
+          122,
+          365,
+          48
+        ],
+        [
+          297,
+          124,
+          68,
+          44
+        ]
+      ],
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧进度深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "首次转接被中断，展示失败提示和返回社区按钮，点按后恢复社区。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 10,
+      "route": "pages/progress/index",
+      "name": "unauthorized",
+      "native": "sim/frames/10-unauthorized.png",
+      "prefix": "10-unauthorized",
+      "context": {
+        "fixtureSha256": "99114f52cd3c3eede9c9be0970bce72182737ed4f690cfa0fdff5242f2bf155a",
+        "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "e2a6e7e97a005bceb5083bf561d3f84e903fc1031245ef3f6651322fe204bc56",
+      "comparison": "792aa37d9f90ba3cc2654d777dc6c05060e5d92e0924e0d192ffb54a673075e0",
+      "nativeHash": "1a82f14b58c0a269cf331189c85004b7d247281d44684da1258f907689fb7925",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "unauthorized",
+        "role": "guest",
+        "target": "/pages/community/index",
+        "condition": "switchPending",
+        "transitMs": 725
+      },
+      "copy": [],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          519.1875
+        ],
+        null,
+        null
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            130,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            14,
+            402.59375,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            200.5,
+            130,
+            178.5,
+            170.8125,
+            "8px"
+          ],
+          [
+            200.5,
+            370.8125,
+            178.5,
+            202.59375,
+            "8px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, -194.696, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧进度深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "访客从旧进度链接进入时只返回可浏览的社区，不读取原会员材料。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 10,
+      "route": "pages/progress/index",
+      "name": "back-restore",
+      "native": "sim/frames/10-back-restore.png",
+      "prefix": "10-back-restore",
+      "context": {
+        "fixtureSha256": "772afb7cda266a66ada53e78eb7b3ad7695ade6e48e03bad365082b7e8be95e6",
+        "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "90f35ce8c86c3cb102b54e44a4052ea77135abbe265245479c1abc9dc93bdf7f",
+      "comparison": "e8e07f1c1f0314d7fbbc8e810ef10b2d127815315b432d76e2e6b09927036aa9",
+      "nativeHash": "39c28cf25785b05f46ff465f6eb9bf94b80a481bb4da8feea64388c5c0b748cd",
+      "fixture": {
+        "type": "retiredTaskProofPage",
+        "state": "back-restore",
+        "role": "member",
+        "target": "/pages/community/index",
+        "condition": "switchPending",
+        "transitMs": 724
+      },
+      "copy": [],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          519.1875
+        ],
+        null,
+        null
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            130,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            14,
+            402.59375,
+            178.5,
+            202.59375,
+            "8px"
+          ],
+          [
+            200.5,
+            130,
+            178.5,
+            170.8125,
+            "8px"
+          ],
+          [
+            200.5,
+            370.8125,
+            178.5,
+            202.59375,
+            "8px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, -195.434, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧进度深链仅用于转接社区。正常转接依据页面栈，不把目的地图写进原入口。",
+      "interaction": "从旧进度进入后栈内只留社区，不能返回旧稿或重复提交。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 35,
+      "route": "pages/community-post/index",
+      "name": "empty",
+      "native": "sim/frames/35-empty.png",
+      "prefix": "35-empty",
+      "context": {
+        "fixtureSha256": "83116e55a58b65187d613188f5a584514cce73cf60dc95478f427965c3b18af3",
+        "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "c5316f210dcbb1adb32be3bf91fa4716594fc6c831d1ee7186331e58c5d52662",
+      "comparison": "681cba94bde216cef25f9c5a74796ae38c38b8dc41426331d5ce7134d423d1b4",
+      "nativeHash": "b2a35a13ee68c45bf975a43a73539fc0b2775c2db6ee1388bf227e8e1a84f685",
+      "fixture": {
+        "type": "story",
+        "route": "pages/community-post/index",
+        "state": "empty",
+        "post": "malformed",
+        "role": "member",
+        "request": "",
+        "condition": "invalid",
+        "transitMs": 0
+      },
+      "copy": [
+        "护理故事",
+        "帖子链接无效。",
+        "返回社区"
+      ],
+      "geometry": [
+        null,
+        [
+          93.5,
+          388.828125,
+          206,
+          50
+        ],
+        [
+          140.5,
+          336.828125,
+          112,
+          24
+        ],
+        [
+          152.5,
+          61,
+          88,
+          29
+        ]
+      ],
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧链接按原标识进入普通帖子，缺少标识时可回社区。",
+      "interaction": "缺少或非法标识时显示「帖子链接无效。」及「返回社区」，不拼接私有地址、不请求错误帖子。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 35,
+      "route": "pages/community-post/index",
+      "name": "loading",
+      "native": "sim/frames/35-loading.png",
+      "prefix": "35-loading",
+      "context": {
+        "fixtureSha256": "97c468aacf8ffd868ae40e1d176ece5fca8409ea21f3f2945f0e1bb27e375d88",
+        "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "0102ca1fe2856ecdd6db52ca76c89f208a8819f7692936e061361ded4f844c34",
+      "comparison": "439ed062db5899d2df3f07696f156a9c2c8af592984c2af08d2f6f3f6a394cd6",
+      "nativeHash": "5e4beb0140d99187898f2b564246f380b26ce985f6beb02d9da6419e625a768b",
+      "fixture": {
+        "type": "story",
+        "route": "pages/community-post/index",
+        "state": "loading",
+        "post": "valid",
+        "role": "member",
+        "request": "/pages/post/index",
+        "condition": "deferred",
+        "transitMs": 575
+      },
+      "copy": [
+        "护理故事"
+      ],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          346.84375
+        ],
+        null,
+        null,
+        [
+          152.5,
+          61,
+          88,
+          29
+        ]
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            172,
+            365,
+            176.84375,
+            "12px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, -113.573, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧链接按原标识进入普通帖子，缺少标识时可回社区。",
+      "interaction": "旧链接含合法帖子标识时呈现正在打开帖子的过渡状态，自动进入普通帖详情，保留来源与标识。",
+      "observed": [
+        "pages/post/index"
+      ]
+    },
+    {
+      "i": 35,
+      "route": "pages/community-post/index",
+      "name": "error",
+      "native": "sim/frames/35-error.png",
+      "prefix": "35-error",
+      "context": {
+        "fixtureSha256": "f3d0e2214a4d0280f3b33c3c3c15074046c47ea4565a73aae7e58be0217a9a90",
+        "copySha256": "1b6105c82941e6f856df22bec1ed3a9b6d36466105d22c023c2c262cf4c453ab",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "2c354b29aa06cfb60b2f7c895094a1de8380514b6de1221880eff85116e8702a",
+      "comparison": "873aecd994b162c93e9443cee567ea43ab9487f71d1cd48553b33d446f7c171e",
+      "nativeHash": "952bcea4b5e4256364315bc820b75c240cb9611e88aa26025ad66ea7a59428b8",
+      "fixture": {
+        "type": "story",
+        "route": "pages/community-post/index",
+        "state": "error",
+        "post": "valid",
+        "role": "member",
+        "request": "/pages/post/index",
+        "condition": "timeout",
+        "transitMs": 0
+      },
+      "copy": [
+        "护理故事",
+        "暂时无法打开帖子，请重试。",
+        "重新打开"
+      ],
+      "geometry": [
+        null,
+        [
+          93.5,
+          388.828125,
+          206,
+          50
+        ],
+        [
+          92.5,
+          336.828125,
+          208,
+          24
+        ],
+        [
+          152.5,
+          61,
+          88,
+          29
+        ]
+      ],
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧链接按原标识进入普通帖子，缺少标识时可回社区。",
+      "interaction": "有效链接转接失败或没有跳转回调时退出等待，显示重新打开；重复点击不能叠加详情页。",
+      "observed": [
+        "pages/post/index"
+      ]
+    },
+    {
+      "i": 35,
+      "route": "pages/community-post/index",
+      "name": "unauthorized",
+      "native": "sim/frames/35-unauthorized.png",
+      "prefix": "35-unauthorized",
+      "context": {
+        "fixtureSha256": "44bd68a5485c3e93b19f0d9a6cf7ffc4351155fe4958ad49767465594d0ae187",
+        "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "bdf4ccb34ecf47440e6fcad81bc59b4c8e82b478e5ef65f6fd5c0412cf21ba13",
+      "comparison": "162938a82d23b08a71efd5a322d7267b0be0c99ef020ba64d9957d7e0661ab0b",
+      "nativeHash": "5579385da4273927f01f819470e10c848a500a706db7878f75bca2ce9b696c86",
+      "fixture": {
+        "type": "story",
+        "route": "pages/community-post/index",
+        "state": "unauthorized",
+        "post": "valid",
+        "role": "guest",
+        "request": "/pages/post/index",
+        "condition": "deferred",
+        "transitMs": 577
+      },
+      "copy": [
+        "护理故事"
+      ],
+      "geometry": [
+        [
+          14,
+          110,
+          365,
+          346.84375
+        ],
+        null,
+        null,
+        [
+          152.5,
+          61,
+          88,
+          29
+        ]
+      ],
+      "skeleton": {
+        "bones": [
+          [
+            14,
+            172,
+            365,
+            176.84375,
+            "12px"
+          ]
+        ],
+        "sweep": [
+          [
+            "sk-slide",
+            "1.5s",
+            "matrix(1, 0, 0, 1, -113.588, 0)"
+          ]
+        ]
+      },
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧链接按原标识进入普通帖子，缺少标识时可回社区。",
+      "interaction": "访客可经有效链接进入公开正文，目标页在未登录时不读取私有评论，失效内容不得透出旧数据。",
+      "observed": [
+        "pages/post/index"
+      ]
+    },
+    {
+      "i": 35,
+      "route": "pages/community-post/index",
+      "name": "back-restore",
+      "native": "sim/frames/35-back-restore.png",
+      "prefix": "35-back-restore",
+      "context": {
+        "fixtureSha256": "8e69c765d66a81cbe145044d007bc805b63129e689559680a46362b971cbebe0",
+        "copySha256": "02c0fa2e02042d75f8f13267d32f530cb5f986f391745b4af0658cfbef065498",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "1d18674ec2c1c92bdc6d8ada3d10c78357ca04f5353070a78ce5fb932e6acf78",
+      "comparison": "601a7e3752617c2c47a049d63571a8297c28d858a52e47191c131e9aebe2b491",
+      "nativeHash": "b346c126e9374f36bf9173dbc5ddbce35bddc44fe913c5cf0c20a89d10b447d3",
+      "fixture": {
+        "type": "story",
+        "route": "pages/community-post/index",
+        "state": "back-restore",
+        "post": "malformed",
+        "role": "member",
+        "request": "/pages/community/index",
+        "condition": "timeout",
+        "transitMs": 0
+      },
+      "copy": [
+        "护理故事",
+        "暂时无法返回社区，请重试。",
+        "返回社区"
+      ],
+      "geometry": [
+        null,
+        [
+          93.5,
+          388.828125,
+          206,
+          50
+        ],
+        [
+          92.5,
+          336.828125,
+          208,
+          24
+        ],
+        [
+          152.5,
+          61,
+          88,
+          29
+        ]
+      ],
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧链接按原标识进入普通帖子，缺少标识时可回社区。",
+      "interaction": "成功后返回不再出现旧转接页。无上级时可回社区，返回中断保留重试，离页后旧回调不得再次跳转。",
+      "observed": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "i": 35,
+      "route": "pages/community-post/index",
+      "name": "default",
+      "native": "sim/frames/35-base.png",
+      "prefix": "35-default",
+      "context": {
+        "fixtureSha256": "34b887b663e80184687a948eae0e3d63c339c0f09dc05492c1b3f11feced17e5",
+        "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+        "viewport": "393x852",
+        "crop": [
+          0,
+          54,
+          393,
+          798
+        ]
+      },
+      "design": "c5316f210dcbb1adb32be3bf91fa4716594fc6c831d1ee7186331e58c5d52662",
+      "comparison": "8b02c1c9057e0df1425309803d04bd96132d3bcc0de1a91b863d1ac2be1c1d5f",
+      "nativeHash": "a95f77bb9c064b26704473325be1337daeaa931ced265d90c1b89f43ca4a4cdb",
+      "fixture": {
+        "type": "story",
+        "route": "pages/community-post/index",
+        "state": "default",
+        "post": "missing",
+        "role": "member",
+        "request": null,
+        "condition": "invalid",
+        "transitMs": 0
+      },
+      "copy": [
+        "护理故事",
+        "帖子链接无效。",
+        "返回社区"
+      ],
+      "geometry": [
+        null,
+        [
+          93.5,
+          388.828125,
+          206,
+          50
+        ],
+        [
+          140.5,
+          336.828125,
+          112,
+          24
+        ],
+        [
+          152.5,
+          61,
+          88,
+          29
+        ]
+      ],
+      "transitRun": "21977e3a-70bd-4785-b754-1f48e8963af2",
+      "source": "旧链接按原标识进入普通帖子，缺少标识时可回社区。",
+      "interaction": "旧链接按原标识进入普通帖子，缺少标识时可回社区。",
+      "observed": [
+        "pages/community-post/index"
+      ]
+    }
+  ]
+}

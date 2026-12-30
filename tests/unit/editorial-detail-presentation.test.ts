@@ -243,8 +243,26 @@ describe("native detail presentation preserves the authorized comments and sourc
     expect(propertiesFor(".post-gallery").position).toBe("relative");
     for(const selector of [".post-gallery-count",".post-gallery-pagination"]){expect(propertiesFor(selector).position).toBe("absolute");expect(propertiesFor(selector)["pointer-events"]).toBe("none");}
     expect(gallery).toContain("index === mediaIndex ? 'is-current' : ''");
-    expect(gallery).toContain('style="height:{{galleryHeight}}rpx"');
-    for(const selector of [".post-cover",".post-video"]){const fallback=propertiesFor(selector).height?.match(/^([\d.]+)rpx$/);expect(fallback).toBeDefined();expect(Number(fallback![1])).toBeGreaterThanOrEqual(375);expect(Number(fallback![1])).toBeLessThanOrEqual(1000);}
+    expect(gallery).toContain('class="post-frame" style="padding-top:{{galleryHeight / 7.5}}%"');
+    expect(gallery).not.toContain("{{galleryHeight}}rpx");
+    expect(propertiesFor(".post-frame")).toMatchObject({position:"relative",height:"0"});
+    expect(propertiesFor(".post-swiper")).toMatchObject({position:"absolute",width:"100%",height:"100%"});
+    expect(propertiesFor(".post-cover")).toMatchObject({width:"100%",height:"100%"});
+    expect(propertiesFor(".post-cover").filter).toBeUndefined();
+    expect(propertiesFor(".post-backdrop")).toMatchObject({position:"absolute","pointer-events":"none"});
+    expect(gallery).toContain('wx:if="{{mediaIndex === index && mediaBackdrop[index] && mediaPaths[index]}}" class="post-backdrop"');
+    expect(gallery).toContain('class="post-backdrop" src="{{mediaPaths[index]}}" mode="aspectFill" aria-hidden="true"');
+    expect(gallery).toContain('class="post-cover" data-round="{{round}}" src="{{mediaPaths[index] || item}}" mode="aspectFit"');
+    for(const viewport of [320,375,393,430,744]){
+      const width=resolveBlockWidth(propertiesFor(".post-gallery").width!,viewport,0,0);
+      expect(width).toBe(viewport-36);
+      for(const [w,h]of [[3,4],[1,1],[16,9],[2,1]] as const){
+        const height750=750*h/w;
+        expect(width*(height750/7.5)/100).toBeCloseTo(width*h/w,5);
+      }
+    }
+    const fallback=propertiesFor(".post-video").height?.match(/^([\d.]+)rpx$/);
+    expect(fallback).toBeDefined();expect(Number(fallback![1])).toBeGreaterThanOrEqual(375);expect(Number(fallback![1])).toBeLessThanOrEqual(1000);
     const video=markup.match(/<video\b[^>]*\/>/)?.[0];expect(video).toBeDefined();
     expect(attribute(video!,"object-fit")).toBe("contain");expect(attribute(video!,"autoplay")).toBe("{{false}}");
     expect(attribute(video!,"style")).toBe("height:{{videoHeightRpx}}rpx");

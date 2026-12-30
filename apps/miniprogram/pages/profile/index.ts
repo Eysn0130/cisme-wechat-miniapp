@@ -1,3 +1,4 @@
+import { openPackage, stopOpening } from "../../services/package-navigation";
 import{foilData,foilEvents,clearFoil,consumeFoilDrag}from'../../services/card-foil';
 import{confirmCreditOwner}from'../../services/points-feedback';
 import { pageRead, cancelPageReads } from "../../services/page-requests";
@@ -81,12 +82,12 @@ Page({
   },
   retryDailyStatus() { const token = getApp<IAppOption>().globalData.sessionToken; if (token && this.data.member) void this.loadDailyStatus(this.data.loadAttempt, token); },
   profileAvatarPaint: null as { memberId: string; src: string } | null,
-  data: { profileIdentityLabel:"",profileIdentityBadge:"" as ReturnType<typeof memberIdentityBadge>,profileBadgeIntro:false,motionActive:true,reducedMotion:shouldReduceMotion(),...foilData,cardSparkActive:false, retainingSnapshot: false, dailyStatusLoading: false, dailyStatusError: "", memberAvatar: defaultMemberAvatar, chromeStyle: currentChromeStyle(), member: null as any, points: null as any, care: null as any, coreUnavailable:false, authority:null as AuthorityProjection|null,managementEntryAvailable:false, commercialEligible:false,commercialAccessible:false, supportUnread:null as number | null, authorityState:"unknown" as AuxiliaryState, commercialState:"unknown" as AuxiliaryState, supportState:"unknown" as AuxiliaryState, avatarState:"unknown" as AuxiliaryState, progressPercent: 0, pointsBalanceClass: "", careTitle: "", careCopy: "", careStatus: "", hasCareCycle:false, careUnavailable:false, loading: true, navigating: false, loadAttempt: 0, snapshotVersion: 0, auxiliaryAttempt: 0, pageAlive: true, error: "" },
+  data: {packageOpening:"", profileIdentityLabel:"",profileIdentityBadge:"" as ReturnType<typeof memberIdentityBadge>,profileBadgeIntro:false,motionActive:true,reducedMotion:shouldReduceMotion(),...foilData,cardSparkActive:false, retainingSnapshot: false, dailyStatusLoading: false, dailyStatusError: "", memberAvatar: defaultMemberAvatar, chromeStyle: currentChromeStyle(), member: null as any, points: null as any, care: null as any, coreUnavailable:false, authority:null as AuthorityProjection|null,managementEntryAvailable:false, commercialEligible:false,commercialAccessible:false, supportUnread:null as number | null, authorityState:"unknown" as AuxiliaryState, commercialState:"unknown" as AuxiliaryState, supportState:"unknown" as AuxiliaryState, avatarState:"unknown" as AuxiliaryState, progressPercent: 0, pointsBalanceClass: "", careTitle: "", careCopy: "", careStatus: "", hasCareCycle:false, careUnavailable:false, loading: true, navigating: false, loadAttempt: 0, snapshotVersion: 0, auxiliaryAttempt: 0, pageAlive: true, error: "" },
   onLoad() { this.data.pageAlive = true; },
   onResize() { this.setData({ chromeStyle: currentChromeStyle() }); },
   onShow() { this.setData({motionActive:true,reducedMotion:shouldReduceMotion()});this.clearCardSpark(); if (!requireMemberAccess()) { this.dailySnapshot=null; this.dailyStatusAttempt++; this.setData({retainingSnapshot:false,dailyStatusError:"",dailyStatusLoading:false,hasCareCycle:false,careUnavailable:false,member:null,points:null,care:null,coreUnavailable:false,authority:null,managementEntryAvailable:false,commercialEligible:false,commercialAccessible:false,supportUnread:null,authorityState:"unknown",commercialState:"unknown",supportState:"unknown",avatarState:"unknown",loading:false}); return; } this.data.pageAlive = true; this.setData({ navigating: false }); const tab = this.getTabBar?.(); if (tab) tab.setData({ active: 3, externalBusy: false }); tab?.syncActive?.(3); const identity=memberIdentity(); if(identity && this.data.member?.id===identity.id)this.setData({member:{...this.data.member,...identity},memberAvatar:identity.avatarUrl}); void this.load(undefined, retainMemberSnapshot(this)); },
-  onHide() { this.setData({motionActive:false,profileBadgeIntro:false});clearFoil(this);this.clearCardSpark(); cancelPageReads(this); this.data.loadAttempt += 1;  },
-  onUnload() { clearFoil(this);this.clearCardSpark(); cancelPageReads(this); this.data.pageAlive = false; this.data.loadAttempt += 1;  },
+  onHide() {stopOpening(this); this.setData({motionActive:false,profileBadgeIntro:false});clearFoil(this);this.clearCardSpark(); cancelPageReads(this); this.data.loadAttempt += 1;  },
+  onUnload() {stopOpening(this); clearFoil(this);this.clearCardSpark(); cancelPageReads(this); this.data.pageAlive = false; this.data.loadAttempt += 1;  },
   isCurrentLoad(attempt: number, token: string): boolean {
     return this.data.pageAlive && this.data.loadAttempt === attempt && getApp<IAppOption>().globalData.sessionToken === token;
   },
@@ -210,7 +211,7 @@ Page({
     const tab = this.getTabBar?.(); if (tab) tab.setData({ externalBusy: true });
     const fail = () => { if (this.data.pageAlive) this.setData({ navigating: false }); const currentTab = this.getTabBar?.(); if (currentTab) currentTab.setData({ externalBusy: false }); wx.showToast({ title: failureCopy, icon: "none" }); };
     if (mode === "tab") wx.switchTab({ url, fail });
-    else wx.navigateTo({ url, fail });
+    else openPackage(this,{ url, fail });
   },
   openAccount() { this.openRoute("/pages/settings/index?section=profile", "navigate", "设置暂时无法打开"); },
   openPoints() { if(consumeFoilDrag(this))return;this.openRoute("/pages/points/index", "navigate", "积分账本暂时无法打开"); },

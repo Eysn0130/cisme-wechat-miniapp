@@ -1,3 +1,4 @@
+import { openPackage, stopOpening } from "../../services/package-navigation";
 import {stopImageWait,waitImage} from "../../services/image-recovery";
 import{sectionTabValue}from'../../services/section-tabs';
 import { projectFeedCards, feedColumnPatch } from "../../services/feed-projection";
@@ -100,9 +101,9 @@ Page({
   publisherAlive:true,publisherEpoch:0,publisherOwner:null as PublisherOwner|null,
   publisherNative:"" as ""|"privacy"|"picker"|"settings",publisherReturn:null as (()=>void)|null,
   publisherIntentId:"",publisherTransferActive:false,publisherNavigationEpoch:0,
-  data: { legacyFeedEnabled:false,capabilityError:"",reducedMotion:shouldReduceMotion(),motionActive:true,feedReady:false,publishEntryOpen:false,publishEntryBusy:false,publishEntryError:"",publishEntryRecovery:"" as ""|"privacy"|"settings",publishEntrySource:"" as ""|"album"|"camera", reportCategoryLabels:{spam:'垃圾信息',harassment:'骚扰',unsafe_advice:'不安全建议',illegal:'违法内容',intellectual_property:'知识产权',privacy:'隐私',other:'其他'},mode: "featured", ugcFeedEnabled: false, ugcDraftsEnabled: false, socialPreviewEnabled: false, canReview: false, signedIn: false, follows: [] as string[], profileReviewQueue: [] as any[], formalReportQueue:[] as any[],reportNextCursor:null as string|null,reportTotal:0,reportLoadingMore:false,formalAppealQueue:[] as any[],appealNextCursor:null as string|null,appealTotal:0,appealLoadingMore:false,reviewActorId:"",reviewBusy: false, teamError: "", reviewNotice:"",editorialNextCursor:null as string|null,formalNextCursor: null as string|null, followingNextCursor:null as string|null, formalLoadingMore:false, moreError:"", displayFeedCount: initialEditorialStories.length, feedColumns: projectFeedCards(initialEditorialStories), hero: initialEditorialStories[0] ?? null, feedAttempt: 0, chromeStyle: currentChromeStyle(), chromeHidden: false, loading: true, navigating: false, error: "" },
+  data: {packageOpening:"", legacyFeedEnabled:false,capabilityError:"",reducedMotion:shouldReduceMotion(),motionActive:true,feedReady:false,publishEntryOpen:false,publishEntryBusy:false,publishEntryError:"",publishEntryRecovery:"" as ""|"privacy"|"settings",publishEntrySource:"" as ""|"album"|"camera", reportCategoryLabels:{spam:'垃圾信息',harassment:'骚扰',unsafe_advice:'不安全建议',illegal:'违法内容',intellectual_property:'知识产权',privacy:'隐私',other:'其他'},mode: "featured", ugcFeedEnabled: false, ugcDraftsEnabled: false, socialPreviewEnabled: false, canReview: false, signedIn: false, follows: [] as string[], profileReviewQueue: [] as any[], formalReportQueue:[] as any[],reportNextCursor:null as string|null,reportTotal:0,reportLoadingMore:false,formalAppealQueue:[] as any[],appealNextCursor:null as string|null,appealTotal:0,appealLoadingMore:false,reviewActorId:"",reviewBusy: false, teamError: "", reviewNotice:"",editorialNextCursor:null as string|null,formalNextCursor: null as string|null, followingNextCursor:null as string|null, formalLoadingMore:false, moreError:"", displayFeedCount: initialEditorialStories.length, feedColumns: projectFeedCards(initialEditorialStories), hero: initialEditorialStories[0] ?? null, feedAttempt: 0, chromeStyle: currentChromeStyle(), chromeHidden: false, loading: true, navigating: false, error: "" },
   onResize() { this.setData({ chromeStyle: currentChromeStyle(), reducedMotion:shouldReduceMotion() }); },
-  openPointsGuide(){if(this.data.navigating)return;this.setData({navigating:true});wx.navigateTo({url:'/pages/points/index?guide=1',fail:()=>{this.setData({navigating:false});wx.showToast({title:'积分攻略暂时无法打开',icon:'none'});}});},
+  openPointsGuide(){if(this.data.navigating)return;this.setData({navigating:true});openPackage(this,{url:'/pages/points/index?guide=1',fail:()=>{this.setData({navigating:false});wx.showToast({title:'积分攻略暂时无法打开',icon:'none'});}});},
   onShow() {
     this.readVisible=true;
     watchSessionRejection(this,token=>this.recoverExpiredEditorialRead(this.data.feedAttempt,token));
@@ -137,7 +138,7 @@ Page({
     if(!nativePublisherReturn)tab?.setCommunityPublisherAvailable?.(false);
     void this.load(nativePublisherReturn);
   },
-  onHide() {
+  onHide() {stopOpening(this);
     this.readVisible=false;this.stopCovers();
     stopWatchingSessionRejection(this);
     this.stopReconnectListener();
@@ -183,7 +184,7 @@ Page({
     return {title:"CISME 社区",path:`/pages/community/index${query ? "?"+query : ""}`};
   },
   onShareTimeline() {return {title:"CISME 社区",query:this.communityShareQuery()};},
-  onUnload() {
+  onUnload() {stopOpening(this);
     this.readVisible=false;this.stopCovers();
     stopWatchingSessionRejection(this);
     this.stopReconnectListener();
@@ -268,7 +269,7 @@ Page({
     if (!requireMemberAccess("/pages/community/index")) return;
     this.clearPublisherWork(false);
     this.setData({ navigating: true });
-    wx.navigateTo({ url: "/pages/community-compose/index", fail: () => { this.setData({ navigating: false }); wx.showToast({ title: "我的内容暂时无法打开", icon: "none" }); } });
+    openPackage(this,{ url: "/pages/community-compose/index", fail: () => { this.setData({ navigating: false }); wx.showToast({ title: "我的内容暂时无法打开", icon: "none" }); } });
   },
   publisherCurrent(owner:PublisherOwner,visible=true){return this.publisherAlive&&this.publisherOwner===owner&&owner.epoch===this.publisherEpoch&&
     owner.token===getApp<IAppOption>().globalData.sessionToken&&owner.revision===commerceContextRevision()&&publisherRouteCurrent()&&(!visible||this.readVisible);},
@@ -959,6 +960,6 @@ Page({
     const tab = this.getTabBar?.(); if (tab) tab.setData({ externalBusy: true });
     const item = this.data.feedColumns.flat().find((entry: any) => entry.id === id);
     const route = "/pages/post/index";
-    wx.navigateTo({ url: `${route}?id=${encodeURIComponent(id)}${item?.kind==="editorial"?"&source=editorial":item?.kind==="formal"?"&source=formal":""}`, fail: () => { this.setData({ navigating: false }); const currentTab = this.getTabBar?.(); if (currentTab) currentTab.setData({ externalBusy: false }); wx.showToast({ title: "护理故事暂时无法打开", icon: "none" }); } });
+    openPackage(this,{ url: `${route}?id=${encodeURIComponent(id)}${item?.kind==="editorial"?"&source=editorial":item?.kind==="formal"?"&source=formal":""}`, fail: () => { this.setData({ navigating: false }); const currentTab = this.getTabBar?.(); if (currentTab) currentTab.setData({ externalBusy: false }); wx.showToast({ title: "护理故事暂时无法打开", icon: "none" }); } });
   },
 });
