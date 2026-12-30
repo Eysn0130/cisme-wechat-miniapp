@@ -64,7 +64,8 @@ describe('current parcel observations',()=>{
 
   it('refreshes empty and unfinished timelines even if the buyer confirmed, retaining a final delivered snapshot',async()=>{
     const read=async(events:unknown[],ageMs:number,received:boolean,warehouse=true)=>{
-      const query=vi.fn(async()=>({rows:[{source:'wechat_logistics',checked_at:new Date(Date.now()-ageMs),observed_at:now,events}]}));
+      const query=vi.fn(async()=>({rows:[{source:'wechat_logistics',checked_at:new Date(Date.now()-ageMs),
+        observed_at:now,not_before:new Date('2025-12-30T10:00:00Z'),events}]}));
       const snapshot=await readTrackingSnapshot({query} as unknown as DbClient,{...identity,warehouse},received);
       expect(query).toHaveBeenCalledWith(expect.stringContaining('parcel_revision=$2'),['shipment','corrected']);
       return snapshot?.refreshDue;
@@ -79,6 +80,40 @@ describe('current parcel observations',()=>{
     expect(await read(observation.events,301_000,false)).toBe(true);
     expect(await read(observation.events,301_000,true)).toBe(false);
     expect(await read([...observation.events,{time:scan,state:'cancelled'}],301_000,true)).toBe(true);
+  });
+
+  it('binds an archived huice scan to the current parcel, minimizes fields and never asks the buyer to refresh it',async()=>{
+    const events=[
+      {time:'2025-12-30T18:00:00+08:00',state:'collected',message:'PRIVATE'},
+      {time:scan,state:'in_transit',label:'PRIVATE',note:'PRIVATE'},
+      {time:'2025-12-30T10:00:00.000Z',state:'collected'},
+      {time:'2025-12-30T09:59:59.000Z',state:'collected'},
+      {time:'2025-12-30T10:09:10.000Z',label:'PRIVATE'},
+      {time:'2025-12-30T10:09:10.000Z',state:'PRIVATE'},
+      {time:'2025-12-30T11:00:01.000Z',state:'delivered'},
+      {time:'2025-12-30T10:11:12',state:'delivered'},null
+    ];
+    const query=vi.fn(async()=>({rows:[{source:'huice_logistics',observed_at:now,
+      checked_at:new Date(0),not_before:new Date('2025-12-30T10:00:00.321Z'),events}]}));
+    const result=await readTrackingSnapshot({query} as unknown as DbClient,identity,false);
+    expect(result).toEqual({source:'huice_logistics',observedAt:now.toISOString(),refreshDue:false,
+      events:[{time:scan,state:'in_transit',message:''},{time:'2025-12-30T10:00:00.000Z',state:'collected',message:''}]});
+    expect(JSON.stringify(result)).not.toContain('PRIVATE');
+    expect(query).toHaveBeenCalledWith(expect.stringContaining('parcel_revision=$2'),['shipment','corrected']);
+  });
+
+  it('rejects broken or empty report snapshots and never relies on an unrecognized provider',async()=>{
+    const read=(events:unknown,source='huice_logistics',observed_at=now)=>readTrackingSnapshot({
+      query:async()=>({rows:[{source,events,observed_at,not_before:new Date(0),checked_at:now}]})
+    } as unknown as DbClient,identity,false);
+    for(const events of [null,[],{},[{time:'2025-02-31T12:00:00Z',state:'delivered'}],
+      [{time:scan,state:'PRIVATE',label:'已签收'}],Array.from({length:201},()=>({time:scan,state:'delivered'}))])
+      expect(await read(events)).toBeNull();
+    expect(await read(observation.events,'unsupported')).toBeNull();
+    expect(await read(observation.events,'huice_logistics',new Date(NaN))).toBeNull();
+    expect(await read([{time:'2099-01-01T00:00:00Z',state:'delivered'}],'huice_logistics',new Date('2099-01-02T00:00:00Z'))).toBeNull();
+    const jd=await read([{time:scan,label:'待自提',message:'PRIVATE'}],'jd_logistics');
+    expect(jd?.events).toEqual([{time:scan,label:'待自提',message:''}]);
   });
 
   it('never archives provider remarks or exposes late, superseded writes as a successful observation',async()=>{

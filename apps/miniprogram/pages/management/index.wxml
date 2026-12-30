@@ -36,6 +36,6 @@
 <button wx:if="{{canPrivacy}}" class="management-row {{navigating ? 'control--disabled' : ''}}" bindtap="openPrivacy" disabled="{{navigating}}" hover-class="management-pressed"><image class="management-row__icon" src="/assets/icons/shield-check-plum.svg"/><text>隐私请求</text><image class="management-row__caret" src="/assets/icons/caret-right-muted.svg"/></button>
 </view></block>
 <block wx:if="{{hasFinanceCapability && !canFinance}}"><read-notice wx:if="{{runtimeState==='error'}}" message="{{runtimeCopy}}"/><view wx:else class="management-inline-state" aria-live="polite"><text>{{runtimeState==='loading'?'正在连接资金服务…':runtimeCopy}}</text></view></block>
-<view wx:if="{{!canSupport && !canCatalog && !canOrders && !canFulfillment && !canAftersale && !canMembers && !canSharing && !canRewards && !canPrivacy && !canEditorialComments && !canCommunityPosts && !canFinance && !canPoints}}" class="state">暂无可用的管理入口。</view>
+<view wx:if="{{coreReady && !loading && !hasFinanceCapability && !canSupport && !canCatalog && !canOrders && !canFulfillment && !canAftersale && !canMembers && !canSharing && !canRewards && !canPrivacy && !canEditorialComments && !canCommunityPosts && !canFinance && !canPoints}}" class="state">暂无可用的管理入口。</view>
 </block></view></view>
 <include src="/templates/package-opening.wxml"/>

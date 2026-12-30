@@ -73,7 +73,7 @@ export class OrderFulfillmentService {
     await this.authority.require(actor,'commerce.fulfillment.manage');
     return {carriers};
   }
-  private async projection(client:DbClient,row:Shipment,management=false){
+  private async projection(client:DbClient,row:Shipment,management=false,closedRights=false){
     const parcel=await this.sync.parcelWithClient(client,row.shipping_sync_id);
     const sync=(await client.query(`SELECT y.state,y.last_code,c.signed_at,${parcelReview('y.order_id')} AS parcel_review
       FROM commerce_shipping_sync y LEFT JOIN commerce_courier_tracking c ON c.shipment_id=$2 WHERE y.id=$1`,[row.shipping_sync_id,row.id])).rows[0];
@@ -86,8 +86,13 @@ export class OrderFulfillmentService {
       FROM commerce_wechat_receipt_observation w JOIN commerce_order o ON o.id=w.order_id WHERE w.order_id=$1`,[row.order_id])).rows[0];
     const message=(await client.query(`SELECT response_body->>'state' AS state FROM idempotency_operation
       WHERE operation='commerce.logistics.message' AND idempotency_key=$1 AND business_key=$2`,[row.id,row.order_id])).rows[0]?.state;
+    const snapshot=!closedRights&&row.delivery_method==='express'&&parcel.trackingNumber&&!sync.parcel_review
+      ?await readTrackingSnapshot(client,{shipmentId:row.id,version:row.version,
+        parcelRevision:parcel.correctionId??row.shipping_sync_id},!!row.receipt_confirmed_at):null;
+    const deliveryEvents=snapshot?.events.map(({time,state,label})=>({time,...(state?{state}:{}),...(label?{label}:{})}));
     return {id:row.id,orderId:row.order_id,deliveryMethod:row.delivery_method,carrierCode:parcel.carrierCode??null,carrierName:parcel.correctedCarrierName??row.carrier_name,
       trackingNumber:parcel.trackingNumber??null,logisticsState,version:row.version,
+      ...(deliveryEvents?.length?{deliveryEvents}:{}),
       shippedAt:row.shipped_at.toISOString(),deliveredAt:sync.parcel_review?null:(row.delivered_at??sync.signed_at)?.toISOString()??null,
       autoReceiptAt:row.delivery_method==='express'?null:new Date(row.shipped_at.getTime()+autoReceiptHours*3_600_000).toISOString(),
       receiptConfirmedAt:row.receipt_confirmed_at?.toISOString()??null,wechatSyncState:sync.state,
@@ -174,7 +179,7 @@ export class OrderFulfillmentService {
       const order=(await client.query<ShipmentOrder>(`${shipmentOrderProjection} AND o.member_id=$2`,[orderId,owner])).rows[0];
       if(!order)fail('ORDER_NOT_FOUND',404);
       const row=(await client.query<Shipment>('SELECT * FROM commerce_shipment WHERE order_id=$1',[orderId])).rows[0];
-      return row?this.projection(client,row):unshippedProjection(orderId,order);
+      return row?this.projection(client,row,false,closedRights):unshippedProjection(orderId,order);
     },'REPEATABLE READ');
   }
   async trackingMine(actor:string|undefined,orderId:string,closedRights=false,expectedVersion?:number,preferCached=false):Promise<ShipmentTracking>{
@@ -218,18 +223,15 @@ export class OrderFulfillmentService {
     const finish=(provider:TrackingProvider,result:TrackingObservation,carrierObservation:ParcelTracking)=>transaction(this.pool,async client=>{
       await recheck(client);
       await rememberCourierTracking(client,source,carrierObservation);
-      const saved=await saveTrackingSnapshot(client,source,provider,result);
+      await saveTrackingSnapshot(client,source,provider,result);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
         VALUES($1,'commerce.shipment.tracking_read','commerce_shipment',$2,$3,$4)`,
         [`member:${source.owner}`,source.shipmentId,{source:provider,eventCount:result.events.length},`tracking:${source.shipmentId}`]);
-      if(!saved){
-        // The response was stale or empty. A different reader can have
-        // committed a newer timeline during this network round trip.
-        const latest=await readTrackingSnapshot(client,source,false);
-        if(!latest)fail('LOGISTICS_BINDING_CHANGED');
-        return {orderId,shipmentId:source.shipmentId,...latest};
-      }
-      return {orderId,shipmentId:source.shipmentId,source:provider,refreshDue:false,...result};
+      // A concurrent reader may have advanced the timeline. Use the same
+      // sanitized projection even on the first successful live response.
+      const latest=await readTrackingSnapshot(client,source,false);
+      if(!latest)fail('LOGISTICS_BINDING_CHANGED');
+      return {orderId,shipmentId:source.shipmentId,...latest};
     });
     const fetchCurrent=async()=>{
       // The native WeChat query component is opened separately. The inline
@@ -262,13 +264,18 @@ export class OrderFulfillmentService {
       await transaction(this.pool,recheck);
       return live;
     }catch(error){
-      if(!cached||!(error instanceof DomainError)||error.status<500||
-        ['SHIPPING_OUTBOUND_NOT_AUTHORIZED','LOGISTICS_OUTBOUND_NOT_AUTHORIZED','LOGISTICS_NOT_ENABLED'].includes(error.code))throw error;
+      // An outbound provider rejection does not revoke the owner's right
+      // to a previously verified local timeline. Never mask a local denial,
+      // an invalid binding, a changed waybill or a pending parcel review.
+      if(!(error instanceof DomainError)||!['SHIPPING_OUTBOUND_NOT_AUTHORIZED','LOGISTICS_OUTBOUND_NOT_AUTHORIZED',
+        'LOGISTICS_NOT_ENABLED','LOGISTICS_PROVIDER_REJECTED','LOGISTICS_QUERY_UNAVAILABLE','LOGISTICS_TOKEN_UNAVAILABLE',
+        'PARCEL_TRACKING_UNAVAILABLE','SHIPPING_TOKEN_UNAVAILABLE'].includes(error.code))throw error;
       const latest=await transaction(this.pool,async client=>{
         await recheck(client);
         return readTrackingSnapshot(client,source,false);
       });
-      return latest?{orderId,shipmentId:source.shipmentId,...latest}:cached;
+      if(!latest?.events.length)throw error;
+      return {orderId,shipmentId:source.shipmentId,...latest};
     }
   }
   async logisticsCapabilities(actor:string|undefined){

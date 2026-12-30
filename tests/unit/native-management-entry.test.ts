@@ -54,6 +54,39 @@ it('keeps the new navigation busy when an old workspace fails after returning', 
  current.fail();expect(page.data.navigating).toBe(false);
 });
 it.each([
+ ['commerce.order.read','openOrders','订单管理'],['support.read','openSupport','客服工作台'],
+ ['member.manage','openSharing','分享官管理'],['commerce.product.manage','openCatalog','商品与库存'],
+ ['commerce.return.receive','openAftersale','售后管理'],['member.profile.read','openMembers','用户管理'],
+ ['privacy.request.manage','openPrivacy','隐私请求'],['editorial.manage','openCommunityPosts','精选评论'],
+ ['commerce.product.manage','openPoints','积分管理'],['commerce.inventory.manage','openRewards','活动奖励'],
+ ['commerce.fulfillment.manage','openFulfillment','发货管理']
+])('retains the outgoing %s menu frame but immediately suspends access and rechecks the returning actor',async(grant,action,label)=>{
+ capabilities=[grant];
+ await import('../../apps/miniprogram/pages/management/index');await page.load();
+ const rendered=simulate.render(simulate.load({template:nativePageTemplate("apps/miniprogram/pages/management/index.wxml"),
+  data:structuredClone(page.data),usingComponents:nativePageComponents(simulate)}));
+ rendered.attach(document.body);
+ const update=page.setData.bind(page);
+ page.setData=(patch:object)=>{update(patch);rendered.setData(patch);};
+ try{
+  expect(rendered.dom.textContent).toContain(label);
+  page[action]();page.onHide();
+  expect(rendered.dom.textContent).toContain(label);
+  expect(rendered.dom.textContent).not.toContain('暂无可用的管理入口');
+  expect(page.data).toMatchObject({coreReady:false,authority:null,attention:null});
+  expect(page.canNavigate()).toBe(false);
+  page[action]();expect(wxMock.navigateTo).toHaveBeenCalledOnce();
+  runtime.globalData.sessionToken='synthetic-other-member';capabilities=[];holdAuthority=true;
+  page.onShow();
+  expect(rendered.dom.textContent).not.toContain(label);
+  expect(rendered.dom.textContent).not.toContain('暂无可用的管理入口');
+  holdAuthority();await vi.waitFor(()=>expect(page.data.loading).toBe(false));
+  expect(rendered.dom.textContent).not.toContain(label);
+  expect(page.canNavigate()).toBe(false);
+  expect(wxMock.navigateBack).toHaveBeenCalledOnce();
+ }finally{rendered.detach();}
+});
+it.each([
  ['support.read','openSupport','/pages/management-support/index'],
  ['commerce.inventory.manage','openCatalog','/pages/management-catalog/index'],
  ['commerce.order.read','openOrders','/pages/management-orders/index'],

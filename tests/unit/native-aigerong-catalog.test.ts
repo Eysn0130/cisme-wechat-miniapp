@@ -183,6 +183,8 @@ it("keeps an editable selection on navigation failure and discards cancelled or 
  page.data.item.variants=[sku];
  page.confirmSku();
  expect(wx.navigateTo).toHaveBeenCalledOnce();
+ page.increase();page.closeSku();
+ expect(page.data).toMatchObject({navigating:true,sheetOpen:true,draftQuantity:2});
  vi.mocked(wx.navigateTo).mock.calls[0]![0].fail!({errMsg:"test"});
  expect(page.data).toMatchObject({navigating:false,sheetOpen:true,draftQuantity:2});
  page.increase();page.confirmSku();
@@ -190,6 +192,21 @@ it("keeps an editable selection on navigation failure and discards cancelled or 
  page.onHide();expect(page.data.sheetOpen).toBe(false);
  page.visible=true;await page.load();page.openSku();
  expect(page.data.draftQuantity).toBe(3);
+});
+it("carries the coupon, qualifying purchase and matching officer visit through the sheet",async()=>{
+ const {beginQualificationPurchase}=await import("../../apps/miniprogram/services/sharing-qualification-purchase");
+ const {shareVisitOrigin}=await import("../../apps/miniprogram/services/share-visit-store");
+ await import("../../apps/miniprogram/pages/product/index");
+ const item=offers[4]!,coupon="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+ const key=beginQualificationPurchase({},"synthetic-member",item.code);
+ expect(key).not.toBe("");
+ m.catalogDetail.mockResolvedValue(item);
+ page.visible=true;page.onLoad({id:item.code,coupon,sharingQualification:key});await page.load();
+ const visit={origin:shareVisitOrigin(),productCode:item.code,shareId:"a".repeat(32),visitKey:"synthetic-visit-123"};
+ page.incomingVisit=visit;page.openSku();page.confirmSku();
+ expect(wx.navigateTo).toHaveBeenCalledWith(expect.objectContaining({url:"/pages/checkout/index?product="+item.code+
+   "&sku="+item.variants[0]!.id+"&quantity=1&coupon="+coupon+"&sharingQualification="+key+
+   "&officerShare="+visit.shareId+"&officerVisit="+visit.visitKey}));
 });
 it("retries only the failed image, invalidates a changed price selection, and closes on a withdrawn item",async()=>{
  await import("../../apps/miniprogram/pages/product/index");

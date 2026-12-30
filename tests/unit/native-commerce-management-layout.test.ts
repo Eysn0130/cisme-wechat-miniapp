@@ -157,3 +157,35 @@ it('keeps real shipping problems actionable without exposing WeChat job states o
   expect(card()).toContain('重新查询微信结果');
   expect(card()).not.toContain('物流消息需人工核对');
 });
+
+it('shows real handoff time without inventing a scan or duplicating a populated buyer timeline',()=>{
+  const shipment={id:'parcel',trackingNumber:'YT000000123456',carrierName:'圆通速递',stateLabel:'已发货',shippedLabel:'2026-12-30 08:12'};
+  const page=render('order-detail',{order:{status:'paid',lines:[]},shipment,coreReady:true,logisticsOpen:true});
+  const text=()=>page.querySelector('.shipment-card').dom.textContent;
+  expect(text()).toContain('交寄时间');
+  expect(text()).toContain(shipment.shippedLabel);
+  expect(text()).not.toMatch(/轨迹|北京时间|揽收/);
+  const event={key:'scan',label:'已揽收',shortDate:'12月30日 09:00'};
+  page.setData({tracking:{events:[event],preview:[event]}});
+  expect(text()).toContain('已揽收');
+  expect(text()).not.toContain('交寄时间');
+});
+
+it('reveals the managed timeline in place only to the operator with shipment access',async()=>{
+  const scans=[{key:'a',label:'派送中',date:'2026.12.30 09:05'},{key:'b',label:'已揽收',date:'2026.12.29 19:08'}];
+  const toggleManagedTracking=vi.fn();
+  const page=render('management-order-detail',{order:{id:'ord',status:'paid',lines:[]},canReadShipment:true,
+    shipment:{id:'parcel',trackingNumber:'YT000000123456',scans,scansOpen:false}},{toggleManagedTracking});
+  const text=()=>page.querySelector('.shipment-scans').dom.textContent;
+  expect(text()).toContain('派送中');
+  expect(text()).not.toContain('已揽收');
+  page.querySelector('.shipment-scans__toggle').dispatchEvent('tap');
+  await simulate.sleep(20);
+  expect(toggleManagedTracking).toHaveBeenCalledOnce();
+  page.setData({'shipment.scansOpen':true});
+  expect(text()).toContain('收起轨迹');
+  expect(text()).toContain('已揽收');
+  expect(text()).not.toContain('北京时间');
+  page.setData({canReadShipment:false});
+  expect(page.querySelector('.shipment-scans')).toBeFalsy();
+});

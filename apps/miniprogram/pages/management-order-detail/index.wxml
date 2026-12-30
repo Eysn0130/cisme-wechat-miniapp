@@ -97,6 +97,16 @@
   <read-notice wx:if="{{shipmentError}}" message="{{shipmentError}}"/>
   <block wx:if="{{shipment && !shipmentLoading}}">
     <text wx:if="{{warehouseHint}}" class="manage-order-subtle" aria-live="polite">{{warehouseHint}}</text>
+    <view wx:if="{{shipment.scans.length}}" class="shipment-scans" aria-live="polite">
+      <block wx:for="{{shipment.scans}}" wx:key="key">
+        <view wx:if="{{!index || shipment.scansOpen}}" class="shipment-scan {{!index?'shipment-scan--latest':''}}">
+          <view class="shipment-scan__dot" aria-hidden="true"/>
+          <text class="shipment-scan__label">{{item.label}}</text>
+          <text class="shipment-scan__time">{{item.date}}</text>
+        </view>
+        <button wx:if="{{!index && shipment.scans.length > 1}}" class="shipment-scans__toggle text-button" aria-expanded="{{shipment.scansOpen}}" bindtap="toggleManagedTracking">{{shipment.scansOpen?'收起轨迹':'查看全部 '+shipment.scans.length+' 条轨迹'}}</button>
+      </block>
+    </view>
     <view wx:if="{{shipment.id}}" class="shipment-admin__waybill">
       <view wx:if="{{shipment.carrierName}}" class="shipment-admin__meta">
         <text>{{shipment.deliveryMethod && shipment.deliveryMethod!=='express'?'配送方式':'承运商'}}</text>
@@ -108,7 +118,7 @@
         <button class="manage-copy {{refreshing||shipmentLoading||dispatchBusy?'control--disabled':''}}" disabled="{{refreshing||shipmentLoading||dispatchBusy}}" bindtap="copyManagedWaybill" aria-label="复制运单号"><image src="/assets/icons/copy-plum.svg" aria-hidden="true"/></button>
       </view>
       <view wx:if="{{shippedLabel}}" class="shipment-admin__meta">
-        <text>{{shipment.autoReceiptAt ? '登记发货时间' : '交寄时间'}}</text>
+        <text>{{shipment.autoReceiptAt || shipment.registeredLater ? '登记发货时间' : '交寄时间'}}</text>
         <text>{{shippedLabel}}</text>
       </view>
     </view>

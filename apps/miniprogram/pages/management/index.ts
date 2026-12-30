@@ -8,6 +8,13 @@ import { cancelRuntimeRead, initialRuntimeView, runtimeActions, runtimeReadOwner
 import { commerceContextRevision } from "../../services/commerce-command-store";
 import { financeSections } from "../../services/finance-sections";
 
+const inactiveMenu={
+ authority:null,coreReady:false,canSupport:false,canCatalog:false,canAftersale:false,canOrders:false,
+ canFulfillment:false,canSharing:false,canMembers:false,canPrivacy:false,canEditorialComments:false,
+ canCommunityPosts:false,canRewards:false,canPoints:false,hasFinanceCapability:false,canFinance:false,
+ attention:null,attentionHasItems:false,attentionError:false
+};
+
 Page({
  onPageScroll(event: { scrollTop: number }) {
    if (this.data.visible) rememberPageScroll(this, event);
@@ -16,21 +23,29 @@ Page({
  lastSessionToken:"",lastSessionRevision:-1,
  data:{packageOpening:"",...initialRuntimeView(),chromeStyle:currentChromeStyle(),authority:null as AuthorityProjection|null,canSupport:false,canCatalog:false,canAftersale:false,canOrders:false,canFulfillment:false,canSharing:false,canMembers:false,canPrivacy:false,canEditorialComments:false,canCommunityPosts:false,canRewards:false,canPoints:false,hasFinanceCapability:false,canFinance:false,attention:null as null|{support?:{count:number};newAftersales?:{count:number};returnInstructions?:{count:number};oldRouteShipments?:{count:number};returnsToReceive?:{count:number};returnsToInspect?:{count:number};pendingRefunds?:{count:number};privacyRequests?:{count:number};privacyOverdue?:{count:number}},attentionHasItems:false,attentionError:false,coreReady:false,loading:true,navigating:false,error:"",epoch:0,alive:true,visible:true,runtimeEpoch:0},
  onResize(){this.setData({chromeStyle:currentChromeStyle()});},
- onShow(){this.data.alive=true;this.data.visible=true;this.setData({navigating:false});void this.load();},
+ onShow(){this.data.alive=true;this.data.visible=true;void this.load();},
  scrollKey() {
   const {authority,canFinance} = this.data;
   return JSON.stringify([this.lastSessionToken,this.lastSessionRevision,authority?.capabilities,canFinance]);
  },
- onHide(){stopOpening(this);
+ onHide(){
+  const leavingWorkspace=this.data.navigating&&this.canNavigate();
+  stopOpening(this);
   if(this.data.coreReady && !this.data.error) pausePageScroll(this,this.scrollKey());
   else clearPageScroll(this);
-  this.data.visible=false;this.data.epoch+=1;this.data.runtimeEpoch+=1;cancelPageReads(this);cancelRuntimeRead(this);this.setData({canSupport:false,canCatalog:false,canAftersale:false,canOrders:false,canFulfillment:false,canSharing:false,canMembers:false,canPrivacy:false,canEditorialComments:false,canCommunityPosts:false,canRewards:false,canPoints:false,hasFinanceCapability:false,canFinance:false,attention:null,attentionHasItems:false,attentionError:false,coreReady:false});},
+  this.data.visible=false;this.data.epoch+=1;this.data.runtimeEpoch+=1;
+  cancelPageReads(this);cancelRuntimeRead(this);
+  // Revoke actions immediately but leave the outgoing native frame untouched.
+  // onShow replaces every menu field together before the new authority read.
+  if(leavingWorkspace)Object.assign(this.data,inactiveMenu);
+  else this.setData(inactiveMenu);
+ },
  onUnload(){stopOpening(this);this.onHide();clearPageScroll(this);this.data.alive=false;},
  current(epoch:number,token:string){return this.data.alive&&this.data.visible&&this.data.epoch===epoch&&token===getApp<IAppOption>().globalData.sessionToken&&this.lastSessionRevision===commerceContextRevision();},
  async load(){if(!this.data.visible)return;cancelPageReads(this);cancelRuntimeRead(this);
   const epoch=++this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
   this.lastSessionToken=token;this.lastSessionRevision=commerceContextRevision();
-  this.setData({authority:null,canSupport:false,canCatalog:false,canAftersale:false,canOrders:false,canFulfillment:false,canSharing:false,canMembers:false,canPrivacy:false,canEditorialComments:false,canCommunityPosts:false,canRewards:false,canPoints:false,hasFinanceCapability:false,canFinance:false,attention:null,attentionHasItems:false,attentionError:false,coreReady:false,loading:true,error:""});
+  this.setData({...inactiveMenu,navigating:false,loading:true,error:""});
   const runtime = this.loadRuntime(epoch,token);
   try{const authority=await authorityProjection(this);
     if(!this.current(epoch,token))return;

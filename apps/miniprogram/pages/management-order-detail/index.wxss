@@ -55,6 +55,12 @@
 .shipment-admin__heading{display:flex;align-items:baseline;justify-content:space-between;gap:16rpx}
 .shipment-admin__heading strong{font-size:var(--cisme-text-action);font-weight:500}
 .shipment-admin__status{color:var(--cisme-plum);font-size:var(--cisme-text-small);text-align:right}
+.shipment-scan{display:flex;align-items:baseline;flex-wrap:wrap;gap:4rpx 14rpx;min-height:52rpx;color:var(--cisme-muted);font-size:.8125rem;line-height:1.5;overflow-wrap:anywhere}
+.shipment-scan__dot{flex:none;width:13rpx;height:13rpx;border:2rpx solid var(--cisme-line);border-radius:50%}
+.shipment-scan--latest .shipment-scan__dot{background:var(--cisme-plum);border-color:var(--cisme-plum)}
+.shipment-scan--latest .shipment-scan__label{font-weight:600;color:var(--cisme-ink)}
+.shipment-scan__time{margin-left:auto;font-variant-numeric:tabular-nums}
+.shipment-scans .shipment-scans__toggle{margin:0;padding:0;min-height:var(--cisme-hit-target);width:fit-content;font-size:var(--cisme-text-small)}
 .shipment-admin__waybill{display:flex;flex-direction:column;gap:5rpx;padding:16rpx 0;border-block:1rpx solid var(--cisme-line);color:var(--cisme-muted);font-size:var(--cisme-text-small)}
 .shipment-admin__meta{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .managed-carrier{display:flex;align-items:center;gap:8rpx;min-width:0}
