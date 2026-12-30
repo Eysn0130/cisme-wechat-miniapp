@@ -20,6 +20,18 @@ beforeEach(async()=>{
   showActionSheet:vi.fn((options:any)=>options.success({tapIndex:1})),navigateBack:vi.fn(),setClipboardData:vi.fn().mockResolvedValue({}),showToast:vi.fn()};
  await import('../../apps/miniprogram/pages/management-order-detail/index');
 });
+it('shows China business time across midnight and keeps seconds only for handoff',async()=>{
+ calls.order.mockResolvedValue({...fixture,createdAt:'2026-12-31T15:59:15Z'});
+ const parcel={id:'parcel',orderId:fixture.id,logisticsState:'shipped',shippedAt:'2026-12-31T16:00:03Z'};
+ calls.shipment.mockResolvedValue(parcel);
+ const page=mount();await page.onShow();
+ expect(page.data.order.createdLabel).toBe('2026-12-31 23:59');
+ expect(page.data.shippedLabel).toBe('2027-01-01 00:00:03');
+ calls.shipment.mockResolvedValue({...parcel,shippedAt:'invalid'});
+ await page.recheckOrder();
+ expect(page.data.shippedLabel).toBe('');
+ page.onHide();
+});
 it('keeps fulfillment unavailable for read-only operators and makes no shipment read',async()=>{
  calls.authority.mockResolvedValue({capabilities:['commerce.order.read']});const page=mount();await page.onShow();await page.submitShipment();
  expect(page.data.canDispatch).toBe(false);expect(calls.shipment).not.toHaveBeenCalled();expect(calls.dispatch).not.toHaveBeenCalled();

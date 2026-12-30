@@ -538,8 +538,7 @@ Page({
   try{const {deliveryAddress,...shipment}=await managementShipment(this.data.id,this,!background);if(!this.current(epoch,token)||!this.data.canReadShipment)return false;
    if(read!==this.shipmentRead||background&&this.pendingDispatch)return false;
    if(shipment.orderId!==this.data.id||!deliveryLabels[shipment.logisticsState])throw Error('Invalid shipment');
-   const shippedLabel=shipment.shippedAt&&Number.isFinite(Date.parse(shipment.shippedAt))
-    ?new Date(shipment.shippedAt).toLocaleString('zh-CN',{hour12:false,timeZone:'Asia/Shanghai'}):'';
+   const shippedLabel=shipment.shippedAt?beijingDateTimeLabel(shipment.shippedAt,'second'):'';
    // A conflict can arrive before the corresponding warehouse projection.
    if(shipment.id||shipment.warehouseState)this.warehouseConflict=false;
    const warehouse=!shipment.id&&(this.warehouseConflict||shipment.holdReason==="warehouse"||shipment.warehouseState)
