@@ -8,20 +8,23 @@ import { cancelRuntimeRead, initialRuntimeView, runtimeActions, runtimeReadOwner
 import { commerceContextRevision } from "../../services/commerce-command-store";
 import { financeSections } from "../../services/finance-sections";
 
-type Attention={support?:{count:number};newAftersales?:{count:number};returnInstructions?:{count:number};oldRouteShipments?:{count:number};returnsToReceive?:{count:number};returnsToInspect?:{count:number};pendingRefunds?:{count:number};privacyRequests?:{count:number};privacyOverdue?:{count:number}};
+type Attention=Record<string,{count:number}>;
 function menuFlags(authority:AuthorityProjection){
- return {canSupport:hasCapability(authority,"support.read"),
-   canCatalog:["commerce.product.manage","commerce.qualification.manage","commerce.inventory.manage"].some(capability=>hasCapability(authority,capability as Parameters<typeof hasCapability>[1])),
-   canAftersale:["commerce.aftersale.review","commerce.return.receive","commerce.return.inspect"].some(c=>hasCapability(authority,c as Capability)),
-   canOrders:hasCapability(authority,"commerce.order.read"),
-   canFulfillment:hasCapability(authority,"commerce.fulfillment.manage"),
-   canSharing:["member.manage","commission.rate.manage","commission.read","commission.settlement.approve"].some(c=>hasCapability(authority,c as Capability)),
-   canMembers:hasCapability(authority,"member.profile.read"),
-   canPrivacy:hasCapability(authority,"privacy.request.manage"),
-   canRewards:["commerce.product.manage","commerce.inventory.manage","commerce.fulfillment.manage"].some(c=>hasCapability(authority,c as Capability)),
-   canPoints:["commerce.money.reconcile","commerce.product.manage","commerce.fulfillment.manage","community.moderate"].some(c=>hasCapability(authority,c as Capability)),
-   canCommunityPosts:hasCapability(authority,"community.moderate"),
-   canEditorialComments:["editorial.manage","community.moderate"].some(c=>hasCapability(authority,c as Capability))};
+ const anyOf=(...grants:Capability[])=>grants.some(c=>hasCapability(authority,c));
+ return {
+  canSupport:anyOf("support.read"),
+  canCatalog:anyOf("commerce.product.manage","commerce.qualification.manage","commerce.inventory.manage"),
+  canAftersale:anyOf("commerce.aftersale.review","commerce.return.receive","commerce.return.inspect"),
+  canOrders:anyOf("commerce.order.read"),
+  canFulfillment:anyOf("commerce.fulfillment.manage"),
+  canSharing:anyOf("member.manage","commission.rate.manage","commission.read","commission.settlement.approve"),
+  canMembers:anyOf("member.profile.read"),
+  canPrivacy:anyOf("privacy.request.manage"),
+  canRewards:anyOf("commerce.product.manage","commerce.inventory.manage","commerce.fulfillment.manage"),
+  canPoints:anyOf("commerce.money.reconcile","commerce.product.manage","commerce.fulfillment.manage","community.moderate"),
+  canCommunityPosts:anyOf("community.moderate"),
+  canEditorialComments:anyOf("editorial.manage","community.moderate")
+ };
 }
 
 // Page-local display values only. A returning page always reads fresh grants.
@@ -49,7 +52,9 @@ Page({
  lastSessionToken:"",lastSessionRevision:-1,openingWorkspace:false,
  returnFrame:null as ReturnFrame|null,
  appHideListener:null as null|(()=>void),
- data:{returning:false,financeChecking:false,packageOpening:"",...initialRuntimeView(),chromeStyle:currentChromeStyle(),authority:null as AuthorityProjection|null,canSupport:false,canCatalog:false,canAftersale:false,canOrders:false,canFulfillment:false,canSharing:false,canMembers:false,canPrivacy:false,canEditorialComments:false,canCommunityPosts:false,canRewards:false,canPoints:false,hasFinanceCapability:false,canFinance:false,attention:null as Attention|null,attentionHasItems:false,attentionError:false,coreReady:false,loading:true,navigating:false,error:"",epoch:0,alive:true,visible:true,runtimeEpoch:0},
+ data:{...inactiveMenu,packageOpening:"",...initialRuntimeView(),chromeStyle:currentChromeStyle(),
+  authority:null as AuthorityProjection|null,attention:null as Attention|null,
+  loading:true,navigating:false,error:"",epoch:0,alive:true,visible:true,runtimeEpoch:0},
  onLoad(){
   this.appHideListener=()=>{
    this.openingWorkspace=false;
