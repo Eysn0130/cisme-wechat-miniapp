@@ -103,6 +103,24 @@ it('keeps the buyer timeline above the carrier row and copies from the separate 
   expect(card.dom.textContent).toContain('已揽收');
 });
 
+it('offers one on-demand WeChat entry for JD alongside a stored timeline, never for closed or synthetic accounts',()=>{
+  const shipment={id:'parcel',carrierCode:'JD',carrierName:'京东快递',trackingNumber:'JD123456789001'};
+  const scan={key:'scan',label:'已揽收',shortDate:'12月30日 09:00'};
+  const page=render('order-detail',{order:{status:'paid',transactionSourceKind:'verified_commerce',lines:[]},
+    shipment,coreReady:true,logisticsOpen:true,tracking:{events:[scan],preview:[scan]}});
+  const text=()=>page.querySelector('.shipment-card').dom.textContent;
+  expect(text()).not.toContain('微信物流详情');
+  page.setData({showWechatTracking:true});
+  expect(text().match(/微信物流详情/g)).toHaveLength(1);
+  expect(text()).toContain('查看全部 1 条轨迹');
+  page.setData({tracking:{events:[],preview:[]}});
+  expect(text()).toContain('微信物流详情');
+  page.setData({closedRights:true});
+  expect(text()).not.toContain('微信物流详情');
+  page.setData({closedRights:false,'order.transactionSourceKind':'synthetic_nonproduction'});
+  expect(text()).not.toContain('微信物流详情');
+});
+
 it('labels express shipping separately from pickup and exposes no fulfillment details after access is lost',()=>{
   const order={id:'ord',status:'paid',orderNumber:'CM00001',lines:[]};
   const shipment={id:'parcel',deliveryMethod:'express',carrierName:'快递公司',trackingNumber:'000001234567890'};

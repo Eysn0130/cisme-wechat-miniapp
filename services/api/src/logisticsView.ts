@@ -5,7 +5,7 @@ import {transaction} from './db.js';
 import {PaidParcelSource,type PaidParcel as Source} from './paidParcel.js';
 import type {DeliveryAddressService} from './deliveryAddress.js';
 import type {ShippingSyncService} from './shippingSync.js';
-import {LogisticsRegistrationRejected,validQueryToken,type LogisticsQueryChannel} from './wechatLogisticsQuery.js';
+import {LogisticsQueryNotDispatched,LogisticsRegistrationRejected,validQueryToken,type LogisticsQueryChannel} from './wechatLogisticsQuery.js';
 
 type Options={encryptionKey:string;hashKey:string;keyVersion:string;appId:string;merchantId:string;imageUrl:(code:string)=>string};
 type Saved={state:'dispatching'|'rejected'|'ready';sealed?:string;keyVersion?:string};
@@ -42,14 +42,20 @@ export class LogisticsViewService {
     if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(orderId))fail('ORDER_NOT_FOUND',404);
     const source=await transaction(this.pool,client=>this.parcels.read(client,actor,orderId,expectedVersion)),hash=this.fingerprint(source);
     const registrationId=source.correctionId??source.shipmentId;
-    // A platform permission error leaves no dispatch intent and can be retried
-    // after the operator enables the query component.
-    await this.channel.assertReady(source.registration.binding);
+    const participant=[`member:${source.owner}`,operation,registrationId];
+    // A directory outage must not hide an already sealed credential. Only
+    // channels with an explicit local authorization check may skip preflight.
+    this.channel.assertAuthorized?.(source.registration.binding);
+    const cached=!!this.channel.assertAuthorized && !!(await this.pool.query(`SELECT 1 FROM idempotency_operation
+      WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3 AND request_hash=$4
+        AND response_body->>'state'='ready'`,[...participant,hash])).rowCount;
+    if(!cached)await this.channel.assertReady(source.registration.binding);
     const prior=await transaction(this.pool,async client=>{
       const current=await this.parcels.read(client,actor,orderId,expectedVersion);if(this.fingerprint(current)!==hash)fail('LOGISTICS_BINDING_CHANGED');
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`${operation}:${registrationId}`]);
       const row=(await client.query(`SELECT request_hash,response_body FROM idempotency_operation
         WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3`,[`member:${source.owner}`,operation,registrationId])).rows[0];
+      if(cached&&row?.response_body?.state!=='ready')fail('LOGISTICS_BINDING_CHANGED');
       if(row){
         if(row.request_hash!==hash)fail('LOGISTICS_BINDING_CHANGED');
         const saved=row.response_body as Saved;
@@ -66,11 +72,15 @@ export class LogisticsViewService {
       let token:string;
       try{token=await this.channel.register(source.registration);if(!validQueryToken(token))fail('LOGISTICS_QUERY_OUTCOME_UNKNOWN',503);}
       catch(error){
-        // Only a definite documented provider rejection permits another try.
-        // Timeouts, aborted requests and unknown responses keep dispatching.
-        if(error instanceof LogisticsRegistrationRejected)await this.pool.query(`UPDATE idempotency_operation SET response_body=$4,response_status=503
-          WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3 AND response_body->>'state'='dispatching'`,
-          [`member:${source.owner}`,operation,registrationId,{state:'rejected'}]);
+        // Retry only on an explicit provider refusal or a known local failure
+        // before dispatch. A lost response or late revocation remains fenced.
+        if(error instanceof LogisticsRegistrationRejected||error instanceof LogisticsQueryNotDispatched||
+          error instanceof DomainError&&error.code==='LOGISTICS_QUERY_INPUT_INVALID'){
+          const diagnostic=error instanceof LogisticsRegistrationRejected?error.diagnostic():{notDispatched:true};
+          await this.pool.query(`UPDATE idempotency_operation SET response_body=$4,response_status=503
+            WHERE principal_id=$1 AND operation=$2 AND idempotency_key=$3 AND request_hash=$5
+            AND response_body->>'state'='dispatching'`,[...participant,{state:'rejected',...diagnostic},hash]);
+        }
         throw error;
       }
       saved={state:'ready',sealed:this.seal(token,source.owner,registrationId),keyVersion:this.options.keyVersion};
@@ -80,6 +90,7 @@ export class LogisticsViewService {
     }
     return transaction(this.pool,async client=>{
       const current=await this.parcels.read(client,actor,orderId,expectedVersion);if(this.fingerprint(current)!==hash)fail('LOGISTICS_BINDING_CHANGED');
+      this.channel.assertAuthorized?.(current.registration.binding);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
         VALUES($1,'commerce.shipment.logistics_view','commerce_shipment',$2,$3,$4)`,
         [`member:${source.owner}`,source.shipmentId,{source:'wechat_logistics_plugin'},`logistics-view:${source.shipmentId}`]);

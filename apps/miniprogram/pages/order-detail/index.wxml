@@ -192,7 +192,7 @@
       <button wx:if="{{tracking.events.length}}" class="detail-link tracking-preview__history" bindtap="showTrackingHistory">查看全部 {{tracking.events.length}} 条轨迹</button>
       <text wx:if="{{shipment.noCourier && shipment.shippedLabel}}" class="detail-copy">{{shipment.carrierName}} · {{shipment.shippedLabel}}</text>
       <read-notice wx:if="{{shipmentError || trackingError}}" message="{{shipmentError || trackingError}}"/>
-      <button wx:if="{{!closedRights && shipment.id && shipment.trackingNumber && (trackingUnavailable || (!tracking.events.length && (tracking || trackingError) && shipment.carrierCode!=='JD' && shipment.carrierName!=='京东快递')) && order.transactionSourceKind==='verified_commerce'}}" class="detail-link tracking-preview__history {{busy||!coreReady||shipmentLoading||trackingLoading?'text-button--disabled':''}}" bindtap="openLogistics" disabled="{{busy||!coreReady||shipmentLoading||trackingLoading}}">微信物流详情</button>
+      <button wx:if="{{!closedRights && showWechatTracking && shipment.id && shipment.trackingNumber && order.transactionSourceKind==='verified_commerce'}}" class="detail-link tracking-preview__history {{busy||!coreReady||shipmentLoading||trackingLoading?'text-button--disabled':''}}" bindtap="openLogistics" disabled="{{busy||!coreReady||shipmentLoading||trackingLoading}}">微信物流详情</button>
     </block>
     <text wx:if="{{shipment.wechatReceipt.inComplaint}}" class="detail-copy">交易争议处理中，可联系售后。</text>
     <read-notice wx:if="{{receiptQueryError}}" message="{{receiptQueryError}}"/>

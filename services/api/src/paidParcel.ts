@@ -5,6 +5,7 @@ import type {DeliveryAddressService} from './deliveryAddress.js';
 import type {ShippingSyncService} from './shippingSync.js';
 import {validateShippingBinding} from './wechatOrderShipping.js';
 import type {QueryRegistration} from './wechatLogisticsQuery.js';
+import {parcelReview} from './shipmentReceipt.js';
 export type PaidParcelOptions={appId:string;merchantId:string;imageUrl:(code:string)=>string};
 export type PaidParcel={owner:string;shipmentId:string;correctionId?:string;registration:QueryRegistration};
 function fail(code:string,status=409):never{throw new DomainError(code,'物流信息需要核对，请通过原订单联系客服',status);}
@@ -17,10 +18,11 @@ export class PaidParcelSource {
     const order=(await client.query(`SELECT id,order_number,status,transaction_source_kind FROM commerce_order WHERE id=$1 AND member_id=$2`,[orderId,owner])).rows[0];
     if(!order)fail('ORDER_NOT_FOUND',404);
     if(order.status!=='paid'||order.transaction_source_kind!=='verified_commerce')fail('LOGISTICS_PAYMENT_BINDING_REQUIRED');
-    const shipment=(await client.query('SELECT id,shipping_sync_id,delivery_method,version FROM commerce_shipment WHERE order_id=$1',[orderId])).rows[0];
+    const shipment=(await client.query(`SELECT s.id,s.shipping_sync_id,s.delivery_method,s.version,
+      ${parcelReview('s.order_id')} AS held FROM commerce_shipment s WHERE s.order_id=$1 FOR SHARE OF s`,[orderId])).rows[0];
     if(!shipment)fail('SHIPMENT_NOT_FOUND',404);
     if(shipment.delivery_method!=='express')fail('LOGISTICS_NO_COURIER',404);
-    if(expectedVersion!==undefined&&shipment.version!==expectedVersion)fail('LOGISTICS_BINDING_CHANGED');
+    if(shipment.held||expectedVersion!==undefined&&shipment.version!==expectedVersion)fail('LOGISTICS_BINDING_CHANGED');
     const payments=(await client.query(`SELECT p.app_id,p.merchant_id,p.payer_openid,p.out_trade_no,
       i.provider_transaction_id,v.payer_total_cents FROM commerce_payment_attempt p
       JOIN commission_payment_inbox i ON i.order_id=p.order_id AND i.app_id=p.app_id AND i.merchant_id=p.merchant_id
