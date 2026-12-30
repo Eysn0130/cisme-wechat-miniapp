@@ -338,10 +338,10 @@ it('rejects embedded scans after account closure and skips malformed or future e
   expect(mocks.request).toHaveBeenCalledTimes(3);
 });
 
-it('preserves an authenticated historical delivery before manual entry, without marking buyer receipt',async()=>{
+it.each(['huice_logistics','kuaidi100'])('preserves an authenticated %s delivery before manual entry, without marking buyer receipt',async(source)=>{
   const events=[{time:'2026-01-02T00:05:00Z',state:'delivered',message:''}];
   const parcel={...expressParcel,shippedAt:'2026-01-03T00:00:00Z',deliveryEvents:events};
-  mocks.request.mockResolvedValueOnce(parcel).mockResolvedValueOnce({...observation,source:'huice_logistics',events});
+  mocks.request.mockResolvedValueOnce(parcel).mockResolvedValueOnce({...observation,source,events});
   await page.loadShipment();
   expect(page.data.tracking.preview[0].label).toBe('已签收');
   expect(page.data.shipment).toMatchObject({fulfillmentLabel:'已签收',receiptConfirmedAt:null});

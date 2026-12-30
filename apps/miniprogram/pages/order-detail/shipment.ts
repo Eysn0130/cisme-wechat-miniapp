@@ -9,7 +9,7 @@ export function queryMyWechatReceipt(id:string):Promise<WechatReceiptQuery>{
 export function myShipment(id:string,page:object):Promise<OrderShipment>{
   return pageRead(page,{path:`/v1/me/orders/${encodeURIComponent(id)}/shipment`,cacheTags:['orders']});
 }
-export interface OrderTracking {orderId:string;shipmentId:string;source:'wechat_logistics'|'jd_logistics'|'huice_logistics';observedAt:string;refreshDue?:boolean;
+export interface OrderTracking {orderId:string;shipmentId:string;source:'wechat_logistics'|'jd_logistics'|'huice_logistics'|'kuaidi100';observedAt:string;refreshDue?:boolean;
   events:Array<{time:string;message:string;state?:string;label?:string}>}
 export function myTracking(id:string,page:object,version?:number,preferCached=false):Promise<OrderTracking>{
   const query=[version?`version=${version}`:'',preferCached?'cache=prefer':''].filter(Boolean).join('&');

@@ -3191,7 +3191,7 @@ paths:
       description: Active owner only. Reads the current waybill using an authorized carrier or the bound WeChat logistics account. Rechecks membership and shipment after external I/O. The optional version rejects superseded parcels. cache=prefer returns stored events immediately and sets refreshDue when the active snapshot needs refresh. Confirmed shipments use their archived snapshot. A verified warehouse shipment with no terminal event may be refreshed on an active owner request when the carrier permits it.
       responses:
         '200':
-          description: Newest-first observations. The huice_logistics report is read locally, including historical shipments. If an outbound query is refused, the valid snapshot for the current waybill remains available.
+          description: Newest-first observations. HuiCe and Kuaidi100 timelines are read locally from verified observations for the current waybill. If an outbound query is refused, the valid snapshot for the current waybill remains available.
           content:
             application/json:
               schema:
@@ -3200,7 +3200,7 @@ paths:
                 properties:
                   orderId: {$ref: '#/components/schemas/Uuid'}
                   shipmentId: {$ref: '#/components/schemas/Uuid'}
-                  source: {type: string, enum: [wechat_logistics, jd_logistics, huice_logistics]}
+                  source: {type: string, enum: [wechat_logistics, jd_logistics, huice_logistics, kuaidi100]}
                   observedAt: {type: string, format: date-time}
                   refreshDue: {type: boolean}
                   events:

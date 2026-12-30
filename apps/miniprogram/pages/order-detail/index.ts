@@ -471,11 +471,11 @@ Page({
     try{const row=await myTracking(this.data.id,this,version,preferCached);
       if(!current())return;
       if(row.orderId!==this.data.id||row.shipmentId!==shipmentId){await this.replaceStaleParcel(recoverBinding);return;}
-      if(!['wechat_logistics','jd_logistics','huice_logistics'].includes(row.source)||!Number.isFinite(Date.parse(row.observedAt))
+      if(!['wechat_logistics','jd_logistics','huice_logistics','kuaidi100'].includes(row.source)||!Number.isFinite(Date.parse(row.observedAt))
         ||!Array.isArray(row.events)||row.events.length>200||row.events.some(e=>!Number.isFinite(Date.parse(e.time))||typeof e.message!=="string"||e.message.length>2000
           ||(e.label!==undefined&&(typeof e.label!=='string'||e.label.length>64))))throw Error("Invalid tracking");
       const shipment=this.data.shipment;
-      const imported=row.source==='huice_logistics';
+      const imported=row.source==='huice_logistics'||row.source==='kuaidi100';
       const next=trackingView(row.events,imported?undefined:shipment?.shippedAt,!imported);
       const previous=this.data.tracking?.events[0],latest=next.events[0];
       const keepScans=!!previous&&(!latest||latest.at<previous.at);
