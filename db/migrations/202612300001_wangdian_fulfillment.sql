@@ -1,3 +1,10 @@
+-- Shared by the picking list, manual dispatch and the warehouse worker.
+-- A deployment activates this singleton once, before any eligible order.
+CREATE TABLE commerce_wdt_route (
+  active boolean PRIMARY KEY DEFAULT true CHECK (active),
+  scope text NOT NULL CHECK (scope ~ '^[a-f0-9]{64}$'),
+  start_at timestamptz NOT NULL CHECK (isfinite(start_at))
+);
 -- A single owner for each whole-order dispatch. Never persist delivery plaintext here.
 CREATE TABLE commerce_wdt_trade (
   order_id uuid PRIMARY KEY REFERENCES commerce_order(id),
@@ -37,10 +44,11 @@ CREATE TABLE commerce_wdt_aftersale (
 
 -- migrate:down
 DO $$ BEGIN
-  IF EXISTS(SELECT FROM commerce_wdt_trade) OR EXISTS(SELECT FROM commerce_wdt_aftersale) OR EXISTS(SELECT FROM commerce_wdt_review) THEN
+  IF EXISTS(SELECT FROM commerce_wdt_route) OR EXISTS(SELECT FROM commerce_wdt_trade) OR EXISTS(SELECT FROM commerce_wdt_aftersale) OR EXISTS(SELECT FROM commerce_wdt_review) THEN
     RAISE EXCEPTION 'WDT_FULFILLMENT_HISTORY_REQUIRED';
   END IF;
 END $$;
 DROP TABLE commerce_wdt_aftersale;
 DROP TABLE commerce_wdt_review;
 DROP TABLE commerce_wdt_trade;
+DROP TABLE commerce_wdt_route;

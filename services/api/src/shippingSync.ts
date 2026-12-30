@@ -1,5 +1,6 @@
-import {shipmentRefundHold,shipmentAftersaleHold} from './fulfillmentPolicy.js';
+import {shipmentRefundHold,shipmentAftersaleHold,warehouseRouted} from './fulfillmentPolicy.js';
 import {shippingPayment} from './shippingPayment.js';
+import {parcelReview,parcelReviewReasons} from './shipmentReceipt.js';
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { DomainError } from '@cisme/domain';
@@ -103,7 +104,8 @@ export class ShippingSyncService {
           [orderId,warehouse.scope,warehouse.recId]);
         if(!receipt.rowCount) fail('WDT_SHIPMENT_CONFLICT');
       } else if ((await client.query(`SELECT 1 FROM commerce_wdt_trade WHERE order_id=$1
-        UNION ALL SELECT 1 FROM commerce_wdt_review WHERE order_id=$1 AND external_order`,[orderId])).rowCount) {
+        UNION ALL SELECT 1 FROM commerce_wdt_review WHERE order_id=$1 AND external_order
+        UNION ALL SELECT 1 FROM commerce_order o WHERE o.id=$1 AND ${warehouseRouted}`,[orderId])).rowCount) {
         throw new DomainError('WDT_DISPATCH_OWNED','此订单已交云仓，请先核对仓库发货状态',409);
       }
       if((await client.query("SELECT 1 FROM commerce_aftersale_case WHERE order_id=$1 AND state NOT IN ('cancelled','rejected')",[orderId])).rowCount)
@@ -209,6 +211,8 @@ export class ShippingSyncService {
           [correctionId,target.id,target.version,actor,correction.carrierName,this.seal(correctionId,orderId,source.parcel!),
             this.options.keyVersion,raw.evidenceReference,observation.platformOrderState]);
           await client.query('UPDATE commerce_shipment SET version=version+1 WHERE id=$1',[target.id]);
+          await client.query(`DELETE FROM commerce_wdt_review WHERE order_id=$1 AND NOT external_order
+            AND reason IN ${parcelReviewReasons}`,[orderId]);
           correctionRecorded=true;
         }
       }
@@ -277,6 +281,8 @@ export class ShippingSyncService {
         await this.authority.requireWithClient(client, claim.created_by_member_id, 'commerce.fulfillment.manage');
         const current=await this.binding(client,claim.order_id); // Locks the order through the dispatch decision.
         if(JSON.stringify(current)!==JSON.stringify(binding))fail('SHIPPING_RECOVERY_BINDING_CHANGED');
+        if((await client.query(`SELECT 1 FROM commerce_order o WHERE o.id=$1 AND ${parcelReview('o.id')}`,
+          [claim.order_id])).rowCount)fail('WDT_PARCEL_REVIEW');
         const held=await client.query(`SELECT 1 FROM commerce_order o WHERE o.id=$1
           AND ( ( ${shipmentRefundHold} ) OR ${shipmentAftersaleHold} )`,[claim.order_id]);
         if(held.rowCount)fail('SHIPPING_FINANCIAL_REVIEW_REQUIRED');
@@ -290,6 +296,7 @@ export class ShippingSyncService {
         return finish('verifying', 'UPLOAD_ACKNOWLEDGED_QUERY_REQUIRED');
       } catch { return finish('verifying', 'UPLOAD_OUTCOME_UNKNOWN_QUERY_REQUIRED'); }
     } catch (error) {
+      if(error instanceof DomainError&&error.code==='WDT_PARCEL_REVIEW')return finish('manual_review',error.code);
       const missing=error instanceof DomainError&&error.code==='WECHAT_SHIPPING_ORDER_NOT_FOUND';
       const state = missing && claim.query_attempts>=5 ? 'manual_review' : claim.state==='prepared' ? 'prepared' : 'verifying';
       return finish(state,missing?'WECHAT_SHIPPING_ORDER_NOT_FOUND':'QUERY_UNAVAILABLE');

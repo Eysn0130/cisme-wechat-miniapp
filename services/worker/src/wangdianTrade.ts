@@ -173,7 +173,7 @@ function decimal(value: unknown, expected: string | number) {
   return (typeof value === 'string' || typeof value === 'number')
     && /^\d{1,10}(\.\d{1,4})?$/.test(String(value)) && Number(value) === Number(expected);
 }
-export type WdtTradeState = 'missing' | 'conflict' | 'matched' | 'shipped' | 'cancelled';
+export type WdtTradeState = 'missing' | 'conflict' | 'matched' | 'shipped' | 'cancelled' | 'refund_hold';
 /** Y trade_query.php returns system orders. Missing after a push does not
  * exclude a pending platform order and is never permission to resubmit. */
 export async function queryWdtTrade(call: WdtCall, shopId: string, trade: WdtTradeCheck,
@@ -197,7 +197,7 @@ export async function queryWdtTrade(call: WdtCall, shopId: string, trade: WdtTra
   const status = scalar(remote.trade_status);
   // A submitted return changes both header and line refund flags. This
   // exception can keep polling a pending intercept, never validate shipping.
-  const pendingRefund = submittedAftersale && !shipment && status!=='95' && scalar(remote.refund_status)==='1';
+  const pendingRefund = submittedAftersale && !shipment && scalar(remote.refund_status)==='1';
   const expected = new Map(trade.order_list.map(line => [line.oid, line]));
   for (const row of remote.goods_list) {
     if (!record(row) || row.src_tid !== trade.tid || typeof row.src_oid !== 'string') return 'conflict';
@@ -213,6 +213,9 @@ export async function queryWdtTrade(call: WdtCall, shopId: string, trade: WdtTra
     || remote.logistics_no !== shipment.trackingNumber || scalar(remote.logistics_type) !== shipment.logisticsType
     || remote.consign_time !== wdtBeijingTime(new Date(shipment.shippedAt)))) return 'conflict';
   if (status === '5') return 'cancelled'; // 4 is recoverable. Neither confirms a physical intercept.
+  // Never release a parcel on a refund hold. A strictly matched trade can
+  // still receive the withdrawal of its own previously accepted claim.
+  if (pendingRefund && status==='95') return 'refund_hold';
   if (!zero(remote.refund_status) && !pendingRefund) return 'conflict';
   if (status === '95') {
     if (!Array.isArray(remote.logistics_list) || remote.logistics_list.length !== 1) return 'conflict';

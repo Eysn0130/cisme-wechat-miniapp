@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "migrationSetSha256": "f8c668c0825f73d6f0f80a8f38ceb8b605dc6c4375a868ea362c479d97ee08d8",
+  "migrationSetSha256": "12b75ba0dfc8bcb924da41b8ff2e2dc8cc68f00ce9a21f4ad98ea56faea2df47",
   "scope": "schema/subject review map; no personal rows read",
   "fullMemberExportImplemented": false,
   "productionErasureEnabled": true,
@@ -2992,6 +2992,22 @@
       "syntheticErasureFields": [],
       "productionErasure": "DISABLED",
       "retention": "TRANSACTION_POLICY_AND_LEGAL_HOLD",
+      "fullSubjectResolverStatus": "RESTRICTED_RECONCILIATION_EVIDENCE"
+    },
+    {
+      "table": "commerce_wdt_route",
+      "subjectPaths": [],
+      "actorColumns": [],
+      "specialHandling": "Non-personal deployment setting binding a warehouse scope to the order creation and payment cutover. Keep the routing boundary intact during recovery.",
+      "exportFields": [],
+      "excludedFields": [
+        "active",
+        "scope",
+        "start_at"
+      ],
+      "syntheticErasureFields": [],
+      "productionErasure": "DISABLED",
+      "retention": "POLICY_PENDING_NO_AUTOMATIC_DELETION",
       "fullSubjectResolverStatus": "RESTRICTED_RECONCILIATION_EVIDENCE"
     },
     {

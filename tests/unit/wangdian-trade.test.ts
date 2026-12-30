@@ -143,6 +143,11 @@ describe('Wangdiantong Y reconciliation', () => {
     expect(await queryWdtTrade(lookup,'123',trade,'WAREHOUSE')).toBe('conflict');
     expect(await queryWdtTrade(lookup,'123',trade,'WAREHOUSE',undefined,true)).toBe('matched');
     expect(await queryWdtTrade(lookup,'123',trade,'OTHER',undefined,true)).toBe('conflict');
+    const sentHold={...sent,refund_status:1};
+    expect(await queryWdtTrade(async()=>({code:0,trades:[sentHold]}),
+      '123',trade,'WAREHOUSE',undefined,true)).toBe('refund_hold');
+    expect(await queryWdtTrade(async()=>({code:0,trades:[{...sentHold,paid:'0.00'}]}),
+      '123',trade,'WAREHOUSE',undefined,true)).toBe('conflict');
     expect(await queryWdtTrade(async()=>({code:0,trades:[{...sent,refund_status:1}]}),
       '123',trade,'WAREHOUSE',shipment,true)).toBe('conflict');
   });

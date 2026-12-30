@@ -12,10 +12,10 @@ import { validateShippingBinding, type NoCourierDelivery, type UnifiedParcel } f
 import {queryCarrierObservation,rememberCourierTracking} from './commerceCourierTracking.js';
 import {readTrackingSnapshot,saveTrackingSnapshot,type TrackingObservation,type TrackingProvider,type ShipmentTracking} from './shipmentTrackingSnapshot.js';
 import { receiptView } from './wechatReceipt.js';
-import { recordShipmentReceipt,courierReceiptHold } from './shipmentReceipt.js';
+import { recordShipmentReceipt,courierReceiptHold,parcelReview } from './shipmentReceipt.js';
 import {deliveryParcel} from './deliveryCarrier.js';
 import {unverifiedWechatRefundSql,wechatComplaintSql} from './sharingOfficerV2.js';
-import {shipmentRefundHold,shipmentAftersaleHold} from './fulfillmentPolicy.js';
+import {shipmentRefundHold,shipmentAftersaleHold,warehouseRouted} from './fulfillmentPolicy.js';
 
 type DispatchEvidence = { evidenceReference: string; expectedOrderVersion: number };
 type Dispatch = DispatchEvidence & ({ deliveryMethod?: undefined; carrierCode: string; carrierName: string;
@@ -73,9 +73,13 @@ export class OrderFulfillmentService {
     await this.authority.require(actor,'commerce.fulfillment.manage');
     return {carriers};
   }
-  private async projection(client:DbClient,row:Shipment){
+  private async projection(client:DbClient,row:Shipment,management=false){
     const parcel=await this.sync.parcelWithClient(client,row.shipping_sync_id);
-    const sync=(await client.query('SELECT y.state,y.last_code,c.signed_at FROM commerce_shipping_sync y LEFT JOIN commerce_courier_tracking c ON c.shipment_id=$2 WHERE y.id=$1',[row.shipping_sync_id,row.id])).rows[0];
+    const sync=(await client.query(`SELECT y.state,y.last_code,c.signed_at,${parcelReview('y.order_id')} AS parcel_review
+      FROM commerce_shipping_sync y LEFT JOIN commerce_courier_tracking c ON c.shipment_id=$2 WHERE y.id=$1`,[row.shipping_sync_id,row.id])).rows[0];
+    // Management detail uses the persisted dispatch state to offer a correction.
+    const logisticsState=sync.parcel_review?(management?row.logistics_state:'exception'):
+      row.logistics_state==='shipped'&&sync.signed_at?'delivered':row.logistics_state;
     const platform=(await client.query(`SELECT w.platform_order_state,w.in_complaint,w.observed_at,
       (${courierReceiptHold} OR ${unverifiedWechatRefundSql('w')}
         OR EXISTS(SELECT FROM commission_payment_composition_observation x WHERE x.order_id=o.id)) AS receipt_held
@@ -83,15 +87,15 @@ export class OrderFulfillmentService {
     const message=(await client.query(`SELECT response_body->>'state' AS state FROM idempotency_operation
       WHERE operation='commerce.logistics.message' AND idempotency_key=$1 AND business_key=$2`,[row.id,row.order_id])).rows[0]?.state;
     return {id:row.id,orderId:row.order_id,deliveryMethod:row.delivery_method,carrierCode:parcel.carrierCode??null,carrierName:parcel.correctedCarrierName??row.carrier_name,
-      trackingNumber:parcel.trackingNumber??null,logisticsState:row.logistics_state==='shipped'&&sync.signed_at?'delivered':row.logistics_state,version:row.version,
-      shippedAt:row.shipped_at.toISOString(),deliveredAt:(row.delivered_at??sync.signed_at)?.toISOString()??null,
+      trackingNumber:parcel.trackingNumber??null,logisticsState,version:row.version,
+      shippedAt:row.shipped_at.toISOString(),deliveredAt:sync.parcel_review?null:(row.delivered_at??sync.signed_at)?.toISOString()??null,
       autoReceiptAt:row.delivery_method==='express'?null:new Date(row.shipped_at.getTime()+autoReceiptHours*3_600_000).toISOString(),
       receiptConfirmedAt:row.receipt_confirmed_at?.toISOString()??null,wechatSyncState:sync.state,
       ...(sync.last_code==='WECHAT_SHIPPING_ORDER_NOT_FOUND'?{wechatSyncIssue:'order_not_found' as const}:{}),
       logisticsMessageState:['queued','retry','dispatching','registered','unknown','review','cancelled'].includes(message)?message:null,
       ...(parcel.correctionId&&message?{logisticsMessageOriginal:true}:{}),
       wechatReceipt:platform?.observed_at?receiptView(platform.platform_order_state,platform.in_complaint,platform.observed_at,
-        platform.receipt_held||row.receipt_confirmed_at!==null||row.logistics_state==='exception'||sync.state!=='synced'):null};
+        sync.parcel_review||platform.receipt_held||row.receipt_confirmed_at!==null||row.logistics_state==='exception'||sync.state!=='synced'):null};
   }
   async reconcileShipping(actor:string|undefined,orderId:string,requestKey:string,raw:Record<string,unknown>){
     this.gate();return this.sync.reconcile(actor,orderId,requestKey,raw,async client=>{
@@ -303,8 +307,11 @@ export class OrderFulfillmentService {
         WHEN state IN ('intercepted','cancelled') THEN state
         WHEN state IN ('conflict','unknown') THEN 'review' ELSE 'processing' END AS state
         FROM commerce_wdt_trade WHERE order_id=$1
-        UNION ALL SELECT 'review' FROM commerce_wdt_review WHERE order_id=$1 AND external_order`,[orderId])).rows[0];
-      const shipment=row?await this.projection(client,row):warehouse?
+        UNION ALL SELECT 'review' FROM commerce_wdt_review WHERE order_id=$1
+        UNION ALL SELECT 'processing' FROM commerce_order o WHERE o.id=$1 AND ${warehouseRouted}
+          AND NOT EXISTS(SELECT FROM commerce_wdt_trade WHERE order_id=o.id)
+          AND NOT EXISTS(SELECT FROM commerce_wdt_review WHERE order_id=o.id)`,[orderId])).rows[0];
+      const shipment=row?await this.projection(client,row,true):warehouse?
         {orderId,logisticsState:'not_ready',shipment:null,holdReason:'warehouse',warehouseState:warehouse.state}:
         unshippedProjection(orderId,order);
       if(!includeDeliveryAddress)return shipment;
@@ -332,13 +339,16 @@ export class OrderFulfillmentService {
       await this.authority.requireWithClient(client,actor,'commerce.fulfillment.manage');
       const rows=(await client.query(`SELECT o.id,o.order_number,o.member_id,o.version,o.paid_at,
         s.id AS shipment_id,s.shipping_sync_id,s.shipped_at,
-        CASE WHEN s.logistics_state='shipped' AND courier.signed_at IS NOT NULL THEN 'delivered' ELSE s.logistics_state END AS logistics_state,
+        CASE WHEN current_parcel.logistics_state='shipped' AND courier.signed_at IS NOT NULL
+          THEN 'delivered' ELSE current_parcel.logistics_state END AS logistics_state,
         COALESCE(correction.carrier_name,s.carrier_name) AS carrier_name,s.receipt_confirmed_at,
         w.platform_order_state,w.in_complaint,w.observed_at,
         a.encrypted_payload,a.payload_hmac,a.key_version,
         (SELECT string_agg(l.product_name || ' × ' || l.quantity,'；' ORDER BY l.line_number) FROM commerce_order_line l WHERE l.order_id=o.id) AS items
         FROM commerce_order o LEFT JOIN commerce_shipment s ON s.order_id=o.id
         LEFT JOIN commerce_courier_tracking courier ON courier.shipment_id=s.id
+        CROSS JOIN LATERAL (SELECT CASE WHEN ${parcelReview('s.order_id')} THEN 'exception'
+          ELSE s.logistics_state END AS logistics_state) current_parcel
         LEFT JOIN LATERAL (SELECT carrier_name FROM commerce_shipment_correction
           WHERE shipment_id=s.id ORDER BY source_version DESC LIMIT 1) correction ON TRUE
         LEFT JOIN commerce_wechat_receipt_observation w ON w.order_id=o.id
@@ -348,8 +358,9 @@ export class OrderFulfillmentService {
         -- unshipped orders belong in picking lists; shipped history stays visible.
         AND (s.id IS NOT NULL OR (NOT (${shipmentRefundHold}) AND NOT (${shipmentAftersaleHold})))
         AND (s.id IS NOT NULL OR NOT EXISTS (SELECT FROM commerce_wdt_trade wt WHERE wt.order_id=o.id))
+        AND (s.id IS NOT NULL OR NOT (${warehouseRouted}))
         AND (s.id IS NOT NULL OR NOT EXISTS (SELECT FROM commerce_wdt_review wr WHERE wr.order_id=o.id AND wr.external_order))
-        AND ($1='all' OR ($1='awaiting_dispatch' AND s.id IS NULL) OR s.logistics_state=$1)
+        AND ($1='all' OR ($1='awaiting_dispatch' AND s.id IS NULL) OR current_parcel.logistics_state=$1)
         AND ($2='' OR o.order_number=$2) AND ($3::uuid IS NULL OR o.id<$3::uuid)
         ORDER BY o.id DESC LIMIT $4`,[state,number,before,limit+1])).rows;
       const hasMore=rows.length>limit,selected=rows.slice(0,limit);
@@ -357,7 +368,8 @@ export class OrderFulfillmentService {
       const items=selected.map(r=>({id:r.id,orderNumber:r.order_number,version:r.version,paidAt:r.paid_at.toISOString(),
         items:r.items,logisticsState:r.logistics_state??'awaiting_dispatch',carrierName:r.carrier_name,
         receiptConfirmedAt:r.receipt_confirmed_at?.toISOString()??null,
-        wechatReceipt:r.observed_at?receiptView(r.platform_order_state,r.in_complaint,r.observed_at):null}));
+        wechatReceipt:r.observed_at?receiptView(r.platform_order_state,r.in_complaint,r.observed_at,
+          r.logistics_state==='exception'||r.receipt_confirmed_at!==null):null}));
       if(!exportPersonal)return {items,nextCursor:hasMore?selected.at(-1)!.id:null};
       const cells=[['订单号','订单ID','订单版本','支付时间','商品','物流状态','收件人','手机号','省','市','区县','详细地址','快递代码','快递名称','运单号','实际交寄时间']];
       for(const r of selected){

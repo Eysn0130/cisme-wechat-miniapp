@@ -945,7 +945,7 @@
       "state": "按指定应用、店仓和运营授权启用，隔离测试使用合成数据。具体委托范围及存留按商户协议与隐私告知核实。"
     }
   ],
-  "migrationSetSha256": "ba916f2bb81e6271f6d323421c3dea477adb9d480d124655b3365a38fecf4523",
+  "migrationSetSha256": "3f733e61e7a33d3fbadae828e909282fd2c33dc860f5c0894adc9bd39b9fdc41",
   "egressSignatureSha256": "be890a48713e2ba32c14413e490fc7b38b3a1ff425ff9e26c34ef254c0d7d2b6",
   "performanceRepairReview": {
     "date": "2026-09-20",

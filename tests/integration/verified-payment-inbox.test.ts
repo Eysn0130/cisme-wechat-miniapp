@@ -1871,6 +1871,20 @@ it('sends a verified order to Wangdiantong once, reconciles a lost reply, and pr
     throw Error('Unexpected ERP method');
   });
   const worker=new WdtOrders(pool,cfg,call,authority,addresses,service);
+  expect(await worker.exportNext()).toBe(false);
+  expect(call).not.toHaveBeenCalled();
+  await pool.query('INSERT INTO commerce_wdt_route(scope,start_at) VALUES($1,$2)',[cfg.scope,startAt]);
+  expect(await new WdtOrders(pool,{...cfg,startAt:new Date(now-120_000).toISOString()},call,authority,addresses,service)
+    .exportNext()).toBe(false);
+  expect(call).not.toHaveBeenCalled();
+  expect(await service.detailManagement(actor,candidate.id)).toMatchObject({holdReason:'warehouse',warehouseState:'processing'});
+  expect(await service.managementList(actor,{orderNumber:candidate.number})).toMatchObject({items:[]});
+  await service.managementList(actor,{orderNumber:candidate.number},true);
+  expect((await pool.query("SELECT after_state->>'count' AS count FROM audit_log WHERE action='commerce.shipment.export' AND after_state->'filters'->>'orderNumber'=$1",[candidate.number])).rows).toEqual([{count:'0'}]);
+  expect(await service.managementList(actor,{orderNumber:older.number})).toMatchObject({items:[{id:older.id}]});
+  await expect(service.dispatch(actor,candidate.id,'manual-before-poll',{carrierName:'顺丰速运',carrierCode:'SF',
+    trackingNumber:row.trackingNumber,evidenceReference:'manual-before-poll',expectedOrderVersion:2}))
+    .rejects.toMatchObject({code:'WDT_DISPATCH_OWNED'});
   // Park manual dispatch at its real transaction lock, after its SERIALIZABLE
   // snapshot has been taken but before it can lock the order. Both exporters
   // now race to commit ownership before the old snapshot is allowed to run.
@@ -1939,6 +1953,12 @@ it('sends a verified order to Wangdiantong once, reconciles a lost reply, and pr
     ON j.id=s.shipping_sync_id WHERE s.order_id=$1`,[candidate.id])).rows).toEqual([{state:'prepared',shipped_at:shippedAt}]);
   expect(await service.detailMine(buyer,candidate.id)).toMatchObject({logisticsState:'shipped',carrierName:'顺丰速运',
     trackingNumber:row.trackingNumber});
+  await pool.query(`INSERT INTO commerce_wdt_review VALUES($1,'WDT_PARCEL_CANCELLED',false,now())`,[candidate.id]);
+  expect(await service.detailMine(buyer,candidate.id)).toMatchObject({logisticsState:'exception',deliveredAt:null});
+  expect(await service.managementList(actor,{state:'exception',orderNumber:candidate.number})).toMatchObject({
+    items:[{id:candidate.id,logisticsState:'exception'}]});
+  expect(await service.managementList(actor,{state:'shipped',orderNumber:candidate.number})).toMatchObject({items:[]});
+  await pool.query("DELETE FROM commerce_wdt_review WHERE order_id=$1 AND reason='WDT_PARCEL_CANCELLED'",[candidate.id]);
 
   const cases=new AftersaleService(pool,authority);
   const claim=await cases.request(buyer,lost.id,'wdt-refund-request',{kind:'refund_only',reason:'合成未发货退款申请'});

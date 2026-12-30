@@ -23,6 +23,7 @@ export type WdtOrdersConfig = {
 
 const eligible = `o.status='paid' AND o.transaction_source_kind='verified_commerce'
   AND o.created_at >= $1 AND o.paid_at >= $1
+  AND EXISTS(SELECT FROM commerce_wdt_route r WHERE r.active AND r.start_at=$1 AND r.scope=$3)
   AND ($2::text[] IS NULL OR o.order_number=ANY($2::text[]))
   AND NOT (${shipmentRefundHold}) AND NOT (${shipmentAftersaleHold})
   AND NOT EXISTS (SELECT FROM commerce_shipment WHERE order_id=o.id)
@@ -42,7 +43,7 @@ export class WdtOrders {
   // have been handed to the warehouse manually under another reference.
   async exportNext() {
     const {pool,cfg} = this;
-    const params = [cfg.startAt, cfg.orderNumbers ?? null];
+    const params = [cfg.startAt, cfg.orderNumbers ?? null,cfg.scope];
     const candidates = (await pool.query(`SELECT o.id,o.order_number FROM commerce_order o
       WHERE ${eligible} ORDER BY o.paid_at,o.id LIMIT 10`, params)).rows;
     let deferred:unknown;
@@ -55,7 +56,7 @@ export class WdtOrders {
         // Only preflight failures may be retried. Journalled sends are always
         // reconciled by the original order number, even if the POST timed out.
         await transaction(pool,async db=>{
-          const own=await db.query(`SELECT o.id FROM commerce_order o WHERE ${eligible} AND o.id=$3
+          const own=await db.query(`SELECT o.id FROM commerce_order o WHERE ${eligible} AND o.id=$4
             FOR UPDATE OF o`,[...params,candidate.id]);
           if(own.rowCount)await db.query(`INSERT INTO commerce_wdt_review(order_id,reason,external_order,next_check_at)
             VALUES($1,$2,$3,clock_timestamp()+interval '5 minutes') ON CONFLICT(order_id) DO UPDATE SET
@@ -70,7 +71,7 @@ export class WdtOrders {
 
   private async exportCandidate(candidate:{id:string;order_number:string}) {
       const {pool,cfg}=this;
-      const params=[cfg.startAt,cfg.orderNumbers??null];
+      const params=[cfg.startAt,cfg.orderNumbers??null,cfg.scope];
       // Check the external ID before exporting personal data. Never overwrite
       // an existing platform order, including one created by an operator.
       const prior = await this.call('trade_query',{shop_id:cfg.shopId,src_tid:candidate.order_number});
@@ -86,7 +87,7 @@ export class WdtOrders {
       const trade = await transaction(pool, async db => {
         await this.authority.requireWithClient(db,cfg.actorId,'commerce.fulfillment.manage');
         const order = (await db.query(`SELECT o.*,a.encrypted_payload,a.payload_hmac,a.key_version FROM commerce_order o
-          JOIN commerce_order_address a ON a.order_id=o.id WHERE ${eligible} AND o.id=$3
+          JOIN commerce_order_address a ON a.order_id=o.id WHERE ${eligible} AND o.id=$4
           FOR UPDATE OF o SKIP LOCKED`, [...params,candidate.id])).rows[0];
         if (!order) return;
         const payment = await shippingPayment(db,{orderId:order.id},cfg.appId,cfg.merchantId);
@@ -145,7 +146,7 @@ export class WdtOrders {
     let direct:WdtShipment|undefined;
     const state=await queryWdtTrade(this.call,cfg.shopId,row.expected,cfg.warehouseNo,undefined,!!pending.rowCount,
       cfg.warehouseId ? {warehouseId:cfg.warehouseId,onShipped:value=>{direct=value;}} : undefined);
-    const next=state==='missing'?'unknown':state==='shipped'?'matched':state;
+    const next=state==='missing'?'unknown':state==='shipped'?'matched':state==='refund_hold'?'conflict':state;
     await pool.query(`UPDATE commerce_wdt_trade SET state=$2,updated_at=clock_timestamp()
       WHERE order_id=$1 AND state=$3`,[row.order_id,next,row.state]);
     // Some stores clear the sync queue independently. Direct recovery uses
@@ -219,10 +220,21 @@ export class WdtOrders {
     const result=await queryWdtParcelHistory(this.call,{warehouseId:cfg.warehouseId,shopId:cfg.shopId,
       warehouseNo:cfg.warehouseNo},row.expected,parcel.trackingNumber,parcel.shippedAt);
     if(result!=='clear'){
-      await pool.query(`INSERT INTO commerce_wdt_review(order_id,reason,external_order,next_check_at)
-        VALUES($1,$2,false,clock_timestamp()+interval '1 hour')
-        ON CONFLICT(order_id) DO UPDATE SET reason=excluded.reason,next_check_at=excluded.next_check_at`,
-        [row.order_id,'WDT_PARCEL_'+result.toUpperCase()]);
+      const recorded=await transaction(pool,async db=>{
+        await db.query('SELECT id FROM commerce_order WHERE id=$1 FOR UPDATE',[row.order_id]);
+        const shipment=(await db.query(`SELECT id FROM commerce_shipment WHERE order_id=$1 FOR UPDATE`,[row.order_id])).rows[0];
+        // A correction can commit between the external lookup and this lock.
+        // Never attach that historical result to the replacement parcel.
+        if(!shipment||(await db.query('SELECT 1 FROM commerce_shipment_correction WHERE shipment_id=$1',[shipment.id])).rowCount)
+          return false;
+        await db.query(`INSERT INTO commerce_wdt_review(order_id,reason,external_order,next_check_at)
+          VALUES($1,$2,false,clock_timestamp()+interval '1 hour')
+          ON CONFLICT(order_id) DO UPDATE SET reason=excluded.reason,next_check_at=excluded.next_check_at
+          WHERE NOT commerce_wdt_review.external_order`,
+          [row.order_id,'WDT_PARCEL_'+result.toUpperCase()]);
+        return true;
+      });
+      if(!recorded)return true;
       throw new DomainError('WDT_PARCEL_REVIEW','请核查云仓撤销或异常运单',409);
     }
     return true;
@@ -232,7 +244,10 @@ export class WdtOrders {
     const {cfg,pool}=this;
     await this.authority.require(cfg.actorId,'commerce.aftersale.review');
     const rows=(await pool.query<Journal>(`WITH batch AS (
-      SELECT w.order_id FROM commerce_wdt_trade w WHERE scope=$1 AND state IN ('matched','shipped','intercepted','cancelled')
+      SELECT w.order_id FROM commerce_wdt_trade w WHERE scope=$1 AND (state IN ('matched','shipped','intercepted','cancelled')
+        OR (state='conflict' AND EXISTS(SELECT FROM commerce_aftersale_case c JOIN commerce_wdt_aftersale a ON a.case_id=c.id
+          WHERE c.order_id=w.order_id AND c.state IN ('cancelled','rejected') AND a.state='accepted'
+          AND a.erp_status IN (2,3,4) AND a.case_version<c.version)))
       AND EXISTS (SELECT FROM commerce_aftersale_case c WHERE c.order_id=w.order_id)
       ORDER BY w.aftersale_check_at NULLS FIRST,w.order_id LIMIT 40 FOR UPDATE SKIP LOCKED
     ) UPDATE commerce_wdt_trade w SET aftersale_check_at=clock_timestamp()
@@ -252,6 +267,12 @@ export class WdtOrders {
         const previous=(await pool.query(`SELECT * FROM commerce_wdt_aftersale WHERE case_id=$1
           ORDER BY case_version DESC,erp_status DESC LIMIT 1`,[item.caseId])).rows[0];
         if(previous && previous.state!=='accepted')throw new Error('WDT_AFTERSALE_UNKNOWN');
+        if(row.state==='conflict'){
+          if(!previous || ![2,3,4].includes(previous.erp_status) || ![1,7].includes(item.status) ||
+            previous.case_version>=item.version)continue;
+          const status=await queryWdtTrade(this.call,cfg.shopId,row.expected,cfg.warehouseNo,undefined,true);
+          if(status!=='refund_hold' && status!=='matched' && status!=='cancelled')throw new Error('WDT_AFTERSALE_CONFLICT');
+        }
         if(!previous && (row.state==='cancelled'||row.state==='intercepted'))continue;
         if(!previous && [1,7].includes(item.status))continue;
         const args=[item.caseId,item.version,item.status];

@@ -82,6 +82,9 @@ export function startWdt(config:AppConfig,pool:pg.Pool,service:OrderFulfillmentS
     };
     if(!service)throw new Error('WDT_FULFILLMENT_REQUIRED');
     if(previous!==fingerprint || Date.now()>=preflightAt){
+      if(p.mode==='live' && !(await pool.query(
+        'SELECT FROM commerce_wdt_route WHERE active AND scope=$1 AND start_at=$2',[p.scope,p.startAt])).rowCount)
+        throw new Error('WDT_CUTOVER_MISMATCH');
       const target=await preflightWdt(call,p);
       if(warehouseId!==target.warehouseId || previous!==fingerprint){
         mappingUntil=0;
