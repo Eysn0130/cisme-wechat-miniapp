@@ -155,6 +155,9 @@ it('shows just the two redeemed bottles, and follows the handoff without permitt
  expect(m.request.mock.calls.every(([arg])=>!arg.path.endsWith('/cancel'))).toBe(true);
  record={...record,state:'shipped',version:3,carrierName:'圆通速递',trackingNumber:'YT000000TEST'};
  await page.updateVisibleGifts();
- expect(page.data.redemptions[0]).toMatchObject({stateLabel:'已发货',trackingNumber:'YT000000TEST'});
+ expect(page.data.redemptions[0]).toMatchObject({stateLabel:'已发货',trackingNumber:'YT000000TEST',canTrack:false,
+   mark:expect.stringContaining('/v1/catalog/public-images/')});
+ await page.loadGiftTracking({currentTarget:{dataset:{id:'r1'}}});
+ expect(m.request.mock.calls.every(([arg])=>!arg.path.includes('/tracking'))).toBe(true);
  page.onHide();
 });

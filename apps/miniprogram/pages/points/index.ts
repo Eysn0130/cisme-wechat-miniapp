@@ -1,3 +1,4 @@
+import {carrierMark} from '../../services/carrier-mark';
 import {watchVisibleParcel,retryVisibleRead,stopWatchingParcel} from '../../services/parcel-refresh';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import {confirmCreditOwner} from '../../services/points-feedback';
@@ -14,7 +15,8 @@ import {catalogEdition,catalogParts,nativeCatalogImage} from '../../services/cat
 import {beijingDateParts} from '../../services/business-time';
 function redemptionView(r:PointsRedemption){
  const packing=r.warehouseManaged&&r.state==='placed'&&r.canCancel===false;
- return {...r,stateLabel:packing?'备货中':r.state==='shipped'&&r.signedAt?'已签收':redemptionLabels[r.state]??'状态待核对'};
+ const canTrack=r.carrierCode==='JD'||(!r.carrierCode&&r.carrierName==='京东快递');
+ return {...r,canTrack,mark:carrierMark(r.carrierName,r.carrierCode),stateLabel:packing?'备货中':r.state==='shipped'&&r.signedAt?'已签收':redemptionLabels[r.state]??'状态待核对'};
 }
 type GuideTaskRow=PointsTask&{complete:boolean;statusLabel:string;actionLabel:string};
 type GiftTrackEvent={time:string;label:string;message:string};
@@ -233,10 +235,12 @@ Page({
  copyGiftTracking(e:WechatMiniprogram.TouchEvent){
   if(!this.current())return;
   const number=this.data.redemptions.find(row=>row.id===e.currentTarget.dataset.id)?.trackingNumber;
-  if(number)wx.setClipboardData({data:number});
+  if(number)wx.setClipboardData({data:number,fail:()=>wx.showToast({title:'可长按运单号复制',icon:'none'})});
  },
  async loadGiftTracking(e:WechatMiniprogram.TouchEvent){
   const id=String(e.currentTarget.dataset.id);
+  const row=this.data.redemptions.find(item=>item.id===id);
+  if(!row?.trackingNumber||!redemptionView(row).canTrack)return;
   this.watchGifts();
   await this.refreshGiftTracking(id);
  },

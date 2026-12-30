@@ -113,3 +113,12 @@
 .rule-chevron{flex:none;width:15px;height:15px;transform:rotate(90deg)}
 .rule-chevron--open{transform:rotate(-90deg)}
 .rule-detail{display:block;padding:0 0 14px;color:#615769;font-size:.8125rem;line-height:1.7}
+
+.gift-parcel,.gift-courier{display:flex;align-items:center;gap:8px;font-size:.8125rem;line-height:1.5;color:#796d80}
+.gift-parcel--carrier{justify-content:space-between;margin-top:10px;padding-top:12px;border-top:1rpx solid #ece6f0}
+.gift-courier,.gift-waybill{min-width:0;color:#342a3c;overflow-wrap:anywhere}
+.gift-courier{gap:6px;max-width:72%}
+.gift-courier image{flex:none;width:20px;height:20px}
+.gift-waybill{flex:1;user-select:text}
+.gift-copy{flex:none;width:44px;height:44px;margin-right:-12px;padding:0}
+.gift-copy image{width:18px;height:18px}
