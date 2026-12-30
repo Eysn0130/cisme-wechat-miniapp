@@ -1,3 +1,4 @@
+import { openPackage, stopOpening } from "../../services/package-navigation";
 import { requireGuestCommunityAccess, requireMemberAccess } from "../../services/api";
 import { cancelPageReads } from "../../services/page-requests";
 import {retainReadPresentation} from "../../services/read-presentation";
@@ -14,7 +15,7 @@ function commerceShopItems(items:Parameters<typeof shopCatalog>[0]){
 }
 
 Page({
-  data:{chromeStyle:currentChromeStyle(),items:commerceShopItems([]),catalogLoaded:false,loading:true,navigating:false,loadAttempt: 0,pageAlive:true,error:""},
+  data:{packageOpening:"",chromeStyle:currentChromeStyle(),items:commerceShopItems([]),catalogLoaded:false,loading:true,navigating:false,loadAttempt: 0,pageAlive:true,error:""},
   onShow(){
     if(!requireGuestCommunityAccess("/pages/shop/index"))return;
     this.data.pageAlive=true;
@@ -24,8 +25,8 @@ Page({
     tab?.setData({active:1,externalBusy:false});
     void this.load();
   },
-  onHide(){this.data.loadAttempt += 1;cancelPageReads(this);},
-  onUnload(){this.data.pageAlive = false;this.onHide();},
+  onHide(){stopOpening(this);this.data.loadAttempt += 1;cancelPageReads(this);},
+  onUnload(){stopOpening(this);this.data.pageAlive = false;this.onHide();},
   onResize(){this.setData({chromeStyle:currentChromeStyle()});},
   async onPullDownRefresh(){await this.load();wx.stopPullDownRefresh();},
   async load(){
@@ -56,10 +57,9 @@ Page({
     if(this.data.navigating)return;
     this.setData({navigating:true});
     this.getTabBar?.()?.setData({externalBusy:true});
-    wx.navigateTo({url,fail:()=>{
+    openPackage(this,{url,fail:()=>{
       if(!this.data.pageAlive||!this.data.navigating)return;
       this.setData({navigating:false});
-      this.getTabBar?.()?.setData({externalBusy:false});
       wx.showToast({title:label+"暂时无法打开",icon:"none"});
     }});
   }

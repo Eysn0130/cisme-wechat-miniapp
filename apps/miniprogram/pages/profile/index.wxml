@@ -57,3 +57,4 @@
   </block>
 </view>
 <points-celebration auto-receipts="{{true}}" id="onboarding-credit" owner="{{member.id || ''}}" enabled="{{!loading}}"/>
+<include src="/templates/package-opening.wxml"/>

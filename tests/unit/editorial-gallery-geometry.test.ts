@@ -82,6 +82,75 @@ describe("published gallery locks one bounded first-image canvas",()=>{
     await mount();page.mediaLoaded(imageLoad(1,2000,500));expect(page.data.galleryHeight).toBe(1000);page.onMediaChange(swipe(1));expect(page.data.mediaIndex).toBe(1);
     page.mediaLoaded(imageLoad(1,500,2000));page.mediaLoaded(imageLoad(0,1500,1000));expect(page.data.galleryHeight).toBe(1000);
   });
+  it("decodes mixed images once, keeps the foreground complete and extends only unmatched ratios",async()=>{
+    m.request.mockResolvedValue({...article(),media:[media("a"),media("b"),media("c"),media("d")]});
+    const pages=[
+      {width:900,height:1200,path:"wxfile://one"},
+      {width:1600,height:900,path:"http://tmp/two"},
+      {width:1200,height:900,path:"wxfile://three",orientation:"right"},
+      {width:600,height:1800,path:"wxfile://four"}
+    ];
+    wxMock.getImageInfo.mockImplementation(({success}:any)=>success(pages[wxMock.getImageInfo.mock.calls.length-1]));
+    await mount();
+    expect(page.data.mediaPaths).toEqual(["wxfile://one","http://tmp/two","",""]);
+    expect(page.data.mediaBackdrop).toEqual([false,true,false,false]);
+    expect(page.data.galleryHeight).toBe(1000);
+    page.onMediaChange(swipe(1));page.onMediaChange(swipe(2));page.onMediaChange(swipe(1));
+    expect(page.data.mediaPaths).toEqual(pages.map(p=>p.path));
+    expect(page.data.mediaBackdrop).toEqual([false,true,false,true]);
+    expect(wxMock.getImageInfo.mock.calls.map(([o]:any[])=>o.src)).toEqual(page.data.media);
+    expect(page.data.galleryHeight).toBe(1000);
+    await page.previewMedia(tap(1));
+    expect(wxMock.previewImage).toHaveBeenCalledWith(expect.objectContaining({current:page.data.media[1],urls:page.data.media}));
+    page.onHide();await show();flushTicks();
+    expect(wxMock.getImageInfo).toHaveBeenCalledTimes(4);
+    expect(page.data.mediaIndex).toBe(1);
+  });
+  it("extends an extreme first ratio without fetching an external backdrop, and falls back on local file failure",async()=>{
+    vi.useFakeTimers();
+    wxMock.getImageInfo.mockImplementationOnce(({success}:any)=>success({width:3000,height:900,path:"wxfile://wide"}))
+      .mockImplementationOnce(({success}:any)=>success({width:300,height:1000,path:"https://foreign.invalid/photo"}));
+    await mount();
+    expect(page.data.galleryHeight).toBe(375);
+    expect(page.data.mediaPaths).toEqual(["wxfile://wide",page.data.media[1]]);
+    expect(page.data.mediaBackdrop).toEqual([true,false]);
+    page.mediaFailed(tap());await vi.advanceTimersByTimeAsync(600);
+    expect(page.data.mediaPaths).toEqual(page.data.media);
+    expect(page.data.mediaBackdrop).toEqual([false,false]);
+    expect(page.data.mediaRounds).toEqual([1,0]);
+  });
+  it("does not restore a broken temporary slide after hiding before the retry timer",async()=>{
+    vi.useFakeTimers();
+    wxMock.getImageInfo.mockImplementationOnce(({success}:any)=>success({width:3000,height:900,path:"wxfile://gone"}))
+      .mockImplementationOnce(({success}:any)=>success({width:640,height:640,path:"wxfile://two"}));
+    await mount();
+    expect(page.data.mediaPaths[0]).toBe("wxfile://gone");
+    const original = page.data.media[0];
+    page.mediaFailed(tap());
+    page.onHide();
+    await show();flushTicks();
+    expect(page.data.mediaPaths[0]).toBe(original);
+    expect(page.data.mediaBackdrop[0]).toBe(false);
+    expect(page.data.galleryHeight).toBe(375);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(page.data.mediaPaths[0]).toBe(original);
+  });
+  it.each(["timeout","hide","account","new-version"])("ignores a stale neighbour after %s",async(reason)=>{
+    vi.useFakeTimers();let delayed:any;
+    wxMock.getImageInfo.mockImplementationOnce(({success}:any)=>success({width:1000,height:1000,path:"wxfile://one"}))
+      .mockImplementationOnce((o:any)=>{delayed=o;});
+    await mount();page.onMediaChange(swipe(1));
+    expect(wxMock.getImageInfo).toHaveBeenCalledTimes(2);
+    if(reason==="hide")page.onHide();
+    if(reason==="account")m.token="new-owner";
+    if(reason==="new-version"){m.request.mockResolvedValue({...article(),version:4});await page.load();}
+    await vi.advanceTimersByTimeAsync(1800);
+    if(reason==="timeout")expect(page.data.mediaPaths).toEqual(["wxfile://one",page.data.media[1]]);
+    const before=structuredClone(page.data);
+    delayed.success({width:100,height:350,path:"wxfile://discard"});
+    expect(page.data).toEqual(before);
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it("always rechecks images[0] after an uncached failure even when returning from image two",async()=>{
     wxMock.getImageInfo.mockImplementationOnce((options:any)=>options.fail({errMsg:"temporary failure"}));await mount();const firstSrc=page.data.media[0];page.onMediaChange(swipe(1));page.onHide();await show();
     expect(wxMock.getImageInfo).toHaveBeenNthCalledWith(2,expect.objectContaining({src:firstSrc}));expect(page.data.mediaIndex).toBe(1);

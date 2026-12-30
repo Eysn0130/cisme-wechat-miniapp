@@ -1,0 +1,18 @@
+{
+  "packageSourceSha256": "44aa9f5efcac257aba177a575fa1b63d0d8f7fb5b1d409a541c17c0e1fbb43c9",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "三个异步导航入口基准读取。隔离代理拦截分享准备操作并按预期返回 403，无写入。",
+  "captures": [
+    {
+      "tool": "get_simulator_network",
+      "at": "2026-12-30T06:01:29.521699+00:00",
+      "matches": 0,
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "filter": "ECONN|ERR_|error|fail|status[^0-9]*(0|4[0-9][0-9]|5[0-9][0-9])"
+    }
+  ],
+  "loopback": {
+    "http200": 35,
+    "productionWrites": 0
+  }
+}

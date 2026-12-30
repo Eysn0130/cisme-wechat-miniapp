@@ -103,101 +103,29 @@
   "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json",
   "preloadRule": {
-    "pages/home/index": {
-      "network": "wifi",
-      "packages": [
-        "pages/support",
-        "pages/records"
-      ]
-    },
-    "pages/shop/index": {
-      "network": "wifi",
-      "packages": [
-        "pages/product"
-      ]
-    },
-    "pages/community/index": {
-      "network": "all",
-      "packages": [
-        "pages/post"
-      ]
-    },
-    "pages/profile/index": {
-      "network": "wifi",
-      "packages": [
-        "pages/support",
-        "pages/orders"
-      ]
-    },
-    "pages/product/index": {
-      "network": "all",
-      "packages": [
-        "pages/checkout"
-      ]
-    },
-    "pages/checkout/index": {
-      "network": "all",
-      "packages": [
-        "pages/order-detail"
-      ]
-    },
-    "pages/orders/index": {
-      "network": "all",
-      "packages": [
-        "pages/order-detail"
-      ]
-    },
-    "pages/order-detail/index": {
-      "network": "all",
-      "packages": [
-        "pages/aftersale"
-      ]
-    },
-    "pages/management/index": {
-      "network": "wifi",
-      "packages": [
-        "pages/management-orders",
-        "pages/management-catalog",
-        "pages/management-support",
-        "pages/management-members",
-        "pages/management-points",
-        "pages/management-finance",
-        "pages/management-privacy",
-        "pages/management-fulfillment",
-        "pages/aftersale",
-        "pages/community-review",
-        "pages/management-community"
-      ]
-    },
-    "pages/management-catalog/index": {
-      "network": "wifi",
-      "packages": [
-        "pages/management-product"
-      ]
-    },
-    "pages/management-orders/index": {
-      "network": "wifi",
-      "packages": [
-        "pages/management-order-detail"
-      ]
-    },
-    "pages/management-support/index": {
-      "network": "wifi",
-      "packages": [
-        "pages/management-support-chat"
-      ]
-    },
-    "pages/management-members/index": {
-      "network": "wifi",
-      "packages": [
-        "pages/management-member",
-        "pages/management-order-detail",
-        "pages/management-support-chat",
-        "pages/management-rewards",
-        "pages/management-points",
-        "pages/management-sharing",
-        "pages/management-privacy"
-      ]
-    }
+    "pages/home/index": {"network":"wifi","packages":["pages/records"]},
+    "pages/shop/index": {"network":"wifi","packages":["pages/product","pages/orders"]},
+    "pages/community/index": {"network":"all","packages":["pages/post","pages/points"]},
+    "pages/profile/index": {"network":"all","packages":["pages/orders","pages/points","pages/community-author","pages/management"]},
+    "pages/account/index": {"network":"all","packages":["pages/legal"]},
+    "pages/product/index": {"network":"all","packages":["pages/checkout","pages/support"]},
+    "pages/checkout/index": {"network":"all","packages":["pages/order-detail","pages/settings"]},
+    "pages/orders/index": {"network":"all","packages":["pages/order-detail"]},
+    "pages/order-detail/index": {"network":"all","packages":["pages/aftersale","pages/support"]},
+    "pages/support/index": {"network":"all","packages":["pages/order-detail","pages/aftersale"]},
+    "pages/aftersale/index": {"network":"all","packages":["pages/support","pages/management-order-detail"]},
+    "pages/points/index": {"network":"all","packages":["pages/settings","pages/invite"]},
+    "pages/rewards/index": {"network":"all","packages":["pages/checkout"]},
+    "pages/post/index": {"network":"all","packages":["pages/community-author"]},
+    "pages/community-author/index": {"network":"all","packages":["pages/post","pages/community-activity"]},
+    "pages/settings/index": {"network":"all","packages":["pages/legal","pages/privacy-rights"]},
+    "pages/sharing-officer/index": {"network":"all","packages":["pages/commission"]},
+    "pages/management/index": {"network":"wifi","packages":["pages/management-orders","pages/management-catalog","pages/management-support","pages/management-members","pages/management-rewards","pages/management-sharing","pages/management-points","pages/management-finance","pages/management-privacy","pages/management-fulfillment","pages/aftersale","pages/community-review","pages/management-community"]},
+    "pages/management-catalog/index": {"network":"all","packages":["pages/management-product"]},
+    "pages/management-orders/index": {"network":"all","packages":["pages/management-order-detail","pages/management-fulfillment","pages/aftersale","pages/management-rewards"]},
+    "pages/management-order-detail/index": {"network":"all","packages":["pages/aftersale","pages/management-support-chat"]},
+    "pages/management-support/index": {"network":"all","packages":["pages/management-support-chat"]},
+    "pages/management-support-chat/index": {"network":"all","packages":["pages/management-order-detail","pages/aftersale"]},
+    "pages/management-members/index": {"network":"wifi","packages":["pages/management-member","pages/management-order-detail","pages/management-support-chat","pages/management-rewards","pages/management-points","pages/management-sharing","pages/management-privacy"]}
   }
 }

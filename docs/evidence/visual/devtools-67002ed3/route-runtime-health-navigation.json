@@ -1,0 +1,1014 @@
+{
+  "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+  "environment": "微信开发者工具 develop，393×852，隔离合成账号与回环接口",
+  "scope": "微信开发者工具原生跳转与回环 GET。网络代理拒绝分享准备请求。照片来自本机项目固定样本，前景不裁切。",
+  "direct": [
+    {
+      "time": "2026-12-30T05:52:55.826Z",
+      "i": 8,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-30T05:53:16.328Z",
+      "i": 9,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-30T05:53:37.091Z",
+      "i": 10,
+      "ok": true,
+      "actual": [
+        "pages/community/index"
+      ]
+    },
+    {
+      "time": "2026-12-30T05:54:05.758Z",
+      "i": 35,
+      "ok": true,
+      "actual": [
+        "pages/post/index"
+      ]
+    }
+  ],
+  "navigation": [
+    {
+      "id": "guide",
+      "source": "pages/community/index",
+      "dest": "pages/points/index",
+      "sel": ".community-points-guide",
+      "checked": true,
+      "tapAt": 1798609858293,
+      "perfBefore": [],
+      "reachedAt": 1798609858624,
+      "snapshot": {
+        "t": 1798609858659,
+        "stack": [
+          "pages/community/index",
+          "pages/points/index"
+        ],
+        "opening": "",
+        "busy": true,
+        "load": {
+          "outcome": "ready",
+          "ms": 27
+        },
+        "loading": false,
+        "error": false,
+        "pageReady": true,
+        "queryMatches": true
+      },
+      "observedShapes": [],
+      "perfAfter": [],
+      "restored": true
+    },
+    {
+      "id": "product",
+      "source": "pages/shop/index",
+      "dest": "pages/product/index",
+      "sel": ".shop-product",
+      "checked": true,
+      "productIndex": 2,
+      "tapAt": 1798609861197,
+      "perfBefore": [],
+      "reachedAt": 1798609861473,
+      "snapshot": {
+        "t": 1798609861525,
+        "stack": [
+          "pages/shop/index",
+          "pages/product/index"
+        ],
+        "opening": "",
+        "busy": true,
+        "load": {
+          "outcome": "ready",
+          "ms": 27
+        },
+        "loading": false,
+        "error": false,
+        "pageReady": true,
+        "queryMatches": true
+      },
+      "observedShapes": [],
+      "perfAfter": [],
+      "restored": true
+    },
+    {
+      "id": "orders",
+      "source": "pages/profile/index",
+      "dest": "pages/orders/index",
+      "sel": ".profile-row",
+      "checked": true,
+      "tapAt": 1798609863112,
+      "perfBefore": [],
+      "reachedAt": 1798609863369,
+      "snapshot": {
+        "t": 1798609863401,
+        "stack": [
+          "pages/profile/index",
+          "pages/orders/index"
+        ],
+        "opening": "",
+        "busy": true,
+        "load": {
+          "outcome": "ready",
+          "ms": 23
+        },
+        "loading": false,
+        "error": false,
+        "pageReady": true,
+        "queryMatches": true
+      },
+      "observedShapes": [],
+      "perfAfter": [],
+      "restored": true
+    }
+  ],
+  "guard": [
+    {
+      "time": "2026-12-30T05:51:03.801Z",
+      "sha": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "run": "1798609857134",
+      "fixture": "5971dd05dc1dd53e615a088940249cddf4c217772118c87276947c520d7eb054",
+      "ok": true,
+      "route": "pages/profile/index",
+      "interceptedSharePreparations": 3,
+      "nativeTransport": true,
+      "denied": 0,
+      "writeRequests": 0,
+      "getRequests": 35,
+      "errors": 0
+    },
+    {
+      "time": "2026-12-30T05:52:25.203Z",
+      "sha": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "run": "1798609934983",
+      "fixture": "5971dd05dc1dd53e615a088940249cddf4c217772118c87276947c520d7eb054",
+      "ok": true,
+      "route": "pages/post/index",
+      "interceptedSharePreparations": 1,
+      "nativeTransport": true,
+      "denied": 0,
+      "writeRequests": 0,
+      "getRequests": 11,
+      "errors": 0
+    }
+  ],
+  "projection": "开发者工具本机回环，实际按钮与页面跳转。ready 为源页异步入口结果，不能推断手机端冷下载或微信系统浮层。投影图仅核对布局。",
+  "gallery": [
+    {
+      "group": "single",
+      "heading": "wide",
+      "active": "wide",
+      "i": 0,
+      "observed": {
+        "state": {
+          "index": 0,
+          "canvas": 562.5,
+          "pending": 0,
+          "ready": true,
+          "local": true,
+          "backdrop": false,
+          "error": false,
+          "retries": 0,
+          "identity": true
+        },
+        "boxes": [
+          [
+            [
+              18,
+              106,
+              357,
+              267.75
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              267.75
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              267.75
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              267.75
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              267.75
+            ]
+          ],
+          [],
+          [
+            [
+              0,
+              379.75,
+              393,
+              60
+            ]
+          ],
+          [
+            [
+              18,
+              444.75,
+              357,
+              28
+            ]
+          ],
+          [
+            [
+              0,
+              444.75,
+              393,
+              212
+            ]
+          ],
+          []
+        ],
+        "active": [
+          18,
+          106,
+          357,
+          267.75
+        ],
+        "mode": "aspectFit",
+        "sourceMatches": true,
+        "backgrounds": [],
+        "viewport": 393
+      },
+      "file": "sim/frames/12-post128-1798609934983-single-wide.png",
+      "hash": "55f04d2cb88e31c1a6c331efb1f07b9195493d8656209a92782ed2fb8a153826"
+    },
+    {
+      "group": "single",
+      "heading": "square",
+      "active": "square",
+      "i": 0,
+      "observed": {
+        "state": {
+          "index": 0,
+          "canvas": 750,
+          "pending": 0,
+          "ready": true,
+          "local": true,
+          "backdrop": false,
+          "error": false,
+          "retries": 0,
+          "identity": true
+        },
+        "boxes": [
+          [
+            [
+              18,
+              106,
+              357,
+              357
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              357
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              357
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              357
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              357
+            ]
+          ],
+          [],
+          [
+            [
+              0,
+              469,
+              393,
+              60
+            ]
+          ],
+          [
+            [
+              18,
+              534,
+              357,
+              28
+            ]
+          ],
+          [
+            [
+              0,
+              534,
+              393,
+              212
+            ]
+          ],
+          []
+        ],
+        "active": [
+          18,
+          106,
+          357,
+          357
+        ],
+        "mode": "aspectFit",
+        "sourceMatches": true,
+        "backgrounds": [],
+        "viewport": 393
+      },
+      "file": "sim/frames/12-post128-1798609934983-single-square.png",
+      "hash": "075e4a5bd21fabdfad75d8cbbe60c8b720cb60ae9968362f65705c86a8ecaf4b"
+    },
+    {
+      "group": "mixed",
+      "heading": "portrait",
+      "active": "portrait",
+      "i": 0,
+      "observed": {
+        "state": {
+          "index": 0,
+          "canvas": 1000,
+          "pending": 0,
+          "ready": true,
+          "local": true,
+          "backdrop": false,
+          "error": false,
+          "retries": 0,
+          "identity": true
+        },
+        "boxes": [
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ],
+            [
+              375,
+              106,
+              357,
+              476
+            ],
+            [
+              732,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ],
+            [
+              375,
+              106,
+              357,
+              476
+            ]
+          ],
+          [],
+          [
+            [
+              0,
+              588,
+              393,
+              60
+            ]
+          ],
+          [
+            [
+              18,
+              653,
+              357,
+              28
+            ]
+          ],
+          [
+            [
+              0,
+              653,
+              393,
+              212
+            ]
+          ],
+          []
+        ],
+        "active": [
+          18,
+          106,
+          357,
+          476
+        ],
+        "mode": "aspectFit",
+        "sourceMatches": true,
+        "backgrounds": [],
+        "viewport": 393
+      },
+      "file": "sim/frames/12-post128-1798609934983-mixed-portrait.png",
+      "hash": "cee99dba3a486d26e05bb4e2a54dafe53eb91c631866b181c05c0b684ca56a30"
+    },
+    {
+      "group": "mixed",
+      "heading": "portrait",
+      "active": "wide",
+      "i": 1,
+      "observed": {
+        "state": {
+          "index": 1,
+          "canvas": 1000,
+          "pending": 0,
+          "ready": true,
+          "local": true,
+          "backdrop": true,
+          "error": false,
+          "retries": 0,
+          "identity": true
+        },
+        "boxes": [
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              -339,
+              106,
+              357,
+              476
+            ],
+            [
+              18,
+              106,
+              357,
+              476
+            ],
+            [
+              375,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              -339,
+              106,
+              357,
+              476
+            ],
+            [
+              18,
+              106,
+              357,
+              476
+            ],
+            [
+              375,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              -24.828125,
+              48.890625,
+              442.671875,
+              590.234375
+            ]
+          ],
+          [
+            [
+              0,
+              588,
+              393,
+              60
+            ]
+          ],
+          [
+            [
+              18,
+              653,
+              357,
+              28
+            ]
+          ],
+          [
+            [
+              0,
+              653,
+              393,
+              212
+            ]
+          ],
+          []
+        ],
+        "active": [
+          18,
+          106,
+          357,
+          476
+        ],
+        "mode": "aspectFit",
+        "sourceMatches": true,
+        "backgrounds": [
+          {
+            "mode": "aspectFill",
+            "same": true,
+            "filter": "blur(22px)",
+            "opacity": "0.36",
+            "pointer": "none"
+          }
+        ],
+        "viewport": 393
+      },
+      "file": "sim/frames/12-post128-1798609934983-mixed-wide.png",
+      "hash": "2ee48867ebf481b4cc6268324ca0253db33138cc46de3f34ecbc7e8ea8151da8"
+    },
+    {
+      "group": "mixed",
+      "heading": "portrait",
+      "active": "square",
+      "i": 2,
+      "observed": {
+        "state": {
+          "index": 2,
+          "canvas": 1000,
+          "pending": 0,
+          "ready": true,
+          "local": true,
+          "backdrop": true,
+          "error": false,
+          "retries": 0,
+          "identity": true
+        },
+        "boxes": [
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              -696,
+              106,
+              357,
+              476
+            ],
+            [
+              -339,
+              106,
+              357,
+              476
+            ],
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              -696,
+              106,
+              357,
+              476
+            ],
+            [
+              -339,
+              106,
+              357,
+              476
+            ],
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              -24.828125,
+              48.890625,
+              442.671875,
+              590.234375
+            ]
+          ],
+          [
+            [
+              0,
+              588,
+              393,
+              60
+            ]
+          ],
+          [
+            [
+              18,
+              653,
+              357,
+              28
+            ]
+          ],
+          [
+            [
+              0,
+              653,
+              393,
+              212
+            ]
+          ],
+          []
+        ],
+        "active": [
+          18,
+          106,
+          357,
+          476
+        ],
+        "mode": "aspectFit",
+        "sourceMatches": true,
+        "backgrounds": [
+          {
+            "mode": "aspectFill",
+            "same": true,
+            "filter": "blur(22px)",
+            "opacity": "0.36",
+            "pointer": "none"
+          }
+        ],
+        "viewport": 393
+      },
+      "file": "sim/frames/12-post128-1798609934983-mixed-square.png",
+      "hash": "1a437d68beb2ba66b04855ec74d1be55da1da9cbf93a4eb820e524d3f947c304"
+    },
+    {
+      "group": "mixed",
+      "heading": "portrait",
+      "active": "wide",
+      "i": 1,
+      "observed": {
+        "state": {
+          "index": 1,
+          "canvas": 1000,
+          "pending": 0,
+          "ready": true,
+          "local": true,
+          "backdrop": true,
+          "error": false,
+          "retries": 0,
+          "identity": true
+        },
+        "boxes": [
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              -339,
+              106,
+              357,
+              476
+            ],
+            [
+              18,
+              106,
+              357,
+              476
+            ],
+            [
+              375,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              -339,
+              106,
+              357,
+              476
+            ],
+            [
+              18,
+              106,
+              357,
+              476
+            ],
+            [
+              375,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              -24.828125,
+              48.890625,
+              442.671875,
+              590.234375
+            ]
+          ],
+          [
+            [
+              0,
+              588,
+              393,
+              60
+            ]
+          ],
+          [
+            [
+              18,
+              653,
+              357,
+              28
+            ]
+          ],
+          [
+            [
+              0,
+              653,
+              393,
+              212
+            ]
+          ],
+          []
+        ],
+        "active": [
+          18,
+          106,
+          357,
+          476
+        ],
+        "mode": "aspectFit",
+        "sourceMatches": true,
+        "backgrounds": [
+          {
+            "mode": "aspectFill",
+            "same": true,
+            "filter": "blur(22px)",
+            "opacity": "0.36",
+            "pointer": "none"
+          }
+        ],
+        "viewport": 393
+      }
+    },
+    {
+      "group": "mixed",
+      "heading": "portrait",
+      "active": "portrait",
+      "i": 0,
+      "observed": {
+        "state": {
+          "index": 0,
+          "canvas": 1000,
+          "pending": 0,
+          "ready": true,
+          "local": true,
+          "backdrop": false,
+          "error": false,
+          "retries": 0,
+          "identity": true
+        },
+        "boxes": [
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ],
+            [
+              375,
+              106,
+              357,
+              476
+            ],
+            [
+              732,
+              106,
+              357,
+              476
+            ]
+          ],
+          [
+            [
+              18,
+              106,
+              357,
+              476
+            ],
+            [
+              375,
+              106,
+              357,
+              476
+            ],
+            [
+              732,
+              106,
+              357,
+              476
+            ]
+          ],
+          [],
+          [
+            [
+              0,
+              588,
+              393,
+              60
+            ]
+          ],
+          [
+            [
+              18,
+              653,
+              357,
+              28
+            ]
+          ],
+          [
+            [
+              0,
+              653,
+              393,
+              212
+            ]
+          ],
+          []
+        ],
+        "active": [
+          18,
+          106,
+          357,
+          476
+        ],
+        "mode": "aspectFit",
+        "sourceMatches": true,
+        "backgrounds": [],
+        "viewport": 393
+      }
+    }
+  ],
+  "galleryScope": "仅开发者工具隔离文字帖的本地图集投影。真实图片尺寸读取与轮播控件切换；不代表生产帖子、用户权限、真机网络或原图预览验收。"
+}

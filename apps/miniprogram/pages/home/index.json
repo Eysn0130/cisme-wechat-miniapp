@@ -1,7 +1,7 @@
-{
+{"initialRenderingCache":"static",
   "navigationBarTitleText": "护理",
   "disableScroll": true,
-  "usingComponents": {"read-notice":"/components/read-notice/index",
+  "usingComponents": {"read-skeleton":"/components/read-skeleton/index","read-notice":"/components/read-notice/index",
     "care-onboarding": "/components/care-onboarding/index",
     "points-celebration": "../../components/points-celebration/index",
     "care-campaign": "/components/care-campaign/index",

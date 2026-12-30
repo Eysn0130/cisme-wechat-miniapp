@@ -1,1 +1,1 @@
-{"usingComponents":{"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index"},"navigationBarTitleText":"商城","enablePullDownRefresh":true,"backgroundColor":"#f7f4f8"}
+{"initialRenderingCache":"static","usingComponents":{"read-notice":"/components/read-notice/index","read-skeleton":"/components/read-skeleton/index"},"navigationBarTitleText":"商城","enablePullDownRefresh":true,"backgroundColor":"#f7f4f8"}

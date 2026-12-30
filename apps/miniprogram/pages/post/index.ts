@@ -19,8 +19,9 @@ import { prepareShareDetails, registerIncomingShare } from "../../services/share
 import { commentThreads, emptyCommunity, prepareCommentAuthors, type CommunityView, type CommunityComment } from "../../services/community";
 import { readingSegments } from "./reading-segments";
 
-type GalleryRead = { id:string; version:number; media:string[]; ownerToken:string; height:number };
-type GallerySizingCache = {id:string;version:number;media:string[];ownerToken:string;layoutIdentity:string;height:number};
+type GalleryRead = { id:string; version:number; media:string[]; ownerToken:string; height:number; pending:Set<number> };
+type GallerySize = {height:number;path?:string;backdrop?:boolean};
+type GallerySizingCache = GallerySize & {id:string;version:number;media:string[];ownerToken:string;layoutIdentity:string};
 type PreviewIntent = {owner:number;attempt:number;ownerToken:string;id:string;version:number|undefined;media:string[];imageIdentity:string;read:GalleryRead|null};
 type GalleryTouch = {identity:string;startX:number;startY:number;moved:boolean};
 type ReadingRead = { id:string; version:number; ownerToken:string; mediaIdentity:string; videoIdentity:string; layoutIdentity:string; canvasHeight:number; attempt:number; scrollTop:number };
@@ -43,10 +44,23 @@ function readingLayoutIdentity(canvasHeight:number):string|null {
   return base===null?null:JSON.stringify(["flow-author-comments-v1",base,canvasHeight]);
 }
 
-function imageCanvasHeight(width:number,height:number,orientation:string|undefined):number|null {
+function imageRatio(width:number,height:number,orientation:string|undefined):number|null {
   if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return null;
   if(orientation&&["left","left-mirrored","right","right-mirrored"].includes(orientation))[width,height]=[height,width];
-  return Math.max(375,Math.min(1000,750*height/width));
+  return 750*height/width;
+}
+
+function imageCanvasHeight(width:number,height:number,orientation:string|undefined):number|null {
+  const ratio=imageRatio(width,height,orientation);
+  return ratio===null?null:Math.max(375,Math.min(1000,ratio));
+}
+
+// Only reuse files decoded by this read. A second remote <image> would fetch
+// the same no-store article twice. A one-pixel rounding variance needs no fill.
+function localSlide(info:WechatMiniprogram.GetImageInfoSuccessCallbackResult,height:number) {
+  const ratio=imageRatio(info.width,info.height,info.orientation);
+  if(!ratio||!info.path||!/^(?:wxfile:\/\/|https?:\/\/tmp\/)/.test(info.path))return;
+  return {path:info.path,backdrop:Math.abs(ratio-height)>2};
 }
 
 function readingMediaIdentity(media:PublishedEditorialMedia[]):string {
@@ -90,7 +104,7 @@ Page({
   commentDraftArticle:"",
   commentToastTimer:null as ReturnType<typeof setTimeout>|null,
   editorialSocialRefusal:null as string|null,
-  data: { timelineReading: false, shareOverlay: '' as '' | 'destinations' | 'timeline-guide',commentToast:"",
+  data: { mediaPaths:[] as string[],mediaBackdrop:[] as boolean[],timelineReading: false, shareOverlay: '' as '' | 'destinations' | 'timeline-guide',commentToast:"",
     rewardOwner:'',rewardRevision:0,shareReady:false,sharePreparing:false,officerShareId:'',blocksOpen:false,blocksLoading:false,blocksBusy:false,blocksError:"",blocks:[] as Array<{authorId:string;name:string}>,blocksCursor:null as string|null,blocksHasMore:false,commentsLoading:false,commentsBusy:false,commentsError:"",commentRetryAppend:false,commentsNotice:"",commentsEnabled:null as boolean|null,commentCount:null as number|null,commentsPolicyVersion:0,canModerate:false,commentHasMore:false,commentCursor:null as string|null,editorialCommentItems:[] as CommunityComment[],commentSendUnknown:false,viewerHasSession:false,commentAuthenticated:false,lastBlockedAuthor:"",lastBlockedName:"",aiLabel:"", formalSource:false,ownerBusy:false,ownerWriteUnknown:false,ownerError:"",editorialSource:false,following: false, followBusy: false, followError: "", followReadError:"", followReading:false, socialReadError:"", authorId: "", previewRuntime: editorialPreviewAllowed(), socialEnabled: false, socialLoading: false, socialError: "", socialBusy: false, social: emptyCommunity, threads: [] as ReturnType<typeof commentThreads>, expandedThreads: [] as string[], draftLength:0,draft: "", draftOperation: "", replyToId: "", replyToName: "", composerOpen:false,composerFocused: false,composerEventId:0,composerHeight:144, keyboardHeight: 0, chromeStyle: currentChromeStyle(), id: "", item: null as any, media: [] as string[], video:null as EditorialVideo|null, videoHeightRpx:1000,videoInitialTime:0,videoEventId:"",imageEventId:"", mediaIndex: 0, mediaRounds:[] as number[], videoRound:0, mediaError:"",galleryHeight: 1000, shareId: "", loading: true, loadAttempt: 0, pageAlive: true, leaving: false, errorKind: "none" as "none" | "missing" | "load", errorTitle: "", error: "" },
   onResize() { this.cancelGallerySizing?.();this.readingRead=null;this.pendingReadingRestore=null;this.readingScrollRevision+=1;this.setData({ chromeStyle: currentChromeStyle() },()=>this.measureComposer()); },
   onReachBottom() {
@@ -173,7 +187,7 @@ Page({
   currentEditorial(attempt:number,token:string){return this.readVisible&&this.data.pageAlive&&this.data.loadAttempt===attempt&&token===getApp<IAppOption>().globalData.sessionToken;},
   currentArticleLoad(attempt:number,token:string){return this.currentEditorial(attempt,token)&&this.presentationKey===readPresentationKey(this.data.formalSource?`formal:${this.data.id}`:this.data.id);},
   clearArticlePresentation() {
-    this.setData({item:null,media:[],video:null,mediaIndex:0,galleryHeight:1000,videoHeightRpx:1000,videoInitialTime:0,videoEventId:"",imageEventId:"",aiLabel:""});
+    this.setData({item:null,media:[],mediaPaths:[],mediaBackdrop:[],video:null,mediaIndex:0,galleryHeight:1000,videoHeightRpx:1000,videoInitialTime:0,videoEventId:"",imageEventId:"",aiLabel:""});
   },
   dropChangedArticleOwner(attempt:number) {
     if(this.data.item&&this.data.loadAttempt===attempt&&this.presentationKey!==readPresentationKey(this.data.formalSource?`formal:${this.data.id}`:this.data.id))this.clearArticlePresentation();
@@ -190,22 +204,22 @@ Page({
     return true;
   },
   editorialReturnUrl(){return `/pages/post/index?id=${encodeURIComponent(this.data.id)}${this.data.editorialSource?`&source=${this.data.formalSource?"formal":"editorial"}`:""}`;},
-  resolveGalleryHeight(id:string,version:number,images:string[],token:string,attempt:number):Promise<number> {
+  resolveGalleryHeight(id:string,version:number,images:string[],token:string,attempt:number):Promise<GallerySize> {
     const layoutIdentity=readingBaseLayoutIdentity();
     const cache=this.gallerySizingCache;
     if(cache&&layoutIdentity!==null&&cache.layoutIdentity===layoutIdentity&&cache.id===id&&cache.version===version&&cache.ownerToken===token
-      &&cache.media.length===images.length&&cache.media.every((url:string,index:number)=>url===images[index]))return Promise.resolve(cache.height);
+      &&cache.media.length===images.length&&cache.media.every((url:string,index:number)=>url===images[index]))return Promise.resolve(cache);
     const src=images[0];
-    if(!src||typeof wx.getImageInfo!=="function")return Promise.resolve(1000);
-    return new Promise<number>(resolve=>{
+    if(!src||typeof wx.getImageInfo!=="function")return Promise.resolve({height:1000});
+    return new Promise<GallerySize>(resolve=>{
       let settled=false;
       let timer:ReturnType<typeof setTimeout>|undefined;
-      const finish=(height:number)=>{
+      const finish=(height:number,slide?:ReturnType<typeof localSlide>)=>{
         if(settled)return;
         settled=true;
         if(timer!==undefined)clearTimeout(timer);
         if(this.cancelGallerySizing===cancel)this.cancelGallerySizing=null;
-        resolve(height);
+        resolve({height,...slide});
       };
       // getImageInfo has no abort handle; cancellation settles this read and ignores late callbacks.
       const cancel=()=>finish(1000);
@@ -216,10 +230,11 @@ Page({
           if(settled)return;
           const height=imageCanvasHeight(result.width,result.height,result.orientation);
           if(height===null){finish(1000);return;}
+          const slide=localSlide(result,height);
           if(layoutIdentity!==null&&layoutIdentity===readingBaseLayoutIdentity()&&this.currentEditorial(attempt,token)&&!this.data.leaving&&this.data.id===id){
-            this.gallerySizingCache={id,version,ownerToken:token,media:[...images],layoutIdentity,height};
+            this.gallerySizingCache={id,version,ownerToken:token,media:[...images],layoutIdentity,height,...slide};
           }
-          finish(height);
+          finish(height,slide);
         },fail:()=>finish(1000)});
       }catch{finish(1000);}
     });
@@ -254,13 +269,13 @@ Page({
     const attempt = this.data.loadAttempt + 1;
     const presentationKey=readPresentationKey(this.data.formalSource?`formal:${this.data.id}`:this.data.id);
     const retained=restoreGallery===true&&this.presentationKey===presentationKey&&this.data.item?.id===this.data.id
-      ? {item:this.data.item,media:this.data.media,video:this.data.video,mediaIndex:this.data.mediaIndex,galleryHeight:this.data.galleryHeight,
+      ? {item:this.data.item,media:this.data.media,mediaPaths:this.data.mediaPaths,mediaBackdrop:this.data.mediaBackdrop,video:this.data.video,mediaIndex:this.data.mediaIndex,galleryHeight:this.data.galleryHeight,
         videoHeightRpx:this.data.videoHeightRpx,videoInitialTime:this.data.videoInitialTime,videoEventId:this.data.videoEventId,imageEventId:this.data.imageEventId,
         aiLabel:this.data.aiLabel,socialEnabled:this.data.socialEnabled,social:this.data.social,following:this.data.following}
       : {};
     this.presentationKey=presentationKey;
     if (!this.data.timelineReading) wx.hideShareMenu();
-    this.setData({shareOverlay:'',shareReady:false,sharePreparing:false,viewerHasSession:Boolean(getApp<IAppOption>().globalData.sessionToken),composerEventId:++this.composerSequence,commentsLoading:false,commentsBusy:false,commentsError:"",commentRetryAppend:false,commentsNotice:"",commentsEnabled:null,commentCount:null,commentsPolicyVersion:0,canModerate:false,commentHasMore:false,commentCursor:null,editorialCommentItems:[],aiLabel:"",ownerBusy:false,ownerWriteUnknown:false,ownerError:"", loadAttempt: attempt, socialEnabled: false, socialBusy: false, socialLoading: false, social: emptyCommunity, threads: [], following: false, followBusy:false,followError: "", followReadError:"", followReading:false, socialReadError:"", item: null, media: [], video:null,videoHeightRpx:1000,videoInitialTime:0,videoEventId:"",imageEventId:"", mediaIndex: 0, galleryHeight:1000, mediaRounds:[],videoRound:0,mediaError:"",shareId: "", loading: true, errorKind: "none", errorTitle: "", error: "", ...retained });
+    this.setData({shareOverlay:'',shareReady:false,sharePreparing:false,viewerHasSession:Boolean(getApp<IAppOption>().globalData.sessionToken),composerEventId:++this.composerSequence,commentsLoading:false,commentsBusy:false,commentsError:"",commentRetryAppend:false,commentsNotice:"",commentsEnabled:null,commentCount:null,commentsPolicyVersion:0,canModerate:false,commentHasMore:false,commentCursor:null,editorialCommentItems:[],aiLabel:"",ownerBusy:false,ownerWriteUnknown:false,ownerError:"", loadAttempt: attempt, socialEnabled: false, socialBusy: false, socialLoading: false, social: emptyCommunity, threads: [], following: false, followBusy:false,followError: "", followReadError:"", followReading:false, socialReadError:"", item: null, media: [], video:null,videoHeightRpx:1000,videoInitialTime:0,videoEventId:"",imageEventId:"", mediaIndex: 0, galleryHeight:1000, mediaRounds:[],videoRound:0,mediaError:"",shareId: "", loading: true, mediaPaths:[],mediaBackdrop:[],errorKind: "none", errorTitle: "", error: "", ...retained });
     try {
       const editorial = editorialStory(this.data.id);
       if (!editorial && isBundledEditorialId(this.data.id)) {
@@ -280,9 +295,9 @@ Page({
           const display=this.data.formalSource?formalStoryMedia(article.media):editorialDisplayMedia(article.media);
           const videoMedia=article.media.find(media=>media.type==="video");
           const videoHeightRpx=videoMedia?.type==="video"?imageCanvasHeight(videoMedia.width,videoMedia.height,"up")??1000:1000;
-          const [avatar,galleryHeight]=await Promise.all([
+          const [avatar,size]=await Promise.all([
             this.data.formalSource?localMemberAvatar(article.avatar,(article as {avatarRevision?:string|null}).avatarRevision):editorialPublisherAvatar(article.author,defaultMemberAvatar,article.authorId),
-            display.images.length?this.resolveGalleryHeight(article.id,article.version,display.images,token,attempt):1000
+            display.images.length?this.resolveGalleryHeight(article.id,article.version,display.images,token,attempt):{height:1000} as GallerySize
           ]);
           if(!this.currentArticleLoad(attempt,token)){
             this.dropChangedArticleOwner(attempt);
@@ -292,7 +307,11 @@ Page({
           const restored=gallery && !display.video && gallery.id===article.id && gallery.version===article.version
             && gallery.ownerToken===token && gallery.media.length===display.images.length
             && gallery.media.every((src:string,index:number)=>src===display.images[index]) ? gallery : null;
-          this.galleryRead=display.video?null:{id:article.id,version:article.version,media:[...display.images],ownerToken:token,height:galleryHeight};
+          const galleryHeight=size.height;
+          const keep=restored&&restored.height===galleryHeight&&this.data.mediaPaths.length===display.images.length;
+          const mediaPaths=keep?this.data.mediaPaths:size.path?display.images.map((_,i)=>i?"":size.path!):[];
+          const mediaBackdrop=keep?this.data.mediaBackdrop:display.images.map((_,i)=>!i&&!!size.backdrop);
+          this.galleryRead=display.video?null:{id:article.id,version:article.version,media:[...display.images],ownerToken:token,height:galleryHeight,pending:new Set()};
           const videoIdentity=`${article.id}:${article.version}:${display.video?.src||""}`;
           if(this.videoIdentity!==videoIdentity)this.videoPosition=0;
           this.videoIdentity=videoIdentity;
@@ -314,8 +333,9 @@ Page({
           this.setData({...clearSocialRefusal?{socialError:""}:{},aiLabel:editorialAiLabel(article,restored?.index??0),commentsEnabled:article.commentsEnabled??null,commentCount:article.commentCount??null,commentsPolicyVersion:article.commentsPolicyVersion??0,canModerate:article.canModerate===true,authorId:article.authorId,item:{...article,kind:this.data.formalSource?"formal":"editorial",avatar,identityBadge,identityLabel:identityLabel(identityBadge),
             shareImageUrl:storyShareImage(article.coverUrl,display,this.data.formalSource),
             readingSegments:readingSegments(article.body),publishedLabel:new Date(article.publishedAt).toLocaleDateString("zh-CN"),engagementLabel:"精选内容"},
-            media:display.images,mediaIndex:restored?.index??0,galleryHeight,video:display.video,videoHeightRpx,videoInitialTime:this.videoPosition,videoEventId:display.video?`${attempt}:${article.version}:${article.id}`:"",imageEventId:display.images.length?`${attempt}:${article.version}:${article.id}:${galleryHeight}`:"",following:article.following,
+            media:display.images,mediaPaths,mediaBackdrop,mediaIndex:restored?.index??0,galleryHeight,video:display.video,videoHeightRpx,videoInitialTime:this.videoPosition,videoEventId:display.video?`${attempt}:${article.version}:${article.id}`:"",imageEventId:display.images.length?`${attempt}:${article.version}:${article.id}:${galleryHeight}`:"",following:article.following,
             commentAuthenticated:Boolean(token),commentsLoading:!this.data.timelineReading,socialEnabled:article.interactionsEnabled===true,social:{...emptyCommunity,preview:false,liked:article.liked,saved:article.saved,likeCount:article.likeCount,saveCount:article.saveCount},loading:false},()=>{
+              if(this.currentArticleLoad(attempt,token))this.prepareSlides();
               if (!this.data.timelineReading) this.measureComposer();
               const comments = this.data.timelineReading ? Promise.resolve() : this.loadEditorialComments();
               void comments.then(()=>{
@@ -887,17 +907,51 @@ Page({
     const {index,round,imageIdentity,src}=event.currentTarget.dataset,i=Number(index);
     return this.currentGalleryIdentity(imageIdentity)&&this.data.media[i]===src&&!!src&&Number(round??0)===(this.data.mediaRounds[i]??0);
   },
+  prepareSlides(){
+    const read=this.galleryRead,{imageEventId,mediaIndex,loadAttempt}=this.data;
+    if(!read||!this.data.mediaPaths.length||!this.currentGalleryIdentity(imageEventId))return;
+    // Limit decodes to the current frame and its immediate neighbours.
+    for(const i of [mediaIndex,mediaIndex+1,mediaIndex-1]){
+      const src=read.media[i],key='slide-'+i;
+      if(!src||this.data.mediaPaths[i]||read.pending.has(i))continue;
+      read.pending.add(i);
+      const finish=(slide?:ReturnType<typeof localSlide>)=>{
+        if(!read.pending.delete(i)||this.galleryRead!==read||!this.currentGalleryIdentity(imageEventId)
+          ||!this.currentArticleLoad(loadAttempt,read.ownerToken))return;
+        stopImageWait(this,key);
+        const mediaPaths=this.data.mediaPaths.slice(),mediaBackdrop=this.data.mediaBackdrop.slice();
+        mediaPaths[i]=slide?.path||src;
+        mediaBackdrop[i]=!!slide?.backdrop;
+        this.setData({mediaPaths,mediaBackdrop});
+      };
+      waitImage(this,key,1,()=>finish());
+      try{wx.getImageInfo({src,success:v=>finish(localSlide(v,read.height)),fail:()=>finish()});}
+      catch{finish();}
+    }
+  },
   mediaFailed(event:WechatMiniprogram.CustomEvent){
     if(!this.currentImageEvent(event))return;
     const {loadAttempt,imageEventId,media,mediaRounds}=this.data,token=getApp<IAppOption>().globalData.sessionToken;
     const index=Number(event.currentTarget.dataset.index),round=mediaRounds[index]??0,src=media[index];
-    if(!this.currentArticleLoad(loadAttempt,token))return;
+    if(!src||!this.currentArticleLoad(loadAttempt,token))return;
     if(round>=2){this.setData({mediaError:"部分图片暂时无法显示。"});return;}
-    waitImage(this,String(index),round,()=>{
+    const recover=()=>{
       if(!this.currentArticleLoad(loadAttempt,token)||!this.currentGalleryIdentity(imageEventId)||src!==this.data.media[index]||(this.data.mediaRounds[index]??0)!==round)return;
       const next=this.data.media.map((_,i)=>i===index?round+1:this.data.mediaRounds[i]??0);
-      this.setData({mediaRounds:next});
-    });
+      const mediaPaths=this.data.mediaPaths.slice(),mediaBackdrop=this.data.mediaBackdrop.slice();
+      if(mediaPaths.length){mediaPaths[index]=src;mediaBackdrop[index]=false;}
+      this.setData({mediaRounds:next,mediaPaths,mediaBackdrop});
+    };
+    // A missing temp file cannot recover. Replace it before onHide can cancel
+    // the timer and preserve the broken path for the next visit.
+    const path=this.data.mediaPaths[index];
+    if(path&&path!==src){
+      if(this.gallerySizingCache?.path===path){
+        delete this.gallerySizingCache.path;
+        delete this.gallerySizingCache.backdrop;
+      }
+      recover();
+    }else waitImage(this,String(index),round,recover);
   },
   mediaLoaded(event: WechatMiniprogram.CustomEvent) {
     if(!this.readVisible||!this.data.pageAlive||this.data.leaving||(this.data.editorialSource&&!this.currentImageEvent(event)))return;
@@ -921,6 +975,7 @@ Page({
     const current=event.detail.current;
     if(typeof current!=="number"||!Number.isInteger(current)||current<0||current>=this.data.media.length||current===this.data.mediaIndex)return;
     this.setData({ mediaIndex:current,...(this.data.editorialSource&&this.data.item?{aiLabel:editorialAiLabel(this.data.item,current)}:{}) });
+    this.prepareSlides();
   },
   invalidatePreview() {this.previewOwner+=1;this.previewBusy=false;this.galleryTouch=null;},
   currentPreview(intent:PreviewIntent):boolean {

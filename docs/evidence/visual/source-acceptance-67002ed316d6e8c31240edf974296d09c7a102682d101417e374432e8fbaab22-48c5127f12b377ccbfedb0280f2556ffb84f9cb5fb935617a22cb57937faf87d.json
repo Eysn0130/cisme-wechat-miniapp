@@ -1,0 +1,4882 @@
+{
+  "schemaVersion": 2,
+  "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+  "finalResult": "blocked",
+  "evidenceIndex": {
+    "docs/evidence/visual/devtools-67002ed3/compile.json": {
+      "sha256": "5b181db8a87e2bdc693881a62e4fcfe5cbcccbd58e31547e960191d389d5d81e",
+      "bytes": 48127,
+      "kind": "devtools_compile",
+      "mimeType": "application/json",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22"
+    },
+    "docs/evidence/visual/devtools-67002ed3/console.json": {
+      "sha256": "7b1443d8e9250603c166c7f5f95a7aabb66a14330f1be44dffb4c84077fa5e13",
+      "bytes": 592,
+      "kind": "devtools_console",
+      "mimeType": "application/json",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22"
+    },
+    "docs/evidence/visual/devtools-67002ed3/network.json": {
+      "sha256": "953c96755f931937079c8321eac6b360da7e4be04073efc96210cfb6db6a64d0",
+      "bytes": 691,
+      "kind": "devtools_network",
+      "mimeType": "application/json",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22"
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-default-design.png": {
+      "sha256": "0e7fb2ddcb27dff444e2385647c234af7a9a02037ed97e2083d4b6df63cfcc57",
+      "bytes": 52000,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/task/index",
+      "state": "default",
+      "fixtureSha256": "4c31c66d8ddb838ef4fcffd3ab1edac1bf38857dc6280c8e5b2a3946436be88d",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-default-native.png": {
+      "sha256": "b392d3f26ff1ab642cf1448720f0bcd23c5354dd0c3ad5b5d6a339413055a394",
+      "bytes": 42465,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/task/index",
+      "state": "default",
+      "fixtureSha256": "4c31c66d8ddb838ef4fcffd3ab1edac1bf38857dc6280c8e5b2a3946436be88d",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-default-comparison.png": {
+      "sha256": "8f565392ef3ca7598e5f0a80437522b107e1268f6b9c25a9cf314dabdd7afa63",
+      "bytes": 74616,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/task/index",
+      "state": "default",
+      "fixtureSha256": "4c31c66d8ddb838ef4fcffd3ab1edac1bf38857dc6280c8e5b2a3946436be88d",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-loading-design.png": {
+      "sha256": "0bf1db41b222b74e3abb427ede34b6f3df71f7af6ae5d788493eb846528acb0a",
+      "bytes": 47843,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/task/index",
+      "state": "loading",
+      "fixtureSha256": "0934184b507077721c4a19fa505bafdf4ac53bf5c3de7adeaed9cb2c54c8ae21",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-loading-native.png": {
+      "sha256": "1ae9b8ee41ae6dac613b3926be1f81361362afdc6025d195d1c55eb1ee244136",
+      "bytes": 28743,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/task/index",
+      "state": "loading",
+      "fixtureSha256": "0934184b507077721c4a19fa505bafdf4ac53bf5c3de7adeaed9cb2c54c8ae21",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-loading-comparison.png": {
+      "sha256": "5d488df7685a7785ed03614f443ccb3c8cf9c94809396f9a200682d1030d3816",
+      "bytes": 59330,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/task/index",
+      "state": "loading",
+      "fixtureSha256": "0934184b507077721c4a19fa505bafdf4ac53bf5c3de7adeaed9cb2c54c8ae21",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-error-design.png": {
+      "sha256": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+      "bytes": 42731,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/task/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-error-native.png": {
+      "sha256": "5afcd895f352af9b88bb9b32f14046c8fdb471c61d465b9d77bbcbe93b060f33",
+      "bytes": 11078,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/task/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-error-comparison.png": {
+      "sha256": "c72b1501116366c84e1b485e4132e569adf93bf708579c89ebcba75831afe11d",
+      "bytes": 39637,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/task/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-unauthorized-design.png": {
+      "sha256": "e18458ab6beaff3ed84ca0d708eb03d94496c48ffebd310e9eb1e9f5efedb091",
+      "bytes": 50901,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/task/index",
+      "state": "unauthorized",
+      "fixtureSha256": "7f95e8e6bedacbd1f034a598e004341331b7da637f54fcf87e5ef357cb9aab5b",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-unauthorized-native.png": {
+      "sha256": "b204107eb7bcd5a68005dbd81bfce38ed3c31a849126a4036d2cda590df710e6",
+      "bytes": 22629,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/task/index",
+      "state": "unauthorized",
+      "fixtureSha256": "7f95e8e6bedacbd1f034a598e004341331b7da637f54fcf87e5ef357cb9aab5b",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-unauthorized-comparison.png": {
+      "sha256": "007ca486feb1e0727f6917f3a094970334798d13862ee7d5e8ccc979c8a8d557",
+      "bytes": 53250,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/task/index",
+      "state": "unauthorized",
+      "fixtureSha256": "7f95e8e6bedacbd1f034a598e004341331b7da637f54fcf87e5ef357cb9aab5b",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-back-restore-design.png": {
+      "sha256": "01409e26d78360044803cc01e25d78a3cb68a6d7c438945032bf81cfa3d4cf5d",
+      "bytes": 51017,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/task/index",
+      "state": "back-restore",
+      "fixtureSha256": "b257717bfddcdaabbac85f31e59c2bc25698fecc9f5754433c888b9cb4f00de8",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-back-restore-native.png": {
+      "sha256": "ad8020bf87300738072362bbe3838b7880ad9bfdf586f8b03e35792166494fe1",
+      "bytes": 22594,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/task/index",
+      "state": "back-restore",
+      "fixtureSha256": "b257717bfddcdaabbac85f31e59c2bc25698fecc9f5754433c888b9cb4f00de8",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/08-back-restore-comparison.png": {
+      "sha256": "87a8113464963adc6fc3d2f6bbb68c2c2f9d83db0ee377cc739cd1f5f1f2537f",
+      "bytes": 53322,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/task/index",
+      "state": "back-restore",
+      "fixtureSha256": "b257717bfddcdaabbac85f31e59c2bc25698fecc9f5754433c888b9cb4f00de8",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-default-design.png": {
+      "sha256": "87ef0a6d5ef1366af88d85eb1c96487273341132e48bc956ecddcafc4c4eb7ae",
+      "bytes": 56691,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/submit/index",
+      "state": "default",
+      "fixtureSha256": "70445f4b0d3f58fc9171c3d04a7ed424b890c0a284480bdb270f80a5000a60bb",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-default-native.png": {
+      "sha256": "38975b97e1feae9a98a4ca2a61c29bc4ff8e0be06f8f4ad0b119d83a4c70214a",
+      "bytes": 41303,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/submit/index",
+      "state": "default",
+      "fixtureSha256": "70445f4b0d3f58fc9171c3d04a7ed424b890c0a284480bdb270f80a5000a60bb",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-default-comparison.png": {
+      "sha256": "8ba806b669e827eeea55f8725f0b09c1a44083c3528f47b53a5d41848f892d9d",
+      "bytes": 75609,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/submit/index",
+      "state": "default",
+      "fixtureSha256": "70445f4b0d3f58fc9171c3d04a7ed424b890c0a284480bdb270f80a5000a60bb",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-loading-design.png": {
+      "sha256": "e43f485662a1fa861a471d622f3971df0c432b7efa7bf9076a230e43c2ebd402",
+      "bytes": 42707,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/submit/index",
+      "state": "loading",
+      "fixtureSha256": "ec0d3fcc0723c52916642fb882eb9026029745e912f6447fbb161522a41e2b9d",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-loading-native.png": {
+      "sha256": "d46904258b49f71f205da09c23dabcbff45e4f31db73948aab35c85a56d1576a",
+      "bytes": 15893,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/submit/index",
+      "state": "loading",
+      "fixtureSha256": "ec0d3fcc0723c52916642fb882eb9026029745e912f6447fbb161522a41e2b9d",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-loading-comparison.png": {
+      "sha256": "2912ca7efdf47443f2214b5e887601a41c6007c2267ce1486e5fc3c2dddff984",
+      "bytes": 43507,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/submit/index",
+      "state": "loading",
+      "fixtureSha256": "ec0d3fcc0723c52916642fb882eb9026029745e912f6447fbb161522a41e2b9d",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-error-design.png": {
+      "sha256": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+      "bytes": 42731,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/submit/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ],
+      "sharedState": {
+        "sourcePath": "docs/evidence/visual/devtools-67002ed3/pairs/08-error-design.png",
+        "sourceSha256": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+        "reason": "复用完全相同的原生转接组件及中断提示，返回目标、显示文案和视口一致，各入口均单独执行和留证。"
+      }
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-error-native.png": {
+      "sha256": "62e2118e1776f09afaf27334c2c23fd086b987862441c7f424e520a874dda767",
+      "bytes": 11109,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/submit/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-error-comparison.png": {
+      "sha256": "891856ed197d22076dfd7282080faad3436db94c670f8b89005ca3ebf6ee97b6",
+      "bytes": 39676,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/submit/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-unauthorized-design.png": {
+      "sha256": "ff1c701463aac4fab1c3507c1eb72b169d8e078cb704d08c7887ae77fe83bc7b",
+      "bytes": 56081,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/submit/index",
+      "state": "unauthorized",
+      "fixtureSha256": "1a6edb2199cdbf1e9b0a4c969b8db83c38dce8158f38533217637705a0736d0a",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-unauthorized-native.png": {
+      "sha256": "458fc01b32f0eae0f5a42f91ff2964962a9ac8d1aeabe5effb7e27ebd314de6a",
+      "bytes": 33631,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/submit/index",
+      "state": "unauthorized",
+      "fixtureSha256": "1a6edb2199cdbf1e9b0a4c969b8db83c38dce8158f38533217637705a0736d0a",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-unauthorized-comparison.png": {
+      "sha256": "e5085f82fd33c06af94c965f9bcb69e8b5d9c3da7c5573b462ca5bef56a58283",
+      "bytes": 68028,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/submit/index",
+      "state": "unauthorized",
+      "fixtureSha256": "1a6edb2199cdbf1e9b0a4c969b8db83c38dce8158f38533217637705a0736d0a",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-back-restore-design.png": {
+      "sha256": "ab0cdbc6d9a4bb364cc39bbce79bfdd5fb24b611b71cb7b0abb8ea76191c6d65",
+      "bytes": 55977,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/submit/index",
+      "state": "back-restore",
+      "fixtureSha256": "313b4787b5e1b797f53c264f5ef41f039b86bc845541e47e1b84accd29ce7526",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-back-restore-native.png": {
+      "sha256": "b9224a41bc5077a1583123b1f8cfbfd01654e628a3d47c3ab33c09fc4cba26c8",
+      "bytes": 32551,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/submit/index",
+      "state": "back-restore",
+      "fixtureSha256": "313b4787b5e1b797f53c264f5ef41f039b86bc845541e47e1b84accd29ce7526",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/09-back-restore-comparison.png": {
+      "sha256": "1cd71d5972851d71d10037d1dbfc1f5978bf5d3f7ed4db944aec5c17e67bc566",
+      "bytes": 67193,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/submit/index",
+      "state": "back-restore",
+      "fixtureSha256": "313b4787b5e1b797f53c264f5ef41f039b86bc845541e47e1b84accd29ce7526",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-default-design.png": {
+      "sha256": "cfa8f6430804617de4ef455aad2284b0f262d51c866256447be703e991d4443e",
+      "bytes": 61614,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/progress/index",
+      "state": "default",
+      "fixtureSha256": "f7842d48da59ee2c6177dc02e2b7ff92d5a90614b324a15dda2fe119b14d9d2d",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-default-native.png": {
+      "sha256": "9f7d0e9387644cf4f82ab39db33356efe4f3440c5402e5bacb68336467a895f3",
+      "bytes": 51253,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/progress/index",
+      "state": "default",
+      "fixtureSha256": "f7842d48da59ee2c6177dc02e2b7ff92d5a90614b324a15dda2fe119b14d9d2d",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-default-comparison.png": {
+      "sha256": "e1b0f9f108f75412020f0bd744fa257d2d8f5a487418d4238ebf01865562e675",
+      "bytes": 89130,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/progress/index",
+      "state": "default",
+      "fixtureSha256": "f7842d48da59ee2c6177dc02e2b7ff92d5a90614b324a15dda2fe119b14d9d2d",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-loading-design.png": {
+      "sha256": "f925f267cd49a6dd73fc42e4e5017d1eaa36bd00b40e5e0814e4389f81aea70b",
+      "bytes": 48173,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/progress/index",
+      "state": "loading",
+      "fixtureSha256": "63894e670ccac0addb9f713781239351cc77f012a2357932e121add49a11dc07",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-loading-native.png": {
+      "sha256": "9e6d3e11d0f71397d175ed0f291236d645c94dbabb42cc4ceb748a1aba3edca5",
+      "bytes": 15008,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/progress/index",
+      "state": "loading",
+      "fixtureSha256": "63894e670ccac0addb9f713781239351cc77f012a2357932e121add49a11dc07",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-loading-comparison.png": {
+      "sha256": "fd1d185d2aad0ce237aab4ccae1395f7c7105649fdf383cadde3e7492ff26b93",
+      "bytes": 44129,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/progress/index",
+      "state": "loading",
+      "fixtureSha256": "63894e670ccac0addb9f713781239351cc77f012a2357932e121add49a11dc07",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-error-design.png": {
+      "sha256": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+      "bytes": 42731,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/progress/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ],
+      "sharedState": {
+        "sourcePath": "docs/evidence/visual/devtools-67002ed3/pairs/08-error-design.png",
+        "sourceSha256": "e2996f7bb6e2a2b34fbb51812ef7435d5326e1e6b081e24b9af8696c1fb208a6",
+        "reason": "复用完全相同的原生转接组件及中断提示，返回目标、显示文案和视口一致，各入口均单独执行和留证。"
+      }
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-error-native.png": {
+      "sha256": "11eafa2d7504dc2a965c345ac5180430b2696c71f4a5e1c12477e2f2450e2169",
+      "bytes": 11131,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/progress/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-error-comparison.png": {
+      "sha256": "1816ce72372125dc37bf17a5a0975157e444488c5dbc9ba17e254e3ed473b767",
+      "bytes": 39569,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/progress/index",
+      "state": "error",
+      "fixtureSha256": "ba610fb6d777a672522535ba93885119034acda43012383774910e47fdc3932a",
+      "copySha256": "6ae382d4ab9cd2811ec0604f0748b4af37b1fb9c4e17f8aeb7cda0e20eda9361",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-unauthorized-design.png": {
+      "sha256": "e2a6e7e97a005bceb5083bf561d3f84e903fc1031245ef3f6651322fe204bc56",
+      "bytes": 61172,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/progress/index",
+      "state": "unauthorized",
+      "fixtureSha256": "99114f52cd3c3eede9c9be0970bce72182737ed4f690cfa0fdff5242f2bf155a",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-unauthorized-native.png": {
+      "sha256": "1a82f14b58c0a269cf331189c85004b7d247281d44684da1258f907689fb7925",
+      "bytes": 46171,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/progress/index",
+      "state": "unauthorized",
+      "fixtureSha256": "99114f52cd3c3eede9c9be0970bce72182737ed4f690cfa0fdff5242f2bf155a",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-unauthorized-comparison.png": {
+      "sha256": "792aa37d9f90ba3cc2654d777dc6c05060e5d92e0924e0d192ffb54a673075e0",
+      "bytes": 83045,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/progress/index",
+      "state": "unauthorized",
+      "fixtureSha256": "99114f52cd3c3eede9c9be0970bce72182737ed4f690cfa0fdff5242f2bf155a",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-back-restore-design.png": {
+      "sha256": "90f35ce8c86c3cb102b54e44a4052ea77135abbe265245479c1abc9dc93bdf7f",
+      "bytes": 61205,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/progress/index",
+      "state": "back-restore",
+      "fixtureSha256": "772afb7cda266a66ada53e78eb7b3ad7695ade6e48e03bad365082b7e8be95e6",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-back-restore-native.png": {
+      "sha256": "39c28cf25785b05f46ff465f6eb9bf94b80a481bb4da8feea64388c5c0b748cd",
+      "bytes": 47375,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/progress/index",
+      "state": "back-restore",
+      "fixtureSha256": "772afb7cda266a66ada53e78eb7b3ad7695ade6e48e03bad365082b7e8be95e6",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/10-back-restore-comparison.png": {
+      "sha256": "e8e07f1c1f0314d7fbbc8e810ef10b2d127815315b432d76e2e6b09927036aa9",
+      "bytes": 84205,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/progress/index",
+      "state": "back-restore",
+      "fixtureSha256": "772afb7cda266a66ada53e78eb7b3ad7695ade6e48e03bad365082b7e8be95e6",
+      "copySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-empty-design.png": {
+      "sha256": "c5316f210dcbb1adb32be3bf91fa4716594fc6c831d1ee7186331e58c5d52662",
+      "bytes": 57924,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-post/index",
+      "state": "empty",
+      "fixtureSha256": "83116e55a58b65187d613188f5a584514cce73cf60dc95478f427965c3b18af3",
+      "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-empty-native.png": {
+      "sha256": "b2a35a13ee68c45bf975a43a73539fc0b2775c2db6ee1388bf227e8e1a84f685",
+      "bytes": 23581,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/community-post/index",
+      "state": "empty",
+      "fixtureSha256": "83116e55a58b65187d613188f5a584514cce73cf60dc95478f427965c3b18af3",
+      "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-empty-comparison.png": {
+      "sha256": "681cba94bde216cef25f9c5a74796ae38c38b8dc41426331d5ce7134d423d1b4",
+      "bytes": 74321,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/community-post/index",
+      "state": "empty",
+      "fixtureSha256": "83116e55a58b65187d613188f5a584514cce73cf60dc95478f427965c3b18af3",
+      "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-loading-design.png": {
+      "sha256": "0102ca1fe2856ecdd6db52ca76c89f208a8819f7692936e061361ded4f844c34",
+      "bytes": 57861,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-post/index",
+      "state": "loading",
+      "fixtureSha256": "97c468aacf8ffd868ae40e1d176ece5fca8409ea21f3f2945f0e1bb27e375d88",
+      "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-loading-native.png": {
+      "sha256": "5e4beb0140d99187898f2b564246f380b26ce985f6beb02d9da6419e625a768b",
+      "bytes": 41079,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/community-post/index",
+      "state": "loading",
+      "fixtureSha256": "97c468aacf8ffd868ae40e1d176ece5fca8409ea21f3f2945f0e1bb27e375d88",
+      "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-loading-comparison.png": {
+      "sha256": "439ed062db5899d2df3f07696f156a9c2c8af592984c2af08d2f6f3f6a394cd6",
+      "bytes": 82057,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/community-post/index",
+      "state": "loading",
+      "fixtureSha256": "97c468aacf8ffd868ae40e1d176ece5fca8409ea21f3f2945f0e1bb27e375d88",
+      "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-error-design.png": {
+      "sha256": "2c354b29aa06cfb60b2f7c895094a1de8380514b6de1221880eff85116e8702a",
+      "bytes": 59558,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-post/index",
+      "state": "error",
+      "fixtureSha256": "f3d0e2214a4d0280f3b33c3c3c15074046c47ea4565a73aae7e58be0217a9a90",
+      "copySha256": "1b6105c82941e6f856df22bec1ed3a9b6d36466105d22c023c2c262cf4c453ab",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-error-native.png": {
+      "sha256": "952bcea4b5e4256364315bc820b75c240cb9611e88aa26025ad66ea7a59428b8",
+      "bytes": 24993,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/community-post/index",
+      "state": "error",
+      "fixtureSha256": "f3d0e2214a4d0280f3b33c3c3c15074046c47ea4565a73aae7e58be0217a9a90",
+      "copySha256": "1b6105c82941e6f856df22bec1ed3a9b6d36466105d22c023c2c262cf4c453ab",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-error-comparison.png": {
+      "sha256": "873aecd994b162c93e9443cee567ea43ab9487f71d1cd48553b33d446f7c171e",
+      "bytes": 79875,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/community-post/index",
+      "state": "error",
+      "fixtureSha256": "f3d0e2214a4d0280f3b33c3c3c15074046c47ea4565a73aae7e58be0217a9a90",
+      "copySha256": "1b6105c82941e6f856df22bec1ed3a9b6d36466105d22c023c2c262cf4c453ab",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-unauthorized-design.png": {
+      "sha256": "bdf4ccb34ecf47440e6fcad81bc59b4c8e82b478e5ef65f6fd5c0412cf21ba13",
+      "bytes": 57903,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-post/index",
+      "state": "unauthorized",
+      "fixtureSha256": "44bd68a5485c3e93b19f0d9a6cf7ffc4351155fe4958ad49767465594d0ae187",
+      "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-unauthorized-native.png": {
+      "sha256": "5579385da4273927f01f819470e10c848a500a706db7878f75bca2ce9b696c86",
+      "bytes": 41130,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/community-post/index",
+      "state": "unauthorized",
+      "fixtureSha256": "44bd68a5485c3e93b19f0d9a6cf7ffc4351155fe4958ad49767465594d0ae187",
+      "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-unauthorized-comparison.png": {
+      "sha256": "162938a82d23b08a71efd5a322d7267b0be0c99ef020ba64d9957d7e0661ab0b",
+      "bytes": 82334,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/community-post/index",
+      "state": "unauthorized",
+      "fixtureSha256": "44bd68a5485c3e93b19f0d9a6cf7ffc4351155fe4958ad49767465594d0ae187",
+      "copySha256": "4df95ad76ce93433f7f80d3ab24917c2a573b1bbbd11f5ca52a43893359b1eac",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-back-restore-design.png": {
+      "sha256": "1d18674ec2c1c92bdc6d8ada3d10c78357ca04f5353070a78ce5fb932e6acf78",
+      "bytes": 60325,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-post/index",
+      "state": "back-restore",
+      "fixtureSha256": "8e69c765d66a81cbe145044d007bc805b63129e689559680a46362b971cbebe0",
+      "copySha256": "02c0fa2e02042d75f8f13267d32f530cb5f986f391745b4af0658cfbef065498",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-back-restore-native.png": {
+      "sha256": "b346c126e9374f36bf9173dbc5ddbce35bddc44fe913c5cf0c20a89d10b447d3",
+      "bytes": 25322,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/community-post/index",
+      "state": "back-restore",
+      "fixtureSha256": "8e69c765d66a81cbe145044d007bc805b63129e689559680a46362b971cbebe0",
+      "copySha256": "02c0fa2e02042d75f8f13267d32f530cb5f986f391745b4af0658cfbef065498",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-back-restore-comparison.png": {
+      "sha256": "601a7e3752617c2c47a049d63571a8297c28d858a52e47191c131e9aebe2b491",
+      "bytes": 80402,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/community-post/index",
+      "state": "back-restore",
+      "fixtureSha256": "8e69c765d66a81cbe145044d007bc805b63129e689559680a46362b971cbebe0",
+      "copySha256": "02c0fa2e02042d75f8f13267d32f530cb5f986f391745b4af0658cfbef065498",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-default-design.png": {
+      "sha256": "c5316f210dcbb1adb32be3bf91fa4716594fc6c831d1ee7186331e58c5d52662",
+      "bytes": 57924,
+      "kind": "route_reference",
+      "mimeType": "image/png",
+      "packageSourceSha256": null,
+      "widthPx": 786,
+      "heightPx": 1704,
+      "route": "pages/community-post/index",
+      "state": "default",
+      "fixtureSha256": "34b887b663e80184687a948eae0e3d63c339c0f09dc05492c1b3f11feced17e5",
+      "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-default-native.png": {
+      "sha256": "a95f77bb9c064b26704473325be1337daeaa931ced265d90c1b89f43ca4a4cdb",
+      "bytes": 23577,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/community-post/index",
+      "state": "default",
+      "fixtureSha256": "34b887b663e80184687a948eae0e3d63c339c0f09dc05492c1b3f11feced17e5",
+      "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/pairs/35-default-comparison.png": {
+      "sha256": "8b02c1c9057e0df1425309803d04bd96132d3bcc0de1a91b863d1ac2be1c1d5f",
+      "bytes": 74363,
+      "kind": "route_comparison",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 804,
+      "heightPx": 843,
+      "route": "pages/community-post/index",
+      "state": "default",
+      "fixtureSha256": "34b887b663e80184687a948eae0e3d63c339c0f09dc05492c1b3f11feced17e5",
+      "copySha256": "fc8128ae654c9847a60c1a2a1c01be023b54905302b2ac3ca319d739dc561ffa",
+      "viewport": "393x852",
+      "crop": [
+        0,
+        54,
+        393,
+        798
+      ]
+    },
+    "docs/evidence/visual/devtools-67002ed3/route-runtime-health-links.json": {
+      "sha256": "25f184d1b61f9f9f8bbd78cdcf2811c76c00850584e13e29fb5f5e9818ecd511",
+      "bytes": 69466,
+      "kind": "devtools_route_runtime_health",
+      "mimeType": "application/json",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22"
+    },
+    "docs/evidence/visual/devtools-67002ed3/observations/00-loading-points.png": {
+      "sha256": "fbb3ff57313881b00a54a8a39405fc10449dab90ebf2215dbbe3f02b3f6d740a",
+      "bytes": 64431,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/community/index",
+      "state": "loading",
+      "viewport": "393x852",
+      "crop": "full",
+      "scope": "社区入口等待积分分包的受控骨架。三次实际导航单独留证，不将投影视为实测耗时。",
+      "capturedAt": "2026-12-30T05:51:00.149Z"
+    },
+    "docs/evidence/visual/devtools-67002ed3/observations/12-default-single-wide.png": {
+      "sha256": "55f04d2cb88e31c1a6c331efb1f07b9195493d8656209a92782ed2fb8a153826",
+      "bytes": 101730,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/post/index",
+      "state": "default",
+      "viewport": "393x852",
+      "crop": "full",
+      "scope": "隔离文字帖投影本地图片，原生解码与轮播。仅核对画布和图文位置。",
+      "capturedAt": "2026-12-30T05:52:18.325Z"
+    },
+    "docs/evidence/visual/devtools-67002ed3/observations/12-default-single-square.png": {
+      "sha256": "075e4a5bd21fabdfad75d8cbbe60c8b720cb60ae9968362f65705c86a8ecaf4b",
+      "bytes": 154374,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/post/index",
+      "state": "default",
+      "viewport": "393x852",
+      "crop": "full",
+      "scope": "隔离文字帖投影本地图片，原生解码与轮播。仅核对画布和图文位置。",
+      "capturedAt": "2026-12-30T05:52:19.691Z"
+    },
+    "docs/evidence/visual/devtools-67002ed3/observations/12-default-mixed-portrait.png": {
+      "sha256": "cee99dba3a486d26e05bb4e2a54dafe53eb91c631866b181c05c0b684ca56a30",
+      "bytes": 229226,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/post/index",
+      "state": "default",
+      "viewport": "393x852",
+      "crop": "full",
+      "scope": "隔离文字帖投影本地图片，原生解码与轮播。仅核对画布和图文位置。",
+      "capturedAt": "2026-12-30T05:52:21.323Z"
+    },
+    "docs/evidence/visual/devtools-67002ed3/observations/12-default-mixed-wide.png": {
+      "sha256": "2ee48867ebf481b4cc6268324ca0253db33138cc46de3f34ecbc7e8ea8151da8",
+      "bytes": 114294,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/post/index",
+      "state": "default",
+      "viewport": "393x852",
+      "crop": "full",
+      "scope": "隔离文字帖投影本地图片，原生解码与轮播。仅核对画布和图文位置。",
+      "capturedAt": "2026-12-30T05:52:22.706Z"
+    },
+    "docs/evidence/visual/devtools-67002ed3/observations/12-default-mixed-square.png": {
+      "sha256": "1a437d68beb2ba66b04855ec74d1be55da1da9cbf93a4eb820e524d3f947c304",
+      "bytes": 165208,
+      "kind": "route_native",
+      "mimeType": "image/png",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "widthPx": 335,
+      "heightPx": 725,
+      "route": "pages/post/index",
+      "state": "default",
+      "viewport": "393x852",
+      "crop": "full",
+      "scope": "隔离文字帖投影本地图片，原生解码与轮播。仅核对画布和图文位置。",
+      "capturedAt": "2026-12-30T05:52:24.056Z"
+    },
+    "docs/evidence/visual/devtools-67002ed3/route-runtime-health-navigation.json": {
+      "sha256": "6feec81fa6f38d43c46e1b9d63f12746fbc25ede522ab740d70a3783425b5aae",
+      "bytes": 19867,
+      "kind": "devtools_route_runtime_health",
+      "mimeType": "application/json",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22"
+    }
+  },
+  "devtools": {
+    "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+    "compileErrors": 0,
+    "consoleErrors": 0,
+    "networkFailures": 0,
+    "compileEvidenceFiles": [
+      "docs/evidence/visual/devtools-67002ed3/compile.json"
+    ],
+    "consoleEvidenceFiles": [
+      "docs/evidence/visual/devtools-67002ed3/console.json"
+    ],
+    "networkEvidenceFiles": [
+      "docs/evidence/visual/devtools-67002ed3/network.json"
+    ],
+    "routeRuntimeHealthFiles": [
+      "docs/evidence/visual/devtools-67002ed3/route-runtime-health-links.json",
+      "docs/evidence/visual/devtools-67002ed3/route-runtime-health-navigation.json"
+    ]
+  },
+  "routeCoverage": [
+    {
+      "route": "pages/community/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/observations/00-loading-points.png"
+          ]
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "社区只路由精选、推荐与关注，发表入口只有选择按钮，编辑转往投稿页。旧审核函数虽含 editable，但需 review 模式且模板无对应绑定，不能从此处进入。",
+          "source": "apps/miniprogram/pages/community/index.{wxml,ts,json}；同根 templates/community-feed.wxml、components/section-tabs/index、components/member-avatar/index、custom-tab-bar/index；pages/community/index.ts:394–416,565–633；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P07、§6.2、ED-READ-01、COMM-FOLLOW-01至05、COMPOSE-FAB-01、PTS-GUIDE-01、AUTH-PUBLIC-01、COMM-STORY-IDENTITY-01；docs/design/loading-state-contract.json"
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/home/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/shop/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "仅商品卡、订单入口与页面导航，未登录时转到独立账号页。商品规格、数量和地址输入均在后续页面处理。",
+          "source": "apps/miniprogram/pages/shop/index.{wxml,ts,json}；同根 custom-tab-bar/index、services/api.ts:132–139、pages/shop/index.ts:46–65；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P15、AUTH-PUBLIC-01、NATIVE-LOAD-01至03、NATIVE-LOAD-06、§8.1；docs/design/commerce-20261110/design-contract.json、docs/design/loading-state-contract.json"
+        },
+        {
+          "state": "modal",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "商城的商品卡及订单按钮直接导航，会员校验导航至账号页。当前模板和自定义底栏没有确认面板，失败只用行内提示或轻提示。",
+          "source": "apps/miniprogram/pages/shop/index.{wxml,ts,json}；同根 custom-tab-bar/index、services/api.ts:132–139、pages/shop/index.ts:46–65；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P15、AUTH-PUBLIC-01、NATIVE-LOAD-01至03、NATIVE-LOAD-06、§8.1；docs/design/commerce-20261110/design-contract.json、docs/design/loading-state-contract.json"
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/account/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/profile/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "会员卡、服务入口、头像和积分反馈组件均不呈现文本编辑。昵称和个人资料的录入另在设置或账号页。",
+          "source": "apps/miniprogram/pages/profile/index.{wxml,ts,json}；同根 components/card-foil/index、components/member-avatar/index、components/points-celebration/index、custom-tab-bar/index；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P21、ME-01、PROFILE-CARE-01、PROFILE-CARD-01至02、PROFILE-CARD-TYPE-01、PROFILE-CARD-MOTION-01、PROFILE-CARD-NUMBER-01、PROFILE-SYNC-01、ED-READ-01、MGMT-ENTRY-01"
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/records/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "日历用原生 date 选择器，删除和周期操作使用非编辑式确认。当前页没有文本域或可编辑系统对话框，日期和确认弹层另验。",
+          "source": "apps/miniprogram/pages/records/index.{wxml,ts,json}；同根 pages/records/index.wxml:21、pages/records/index.ts:685,834；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P23、PROFILE-CARE-01、CARE-ENTRY-01、CARE-USAGE-REVIEW-01至02、PTS-CLUB-16；docs/design/loading-state-contract.json"
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/rewards/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-rewards/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/task/index",
+      "matrixComplete": true,
+      "result": "passed",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-default-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-default-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-default-comparison.png"
+          ]
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-loading-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-loading-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-loading-comparison.png"
+          ]
+        },
+        {
+          "state": "empty",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧任务入口。没有读取任务或投稿数据，没有空集合和业务内容分支。跳转失败属于错误态，须单独验收。",
+          "source": "apps/miniprogram/pages/task/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P03/P04（历史）"
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-error-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-error-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-error-comparison.png"
+          ]
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-unauthorized-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-unauthorized-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-unauthorized-comparison.png"
+          ]
+        },
+        {
+          "state": "long-copy",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧任务入口。只渲染固定加载或短错误文案，不展示路由参数、会员昵称、业务正文和可变标题。",
+          "source": "apps/miniprogram/pages/task/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P03/P04（历史）"
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧任务入口。只有自动跳转和失败后的重新操作，未挂接输入控件、可编辑对话框或其他键盘能力。",
+          "source": "apps/miniprogram/pages/task/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P03/P04（历史）"
+        },
+        {
+          "state": "modal",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧任务入口。转接与失败重试均在页面内执行，无弹层、系统选择、确认对话或可提交表单。",
+          "source": "apps/miniprogram/pages/task/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P03/P04（历史）"
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧任务入口。仅短提示、重试按钮和跳转，无列表、正文或可滚动业务容器。内容末尾在落地页核验。",
+          "source": "apps/miniprogram/pages/task/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P03/P04（历史）"
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-back-restore-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-back-restore-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/08-back-restore-comparison.png"
+          ]
+        }
+      ]
+    },
+    {
+      "route": "pages/submit/index",
+      "matrixComplete": true,
+      "result": "passed",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-default-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-default-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-default-comparison.png"
+          ]
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-loading-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-loading-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-loading-comparison.png"
+          ]
+        },
+        {
+          "state": "empty",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧任务投稿入口。没有读取任务或投稿数据，没有空集合和业务内容分支。跳转失败属于错误态，须单独验收。",
+          "source": "apps/miniprogram/pages/submit/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P05（历史）"
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-error-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-error-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-error-comparison.png"
+          ]
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-unauthorized-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-unauthorized-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-unauthorized-comparison.png"
+          ]
+        },
+        {
+          "state": "long-copy",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧任务投稿入口。只渲染固定加载或短错误文案，不展示路由参数、会员昵称、业务正文和可变标题。",
+          "source": "apps/miniprogram/pages/submit/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P05（历史）"
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧任务投稿入口。只有自动跳转和失败后的重新操作，未挂接输入控件、可编辑对话框或其他键盘能力。",
+          "source": "apps/miniprogram/pages/submit/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P05（历史）"
+        },
+        {
+          "state": "modal",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧任务投稿入口。转接与失败重试均在页面内执行，无弹层、系统选择、确认对话或可提交表单。",
+          "source": "apps/miniprogram/pages/submit/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P05（历史）"
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧任务投稿入口。仅短提示、重试按钮和跳转，无列表、正文或可滚动业务容器。内容末尾在落地页核验。",
+          "source": "apps/miniprogram/pages/submit/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P05（历史）"
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-back-restore-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-back-restore-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/09-back-restore-comparison.png"
+          ]
+        }
+      ]
+    },
+    {
+      "route": "pages/progress/index",
+      "matrixComplete": true,
+      "result": "passed",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-default-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-default-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-default-comparison.png"
+          ]
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-loading-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-loading-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-loading-comparison.png"
+          ]
+        },
+        {
+          "state": "empty",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧进度入口。没有读取任务或投稿数据，没有空集合和业务内容分支。跳转失败属于错误态，须单独验收。",
+          "source": "apps/miniprogram/pages/progress/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P06（历史）"
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-error-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-error-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-error-comparison.png"
+          ]
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-unauthorized-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-unauthorized-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-unauthorized-comparison.png"
+          ]
+        },
+        {
+          "state": "long-copy",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧进度入口。只渲染固定加载或短错误文案，不展示路由参数、会员昵称、业务正文和可变标题。",
+          "source": "apps/miniprogram/pages/progress/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P06（历史）"
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧进度入口。只有自动跳转和失败后的重新操作，未挂接输入控件、可编辑对话框或其他键盘能力。",
+          "source": "apps/miniprogram/pages/progress/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P06（历史）"
+        },
+        {
+          "state": "modal",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧进度入口。转接与失败重试均在页面内执行，无弹层、系统选择、确认对话或可提交表单。",
+          "source": "apps/miniprogram/pages/progress/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P06（历史）"
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧进度入口。仅短提示、重试按钮和跳转，无列表、正文或可滚动业务容器。内容末尾在落地页核验。",
+          "source": "apps/miniprogram/pages/progress/index.{wxml,ts,json}；同根 services/retired-task-proof.ts、services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；TASK-PROOF-REMOVE-01至04、§6.1 P06（历史）"
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-back-restore-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-back-restore-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/10-back-restore-comparison.png"
+          ]
+        }
+      ]
+    },
+    {
+      "route": "pages/points/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/post/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/observations/12-default-single-wide.png",
+            "docs/evidence/visual/devtools-67002ed3/observations/12-default-single-square.png",
+            "docs/evidence/visual/devtools-67002ed3/observations/12-default-mixed-portrait.png",
+            "docs/evidence/visual/devtools-67002ed3/observations/12-default-mixed-wide.png",
+            "docs/evidence/visual/devtools-67002ed3/observations/12-default-mixed-square.png"
+          ]
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/product/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/checkout/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/orders/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "订单汇总及商品卡只读，允许重试、翻页或前往详情。列表不含输入框，订单编辑和售后另在目标页处理。",
+          "source": "apps/miniprogram/pages/orders/index.{wxml,ts,json}；同根 services/api.ts、pages/orders/index.ts:72–82；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P18、§8.2、AFTERSALE-DIRECT-01、COM-DISPATCH-30、WX-TRADE-01、WX-ORDER-RETURN-01；docs/design/loading-state-contract.json、UM-04"
+        },
+        {
+          "state": "modal",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "列表直接进入订单详情或商城，无支付、退款、确认、选择或遮罩面板。详情页及售后页的弹层另行验证。",
+          "source": "apps/miniprogram/pages/orders/index.{wxml,ts,json}；同根 services/api.ts、pages/orders/index.ts:72–82；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P18、§8.2、AFTERSALE-DIRECT-01、COM-DISPATCH-30、WX-TRADE-01、WX-ORDER-RETURN-01；docs/design/loading-state-contract.json、UM-04"
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/order-detail/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/settings/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/invite/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "规则面板仅供阅读，制卡、复制和微信分享动作没有可编辑文本，分享选择器属于微信客户端。",
+          "source": "apps/miniprogram/pages/invite/index.{wxml,ts,json}；同根 components/member-avatar/index、pages/invite/index.wxml:13,26；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P13、SHARE-01、ATTR-01、PTS-ORDER-02、OFFICER-BIND-01、WX-MARKETING-01"
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/legal/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "协议内容允许文本选择，不能修改文字。文档切换使用只读页签，申请或账号编辑须进入单独的权利页面。",
+          "source": "apps/miniprogram/pages/legal/index.{wxml,ts,json}；同根 components/section-tabs/index、pages/legal/index.ts:30–31；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P20、§7.7、§11.3、AUTH-PUBLIC-01、AUTH-PRIVACY-01、ED-TRIAL-06"
+        },
+        {
+          "state": "modal",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "协议直接行内展开和切换，查看账号权利时导航至专页。长按复制是系统文本选择，不是签署框或页面确认操作。",
+          "source": "apps/miniprogram/pages/legal/index.{wxml,ts,json}；同根 components/section-tabs/index、pages/legal/index.ts:30–31；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P20、§7.7、§11.3、AUTH-PUBLIC-01、AUTH-PRIVACY-01、ED-TRIAL-06"
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/privacy-rights/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/support/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "管理入口只提供业务分组、权限提示、待办和导航，成员、库存及客服录入发生在各自目标页面。",
+          "source": "apps/miniprogram/pages/management/index.{wxml,ts,json}；同根 pages/management/index.ts:56–113；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；§3.2、§6.6、MGMT-ENTRY-01、UM-01、COMMENT-MGMT-01、COMM-ADMIN-POST-01"
+        },
+        {
+          "state": "modal",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "待办及工作区按钮直接进入对应页面，异常显示行内或轻提示，入口自身没有确认、筛选或表单弹层。",
+          "source": "apps/miniprogram/pages/management/index.{wxml,ts,json}；同根 pages/management/index.ts:56–113；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；§3.2、§6.6、MGMT-ENTRY-01、UM-01、COMMENT-MGMT-01、COMM-ADMIN-POST-01"
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-catalog/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "商品列表只呈现状态和详情入口，新建与编辑都导航到独立商品维护页面，本列表没有输入控件。",
+          "source": "apps/miniprogram/pages/management-catalog/index.{wxml,ts,json}；同根 pages/management-catalog/index.ts:59–68；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；§3.2、§6.3、§6.6 商品库存、§8.1、§8.4、§11.2"
+        },
+        {
+          "state": "modal",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "新建和修改均导航至商品维护页，目录本身不呈现弹窗、遮罩、选择器及操作确认，权限不足仅提示。",
+          "source": "apps/miniprogram/pages/management-catalog/index.{wxml,ts,json}；同根 pages/management-catalog/index.ts:59–68；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；§3.2、§6.3、§6.6 商品库存、§8.1、§8.4、§11.2"
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-product/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-orders/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "状态筛选使用页签，时间筛选使用原生日期选择器。履约订单卡没有文本录入，日期选择和弹出层仍须独立验证。",
+          "source": "apps/miniprogram/pages/management-orders/index.{wxml,ts,json}；同根 components/section-tabs/index、components/fulfillment-order-card/index；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；ORDER-FILTER-01、TRV-FULFILL-02、§6.6 订单售后、§8.2、§11.3、UM-04"
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-order-detail/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-support/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "工作台负责会话列表和滑动动作，移除确认窗只有确认与取消。消息在独立客服会话页面编辑。",
+          "source": "apps/miniprogram/pages/management-support/index.{wxml,ts,json}；同根 components/member-avatar/index、pages/management-support/index.ts:165；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；SUPPORT-NATIVE-02、SUPPORT-HANDOVER-01、SUPPORT-HANDOFF-01、§3.2"
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-support-chat/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-members/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-members/detail/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "会员检查组件只提供资料查看、复制、业务行跳转、选项与权限确认，所用系统菜单无编辑框。弹层和权限行为另验。",
+          "source": "apps/miniprogram/pages/management-members/detail/index.{wxml,ts,json}；同根 pages/management-members/components/member-inspector/index、components/member-avatar/index、components/section-tabs/index；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；UM-01、UM-03至08、UM-09、SO-WX-07、SO-WX-15、MEMBER-CODE-01；docs/design/loading-state-contract.json"
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-members/commercial/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-member/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/referral/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/community-compose/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/community-post/index",
+      "matrixComplete": true,
+      "result": "passed",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-default-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-default-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-default-comparison.png"
+          ]
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-loading-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-loading-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-loading-comparison.png"
+          ]
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-empty-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-empty-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-empty-comparison.png"
+          ]
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-error-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-error-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-error-comparison.png"
+          ]
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-unauthorized-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-unauthorized-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-unauthorized-comparison.png"
+          ]
+        },
+        {
+          "state": "long-copy",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧帖子转接页。只渲染固定加载或短错误文案，不展示路由参数、会员昵称、业务正文和可变标题。",
+          "source": "apps/miniprogram/pages/community-post/index.{wxml,ts,json}；同根 services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；COMM-STORY-DETAIL-01、COMM-STORY-IDENTITY-01、COMM-STORY-OWNER-01至02、COMM-STORY-SHARE-01、AUTH-PUBLIC-01"
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧帖子转接页。只有自动跳转和失败后的重新操作，未挂接输入控件、可编辑对话框或其他键盘能力。",
+          "source": "apps/miniprogram/pages/community-post/index.{wxml,ts,json}；同根 services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；COMM-STORY-DETAIL-01、COMM-STORY-IDENTITY-01、COMM-STORY-OWNER-01至02、COMM-STORY-SHARE-01、AUTH-PUBLIC-01"
+        },
+        {
+          "state": "modal",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧帖子转接页。转接与失败重试均在页面内执行，无弹层、系统选择、确认对话或可提交表单。",
+          "source": "apps/miniprogram/pages/community-post/index.{wxml,ts,json}；同根 services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；COMM-STORY-DETAIL-01、COMM-STORY-IDENTITY-01、COMM-STORY-OWNER-01至02、COMM-STORY-SHARE-01、AUTH-PUBLIC-01"
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "旧帖子转接页。仅短提示、重试按钮和跳转，无列表、正文或可滚动业务容器。内容末尾在落地页核验。",
+          "source": "apps/miniprogram/pages/community-post/index.{wxml,ts,json}；同根 services/link-navigation.ts；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；COMM-STORY-DETAIL-01、COMM-STORY-IDENTITY-01、COMM-STORY-OWNER-01至02、COMM-STORY-SHARE-01、AUTH-PUBLIC-01"
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "passed",
+          "evidenceFiles": [
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-back-restore-design.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-back-restore-native.png",
+            "docs/evidence/visual/devtools-67002ed3/pairs/35-back-restore-comparison.png"
+          ]
+        }
+      ]
+    },
+    {
+      "route": "pages/community-author/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/community-review/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/community-activity/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "not_applicable",
+          "result": "passed",
+          "evidenceFiles": [],
+          "reason": "收藏、屏蔽和评论操作使用非编辑式确认，列表没有输入控件。评论撰写发生在帖子详情页。",
+          "source": "apps/miniprogram/pages/community-activity/index.{wxml,ts,json}；同根 components/section-tabs/index、pages/community-activity/index.ts:148,167,184；PRD §6.3、§6.3.1、NATIVE-TYPE-01、NATIVE-LOAD-05、NATIVE-TEXT-ACTION-01、NATIVE-KEYBOARD-01；P22、MYCONTENT-01、ED-ACTIVITY-01至04、COMM-TAKEDOWN-APPEAL-01、COMMENT-ADMIN-01"
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-finance/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/commission/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-privacy/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/aftersale/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-fulfillment/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-points/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/sharing-officer/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-sharing/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    },
+    {
+      "route": "pages/management-community/index",
+      "matrixComplete": false,
+      "result": "blocked",
+      "evidenceFiles": [],
+      "states": [
+        {
+          "state": "default",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "loading",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "empty",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "error",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "unauthorized",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "long-copy",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "keyboard",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "modal",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "scroll-bottom",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        },
+        {
+          "state": "back-restore",
+          "applicability": "applicable",
+          "result": "blocked",
+          "evidenceFiles": []
+        }
+      ]
+    }
+  ],
+  "devices": [
+    {
+      "platform": "ios",
+      "result": "not_tested",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "evidenceFiles": []
+    },
+    {
+      "platform": "android",
+      "result": "not_tested",
+      "packageSourceSha256": "67002ed316d6e8c31240edf974296d09c7a102682d101417e374432e8fbaab22",
+      "evidenceFiles": []
+    }
+  ],
+  "findings": [
+    {
+      "id": "CURRENT_SOURCE_48_ROUTE_AND_DEVICE_ACCEPTANCE_PENDING",
+      "severity": "P1",
+      "status": "blocked",
+      "reason": "其余页面仍有适用状态缺同场景独立参考、原生证据或交互验证。"
+    }
+  ],
+  "previousSourceRecord": {
+    "packageSourceSha256": "bc6bb496a6b343c01a4f4c6efb2f753c8b96fb9c835e4651934ee844212dade5",
+    "path": "docs/evidence/visual/source-acceptance-bc6bb496a6b343c01a4f4c6efb2f753c8b96fb9c835e4651934ee844212dade5-4526f7534d49d7a0c726795e624bcf5426daf9222ea73689ba0a0be5d56b2744.json",
+    "sha256": "4526f7534d49d7a0c726795e624bcf5426daf9222ea73689ba0a0be5d56b2744",
+    "bytes": 161101
+  },
+  "note": "当前包只对旧链接四个入口按同场景配对。分包准备、骨架投影与帖子图片属隔离专项观察，不能证明手机冷启动时的微信系统提示或整页验收。"
+}
