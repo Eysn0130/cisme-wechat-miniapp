@@ -335,14 +335,16 @@ export function drawBoard(layout, width = 393, height = 852, bottom = false, tra
           box(l,t+25,w*.43,11,bone,5);
         };
         if (retired) {
-          const w=(content-12)/2;
+          const gap = Math.floor(16 * width / 750), gutter = Math.floor(left);
+          const w = (width - 2 * gutter - gap) / 2, tall = w * 1.135;
+          const coverRadius = Math.floor(units("radius-control"));
           for (let column=0;column<2;column++) {
-            const at=left+column*(w+12), top=base+20, h=width*(column?.43:.51);
-            box(at,top,w,h,bone,12);
+            const at = gutter + column * (w + gap), top = base + 20, h = column ? w * 0.957 : tall;
+            box(at,top,w,h,bone,coverRadius);
             lines(at+2,top+h+12,w-4);
-            box(at,top+h+70,w,width*.51,bone,12);
+            box(at,top+h+70,w,tall,bone,coverRadius);
           }
-          y=base+114+width*1.02;
+          y = base + 114 + tall * 2;
         } else {
           box(left,base+8,38,38,bone,19);
           lines(left+50,base+9,content-50);

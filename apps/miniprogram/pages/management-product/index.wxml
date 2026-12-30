@@ -6,7 +6,7 @@
   <block wx:if="{{!accessPending && !loading && (!error || product || dirty)}}"><view class="status-strip" wx:if="{{product}}"><text>{{product.sourceKind === 'synthetic_test' ? '测试商品' : product.sourceKind === 'admin' ? '运营商品' : '历史预览商品'}}</text><text>资质 {{product.qualificationStatus === 'eligible' ? '已确认' : product.qualificationStatus === 'blocked' ? '已阻止' : '待核验'}}</text><text>{{product.publicationStatus === 'published' ? '已上架' : product.publicationStatus === 'unpublished' ? '已下架' : '草稿'}}</text></view>
   <view class="form-section"><text class="form-section__title">基础资料</text>
   <view class="product-preview">
-    <image class="image-preview" src="{{imagePath}}" mode="aspectFit" aria-label="商品展示图"/>
+    <view class="image-preview"><catalog-thumbnail src="{{imagePath}}" mode="aspectFit" label="商品展示图"/></view>
     <view class="product-preview__body">
       <text class="product-preview__name">{{name || '商品展示图'}}</text>
       <text wx:if="{{skuLabel}}">{{skuLabel}}</text>

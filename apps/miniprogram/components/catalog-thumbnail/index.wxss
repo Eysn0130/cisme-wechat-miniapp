@@ -1,0 +1,7 @@
+.catalog-thumbnail{position:relative;width:100%;height:100%;overflow:hidden;border-radius:inherit;pointer-events:none}
+.catalog-thumbnail__image{display:block;width:100%;height:100%}
+/* The two 1870 × 841 shop banners reserve the left side for copy. In a square
+   thumbnail, keep the full height and center each set at x=1295 or x=1351. */
+.catalog-thumbnail__image--shampoo,.catalog-thumbnail__image--essence{position:absolute;top:0;width:222.3543%;max-width:none}
+.catalog-thumbnail__image--shampoo{left:-104%}
+.catalog-thumbnail__image--essence{left:-110.64%}

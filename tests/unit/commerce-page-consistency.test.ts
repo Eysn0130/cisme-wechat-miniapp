@@ -44,7 +44,8 @@ describe('points management through shared native controls', () => {
     expect(page.data.error).toBe('');
     const template=nativePageTemplate('apps/miniprogram/pages/management-points/index.wxml');
     view=simulate.render(simulate.load({
-      template:template.replace('<section-tabs items=', '<section-tabs id="redemptions" items='),
+      template:template.replace('<section-tabs items=', '<section-tabs id="redemptions" items=')
+        .replace('<catalog-thumbnail src="{{item.displayImage}}"', '<catalog-thumbnail class="test-offer-photo" src="{{item.displayImage}}"'),
       usingComponents:nativePageComponents(simulate), data:page.data,
       methods:{selectState:(e:unknown)=>page.selectState(e),openOffer:(e:unknown)=>page.openOffer(e)}
     }));
@@ -96,7 +97,10 @@ describe('points management through shared native controls', () => {
     expect(view.querySelectorAll('.offer-spec')).toHaveLength(1);
     expect(view.querySelectorAll('.offer-image')).toHaveLength(2);
     expect(nativePageTemplate('apps/miniprogram/pages/management-points/index.wxml'))
-      .toContain('class="offer-image" src="{{item.displayImage}}" mode="aspectFit"');
+      .toContain('class="offer-image"><catalog-thumbnail src="{{item.displayImage}}" mode="aspectFit"');
+    const [hero, fallback]=view.querySelectorAll('.test-offer-photo');
+    expect(hero.querySelector('.catalog-thumbnail__image--essence')).toBeTruthy();
+    expect(fallback.querySelector('.catalog-thumbnail__image--essence')).toBeFalsy();
     expect(view.data.offers.map((item:{displayImage:string})=>item.displayImage)).toEqual([
       '/assets/commerce/product2-hero-v2.jpg','/assets/icons/spray-bottle-plum.svg'
     ]);

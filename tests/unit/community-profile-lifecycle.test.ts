@@ -171,3 +171,75 @@ it('remounts only the affected public cover and ignores a removed owner generati
   expect(page.data.coverRounds[0]).toBe(1);expect(m.read).toHaveBeenCalledTimes(1);expect(m.write).not.toHaveBeenCalled();
  }finally{vi.useRealTimers();}
 });
+
+const publicCover=(mediaId=coverId,mine=true)=> {
+ const dto=response(mine);
+ return {...dto,items:[{...dto.items[0]!,coverUrl:`/v1/ugc/media/${mediaId}?variant=thumbnail`}]};
+};
+const measuredCover=(i=0,width=120,height=640)=>{
+ const card=page.data.feedColumns[i%2][i>>1];
+ return {currentTarget:{dataset:{id:card.id,imageKey:card.imageKey,index:i,round:page.data.coverRounds[i]??0,epoch:page.data.epoch}},detail:{width,height}};
+};
+it.each([true,false])('preserves the measured native ratio and cover instance when refreshing the same author (mine %s)',async mine=>{
+ if(!mine)page.onLoad({id:authorId});
+ m.read.mockResolvedValue(publicCover(coverId,mine));
+ const bridge=vi.spyOn(page,'setData');
+ await page.load();
+ expect(bridge).toHaveBeenCalledWith(expect.objectContaining({epoch:page.data.epoch}));
+ const loaded=measuredCover();bridge.mockClear();
+ page.authorCoverLoaded(loaded);
+ expect(bridge).toHaveBeenCalledExactlyOnceWith({'feedColumns[0][0].imageRatio':640/120*100});
+ page.authorCoverLoaded(measuredCover(0,640,360));
+ expect(bridge).toHaveBeenCalledTimes(1);
+ page.onHide();page.onShow();
+ await vi.waitFor(()=>expect(page.data.loading).toBe(false));
+ expect(page.data.feedColumns[0][0]).toMatchObject({imageKey:loaded.currentTarget.dataset.imageKey,imageRatio:640/120*100});
+ expect(m.write).not.toHaveBeenCalled();
+});
+it('starts an unmeasured replacement at its placeholder while preserving measured neighbours on append',async()=>{
+ const first=publicCover();
+ m.read.mockResolvedValueOnce({...first,nextCursor:'next'});
+ await page.load();
+ const original=measuredCover();page.authorCoverLoaded(original);
+ const second={...publicCover(hiddenId).items[0]!,id:hiddenId};
+ m.read.mockResolvedValueOnce({...first,items:[first.items[0],second]});
+ const bridge=vi.spyOn(page,'setData');
+ await page.onReachBottom();
+ expect(page.data.feedColumns[0][0]).toMatchObject({imageKey:original.currentTarget.dataset.imageKey,imageRatio:640/120*100});
+ expect(bridge.mock.calls.some(([patch]:any)=>Object.keys(patch).some(k=>k.startsWith('feedColumns[0]')||k==='feedColumns'))).toBe(false);
+ page.authorCoverLoaded(measuredCover(1,1000,400));
+ expect(page.data.feedColumns[1][0].imageRatio).toBe(40);
+ m.read.mockResolvedValueOnce(publicCover(hiddenId));
+ await page.load();
+ expect(page.data.feedColumns[0][0]).toMatchObject({id:postId,imageRatio:0});
+ expect(page.data.feedColumns[0][0].imageKey).not.toBe(original.currentTarget.dataset.imageKey);
+ page.authorCoverLoaded(original);
+ const stale=measuredCover();stale.currentTarget.dataset.imageKey=original.currentTarget.dataset.imageKey;page.authorCoverLoaded(stale);
+ expect(page.data.feedColumns[0][0].imageRatio).toBe(0);
+ page.authorCoverLoaded(measuredCover(0,800,600));
+ expect(page.data.feedColumns[0][0].imageRatio).toBe(75);
+});
+it('ignores measurements after hide, retry, account change or invalid image data',async()=>{
+ vi.useFakeTimers();
+ try{
+  m.read.mockResolvedValue(publicCover());await page.load();
+  const first=measuredCover();
+  page.authorCoverFailed(first);await vi.advanceTimersByTimeAsync(600);
+  page.authorCoverLoaded(first);
+  page.authorCoverLoaded(measuredCover(0,0,30));
+  page.authorCoverLoaded(measuredCover(0,24,Infinity));
+  const renewed=measuredCover();
+  m.revision++;page.authorCoverLoaded(renewed);m.revision--;
+  m.token='different-user';page.authorCoverLoaded(renewed);
+  expect(page.data.feedColumns[0][0].imageRatio).toBe(0);
+  m.token='synthetic-owner';page.onHide();page.authorCoverLoaded(renewed);
+  page.readVisible=true;await page.load();
+  expect(page.data.feedColumns[0][0].imageKey).not.toBe(renewed.currentTarget.dataset.imageKey);
+  page.authorCoverLoaded(renewed);
+  expect(page.data.feedColumns[0][0].imageRatio).toBe(0);
+  const now=measuredCover();
+  page.authorCoverFailed(now);page.authorCoverLoaded(now);await vi.advanceTimersByTimeAsync(2400);
+  expect(page.data.coverRounds).toEqual([]);
+  expect(page.data.feedColumns[0][0].imageRatio).toBeCloseTo(640/120*100);
+ }finally{vi.useRealTimers();}
+});

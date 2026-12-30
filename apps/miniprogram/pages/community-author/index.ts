@@ -15,6 +15,24 @@ import { projectFeedCards, feedColumnPatch, type FeedCard } from "../../services
 const message=(error:unknown,fallback:string)=>(error as {title?:string})?.title||fallback;
 const stories=new WeakMap<object,FeedCard[]>();
 
+// Keep measured covers in place during pagination and same-owner refresh.
+// An unmeasured cover needs a fresh native load event after returning to this page.
+function authorFeedPatch(previous:FeedCard[][], items:FeedCard[], epoch:number) {
+  const columns=projectFeedCards(items);
+  columns.forEach((column,c)=>column.forEach((card,row)=>{
+    if(!card.image||card.hidden)return;
+    const old=previous[c]?.[row];
+    if(old?.imageRatio && old.imageKey && old.id===card.id && old.kind===card.kind && old.image===card.image){
+      card.imageKey=old.imageKey;
+      card.imageRatio=old.imageRatio;
+    }else{
+      card.imageKey=`author-${epoch}-${row*2+c}`;
+      card.imageRatio=0;
+    }
+  }));
+  return feedColumnPatch(previous,columns);
+}
+
 Page({
   dismissNativeKeyboardOnTap,
   readRevision:commerceContextRevision(),readVisible:true,lastSessionToken:"",bioAttempt:0,
@@ -74,7 +92,7 @@ Page({
       const result=await readCommunityProfile(this,id,this.data.mine);
       if(this.recoverExpiredRead(epoch,token)||!this.current(epoch,token))return;
       stories.set(this,result.items);
-      this.setData({coverRounds:[],...feedColumnPatch(this.data.feedColumns,projectFeedCards(result.items)),author:result.author,nextCursor:result.nextCursor,loading:false,
+      this.setData({epoch,coverRounds:[],...authorFeedPatch(this.data.feedColumns,result.items,epoch),author:result.author,nextCursor:result.nextCursor,loading:false,
         ...(!canEditCommunityBio(result.author)&&this.data.bioOpen?{bioOpen:false,bioDraft:"",bioError:"",bioVersion:0,bioConflict:false}:{})});
       void this.loadHiddenCovers(result.items,epoch,token);
     }catch(error){
@@ -85,6 +103,17 @@ Page({
       if(status===401||status===403||status===404||!preserve)this.clearProfile();
       this.setData({loading:false,error:message(error,"作者资料暂时无法加载，请重试。")});
     }
+  },
+  authorCoverLoaded(event:WechatMiniprogram.CustomEvent){
+    const {id,index,round,epoch,imageKey}=event.currentTarget.dataset,i=Number(index);
+    if(!this.current(Number(epoch),this.lastSessionToken)||!Number.isSafeInteger(i)||i<0||
+        (this.data.coverRounds[i]??0)!==Number(round))return;
+    const card=this.data.feedColumns[i%2]?.[i>>1];
+    if(!card?.image||card.hidden||card.id!==id||!imageKey||card.imageKey!==imageKey)return;
+    const {width,height}=event.detail||{},ratio=height/width*100;
+    if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||!Number.isFinite(ratio)||ratio<=0)return;
+    stopImageWait(this,card.id);
+    if(!card.imageRatio)this.setData({[`feedColumns[${i%2}][${i>>1}].imageRatio`]:ratio});
   },
   authorCoverFailed(event:WechatMiniprogram.BaseEvent){
     const {id,index,round,epoch}=event.currentTarget.dataset,i=Number(index);
@@ -121,7 +150,7 @@ Page({
     if(!images.size)return;
     const next=(stories.get(this)??[]).map(item=>item.hidden&&images.has(item.id)?{...item,image:images.get(item.id)!}:item);
     stories.set(this,next);
-    this.setData(feedColumnPatch(this.data.feedColumns,projectFeedCards(next)));
+    this.setData(authorFeedPatch(this.data.feedColumns,next,epoch));
   },
   async onReachBottom(){
     const cursor=this.data.nextCursor;if(!cursor||this.data.loading||this.data.loadingMore||this.data.error)return;
@@ -132,7 +161,7 @@ Page({
       if(this.recoverExpiredRead(epoch,token)||!this.current(epoch,token)||cursor!==this.data.nextCursor)return;
       const items=stories.get(this)||[],seen=new Set(items.map(item=>`${item.kind}:${item.id}`));
       const next=[...items,...result.items.filter(item=>{const key=`${item.kind}:${item.id}`;if(seen.has(key))return false;seen.add(key);return true;})];
-      stories.set(this,next);this.setData({...feedColumnPatch(this.data.feedColumns,projectFeedCards(next)),nextCursor:result.nextCursor});
+      stories.set(this,next);this.setData({...authorFeedPatch(this.data.feedColumns,next,epoch),nextCursor:result.nextCursor});
       void this.loadHiddenCovers(result.items,epoch,token);
     }catch(error){if(this.recoverExpiredRead(epoch,token)||!this.current(epoch,token))return;
       if([401,403,404].includes((error as {status:number}).status)){this.clearProfile();this.setData({loading:false,error:message(error,"作者暂不可见。")});}

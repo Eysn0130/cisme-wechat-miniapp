@@ -1,8 +1,8 @@
 import {describe,it,expect,vi} from 'vitest';
 import {existsSync,readFileSync} from 'node:fs';
 import sharp from 'sharp';
-import {commerceContent,commerceShopItems,commercePresentation} from '../../apps/miniprogram/services/commerce-content';
-import {catalogShareCover} from '../../apps/miniprogram/services/catalog';
+import {commerceContent,commerceShopItems,commercePresentation,catalogGalleryPhoto} from '../../apps/miniprogram/services/commerce-content';
+import {catalogShareCover,nativeCatalogImage,syntheticOwnedCatalogImage,catalogPlaceholderImage} from '../../apps/miniprogram/services/catalog';
 import {productDetailImages} from '../../apps/miniprogram/pages/product/product-details';
 import {productGalleryPreviewUrls} from '../../apps/miniprogram/pages/product/gallery-preview';
 import type {CatalogProduct} from '../../apps/miniprogram/services/commerce';
@@ -36,6 +36,30 @@ describe('approved commerce content and server authority',()=>{
     expect(items.map(p=>p.displayPrice)).toEqual(['198','298']);
     for(const p of items){expect(p.catalogBound).toBe(false);expect(p.purchaseEnabled).toBe(false);expect(p.variants).toEqual([]);}
   });
+  it("matches gallery and loading heights without cropping packaging or descriptions",()=>{
+    const read=(name:string)=>readFileSync("apps/miniprogram/"+name,"utf8");
+    const markup=read("pages/product/index.wxml");
+    expect(markup).toContain('style="padding-top:{{gallery[0].height * 100 / gallery[0].width}}%"');
+    expect(markup).toMatch(/class="product-gallery__open"[^>]*>[\s\S]*?<image src="{{photo.src}}" mode="aspectFit"/);
+    expect(markup).toContain('<catalog-thumbnail src="{{gallery[0].src}}" mode="aspectFit"/>');
+    expect(markup).toMatch(/class="product-detail-image"[^>]*>[\s\S]*?mode="widthFix"/);
+    const styles=read("pages/product/index.wxss");
+    expect(styles).toMatch(/\.product-gallery\{[^}]*width:100%;height:0;/);
+    expect(styles).toMatch(/\.product-cover\{position:absolute;top:0;left:0/);
+    expect(styles).toContain(".product-page>.page-read-loading--inline{margin-top:0}");
+    const skeleton=read("components/read-skeleton/index.wxss");
+    expect(skeleton).toMatch(/\.sk-gallery\{height:0;padding-top:100%;border-radius:0/);
+    expect(skeleton).toContain(".sk--product{padding-top:0}");
+    expect(skeleton).toMatch(/\.sk-cover\{[^}]*border-radius:var\(--cisme-radius-control,/);
+  });
+  it.each(["/assets/commerce/product1-glass-v4b.jpg","/assets/commerce/product2-glass-v4b.jpg",syntheticOwnedCatalogImage,catalogPlaceholderImage])(
+    "reserves the actual aspect of the resolved fallback for %s",async input=>{
+      const src=nativeCatalogImage(input);
+      const photo=catalogGalleryPhoto(src,"展示图");
+      const actual=await sharp("apps/miniprogram"+src).metadata();
+      expect(photo).toEqual({src,label:"展示图",width:actual.width,height:actual.height});
+      expect(src).not.toContain("-glass-v4b");
+    });
   it('shows the 600 mL shampoo offer on the shop and detail pages even with an older catalog subtitle',()=>{
     const shampoo=commerceContent[0]!;
     const catalog=live({subtitle:'买 280 mL，享 620 mL'});

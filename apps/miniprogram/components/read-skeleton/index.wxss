@@ -25,14 +25,15 @@
 .sk--invite .sk-balance{height:126px}
 .sk-tabs{height:18px;width:74%;margin:12px 0 22px}
 .sk-ticket{height:154px;border-radius:12px;margin-bottom:14px}
-.sk-gallery,.sk-feature,.sk-cover{border-radius:12px;margin:4px 0 18px}
-.sk-gallery{height:86vw;max-height:465px}
-.sk-feature{height:45vw;max-height:260px;margin-top:16px}
+.sk--product{padding-top:0}
+.sk-gallery{height:0;padding-top:100%;border-radius:0;margin-bottom:18px}
+.sk--product>.sk-title,.sk--product>.sk-copy{margin-left:18px;margin-right:18px}
+.sk-feature{height:45vw;max-height:260px;border-radius:12px;margin:16px 0 18px}
 .sk-option{padding:14px 0}
-.sk-grid{display:flex;align-items:flex-start;gap:12px}
+.sk-grid{display:flex;align-items:flex-start;gap:16rpx}
 .sk-column{flex:1;min-width:0}
-.sk-cover{height:51vw;margin:12px 0}
-.sk-column:nth-child(2) .sk-cover:first-child{height:43vw}
+.sk-cover{height:0;padding-top:113.5%;margin:12px 0;border-radius:var(--cisme-radius-control,8px)}
+.sk-column:nth-child(2) .sk-cover:first-child{padding-top:95.7%}
 .sk-column .sk-copy{padding:0 2px 10px}
 .sk-message{align-items:flex-start;margin:4px 0 21px}
 .sk-message:nth-child(2){flex-direction:row-reverse}

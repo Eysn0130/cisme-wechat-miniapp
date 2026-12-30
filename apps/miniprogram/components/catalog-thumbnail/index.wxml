@@ -1,0 +1,5 @@
+<view class="catalog-thumbnail">
+  <image class="catalog-thumbnail__image {{src === shampoo ? 'catalog-thumbnail__image--shampoo' : src === essence ? 'catalog-thumbnail__image--essence' : ''}}"
+    src="{{src}}" mode="{{src === shampoo || src === essence ? 'aspectFill' : mode}}"
+    aria-label="{{label}}" aria-hidden="{{!label}}"/>
+</view>
