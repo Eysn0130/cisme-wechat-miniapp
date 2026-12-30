@@ -48,3 +48,12 @@
 .sk--hint .sk-inline{height:3px}
 
 .sk--media,.sk-image{height:100%;width:100%;padding:0}
+
+.sk--shop{padding:0}.sk-shop-hero{height:340rpx;border-radius:26rpx}
+.sk-shop-tabs,.sk-shop-items{display:flex;align-items:center;justify-content:space-between}
+.sk-shop-tabs{height:54px;padding:0 48rpx}.sk-shop-tab{height:24rpx;width:72rpx}
+.sk-shop-card{width:31.6%;height:380rpx;border-radius:26rpx;background:#fffc;text-align:center;overflow:hidden}
+.sk-shop-bottle{margin:24rpx auto 0;width:100%;height:190rpx}
+.sk-shop-name,.sk-shop-price,.sk-shop-title{height:24rpx;width:62%;margin:28rpx auto 0}
+.sk-shop-price{width:40%}.sk-shop-title{width:144rpx;margin:42rpx 0 26rpx}
+.sk-shop-set{height:240rpx;border-radius:26rpx;margin-bottom:20rpx}

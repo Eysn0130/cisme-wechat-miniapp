@@ -67,7 +67,7 @@ Component({
       const externalBusy = currentPageBusy();
       let lensOffset = this.data.active === active ? this.data.lensOffset : 0;
       if (motion) lensOffset = Date.now() - motion.at < 1000 ? motion.from - active : 0;
-      if (reducedMotion || this.data.chromeHidden) lensOffset = 0;
+      if (reducedMotion || this.data.chromeHidden || this.data.items[active]?.path==="/pages/shop/index") lensOffset = 0;
       // Cached pages can coalesce hidden updates, leaving the old animation
       // class on the view. A new key restarts it on every visible handoff.
       const restartLens = Boolean(motion && lensOffset);

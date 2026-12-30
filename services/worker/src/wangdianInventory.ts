@@ -6,7 +6,8 @@ import { transaction, type DbClient } from '../../api/src/db.js';
 import { enqueue } from '../../api/src/outbox.js';
 import type { WdtCall } from './wangdianClient.js';
 import {
-  cismeWdtMapping, cismeWdtV4Mapping, cismeWdtProducts, cismeWdtStockProducts, wdtV4KitSha256, wdtBindingsConfigured
+  approvedV4Mapping, cismeWdtMapping, cismeWdtV4Mapping, cismeWdtV4DoubleMapping, cismeWdtProducts,
+  cismeWdtStockProducts, wdtV4KitSha256, wdtV4DoubleKitSha256, wdtBindingsConfigured
 } from './wangdianProducts.js';
 import type { WdtStock } from './wangdianSync.js';
 
@@ -94,7 +95,7 @@ export function wdtInventoryPlan(levels: Level[], available: ReadonlyMap<string,
     const ordered = level.pending + level.reserved_quantity;
     const giftSets = sku.offer?.giftBasis==='order'
       ? (level.pendingOrders ?? level.pending)+(level.reservedOrders ?? level.reserved_quantity) : ordered;
-    const paid = [{specNo:sku.specNo,quantity:1},...(sku.offer?.parts ?? [])];
+    const paid = [{specNo:sku.specNo,quantity:sku.offer?.primaryUnits??1},...(sku.offer?.parts ?? [])];
     for (const part of [...paid,...sku.gifts]) {
       const uses = needs.get(part.specNo) ?? [];
       if (uses.some(u => u.code === level.code) || !Number.isSafeInteger(part.quantity) || part.quantity < 1)
@@ -235,9 +236,34 @@ export async function reviewWdtV4OpeningStock(client:DbClient, target:WdtInvento
   return plan;
 }
 
+/** Add 06 to a live 01–05 catalog. The caller must apply ALL targets (on hand,
+ * including reservations) in the same serializable transaction, lowering the
+ * existing quotas before assigning the new one. No override of paid holds. */
+export async function reviewWdtV4DoubleStock(client:DbClient,target:WdtInventoryTarget,cap:number) {
+  if(target.approvedKitSha256!==wdtV4DoubleKitSha256 || (target.env==='production'&&!wdtBindingsConfigured) ||
+    !Number.isSafeInteger(cap) || cap<1 || cap>2_000_000_000)throw new Error('WDT_OPENING_PLAN_INVALID');
+  const snapshot=await readCapacity(client,await lockSnapshots(client,scope(target)),cismeWdtV4DoubleMapping);
+  if(!snapshot)throw new Error('WDT_STOCK_WAREHOUSE_INCOMPLETE');
+  const proposed=snapshot.levels.map(level=>{
+    if(level.code!=='AIGERONG_V4_06')return retiredFloor(level);
+    if(level.stock_on_hand || level.reserved_quantity || level.pending || level.version!==1)
+      throw new Error('WDT_OPENING_ALREADY_ALLOCATED');
+    return {...level,stock_on_hand:cap};
+  });
+  const plan=wdtInventoryPlan(proposed,snapshot.available,cismeWdtV4DoubleMapping);
+  const blocked=plan.warnings.find(code=>code!=='WDT_STOCK_PENDING_DISPATCH');
+  if(blocked||!plan.targets.size)throw new Error(blocked??'WDT_OPENING_PLAN_INVALID');
+  return plan;
+}
+
+function retiredFloor(level:LockedLevel){
+  return level.retired && Object.hasOwn(cismeWdtMapping,level.code)
+    ? {...level,stock_on_hand:level.reserved_quantity} : level;
+}
+
 async function reconcile(client: DbClient, pool: pg.Pool, target: WdtInventoryTarget, rows: Snapshot[], report: Report) {
-  const v4 = target.approvedKitSha256===wdtV4KitSha256;
-  const mapping = v4 ? cismeWdtV4Mapping : cismeWdtMapping;
+  const v4 = approvedV4Mapping(target.approvedKitSha256);
+  const mapping = v4 ?? cismeWdtMapping;
   const snapshot=await readCapacity(client,rows,mapping);
   if (!snapshot) {
     report.warnings.push('WDT_STOCK_WAREHOUSE_INCOMPLETE');
@@ -246,8 +272,7 @@ async function reconcile(client: DbClient, pool: pg.Pool, target: WdtInventoryTa
   const {levels,available}=snapshot;
   // Expiry, cancellation or a later restock can release units on an obsolete
   // SKU. Keep pending claims covered but never reserve free stock for it.
-  const sellable=levels.map(level=>v4 && level.retired && Object.hasOwn(cismeWdtMapping,level.code)
-    ? {...level,stock_on_hand:level.reserved_quantity} : level);
+  const sellable=v4 ? levels.map(retiredFloor) : levels;
   const plan = wdtInventoryPlan(sellable, available, mapping);
   report.warnings.push(...plan.warnings);
   if (!plan.targets.size) return false;

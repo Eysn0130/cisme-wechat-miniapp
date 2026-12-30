@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import { resetDatabase, testPool } from '@cisme/testkit';
 import type { WdtCall } from '../../services/worker/src/wangdianClient.js';
-import { applyWdtStock, refreshWdtInventory, reviewWdtV4OpeningStock, type WdtInventoryTarget } from '../../services/worker/src/wangdianInventory.js';
+import { applyWdtStock, refreshWdtInventory, reviewWdtV4OpeningStock, reviewWdtV4DoubleStock, type WdtInventoryTarget } from '../../services/worker/src/wangdianInventory.js';
 import { transaction } from '../../services/api/src/db.js';
-import { cismeWdtMapping, cismeWdtStockProducts, cismeWdtV4Mapping, wdtV4KitSha256 } from '../../services/worker/src/wangdianProducts.js';
+import { cismeWdtMapping, cismeWdtStockProducts, cismeWdtV4Mapping, wdtV4KitSha256, cismeWdtV4DoubleMapping, wdtV4DoubleKitSha256 } from '../../services/worker/src/wangdianProducts.js';
 import { syncWdtStock } from '../../services/worker/src/wangdianSync.js';
 
 const pool = testPool();
@@ -183,4 +183,48 @@ it('uses the approved V4 composition while preserving unshipped and reserved leg
   expect((await levels()).map(([n,r])=>[n,r])).toEqual([[1,1],[1,1]]);
   await pool.query("UPDATE commerce_wdt_stock SET observed_at=now()-interval '6 minutes'");
   await expect(review()).rejects.toThrow('WDT_STOCK_WAREHOUSE_INCOMPLETE');
+});
+
+it('opens 06 once, sharing the same six components with the live five offers and their legacy holds',async()=>{
+  const current={...target,approvedKitSha256:wdtV4KitSha256};
+  const next={...target,approvedKitSha256:wdtV4DoubleKitSha256};
+  const one='AIGERONG_V4_01', two='AIGERONG_V4_06', ids=new Map<string,string>();
+  await pool.query('UPDATE catalog_sku SET active=false WHERE id=ANY($1::uuid[])',[[shampooId,essenceId]]);
+  for(const [code,sku] of Object.entries(cismeWdtV4DoubleMapping)){
+    if(!sku.offer)continue;
+    const id=randomUUID();
+    ids.set(code,id);
+    await pool.query(`INSERT INTO catalog_sku(id,product_id,code,label,created_by,updated_by)
+      VALUES($1,$2,$3,$3,'fixture','fixture')`,[id,product,code]);
+    await pool.query(`INSERT INTO catalog_inventory_level(sku_id,stock_on_hand,updated_by)
+      VALUES($1,$2,'fixture')`,[id,code===one?4:0]);
+  }
+  const review=(t:WdtInventoryTarget,cap=10)=>transaction(pool,db=>reviewWdtV4DoubleStock(db,t,cap),'SERIALIZABLE');
+  await expect(review(current)).rejects.toThrow('WDT_OPENING_PLAN_INVALID');
+  await expect(review(next,-1)).rejects.toThrow('WDT_OPENING_PLAN_INVALID');
+  await expect(review(next)).rejects.toThrow('WDT_STOCK_WAREHOUSE_INCOMPLETE');
+  const call=inventory([100,100,13,100,100,100]);
+  expect((await refreshWdtInventory(pool,call,current)).warnings).toEqual(['WDT_STOCK_PENDING_DISPATCH']);
+  const plan=await review(next);
+  // 13 physical bottles, one reserved for legacy. Allocate 12 proportionally
+  // to four single offers and ten two-bottle offers, retaining the old hold.
+  expect(plan.targets.size).toBe(8);
+  expect(plan.targets.get(essence.specId)).toBe(1);
+  expect(plan.targets.get(one)).toBe(2);
+  expect(plan.targets.get(two)).toBe(5);
+  const read=async()=> (await pool.query(`SELECT stock_on_hand FROM catalog_inventory_level
+    WHERE sku_id IN ($1,$2) ORDER BY (sku_id=$1) DESC`,[ids.get(one),ids.get(two)])).rows.map(r=>r.stock_on_hand);
+  expect(await read()).toEqual([4,0]);
+  await transaction(pool,async db=>{
+    const locked=await reviewWdtV4DoubleStock(db,next,10);
+    for(const code of [one,two])await db.query(`UPDATE catalog_inventory_level SET stock_on_hand=$2,version=version+1
+      WHERE sku_id=$1`,[ids.get(code),locked.targets.get(code)]);
+  },'SERIALIZABLE');
+  await expect(review(next)).rejects.toThrow('WDT_OPENING_ALREADY_ALLOCATED');
+  expect((await refreshWdtInventory(pool,call,next)).lowered).toBe(0);
+  expect(await read()).toEqual([2,5]);
+  const tighter=inventory([100,100,7,100,100,100],'2025-12-30 10:45:00');
+  expect((await refreshWdtInventory(pool,tighter,next)).lowered).toBe(2);
+  expect(await read()).toEqual([1,2]);
+  expect((await evidence()).snapshots).toBe(6);
 });

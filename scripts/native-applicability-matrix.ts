@@ -4,7 +4,7 @@ const root='apps/miniprogram',app=JSON.parse(await readFile(`${root}/app.json`,'
 const routes:string[]=[...app.pages,...app.subPackages.flatMap((p:{root:string;pages:string[]})=>p.pages.map(r=>`${p.root}/${r}`))];
 const packageInfo=await inspectMiniProgramPackage();if(!packageInfo.ok)throw new Error('PACKAGE_GATE_FAILED');
 const publicPages=new Set(['home','account','community','community-author','community-post','post','shop','product','legal','privacy-rights']);
-const keyboardPages=new Set(['account','community','community-compose','community-post','post','checkout','settings','submit','privacy-rights','support','management-support-chat','management-product','management-members','management-member','management-finance','commission','order-detail']);
+const keyboardPages=new Set(['account','community','community-compose','community-post','post','shop','checkout','settings','submit','privacy-rights','support','management-support-chat','management-product','management-members','management-member','management-finance','commission','order-detail']);
 const recoveryPages=new Set(['order-detail','commission','checkout','support','management-support-chat','submit','community-compose']);
 const readonlyPages=new Set(['records','legal','management-orders','management-order-detail','management-catalog','orders','shop','invite','management']);
 const definitions=[

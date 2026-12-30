@@ -145,21 +145,21 @@
       "file": "assets/commerce/product1-glass-v4b.jpg",
       "source": "/Users/mini/CISME/docs/design/commerce-20261110/assets/promotional/v4/product1-glass-v4b.png",
       "sourceSha256": "59bafac03e4220ba5586a6f8c63cda9a20babcb30cc05a1191bb03a93ad7557c",
-      "sha256": "0562ea699aa479c6dc51b22fd2a357abef52b35228d6f02fdd8d5b12710b8132",
-      "bytes": 107201,
+      "sha256": "c46bae713240277b65d8300c11dcbba84f00b2ff734e005a05845f17d7939787",
+      "bytes": 61783,
       "width": 1448,
       "height": 1086,
-      "quality": 88
+      "quality": 70
     },
     {
       "file": "assets/commerce/product2-glass-v4b.jpg",
       "source": "/Users/mini/CISME/docs/design/commerce-20261110/assets/promotional/v4/product2-glass-v4b.png",
       "sourceSha256": "735e8ad954c26dec3eef8a7dbbd7a3df23e40ec1032cb55488694f177867d5cf",
-      "sha256": "bdb0ae65d608f4cf0a5196e619a3af99d018752204ebafd021121d02a221b67b",
-      "bytes": 151432,
+      "sha256": "991a1c3408217760a05c3a95802ec848db44ba088b58d214d5f606fe09c54342",
+      "bytes": 88202,
       "width": 1448,
       "height": 1086,
-      "quality": 88
+      "quality": 70
     },
     {
       "file": "pages/product/assets/product1-clean-v2.jpg",

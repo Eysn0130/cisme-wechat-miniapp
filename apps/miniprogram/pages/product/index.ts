@@ -231,7 +231,7 @@ Page({
     const own=this.shareOwner===getApp<IAppOption>().globalData.sessionToken&&this.shareContext===commerceContextRevision();
     const query=`id=${encodeURIComponent(this.data.id)}${own&&this.data.shareId?`&share_id=${this.data.shareId}`:""}${own&&this.data.officerShareId?`&officer_share=${this.data.officerShareId}`:""}`;
     return {title:this.data.item?.name??"CISME 商城",query,
-      ...(own&&/\.(?:jpe?g|png)$/i.test(this.shareImage)?{imageUrl:this.shareImage}:{})};
+      ...(own&&/(?:\.(?:jpe?g|png)|\/06\/cover\.jpg\?set=2)$/i.test(this.shareImage)?{imageUrl:this.shareImage}:{})};
   },
   onShareAppMessage(){
     const {query,...content}=this.productShare();

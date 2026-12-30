@@ -283,7 +283,7 @@ describe("native mini program boundary", () => {
       records: ["backRecords", "selectUsageDay", "openUsageRecord", "goHome", "authenticate", "closeUsageDetail", "openUsagePoints", "adjustUsageToday"],
       referral: ["back", "preview", "confirm"],
       settings: ["back", "copyMemberId", "openAccount", "openCareProfile", "openAddresses", "chooseAvatar", "removeAvatar", "clearBirthday", "saveProfile", "unbindPhone", "reloadProfile", "newAddress", "discardRecoveredAddressDraft", "restoreAddressDraft", "newAddress", "editAddress", "setDefaultAddress", "deleteAddress", "revoke", "openLegal", "openPrivacyRights", "openMemberManagement", "logout", "reauthenticate"],
-      shop: ["openOrders", "openProduct"],
+      shop: ["openOrders", "search", "search", "openProduct"],
       submit: ["returnToCommunity"],
       support: ["back", "resumeAftersale", "loadOlder", "openAftersaleCase", "openAftersaleCase", "toggleReturnInstruction", "openHelp", "previewImage", "openOrder", "retrySend", "retryHandoff", "jumpToLatest", "requestHuman", "startNewTopic", "retryImageUpload", "removeImage", "removeOrder", "openAttachmentSheet", "send", "chooseImage", "chooseImage", "openOrderPicker", "closeAttachmentSheet", "selectOrder", "loadMoreOrders", "closeOrderPicker"],
       "checkout/components/reward-checkout": ["retryPending", "cancelPending", "openBundleSheet", "editAddresses", "selectAddress", "editSurvey", "viewClaim", "support", "viewCompleted", "confirm", "closeBundleSheet", "previewBundle", "previewBundle", "chooseBundle", "support", "confirmBundle"],

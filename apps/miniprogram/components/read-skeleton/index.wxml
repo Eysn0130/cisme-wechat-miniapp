@@ -7,7 +7,7 @@
 <template name="member">
   <view class="sk-row"><view class="sk-bone sk-face"/><template is="lines"/></view>
 </template>
-<view class="sk sk--{{shape}} {{!visible||reduced?'sk--still':''}}" aria-hidden="true">
+<view class="sk sk--{{shape}} {{!visible||reduced||still?'sk--still':''}}" aria-hidden="true">
   <view wx:if="{{shape==='media'}}" class="sk-bone sk-image"/>
   <block wx:elif="{{shape==='feed'||shape==='author'}}">
     <block wx:if="{{shape==='author'}}">
@@ -41,6 +41,15 @@
     <view class="sk-row sk-message" wx:for="{{[0,1,2]}}" wx:key="*this">
       <view class="sk-bone sk-face"/><view class="sk-bone sk-bubble"/>
     </view>
+  </block>
+  <block wx:elif="{{shape==='shop'}}">
+    <view class="sk-bone sk-shop-hero"/>
+    <view class="sk-shop-tabs"><view class="sk-bone sk-shop-tab" wx:for="{{[0,1,2,3]}}" wx:key="*this"/></view>
+    <view class="sk-shop-items"><view class="sk-shop-card" wx:for="{{[0,1,2]}}" wx:key="*this">
+      <view class="sk-bone sk-shop-bottle"/><view class="sk-bone sk-shop-name"/><view class="sk-bone sk-shop-price"/>
+    </view></view>
+    <view class="sk-bone sk-shop-title"/>
+    <view class="sk-bone sk-shop-set" wx:for="{{[0,1]}}" wx:key="*this"/>
   </block>
   <block wx:elif="{{shape==='orders'||shape==='products'}}">
     <view class="sk-paper" wx:for="{{[0,1,2]}}" wx:key="*this">

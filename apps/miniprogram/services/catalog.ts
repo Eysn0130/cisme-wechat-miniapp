@@ -6,11 +6,12 @@ export const catalogCover=(id:string)=>"/v1/catalog/aigerong-v4/"+id+"/cover.jpg
 export function nativeCatalogImage(image: string | null | undefined): string {
   if (!image || (image.startsWith("/assets/cisme/") && image !== syntheticOwnedCatalogImage)) return catalogPlaceholderImage;
   if(image.includes("/v1/catalog/aigerong-v4/")){
-    const match=/^(https:\/\/(?:staging-)?api\.cisme\.cn)?(\/v1\/catalog\/aigerong-v4\/0[1-7]\/cover\.jpg)$/.exec(image);
+    const source=image.replace(/(\/06\/cover\.jpg)\?set=2$/, "$1");
+    const match=/^(https:\/\/(?:staging-)?api\.cisme\.cn)?(\/v1\/catalog\/aigerong-v4\/0[1-7]\/cover\.jpg)$/.exec(source);
     if(!match)return catalogPlaceholderImage;
     const url=getApp<IAppOption>().globalData.apiBaseUrl;
     const origin=url==="https://api.cisme.cn"?url:"https://staging-api.cisme.cn";
-    return match[1]&&match[1]!==origin?catalogPlaceholderImage:origin+match[2];
+    return match[1]&&match[1]!==origin?catalogPlaceholderImage:origin+match[2]+(match[2]?.endsWith("/06/cover.jpg")?"?set=2":"");
   }
   return image.replace(/^\/assets\/commerce\/(product[12])-glass-v4b\.jpg$/, '/assets/commerce/$1-hero-v2.jpg');
 }
