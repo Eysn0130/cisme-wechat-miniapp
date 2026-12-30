@@ -9,6 +9,49 @@ import { assertRefundBinding, decodeRefundNotification, expectedPayerRefund, typ
 import { claimDueMoneyInbox, recordMoneyInboxFailure } from "./moneyInboxRetry.js";
 import { freezeCreditExposureForRefund } from "./shoppingCredit.js";
 import { closeRefundedAftersaleSupport } from "./supportAftersaleClosure.js";
+import {mappedOffer} from './aigerongCatalog.js';
+import {enqueue} from './outbox.js';
+
+// The refund processor owns the order lock. A consumed reservation records
+// the original debit permanently. Compensate it once, never repurpose it as
+// an unpaid cancellation or as a return that has passed quality inspection.
+async function restoreUnshippedStock(client:pg.PoolClient,orderId:string){
+  const rows=(await client.query(`SELECT r.id,r.sku_id,r.quantity,l.product_code,l.sku_code,l.unit_price_cents,
+      i.stock_on_hand,i.version
+    FROM commerce_inventory_reservation r JOIN commerce_order o ON o.id=r.order_id
+    JOIN commerce_wdt_route route ON route.active AND o.created_at>=route.start_at AND o.paid_at>=route.start_at
+    JOIN commerce_order_line l ON l.order_id=o.id AND l.sku_id=r.sku_id AND l.quantity=r.quantity
+    JOIN catalog_sku s ON s.id=r.sku_id AND s.code=l.sku_code AND s.product_id=l.product_id
+    JOIN catalog_inventory_level i ON i.sku_id=r.sku_id
+    WHERE r.order_id=$1 AND r.status='consumed' AND l.sku_code~'^AIGERONG_V4_0[1-6]$'
+      AND NOT EXISTS(SELECT FROM commerce_shipment WHERE order_id=o.id)
+      AND NOT EXISTS(SELECT FROM commerce_shipping_sync WHERE order_id=o.id)
+      AND NOT EXISTS(SELECT FROM commerce_wdt_review WHERE order_id=o.id AND external_order)
+      AND NOT EXISTS(SELECT FROM commerce_wdt_trade WHERE order_id=o.id
+        AND (state<>'intercepted' OR scope<>route.scope))
+    ORDER BY r.sku_id FOR UPDATE OF i,r`,[orderId])).rows;
+  const actor='system:unshipped-refund';
+  for(const row of rows){
+    const after=row.stock_on_hand+row.quantity;
+    if(!mappedOffer(row.product_code,row.sku_code,row.unit_price_cents)||after>2_000_000_000)continue;
+    const key='unshipped:'+row.id;
+    const entry=(await client.query(`INSERT INTO catalog_inventory_adjustment
+      (sku_id,delta,before_quantity,after_quantity,reason,adjusted_by,idempotency_key,adjusted_at)
+      VALUES($1,$2,$3,$4,'未发货订单已全额退款',$5,$6,clock_timestamp())
+      ON CONFLICT(adjusted_by,idempotency_key) DO NOTHING RETURNING id,adjusted_at`,
+      [row.sku_id,row.quantity,row.stock_on_hand,after,actor,key])).rows[0];
+    if(!entry)continue;
+    await client.query(`UPDATE catalog_inventory_level SET stock_on_hand=$2,version=version+1,
+      updated_by=$3,updated_at=clock_timestamp() WHERE sku_id=$1`,[row.sku_id,after,actor]);
+    await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,before_state,after_state,trace_id)
+      VALUES($1,'catalog.inventory.adjust','catalog_sku',$2,'UNSHIPPED_REFUND_RESTOCKED',$3,$4,$5)`,
+      [actor,row.sku_id,{quantity:row.stock_on_hand,version:row.version},
+        {quantity:after,version:row.version+1,adjustmentId:entry.id,orderId},key]);
+    await enqueue(client,{eventType:'catalog.inventory.adjusted.v1',aggregateType:'catalog_sku',aggregateId:row.sku_id,
+      aggregateVersion:row.version+1,businessKey:'catalog-inventory:'+entry.id,
+      payload:{skuId:row.sku_id,adjustmentId:entry.id,delta:row.quantity,afterQuantity:after},occurredAt:entry.adjusted_at});
+  }
+}
 
 type LineAllocation={lineId:string;eligibleCashRefundCents:number;otherCashRefundCents:number};
 const refundPattern=/^[A-Za-z0-9_-]{8,64}$/;
@@ -383,6 +426,7 @@ export class VerifiedRefundInbox{
         [intent.id,fact.succeeded_at]);
       if(snapshot?.program==='sharing_officer')await reconcileRefundedCustomer(client,order.member_id,snapshot.referrer_member_id);
       await restoreRefundedCoupon(client,order.id,new Date(fact.succeeded_at));
+      if(refundGross===cents(order.total_cents))await restoreUnshippedStock(client,order.id);
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,reason_code,
         after_state,trace_id) VALUES('worker:refund-inbox','commerce.refund_applied','commerce_order',
         $1,'WECHAT_REFUND_VERIFIED',$2,$3)`,[order.id,{outRefundNo:intent.out_refund_no,

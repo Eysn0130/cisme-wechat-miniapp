@@ -657,8 +657,8 @@ export class AftersaleService{
         fail('AFTERSALE_RESTOCK_UNAVAILABLE','退货库存无法入账，请核对对应规格的库存',409);
       const key=`return:${row.id}:${line.sku_id}`,afterQuantity=before.stock_on_hand+line.quantity;
       const adjustment=(await client.query<{id:string;adjusted_at:Date}>(`
-        INSERT INTO catalog_inventory_adjustment(sku_id,delta,before_quantity,after_quantity,reason,adjusted_by,idempotency_key)
-        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(adjusted_by,idempotency_key) DO NOTHING RETURNING id,adjusted_at`,
+        INSERT INTO catalog_inventory_adjustment(sku_id,delta,before_quantity,after_quantity,reason,adjusted_by,idempotency_key,adjusted_at)
+        VALUES($1,$2,$3,$4,$5,$6,$7,clock_timestamp()) ON CONFLICT(adjusted_by,idempotency_key) DO NOTHING RETURNING id,adjusted_at`,
         [line.sku_id,line.quantity,before.stock_on_hand,afterQuantity,reason,system,key])).rows[0];
       if(!adjustment)continue;
       await client.query(`UPDATE catalog_inventory_level SET stock_on_hand=$2,version=version+1,updated_by=$3,updated_at=$4 WHERE sku_id=$1`,

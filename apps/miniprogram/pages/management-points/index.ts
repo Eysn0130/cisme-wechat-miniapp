@@ -116,14 +116,14 @@ Page({
     !this.data.error && !this.data.suggestionError && !this.data.loading && key===this.scrollKey());
  }catch(e){if(this.current(epoch)&&!this.revokeAccess(e)){clearPageScroll(this);this.setData({loading:false,authority:null,error:(e as {title?:string}).title||'暂时无法读取积分管理数据。'});}}},
  async readRedemptions(more=false,epoch=0){epoch=epoch||this.epoch;if(!this.current(epoch)||!this.data.canFulfill||more&&!this.data.nextCursor)return;this.setData({loading:true,error:''});try{const next=await pageRead<{items:Row[];nextCursor:string|null}>(this,{path:`/v1/management/points/redemptions?state=${this.data.state}${more?'&cursor='+encodeURIComponent(this.data.nextCursor!):''}${this.target.memberId?'&memberId='+encodeURIComponent(this.target.memberId):''}${this.target.redemptionId?'&redemptionId='+encodeURIComponent(this.target.redemptionId):''}`});if(!this.current(epoch))return;
-  const previous=more?this.data.items:[],ids=new Set(previous.map(r=>r.id));this.setData({items:previous.concat(next.items.filter(r=>!ids.has(r.id)).map(r=>({...r,stateLabel:redemptionLabels[r.state]??'待核对'}))),nextCursor:next.nextCursor});if(!this.openedTarget&&this.target.redemptionId){this.openedTarget=true;const row=this.data.items.find(r=>r.id===this.target.redemptionId);if(row)this.setData({selected:row,carrier:'',carrierCode:'',carrierChoices:[],tracking:''});else this.setData({error:'兑换记录不存在或不属于该用户'});}
+  const previous=more?this.data.items:[],ids=new Set(previous.map(r=>r.id));this.setData({items:previous.concat(next.items.filter(r=>!ids.has(r.id)).map(r=>({...r,stateLabel:r.warehouseManaged&&r.state==='placed'?'云仓待发货':redemptionLabels[r.state]??'待核对'}))),nextCursor:next.nextCursor});if(!this.openedTarget&&this.target.redemptionId){this.openedTarget=true;const row=this.data.items.find(r=>r.id===this.target.redemptionId);if(row)this.setData({selected:row,carrier:'',carrierCode:'',carrierChoices:[],tracking:''});else this.setData({error:'兑换记录不存在或不属于该用户'});}
  }catch(e){if(this.current(epoch)&&!this.revokeAccess(e))this.setData({error:'暂时无法读取兑换记录。'});}finally{if(this.current(epoch))this.setData({loading:false});}},
  selectState(e:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.loading||this.data.commandPending)return;const state=sectionTabValue(e);if(this.data.state===state||!this.data.states.some(s=>s.id===state))return;this.setData({state,items:[],nextCursor:null});void this.readRedemptions();},more(){void this.readRedemptions(true);},
  choose(e:WechatMiniprogram.TouchEvent){if(this.data.busy||this.data.commandPending)return;const selected=this.data.items.find(r=>r.id===e.currentTarget.dataset.id);if(selected)this.setData({selected,carrier:'',carrierCode:'',carrierChoices:[],tracking:'',reason:'',error:''});},
  input(e:WechatMiniprogram.Input){const key=String(e.currentTarget.dataset.field);if(this.data.busy||this.data.commandPending||!['carrier','tracking','reason','postId','featureReason','policyVersion','startsAt'].includes(key))return;this.setData({[key]:e.detail.value,...(key==='carrier'?{carrierCode:''}:key==='tracking'?{carrierChoices:[],...(this.data.carrierCode?{carrier:'',carrierCode:''}:{})}:{})});},
  async detectCarrier(){
   const selected=this.data.selected,epoch=this.epoch,tracking=this.data.tracking.normalize('NFKC').trim();
-  if(selected?.state!=='placed'||!this.data.canFulfill||this.data.busy||this.data.commandPending||!/^[A-Za-z0-9-]{6,64}$/.test(tracking))return;
+  if(selected?.state!=='placed'||selected.warehouseManaged||!this.data.canFulfill||this.data.busy||this.data.commandPending||!/^[A-Za-z0-9-]{6,64}$/.test(tracking))return;
   try{
    const {candidates}=await matchShipmentCarrier(tracking);
    if(this.current(epoch)&&this.data.selected?.id===selected.id&&this.data.tracking.normalize('NFKC').trim()===tracking&&!this.data.busy&&!this.data.commandPending)
@@ -137,7 +137,7 @@ Page({
  },
  async scanTracking(){
   const selected=this.data.selected,epoch=this.epoch;
-  if(selected?.state!=='placed'||!this.data.canFulfill||this.data.busy||this.data.commandPending)return;
+  if(selected?.state!=='placed'||selected.warehouseManaged||!this.data.canFulfill||this.data.busy||this.data.commandPending)return;
   try{
    const tracking=await scanShipmentNumber(80);
    if(tracking&&this.current(epoch)&&this.data.selected?.id===selected.id){
@@ -147,7 +147,7 @@ Page({
   }catch(error){if(this.current(epoch)&&this.data.selected?.id===selected.id)this.setData({error:(error as {title?:string}).title??'扫码未完成，请输入运单号。'});}
  },
  close(){if(!this.data.busy)this.setData({selected:null,policyOpen:false,offerSelected:null});},
- async fulfill(){const selected=this.data.selected;if(!selected||this.data.busy||this.data.commandPending||!this.data.canFulfill||!['placed','return_requested'].includes(selected.state))return;
+ async fulfill(){const selected=this.data.selected;if(!selected||selected.state==='placed'&&selected.warehouseManaged||this.data.busy||this.data.commandPending||!this.data.canFulfill||!['placed','return_requested'].includes(selected.state))return;
   if(this.data.reason.trim().length<4||this.data.reason.trim().length>500){this.setData({error:'请填写4–500字的处理依据。'});return;}
   const carrierName=this.data.carrier.normalize('NFKC').trim(),trackingNumber=this.data.tracking.normalize('NFKC').trim(),carrierCode=this.data.carrierCode;
   if(selected.state==='placed'&&(!carrierName||carrierName.length>50||!/^[A-Za-z0-9-]{6,80}$/.test(trackingNumber))){this.setData({error:'请填写承运商和6–80位真实运单号。'});return;}

@@ -2,6 +2,13 @@ export const catalogPlaceholderImage = "/assets/icons/spray-bottle-plum.svg";
 export const syntheticOwnedCatalogImage = "/assets/cisme/synthetic-owned-acceptance.jpg";
 
 export const catalogEdition=(code?:string|null)=>/^aigerong-v4-(0[1-7])$/.exec(code||"")?.[1];
+const parts:Record<string,string[]>={
+  "01":["serum"],"02":["shampoo"],"03":["conditioner"],"04":["shampoo","conditioner"],
+  "05":["serum","shampoo","conditioner"],"06":["serum","serum"],"07":["bag","sachets"]
+};
+export function catalogParts(id?:string){
+  return (id && Object.prototype.hasOwnProperty.call(parts,id)?parts[id]!:[]).map((name,index)=>({name,key:name+index}));
+}
 export const catalogCover=(id:string)=>"/v1/catalog/aigerong-v4/"+id+"/cover.jpg";
 export function nativeCatalogImage(image: string | null | undefined): string {
   if (!image || (image.startsWith("/assets/cisme/") && image !== syntheticOwnedCatalogImage)) return catalogPlaceholderImage;

@@ -78,7 +78,7 @@ it('shows warehouse ownership without manual dispatch and blocks only the refund
 
 it('keeps the buyer timeline above the carrier row and copies from the separate waybill row',async()=>{
   const copyWaybill=vi.fn(),carrierName='配送服务'.repeat(14),trackingNumber='SF'+'1234567890'.repeat(6)+'89';
-  const shipment={id:'parcel',carrierName,trackingNumber,mark:'./assets/sf-express-mark.png'};
+  const shipment={id:'parcel',carrierName,trackingNumber,mark:'/assets/commerce/sf-express-mark.png'};
   const event={key:'scan',label:'已揽收',shortDate:'12月30日 09:00'};
   const page=render('order-detail',{order:{status:'paid',lines:[]},shipment,coreReady:true,logisticsOpen:true,
     tracking:{events:[event],preview:[event]}},{copyWaybill});

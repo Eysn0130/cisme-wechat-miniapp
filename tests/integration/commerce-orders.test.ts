@@ -600,7 +600,10 @@ it('binds the seven offers across catalog, quote and purchase and blocks unsuppo
    expect((await requote()).json().code).toBe('INVENTORY_NOT_AVAILABLE');
    await pool.query(`INSERT INTO commerce_wdt_stock(scope,source,spec_no,rec_id,revision,available,observed_at)
     SELECT repeat('a',64),'warehouse','TEST-'||n,n::text,1,1,statement_timestamp() FROM generate_series(1,6) n
-    ON CONFLICT (scope,source,spec_no) DO UPDATE SET observed_at=excluded.observed_at`);
+    ON CONFLICT (scope,source,spec_no) DO UPDATE SET observed_at=excluded.observed_at,applied=false`);
+   expect((await app.inject({url:'/v1/catalog/'+row.code})).json().purchaseEnabled).toBe(false);
+   expect((await requote()).json().code).toBe('INVENTORY_NOT_AVAILABLE');
+   await pool.query("UPDATE commerce_wdt_stock SET applied=true WHERE source='warehouse'");
    await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=1 WHERE sku_id=$1',[sku.id]);
    expect((await requote()).statusCode).toBe(200);
   }

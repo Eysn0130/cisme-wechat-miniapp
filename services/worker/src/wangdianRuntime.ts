@@ -9,6 +9,8 @@ import {createWdtClient,preflightWdt,type WdtCall,type WdtCredentials} from './w
 import {wdtKitSha256,approvedV4Mapping,wdtBindingsConfigured} from './wangdianProducts.js';
 import {verifyWdtMappings} from './wangdianCatalog.js';
 import {WdtOrders,type WdtOrdersConfig} from './wangdianOrders.js';
+import {WdtPointsOrders} from './wangdianPoints.js';
+import {wdtPointsNumber} from './wangdianTrade.js';
 import {refreshWdtInventory,applyWdtStock} from './wangdianInventory.js';
 import {syncWdtLogistics,syncWdtStock} from './wangdianSync.js';
 import {startWorkerLoop} from './loop.js';
@@ -61,7 +63,7 @@ export function wdtProfile(config:AppConfig, text:string, now=Date.now()){
     ![0,2,3,4].includes(p.warehouseType) || !/^[1-9]\d{0,9}$/.test(p.shopId) ||
     typeof p.warehouseNo!=='string' || !p.warehouseNo.trim() ||
     (p.orderNumbers!==undefined && (!Array.isArray(p.orderNumbers)||!p.orderNumbers.length||
-      p.orderNumbers.some(t=>typeof t!=='string'||!orderNumber.test(t)))) ||
+      p.orderNumbers.some(t=>typeof t!=='string'||!(orderNumber.test(t)||wdtPointsNumber.test(t))))) ||
     (p.environment==='test'&&!p.orderNumbers) ||
     (p.mode!=='observe' && (p.routeVerified!==true || !p.carriers ||
       (p.environment==='production' && (p.warehouseType!==3 || !p.extWarehouseCode?.trim())) ||
@@ -115,12 +117,16 @@ export function startWdt(config:AppConfig,pool:pg.Pool,service:OrderFulfillmentS
       preflightAt=Date.now()+300_000;
     }
     const orders=new WdtOrders(pool,{...p,warehouseId},call,authority,addresses,service);
+    const points=new WdtPointsOrders(pool,{...p,warehouseId},call,authority,addresses);
     const run=async(lane:string,fn:()=>Promise<void>)=>{
       try{await fn();}catch(error){report(lane,error);}
     };
     if(p.mode!=='observe'){
       await run('VERIFY',async()=>{
         for(let i=0;i<5;i++) if(!await orders.reconcileOne())break;
+      });
+      await run('POINTS_VERIFY',async()=>{
+        for(let i=0;i<5;i++) if(!await points.reconcileOne())break;
       });
       if(Date.now()>=aftersaleAt){
         aftersaleAt=Date.now()+15_000;
@@ -135,7 +141,8 @@ export function startWdt(config:AppConfig,pool:pg.Pool,service:OrderFulfillmentS
       if(Date.now()>=logisticsAt){
         logisticsAt=Date.now()+300_000;
         await run('SHIPMENT',async()=>{
-          const result=await syncWdtLogistics(call,p.shopId,item=>orders.receive(item));
+          const result=await syncWdtLogistics(call,p.shopId,item=>
+            wdtPointsNumber.test(item.tid)?points.receive(item):orders.receive(item));
           if(result.skipped||result.failed)console.warn('CISME_WDT_SHIPMENT_REVIEW',result);
         });
       }
@@ -162,7 +169,12 @@ export function startWdt(config:AppConfig,pool:pg.Pool,service:OrderFulfillmentS
         readyForExport=true;
       });
     }
-    return !stopping && p.mode==='live' && readyForExport && Date.now()<inventoryAt && await orders.exportNext();
+    const ready=()=>!stopping && p.mode==='live' && readyForExport && Date.now()<inventoryAt;
+    if(!ready())return false;
+    let paid=false,redeemed=false;
+    await run('EXPORT',async()=>{paid=await orders.exportNext();});
+    if(ready())await run('POINTS_EXPORT',async()=>{redeemed=await points.exportNext();});
+    return paid||redeemed;
   },error=>report('WORKER',error),15_000);
   return {async stop(){stopping=true;await loop.stop();}};
 }
