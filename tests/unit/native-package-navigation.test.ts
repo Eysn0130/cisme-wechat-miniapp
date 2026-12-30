@@ -150,6 +150,17 @@ describe("native package navigation", () => {
     expect(h.tab.setData).toHaveBeenCalledWith({externalBusy: false});
   });
 
+  it.each([true,false])("unlocks the tab bar on navigation failure (async supported: %s)",async supported=>{
+    const h=harness(supported), fail=vi.fn();
+    h.open({url, fail});
+    h.tab.setData({externalBusy:true});
+    if(supported)h.pending.resolve({shape:"points"});
+    await vi.advanceTimersByTimeAsync(0);
+    const err={errMsg:"navigateTo:fail"};
+    h.navigateTo.mock.calls[0]![0].fail!(err);
+    expect(fail).toHaveBeenCalledExactlyOnceWith(err);
+    expect(h.tab.setData).toHaveBeenLastCalledWith({externalBusy:false});
+  });
   it.each(["hidden", "new session"])("ignores a late native failure after %s", async reason => {
     const h = harness(), fail = vi.fn();
     h.open({url, fail});

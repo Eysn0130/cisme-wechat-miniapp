@@ -13,6 +13,7 @@ afterEach(()=>{vi.unstubAllGlobals();vi.resetModules();vi.resetAllMocks();});
 it('keeps personal orders behind membership and unlocks the shared tab bar after a failed navigation',async()=>{
  const navigateTo=vi.fn(),tab={setData:vi.fn()};
  let page:any;
+ vi.stubGlobal('getApp',()=>({globalData:{sessionToken:"shop-member"}}));
  vi.stubGlobal('wx',{navigateTo,showToast:vi.fn()});
  vi.stubGlobal('Page',(options:any)=>{page={...options,getTabBar:()=>tab,setData(patch:object){Object.assign(this.data,patch)}}});
  await import('../../apps/miniprogram/pages/shop/index');

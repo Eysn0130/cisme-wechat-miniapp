@@ -935,13 +935,23 @@ Page({
     const index=Number(event.currentTarget.dataset.index),round=mediaRounds[index]??0,src=media[index];
     if(!src||!this.currentArticleLoad(loadAttempt,token))return;
     if(round>=2){this.setData({mediaError:"部分图片暂时无法显示。"});return;}
-    waitImage(this,String(index),round,()=>{
+    const recover=()=>{
       if(!this.currentArticleLoad(loadAttempt,token)||!this.currentGalleryIdentity(imageEventId)||src!==this.data.media[index]||(this.data.mediaRounds[index]??0)!==round)return;
       const next=this.data.media.map((_,i)=>i===index?round+1:this.data.mediaRounds[i]??0);
       const mediaPaths=this.data.mediaPaths.slice(),mediaBackdrop=this.data.mediaBackdrop.slice();
       if(mediaPaths.length){mediaPaths[index]=src;mediaBackdrop[index]=false;}
       this.setData({mediaRounds:next,mediaPaths,mediaBackdrop});
-    });
+    };
+    // A missing temp file cannot recover. Replace it before onHide can cancel
+    // the timer and preserve the broken path for the next visit.
+    const path=this.data.mediaPaths[index];
+    if(path&&path!==src){
+      if(this.gallerySizingCache?.path===path){
+        delete this.gallerySizingCache.path;
+        delete this.gallerySizingCache.backdrop;
+      }
+      recover();
+    }else waitImage(this,String(index),round,recover);
   },
   mediaLoaded(event: WechatMiniprogram.CustomEvent) {
     if(!this.readVisible||!this.data.pageAlive||this.data.leaving||(this.data.editorialSource&&!this.currentImageEvent(event)))return;

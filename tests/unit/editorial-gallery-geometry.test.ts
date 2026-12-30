@@ -119,6 +119,22 @@ describe("published gallery locks one bounded first-image canvas",()=>{
     expect(page.data.mediaBackdrop).toEqual([false,false]);
     expect(page.data.mediaRounds).toEqual([1,0]);
   });
+  it("does not restore a broken temporary slide after hiding before the retry timer",async()=>{
+    vi.useFakeTimers();
+    wxMock.getImageInfo.mockImplementationOnce(({success}:any)=>success({width:3000,height:900,path:"wxfile://gone"}))
+      .mockImplementationOnce(({success}:any)=>success({width:640,height:640,path:"wxfile://two"}));
+    await mount();
+    expect(page.data.mediaPaths[0]).toBe("wxfile://gone");
+    const original = page.data.media[0];
+    page.mediaFailed(tap());
+    page.onHide();
+    await show();flushTicks();
+    expect(page.data.mediaPaths[0]).toBe(original);
+    expect(page.data.mediaBackdrop[0]).toBe(false);
+    expect(page.data.galleryHeight).toBe(375);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(page.data.mediaPaths[0]).toBe(original);
+  });
   it.each(["timeout","hide","account","new-version"])("ignores a stale neighbour after %s",async(reason)=>{
     vi.useFakeTimers();let delayed:any;
     wxMock.getImageInfo.mockImplementationOnce(({success}:any)=>success({width:1000,height:1000,path:"wxfile://one"}))

@@ -60,7 +60,6 @@ Page({
     openPackage(this,{url,fail:()=>{
       if(!this.data.pageAlive||!this.data.navigating)return;
       this.setData({navigating:false});
-      this.getTabBar?.()?.setData({externalBusy:false});
       wx.showToast({title:label+"暂时无法打开",icon:"none"});
     }});
   }

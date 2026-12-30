@@ -960,6 +960,6 @@ Page({
     const tab = this.getTabBar?.(); if (tab) tab.setData({ externalBusy: true });
     const item = this.data.feedColumns.flat().find((entry: any) => entry.id === id);
     const route = "/pages/post/index";
-    openPackage(this,{ url: `${route}?id=${encodeURIComponent(id)}${item?.kind==="editorial"?"&source=editorial":item?.kind==="formal"?"&source=formal":""}`, fail: () => { this.setData({ navigating: false }); const currentTab = this.getTabBar?.(); if (currentTab) currentTab.setData({ externalBusy: false }); wx.showToast({ title: "护理故事暂时无法打开", icon: "none" }); } });
+    openPackage(this,{ url: `${route}?id=${encodeURIComponent(id)}${item?.kind==="editorial"?"&source=editorial":item?.kind==="formal"?"&source=formal":""}`, fail: () => { this.setData({ navigating: false }); wx.showToast({ title: "护理故事暂时无法打开", icon: "none" }); } });
   },
 });

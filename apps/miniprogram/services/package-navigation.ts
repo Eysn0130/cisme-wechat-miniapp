@@ -47,7 +47,7 @@ export function openPackage(page:Owner, options:WechatMiniprogram.NavigateToOpti
   if(jobs.has(page))return;
   const root=/^\/pages\/([a-z-]+)\/index(?:[?#]|$)/.exec(options.url)?.[1] || "";
   const spec=packages[root];
-  if(!Array.isArray(spec)||typeof require==="undefined"||typeof require.async!=="function"){
+  if(!Array.isArray(spec)){
     page.lastPackageLoad={outcome:"unsupported",ms:0};
     wx.navigateTo(options);
     return;
@@ -78,7 +78,11 @@ export function openPackage(page:Owner, options:WechatMiniprogram.NavigateToOpti
       if(jobs.get(page)!==release)return;
       handedOff=valid();
       release();
-      if(handedOff)options.fail?.(err);
+      if(handedOff){
+        // The custom tab bar can latch this lock on a tap during navigation.
+        page.getTabBar?.()?.setData({externalBusy:false});
+        options.fail?.(err);
+      }
     };
     try{wx.navigateTo({...options,fail});}
     catch{fail({errMsg:"navigateTo:fail"});}
@@ -93,6 +97,7 @@ export function openPackage(page:Owner, options:WechatMiniprogram.NavigateToOpti
   // once to native navigation if async loading is unavailable or stalls.
   const limit=setTimeout(()=>finish("timeout"),3500);
   jobs.set(page,release);
+  if(typeof require==="undefined"||typeof require.async!=="function")return finish("unsupported");
   try{load().then(m=>finish(m?.shape===shape?"ready":"error"),()=>finish("error"));}
   catch{finish("error");}
 }

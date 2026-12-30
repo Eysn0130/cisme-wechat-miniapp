@@ -209,7 +209,7 @@ Page({
     if (this.data.navigating) return;
     this.setData({ navigating: true });
     const tab = this.getTabBar?.(); if (tab) tab.setData({ externalBusy: true });
-    const fail = () => { if (this.data.pageAlive) this.setData({ navigating: false }); const currentTab = this.getTabBar?.(); if (currentTab) currentTab.setData({ externalBusy: false }); wx.showToast({ title: failureCopy, icon: "none" }); };
+    const fail = () => { if (this.data.pageAlive) this.setData({ navigating: false }); if(mode==="tab")this.getTabBar?.()?.setData({externalBusy:false}); wx.showToast({ title: failureCopy, icon: "none" }); };
     if (mode === "tab") wx.switchTab({ url, fail });
     else openPackage(this,{ url, fail });
   },
