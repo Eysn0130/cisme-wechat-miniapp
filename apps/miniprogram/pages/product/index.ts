@@ -1,13 +1,12 @@
 import {incomingOfficerShare} from '../../services/officer-attribution';
 import {canRecoverShareVisit,type OfficerVisit} from '../../services/share-visit-store';
 import{sectionTabValue}from'../../services/section-tabs';
-import { requireGuestCommunityAccess } from "../../services/api";
+import {clearAuthenticationRedirectSuppression,requireGuestCommunityAccess,requireMemberAccess} from "../../services/api";
 import { cancelPageReads } from "../../services/page-requests";
 import {retainReadPresentation} from "../../services/read-presentation";
 import {catalogShareCover,nativeCatalogImage} from "../../services/catalog";
 import {catalogDetail} from "../../services/commerce";
 import {approvedCommerceContent,catalogGalleryPhoto,commercePresentation,productDetailImages,type ProductMedia,type ProductDetailImage} from "./product-details";
-import {requireMemberAccess} from "../../services/api";
 import {currentChromeStyle,shouldReduceMotion} from "../../services/layout";
 import {CampaignRotation} from "../../services/campaign-rotation";
 import {formatCnyCents} from "../../services/presentation";
@@ -212,21 +211,37 @@ Page({
   selectSku(event:WechatMiniprogram.TouchEvent){if(this.data.loading||this.data.navigating)return;const sku=this.data.item?.variants.find((s:any)=>s.id===String(event.currentTarget.dataset.id));if(!sku?.active||!sku.inStock)return;this.setData({draftSku:sku,draftQuantity:Math.max(1,Math.min(this.data.draftQuantity,sku.availableQuantity||1))});},
   decrease(){if(this.data.draftQuantity>1)this.setData({draftQuantity:this.data.draftQuantity-1});},
   increase(){const maximum=Math.min(99,this.data.draftSku?.availableQuantity??0);if(this.data.draftQuantity<maximum)this.setData({draftQuantity:this.data.draftQuantity+1});},
-  confirmSku(){if(!this.data.item?.purchaseEnabled||!this.data.draftSku?.purchaseEnabled||!this.data.draftSku.active||!this.data.draftSku.inStock)return;this.setData({selectedSku:this.data.draftSku,quantity:this.data.draftQuantity,selected:true});this.closeSku();},
+  confirmSku(){
+    if(!this.data.sheetOpen)return;
+    this.openCheckout();
+  },
   buy(){if(this.data.selected&&this.data.selectedSku?.purchaseEnabled)this.openCheckout();else this.openSku();},
   openCheckout(){
-    const sku=this.data.selectedSku;
-    if(this.data.loading||this.data.navigating||!this.data.item?.catalogBound||!this.data.item.purchaseEnabled||!sku?.purchaseEnabled)return;
+    const {item,sheetOpen,loading,navigating,leaving,pageAlive}=this.data;
+    if(!pageAlive||leaving||loading||navigating||!item?.catalogBound||!item.purchaseEnabled)return;
+    const choice=sheetOpen?this.data.draftSku:this.data.selectedSku;
+    const quantity=sheetOpen?this.data.draftQuantity:this.data.quantity;
+    const sku=item.variants.find((s:any)=>s.id===choice?.id);
+    if(!sku?.active||!sku.inStock||!sku.purchaseEnabled||sku.priceCents!==choice?.priceCents||
+      !Number.isSafeInteger(quantity)||quantity<1||quantity>99||
+      !Number.isSafeInteger(sku.availableQuantity)||quantity>sku.availableQuantity)return;
+    // Keep the sheet visible until onHide. Closing it first flashes the detail page.
+    if(sheetOpen)this.setData({selectedSku:sku,quantity,selected:true});
     const qualification=qualificationPurchaseQuery(this.qualificationKey,this.data.id);
     const coupon=this.data.requestedCouponId?`&coupon=${encodeURIComponent(this.data.requestedCouponId)}`:"";
     const visit=this.incomingVisit;
     const sharingSource=visit?.productCode===this.data.id&&canRecoverShareVisit(visit)
       ? `&officerShare=${encodeURIComponent(visit.shareId)}&officerVisit=${encodeURIComponent(visit.visitKey)}`
       : '';
-    const url=`/pages/checkout/index?product=${encodeURIComponent(this.data.id)}&sku=${encodeURIComponent(sku.id)}&quantity=${this.data.quantity}${coupon}${qualification}${sharingSource}`;
+    const url=`/pages/checkout/index?product=${encodeURIComponent(this.data.id)}&sku=${encodeURIComponent(sku.id)}&quantity=${quantity}${coupon}${qualification}${sharingSource}`;
+    clearAuthenticationRedirectSuppression();
     if(!requireMemberAccess(url))return;
     this.setData({navigating:true});
-    wx.navigateTo({url,fail:()=>{this.setData({navigating:false});wx.showToast({title:"结算页暂时无法打开",icon:"none"});}});
+    wx.navigateTo({url,fail:()=>{
+      if(!this.data.pageAlive)return;
+      this.setData({navigating:false});
+      wx.showToast({title:"结算页暂时无法打开",icon:"none"});
+    }});
   },
   openSupport(){if(this.data.navigating||!requireMemberAccess("/pages/support/index"))return;this.setData({navigating:true});wx.navigateTo({url:"/pages/support/index",fail:()=>{this.setData({navigating:false});wx.showToast({title:"客服暂时无法打开",icon:"none"});}});},
   back(){if(!this.data.pageAlive||this.data.leaving)return;if(this.data.sheetOpen){this.closeSku();return;}this.setData({leaving:true});const failed=()=>{if(this.data.pageAlive)this.setData({leaving:false});wx.showToast({title:"暂时无法返回，请重试",icon:"none"});};wx.navigateBack({fail:()=>wx.switchTab({url:"/pages/shop/index",fail:failed})});},

@@ -10,6 +10,7 @@
   <view class="freight-fold {{open?'freight-fold--open':''}}" aria-hidden="{{!open}}">
     <view class="freight-clip">
       <view class="delivery-terms">
+        <text class="delivery-line">支付成功后 {{policy.dispatchWithinHoursAfterPaid===72?'72 小时':'30 天'}}内发货</text>
         <text wx:if="{{free}}">包邮范围为中国大陆快递可达地区</text>
         <text>7天无理由退货需保持商品及必要密封完好</text>
         <text wx:if="{{merchant}}">商家直接补贴合理退货运费，无需申请保险理赔。</text>
@@ -27,7 +28,6 @@
   <block wx:if="{{(policy.version==='cisme-launch-fulfillment-20261214-v3'&&policy.dispatchWithinHoursAfterPaid===720)||((policy.version==='cisme-launch-fulfillment-20261211-v2'||policy.version==='cisme-launch-fulfillment-20260922-v1')&&policy.dispatchWithinHoursAfterPaid===72)}}">
     <view class="delivery-head">
       <text>配送与售后</text>
-      <text class="delivery-line">付款后{{policy.dispatchWithinHoursAfterPaid===720?'30天':'72小时'}}内发货</text>
     </view>
     <template is="freight-strip" data="{{open:open,policy:policy,free:shipping===0,merchant:policy.returnFreight.noReason==='merchant_reasonable_cost'}}"/>
   </block>

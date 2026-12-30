@@ -75,11 +75,15 @@ describe('Account return destinations belong to one live authentication flow',()
  });
  it('opens sign-in on purchase and restores the exact checkout selection after login',async()=>{
   await import('../../apps/miniprogram/pages/product/index');
-  const original={...definition,route:'pages/product/index',data:{...structuredClone(definition.data),
-   id:product,item:{catalogBound:true,purchaseEnabled:true},selectedSku:{id:sku,purchaseEnabled:true},
-   loading:false,quantity:2,requestedCouponId:coupon}};
+  const variant={id:sku,purchaseEnabled:true,active:true,inStock:true,priceCents:29800,availableQuantity:5};
+  const original={...definition,route:'pages/product/index',setData(values:any){Object.assign(this.data,values);},
+   data:{...structuredClone(definition.data),id:product,item:{catalogBound:true,purchaseEnabled:true,variants:[variant]},
+   selectedSku:variant,loading:false,quantity:1,requestedCouponId:coupon}};
   pages=[original];
-  original.openCheckout();
+  original.buy();original.increase();
+  expect(wxMock.navigateTo).not.toHaveBeenCalled();
+  original.confirmSku();original.confirmSku();
+  expect(original.data.quantity).toBe(2);
   expect(wxMock.navigateTo).toHaveBeenCalledOnce();
   const loginUrl=wxMock.navigateTo.mock.calls[0][0].url;
   expect(loginUrl).toMatch(/^\/pages\/account\/index\?/);
