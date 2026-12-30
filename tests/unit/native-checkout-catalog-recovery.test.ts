@@ -18,7 +18,7 @@ async function checkout(query:Record<string,string>={product:'serum',sku:'sku',q
  await import('../../apps/miniprogram/pages/checkout/index');const page=mount();page.onLoad(query);page.visible=true;return page;
 }
 function deferred(){let resolve!:(value:any)=>void,reject!:(error:any)=>void;const promise=new Promise<any>((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
-const product={variants:[{id:'sku',active:true,availableQuantity:5,priceCents:1000}]};
+const product={publicationStatus:'published',qualificationStatus:'eligible',sellability:'purchasable',purchaseEnabled:true,inStock:true,variants:[{id:'sku',active:true,purchaseEnabled:true,inStock:true,availableQuantity:5,priceCents:1000}]};
 beforeEach(async()=>{
  vi.resetModules();vi.clearAllMocks();storage=new Map();
  for(const fn of Object.values(m))fn.mockReset();
@@ -124,10 +124,10 @@ describe('checkout distinguishes incomplete navigation from member authenticatio
   expect(page.data).toMatchObject({authenticationRequired:false,loading:false,syncError:''});expect(page.data.addresses).toHaveLength(1);
  });
  it.each(['quote','order'])('recovers a private %s 401 without leaving a busy or reusable quote',async(action)=>{
-  const page=await checkout();page.setData({loading:false,runtimeEnabled:true,selectedSku:product.variants[0],addresses:[{id:'address',version:1}],selectedAddressId:'address'});
+  const page=await checkout();page.setData({loading:false,runtimeEnabled:true,product,selectedSku:product.variants[0],addresses:[{id:'address',version:1}],selectedAddressId:'address'});
   const rejected=async()=>{app.globalData.sessionToken='';throw {status:401,code:'AUTH_REQUIRED',title:'Bearer session required'};};
   if(action==='quote'){m.quote.mockImplementation(rejected);await page.requestQuote();}
-  else {page.setData({quote:{id:quoteId(),expiresAt:new Date(Date.now()+60000).toISOString(),serverTime:new Date().toISOString()}});m.order.mockImplementation(rejected);await page.confirmOrder();}
+  else {page.setData({quote:{id:quoteId(),item:{skuId:'sku'},quantity:2,unitPriceCents:1000,expiresAt:new Date(Date.now()+60000).toISOString(),serverTime:new Date().toISOString()}});m.order.mockImplementation(rejected);await page.confirmOrder();}
   expect(page.data).toMatchObject({authenticationRequired:true,busy:false,quote:null,addresses:[],runtimeEnabled:false});
   expect(page.data.syncError).toContain('重新登录');
  });
@@ -140,7 +140,7 @@ describe('checkout distinguishes incomplete navigation from member authenticatio
 describe('explicit checkout points choice uses only a freshly confirmed server quote',()=>{
  function quote(points=0,maximum:number|undefined=850){return {id:quoteId(points),pointsSpent:points,pointsMaximum:maximum,
   subtotalCents:2000,memberDiscountCents:points,shippingCents:0,totalCents:2000-points,
-  creditTenderCents:0,cashPayableCents:2000-points,quantity:2,addressId:'address',addressVersion:1,item:{skuId:'sku'},
+  creditTenderCents:0,cashPayableCents:2000-points,quantity:2,unitPriceCents:1000,addressId:'address',addressVersion:1,item:{skuId:'sku'},
   expiresAt:new Date(Date.now()+60000).toISOString(),serverTime:new Date().toISOString()};}
  async function ready(){const page=await checkout();await page.load();page.setData({runtimeEnabled:true});
   m.quote.mockImplementation(async(body:any)=>quote(body.points??0));await page.requestQuote();return page;}

@@ -16,7 +16,7 @@ async function checkout(query:Record<string,string>={product:'serum',sku:'sku',q
  await import('../../apps/miniprogram/pages/checkout/index');const page=mount();page.onLoad(query);page.visible=true;return page;
 }
 function deferred(){let resolve!:(value:any)=>void,reject!:(error:any)=>void;const promise=new Promise<any>((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
-const product={variants:[{id:'sku',active:true,availableQuantity:5,priceCents:19800}]};
+const product={publicationStatus:'published',qualificationStatus:'eligible',sellability:'purchasable',purchaseEnabled:true,inStock:true,variants:[{id:'sku',active:true,purchaseEnabled:true,inStock:true,availableQuantity:5,priceCents:19800}]};
 beforeEach(async()=>{
  vi.resetModules();vi.clearAllMocks();storage=new Map();
  for(const fn of Object.values(m))fn.mockReset();
@@ -38,7 +38,7 @@ afterEach(()=>vi.unstubAllGlobals());
 
 const couponId='55555555-5555-4555-8555-555555555555';
 const coupon={id:couponId,name:'体验正装券',thresholdCents:19800,discountCents:2000,expiresAt:'2026-12-13T12:00:00Z',version:1};
-function serverQuote(body:any={}){const discount=body.couponId?2000:0,points=body.points??0;return {id:'quote-'+discount+'-'+points,item:{skuId:'sku'},quantity:1,addressId:'address',addressVersion:1,subtotalCents:19800,memberDiscountCents:discount+points,couponDiscountCents:discount,...(body.couponId?{couponId:body.couponId}:{}),pointsSpent:points,pointsMaximum:850,shippingCents:0,totalCents:19800-discount-points,creditTenderCents:0,cashPayableCents:19800-discount-points,expiresAt:new Date(Date.now()+60000).toISOString(),serverTime:new Date().toISOString()};}
+function serverQuote(body:any={}){const discount=body.couponId?2000:0,points=body.points??0;return {id:'quote-'+discount+'-'+points,item:{skuId:'sku'},quantity:1,unitPriceCents:19800,addressId:'address',addressVersion:1,subtotalCents:19800,memberDiscountCents:discount+points,couponDiscountCents:discount,...(body.couponId?{couponId:body.couponId}:{}),pointsSpent:points,pointsMaximum:850,shippingCents:0,totalCents:19800-discount-points,creditTenderCents:0,cashPayableCents:19800-discount-points,expiresAt:new Date(Date.now()+60000).toISOString(),serverTime:new Date().toISOString()};}
 async function ready(){const page=await checkout({product:'serum',quantity:'1'});await page.load();page.setData({runtimeEnabled:true});m.quote.mockImplementation(async(body:any)=>serverQuote(body));await page.loadCoupons();return page;}
 describe('explicit receipt coupon checkout',()=>{
  it('preserves the selected wallet coupon through the first private-state reset',async()=>{

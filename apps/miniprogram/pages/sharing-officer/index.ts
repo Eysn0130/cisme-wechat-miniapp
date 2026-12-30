@@ -9,7 +9,7 @@ import {currentChromeStyle,shouldReduceMotion} from '../../services/layout';
 import {cancelPageReads} from '../../services/page-requests';
 import {commerceContextRevision} from '../../services/commerce-command-store';
 import {catalogList} from '../../services/commerce';
-import {catalogShareCover,catalogSkuLabel,nativeCatalogImage,orderThumbnail} from '../../services/catalog';
+import {catalogEdition,catalogShareCover,catalogSkuLabel,nativeCatalogImage,orderThumbnail} from '../../services/catalog';
 import {approvedCommerceContent} from '../../services/commerce-content';
 import {sectionTabValue} from '../../services/section-tabs';
 import {beginQualificationPurchase,consumeQualificationReturn,discardQualificationPurchase,qualificationItem,qualificationPurchaseQuery} from '../../services/sharing-qualification-purchase';
@@ -48,7 +48,7 @@ function purchaseRow(r:PurchasedOrder){
   paid:officerMoney(r.paidCents),refund:r.refundCents?officerMoney(r.refundCents):'',
   lines:r.lines.map(line=>({key:line.lineNumber,name:line.productName,code:line.productCode,
    variant:catalogSkuLabel(line.productName,line.skuLabel),quantity:line.quantity,unit:officerMoney(line.unitPriceCents),
-   image:catalogShareCover(nativeCatalogImage(line.productImage),'/pages/sharing-officer/assets')}))};
+   image:catalogEdition(line.productCode)?orderThumbnail(line.productCode,null,""):catalogShareCover(nativeCatalogImage(line.productImage),'/pages/sharing-officer/assets')}))};
 }
 type AgreementIdentity={version:string;digest:string;effectiveOn:string};
 type AgreementDocument=Omit<AgreementIdentity,'effectiveOn'>&{
@@ -613,7 +613,7 @@ Page({
  async promote(e:WechatMiniprogram.TouchEvent){if(!this.data.wallet?.canShare||this.data.busy||this.data.pending)return;const product=this.data.products.find(p=>p.code===e.currentTarget.dataset.code);if(!product)return;
   const epoch=this.epoch;this.setData({busy:true,error:'',share:null,assets:null,sheet:'share',selected:product});
   try{const share=await officerCommand(this.data.memberId,'share',{productCode:product.code});if(!this.current(epoch))return;
-   const imageUrl=/\.(?:jpe?g|png)$/i.test(product.displayImage)?product.displayImage:'/assets/cisme/onboarding-pearl-seal-v1.png';
+   const imageUrl=/(?:\.(?:jpe?g|png)|\/06\/cover\.jpg\?set=2)$/i.test(product.displayImage)?product.displayImage:'/assets/cisme/onboarding-pearl-seal-v1.png';
    this.setData({share:{...share,title:product.name,productCode:product.code,imageUrl}});
    wx.showShareMenu({menus:['shareAppMessage']});
    const assets=await request<any>({path:'/v1/me/sharing-officer/share-assets',method:'POST',data:{shareId:share.shareId}});if(!this.current(epoch))return;

@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createQuoteClock } from "../../apps/miniprogram/services/checkout-state";
 import { productEditableRevision } from "../../apps/miniprogram/services/product-draft-state";
 
+const checkoutSku={id:"synthetic-sku",active:true,inStock:true,purchaseEnabled:true,availableQuantity:4,priceCents:1200};
+const checkoutSelection={product:{publicationStatus:'published',qualificationStatus:'eligible',sellability:'purchasable',purchaseEnabled:true,inStock:true,variants:[checkoutSku]},selectedSku:checkoutSku,quantity:1};
+const checkoutItem={item:{skuId:checkoutSku.id},quantity:1,unitPriceCents:1200};
 const requestMock = vi.hoisted(() => vi.fn());
 const flushVisitsMock = vi.hoisted(() => vi.fn());
 const requireMemberAccessMock = vi.hoisted(() => vi.fn(() => true));
@@ -233,7 +236,7 @@ describe("U0 native page lifecycle regressions", () => {
 
   it("invalidates a retained quote when an edited address returns with a new version", async () => {
     const product = {
-      id: "product-1", productId: "product-1", variants: [{ id: "sku-1", active: true, availableQuantity: 5, priceCents: 26900 }]
+      id: "product-1", productId: "product-1", ...checkoutSelection.product, variants: [{...checkoutSku,id:"sku-1",availableQuantity:5,priceCents:26900}]
     };
     requestMock
       .mockResolvedValueOnce(product)
@@ -256,7 +259,7 @@ describe("U0 native page lifecycle regressions", () => {
     requestMock.mockResolvedValueOnce({id:checkoutMemberId}).mockRejectedValueOnce({ code: "QUOTE_STALE" });
     await vi.importActual("../../apps/miniprogram/pages/checkout/index");
     const page = mountedPage(capturedPage!, {
-      quote: { id: checkoutQuoteId, expiresAt: "2026-09-12T01:00:00.000Z", serverTime: "2026-09-12T00:00:00.000Z" },
+      ...checkoutSelection,quote: { ...checkoutItem,id: checkoutQuoteId, expiresAt: "2026-09-12T01:00:00.000Z", serverTime: "2026-09-12T00:00:00.000Z" },
       quoteClock: createQuoteClock("2026-09-12T01:00:00.000Z", "2026-09-12T00:00:00.000Z"), busy: false, loading: false, runtimeEnabled: true
     }, { requestEpoch: 4, mounted: true, visible: true, countdownTimer: null });
     page.load = vi.fn();
@@ -274,7 +277,7 @@ describe("U0 native page lifecycle regressions", () => {
       .mockImplementationOnce(() => new Promise((resolve) => { resolveCreate = resolve; }));
     await vi.importActual("../../apps/miniprogram/pages/checkout/index");
     const page = mountedPage(capturedPage!, {
-      quote: { id: checkoutQuoteId, expiresAt: "2099-09-12T01:00:00.000Z", serverTime: "2099-09-12T00:00:00.000Z" },
+      ...checkoutSelection,quote: { ...checkoutItem,id: checkoutQuoteId, expiresAt: "2099-09-12T01:00:00.000Z", serverTime: "2099-09-12T00:00:00.000Z" },
       quoteClock: createQuoteClock("2099-09-12T01:00:00.000Z", "2099-09-12T00:00:00.000Z"), busy: false, loading: false, runtimeEnabled: true
     }, { requestEpoch: 5, mounted: true, visible: true, countdownTimer: null });
 
@@ -287,13 +290,13 @@ describe("U0 native page lifecycle regressions", () => {
 
   it("submits the sourced quote without waiting on client visit recovery", async () => {
     const source = { shareId: "a".repeat(32), visitKey: "synthetic-product-visit" };
-    const quote = { id: checkoutQuoteId, expiresAt: "2099-09-12T01:00:00.000Z", serverTime: "2099-09-12T00:00:00.000Z",
+    const quote = { ...checkoutItem,id: checkoutQuoteId, expiresAt: "2099-09-12T01:00:00.000Z", serverTime: "2099-09-12T00:00:00.000Z",
       subtotalCents: 1200, memberDiscountCents: 0, shippingCents: 0, totalCents: 1200, creditTenderCents: 0, cashPayableCents: 1200 };
     requestMock.mockResolvedValueOnce(quote).mockResolvedValueOnce({ id: checkoutMemberId })
       .mockResolvedValueOnce({ id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", lines: [] });
     await vi.importActual("../../apps/miniprogram/pages/checkout/index");
     const page = mountedPage(capturedPage!, { loading: false, runtimeEnabled: true,
-      selectedSku: {id:"synthetic-sku",priceCents:1200},addresses:[{id:"synthetic-address",version:1}],selectedAddressId:"synthetic-address" },
+      ...checkoutSelection,addresses:[{id:"synthetic-address",version:1}],selectedAddressId:"synthetic-address" },
       { mounted: true, visible: true, sharingSource: source });
 
     await page.requestQuote();

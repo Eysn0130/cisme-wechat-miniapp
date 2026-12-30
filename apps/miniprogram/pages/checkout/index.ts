@@ -43,6 +43,18 @@ function problemCopy(error: unknown): string {
   return known[problem.code ?? ""] ?? "操作未完成，请重试或联系客服。";
 }
 
+// Product inStock reflects only the first active SKU. A different sellable
+// variant must remain selectable even if the default variant is sold out.
+function sellable(product: CatalogProduct, sku: CatalogSku, quantity=1): boolean {
+  const first=product.variants.find(item=>item.active);
+  return product.publicationStatus==="published" && product.qualificationStatus==="eligible" &&
+    product.purchaseEnabled===true && product.sellability==="purchasable" &&
+    (product.inStock===true || (first?.inStock===false && first.id!==sku.id)) &&
+    sku.active===true && sku.purchaseEnabled===true && sku.inStock===true &&
+    Number.isSafeInteger(sku.availableQuantity) && Number.isSafeInteger(quantity) &&
+    quantity>=1 && quantity<=99 && sku.availableQuantity>=quantity;
+}
+
 function currentSessionToken(): string { return getApp<IAppOption>().globalData.sessionToken; }
 function validProductCode(value: string): boolean { return /^[a-z0-9][a-z0-9-]{2,63}$/.test(value); }
 function creditCents(value:string){const parts=/^(\d{1,8})(?:\.(\d{1,2}))?$/.exec(value.trim());
@@ -167,18 +179,21 @@ Page({
       if(recovery){this.stopCountdown();this.setData({recoveryQuoteId:recovery,loading:false,error:"上一笔订单结果待确认。"});return;}
       this.setData({recoveryQuoteId:""});
       // A public catalog failure must not be mistaken for an expired member session.
-      const productRead = catalogDetail(this.data.productCode).catch(() => { throw { code: "CATALOG_READ_UNAVAILABLE" }; });
+      const productRead = catalogDetail(this.data.productCode).catch(error => {
+        throw {code:error?.status===404||error?.code==="CATALOG_PRODUCT_NOT_FOUND"?"CATALOG_PRODUCT_NOT_SELLABLE":"CATALOG_READ_UNAVAILABLE"};
+      });
       const [rawProduct, addressBook, runtimeResponse] = await Promise.all([productRead, memberAddresses(), orderRuntimeStatus()]);
       const product={...rawProduct,image:nativeCatalogImage(rawProduct.image),
-        variants:rawProduct.variants.map(sku=>({...sku,label:catalogSkuLabel(rawProduct.name,sku.label)||sku.label}))};
+        variants:rawProduct.variants.map(sku=>({...sku,purchaseEnabled:sellable(rawProduct,sku),label:catalogSkuLabel(rawProduct.name,sku.label)||sku.label}))};
       const runtime=validateRuntime(runtimeResponse);
       const credit=runtime.isolatedCreditCheckoutAvailable?await isolatedCreditSummary().catch(()=>null):null;
       if (!requestStillOwned(this.ownership(), epoch, ownerToken) || attempt !== this.loadAttempt) return;
       const requested=this.data.requestedSkuId;
-      const selected = (requested?product.variants.find(item=>item.id===requested&&item.active)
-        :product.variants.find(item=>item.active&&item.purchaseEnabled)??product.variants.find(item=>item.active))??null;
-      const effectiveQuantity = selected ? Math.min(this.data.quantity, Math.max(1, selected.availableQuantity)) : 1;
-      const changedSku=requested&&!selected?'原规格暂不可用，请重新选择。':'';
+      const candidate=requested?product.variants.find(item=>item.id===requested):product.variants.find(item=>item.purchaseEnabled);
+      const selected=candidate?.purchaseEnabled?candidate:null;
+      const effectiveQuantity = selected ? Math.min(this.data.quantity,selected.availableQuantity) : this.data.quantity;
+      const changedSku=selected?"":product.sellability==="out_of_stock"||candidate?.inStock===false||candidate?.availableQuantity===0
+        ?"当前缺货，请选择其他规格或商品。":requested?"原规格暂不可用，请重新选择。":"商品当前不可售，请返回商城选择。";
       const changedQuantity=selected&&effectiveQuantity!==this.data.quantity?'库存已变化，请确认当前数量。':'';
       const addresses = addressBook.addresses.map(checkoutAddressView);
       const current = addresses.find((item) => item.id === this.data.selectedAddressId);
@@ -192,9 +207,9 @@ Page({
         current.version===this.data.addresses.find(item=>item.id===current.id)?.version &&
         (!this.data.creditInput||credit)
       );
-      const quoteStillMatches = !this.data.quote ? retryMatches : Boolean(
+      const quoteStillMatches = !changedQuantity && (!this.data.quote ? retryMatches : Boolean(
         selected && quoteAddress &&
-        selected.id === this.data.quote.item.skuId &&
+        selected.id === this.data.quote.item?.skuId &&
         selected.priceCents===this.data.quote.unitPriceCents &&
         effectiveQuantity === this.data.quote.quantity &&
         (this.data.quote.pointsSpent??0)===this.data.pointsInput &&
@@ -203,7 +218,7 @@ Page({
         this.data.quote.creditTenderCents===(this.data.creditInput?creditCents(this.data.creditInput):0) &&
         quoteAddress.version === this.data.quote.addressVersion &&
         preferred?.id === quoteAddress.id
-      );
+      ));
       const publicPatch = {
         product, selectedSku: selected, requestedSkuId: requested || selected?.id || "",
         quantity: effectiveQuantity,
@@ -217,24 +232,38 @@ Page({
         unitPriceYuan: selected ? centsToYuan(selected.priceCents) : "", loading: false,
         syncError: addressBook.enabled ? "" : "收货地址暂时无法使用，请稍后重试。"
       };
+      if (!selected) {
+        this.couponAttempt++;
+        this.invalidateQuote({...publicPatch,couponSheetOpen:false,eligibleCoupons:[],couponState:"idle",couponError:""});
+        this.setData({error:runtime.orderFlowEnabled?changedSku:""});
+        return;
+      }
       if (!quoteStillMatches) {
         this.stopCountdown();
-        this.setData({ ...invalidateCheckoutQuote(this.data, {...publicPatch,pointsInput:0,pointsMaximum:null,fulfillmentOpen:false}, true), quoteExpired: false, error: changedSku||changedQuantity||"地址或商品已变化，请重新确认金额。" });
+        this.setData({ ...invalidateCheckoutQuote(this.data, {...publicPatch,pointsInput:0,pointsMaximum:null,fulfillmentOpen:false}, true), quoteExpired: false, error: changedQuantity||"地址或商品已变化，请重新确认金额。" });
       } else {
-        this.setData({...publicPatch,...(changedSku||changedQuantity?{error:changedSku||changedQuantity}:{})});
+        this.setData({...publicPatch,...(this.data.selectedSku?{}:{error:""})});
         if (this.data.quote && this.data.quoteClock) this.startCountdown(this.data.quoteClock);
       }
       void this.loadCoupons();
     } catch (error) {
       if (attempt === this.loadAttempt && this.authenticationFailure(error, epoch, ownerToken)) return;
-      if (requestStillOwned(this.ownership(), epoch, ownerToken) && attempt === this.loadAttempt) this.setData({ loading: false, syncError: problemCopy(error) });
+      if (requestStillOwned(this.ownership(), epoch, ownerToken) && attempt === this.loadAttempt) {
+        this.couponAttempt++;
+        if(!this.data.recoveryQuoteId)this.invalidateQuote({couponSheetOpen:false,
+          ...((error as {code?:string})?.code==="CATALOG_PRODUCT_NOT_SELLABLE"?{selectedSku:null,product:null}:{})});
+        this.setData({ loading: false, syncError: problemCopy(error) });
+      }
     }
   },
   invalidateQuote(patch: WechatMiniprogram.IAnyObject = {}, preserveError = false) {
     this.stopCountdown();
     this.setData({ ...invalidateCheckoutQuote(this.data, {pointsInput:0,pointsMaximum:null,fulfillmentOpen:false,...patch}, preserveError), quoteExpired: false });
   },
-  checkoutBlocked() { return this.data.busy || this.data.loading || this.data.navigating || Boolean(this.data.recoveryQuoteId)||Boolean(this.data.syncError)||Boolean(this.data.couponId)&&this.data.couponState!=='ready'; },
+  checkoutBlocked(changingSku=false) {
+    return this.data.busy || this.data.loading || this.data.navigating || Boolean(this.data.recoveryQuoteId) ||
+      Boolean(this.data.syncError) || !changingSku&&Boolean(this.data.couponId)&&this.data.couponState!=="ready";
+  },
   async retryLoad() {
     if(this.data.rewardMode){if(!currentSessionToken()){resumeAuthentication(`/pages/checkout/index?rewardVoucher=${this.data.rewardVoucherId}${this.data.rewardFromCare?'&from=care':''}`);return;}this.setData({rewardActive:true,authenticationRequired:false});this.selectComponent?.('#reward-checkout')?.load?.();return;}
     if (!this.mounted || this.data.busy || this.data.loading || this.data.navigating) return;
@@ -258,10 +287,10 @@ Page({
     await this.load();
   },
   selectSku(event: WechatMiniprogram.TouchEvent) {
-    if (this.checkoutBlocked()) return;
+    if (this.checkoutBlocked(true)) return;
     const sku = this.data.product?.variants.find((item) => item.id === String(event.currentTarget.dataset.id));
-    if (!sku || !sku.active) return;
-    this.invalidateQuote({ selectedSku: sku, requestedSkuId: sku.id, quantity: Math.min(this.data.quantity, Math.max(1, sku.availableQuantity)), unitPriceYuan: centsToYuan(sku.priceCents) });
+    if (!sku || !this.data.product || !sellable(this.data.product,sku)) return;
+    this.invalidateQuote({ selectedSku: sku, requestedSkuId: sku.id, quantity: Math.min(this.data.quantity,sku.availableQuantity), unitPriceYuan: centsToYuan(sku.priceCents) });
     void this.loadCoupons();
   },
   decrease() { if (!this.checkoutBlocked() && this.data.quantity > 1) {this.invalidateQuote({ quantity: this.data.quantity - 1 });void this.loadCoupons();} },
@@ -277,10 +306,18 @@ Page({
     this.setData({ navigating: true });
     wx.navigateTo({ url: "/pages/settings/index?section=addresses", fail: () => this.setData({ navigating: false }) });
   },
+  verifySelection(quote?:CheckoutQuote) {
+    const {product,selectedSku:sku,quantity}=this.data;
+    const current=product?.variants.find(item=>item.id===sku?.id);
+    if(product&&sku&&current&&current.priceCents===sku.priceCents&&sellable(product,sku,quantity)&&sellable(product,current,quantity)&&
+       (!quote||(quote.item?.skuId===sku.id&&quote.quantity===quantity&&quote.unitPriceCents===sku.priceCents)))return true;
+    this.invalidateQuote({syncError:"商品或库存已变化，请重新加载。"});
+    return false;
+  },
   async requestQuote() {
     const sku = this.data.selectedSku;
     const address = this.data.addresses.find((item) => item.id === this.data.selectedAddressId);
-    if (this.checkoutBlocked() || !sku || !address) return;
+    if (this.data.rewardMode || this.checkoutBlocked() || !this.verifySelection() || !sku || !address) return;
     if (!this.data.runtimeEnabled) { this.setData({ error: "下单暂未开放，可先查看商品。" }); return; }
     const credit=this.data.creditInput?creditCents(this.data.creditInput):0;
     if(!Number.isSafeInteger(credit)||credit<0||credit>this.data.creditAvailableCents||
@@ -294,6 +331,7 @@ Page({
       const quote = await createCheckoutQuote({ skuId: sku.id, quantity: this.data.quantity,
         addressId: address.id, addressVersion: address.version,...(credit?{creditCents:credit}:{}),...(this.data.pointsInput?{points:this.data.pointsInput}:{}),...(this.data.couponId?{couponId:this.data.couponId}:{}),...(this.sharingSource?{sharingSource:this.sharingSource}:{}) }, quoteKey);
       if (!requestStillOwned(this.ownership(), epoch, ownerToken)) return;
+      if(!this.verifySelection(quote))return;
       const quoteClock = createQuoteClock(quote.expiresAt, quote.serverTime);
       this.setData({
         quote, quoteView:quote, v4Freight:!!catalogEdition(quote.item?.productCode)&&quote.fulfillmentPolicy?.returnFreight?.noReason==="merchant_reasonable_cost", quoteClock, quoteExpired: false, subtotalYuan: centsToYuan(quote.subtotalCents),
@@ -307,7 +345,11 @@ Page({
       this.startCountdown(quoteClock);
     } catch (error) {
       if (this.authenticationFailure(error, epoch, ownerToken)) return;
-      if (requestStillOwned(this.ownership(), epoch, ownerToken)) this.setData({ quoteView:null, error: problemCopy(error) });
+      if (requestStillOwned(this.ownership(), epoch, ownerToken)) {
+        if (["INVENTORY_NOT_AVAILABLE","CATALOG_PRODUCT_NOT_SELLABLE","CATALOG_SKU_NOT_FOUND"].includes((error as {code?:string})?.code??""))
+          this.invalidateQuote({syncError:problemCopy(error),selectedSku:null});
+        else this.setData({ quoteView:null, error: problemCopy(error) });
+      }
     } finally { if (requestStillOwned(this.ownership(), epoch, ownerToken)) this.setData({ busy: false }); }
   },
   refreshQuote() {
@@ -356,7 +398,7 @@ Page({
     const quote = this.data.quote,recovery=this.data.recoveryQuoteId;
     if(recovery){if(this.data.busy||this.data.loading||this.data.navigating||!currentSessionToken())return;}
     else{
-      if (this.checkoutBlocked() || !quote) return;
+      if (this.checkoutBlocked() || !quote || !this.verifySelection(quote)) return;
       if (!this.data.runtimeEnabled) { this.setData({ error: "下单暂未开放，可先查看商品。" }); return; }
       if (this.data.quoteExpired || quoteClockView(this.data.quoteClock ?? createQuoteClock(quote.expiresAt, quote.serverTime)).expired) { this.refreshQuote(); return; }
     }
