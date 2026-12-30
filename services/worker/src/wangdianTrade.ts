@@ -13,14 +13,21 @@ export type WdtOrder = {
   shipping_cents: Cents; total_cents: Cents; credit_tender_cents: Cents;
 };
 export type WdtLine = {
-  line_number: number; sku_code: string; product_name: string; quantity: number; unit_price_cents: number;
+  line_number: number; sku_code: string; product_code?: string; product_name: string; quantity: number; unit_price_cents: number;
   line_subtotal_cents: Cents; line_discount_cents: Cents; line_total_cents: Cents; credit_tender_cents: Cents;
 };
 export type WdtRecipient = Pick<AddressPayload, 'recipientName' | 'phone' | 'province' | 'city' | 'district' | 'detail'>;
 type Payment = Pick<ShippingBinding, 'merchantOrderNumber' | 'payerTotalCents' | 'verifiedDiscount'>;
 type Product = { goodsId: string; specId: string; specNo: string };
+type PickLine = Product & { name: string; quantity: number };
 /** gifts is mandatory. [] explicitly means that CISME sends only the purchased SKU. */
-export type WdtSku = Product & { gifts: readonly (Product & { name: string; quantity: number })[] };
+export type WdtSku = Product & {
+  gifts: readonly PickLine[];
+  offer?: {
+    productCode:string; unitPriceCents:number; primaryName:string;
+    parts:readonly PickLine[]; giftBasis:'order'|'unit';
+  };
+};
 type Item = {
   oid: string; goods_id: string; spec_id: string; spec_no: string; goods_name: string;
   num: number; status: 30; refund_status: 0; price: string;
@@ -110,18 +117,36 @@ export function buildWdtTrade(order: WdtOrder, lines: readonly WdtLine[], addres
   for (const [index, { line, off, lineId }] of rows.entries()) {
     const sku = Object.hasOwn(mapping, line.sku_code) && mapping[line.sku_code];
     check(sku && Array.isArray(sku.gifts), 'WDT_MAPPING_REQUIRED');
+    const offer = sku.offer;
+    if (offer) {
+      // Checkout sells a single SKU in a chosen quantity. Refuse a mixed
+      // promotion rather than silently applying several order-level gifts.
+      check(rows.length === 1 && line.product_code === offer.productCode
+        && line.unit_price_cents === offer.unitPriceCents, 'WDT_OFFER_MISMATCH');
+    } else {
+      check(!line.product_code?.startsWith('aigerong-v4-')
+        && !line.sku_code.startsWith('AIGERONG_V4_'), 'WDT_OFFER_MISMATCH');
+    }
     const couponPart = coupons && coupons[index]!.allocatedDiscountCents;
     const channelPart = channel && channel[index]!.allocatedDiscountCents;
-    items.push(item(sku, lineId, line.product_name, line.quantity, line.unit_price_cents,
+    // Charge the bundle once. Extra purchased components have zero *additional*
+    // price, but their B identities require them on physical returns. Persist
+    // gift basis in the OID too, so claims use the original picks after upgrades.
+    items.push(item(sku, lineId, offer?.primaryName ?? line.product_name, line.quantity, line.unit_price_cents,
       off - couponPart, couponPart + channelPart));
-    check(items.length + sku.gifts.length <= 200, 'WDT_TOO_MANY_ITEMS');
-    const seen = new Set<string>();
-    for (const [i, gift] of sku.gifts.entries()) {
-      check(gift && Number.isInteger(gift.quantity) && gift.quantity > 0 && gift.quantity <= 99
-        && !seen.has(gift.specNo), 'WDT_GIFT_INVALID');
-      seen.add(gift.specNo);
-      items.push(item(gift, lineId + 'G' + (i + 1), gift.name, gift.quantity * line.quantity, 0, 0, 0));
-    }
+    const seen = new Set([sku.specNo]);
+    const add = (parts:readonly PickLine[], kind:'B'|'G'|'P') => {
+      check(items.length + parts.length <= 200, 'WDT_TOO_MANY_ITEMS');
+      for (const [i, part] of parts.entries()) {
+        check(part && Number.isInteger(part.quantity) && part.quantity > 0 && part.quantity <= 99
+          && !seen.has(part.specNo), 'WDT_GIFT_INVALID');
+        seen.add(part.specNo);
+        const num = part.quantity * (kind === 'P' ? 1 : line.quantity);
+        items.push(item(part, lineId + kind + (i + 1), part.name, num, 0, 0, 0));
+      }
+    };
+    if (offer) add(offer.parts,'B');
+    add(sku.gifts,offer?.giftBasis==='order'?'P':'G');
   }
   // logistics_sync_query.oids is varchar(208). The current one-parcel worker
   // must be able to verify the entire set of line IDs in a single receipt.

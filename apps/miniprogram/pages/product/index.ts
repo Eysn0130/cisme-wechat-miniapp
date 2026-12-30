@@ -6,7 +6,7 @@ import { cancelPageReads } from "../../services/page-requests";
 import {retainReadPresentation} from "../../services/read-presentation";
 import {catalogShareCover,nativeCatalogImage} from "../../services/catalog";
 import {catalogDetail} from "../../services/commerce";
-import {approvedCommerceContent,catalogGalleryPhoto,commercePresentation,type ProductMedia} from "../../services/commerce-content";
+import {approvedCommerceContent,catalogGalleryPhoto,commercePresentation,productDetailImages,type ProductMedia,type ProductDetailImage} from "./product-details";
 import {requireMemberAccess} from "../../services/api";
 import {currentChromeStyle,shouldReduceMotion} from "../../services/layout";
 import {CampaignRotation} from "../../services/campaign-rotation";
@@ -14,7 +14,7 @@ import {formatCnyCents} from "../../services/presentation";
 import {prepareShareDetails,registerIncomingShare} from "../../services/share";
 import {commerceContextRevision} from "../../services/commerce-command-store";
 import {qualificationPurchaseQuery} from "../../services/sharing-qualification-purchase";
-import {productDetailImages,type ProductDetailImage} from "./product-details";
+import {editionMedia} from "./v4-media";
 import {productGalleryPreviewUrls} from "./gallery-preview";
 
 function validProductCode(value:string){return /^[a-z0-9][a-z0-9-]{2,63}$/.test(value);}
@@ -59,11 +59,11 @@ Page({
     this.setData({loadAttempt:attempt,...(!preserve?{item:null,catalog:null}:{}),shareId:"",officerShareId:"",loading:true,navigating:false,errorKind:"none",errorTitle:"",error:""});
     if(!preserve)this.clearGalleryRotation();
     if(!validProductCode(this.data.id)){this.setData({loading:false,errorKind:"selection",errorTitle:"先选一件商品",error:"请从商城选择商品，再查看详细资料。"});return;}
-    if(materials&&!preserve)this.present(null,materials,previousSku,previousQuantity);
     try{
       const detail=await catalogDetail(this.data.id,this);
       const raw=materials&&!(detail.code===materials.code&&detail.sourceKind==="admin")?null:detail;
       if(!this.data.pageAlive || this.data.loadAttempt !== attempt)return;
+      if(detail.code!==this.data.id)throw new Error("CATALOG_BINDING_INVALID");
       if(raw&&formatCnyCents(raw.price)===null)throw new Error("CATALOG_PRICE_INVALID");
       this.present(raw,materials,previousSku,previousQuantity);this.setData({loading:false});
       if(this.data.item){
@@ -93,8 +93,8 @@ Page({
     }catch(error){
       if(!this.data.pageAlive||this.data.loadAttempt!==attempt)return;
       const problem=error as {status?:number;code?:string};const missing=problem.status===404&&problem.code==="CATALOG_PRODUCT_NOT_FOUND";
-      if(materials){this.present(null,materials,previousSku,previousQuantity);this.setData({loading:false,error:"开售与库存信息暂未更新，请重试。"});}
-      else this.setData({item:null,catalog:null,loading:false,errorKind:missing?"missing":"load",errorTitle:missing?"这件商品暂不可用":"商品资料暂时未同步",error:missing?"商品已下架或暂不可见，请返回商城选择。":"商品资料暂时无法加载，请检查网络后重试。"});
+      this.clearGalleryRotation();
+      this.setData({item:null,catalog:null,selectedSku:null,selected:false,gallery:[],details:[],loading:false,errorKind:missing?"missing":"load",errorTitle:missing?"这件商品暂不可用":"商品资料暂时未同步",error:missing?"商品已下架或暂不可见，请返回商城选择。":"商品资料暂时无法加载，请检查网络后重试。"});
     }
   },
   present(raw:any,materials:ReturnType<typeof approvedCommerceContent>,previousSku:string,previousQuantity:number){
@@ -107,12 +107,13 @@ Page({
     // Keep the approved offer intact when it already names the gift. Avoid showing that gift twice.
     const offer=product.subtitle||'';
     const includesGift=!!materials?.gift&&offer.replace(/\s/g,'').includes(materials.gift.replace(/\s/g,''));
-    const item={...product,variants,selectorOffer:includesGift?offer:materials?.gift||'',showSubtitle:!!offer&&!includesGift};
+    const item={...product,variants,selectorOffer:product.edition?product.description:includesGift?offer:materials?.gift||'',showSubtitle:!!offer&&!includesGift};
     const previous=item.variants.find(s=>s.id===previousSku&&s.active&&s.purchaseEnabled);
     const selectedSku=previous??item.variants.find(s=>s.active&&s.purchaseEnabled)??item.variants.find(s=>s.active)??null;
     const quantity=Math.max(1,Math.min(previousQuantity,99,Math.max(1,selectedSku?.availableQuantity??1)));
     // Reserve the first photo’s canvas before loading. Changing slides never moves the price or detail anchors.
-    const gallery=materials?.gallery??[catalogGalleryPhoto(item.image,item.name)];
+    const media=product.edition?editionMedia(product.edition,item.image,item.name):null;
+    const gallery=media?.gallery??materials?.gallery??[catalogGalleryPhoto(item.image,item.name)];
     const sameGallery=this.data.item?.code===item.code&&gallery.every((photo,index)=>photo.src===this.data.gallery[index]?.src)
       &&gallery.length===this.data.gallery.length;
     const galleryIndex=sameGallery?this.data.galleryIndex:0;
@@ -123,8 +124,9 @@ Page({
       this.galleryRotation=rotation;
       this.resumeGallery();
     }
-    const selected=this.data.selected&&Boolean(previous)&&quantity===previousQuantity;
-    this.setData({item,catalog:{items:[item]},gallery,galleryIndex,details:materials?productDetailImages(materials.code):[],selectedSku,quantity,selected,errorKind:"none"},()=>{
+    const selected=this.data.selected&&previous?.priceCents===this.data.selectedSku?.priceCents&&Boolean(previous)&&quantity===previousQuantity;
+    const details=media?.details??(materials?productDetailImages(materials.code):[]);
+    this.setData({item,catalog:{items:[item]},gallery,galleryIndex,details,selectedSku,quantity,selected,errorKind:"none"},()=>{
       if(rotation&&rotation===this.galleryRotation)this.observeGallery(rotation);
       if(this.requestedReviews){
         this.requestedReviews=false;
@@ -154,7 +156,10 @@ Page({
   },
   galleryImageResult(event:WechatMiniprogram.CustomEvent,ready:boolean){
     const {index,src}=event.currentTarget.dataset;
-    if(this.data.gallery[index]?.src===src)this.galleryRotation?.setReady(index,ready);
+    if(this.data.gallery[index]?.src===src){
+      this.galleryRotation?.setReady(index,ready);
+      if(!ready)this.setData({[`gallery[${index}].failed`]:true});
+    }
     this.syncAnchor();
   },
   galleryImageLoad(event:WechatMiniprogram.CustomEvent){this.galleryImageResult(event,true);},
@@ -169,10 +174,19 @@ Page({
   },
   galleryFinish(event:WechatMiniprogram.CustomEvent<{current:number}>){this.galleryRotation?.finished(event.detail.current);},
   selectGallery(event:WechatMiniprogram.TouchEvent){this.galleryRotation?.select(Number(event.currentTarget.dataset.index));},
-  previewGallery(){return this.previewProductPhotos(this.data.gallery,this.data.galleryIndex);},
+  detailImageError(event:WechatMiniprogram.CustomEvent){
+    const {index,src}=event.currentTarget.dataset;
+    if(this.data.details[index]?.src===src)this.setData({[`details[${index}].failed`]:true});
+  },
+  previewGallery(){
+    const index=this.data.galleryIndex;
+    if(this.data.gallery[index]?.failed)this.setData({[`gallery[${index}].failed`]:false});
+    return this.previewProductPhotos(this.data.gallery,index);
+  },
   previewDetail(event:WechatMiniprogram.TouchEvent){
     const {details}=this.data;
     const index=details.findIndex(photo=>photo.src===event.currentTarget.dataset.src);
+    if(details[index]?.failed)this.setData({[`details[${index}].failed`]:false});
     if(index>=0)return this.previewProductPhotos(details,index);
   },
   async previewProductPhotos(photos:ProductMedia[],index:number){
@@ -195,7 +209,7 @@ Page({
   selectSku(event:WechatMiniprogram.TouchEvent){if(this.data.loading||this.data.navigating)return;const sku=this.data.item?.variants.find((s:any)=>s.id===String(event.currentTarget.dataset.id));if(!sku?.active||!sku.inStock)return;this.setData({draftSku:sku,draftQuantity:Math.max(1,Math.min(this.data.draftQuantity,sku.availableQuantity||1))});},
   decrease(){if(this.data.draftQuantity>1)this.setData({draftQuantity:this.data.draftQuantity-1});},
   increase(){const maximum=Math.min(99,this.data.draftSku?.availableQuantity??0);if(this.data.draftQuantity<maximum)this.setData({draftQuantity:this.data.draftQuantity+1});},
-  confirmSku(){if(!this.data.draftSku?.active||!this.data.draftSku.inStock)return;this.setData({selectedSku:this.data.draftSku,quantity:this.data.draftQuantity,selected:true});this.closeSku();},
+  confirmSku(){if(!this.data.item?.purchaseEnabled||!this.data.draftSku?.purchaseEnabled||!this.data.draftSku.active||!this.data.draftSku.inStock)return;this.setData({selectedSku:this.data.draftSku,quantity:this.data.draftQuantity,selected:true});this.closeSku();},
   buy(){if(this.data.selected&&this.data.selectedSku?.purchaseEnabled)this.openCheckout();else this.openSku();},
   openCheckout(){
     const sku=this.data.selectedSku;

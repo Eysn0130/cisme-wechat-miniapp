@@ -1,9 +1,21 @@
-import {campaignEssenceCode} from './home-campaign';
 import {commerceContextRevision,commerceUuid} from './commerce-command-store';
 import {clientOperationKey} from './orders';
+import {catalogCover,nativeCatalogImage} from './catalog';
+import {formatCnyCents} from './presentation';
+import {campaignEssenceCode} from './home-campaign';
+
+export function qualificationItem(q?:{productCode?:string;priceCents?:number}){
+ const code=q?.productCode,cents=q?.priceCents;
+ if(typeof cents!=='number'||!Number.isSafeInteger(cents)||cents<=0)return null;
+ const price='¥'+formatCnyCents(cents);
+ if(code===campaignEssenceCode)return {code,price,name:'精华套组',image:'/pages/sharing-officer/assets/qualifying-essence-set.jpg'};
+ if(code==='aigerong-v4-05')return {code,price,name:'净护养三件套',image:nativeCatalogImage(catalogCover('05'))};
+ return null;
+}
 
 type QualificationPurchase = {
  key:string;
+ productCode:string;
  memberId:string;
  origin:object;
  session:string;
@@ -22,16 +34,16 @@ function activePurchase(key:string){
  return purchase;
 }
 
-export function beginQualificationPurchase(origin:object,memberId:string){
+export function beginQualificationPurchase(origin:object,memberId:string,productCode:string){
  const session=getApp<IAppOption>().globalData.sessionToken;
- if(!session||!memberId)return '';
+ if(!session||!memberId||!productCode)return '';
  const key=clientOperationKey('sharing-qualification');
- purchase={key,memberId,origin,session,context:commerceContextRevision(),orderId:'',completed:false};
+ purchase={key,productCode,memberId,origin,session,context:commerceContextRevision(),orderId:'',completed:false};
  return key;
 }
 
 export function qualificationPurchaseQuery(key:string,productCode:string){
- return productCode===campaignEssenceCode&&activePurchase(key)
+ return productCode&&productCode===activePurchase(key)?.productCode
   ? '&sharingQualification='+encodeURIComponent(key) : '';
 }
 
@@ -50,6 +62,10 @@ function activeQualificationOrder(key:string,orderId:string){
 
 export function qualificationOrderOwner(key:string,orderId:string){
  return activeQualificationOrder(key,orderId)?.memberId??null;
+}
+
+export function qualificationOrderProduct(key:string,orderId:string){
+ return activeQualificationOrder(key,orderId)?.productCode;
 }
 
 export function qualificationReturnDistance(key:string,orderId:string,detail:object){

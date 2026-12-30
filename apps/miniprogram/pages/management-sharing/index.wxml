@@ -99,7 +99,7 @@
       <view class="officer-review-fact"><text>取消原因</text><text class="officer-review-caution">{{review.previousTermination.reason}}</text></view>
      </block>
      <view wx:if="{{!review.accountActive}}" class="officer-review-fact"><text>账号状态</text><text class="officer-review-caution">当前不可开通</text></view>
-     <view class="officer-review-fact"><text>精华套组</text><text class="{{review.qualificationMet?'':'officer-review-caution'}}">{{review.qualificationMet?'已购至少 1 组':'条件未达成'}}</text></view>
+     <view class="officer-review-fact"><text>指定商品</text><text class="{{review.qualificationMet?'':'officer-review-caution'}}">{{review.qualificationMet?'已购至少 1 组':'条件未达成'}}</text></view>
     </block>
     <block wx:elif="{{selected.state==='promotion_only'}}">
      <view wx:if="{{selected.date}}" class="officer-review-fact"><text>授权时间</text><text>{{selected.date}}</text></view>

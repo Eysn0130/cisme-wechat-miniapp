@@ -17,8 +17,7 @@ import { myShipment, myTracking, myLogisticsView, confirmMyReceipt, queryMyWecha
 import { beginWechatReceiptReturn, clearWechatReceiptReturn, takeWechatReceiptReturn } from "../../services/wechat-receipt-return";
 import { currentChromeStyle, shouldReduceMotion } from "../../services/layout";
 import { supportPollDelay } from "../../services/support-thread-state";
-import { campaignEssenceCode } from "../../services/home-campaign";
-import { markQualificationCompleted, qualificationOrderOwner, qualificationReturnDistance } from "../../services/sharing-qualification-purchase";
+import { markQualificationCompleted, qualificationOrderOwner, qualificationOrderProduct, qualificationReturnDistance } from "../../services/sharing-qualification-purchase";
 const paymentLabels={wechat_pay:'微信支付',wechat_pay_and_credit:'微信支付 + 购物权益',shopping_credit:'购物权益'};
 const labels:Record<string,string>={pending_payment:"待支付",cancelled:"已取消",expired:"已超时",paid:"已支付"};
 const shipmentLabels:Record<string,string>={not_ready:"付款后安排发货",awaiting_dispatch:"待发货",shipped:"已发货",delivered:"已签收",exception:"物流异常，请联系客服"};
@@ -302,11 +301,11 @@ Page({
     if(this.data.qualificationMoment)this.setData({qualificationMoment:false});
   },
   async confirmSharingQualification(order:CommerceOrder<MemberOrderAddress>){
-    const key=this.qualificationKey,owner=qualificationOrderOwner(key,order.id);
+    const key=this.qualificationKey,owner=qualificationOrderOwner(key,order.id),code=qualificationOrderProduct(key,order.id);
     if(!owner||this.checkingQualification||this.data.qualificationMoment||this.data.closedRights||
        order.status!=='paid'||order.transactionSourceKind!=='verified_commerce'||order.cashPayableCents<=0||
        (order.refundedCents??0)>=order.totalCents||
-       !order.lines.some(line=>line.productCode===campaignEssenceCode&&line.quantity>0)||
+       !code||!order.lines.some(line=>line.productCode===code&&line.quantity>0)||
        !qualificationReturnDistance(key,order.id,this))return;
     const attempt=++this.qualificationAttempt,revision=commerceContextRevision(),token=historicalCommerceToken();
     const current=()=>this.data.visible&&this.data.pageAlive&&this.qualificationAttempt===attempt&&

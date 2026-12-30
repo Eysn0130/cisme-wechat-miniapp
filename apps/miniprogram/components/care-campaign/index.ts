@@ -12,7 +12,7 @@ const states = new WeakMap<object, CampaignState>();
 Component({
   options: { virtualHost: true },
   properties: { suspended: { type: Boolean, value: false }, reducedMotion: { type: Boolean, value: false } },
-  data: { slides: [] as HomeCampaignSlide[], current: 0, duration: campaignTransitionMs, productCode: '' },
+  data: { slides: [] as HomeCampaignSlide[], current: 0, duration: campaignTransitionMs, productCode: '',setCode:'' },
   observers: {
     'suspended,reducedMotion': function () {
       states.get(this)?.rotation.configure({ suspended: this.properties.suspended, reduced: this.properties.reducedMotion });
@@ -63,13 +63,12 @@ Component({
       try {
         const catalog = await catalogList(undefined, this);
         if (!state.alive || !state.visible || epoch !== state.epoch) return;
-        const item = campaignEssence(catalog.items), slides = this.data.slides.map(slide => ({
-          ...slide, price: slide.id === 'set' ? campaignPrice(item) : ''
-        }));
-        this.setData({ slides, productCode: item?.code ?? '' });
+        const set=campaignEssence(catalog.items,'aigerong-v4-05');
+        this.setData({productCode:campaignEssence(catalog.items)?.code??'',setCode:set?.code??'',
+          'slides[2].price':campaignPrice(set),'slides[2].heading':set?.code==='aigerong-v4-05'?'净护养三件套':'精华套组'});
       } catch {
         if (state.alive && state.visible && epoch === state.epoch) {
-          this.setData({ productCode: '', slides: this.data.slides.map(slide => ({ ...slide, price: '' })) });
+          this.setData({productCode:'',setCode:'','slides[2].price':'','slides[2].heading':'精华套组'});
         }
       } finally { if (epoch === state.epoch) state.catalogPending = false; }
     },
@@ -130,7 +129,7 @@ Component({
     activate(event: WechatMiniprogram.TouchEvent) {
       const index = Number(event.currentTarget.dataset.index), state = states.get(this), slide = this.data.slides[index];
       if (!slide || !state?.rotation.canActivate(index)) return;
-      this.triggerEvent('activate', { destination: slide.destination, productCode: this.data.productCode });
+      this.triggerEvent('activate', { destination: slide.destination, productCode: slide.id==='set'?this.data.setCode:this.data.productCode });
     },
     rotationState() { return states.get(this)?.rotation.snapshot() ?? null; }
   }

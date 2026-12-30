@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createWdtClient, preflightWdt, type WdtCall } from '../../services/worker/src/wangdianClient.js';
 import { runWdtCatalog } from '../../scripts/wangdian-catalog.js';
-import { cismeWdtMapping, cismeWdtProducts, cismeWdtStockProducts } from '../../services/worker/src/wangdianProducts.js';
+import { cismeWdtMapping, cismeWdtProducts, cismeWdtStockProducts, wdtKitSha256, wdtV4KitSha256 } from '../../services/worker/src/wangdianProducts.js';
 
 // Public example from https://open.wangdian.cn/Y/open/guide?path=guide_signsf
 const example = { environment: 'test', sid: 'test2', appkey: 'test2-xx', appsecret: '12345' } as const;
@@ -177,7 +177,18 @@ describe('CISME catalog operator', () => {
     return { state, run };
   }
 
-  it('keeps gifts nonrecursive and the conditioner off the storefront', () => {
+  it('exposes the V4 approval fingerprint only on complete read-only reconciliation',async()=>{
+    const {run,state}=fixture();
+    expect(await run()).not.toHaveProperty('v4KitSha256');
+    state.rows=matched;
+    expect(await run()).toMatchObject({status:'matched',kitSha256:wdtKitSha256,v4KitSha256:wdtV4KitSha256});
+    expect(await run(apply)).not.toHaveProperty('v4KitSha256');
+    state.missingSystem=true;
+    expect(await run()).not.toHaveProperty('v4KitSha256');
+    expect(state.writes).toEqual([]);
+  });
+
+  it('keeps legacy gifts nonrecursive and the conditioner off the legacy storefront', () => {
     expect(Object.entries(cismeWdtMapping).map(([sku, p]) => [sku, p.specNo, p.gifts.map(g => [g.specNo, g.quantity])])).toEqual([
       ['AIGERONG_MOISTURE_280', 'TEST-SPEC-1-1', [['TEST-SPEC-2-1', 1], ['TEST-SPEC-4-1', 2], ['TEST-SPEC-5-1', 2]]],
       ['AIGERONG_SCALP_ESSENCE_100', 'TEST-SPEC-3-1', [['TEST-SPEC-1-1', 1], ['TEST-SPEC-2-1', 1], ['TEST-SPEC-4-1', 3], ['TEST-SPEC-5-1', 3], ['TEST-SPEC-6-1', 1]]]

@@ -5,6 +5,7 @@ import {
 } from '../../services/worker/src/wangdianInventory.js';
 import type { WdtCall } from '../../services/worker/src/wangdianClient.js';
 import { cismeWdtStockProducts } from '../../services/worker/src/wangdianProducts.js';
+import { syncWdtStock } from '../../services/worker/src/wangdianSync.js';
 
 vi.mock('../../services/api/src/db.js', () => ({
   transaction: (pool: pg.Pool, run: (client: pg.Pool) => unknown) => run(pool)
@@ -174,13 +175,98 @@ describe('WDT stock snapshots and guarded reductions', () => {
   it('does not overwrite newer warehouse snapshots or accept inconsistent same-revision observations', async () => {
     const db = database();
     await refreshWdtInventory(db.pool, warehouse(), live);
+    for(const r of db.saved.values())r.observed_at=new Date(Date.now()-60000);
     for (const modified of ['2024-01-01 00:00:00', '2025-01-01 08:00:00']) {
       const rows = warehouseRows();
       Object.assign(rows[0]!, { modified, available_num: '0' });
-      expect((await refreshWdtInventory(db.pool, warehouse(rows), live)).warnings).toContain('WDT_STOCK_CONFLICT');
+      const call=warehouse().mockResolvedValueOnce({code:0,message:'',total_count:rows.length,stocks:rows});
+      expect((await refreshWdtInventory(db.pool, call, live)).warnings).toContain('WDT_STOCK_CONFLICT');
+      expect(call).toHaveBeenCalledTimes(modified.startsWith('2024')?1:2);
       expect(db.saved.get('warehouse' + shampoo.specNo)?.available).toEqual(100);
       expect(db.sql()).not.toContain('UPDATE catalog_inventory_level');
     }
+  });
+
+  it('confirms changed availability at unchanged ERP modification time twice without increasing store stock',async()=>{
+    const db=database();
+    await refreshWdtInventory(db.pool,warehouse(),live);
+    const rows=warehouseRows();
+    for(const free of [9,100]){
+      for(const r of db.saved.values())r.observed_at=new Date(Date.now()-60000);
+      rows[0]!.available_num=String(free);
+      const call=warehouse([...rows].reverse()).mockResolvedValueOnce({code:0,message:'',total_count:rows.length,stocks:rows});
+      const result=await refreshWdtInventory(db.pool,call,live);
+      expect(call).toHaveBeenCalledTimes(2);
+      expect(result.warnings).not.toContain('WDT_STOCK_CONFLICT');
+      expect(db.saved.get('warehouse'+shampoo.specNo)?.available).toBe(free);
+      expect(db.inventory.reduce((sum,l)=>sum+l.stock_on_hand,0)).toBe(9);
+    }
+  });
+
+  it('locks and compares again after confirmation, never overwriting a concurrent warehouse read',async()=>{
+    const db=database();
+    await refreshWdtInventory(db.pool,warehouse(),live);
+    db.query.mockClear();
+    for(const r of db.saved.values())r.observed_at=new Date(Date.now()-60000);
+    const rows=warehouseRows();
+    for(const row of rows)row.available_num='9';
+    const response={code:0,message:'',total_count:rows.length,stocks:rows};
+    const call=vi.fn<WdtCall>().mockResolvedValueOnce(response).mockImplementationOnce(async()=>{
+      expect(db.sql()).not.toContain('INSERT INTO commerce_wdt_stock');
+      // A separate worker has committed a later read while this worker was
+      // outside the transaction waiting for the confirming ERP response.
+      for(const r of db.saved.values()){
+        r.observed_at=new Date(Date.now()+1000);
+        r.available=50;
+      }
+      return response;
+    });
+    const result=await refreshWdtInventory(db.pool,call,live);
+    expect(result.warnings).toContain('WDT_STOCK_CONFLICT');
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(db.query.mock.calls.filter(([sql])=>sql.includes('pg_advisory_xact_lock'))).toHaveLength(2);
+    expect([...db.saved.values()].every(row=>row.available===50)).toBe(true);
+    expect(db.sql()).not.toMatch(/INSERT INTO commerce_wdt_stock|UPDATE catalog_inventory_level/);
+  });
+
+  it('preserves a concurrent shop ceiling while confirming a full warehouse snapshot',async()=>{
+    const db=database();
+    await refreshWdtInventory(db.pool,warehouse(),live);
+    for(const r of db.saved.values())r.observed_at=new Date(Date.now()-60000);
+    const rows=warehouseRows();
+    for(const row of rows)row.available_num='90';
+    const response={code:0,message:'',total_count:rows.length,stocks:rows};
+    const call=vi.fn<WdtCall>().mockResolvedValueOnce(response).mockImplementationOnce(async()=>{
+      expect(await applyWdtStock(db.pool,live,{...event,syncStock:3})).toBe(false);
+      return response;
+    });
+    const report=await refreshWdtInventory(db.pool,call,live);
+    expect(report.warnings).toContain('WDT_STOCK_COMMITTED_SHORTFALL');
+    expect(db.saved.get('shop'+conditioner.specNo)).toMatchObject({available:3,applied:false});
+    expect(db.inventory.map(l=>l.stock_on_hand)).toEqual([2,2]);
+  });
+
+  it('lowers to the reserved floor but withholds the ACK until commitments are covered',async()=>{
+    const db=database();
+    await refreshWdtInventory(db.pool,warehouse(),live);
+    const poll=async(syncStock:number,revision:number)=>{
+      const call=vi.fn<WdtCall>().mockResolvedValueOnce({code:0,current_count:1,stock_change_list:[{
+        rec_id:event.recId,shop_id:event.shopId,goods_id:event.goodsId,spec_id:event.specId,
+        sync_stock:syncStock,stock_change_count:revision
+      }]}).mockResolvedValueOnce({code:0,success_count:1});
+      const result=await syncWdtStock(call,event.shopId,item=>applyWdtStock(db.pool,live,item));
+      expect(call.mock.calls.map(([method])=>method)).toEqual(result.acknowledged
+        ? ['api_goods_stock_change_query','api_goods_stock_change_ack'] : ['api_goods_stock_change_query']);
+      return result;
+    };
+    expect(await poll(3,5)).toMatchObject({skipped:1,acknowledged:0});
+    expect(db.inventory.map(l=>l.stock_on_hand)).toEqual([2,2]);
+    expect(db.saved.get('shop'+conditioner.specNo)).toMatchObject({revision:'5',available:3,applied:false});
+    for(const [count,version] of [[3,5],[100,4],[100,5]] as const)
+      expect(await poll(count,version)).toMatchObject({skipped:1,acknowledged:0});
+    expect(await poll(9,6)).toMatchObject({skipped:0,acknowledged:1});
+    expect(db.saved.get('shop'+conditioner.specNo)).toMatchObject({revision:'6',available:9,applied:true});
+    expect(db.inventory.map(l=>l.stock_on_hand)).toEqual([2,2]);
   });
 
   it('ACKs only a committed callback or its exact replay and never an older version or remapped record', async () => {

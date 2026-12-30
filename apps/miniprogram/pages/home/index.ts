@@ -473,8 +473,9 @@ Page({
     const destination = event.detail.destination;
     if (destination === 'support') { this.openSupport(); return; }
     if (destination !== 'shop' && destination !== 'essence') return;
-    const product = destination === 'essence' && event.detail.productCode === campaignEssenceCode;
-    const url = product ? `/pages/product/index?id=${encodeURIComponent(campaignEssenceCode)}` : '/pages/shop/index';
+    const code=event.detail.productCode||'';
+    const product = destination === 'essence' && [campaignEssenceCode,'aigerong-v4-01','aigerong-v4-05'].includes(code);
+    const url = product ? `/pages/product/index?id=${code}` : '/pages/shop/index';
     if (!requireMemberAccess(url)) return;
     this.setData({ accountOpening: true });
     const fail = () => { if (this.data.pageAlive) this.setData({ accountOpening: false }); wx.showToast({ title: '暂时无法打开，请重试', icon: 'none' }); };

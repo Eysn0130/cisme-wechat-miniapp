@@ -4,9 +4,9 @@ import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { authorityProjection, hasCapability, type AuthorityProjection } from "../../services/authority";
 import { retainMemberSnapshot } from "../../services/api";
 import { commerceContextRevision } from "../../services/commerce-command-store";
-import { adjustInventory, createProduct, managementProduct, packagedCatalogImages, parseYuanToCents, publishProduct, qualifyProduct, updateProduct, type CatalogProduct } from "../../services/commerce";
+import { adjustInventory, centsToYuan, createProduct, managementProduct, packagedCatalogImages, parseYuanToCents, publishProduct, qualifyProduct, updateProduct, type CatalogProduct } from "../../services/commerce";
 import { currentChromeStyle } from "../../services/layout";
-import { hiddenHistoricalCatalogImage, nativeCatalogImage } from "../../services/catalog";
+import { catalogCover, catalogEdition, hiddenHistoricalCatalogImage, nativeCatalogImage } from "../../services/catalog";
 import {
   createProductDraftState,
   keepLocalDraftAgainstLatest,
@@ -38,7 +38,7 @@ Page({
     createCodeTaken: false, latestUnavailable: false, accessPending: true, loading: true, refreshing: false, saving: false, dirty: false, conflict: false, canSaveDraft: true, error: "", originalImageRetained: false,
     name: "", code: "", subtitle: "", description: "", imagePath: packagedCatalogImages[0] as string, skuCode: "", skuLabel: "", priceYuan: "",
     baseRevision: "", qualificationReason: "", qualificationEvidence: "", publicationReason: "", stockDelta: "", stockReason: "",
-    canProduct: false, canQualify: false, canInventory: false
+    canProduct: false, canQualify: false, canInventory: false, offerPhotos: [] as string[]
   },
   onResize() { this.setData({ chromeStyle: currentChromeStyle() }); },
   onLoad(query: Record<string, string | undefined>) { this.setData({ id: query.id ?? "" }); },
@@ -101,13 +101,14 @@ Page({
     return JSON.stringify([sessionToken(), id, baseRevision, authority?.capabilities]);
   },
   onHide() {
+    if (this.data.offerPhotos.length) this.clearSensitiveDraft();
     if (!this.data.accessPending && !this.data.saving && !this.data.loading && !this.data.error) {
       pausePageScroll(this, this.scrollKey());
     } else clearPageScroll(this);
     this.visible = false;
     this.lifecycleEpoch += 1;
   },
-  onUnload() { clearPageScroll(this); this.visible = false; this.lifecycleEpoch += 1; if (this.dirty) wx.disableAlertBeforeUnload(); },
+  onUnload() { if (this.data.offerPhotos.length) this.clearSensitiveDraft(); clearPageScroll(this); this.visible = false; this.lifecycleEpoch += 1; if (this.dirty) wx.disableAlertBeforeUnload(); },
   owns(epoch?: number, ownerToken = sessionToken()) {
     // A stale callback must never clear a newer editor. For the live editor,
     // AUTH_REVOKED can clear the session before its rejection reaches the page.
@@ -127,7 +128,7 @@ Page({
       authority: null, product: null, createCodeTaken: false, latestUnavailable: false, loading: true, refreshing: false, saving: false, dirty: false, conflict: false, canSaveDraft: true,
       error: "", originalImageRetained: false, name: "", code: "", subtitle: "", description: "", imagePath: packagedCatalogImages[0], skuCode: "", skuLabel: "",
       priceYuan: "", baseRevision: "", qualificationReason: "", qualificationEvidence: "", publicationReason: "", stockDelta: "", stockReason: "",
-      canProduct: false, canQualify: false, canInventory: false
+      canProduct: false, canQualify: false, canInventory: false, offerPhotos: []
     });
   },
   draftValues(): ProductDraft {
@@ -185,8 +186,25 @@ Page({
     this.setData(preserveDraft ? { loading: false, refreshing: true, error: "" } : { loading: true, error: "" });
     try {
       const raw = await managementProduct(this.data.id);
-      const product = { ...raw, image: nativeCatalogImage(raw.image) };
       if (!this.owns(epoch, ownerToken)) return;
+      const product = { ...raw, image: nativeCatalogImage(raw.image) };
+      const edition = catalogEdition(raw.code);
+      if (edition) {
+        // The warehouse mapping binds a specific SKU, public cover and price.
+        // These records must never enter the single-product editor.
+        const sku = raw.variants?.[0];
+        if (raw.productId !== this.data.id || raw.id !== raw.code || raw.sourceKind !== "admin" ||
+            !sku || raw.variants.length !== 1 || sku.code !== "AIGERONG_V4_" + edition ||
+            raw.currency !== "CNY" || sku.currency !== "CNY" || sku.priceCents !== raw.price ||
+            product.image !== nativeCatalogImage(catalogCover(edition))) {
+          this.denyAccess("商品与规格不匹配，请重新加载。");
+          return;
+        }
+        const offerPhotos = [product.image, ...[1,2,3,4,5].map(n => product.image.replace(/cover\.jpg$/, "main-0"+n+".jpg"))];
+        this.setData({product,offerPhotos,canProduct:false,canQualify:false,canInventory:false,canSaveDraft:false,
+          loading:false,refreshing:false,latestUnavailable:false,priceYuan:centsToYuan(sku.priceCents)});
+        return;
+      }
       const current = this.draftState();
       const state = current
         ? reconcileProductDraft(current, product, mode, packagedCatalogImages[0])
@@ -247,11 +265,15 @@ Page({
     return this.data.product ? fields : { ...fields, imagePath: this.data.imagePath };
   },
   writeBlocked() {
-    return !this.owns() || this.data.saving || this.data.loading || this.data.refreshing || this.data.latestUnavailable ||
+    return !this.owns() || !!catalogEdition(this.data.product?.code) || this.data.saving || this.data.loading || this.data.refreshing || this.data.latestUnavailable ||
       this.data.conflict || !this.data.canSaveDraft;
   },
   async save() {
     if (!this.data.canProduct || this.writeBlocked() || (this.data.id && !this.data.product) || this.data.createCodeTaken) return;
+    if (!this.data.product && (catalogEdition(this.data.code.trim().toLowerCase()) || /^AIGERONG_V4_0[1-7]$/i.test(this.data.skuCode.trim()))) {
+      this.setData({error:"该编码已用于云仓商品，请更换编码。"});
+      return;
+    }
     const submitted = this.draftValues();
     const current = this.data.product;
     if (!current && this.rejectedCreateCode && submitted.code.trim().toLowerCase() === this.rejectedCreateCode) return;

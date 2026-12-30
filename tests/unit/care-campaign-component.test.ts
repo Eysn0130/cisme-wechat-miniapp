@@ -30,6 +30,21 @@ it('prepares following pictures and schedules native index changes after readine
   expect(component.data.slides.every((s: any) => s.requested)).toBe(true);
   expect(component.rotationState().moving).toBe(true);
 });
+it('binds the single and the three-piece promotion independently, and clears both on a failed refresh',async()=>{
+  const item={sourceKind:'admin',publicationStatus:'published',qualificationStatus:'eligible',currency:'CNY',price:29800};
+  m.catalog.mockResolvedValue({items:[{...item,code:'aigerong-scalp-repair-essence-100'},{...item,code:'aigerong-v4-06'},
+    {...item,code:'aigerong-v4-01',price:16800},{...item,code:'aigerong-v4-05',price:32800}]});
+  await component.refreshCatalog();
+  expect(component.data.slides[2]).toMatchObject({heading:'净护养三件套',price:'¥328'});
+  for(const [index,productCode] of [[1,'aigerong-v4-01'],[2,'aigerong-v4-05']]){
+    component.changed({detail:{current:index}});component.animationFinished({detail:{current:index}});
+    vi.advanceTimersByTime(450);component.activate({currentTarget:{dataset:{index}}});
+    expect(component.triggerEvent).toHaveBeenLastCalledWith('activate',{destination:'essence',productCode});
+  }
+  m.catalog.mockRejectedValueOnce(new Error('network'));await component.refreshCatalog();
+  expect(component.data).toMatchObject({productCode:'',setCode:''});
+  expect(component.data.slides[2].price).toBe('');
+});
 it('does not issue duplicate metadata requests while one is pending', async () => {
   let resolve!: Function; m.catalog.mockImplementationOnce(() => new Promise(r => { resolve = r; }));
   const before = m.catalog.mock.calls.length, pending = component.refreshCatalog();

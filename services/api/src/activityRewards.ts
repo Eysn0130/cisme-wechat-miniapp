@@ -1,3 +1,4 @@
+import {offerImage} from './aigerongCatalog.js';
 import {canPromoteSharingOfficer,currentSharingPolicySql,officerShareLink} from './sharingOfficer.js';
 import {pageScope,readPageCursor,finishPage} from './keysetPage.js';
 import {managementDates} from './managementDates.js';
@@ -11,7 +12,7 @@ import {openCareAnswers,careQuestionnaireVersion} from './careOnboarding.js';
 import {launchFulfillmentPolicy} from './fulfillmentPolicy.js';
 import {fulfillmentWorkbook} from './fulfillmentWorkbook.js';
 import {rewardBundles,rewardBundle,rewardTerms,rewardId,rewardKey,rewardBody,rewardInt,rewardText,rewardRecommendation,visibleVoucherState,rewardFailure as fail,type RewardTerms} from './rewardPolicy.js';
-import {giftAutoReceiptAt,issueReceivedGiftCoupon,reserveRewardComponents,settleRewardClaim} from './rewardLedger.js';
+import {giftAutoReceiptAt,issueReceivedGiftCoupon,purchaseCouponCatalogSql,reserveRewardComponents,settleRewardClaim,travelCouponSuccessorsSql} from './rewardLedger.js';
 import {deliveryParcel,storedCarrierCode} from './deliveryCarrier.js';
 import {noParcelTracking,parcelTracking,type ParcelTracking} from './parcelTracking.js';
 
@@ -150,9 +151,9 @@ export class ActivityRewardService {
    const vouchers=(await c.query('SELECT v.*,a.title FROM reward_voucher v JOIN reward_activity a ON a.id=v.activity_id WHERE v.member_id=$1 ORDER BY issued_at DESC,v.id DESC',[owner])).rows;
    const claims=(await c.query('SELECT * FROM activity_reward_claim WHERE member_id=$1 AND ($2::uuid IS NULL OR (created_at,id)<(SELECT created_at,id FROM activity_reward_claim WHERE id=$2 AND member_id=$1)) ORDER BY created_at DESC,id DESC LIMIT 26',[owner,cursor])).rows;
    const coupons=(await c.query('SELECT id,state,threshold_cents,discount_cents,issued_at,expires_at,order_id FROM member_purchase_coupon WHERE member_id=$1 ORDER BY issued_at DESC,id DESC',[owner])).rows;
-   const eligible=(await c.query(`SELECT cp.id AS coupon_id,p.id,p.code,p.name,p.image_path,min(pr.amount_cents)::int AS price_cents FROM member_purchase_coupon cp JOIN catalog_product p ON p.id=ANY(cp.eligible_product_ids)
-    JOIN catalog_sku s ON s.product_id=p.id JOIN catalog_price pr ON pr.sku_id=s.id WHERE cp.member_id=$1 AND p.publication_status='published' AND p.qualification_status='eligible' AND s.active GROUP BY cp.id,p.id ORDER BY p.name,p.id`,[owner])).rows;
-   return {memberId:owner,vouchers:vouchers.map(r=>this.voucherView(r,now)),claims:claims.slice(0,25).map(r=>this.claimView(r)),moreClaims:claims.length>25,claimsNextCursor:claims.length>25?claims[24].id:null,coupons:coupons.map(r=>({id:r.id,state:r.state==='available'&&r.expires_at<=now?'expired':r.state,thresholdCents:r.threshold_cents,discountCents:r.discount_cents,issuedAt:r.issued_at.toISOString(),expiresAt:r.expires_at.toISOString(),orderId:r.order_id,products:eligible.filter(p=>p.coupon_id===r.id).map(p=>({id:p.id,code:p.code,name:p.name,image:p.image_path,priceCents:p.price_cents}))}))};
+   const eligible=(await c.query(`SELECT cp.id AS coupon_id,p.id,p.code,p.name,p.image_path,min(pr.amount_cents)::int AS price_cents FROM ${purchaseCouponCatalogSql}
+    JOIN catalog_sku s ON s.product_id=p.id JOIN catalog_price pr ON pr.sku_id=s.id WHERE cp.member_id=$1 AND s.active GROUP BY cp.id,p.id ORDER BY p.name,p.id`,[owner])).rows;
+   return {memberId:owner,vouchers:vouchers.map(r=>this.voucherView(r,now)),claims:claims.slice(0,25).map(r=>this.claimView(r)),moreClaims:claims.length>25,claimsNextCursor:claims.length>25?claims[24].id:null,coupons:coupons.map(r=>({id:r.id,state:r.state==='available'&&r.expires_at<=now?'expired':r.state,thresholdCents:r.threshold_cents,discountCents:r.discount_cents,issuedAt:r.issued_at.toISOString(),expiresAt:r.expires_at.toISOString(),orderId:r.order_id,products:eligible.filter(p=>p.coupon_id===r.id).map(p=>({id:p.id,code:p.code,name:p.name,image:offerImage(p.code,p.image_path,this.config.env),priceCents:p.price_cents}))}))};
   },'REPEATABLE READ');
  }
  async selection(actor:string|undefined,voucherId:string,now=new Date()){
@@ -444,6 +445,17 @@ export class ActivityRewardService {
    if(canIssue)await this.authority.requireWithClient(c,actor,'member.manage');
    if(voucher||claim){const ref=(await c.query(`SELECT v.activity_id FROM reward_voucher v WHERE ($1::uuid IS NULL OR v.id=$1) AND ($2::uuid IS NULL OR EXISTS(SELECT 1 FROM activity_reward_claim claim WHERE claim.id=$2 AND claim.voucher_id=v.id)) AND ($3::uuid IS NULL OR v.member_id=$3)`,[voucher,claim,target])).rows[0];if(!ref)fail('REWARD_NOT_FOUND','奖励记录不存在',404);activity=ref.activity_id;}
    const activities=(await c.query('SELECT id,code,title,state,version,terms,created_at FROM reward_activity ORDER BY created_at DESC,id DESC LIMIT 100')).rows;if(!activity)activity=activities[0]?.id??null;
+   // The editor only lists live products. Never leave an invisible, retired
+   // selection in the form or overwrite a previously issued voucher snapshot.
+   if(grants.capabilities.includes('commerce.product.manage')){
+    const rows=await c.query<{original_id:string;kit_id:string}>(travelCouponSuccessorsSql);
+    const replacement=new Map(rows.rows.map(r=>[r.original_id,r.kit_id]));
+    for(const a of activities){
+     const ids:string[]|undefined=a.terms?.eligibleProductIds;
+     if(ids?.some(id=>replacement.has(id)))
+      a.terms={...a.terms,eligibleProductIds:[...new Set(ids.map(id=>replacement.get(id)??id))]};
+    }
+   }
    const vouchers=canIssue?(await c.query(`SELECT v.id,v.member_id,v.state,v.version,v.expires_at,v.claim_id,a.batch_id,a.source_record_id,m.display_name
     FROM reward_voucher v JOIN reward_award a ON a.id=v.award_id JOIN member m ON m.id=v.member_id
     WHERE ($1::uuid IS NULL OR v.activity_id=$1) AND ($2='all' OR CASE WHEN v.state='unused' AND v.expires_at<=now() THEN 'expired' ELSE v.state END=$2)
@@ -484,7 +496,9 @@ export class ActivityRewardService {
   return transaction(this.pool,async c=>{const owner=await requireActiveMemberWithClient(c,actor);
    const item=(await c.query(`SELECT p.id,pr.amount_cents FROM catalog_product p JOIN catalog_sku s ON s.product_id=p.id JOIN catalog_price pr ON pr.sku_id=s.id WHERE s.id=$1 AND s.active AND p.publication_status='published' AND p.qualification_status='eligible'`,[sku])).rows[0];
    if(!item)fail('CATALOG_SKU_NOT_FOUND','商品当前不可用',404);
-   const coupons=(await c.query("SELECT * FROM member_purchase_coupon WHERE member_id=$1 AND state='available' AND expires_at>$2 AND $3::uuid=ANY(eligible_product_ids) AND threshold_cents<=$4 ORDER BY expires_at,id",[owner,now,item.id,item.amount_cents*quantity])).rows;
+   const coupons=(await c.query(`SELECT cp.* FROM ${purchaseCouponCatalogSql}
+    WHERE cp.member_id=$1 AND cp.state='available' AND cp.expires_at>$2 AND p.id=$3 AND cp.threshold_cents<=$4
+    ORDER BY cp.expires_at,cp.id`,[owner,now,item.id,item.amount_cents*quantity])).rows;
    return {items:coupons.map(r=>({id:r.id,name:'体验专属正装券',thresholdCents:r.threshold_cents,discountCents:r.discount_cents,expiresAt:r.expires_at.toISOString(),version:r.version}))};
   });
  }

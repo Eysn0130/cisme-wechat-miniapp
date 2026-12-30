@@ -7,7 +7,7 @@ import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { protectedText } from '@cisme/config';
 import { DomainError } from '@cisme/domain';
 import { createWdtClient, preflightWdt, type WdtCall, type WdtCredentials } from '../services/worker/src/wangdianClient.js';
-import { cismeWdtMapping, cismeWdtStockProducts, wdtKitSha256, wdtBindingsConfigured } from '../services/worker/src/wangdianProducts.js';
+import { cismeWdtMapping, cismeWdtStockProducts, wdtKitSha256, wdtV4KitSha256, wdtBindingsConfigured } from '../services/worker/src/wangdianProducts.js';
 import {check,compare,eq,goods,inventorySwitches,ok,platformGoods,record,systemSpec,type Row} from '../services/worker/src/wangdianCatalog.js';
 import type { WdtSku } from '../services/worker/src/wangdianTrade.js';
 
@@ -51,7 +51,10 @@ export async function runWdtCatalog(args: string[], read = protectedText, fetche
     return { ...scope, status: 'blocked', plan };
   }
   const create = goods.filter((_, i) => state[i] === 'create');
-  if (!create.length) return { ...scope, status: 'matched', plan };
+  // Only a readback of the complete six physical bindings can supply the V4
+  // pick-list fingerprint. Updating the live grant remains a separate action.
+  if (!create.length) return { ...scope, status: 'matched', plan,
+    ...(!values.apply ? {v4KitSha256:wdtV4KitSha256} : {}) };
   const planSha256 = createHash('sha256').update(JSON.stringify({
     ...scope, sid: config.sid, target, ids, plan, mapping: cismeWdtMapping
   })).digest('hex');

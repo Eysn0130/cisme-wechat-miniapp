@@ -31,16 +31,37 @@ export async function settleRewardClaim(c:DbClient,claim:any,mode:'consume'|'rel
  if(mode==='consume')await c.query("UPDATE reward_voucher SET state='used',version=version+1 WHERE id=$1 AND state='locked'",[voucher.id]);
  else {const restored=restoredVoucher(voucher,now);await c.query('UPDATE reward_voucher SET state=$2,expires_at=$3,claim_id=NULL,version=version+1 WHERE id=$1',[voucher.id,restored.state,restored.expiresAt]);}
 }
+// TRV-08. Resolve the purchased product against the original entitlement.
+// An unlisted legacy product can still identify a kit, but historical coupon
+// and voucher snapshots must stay untouched, including after returns.
+export const travelCouponSuccessorsSql=`SELECT old.id AS original_id,kit.id AS kit_id
+ FROM catalog_product old JOIN catalog_product kit ON kit.source_kind=old.source_kind
+  AND (old.code,kit.code) IN (
+   ('aigerong-moisture-shampoo-280','aigerong-v4-04'),
+   ('aigerong-scalp-repair-essence-100','aigerong-v4-05'))
+ WHERE old.publication_status='unpublished' AND kit.publication_status='published'
+  AND kit.qualification_status='eligible'
+  AND EXISTS (SELECT FROM catalog_sku s WHERE s.product_id=kit.id AND s.active)`;
+export const purchaseCouponCatalogSql=`member_purchase_coupon cp JOIN catalog_product p ON (
+ p.id=ANY(cp.eligible_product_ids) OR (
+  cp.template_code='travel-receipt-20-v1' AND cp.threshold_cents=19800 AND cp.discount_cents=2000
+  AND EXISTS (SELECT FROM (${travelCouponSuccessorsSql}) pair
+   WHERE pair.original_id=ANY(cp.eligible_product_ids) AND pair.kit_id=p.id)
+ )
+) AND p.publication_status='published' AND p.qualification_status='eligible'`;
+const purchaseCouponForProductSql=`SELECT cp.* FROM ${purchaseCouponCatalogSql}
+ WHERE cp.id=$1 AND cp.member_id=$2 AND p.id=$3`;
+
 export async function quotePurchaseCoupon(c:DbClient,owner:string,couponId:string,productId:string,subtotal:number,now:Date){
- const coupon=(await c.query('SELECT * FROM member_purchase_coupon WHERE id=$1 AND member_id=$2 FOR SHARE',[couponId,owner])).rows[0];
- if(!coupon||coupon.state!=='available'||coupon.expires_at<=now||!coupon.eligible_product_ids.includes(productId)||subtotal<coupon.threshold_cents)rewardFailure('COUPON_NOT_ELIGIBLE','这张券当前不可用，请重新选择',409);
+ const coupon=(await c.query(`${purchaseCouponForProductSql} FOR SHARE OF cp`,[couponId,owner,productId])).rows[0];
+ if(!coupon||coupon.state!=='available'||coupon.expires_at<=now||subtotal<coupon.threshold_cents)rewardFailure('COUPON_NOT_ELIGIBLE','这张券当前不可用，请重新选择',409);
  return coupon;
 }
 export async function reservePurchaseCoupon(c:DbClient,owner:string,quote:any,orderId:string,now:Date){
  if(!quote.coupon_id)return;
- const coupon=(await c.query('SELECT * FROM member_purchase_coupon WHERE id=$1 AND member_id=$2 FOR UPDATE',[quote.coupon_id,owner])).rows[0];
+ const coupon=(await c.query(`${purchaseCouponForProductSql} FOR UPDATE OF cp`,[quote.coupon_id,owner,quote.product_id])).rows[0];
  if(coupon&&(await c.query('SELECT $1::timestamptz<=clock_timestamp() AS expired',[coupon.expires_at])).rows[0].expired)rewardFailure('COUPON_CHANGED','优惠券已过期，请重新确认金额',409);
- if(!coupon||coupon.state!=='available'||coupon.version!==quote.coupon_version||coupon.expires_at<=now||!coupon.eligible_product_ids.includes(quote.product_id)||Number(quote.subtotal_cents)<coupon.threshold_cents||quote.coupon_discount_cents!==coupon.discount_cents)rewardFailure('COUPON_CHANGED','优惠券已变化，请重新确认金额',409);
+ if(!coupon||coupon.state!=='available'||coupon.version!==quote.coupon_version||coupon.expires_at<=now||Number(quote.subtotal_cents)<coupon.threshold_cents||quote.coupon_discount_cents!==coupon.discount_cents)rewardFailure('COUPON_CHANGED','优惠券已变化，请重新确认金额',409);
  await c.query("UPDATE member_purchase_coupon SET state='locked',order_id=$2,version=version+1 WHERE id=$1",[coupon.id,orderId]);
 }
 export async function settlePurchaseCoupon(c:DbClient,orderId:string,mode:'consume'|'release',now:Date){

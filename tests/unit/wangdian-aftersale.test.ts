@@ -125,6 +125,24 @@ const receiptFixture = async () => {
 };
 
 describe('Y warehouse receipt evidence', () => {
+  it('accepts a physical kit only after all paid pieces are present in the linked receipt',async()=>{
+    const {call,detail,returned}=await receiptFixture();
+    const kit={...trade,order_list:[
+      trade.order_list[0]!,{oid:tid+'-1B1',spec_no:'TEST-2',num:2},{oid:tid+'-1B2',spec_no:'TEST-3',num:2},
+      {oid:tid+'-1P1',spec_no:'TEST-TOWEL',num:1}
+    ]};
+    const item=await load(returning,kit);
+    expect(item.lines.map(l=>l.specNo)).toEqual(['TEST-1','TEST-2','TEST-3']);
+    const refund_order_list=item.lines.map((l,i)=>({...returned,oid:l.oid,spec_no:l.specNo,order_id:String(501+i)}));
+    const details_list=item.lines.map((l,i)=>({...detail,oid:l.oid,spec_no:l.specNo,rec_id:String(601+i),
+      src_order_detail_id:String(501+i)}));
+    expect(await queryWdtReturn(call({refund_order_list},{details_list}),item,target)).toBe('received');
+    expect(await queryWdtReturn(call({refund_order_list},{details_list:details_list.slice(0,2)}),item,target))
+      .toBe('conflict');
+    const gift={...details_list[2],oid:tid+'-1P1',spec_no:'TEST-TOWEL'};
+    expect(await queryWdtReturn(call({refund_order_list},{details_list:[...details_list.slice(0,2),gift]}),item,target))
+      .toBe('conflict');
+  });
   it('holds unresolved courier pickups even after stock-in, preserving independent manual returns',async()=>{
     const row={id:'return-case',return_tracking:'TEST-WAYBILL',shipped_instruction_version:1};
     const pickup={instruction_version:1,waybill_code:row.return_tracking,state:'collected',provider_status:'430'};

@@ -11,12 +11,13 @@
           bindtouchstart="galleryTouchStart" bindtouchend="galleryTouchEnd" bindtouchcancel="galleryTouchEnd">
           <swiper-item wx:for="{{gallery}}" wx:for-item="photo" wx:key="src">
             <button class="product-gallery__open" bindtap="previewGallery" aria-label="放大查看：{{photo.label}}">
-              <image src="{{photo.src}}" mode="aspectFit" data-index="{{index}}" data-src="{{photo.src}}" bindload="galleryImageLoad" binderror="galleryImageError"/>
+              <text wx:if="{{photo.failed}}" class="photo-preview">查看图片</text>
+              <image src="{{photo.src}}" mode="aspectFit" wx:else data-index="{{index}}" data-src="{{photo.src}}" bindload="galleryImageLoad" binderror="galleryImageError"/>
             </button>
           </swiper-item>
         </swiper>
         <view wx:if="{{loading}}" class="page-read-loading product-read-loading" aria-role="status" aria-label="正在核对价格与库存"><read-skeleton shape="hint"/></view>
-        <text wx:if="{{gallery.length>1}}" class="gallery-count" aria-label="第 {{galleryIndex+1}} 张，共 {{gallery.length}} 张">{{galleryIndex+1}} / {{gallery.length}}</text>
+        <text wx:if="{{gallery.length>1 && !item.edition}}" class="gallery-count" aria-label="第 {{galleryIndex+1}} 张，共 {{gallery.length}} 张">{{galleryIndex+1}} / {{gallery.length}}</text>
       </view>
       <scroll-view wx:if="{{gallery.length>1}}" class="gallery-thumbs" scroll-x="{{true}}" show-scrollbar="{{false}}">
         <view class="gallery-thumbs__list">
@@ -35,23 +36,25 @@
             <text class="product-amount">{{selected ? selectedSku.displayPrice : item.displayPrice}}</text>
           </view>
           <text wx:if="{{item.purchaseEnabled}}" class="product-shipping">付款后30天内发货</text>
-          <view wx:if="{{item.materials && item.shoppingPointsMultiplier > 1}}" class="product-points-badge"
+          <view wx:if="{{(item.materials || item.edition) && item.shoppingPointsMultiplier > 1}}" class="product-points-badge"
             aria-role="img" aria-label="{{item.shoppingPointsMultiplier}} 倍购物积分">
             <image class="product-points-badge__pearl" src="/assets/cisme/onboarding-pearl-seal-v1.png" mode="aspectFit" aria-hidden="{{true}}"/>
             <text class="product-points-badge__multiplier" aria-hidden="{{true}}">{{item.shoppingPointsMultiplier}}×</text>
           </view>
         </view>
-        <text wx:if="{{item.showSubtitle}}" class="product-subline">{{item.subtitle}}</text>
+        <text wx:if="{{item.showSubtitle && (!item.edition || !selected)}}" class="product-subline">{{item.subtitle}}</text>
+        <text wx:if="{{item.edition}}" class="product-freight">商城承担合理退货运费，暂未提供保险保单</text>
         <text wx:if="{{item.materials.value}}" class="product-value">{{item.materials.value}}</text>
       </view>
       <view hidden="{{!error}}" aria-hidden="{{!error}}"><read-notice message="{{error}}"/></view>
       <button class="product-selector {{loading||navigating ? 'control--disabled' : ''}}" bindtap="openSku" disabled="{{loading||navigating}}"><view><text>{{selected?'已选':'选择规格与数量'}}</text><text wx:if="{{selected}}" class="product-selector__value">{{selectedSku.label}} · {{quantity}} 件</text><text wx:elif="{{!item.catalogBound}}" class="product-selector__value">{{item.materials.variant}}</text></view><text wx:if="{{item.selectorOffer}}" class="product-gift">{{item.selectorOffer}}</text><image src="/assets/icons/caret-right-muted.svg" mode="aspectFit"/></button>
-      <view id="details" class="product-details">
+      <view id="details" class="product-details {{item.edition?'product-details--sequence':''}}">
         <text class="product-section-title" aria-role="heading">商品详情</text>
         <block wx:for="{{details}}" wx:for-item="photo" wx:key="src">
           <button wx:if="{{!photo.previewOnly}}" class="product-detail-image" data-src="{{photo.src}}" bindtap="previewDetail"
             style="height:{{photo.height*750/photo.width}}rpx" aria-label="放大查看：{{photo.label}}">
-            <image src="{{photo.src}}" mode="widthFix" lazy-load="{{true}}" bindload="imageLoaded"/>
+            <text wx:if="{{photo.failed}}" class="photo-preview">查看图片</text>
+            <image wx:else src="{{photo.src}}" mode="widthFix" lazy-load="{{true}}" data-src="{{photo.src}}" data-index="{{index}}" bindload="imageLoaded" binderror="detailImageError"/>
           </button>
         </block>
         <text wx:if="{{!details.length}}" class="product-description">{{item.description || '成分与用法请参阅产品说明'}}</text>
@@ -61,5 +64,5 @@
     <view wx:if="{{!item && error}}" class="product-error" aria-live="assertive"><read-notice message="{{error}}" title="{{errorTitle}}"/><button class="secondary" bindtap="back">返回商城</button></view>
   </view>
   <view wx:if="{{item}}" class="product-buybar" aria-hidden="{{sheetOpen}}"><button class="product-service {{navigating ? 'control--disabled' : ''}}" bindtap="openSupport" disabled="{{navigating}}"><image src="/assets/icons/chat-circle-plum.svg" mode="aspectFit"/><text>客服</text></button><button class="primary product-buy {{loading||navigating||!item.purchaseEnabled?'primary--disabled':''}}" bindtap="buy" disabled="{{loading||navigating||!item.purchaseEnabled}}">{{loading?'正在更新':!item.purchaseEnabled?item.availability:selected?'立即购买':'选择规格'}}</button></view>
-  <view wx:if="{{sheetOpen}}" class="product-sheet-mask" catchtap="closeSku"><view class="product-sheet" catchtap="stopPropagation" aria-role="dialog" aria-modal="{{true}}" aria-label="选择规格与数量"><view class="product-sheet__handle"/><view class="product-sheet__head"><text>选择规格与数量</text><button bindtap="closeSku" aria-label="关闭规格选择"><image src="/assets/icons/close-plum.svg" mode="aspectFit"/></button></view><view class="product-sheet__item"><view class="product-sheet__cover"><catalog-thumbnail src="{{gallery[0].src}}" mode="aspectFit"/></view><view><text class="product-sheet__name">{{item.name}}</text><view class="product-price"><text class="product-qualifier">{{draftSku ? draftSku.priceQualifier : item.qualifier}}</text><text class="product-yen">¥</text><text class="product-amount">{{draftSku ? draftSku.displayPrice : item.displayPrice}}</text></view></view></view><text class="product-sheet__label">规格</text><view class="product-skus"><button wx:for="{{item.variants}}" wx:for-item="sku" wx:key="id" data-id="{{sku.id}}" bindtap="selectSku" disabled="{{!sku.active||!sku.inStock}}" class="product-sku {{draftSku.id===sku.id?'product-sku--active':''}} {{!sku.active||!sku.inStock ? 'control--disabled' : ''}}" aria-pressed="{{draftSku.id===sku.id}}"><text>{{sku.label}}</text><text wx:if="{{!sku.inStock}}">暂时缺货</text></button><view wx:if="{{!item.variants.length}}" class="product-sku product-sku--active"><text>{{item.materials.variant}}</text><text class="product-sku__gift">{{item.materials.gift}}</text></view></view><view class="product-quantity"><text>数量</text><view class="product-stepper"><button class="{{draftQuantity<=1 ? 'control--disabled' : ''}}" bindtap="decrease" disabled="{{draftQuantity<=1}}" aria-label="减少数量"><image src="/assets/icons/stepper-minus-plum.svg" mode="aspectFit"/></button><text class="product-stepper__value">{{draftQuantity}}</text><button class="{{!draftSku||draftQuantity>=draftSku.availableQuantity||draftQuantity>=99 ? 'control--disabled' : ''}}" bindtap="increase" disabled="{{!draftSku||draftQuantity>=draftSku.availableQuantity||draftQuantity>=99}}" aria-label="增加数量"><image src="/assets/icons/stepper-plus-plum.svg" mode="aspectFit"/></button></view></view><text wx:if="{{!item.purchaseEnabled}}" class="product-sheet__status">{{item.availability}}</text><button class="primary product-buy product-sheet__confirm {{!draftSku.inStock?'primary--disabled':''}}" bindtap="confirmSku" disabled="{{!draftSku.inStock}}">确认选择</button></view></view>
+  <view wx:if="{{sheetOpen}}" class="product-sheet-mask" catchtap="closeSku"><view class="product-sheet" catchtap="stopPropagation" aria-role="dialog" aria-modal="{{true}}" aria-label="选择规格与数量"><view class="product-sheet__handle"/><view class="product-sheet__head"><text>选择规格与数量</text><button bindtap="closeSku" aria-label="关闭规格选择"><image src="/assets/icons/close-plum.svg" mode="aspectFit"/></button></view><view class="product-sheet__item"><view class="product-sheet__cover"><catalog-thumbnail src="{{gallery[0].src}}" mode="aspectFit"/></view><view><text class="product-sheet__name">{{item.name}}</text><view class="product-price"><text class="product-qualifier">{{draftSku ? draftSku.priceQualifier : item.qualifier}}</text><text class="product-yen">¥</text><text class="product-amount">{{draftSku ? draftSku.displayPrice : item.displayPrice}}</text></view></view></view><text class="product-sheet__label">规格</text><view class="product-skus"><button wx:for="{{item.variants}}" wx:for-item="sku" wx:key="id" data-id="{{sku.id}}" bindtap="selectSku" disabled="{{!sku.active||!sku.inStock}}" class="product-sku {{draftSku.id===sku.id?'product-sku--active':''}} {{!sku.active||!sku.inStock ? 'control--disabled' : ''}}" aria-pressed="{{draftSku.id===sku.id}}"><text>{{sku.label}}</text><text wx:if="{{!sku.inStock}}">暂时缺货</text></button><view wx:if="{{!item.variants.length}}" class="product-sku product-sku--active"><text>{{item.materials.variant}}</text><text class="product-sku__gift">{{item.materials.gift}}</text></view></view><view class="product-quantity"><text>数量</text><view class="product-stepper"><button class="{{draftQuantity<=1 ? 'control--disabled' : ''}}" bindtap="decrease" disabled="{{draftQuantity<=1}}" aria-label="减少数量"><image src="/assets/icons/stepper-minus-plum.svg" mode="aspectFit"/></button><text class="product-stepper__value">{{draftQuantity}}</text><button class="{{!draftSku||draftQuantity>=draftSku.availableQuantity||draftQuantity>=99 ? 'control--disabled' : ''}}" bindtap="increase" disabled="{{!draftSku||draftQuantity>=draftSku.availableQuantity||draftQuantity>=99}}" aria-label="增加数量"><image src="/assets/icons/stepper-plus-plum.svg" mode="aspectFit"/></button></view></view><text wx:if="{{item.edition && item.selectorOffer}}" class="product-sheet__status">{{item.selectorOffer}}</text><text wx:if="{{!item.purchaseEnabled}}" class="product-sheet__status">{{item.availability}}</text><button class="primary product-buy product-sheet__confirm {{!draftSku.inStock||!draftSku.purchaseEnabled||!item.purchaseEnabled?'primary--disabled':''}}" bindtap="confirmSku" disabled="{{!draftSku.inStock||!draftSku.purchaseEnabled||!item.purchaseEnabled}}">确认选择</button></view></view>
 </view>

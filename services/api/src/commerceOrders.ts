@@ -1,3 +1,4 @@
+import {checkOffer,offerImage} from './aigerongCatalog.js';
 import {recoverCheckoutContentVisits} from './shareVisitRecovery.js';
 import {managementDates} from './managementDates.js';
 import {pageScope,cursorTimestamp} from './keysetPage.js';
@@ -150,7 +151,7 @@ export class CommerceOrderService {
     private readonly addresses: DeliveryAddressService,
     private readonly commercial: CommercialMembershipService,
     private readonly options: { enabled: boolean; quoteTtlMinutes: number; pendingOrderTtlMinutes: number;
-      identityAppId?: string;
+      identityAppId?: string; catalogEnvironment?:string;
       sharing?: Pick<SharingOfficerService,'recordCheckoutVisit'>;
       requireSharingRoute?:boolean;
       profitSharing?: {agreementVersion?:string;effectiveOn:string; freezeDays:number; authorize:()=>void};
@@ -205,6 +206,7 @@ export class CommerceOrderService {
       JOIN catalog_inventory_level i ON i.sku_id=s.id WHERE s.id=$1${suffix}`, [skuId,at]);
     const row = result.rows[0];
     if (!row) throw new DomainError("CATALOG_SKU_NOT_FOUND", "商品规格不存在", 404);
+    if(requireSellable)checkOffer(row.product_code,row.sku_code,row.amount_cents);
     if(requireSellable&&this.options.formalPayment&&row.source_kind!=="admin")
       throw new DomainError("COMMERCE_FORMAL_PRODUCT_REQUIRED","正式订单只能使用已审核的正式商品",409);
     if (requireSellable && !this.options.formalPayment && row.source_kind !== "synthetic_test") throw new DomainError("COMMERCE_ORDER_SYNTHETIC_ONLY", "当前待支付订单流程仅供隔离合成测试", 409);
@@ -223,7 +225,7 @@ export class CommerceOrderService {
       shoppingPointsMultiplier:row.shopping_points_multiplier,pointsSpent:row.points_spent??0,pointsPolicyVersion:row.points_policy_version,pointsMaximum:row.points_maximum??0,
       fulfillmentPolicy: row.fulfillment_policy??null, pricingRuleVersion: row.pricing_rule_version, addressId: row.address_id,
       addressVersion: row.address_version, expiresAt: row.expires_at.toISOString(), serverTime: new Date().toISOString(), paymentAvailable: this.status().paymentAvailable,
-      item: { productId: item.product_id, productCode: item.product_code, productName: item.product_name, image: item.product_image,
+      item: { productId: item.product_id, productCode: item.product_code, productName: item.product_name, image: offerImage(item.product_code,item.product_image,this.options.catalogEnvironment??"test"),
         skuId: item.sku_id, skuCode: item.sku_code, skuLabel: item.sku_label } };
   }
 
@@ -329,7 +331,7 @@ export class CommerceOrderService {
       transactionSourceKind:row.transaction_source_kind,
       ...(audience==='member'?{paidAt:row.status==='paid'?row.paid_at?.toISOString()??null:null,paymentMethod,actualPaidCents,paymentDiscountCents}:{}),
       lines: lines.rows.map(line => ({ id: line.id, lineNumber: line.line_number, productCode: line.product_code, productName: line.product_name,
-        skuCode: line.sku_code, skuLabel: line.sku_label, image: line.image_path, quantity: line.quantity,
+        skuCode: line.sku_code, skuLabel: line.sku_label, image: offerImage(line.product_code,line.image_path,this.options.catalogEnvironment??"test"), quantity: line.quantity,
         unitPriceCents: line.unit_price_cents, subtotalCents: money(line.line_subtotal_cents), discountCents: money(line.line_discount_cents),
         totalCents: money(line.line_total_cents),creditTenderCents:money(line.credit_tender_cents),
         cashPayableCents:money(line.line_total_cents)-money(line.credit_tender_cents) })),
@@ -347,7 +349,7 @@ export class CommerceOrderService {
       transactionSourceKind:row.transaction_source_kind,
       wechatReceipt:receipt?receiptView(receipt.platform_order_state,receipt.in_complaint,receipt.observed_at,receiptHeld):null,
       lines: lines.map(line => ({ id: line.id, lineNumber: line.line_number, productCode: line.product_code, productName: line.product_name,
-        skuCode: line.sku_code, skuLabel: line.sku_label, image: line.image_path, quantity: line.quantity,
+        skuCode: line.sku_code, skuLabel: line.sku_label, image: offerImage(line.product_code,line.image_path,this.options.catalogEnvironment??"test"), quantity: line.quantity,
         unitPriceCents: line.unit_price_cents, subtotalCents: money(line.line_subtotal_cents), discountCents: money(line.line_discount_cents),
         totalCents: money(line.line_total_cents),creditTenderCents:money(line.credit_tender_cents),
         cashPayableCents:money(line.line_total_cents)-money(line.credit_tender_cents) })),

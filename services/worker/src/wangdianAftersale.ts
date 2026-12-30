@@ -38,14 +38,21 @@ function claimLines(row: Case, trade: WdtTradeCheck) {
     check(Number.isSafeInteger(line) && line > 0 && bought && ordered === bought.num &&
       Number.isSafeInteger(claimed) && claimed > 0 && claimed <= ordered && identifier(bought.spec_no));
     selected.push({ oid, num: claimed, specNo: bought.spec_no });
-    // Stop outbound gifts tied to these units. Never require an unclaimed gift
-    // in a customer's physical return after the parcel left the warehouse.
-    if (!row.shipped) {
-      for (const gift of trade.order_list.filter(item => item.oid.startsWith(oid + 'G'))) {
-        const ratio = gift.num / ordered;
-        check(identifier(gift.oid) && identifier(gift.spec_no) && Number.isSafeInteger(ratio) && ratio > 0);
-        selected.push({ oid: gift.oid, num: claimed * ratio, specNo: gift.spec_no });
-      }
+    // Read the original pick identities, never today's catalog. B components
+    // are part of the paid kit. G gifts are per unit, P gifts stop only if the
+    // whole order is intercepted. Neither gift is owed on a physical return.
+    for (const part of trade.order_list) {
+      if (!part.oid.startsWith(oid)) continue;
+      const suffix = part.oid.slice(oid.length);
+      if (!suffix || /^\d/.test(suffix)) continue; // e.g. line 1 vs line 10
+      check(/^[BGP][1-9]\d*$/.test(suffix) && identifier(part.oid) && identifier(part.spec_no)
+        && Number.isSafeInteger(part.num) && part.num > 0);
+      if (suffix[0] !== 'B' && row.shipped) continue;
+      const perOrder = suffix[0] === 'P';
+      if (perOrder && claimed !== ordered) continue;
+      const ratio = perOrder ? part.num : part.num / ordered;
+      check(Number.isSafeInteger(ratio) && ratio > 0);
+      selected.push({ oid:part.oid, num:perOrder ? part.num : claimed * ratio, specNo:part.spec_no });
     }
   }
   return selected;

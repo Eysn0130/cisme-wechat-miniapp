@@ -1,3 +1,4 @@
+import {offerCoverPath} from './aigerongCatalog.js';
 import data from './catalog-public-images.json';
 import {DomainError} from '@cisme/domain';
 
@@ -16,5 +17,7 @@ export function catalogPublicImageByName(name:string){
 }
 export function catalogPublicImageUrl(origin:string,code:string){
   if(!['https://staging-api.cisme.cn','https://api.cisme.cn'].includes(origin))throw Error('LOGISTICS_IMAGE_ORIGIN_INVALID');
+  const cover=offerCoverPath(code);
+  if(cover)return origin+cover;
   return `${origin}/v1/catalog/public-images/${catalogPublicImage(code).name}`;
 }

@@ -47,3 +47,27 @@ export const cismeWdtMapping:Record<string,WdtSku>={
   [essence.specId]:{...sku(essence),gifts:[gift(shampoo),gift(conditioner),...samples(3),gift(towel)]}
 };
 export const wdtKitSha256=createHash('sha256').update(JSON.stringify([cismeWdtProducts,cismeWdtMapping])).digest('hex');
+
+// Keep the original identifier, pick list and approval hash intact for older
+// carts and paid orders. A new shop SKU is a recipe, never an ERP spec_no.
+// Only the verified, individually bound warehouse items are transmitted.
+function v4(id:string, unitPriceCents:number, primary:typeof shampoo,
+  otherUnits:readonly (typeof shampoo)[], gifts:ReturnType<typeof gift>[]):WdtSku{
+  return {...sku(primary),gifts,offer:{
+    productCode:'aigerong-v4-'+id, unitPriceCents, primaryName:primary.name,
+    parts:otherUnits.map(p=>gift(p)), giftBasis:'order'
+  }};
+}
+
+// No warehouse bindings for the comb and the cosmetic bag yet. In particular,
+// do not allow orders 06 / 07 to ship as a partial kit, even if the old
+// standalone samples or the legacy offer happen to match quantity or price.
+export const cismeWdtV4Mapping:Record<string,WdtSku>={
+  ...cismeWdtMapping,
+  AIGERONG_V4_01:v4('01',16800,essence,[],samples(3)),
+  AIGERONG_V4_02:v4('02',12800,shampoo,[],samples(2)),
+  AIGERONG_V4_03:v4('03',12800,conditioner,[],samples(2)),
+  AIGERONG_V4_04:v4('04',19800,shampoo,[conditioner],samples(3)),
+  AIGERONG_V4_05:v4('05',32800,shampoo,[conditioner,essence],[...samples(4),gift(towel)])
+};
+export const wdtV4KitSha256=createHash('sha256').update(JSON.stringify([cismeWdtProducts,cismeWdtV4Mapping])).digest('hex');

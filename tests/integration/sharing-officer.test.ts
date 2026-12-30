@@ -15,7 +15,7 @@ import {testPool,resetDatabase,TEST_DATABASE_URL} from '@cisme/testkit';
 import {createApp} from '../../services/api/src/server';
 import {createApiGatewayStorage} from '../../services/api/src/storage';
 import {AuthorityService} from '../../services/api/src/authority';
-import {sharingWalletTotals,SharingOfficerService,officerShareLink,snapshotSharingOfficer,releaseSharingCommissions} from '../../services/api/src/sharingOfficer';
+import {sharingWalletTotals,SharingOfficerService,officerShareLink,snapshotSharingOfficer,releaseSharingCommissions,sharingQualification} from '../../services/api/src/sharingOfficer';
 import {SharingOfficerFinance} from '../../services/api/src/sharingOfficerFinance';
 import {hasSharingOrderAttributionGap} from '../../services/api/src/sharingOfficerOrderAttribution';
 import {assessSharingV2Performance,performanceDeadlineSql,sharingPerformanceSql,reconcilePaidCustomers,sharingV2Cutoff,sharingV2PaymentWindow,sharingV2Period} from '../../services/api/src/sharingOfficerV2';
@@ -116,6 +116,52 @@ beforeAll(async()=>{
  address=randomUUID();await pool.query(`INSERT INTO member_delivery_address(id,member_id,encrypted_payload,payload_hmac,key_version,label,client_request_key) VALUES($1,$2,'synthetic-only',$3,'fixture','home','sharing-fixture-address')`,[address,buyer.memberId,'a'.repeat(64)]);
 });
 afterAll(async()=>{await transferApp?.close();await app?.close();await pool.end();});
+
+it('keeps paid legacy eligibility and switches the live offer by exact SKU, never by a reused price',async()=>{
+ const c=await pool.connect(),member=randomUUID(),legacy='aigerong-scalp-repair-essence-100';
+ try{
+  await c.query('BEGIN');
+  // Exercise the real qualification query against isolated rows without rewriting an immutable paid order.
+  for(const table of ['commerce_order','commerce_order_line','commission_payment_inbox','commerce_aftersale_case',
+    'commission_refund_intent','commerce_refund_request','catalog_product','catalog_sku','catalog_price'])
+   await c.query(`CREATE TEMP TABLE ${table} ON COMMIT DROP AS SELECT * FROM public.${table} WITH NO DATA`);
+  const offer=async(code:string,sku:string,price:number,status:string)=>{
+   const id=randomUUID(),skuId=randomUUID();
+   await c.query("INSERT INTO catalog_product(id,code,source_kind,publication_status,qualification_status) VALUES($1,$2,'admin',$3,'eligible')",[id,code,status]);
+   await c.query('INSERT INTO catalog_sku(id,product_id,code,active) VALUES($1,$2,$3,true)',[skuId,id,sku]);
+   await c.query('INSERT INTO catalog_price(sku_id,amount_cents) VALUES($1,$2)',[skuId,price]);
+  };
+  const line=async(code:string,sku:string,price:number,paid=true)=>{
+   const order=randomUUID(),id=randomUUID();
+   await c.query("INSERT INTO commerce_order(id,member_id,status,transaction_source_kind,created_at) VALUES($1,$2,'paid','verified_commerce',clock_timestamp())",[order,member]);
+   await c.query('INSERT INTO commerce_order_line(id,order_id,product_code,sku_code,unit_price_cents,quantity) VALUES($1,$2,$3,$4,$5,1)',[id,order,code,sku,price]);
+   if(paid)await c.query("INSERT INTO commission_payment_inbox(order_id,state) VALUES($1,'applied')",[order]);
+   return {id,order};
+  };
+  await offer(legacy,'AIGERONG_SCALP_ESSENCE_100',29800,'published');
+  await offer('aigerong-v4-05','AIGERONG_V4_05',32800,'draft');
+  await offer('aigerong-v4-06','AIGERONG_V4_06',29800,'published');
+  const check=()=>sharingQualification(c,member);
+  expect(await check()).toMatchObject({met:false,productCode:legacy,priceCents:29800});
+  await c.query("UPDATE catalog_product SET publication_status='published' WHERE code='aigerong-v4-05'");
+  await line('aigerong-v4-06','AIGERONG_V4_06',29800);
+  await line('aigerong-v4-05','AIGERONG_V4_06',32800);
+  await line('aigerong-v4-05','AIGERONG_V4_05',32800,false);
+  expect(await check()).toMatchObject({met:false,productCode:'aigerong-v4-05',priceCents:32800});
+  await c.query("UPDATE catalog_product SET publication_status='unpublished' WHERE code=$1",[legacy]);
+  const old=await line(legacy,'AIGERONG_SCALP_ESSENCE_100',29800);
+  expect(await check()).toMatchObject({met:true,productCode:legacy});
+  await c.query("INSERT INTO commission_refund_intent(order_id,state) VALUES($1,'succeeded')",[old.order]);
+  expect((await check()).met).toBe(false);
+  const current=await line('aigerong-v4-05','AIGERONG_V4_05',32800);
+  await c.query("UPDATE catalog_product SET publication_status='unpublished'");
+  expect(await check()).toMatchObject({met:true,productCode:'aigerong-v4-05',priceCents:32800});
+  await c.query("INSERT INTO commerce_aftersale_case(order_id,state,lines) VALUES($1,'requested',$2)",[current.order,JSON.stringify([{lineId:current.id,quantity:1}])]);
+  expect(await check()).toMatchObject({met:false,productCode:null,priceCents:null});
+  await c.query("UPDATE commerce_aftersale_case SET state='cancelled'");
+  expect((await check()).met).toBe(true);
+ }finally{await c.query('ROLLBACK');c.release();}
+});
 
 it('requires a paid essence set before applications, isolates review authority and preserves idempotent decisions',async()=>{
  expect((await app.inject({method:'GET',url:'/v1/me/sharing-officer'})).statusCode).toBe(401);

@@ -1,7 +1,7 @@
 import { authorityProjection, hasCapability, type Capability } from "../../services/authority";
 import { centsToYuan, managementCatalog, type CatalogProduct } from "../../services/commerce";
 import { currentChromeStyle } from "../../services/layout";
-import { catalogSkuLabel, nativeCatalogImage } from "../../services/catalog";
+import { catalogCover, catalogEdition, catalogSkuLabel, nativeCatalogImage } from "../../services/catalog";
 import { commerceContextRevision } from "../../services/commerce-command-store";
 
 const qualificationLabels: Record<string,string> = { pending:"待核验", eligible:"资质已确认", blocked:"已阻止" };
@@ -25,11 +25,13 @@ Page({
     const name=item.name?.trim()||'';
     const label=active?catalogSkuLabel(name,active.label):'';
     const namedSpec=label&&name.endsWith(label)&&/[\s·｜|:：-]$/.test(name.slice(0,-label.length));
-    return {...item,image:nativeCatalogImage(item.image),reserved:active?.reservedQuantity??0,
+    const edition=catalogEdition(item.code);
+    const image=nativeCatalogImage(item.image);
+    return {...item,image:edition&&image!==nativeCatalogImage(catalogCover(edition))?nativeCatalogImage(null):image,reserved:active?.reservedQuantity??0,
       skuLabel:namedSpec?'':label,
       priceYuan:item.price===null?"未定价":`¥${centsToYuan(item.price)}`,
       qualificationLabel:qualificationLabels[item.qualificationStatus]??'资质待核对',
-      publicationLabel:publicationLabels[item.publicationStatus]??'上架状态待核对'};
+      publicationLabel:edition&&item.publicationStatus==='published'&&!item.inStock?'已上架 · 暂时缺货':publicationLabels[item.publicationStatus]??'上架状态待核对'};
   });},
   async load(){const epoch=++this.data.epoch,token=getApp<IAppOption>().globalData.sessionToken;
     this.authorityToken="";

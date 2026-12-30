@@ -2,30 +2,31 @@
 <view class="shop-page" style="{{chromeStyle}}">
   <view class="shop-head">
     <view class="shop-title-row"><text class="shop-title" aria-role="heading">商城</text></view>
-    <view class="shop-utility">
-      <text class="shop-brand">AIGERONG 爱格荣</text>
-      <button class="shop-orders {{navigating ? 'control--disabled' : ''}}" bindtap="openOrders" disabled="{{navigating}}">
-        <image src="/assets/icons/receipt-plum.svg" mode="aspectFit" aria-hidden="true"/>
-        <text>我的订单</text>
-      </button>
-    </view>
+  </view>
+  <view class="shop-utility">
+    <text class="shop-brand">AIGERONG 爱格荣</text>
+    <button class="shop-orders {{navigating ? 'control--disabled' : ''}}" bindtap="openOrders" disabled="{{navigating}}">
+      <image src="/assets/icons/receipt-plum.svg" mode="aspectFit" aria-hidden="true"/>
+      <text>我的订单</text>
+    </button>
   </view>
   <view class="shop-content">
     <view hidden="{{!error}}" aria-hidden="{{!error}}"><read-notice message="{{error}}" busy="{{loading}}" read-key="{{(!catalogLoaded) ? 'load' : ''}}" bind:recover="load"/></view>
     <view class="shop-catalog">
-      <view wx:if="{{loading}}" class="page-read-loading shop-read-loading" aria-role="status" aria-label="正在更新商品信息"><read-skeleton shape="hint"/></view>
-      <button wx:for="{{items}}" wx:key="id" class="shop-product {{item.materials ? 'shop-product--campaign' : ''}} {{navigating ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="openProduct" disabled="{{navigating}}" aria-label="{{item.name}}，{{item.displayPrice}} 元{{catalogLoaded && !item.purchaseEnabled ? '，'+item.availability : ''}}，查看商品">
+      <view wx:if="{{loading}}" class="page-read-loading shop-read-loading" aria-role="status" aria-label="正在更新商品信息"><read-skeleton shape="{{catalogLoaded?'hint':'products'}}"/></view>
+      <text wx:elif="{{catalogLoaded && !items.length}}" class="shop-empty">暂无在售商品</text>
+      <button wx:for="{{items}}" wx:key="id" class="shop-product shop-product--{{item.layout}} {{item.materials ? 'shop-product--campaign' : ''}} {{navigating ? 'control--disabled' : ''}}" data-id="{{item.id}}" bindtap="openProduct" disabled="{{navigating}}" aria-label="{{item.name}} {{item.subtitle}} {{item.gift}}，{{item.displayPrice}} 元{{!item.purchaseEnabled ? '，'+item.availability : ''}}，查看商品">
         <view class="shop-product__media">
-          <image class="shop-product__image" src="{{item.image}}" mode="{{item.materials ? 'aspectFill' : 'aspectFit'}}" aria-hidden="true"/>
+          <image class="shop-product__image" src="{{item.image}}" mode="{{item.materials ? 'aspectFill' : 'aspectFit'}}" aria-hidden="true" data-index="{{index}}" data-src="{{item.image}}" binderror="imageFailed"/>
         </view>
         <view class="shop-product__copy">
           <view class="shop-product__name"><text wx:for="{{item.nameParts}}" wx:key="index" wx:for-item="part" class="{{index % 2 ? 'shop-volume' : ''}}">{{part}}</text></view>
           <view wx:if="{{item.subtitle}}" class="shop-product__subtitle"><text wx:for="{{item.subtitleParts}}" wx:key="index" wx:for-item="part" class="{{index % 2 ? 'shop-volume' : ''}}">{{part}}</text></view>
+          <view wx:if="{{item.gift}}" class="shop-gift"><text wx:for="{{item.giftParts}}" wx:key="index" wx:for-item="part" class="{{index % 2 ? 'shop-volume' : ''}}">{{part}}</text></view>
           <view class="shop-product__bottom">
             <view class="shop-product__offer">
-              <text class="shop-product__price" wx:if="{{catalogLoaded||!loading}}">¥{{item.displayPrice}}</text><view wx:else class="shop-price-placeholder" aria-hidden="true"><read-skeleton shape="line"/></view>
-              <text wx:if="{{catalogLoaded && !item.purchaseEnabled}}" class="shop-product__availability">{{item.availability}}</text>
-              <text wx:elif="{{item.qualifier==='首批预售价' && item.purchaseEnabled}}" class="shop-product__availability">{{item.qualifier}}</text>
+              <text class="shop-product__price">¥{{item.displayPrice}}</text>
+              <text wx:if="{{!item.purchaseEnabled}}" class="shop-product__availability">{{item.availability}}</text>
             </view>
             <image class="shop-product__arrow" src="/assets/icons/caret-right-muted.svg" mode="aspectFit" aria-hidden="true"/>
           </view>

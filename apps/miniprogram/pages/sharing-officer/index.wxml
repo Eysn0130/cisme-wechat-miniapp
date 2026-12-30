@@ -73,17 +73,17 @@
         <view class="officer-qualification__rule"/>
        </view>
        <text class="officer-qualification__completed" aria-live="polite">任务完成</text>
-       <text class="officer-strong">购买精华套组 1 组</text>
-       <text class="officer-muted">头皮紧致修护精华液 · ¥298</text>
+       <text wx:if="{{wallet.qualifyingItem}}" class="officer-strong">已购{{wallet.qualifyingItem.name}}</text>
       </view>
-      <view wx:else class="officer-qualification officer-qualification--purchase">
-       <image class="officer-qualification__product" src="/pages/sharing-officer/assets/qualifying-essence-set.jpg" mode="aspectFit" aria-hidden="true"/>
+      <view wx:elif="{{wallet.qualifyingItem}}" class="officer-qualification officer-qualification--purchase">
+       <image class="officer-qualification__product" src="{{wallet.qualifyingItem.image}}" mode="aspectFit" aria-hidden="true"/>
        <view class="officer-qualification__copy">
         <text class="officer-qualification__state">待完成</text>
-        <text class="officer-strong">购买精华套组 1 组</text>
-        <text class="officer-muted">头皮紧致修护精华液 · ¥298</text>
+        <text class="officer-strong">购买{{wallet.qualifyingItem.name}} 1 组</text>
+        <text class="officer-muted">{{wallet.qualifyingItem.price}}</text>
        </view>
       </view>
+      <text wx:else class="officer-muted">指定商品暂未上架</text>
       </block>
      </block>
      <block wx:elif="{{wallet.officer.state==='pending'||reviewApproved}}">
@@ -152,7 +152,7 @@
       <text wx:if="{{wallet.supplement}}">补发转账发起后，请在 24 小时内逐笔确认收款。</text>
       <text>到账后退款，对应佣金从后续收益中抵扣</text>
      </view>
-     <view wx:if="{{confirmingProfit||((canConfirm||qualificationPurchaseNeeded)&&agreement.effectiveOn)}}" class="officer-application">
+     <view wx:if="{{confirmingProfit||((canConfirm||wallet.canReadBeforePurchase)&&agreement.effectiveOn)}}" class="officer-application">
       <view wx:if="{{(confirmingProfit||other||agreement.version==='V2.0.5')&&agreement}}" class="officer-between">
        <text class="officer-strong">待确认协议</text>
        <button wx:if="{{other}}" class="action-text switch-doc {{loading||busy||pending?'control--disabled':''}}" bindtap="switchAgreement" disabled="{{loading||busy||pending}}">{{other.version==='V2.0.5'?'切换至补发确认书':'切换至合作协议'}}</button>
@@ -166,7 +166,7 @@
        <button wx:if="{{agreement.effectiveOn}}" class="primary {{loading||busy||pending||!agreementChecked?'primary--disabled':''}}" data-action="{{agreement.version==='V2.0.5'?'confirm_supplement':'confirm_profit'}}" bindtap="operate" disabled="{{loading||busy||pending||!agreementChecked}}" loading="{{busy&&agreementChecked&&!sheet}}">确认协议</button>
        <text wx:elif="{{agreement}}" class="officer-muted">协议尚未生效</text>
       </block>
-      <button wx:else class="primary {{loading||busy||pending||qualificationOpening ? 'primary--disabled' : ''}}" data-sheet="apply" bindtap="open" disabled="{{loading||busy||pending||qualificationOpening}}">{{wallet.rootException?'开通合作资格':wallet.officer.state==='terminated'?'重新申请':'成为推荐官'}}</button>
+      <button wx:elif="{{canConfirm||qualificationPurchaseNeeded}}" class="primary {{loading||busy||pending||qualificationOpening ? 'primary--disabled' : ''}}" data-sheet="apply" bindtap="open" disabled="{{loading||busy||pending||qualificationOpening}}">{{wallet.rootException?'开通合作资格':wallet.officer.state==='terminated'?'重新申请':'成为推荐官'}}</button>
      </view>
     </block>
     <block wx:if="{{hasDashboard&&!reviewApproved}}">

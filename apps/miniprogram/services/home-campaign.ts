@@ -16,18 +16,17 @@ const media = [
 ] as const;
 
 export function homeCampaignSlides(apiOrigin: string): HomeCampaignSlide[] {
-  // Campaigns are public, immutable brand material; never send member tokens,
-  // custom development origins or private-upload URLs to the image component.
   const origin = apiOrigin === 'https://api.cisme.cn' ? apiOrigin : 'https://staging-api.cisme.cn';
   return media.map(([id, hash, heading, action, destination], index) => ({
     id, image: `${origin}/v1/catalog/public-images/${hash}.jpg`, imageKey: `${origin}:${hash}`,
     heading, action, destination, imageLoaded: false, imageFailed: false, requested: index < 2, price: '', imageAttempt: 0
   }));
 }
-export function campaignEssence(items: CatalogProduct[]): CatalogProduct | undefined {
-  return items.find(p => p.code === campaignEssenceCode && p.sourceKind === 'admin'
+export function campaignEssence(items: CatalogProduct[],code='aigerong-v4-01') {
+  const find=(key:string)=>items.find(p => p.code === key && p.sourceKind === 'admin'
     && p.publicationStatus === 'published' && p.qualificationStatus === 'eligible'
     && p.currency === 'CNY' && typeof p.price === 'number' && formatCnyCents(p.price) !== null);
+  return find(code)??find(campaignEssenceCode);
 }
 export function campaignPrice(item?: CatalogProduct): string {
   return item && typeof item.price === 'number' ? `¥${formatCnyCents(item.price) ?? ''}` : '';
