@@ -37,7 +37,9 @@
     "wx.navigateBack",
     "wx.navigateTo",
     "wx.nextTick",
+    "wx.offAppHide",
     "wx.offNetworkStatusChange",
+    "wx.onAppHide",
     "wx.onKeyboardHeightChange",
     "wx.onNetworkStatusChange",
     "wx.openBusinessView",
@@ -76,6 +78,14 @@
     "chooseAddress"
   ],
   "privacyBoundaries": [
+    {
+      "surface": "wx.onAppHide",
+      "informationType": "小程序切入后台的生命周期事件",
+      "purpose": "离开小程序时清除管理中心保留的入口和待办显示内容",
+      "activation": "管理中心页面加载时注册，页面卸载时通过 wx.offAppHide 移除",
+      "serverStorage": "仅在页面内存中响应，不读取事件参数，不上传或存储",
+      "currentGate": "同一会话从子页返回时重新核验权限，进入后台后不再保留原页面内容"
+    },
     {
       "surface": "wx.onKeyboardHeightChange",
       "informationType": "原生键盘高度",

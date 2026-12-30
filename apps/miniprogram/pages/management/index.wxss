@@ -11,3 +11,6 @@
 .management-row__icon{flex:none;width:36rpx;height:36rpx;opacity:.85}.management-overdue{display:block;margin-top:4rpx;color:var(--cisme-danger);font-size:var(--cisme-text-small)}
 .management-inline-state{display:flex;align-items:center;justify-content:space-between;gap:16rpx;margin:18rpx 10rpx;color:var(--cisme-muted);font-size:var(--cisme-text-small);line-height:1.6}
 .management-empty{display:block;padding:36rpx 24rpx;color:var(--cisme-muted);font-size:var(--cisme-text-body)}.management-pressed{background:#f2ecf5;opacity:.85}
+/* The navigation lock must not fade the entire parent during a native push. */
+.management-shell.management-ui .control--disabled{opacity:1}
+.management-shell .management-row.control--disabled,.management-shell .management-attention__row.control--disabled{background:transparent;color:var(--cisme-ink)}

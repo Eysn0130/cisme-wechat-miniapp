@@ -65,6 +65,33 @@ it('keeps management attention separate from core access and drops old-account r
   expect(page.data.attentionHasItems).toBe(true);
   page.onHide();expect(page.data.attention).toBeNull();expect(page.data.attentionHasItems).toBe(false);
 });
+it.each(['authority first','runtime first','grants changed'])('revalidates the retained menu without flashing finance or pending work (%s)',async sequence=>{
+ const grants={...authority,capabilities:[...authority.capabilities,'commerce.order.read']};
+ const counts={pendingRefunds:{count:2},support:{count:3}};
+ await loadPage('management');void page.load();
+ core.resolve(grants);auxiliary.resolve(runtime);attention.resolve({version:1,counts});await flush();
+ expect(page.data).toMatchObject({canFinance:true,attention:counts,attentionHasItems:true});
+ page.openOrders();page.onHide();core=deferred();auxiliary=deferred();attention=deferred();
+ page.onShow();await flush();
+ expect(page.data).toMatchObject({canFinance:true,attention:counts,coreReady:false,financeChecking:true});
+ if(sequence==='runtime first'){auxiliary.resolve(runtime);await flush();}
+ page.openFinance();page.openOrders();expect(wx.navigateTo).toHaveBeenCalledOnce();
+ core.resolve(sequence==='grants changed'?{...authority,capabilities:['support.read']}:grants);await flush();
+ expect(page.data.coreReady).toBe(true);
+ if(sequence==='grants changed'){
+  expect(page.data).toMatchObject({canFinance:false,canOrders:false,attention:null,attentionHasItems:false});
+  auxiliary.resolve(runtime);await flush();page.openFinance();
+  expect(wx.navigateTo).toHaveBeenCalledOnce();return;
+ }
+ expect(page.data).toMatchObject({canFinance:true,attention:counts,attentionHasItems:true});
+ if(sequence==='authority first'){
+  page.openFinance();expect(wx.navigateTo).toHaveBeenCalledOnce();
+  auxiliary.resolve(runtime);await flush();
+ }
+ attention.resolve({version:1,counts:{support:{count:1}}});await flush();
+ expect(page.data.attention).toEqual({support:{count:1}});
+ page.openFinance();expect(wx.navigateTo).toHaveBeenCalledTimes(2);
+});
 it('shows a refund reminder only while the existing finance action is available',async()=>{
   await loadPage('management');void page.load();core.resolve(authority);await flush();
   attention.resolve({version:1,counts:{pendingRefunds:{count:1}}});await flush();
