@@ -1,3 +1,4 @@
+import {carrierMark} from "../../services/carrier-mark";
 import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
 import {watchVisibleParcel,stopWatchingParcel,retryVisibleRead} from '../../services/parcel-refresh';
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
@@ -58,7 +59,7 @@ Page({
   launchAftersale:false,
   sheetTimer:null as ReturnType<typeof setTimeout>|null,sheetFailures:0,sheetReadEpoch:0,sheetPollInFlight:false,sheetValidationError:false,
   data:{trackingUnavailable:false,rewardOwner:'',fulfillmentOpen:false,orderInfoExpanded:false,addressExpanded:false,addressCanExpand:false,...initialRuntimeView(),closedRights:false,coreReady:false,visible:true,readEpoch:0,runtimeEpoch:0,refreshOnShow:false,chromeStyle:currentChromeStyle(),id:"",order:null as (CommerceOrder<MemberOrderAddress>&Record<string,unknown>)|null,
-    tracking:null as {events:ReturnType<typeof trackingRows>;preview:ReturnType<typeof trackingRows>}|null,logisticsOpen:true,detailPanelMode:'support' as 'support'|'tracking',trackingSheetOpen:false,reducedTrackingMotion:false,trackingLoading:false,trackingError:"",shipment:null as (OrderShipment&{stateLabel:string;shippedLabel:string;fulfillmentLabel:string|null;noCourier:boolean})|null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,isolatedPayment:false,paymentRecovery:false,refunds:[] as RefundRow[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null as string|null,refundLoading:false,refundMoreLoading:false,refundError:"",
+    tracking:null as {events:ReturnType<typeof trackingRows>;preview:ReturnType<typeof trackingRows>}|null,logisticsOpen:true,detailPanelMode:'support' as 'support'|'tracking',trackingSheetOpen:false,reducedTrackingMotion:false,trackingLoading:false,trackingError:"",shipment:null as (OrderShipment&{mark:string;stateLabel:string;shippedLabel:string;fulfillmentLabel:string|null;noCourier:boolean})|null,shipmentLoading:false,shipmentError:"",receiptQueryLoading:false,receiptQueryError:"",receiptKey:"",receiptVersion:0,isolatedPayment:false,paymentRecovery:false,refunds:[] as RefundRow[],refundTotal:0,refundCountLabel:"尚未读取退款记录",refundCursor:null as string|null,refundLoading:false,refundMoreLoading:false,refundError:"",
     refundFormVisible:false,refundAmount:"",refundReason:"",refundKey:"",actionStatus:"",actionError:"",
     loading:true,busy:false,navigating:false,error:"",invalidId:false,cancelKey:"",pageAlive:true,epoch:0,
     qualificationPurchase:false,qualificationMoment:false,qualificationReduced:false,
@@ -372,7 +373,7 @@ Page({
         &&previous.carrierCode===row.carrierCode&&previous.carrierName===row.carrierName&&previous.deliveryMethod===row.deliveryMethod;
       const label=sameParcel&&previous.logisticsState===row.logisticsState&&row.logisticsState==='shipped'&&!row.receiptConfirmedAt&&this.data.tracking?.events.length?previous.stateLabel:stateLabel;
       const fulfillmentLabel=row.id?row.logisticsState==='exception'?'物流异常':orderFulfillmentLabel(row.receiptConfirmedAt?'completed':label==='已签收'?'delivered':'shipped'):null;
-      this.setData({...(sameParcel?{}:{tracking:null,trackingError:'',trackingUnavailable:false,trackingSheetOpen:false}),shipment:{...row,stateLabel:label,shippedLabel,fulfillmentLabel,noCourier},shipmentLoading:false,
+      this.setData({...(sameParcel?{}:{tracking:null,trackingError:'',trackingUnavailable:false,trackingSheetOpen:false}),shipment:{...row,mark:!noCourier&&row.trackingNumber?carrierMark(row.carrierName,row.carrierCode):"",stateLabel:label,shippedLabel,fulfillmentLabel,noCourier},shipmentLoading:false,
         ...(!sameParcel||row.receiptConfirmedAt?{receiptKey:"",receiptVersion:0}:{})});
       if(!this.data.closedRights&&row.id&&row.trackingNumber&&!noCourier&&!this.data.trackingUnavailable)await this.loadTracking(recoverBinding!==false,true);
       if(!this.readCurrent(epoch,token,readEpoch)||attempt!==this.shipmentAttempt)return;
@@ -387,14 +388,14 @@ Page({
       }
     }catch(error){if(this.readCurrent(epoch,token,readEpoch)&&attempt===this.shipmentAttempt){
       const denied=[401,403,404].includes((error as {status?:number})?.status??0);
-      this.setData({...(denied?{shipment:null,tracking:null,trackingSheetOpen:false}:{}),shipmentLoading:false,shipmentError:'物流暂未更新'});
+      this.setData({...(denied?{shipment:null,tracking:null,trackingSheetOpen:false}:{}),shipmentLoading:false,shipmentError:'暂时无法获取物流信息，可联系售后'});
       retryVisibleRead(this,error);
     }}
   },
   async replaceStaleParcel(reload:boolean){
     this.shipmentAttempt+=1;this.trackingAttempt+=1;this.receiptQueryAttempt+=1;
     this.setData({shipment:null,tracking:null,trackingSheetOpen:false,trackingLoading:false,trackingUnavailable:false,
-      shipmentError:'物流暂未更新',trackingError:'',receiptQueryLoading:false,receiptKey:'',receiptVersion:0});
+      shipmentError:'暂时无法获取物流信息，可联系售后',trackingError:'',receiptQueryLoading:false,receiptKey:'',receiptVersion:0});
     if(reload)await this.loadShipment(false);
     else retryVisibleRead(this);
   },
@@ -457,7 +458,7 @@ Page({
       const preview=display.length>1?[display[0]!,display[display.length-1]!]:display;
       const keepScans=!display.length&&!!this.data.tracking?.events.length;
       this.setData({tracking:keepScans?this.data.tracking:{events:display,preview},trackingLoading:false,
-        trackingError:keepScans||(!preferCached&&row.refreshDue)?'物流暂未更新':'',
+        trackingError:'',
         ...(!keepScans&&shipment&&!shipment.receiptConfirmedAt&&shipment.logisticsState==='shipped'
           ?{shipment:{...shipment,stateLabel:label??'已发货',fulfillmentLabel:orderFulfillmentLabel(label==='已签收'?'delivered':'shipped')}}:{})});
       if(preferCached&&row.refreshDue===true&&current())
@@ -470,7 +471,8 @@ Page({
         this.setData({trackingUnavailable:true,trackingLoading:false,trackingError:''});return;
       }
       const denied=[401,403,404].includes((error as {status?:number})?.status??0);
-      this.setData({...(denied?{tracking:null,trackingSheetOpen:false}:{}),trackingLoading:false,trackingError:'物流暂未更新'});
+      this.setData({...(denied?{tracking:null,trackingSheetOpen:false}:{}),trackingLoading:false,
+        trackingError:this.data.shipment?.trackingNumber?'暂时无法获取轨迹，可复制运单号查询':'暂时无法获取物流信息，可联系售后'});
       retryVisibleRead(this,error);
     }
   },
@@ -499,8 +501,8 @@ Page({
       if(result.orderId!==id||this.data.shipment?.id&&result.shipmentId!==this.data.shipment.id)throw Error('Invalid receipt binding');
       const platformDone=result.status==='confirmed'||result.status==='completed';
       const received=platformDone&&!!result.receiptConfirmedAt&&Number.isFinite(Date.parse(result.receiptConfirmedAt));
-      const status=result.inComplaint?'':result.status==='refunded'?'微信显示已退款':
-        received?'已确认收货':platformDone?'收货状态待同步':'';
+      const status=result.inComplaint?'':result.status==='refunded'?'微信支付已退款':
+        received?'已确认收货':platformDone?'收货结果未确认，请稍后查看订单':'';
       this.setData({receiptQueryLoading:false,...(quiet?{}:{actionStatus:status})});
       const shipment=this.data.shipment;
       if(!quiet||platformDone||result.status==='refunded')void this.loadShipment();
@@ -533,7 +535,7 @@ Page({
         fail:failed});}
       catch{failed();}
     }catch(error){if(current()){
-      this.setData({receiptQueryLoading:false,receiptQueryError:'收货状态待同步',...(quiet?{}:{actionStatus:''})});
+      this.setData({receiptQueryLoading:false,...(quiet?{}:{receiptQueryError:'暂时无法获取收货结果，请稍后查看订单',actionStatus:''})});
       retryVisibleRead(this,error);
     }}
   },

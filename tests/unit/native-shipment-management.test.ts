@@ -160,7 +160,7 @@ it('keeps the dispatch draft visible during one pull refresh and waits for the l
  expect(calls.order).toHaveBeenCalledTimes(2);expect(calls.dispatch).not.toHaveBeenCalled();
  resolve({orderId:fixture.id,logisticsState:'shipped',id:'shipment',wechatSyncState:'synced'});
  await refresh;
- expect(page.data).toMatchObject({refreshing:false,shipment:{id:'shipment'},syncLabel:'微信已确认'});
+ expect(page.data).toMatchObject({refreshing:false,shipment:{id:'shipment',wechatSyncState:'synced'}});
  page.onHide();
 });
 it('rests after a failed refresh and clears private delivery details when authorization is denied',async()=>{
@@ -185,7 +185,7 @@ it('uses the existing atomic dispatch endpoint once under repeated clicks',async
   evidenceReference:'dispatch:synthetic-shipment-key'},'synthetic-shipment-key']);
  expect((wx.showModal as any).mock.calls[0][0].content).toContain('自动记录当前交寄时间');
  calls.shipment.mockResolvedValue({id:'shipment',orderId:fixture.id,logisticsState:'shipped',wechatSyncState:'prepared'});finish({id:'shipment'});await first;
- expect(page.data.shipment.id).toBe('shipment');expect(page.data.syncLabel).toBe('等待微信同步');expect(page.data.form.trackingNumber).toBe('');
+ expect(page.data.shipment.id).toBe('shipment');expect(page.data.shipment.wechatSyncState).toBe('prepared');expect(page.data.form.trackingNumber).toBe('');
 });
 it('interprets shipment time in Shanghai across UTC days and rejects invalid dates',()=>{
  expect(shanghaiShipmentInstant('2026-09-22','00:30')).toBe('2026-09-21T16:30:00.000Z');

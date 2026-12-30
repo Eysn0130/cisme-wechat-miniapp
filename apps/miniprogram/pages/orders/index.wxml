@@ -9,7 +9,7 @@
   </view>
 </view>
 <view hidden="{{!error}}" aria-hidden="{{!error}}"><read-notice message="{{error}}" busy="{{loading}}" read-key="{{(!hasSnapshot && !items.length) ? 'load' : ''}}" bind:recover="load"/></view>
-<view wx:if="{{hasSnapshot || items.length}}" class="order-list" aria-label="{{refreshing?'订单列表，正在更新':'订单列表'}}"><button wx:for="{{items}}" wx:key="id" class="order-card {{!coreReady||navigating?'control--disabled':''}}" data-id="{{item.id}}" aria-label="{{item.createdLabel}}，{{item.summary}}，{{item.statusLabel}}，{{item.amountLabel}}{{item.amountYuan}}元{{item.refundYuan?'，已退'+item.refundYuan+'元':''}}" bindtap="open" disabled="{{!coreReady||navigating}}">
+<view wx:if="{{hasSnapshot || items.length}}" class="order-list" aria-label="{{refreshing?'订单列表，正在更新':'订单列表'}}"><button wx:for="{{items}}" wx:key="id" class="order-card {{!coreReady||navigating?'control--disabled':''}}" data-id="{{item.id}}" aria-label="{{item.createdLabel}}，{{item.summary}}，{{item.statusLabel}}{{item.receiptHint?'，'+item.receiptHint:''}}，{{item.amountLabel}}{{item.amountYuan}}元{{item.refundYuan?'，已退'+item.refundYuan+'元':''}}" bindtap="open" disabled="{{!coreReady||navigating}}">
  <view wx:if="{{!item.products.length}}" class="order-card__head"><text class="order-time">{{item.createdLabel}}</text><text class="order-status order-status--{{item.status}}">{{item.statusLabel}}</text></view>
  <view wx:for="{{item.products}}" wx:for-item="product" wx:key="key" class="order-product order-card__items">
   <image class="order-product__image order-card__thumb" src="{{product.image}}" mode="aspectFill" aria-hidden="true"/>
@@ -24,7 +24,7 @@
    </view>
   </view>
  </view>
- <text wx:if="{{item.wechatReceipt && item.wechatReceipt.label!==item.statusLabel}}" class="order-hint">{{item.wechatReceipt.label}}</text>
+ <text wx:if="{{item.receiptHint}}" class="order-hint">{{item.receiptHint}}</text>
  <view class="order-card__foot">
   <text class="order-card__number">{{item.orderNumber}}</text>
   <view class="order-amount"><text>{{item.amountLabel}}</text><text class="order-amount__value">¥{{item.amountYuan}}</text><image class="order-arrow" src="/assets/icons/caret-right-muted.svg" aria-hidden="true"/></view>

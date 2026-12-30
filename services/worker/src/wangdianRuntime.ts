@@ -35,6 +35,7 @@ export function wdtProfile(config:AppConfig, text:string, now=Date.now()){
   if(!p || !binding || p.appId!==binding.appId || p.merchantId!==binding.merchantId ||
     !((config.env==='production'&&p.environment==='production') || (config.env==='test'&&p.environment==='test')) ||
     !['live','observe','drain'].includes(p.mode) || typeof p.startAt!=='string' ||
+    [p.rawTradeQuery,p.rawRefundQuery].some(v=>v!==undefined&&typeof v!=='boolean') ||
     !Number.isFinite(Date.parse(p.startAt)) || typeof p.expiresAt!=='string' || !(Date.parse(p.expiresAt)>now) ||
     Date.parse(p.expiresAt)<=Date.parse(p.startAt) || !/^[a-f0-9-]{36}$/i.test(p.actorId) ||
     typeof p.approvalReference!=='string' || !reference.test(p.approvalReference) ||
@@ -76,7 +77,7 @@ export function startWdt(config:AppConfig,pool:pg.Pool,service:OrderFulfillmentS
     const call:WdtCall=async(method,fields)=>{
       if(stopping||protectedText(path)!==raw || Date.parse(p.expiresAt)<=Date.now())throw new Error('WDT_PROFILE_CHANGED');
       await authority.require(p.actorId,'commerce.fulfillment.manage');
-      if(['sales_refund_push','refund_query','stockin_order_query_refund'].includes(method))
+      if(['sales_refund_push','refund_query','vip_api_refund_query','stockin_order_query_refund'].includes(method))
         await authority.require(p.actorId,'commerce.aftersale.review');
       return client(method,fields);
     };

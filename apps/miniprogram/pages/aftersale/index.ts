@@ -1,3 +1,4 @@
+import {carrierMark} from "../../services/carrier-mark";
 import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { authorityProjection, type Capability } from '../../services/authority';
@@ -163,7 +164,7 @@ Page({
  base(){return this.data.management?'/v1/management/aftersales':'/v1/me/aftersales';},
  normalize(row:Row){
   const booking=row.jdPickup?.booking;
-  return {...row,
+  return {...row,returnMark:row.returnTracking?carrierMark(row.returnCarrier):"",
   ...(row.jdPickup?{jdPickup:{enabled:row.jdPickup.enabled,booking:booking?displayPickup(booking):null},pickupActive:activePickup(booking),pickupNeedsSupport:!!booking&&['exception','uncertain','cancel_pending'].includes(booking.state)}:{}),
   dateLabel:dateLabel(row.requestedAt),productSummary:row.lines?.map(line=>`${line.productName} × ${line.quantity}`).join('、')??'',
   lines:(row.lines??[]).map(line=>({...line,specification:aftersaleSpecification(line.productName??'',line.skuLabel??''),image:orderThumbnail(line.productCode,line.image,'/pages/aftersale/assets')})),

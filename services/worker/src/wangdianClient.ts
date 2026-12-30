@@ -17,7 +17,8 @@ const methods = new Set([
   'api_goods_stock_change_query', 'api_goods_stock_change_ack', 'sales_refund_push',
   'refund_query', 'stockin_order_query_refund', 'shop', 'warehouse_query', 'goods_query',
   'vip_api_goods_query', 'stock_query', 'logistics', 'api_goodsspec_push',
-  'logistics_multi_query', 'stockout_order_query_trade_cancel'
+  'logistics_multi_query', 'stockout_order_query_trade_cancel',
+  'vip_api_refund_query', 'vip_api_trade_query'
 ]);
 const reserved = new Set(['sid', 'appkey', 'appsecret', 'sign', 'timestamp']);
 const jsonFields = new Set(['trade_list', 'api_goods_info', 'api_refund_list', 'logistics_list', 'stock_sync_list']);

@@ -201,7 +201,8 @@ Page({
     results.push(...r.results.map((row,index)=>({...row,orderNumber:chunk[index]?.split('\t')[0]??row.orderId,resultLabel:row.status==='accepted'?'已登记物流':resultCopy[row.code??'']??'请打开订单核对后重试'})));
     this.setData({results:results.slice(),completedRows:Math.min(offset+25,lines.length),notice:`已处理${Math.min(offset+25,lines.length)}/${lines.length}单，请保留本页直到结果确认。`});
    }
-   this.setData({results,confirmed:false,batchPending:false,notice:"请逐行核对结果。已登记的发货记录已保存，微信同步结果需在订单中另行核对。"});
+   const accepted=results.filter(row=>row.status==='accepted').length;
+   this.setData({results,confirmed:false,batchPending:false,notice:accepted===results.length?"":`已登记 ${accepted} 单，${results.length-accepted} 单未登记`});
   }catch(e){if(active()){if([401,403].includes((e as {status?:number})?.status??0))this.invalidate();else this.setData({notice:"结果尚未确认。可用原内容、原批次重试；也可先查询订单核对。"});}}
   finally{this.finishOperation(epoch,token);}
  },

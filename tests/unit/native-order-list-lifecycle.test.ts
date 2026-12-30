@@ -51,6 +51,20 @@ it('uses the ordered product for the thumbnail and separates payer amounts from 
  expect(due).toMatchObject({amountLabel:'待付',amountYuan:'10.00'});
 });
 
+it('keeps fulfillment, complaints and refund facts without exposing internal receipt labels',async()=>{
+  await import('../../apps/miniprogram/pages/orders/index');
+  const receipt=(status:string,inComplaint=false)=>({...item,fulfillmentState:'shipped',
+    wechatReceipt:{status,inComplaint,label:status==='shipped'?'微信显示已发货':'微信状态需人工核对'}});
+  const rows=page.normalize(['shipped','settlement_pending','unknown','unverified','confirmed'].map(status=>receipt(status)));
+  for(const row of rows)expect(row).toMatchObject({statusLabel:'已发货',receiptHint:''});
+  expect(JSON.stringify(rows)).not.toMatch(/微信显示|需人工核对/);
+  const [issue,external,settled]=page.normalize([{...receipt('unknown',true),fulfillmentState:'exception'},receipt('refunded'),
+    {...receipt('refunded'),refundedCents:1234,payerRefundCents:1234}]);
+  expect(issue).toMatchObject({statusLabel:'物流异常',receiptHint:'交易争议处理中'});
+  expect(external).toMatchObject({receiptHint:'微信支付已退款',refundYuan:''});
+  expect(settled).toMatchObject({statusLabel:'已退款',refundYuan:'12.34',receiptHint:''});
+});
+
 describe('visible buyer shipment updates',()=>{
   const show=async()=>{
     await import('../../apps/miniprogram/pages/orders/index');

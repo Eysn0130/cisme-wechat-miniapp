@@ -35,7 +35,7 @@
   <text wx:if="{{claim.dueLabel}}" class="reward-small">预计 {{claim.dueLabel}} 自动收货</text>
   <text wx:if="{{receivedDate}}" class="reward-small">确认收货 {{receivedDate}}</text>
   <text wx:if="{{trackingState==='loading' && !trackingEvents.length}}" class="reward-small" aria-live="polite">正在查询物流…</text>
-  <template wx:if="{{trackingEvents.length || trackingState !== 'idle' && trackingState !== 'loading'}}" is="shipment-tracking" data="{{events: trackingEvents, message: trackingState === 'unavailable' ? '暂无物流更新' : trackingState === 'error' ? '物流暂未更新' : ''}}"/>
+  <template wx:if="{{trackingEvents.length || trackingState==='error'}}" is="shipment-tracking" data="{{events: trackingEvents, message:'暂时无法查询物流，可复制单号查询'}}"/>
   </view>
   <view wx:if="{{claim.address}}" class="reward-order-info"><view class="reward-recipient"><text class="reward-strong">{{claim.address.recipientName}}</text><text>{{claim.address.phone}}</text></view><text>{{claim.address.province}}{{claim.address.city===claim.address.province?'':claim.address.city}}{{claim.address.district}} {{claim.address.detail}}</text></view>
   <view class="reward-order-info reward-order-info--row"><text>领取日期 {{claimDate}}</text><text class="reward-strong">实付 ¥0.00</text></view>

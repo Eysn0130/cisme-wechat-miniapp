@@ -46,7 +46,7 @@ it.each(['hidden','changed member','changed shipment'])('never opens a stale res
 });
 it('keeps waybill copying available when official query is unavailable',async()=>{
   mocks.request.mockRejectedValue({title:'物流详情暂未开通，可以复制运单号查询或联系客服'});await page.openLogistics();
-  expect(page.data.trackingError).toBe('物流暂未更新');expect(open).not.toHaveBeenCalled();
+  expect(page.data.trackingError).toBe('暂时无法获取轨迹，可复制运单号查询');expect(open).not.toHaveBeenCalled();
   await page.copyWaybill();expect((globalThis as any).wx.setClipboardData).toHaveBeenCalledWith({data:'SF123456789001'});
   page.data.closedRights=true;await page.openLogistics();expect(mocks.request).toHaveBeenCalledTimes(2);
 });
@@ -133,7 +133,7 @@ it('does not use the old consignment after a changed binding even when reloading
   mocks.request.mockRejectedValueOnce({code:'LOGISTICS_BINDING_CHANGED',status:409}).mockRejectedValueOnce({status:503});
   await page.loadTracking();await page.copyWaybill();
   expect(mocks.request).toHaveBeenCalledTimes(2);
-  expect(page.data).toMatchObject({tracking:null,trackingSheetOpen:false,shipment:null,shipmentError:'物流暂未更新'});
+  expect(page.data).toMatchObject({tracking:null,trackingSheetOpen:false,shipment:null,shipmentError:'暂时无法获取物流信息，可联系售后'});
   expect(wx.setClipboardData).not.toHaveBeenCalled();
 });
 it('clears the old trajectory when the carrier or version changes and will not regress on a late version',async()=>{
@@ -163,7 +163,7 @@ it('checks a stale snapshot once even for a received shipment, without recursion
   await vi.waitFor(()=>expect(page.data.trackingLoading).toBe(false));
   expect(mocks.request).toHaveBeenCalledTimes(3);
   expect(page.data.shipment.fulfillmentLabel).toBe('已完成');
-  expect(page.data.trackingError).toBe('物流暂未更新');
+  expect(page.data.trackingError).toBe('');
 });
 
 it('refreshes a paid unshipped detail once per active read and preserves the parcel through an empty provider retry',async()=>{
@@ -178,7 +178,7 @@ it('refreshes a paid unshipped detail once per active read and preserves the par
   expect(page.data.shipment).toMatchObject({trackingNumber:expressParcel.trackingNumber,stateLabel:'已揽收',fulfillmentLabel:'已发货'});
   await page.refreshVisibleOrder();
   expect(page.data.tracking.events[0].label).toBe('已揽收');
-  expect(page.data.trackingError).toBe('物流暂未更新');
+  expect(page.data.trackingError).toBe('');
   expect(mocks.request).toHaveBeenCalledTimes(4);
   page.onHide();await page.refreshVisibleOrder();expect(mocks.request).toHaveBeenCalledTimes(4);
 });
