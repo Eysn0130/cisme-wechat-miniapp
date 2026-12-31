@@ -425,7 +425,9 @@ it.each([
   return response.json();
  }
  async function publish(code:string,skuCode:string,priceCents:number){
-  const initial=await catalog('products',{code,name:'隔离套组',sourceKind:'synthetic_test',sku:{code:skuCode,priceCents,label:'隔离规格'}});
+  // Checkout validates the exact mixed duo edition before accepting the old voucher.
+  const label=skuCode==='AIGERONG_V4_04'?'洗护各 280 mL':'隔离规格';
+  const initial=await catalog('products',{code,name:'隔离套组',sourceKind:'synthetic_test',sku:{code:skuCode,priceCents,label}});
   const prefix='products/'+initial.productId;
   const approved=await catalog(prefix+'/qualification',{status:'eligible',expectedVersion:initial.version,reason:'隔离资格验证',evidenceRef:'fixture://reward/'+code});
   return catalog(prefix+'/publication',{action:'publish',expectedVersion:approved.version,reason:'隔离测试上架'});
