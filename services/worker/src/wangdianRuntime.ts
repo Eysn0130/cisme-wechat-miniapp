@@ -8,7 +8,7 @@ import type {OrderFulfillmentService} from '../../api/src/orderFulfillment.js';
 import {createWdtClient,preflightWdt,type WdtCall,type WdtCredentials} from './wangdianClient.js';
 import {wdtKitSha256,approvedV4Mapping,wdtBindingsConfigured} from './wangdianProducts.js';
 import {verifyWdtMappings} from './wangdianCatalog.js';
-import {WdtOrders,type WdtOrdersConfig} from './wangdianOrders.js';
+import {WdtOrders,type WdtOrdersConfig,type WdtShippingCheck} from './wangdianOrders.js';
 import {WdtPointsOrders} from './wangdianPoints.js';
 import {wdtPointsNumber} from './wangdianTrade.js';
 import {refreshWdtInventory,applyWdtStock} from './wangdianInventory.js';
@@ -79,7 +79,8 @@ export function wdtProfile(config:AppConfig, text:string, now=Date.now()){
 
 // The web process has no credentials. Invalid/expired profiles fail only this
 // integration, not the existing payment, refund or WeChat recovery workers.
-export function startWdt(config:AppConfig,pool:pg.Pool,service:OrderFulfillmentService|undefined,path:string|undefined){
+export function startWdt(config:AppConfig,pool:pg.Pool,service:OrderFulfillmentService|undefined,path:string|undefined,
+  verifyShipping:WdtShippingCheck|undefined){
   if(!path)return;
   const authority=new AuthorityService(pool,config.env);
   const addresses=new DeliveryAddressService(pool,config);
@@ -116,7 +117,7 @@ export function startWdt(config:AppConfig,pool:pg.Pool,service:OrderFulfillmentS
       previous=fingerprint;
       preflightAt=Date.now()+300_000;
     }
-    const orders=new WdtOrders(pool,{...p,warehouseId},call,authority,addresses,service);
+    const orders=new WdtOrders(pool,{...p,warehouseId},call,authority,addresses,service,verifyShipping);
     const points=new WdtPointsOrders(pool,{...p,warehouseId},call,authority,addresses);
     const run=async(lane:string,fn:()=>Promise<void>)=>{
       try{await fn();}catch(error){report(lane,error);}

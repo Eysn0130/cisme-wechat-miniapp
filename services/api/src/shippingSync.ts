@@ -12,7 +12,8 @@ import { shippingSyncAction, unifiedShippingPayload, type ShippingBinding, type 
 
 type Row = { id: string; order_id: string; created_by_member_id: string; request_key: string;
   request_hmac: string; encrypted_parcel: string; key_version: string; upload_time: Date;
-  state: ShippingSyncState; query_attempts: number; claim_token: string | null };
+  state: ShippingSyncState; query_attempts: number; claim_token: string | null;
+  created_at: Date; dispatched_at: Date | null; updated_at: Date };
 type Options = { enabled: boolean; appId: string; merchantId: string;
   encryptionKey: string; hashKey: string; keyVersion: string };
 type Correction = ReturnType<typeof deliveryParcel> & {shipmentVersion:number};
@@ -20,6 +21,17 @@ type CorrectionTarget={id:string;version:number;delivery_method:string;carrier_n
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function fail(code: string, status = 409): never { throw new DomainError(code, '发货操作需核对，请保留原记录联系运营处理', status); }
 function view(row: Row) { return { id: row.id, orderId: row.order_id, state: row.state, queryAttempts: row.query_attempts }; }
+
+/** The journal counter saturates at five and includes pre-upload queries.
+ * Use the DB clock and a separate, immutable start per phase. A delayed
+ * upload still gets a full day of query-only verification after dispatch. */
+export function shippingReadDelaySeconds(attempts: number, elapsedMs: number): number | null {
+  const age = Math.floor(elapsedMs / 1000);
+  if (!Number.isFinite(age) || age < 0 || age >= 86400) return null;
+  const interval = attempts < 5 ? 5 * 2 ** attempts :
+    age < 900 ? 300 : age < 3600 ? 900 : age < 14400 ? 3600 : 14400;
+  return Math.min(interval, 86400 - age);
+}
 
 /** Durable dispatch-before-network journal. No HTTP route or live grant is
  * enabled by this service; the release composition must supply both explicitly.
@@ -248,14 +260,21 @@ export class ShippingSyncService {
     });
     if (!claim) return 'idle';
     let binding: ShippingBinding, parcel: UnifiedParcel;
-    const finish = async (state: ShippingSyncState, code: string, platformState: number | null = null) => {
+    const finish = async (state: ShippingSyncState, code: string, platformState: number | null = null, delay = 0) => {
       const result = await this.pool.query(`UPDATE commerce_shipping_sync SET state=$3,last_code=$4,
         platform_order_state=$5,claim_token=NULL,lease_until=NULL,
         next_attempt_at=clock_timestamp()+($6*interval '1 second'),updated_at=clock_timestamp()
         WHERE id=$1 AND claim_token=$2 AND lease_until>clock_timestamp()`,
-      [id, claim.claim_token, state, code, platformState, Math.min(300, 5 * 2 ** claim.query_attempts)]);
+      [id, claim.claim_token, state, code, platformState, delay]);
       return result.rowCount ? state : 'stale_claim';
     };
+    const start = claim.state === 'prepared' ? claim.created_at : claim.dispatched_at;
+    if (!(start instanceof Date) || !Number.isFinite(+start) || claim.state === 'prepared' && claim.dispatched_at !== null)
+      return finish('manual_review', 'SHIPPING_DISPATCH_HISTORY_INVALID');
+    const delay = shippingReadDelaySeconds(claim.query_attempts, +claim.updated_at - +start);
+    const retryRead = (code: string, platformState: number | null = null) => delay === null
+      ? finish('manual_review', code, platformState)
+      : finish(claim.state === 'prepared' ? 'prepared' : 'verifying', code, platformState, delay);
     try {
       binding = await transaction(this.pool, async client => {
         if (claim.state === 'prepared') await this.authority.requireWithClient(client, claim.created_by_member_id, 'commerce.fulfillment.manage');
@@ -264,13 +283,13 @@ export class ShippingSyncService {
       parcel = this.open(claim);
     } catch (error) {
       if(error instanceof DomainError)return finish('manual_review','LOCAL_BINDING_OR_PARCEL_REVIEW');
-      return finish(claim.state==='prepared'?'prepared':'verifying','LOCAL_BINDING_UNAVAILABLE');
+      return retryRead('LOCAL_BINDING_UNAVAILABLE');
     }
     try {
       const observation = await this.channel.query(binding, parcel);
-      const next = shippingSyncAction(claim.state, claim.query_attempts, observation);
+      const next = shippingSyncAction(claim.state, claim.query_attempts, observation, claim.state !== 'prepared' && delay !== null);
+      if (next.action === 'query') return retryRead(observation.decision.toUpperCase(), observation.platformOrderState);
       if (next.action !== 'upload_once') {
-        // A prepared query retry must remain prepared (no dispatch occurred).
         return finish(next.state, observation.decision.toUpperCase(), observation.platformOrderState);
       }
       this.channel.authorizeUpload?.(binding); // A query-only grant must not consume dispatch.
@@ -287,19 +306,20 @@ export class ShippingSyncService {
           AND ( ( ${shipmentRefundHold} ) OR ${shipmentAftersaleHold} )`,[claim.order_id]);
         if(held.rowCount)fail('SHIPPING_FINANCIAL_REVIEW_REQUIRED');
         return client.query(`UPDATE commerce_shipping_sync SET state='dispatching',dispatched_at=clock_timestamp(),
-          updated_at=clock_timestamp() WHERE id=$1 AND claim_token=$2 AND state='prepared'
+          updated_at=clock_timestamp() WHERE id=$1 AND claim_token=$2 AND state='prepared' AND dispatched_at IS NULL
           AND lease_until>clock_timestamp() RETURNING id`, [id, claim.claim_token]);
       });
       if (!dispatch.rowCount) return 'stale_claim';
       try {
         await upload();
-        return finish('verifying', 'UPLOAD_ACKNOWLEDGED_QUERY_REQUIRED');
-      } catch { return finish('verifying', 'UPLOAD_OUTCOME_UNKNOWN_QUERY_REQUIRED'); }
+        return finish('verifying', 'UPLOAD_ACKNOWLEDGED_QUERY_REQUIRED', null, 10);
+      } catch { return finish('verifying', 'UPLOAD_OUTCOME_UNKNOWN_QUERY_REQUIRED', null, 10); }
     } catch (error) {
-      if(error instanceof DomainError&&error.code==='WDT_PARCEL_REVIEW')return finish('manual_review',error.code);
+      if(error instanceof DomainError && ['WDT_PARCEL_REVIEW','WECHAT_SHIPPING_ORDER_BINDING_MISMATCH',
+        'SHIPPING_RECOVERY_BINDING_CHANGED','SHIPPING_FINANCIAL_REVIEW_REQUIRED','CAPABILITY_REQUIRED'].includes(error.code))
+        return finish('manual_review',error.code);
       const missing=error instanceof DomainError&&error.code==='WECHAT_SHIPPING_ORDER_NOT_FOUND';
-      const state = missing && claim.query_attempts>=5 ? 'manual_review' : claim.state==='prepared' ? 'prepared' : 'verifying';
-      return finish(state,missing?'WECHAT_SHIPPING_ORDER_NOT_FOUND':'QUERY_UNAVAILABLE');
+      return retryRead(missing?'WECHAT_SHIPPING_ORDER_NOT_FOUND':'QUERY_UNAVAILABLE');
     }
   }
 }

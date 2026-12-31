@@ -83,10 +83,27 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
   let accountNextRead=0;
   const runTradeCycle=async()=>{
     try{authorize('shipping.query');}catch{return {processed:0,status:'not_authorized'};}
-    // Restart-safe durable facts; at most hourly diagnostics per process and
-    // bounded order queries. A failed read never becomes a successful status.
-    if(Date.now()>=accountNextRead){accountNextRead=Date.now()+3600_000;try{await trade.refreshAccount();}catch{accountNextRead=Date.now()+30*60_000;}}
+    // Refresh within the 30-minute payment gate. Retry an incomplete pair on
+    // the next minute tick without blocking existing orders or refund reads.
+    if(Date.now()>=accountNextRead){
+      accountNextRead=Date.now()+60_000;
+      try{
+        const result=await trade.refreshAccount();
+        if(result.managed===true&&result.settlementConfirmed===true)accountNextRead=Date.now()+15*60_000;
+        else console.warn('CISME_WECHAT_TRADE_CHECK_INCOMPLETE');
+      }catch{console.warn('CISME_WECHAT_TRADE_CHECK_FAILED');}
+    }
     return trade.runCycle();
+  };
+  const verifyWarehousePayment=async(binding:ShippingBinding)=>{
+    await trade.requirePaymentsAllowed(true);
+    // A paid transaction alone is not proof of WeChat shipping enrollment.
+    // Never send a parcel here, or fall through to live I/O in a test runtime.
+    if(testChannel||config.env!=='production')denied();
+    authorize('shipping.upload',binding);
+    await liveChannel.assertAwaitingDispatch(binding);
+    authorize('shipping.upload',binding);
+    await trade.requirePaymentsAllowed(true);
   };
   const sync=new ShippingSyncService(pool,authority,{enabled:true,appId:profile.appId,merchantId:profile.merchantId,
     encryptionKey:derive(config.contacts.encryptionKey!,'cisme-shipping-encryption-v1'),
@@ -118,7 +135,10 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
     const rows=(await pool.query(`SELECT id FROM commerce_shipping_sync WHERE state IN ('prepared','dispatching','verifying')
       AND next_attempt_at<=clock_timestamp() AND (lease_until IS NULL OR lease_until<clock_timestamp())
       ORDER BY next_attempt_at,id LIMIT 10`)).rows;
-    for(const row of rows)await sync.processOne(row.id);
+    for(const row of rows){
+      const state=await sync.processOne(row.id);
+      if(state==='manual_review')console.warn('CISME_WECHAT_SHIPPING_REVIEW');
+    }
     return {processed:rows.length,status:'processed'};
   };
   const giftWatch=jdLookup?new JdGiftReceiptWatch(pool,config,jdLookup):undefined;
@@ -141,5 +161,5 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
     return {autoConfirmed,...await receiptWatch.runCycle()};
   };
   const runMessageCycle=async()=>messages?messages.runCycle():{processed:0,states:{}};
-  return {service,receipt,sync,logisticsView,messages,trade,giftWatch,courierWatch,runCarrierCycle,runCycle,runReceiptCycle,runMessageCycle,runTradeCycle};
+  return {service,receipt,sync,logisticsView,messages,trade,giftWatch,courierWatch,runCarrierCycle,runCycle,runReceiptCycle,runMessageCycle,runTradeCycle,verifyWarehousePayment};
 }
