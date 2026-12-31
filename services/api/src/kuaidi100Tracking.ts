@@ -3,6 +3,14 @@ import {boundedWechatJson} from './boundedWechatJson.js';
 import {dependencySignal} from './operationBudget.js';
 import type {TrackingObservation} from './shipmentTrackingSnapshot.js';
 import type {LogisticsEventState} from './wechatLogistics.js';
+import type {KuaidiScan} from './kuaidi100Detail.js';
+
+// Keep the authorized view separate from the serializable state machine.
+// Only a verified response object can supply the rows for its own snapshot.
+const scansByObservation=new WeakMap<TrackingObservation,KuaidiScan[]>();
+export function kuaidi100Scans(observation:TrackingObservation){
+  return scansByObservation.get(observation)??[];
+}
 
 export type Kuaidi100Credentials={customer:string;key:string};
 export type Kuaidi100Parcel={carrierCode:string;trackingNumber:string;phoneSuffix?:string};
@@ -53,13 +61,14 @@ function scan(raw:unknown,now:number,com:string,num:string){
     fail('invalid');
   const named=typeof row.status==='string'?statuses.get(row.status):undefined;
   const code=row.statusCode===undefined?undefined:codes.get(token(row.statusCode));
-  if((row.status!==undefined&&!named)||(row.statusCode!==undefined&&!code)||(named&&code&&named!==code))
-    fail('invalid');
-  return {time:at,state:named??code};
+  if((row.status!==undefined&&typeof row.status!=='string')||
+    (row.statusCode!==undefined&&!/^\d+$/.test(token(row.statusCode)))||(named&&code&&named!==code))fail('invalid');
+  const unclassified=(row.status!==undefined&&!named)||(row.statusCode!==undefined&&!code);
+  return {time:at,state:named??code,unclassified};
 }
 
 // YTO basic responses may omit per-scan codes. Match affirmative operational
-// phrases only, never a signature or receipt. Retain no part of the text.
+// phrases only, never a signature or receipt. This affects status only.
 function ytoHistory(value:unknown):'collected'|'in_transit'|'out_for_delivery'|undefined{
   if(typeof value!=='string'||!value||value.length>512)return;
   const text=value.normalize('NFKC').replace(/\s/g,'');
@@ -105,9 +114,12 @@ function observation(body:Fields,com:string,num:string):TrackingObservation{
   }
   const scans=body.data.map((row,index)=>({...scan(row,now,com,num),index})).sort((a,b)=>b.time.localeCompare(a.time));
   const latest=scans[0]!.time;
+  // The current status must still be unambiguous. New labels on historic
+  // YTO rows are displayable, but must never be inferred from their text.
+  if(scans.some(row=>row.unclassified&&(com!=='yuantong'||row.time===latest)))fail('invalid');
   const history=new Map<string,State|null>();
   if(com==='yuantong'){
-    const typed=new Set(scans.filter(row=>row.state).map(row=>row.time));
+    const typed=new Set(scans.filter(row=>row.state||row.unclassified).map(row=>row.time));
     for(const row of scans){
       if(row.time===latest||typed.has(row.time))continue;
       const state=ytoHistory(body.data[row.index].context);
@@ -124,7 +136,16 @@ function observation(body:Fields,com:string,num:string):TrackingObservation{
     seen.add(row.time+state);
     events.push({time:row.time,state,message:''});
   }
-  return {observedAt,events};
+  const result={observedAt,events};
+  if(com==='yuantong'){
+    const data=body.data as Fields[];
+    scansByObservation.set(result,scans.map(({index,time})=>{
+      const {context,status,location}=data[index]!;
+      return {time,context:typeof context==='string'?context:'',
+        ...(typeof status==='string'?{status}:{}),...(typeof location==='string'?{location}:{})};
+    }));
+  }
+  return result;
 }
 
 // A custom transport or response stream may not itself honor cancellation.

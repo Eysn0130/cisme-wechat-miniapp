@@ -1,4 +1,5 @@
 <page-meta root-font-size="16px"/>
+<import src="../../templates/shipment-tracking.wxml"/>
 <view capture-bind:tap="dismissNativeKeyboardOnTap" class="management-ui management-shell" style="{{chromeStyle}}">
 <view class="topbar"><button class="topbar__back {{navigating?'control--disabled':''}}" bindtap="back" disabled="{{navigating}}" aria-label="返回"><image class="topbar__back-icon" src="/assets/icons/arrow-left-ink.svg"/></button><text class="topbar__title">订单详情</text></view>
 <scroll-view class="manage-order-scroll" scroll-y
@@ -103,6 +104,7 @@
           <view class="shipment-scan__dot" aria-hidden="true"/>
           <text class="shipment-scan__label">{{item.label}}</text>
           <text class="shipment-scan__time">{{item.date}}</text>
+          <template is="scan-detail" data="{{scan:item,styleName:'shipment-scan__detail'}}"/>
         </view>
         <button wx:if="{{!index && shipment.scans.length > 1}}" class="shipment-scans__toggle text-button" aria-expanded="{{shipment.scansOpen}}" bindtap="toggleManagedTracking">{{shipment.scansOpen?'收起轨迹':'查看全部 '+shipment.scans.length+' 条轨迹'}}</button>
       </block>

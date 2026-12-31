@@ -9,7 +9,8 @@ import {shippingPayment} from '../../api/src/shippingPayment.js';
 import {sharingDisputeSql} from '../../api/src/sharingOfficerV2.js';
 import type {ShippingSyncService} from '../../api/src/shippingSync.js';
 import {saveTrackingSnapshot,type TrackingObservation} from '../../api/src/shipmentTrackingSnapshot.js';
-import {queryKuaidi100,Kuaidi100Error,type Kuaidi100ErrorKind} from '../../api/src/kuaidi100Tracking.js';
+import {kuaidiDetailCodec} from '../../api/src/kuaidi100Detail.js';
+import {kuaidi100Scans,queryKuaidi100,Kuaidi100Error,type Kuaidi100ErrorKind} from '../../api/src/kuaidi100Tracking.js';
 import {startWorkerLoop} from './loop.js';
 
 type Sync=Pick<ShippingSyncService,'parcelWithClient'>;
@@ -285,7 +286,8 @@ export async function runKuaidi100Cycle(config:AppConfig,pool:pg.Pool,sync:Sync,
       return 'unsupported';
     }
     const notBefore=row.historical?row.paid_at:row.shipped_at;
-    const events=result?.events.filter(e=>Date.parse(e.time)>=Math.floor(+notBefore/1000)*1000)??[];
+    const bound=(e:{time:string})=>Date.parse(e.time)>=Math.floor(+notBefore/1000)*1000;
+    const events=result?.events.filter(bound)??[];
     if(!events.length||!result){
       await c.query(`UPDATE commerce_kuaidi100_watch SET empty_count=least(4,empty_count+1),
           next_check_at=clock_timestamp()+interval '1 hour'*(1<<least(4,empty_count+1))
@@ -293,8 +295,10 @@ export async function runKuaidi100Cycle(config:AppConfig,pool:pg.Pool,sync:Sync,
       return reason?'unavailable':'empty';
     }
     if(!await check(c)||!current())return 'changed';
+    const rows=kuaidi100Scans(result).filter(bound);
+    const details=rows.length?{codec:kuaidiDetailCodec(config.contacts.encryptionKey!,config.contacts.keyVersion),rows}:undefined;
     const saved=await saveTrackingSnapshot(c,{shipmentId:row.id,parcelRevision:row.revision,version:row.version,
-      warehouse:!row.historical},'kuaidi100',{observedAt:result.observedAt,events});
+      warehouse:!row.historical},'kuaidi100',{observedAt:result.observedAt,events},details);
     if(!saved)return 'stale';
     await c.query(`UPDATE commerce_kuaidi100_watch SET empty_count=0,
       next_check_at=CASE WHEN $2 THEN NULL ELSE clock_timestamp()+interval '1 hour' END WHERE shipment_id=$1`,

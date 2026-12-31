@@ -2,6 +2,7 @@ import {describe,it,expect,vi} from 'vitest';
 import type pg from 'pg';
 import {DomainError} from '@cisme/domain';
 import {CommerceCourierWatch,queryCarrierObservation} from '../../services/api/src/commerceCourierTracking.js';
+import {kuaidiDetailCodec,type KuaidiScan} from '../../services/api/src/kuaidi100Detail.js';
 import {readTrackingSnapshot,saveTrackingSnapshot} from '../../services/api/src/shipmentTrackingSnapshot.js';
 import {WechatLogisticsClient,type LogisticsTrack} from '../../services/api/src/wechatLogistics.js';
 import {WechatLogisticsQueryClient} from '../../services/api/src/wechatLogisticsQuery.js';
@@ -124,6 +125,74 @@ describe('current parcel observations',()=>{
     expect(args.slice(0,4)).toEqual(['shipment',3,'corrected','wechat_logistics']);
     expect(JSON.parse(String(args[5]))).toEqual([{time:scan,state:'delivered',message:''}]);
   });
+
+  it('preserves the full current response when earlier scans exceed count or byte limits',async()=>{
+    const codec=kuaidiDetailCodec('ab'.repeat(32),'synthetic');
+    const at=(seconds:number)=>new Date(Date.parse(scan)-seconds*1000).toISOString();
+    const events=Array.from({length:200},(_,i)=>({time:at(i),state:'in_transit',message:''}));
+    let stored:unknown[]=events;
+    const client={query:async(sql:string,args:unknown[])=>{
+      if(sql.includes('INSERT INTO commerce_shipment_tracking_snapshot')){
+        stored=JSON.parse(String(args[5]));
+        return {rowCount:1};
+      }
+      return {rows:[{source:'kuaidi100',events:stored,observed_at:now,checked_at:now,not_before:new Date(0)}]};
+    }} as unknown as DbClient;
+    const save=(rows:KuaidiScan[])=>saveTrackingSnapshot(client,identity,'kuaidi100',
+      {observedAt:now.toISOString(),events:[events[0]!]},{codec,rows});
+    const archived=()=>codec.open(identity,(stored[0] as {encryptedDetails:string}).encryptedDetails);
+    expect(await save([{time:at(500),context:'Previous scan'}])).toBe(true);
+    const fresh=Array.from({length:200},(_,i)=>({time:i?at(200+i):scan,context:'Current scan '+i}));
+    expect(await save(fresh)).toBe(true);
+    expect(archived()).toEqual(fresh);
+    expect((await readTrackingSnapshot(client,identity,false,codec))?.events).toHaveLength(399);
+    expect((await readTrackingSnapshot(client,identity,false))?.events).toEqual(events);
+    expect(await save([...fresh,fresh[0]!])).toBe(false);
+    expect(archived()).toEqual(fresh);
+    const large=(second:number)=>[{time:at(second),context:'模拟'.repeat(30000)}];
+    expect(await save(large(201))).toBe(true);
+    expect(await save(large(202))).toBe(true);
+    expect(archived()).toHaveLength(200);
+    expect(await save(large(203))).toBe(true);
+    expect(archived()).toHaveLength(1);
+    expect(archived()).toEqual(large(203));
+  });
+
+  it.each(['wechat_logistics','jd_logistics','huice_logistics','kuaidi100'] as const)
+    ('never treats plaintext on a %s snapshot as authorized scan text',async source=>{
+      const detail='已到达杭州转运中心',state='in_transit';
+      const events=[
+        {time:scan,state,detail,message:'PRIVATE',context:'PRIVATE',location:'PRIVATE',status:'PRIVATE'},
+        {time:'2025-12-30T10:10:00.000Z',state,message:detail},
+        {time:'2025-12-30T10:09:00.000Z',state,detail:'联系电话 13800000000',message:'PRIVATE'},
+        {time:'2025-12-30T10:08:00.000Z',state:'collected',detail,message:'PRIVATE'},
+        {time:'2025-12-30T10:07:00.000Z',label:'已揽收',detail:'上海已揽收',message:'PRIVATE'}
+      ];
+      const expected=[
+        {time:scan,state,message:''},
+        {time:events[1]!.time,state,message:''},
+        {time:events[2]!.time,state,message:''},
+        {time:events[3]!.time,state:'collected',message:''},
+        {time:events[4]!.time,label:'已揽收',message:''}
+      ];
+      const query=vi.fn(async(sql:string,args:unknown[])=>{
+        if(sql.includes('INSERT INTO commerce_shipment_tracking_snapshot')){
+          expect(JSON.parse(String(args[5]))).toEqual(expected);
+          return {rowCount:1};
+        }
+        return {rows:[]};
+      });
+      expect(await saveTrackingSnapshot({query} as unknown as DbClient,identity,source,{observedAt:now.toISOString(),events})).toBe(true);
+      // Recheck the untrusted original values as if already present in an old archive.
+      const codec={seal:vi.fn(),open:vi.fn(()=>{throw Error('Synthetic failed authentication');})};
+      const snapshot=await readTrackingSnapshot({query:async()=>({rows:[{
+        source,events:[{...events[0],encryptedDetails:'invalid'},...events.slice(1)],
+        observed_at:now,checked_at:now,not_before:new Date(0)
+      }]})} as unknown as DbClient,identity,false,codec);
+      expect(snapshot?.events).toEqual(expected);
+      expect(codec.open).toHaveBeenCalledTimes(source==='kuaidi100'?1:0);
+      expect(JSON.stringify(snapshot)).not.toMatch(/encryptedDetails|PRIVATE|invalid|13800000000/);
+    });
 });
 
 function fixture(opts:{warehouse?:boolean;authorized?:boolean;validPayment?:boolean;correctedDuringRequest?:boolean}={}){

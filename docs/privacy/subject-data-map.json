@@ -3423,7 +3423,7 @@
         ]
       ],
       "actorColumns": [],
-      "specialHandling": "Resolve the buyer through the current shipment and order; parcel revision prevents corrected waybill reuse. Stores normalized event states and timestamps only, without raw provider remarks, addresses, phone numbers, waybills or platform credentials. Direct order-owner display only. Existing transaction retention and legal holds govern the snapshot.",
+      "specialHandling": "Resolve the buyer through the current shipment and order. Keep normalized states and times. Kuaidi100 scan text, status and location may include contact details or pickup codes. Encrypt them for the specific shipment and parcel revision. Decrypt only for an authorized sync merging scans on the same parcel revision or for an active owner or authorized fulfillment detail view. Never include them in list responses, logs, public views or standalone exports. Existing transaction retention and legal holds govern the snapshot.",
       "exportFields": [],
       "excludedFields": [
         "shipment_id",

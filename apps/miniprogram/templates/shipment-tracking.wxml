@@ -1,3 +1,10 @@
+<template name="scan-detail">
+  <view wx:if="{{scan.info || scan.detail || scan.parts}}" class="{{styleName}}">
+    <view wx:if="{{scan.info}}">{{scan.info}}</view>
+    <text wx:if="{{scan.detail}}">{{scan.detail}}</text>
+    <block wx:for="{{scan.parts}}" wx:for-item="part" wx:key="key"><text wx:if="{{part.ref}}" class="tracking-phone" catchtap="callCourier" data-ref="{{part.ref}}" aria-role="button" aria-label="拨打 {{part.text}}">{{part.text}}</text><text wx:else>{{part.text}}</text></block>
+  </view>
+</template>
 <template name="shipment-tracking">
   <view class="parcel-timeline" aria-live="polite">
     <text wx:if="{{!hideHeading}}" class="parcel-heading">物流轨迹</text>
@@ -8,7 +15,8 @@
         <text class="parcel-state">{{item.label}}</text>
         <text>{{item.date}}</text>
       </view>
-      <text wx:if="{{item.message && item.message !== item.label}}">{{item.message}}</text>
+      <template wx:if="{{showScanDetail && (item.detail || item.parts || item.info)}}" is="scan-detail" data="{{scan:item,styleName:'parcel-detail'}}"/>
+      <text wx:elif="{{item.message && item.message !== item.label}}">{{item.message}}</text>
     </view>
   </view>
 </template>

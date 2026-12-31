@@ -60,6 +60,8 @@
 .shipment-scan--latest .shipment-scan__dot{background:var(--cisme-plum);border-color:var(--cisme-plum)}
 .shipment-scan--latest .shipment-scan__label{font-weight:600;color:var(--cisme-ink)}
 .shipment-scan__time{margin-left:auto;font-variant-numeric:tabular-nums}
+.shipment-scan__detail{display:block;flex:0 0 100%;min-width:0;padding:0 0 12rpx 27rpx;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all}
+.tracking-phone{color:var(--cisme-plum);text-decoration:underline;white-space:nowrap}
 .shipment-scans .shipment-scans__toggle{margin:0;padding:0;min-height:var(--cisme-hit-target);width:fit-content;font-size:var(--cisme-text-small)}
 .shipment-admin__waybill{display:flex;flex-direction:column;gap:5rpx;padding:16rpx 0;border-block:1rpx solid var(--cisme-line);color:var(--cisme-muted);font-size:var(--cisme-text-small)}
 .shipment-admin__meta{display:flex;align-items:baseline;justify-content:space-between;gap:10px}

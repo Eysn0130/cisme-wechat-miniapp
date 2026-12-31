@@ -14,7 +14,7 @@ import { orderThumbnail } from "../../services/catalog";
 import { clientOperationKey, myOrder, orderFulfillmentLabel, orderPaymentReviewLabel, orderSkuLabel, type OrderShipment, orderRuntimeStatus, type CommerceOrder, type MemberOrderAddress } from "../../services/orders";
 import {beijingDateTimeLabel} from '../../services/business-time';
 import { myShipment, myTracking, myLogisticsView, confirmMyReceipt, queryMyWechatReceipt } from "./shipment";
-import {sameWaybill, shipmentTracking, trackingView} from "../../services/order-tracking";
+import {dialCourier, sameWaybill, shipmentTracking, trackingView} from "../../services/order-tracking";
 import { beginWechatReceiptReturn, clearWechatReceiptReturn, takeWechatReceiptReturn } from "../../services/wechat-receipt-return";
 import { currentChromeStyle, shouldReduceMotion } from "../../services/layout";
 import { supportPollDelay } from "../../services/support-thread-state";
@@ -207,6 +207,16 @@ Page({
     if(this.canAct()&&!this.data.supportSheetOpen&&this.data.tracking?.events.length)this.setData({detailPanelMode:'tracking',trackingSheetOpen:true});
   },
   closeTrackingHistory(){this.setData({trackingSheetOpen:false});},
+  callCourier(event:WechatMiniprogram.TouchEvent){
+    const {tracking,shipment,trackingSheetOpen,logisticsOpen,id}=this.data;
+    if(!tracking||!shipment)return;
+    const visible=trackingSheetOpen?tracking.events:
+      tracking.preview.slice(0,logisticsOpen?2:1).map(item=>tracking.events[item.pos]!);
+    dialCourier(event.currentTarget.dataset.ref,visible,()=>this.canAct()&&!!this.lastSessionToken
+      &&!this.data.closedRights&&!historicalCommerceClosed()&&!this.data.supportSheetOpen&&!this.data.navigating
+      &&!this.data.busy&&!this.data.shipmentLoading&&!this.data.shipmentError&&this.data.tracking===tracking
+      &&sameWaybill(this.data.shipment,shipment)&&canQueryWaybill(id,this.data.order,this.data.shipment));
+  },
   dismissDetailPanel(){
     if(this.data.detailPanelMode==='tracking')this.closeTrackingHistory();
     else this.closeSupportSheet();
@@ -472,7 +482,7 @@ Page({
       if(!current())return;
       if(row.orderId!==this.data.id||row.shipmentId!==shipmentId){await this.replaceStaleParcel(recoverBinding);return;}
       if(!['wechat_logistics','jd_logistics','huice_logistics','kuaidi100'].includes(row.source)||!Number.isFinite(Date.parse(row.observedAt))
-        ||!Array.isArray(row.events)||row.events.length>200||row.events.some(e=>!Number.isFinite(Date.parse(e.time))||typeof e.message!=="string"||e.message.length>2000
+        ||!Array.isArray(row.events)||row.events.length>400||row.events.some(e=>!Number.isFinite(Date.parse(e.time))||typeof e.message!=="string"||e.message.length>2000
           ||(e.label!==undefined&&(typeof e.label!=='string'||e.label.length>64))))throw Error("Invalid tracking");
       const shipment=this.data.shipment;
       const imported=row.source==='huice_logistics'||row.source==='kuaidi100';

@@ -23,6 +23,7 @@ import {JdGiftReceiptWatch} from './jdGiftReceipt.js';
 import {parcelTracking} from './parcelTracking.js';
 import {LogisticsMessageService} from './logisticsMessages.js';
 import {WechatTradeAccountClient} from './wechatTradeAccount.js';
+import {kuaidiDetailCodec} from './kuaidi100Detail.js';
 import {WechatTradeEvents} from './wechatTradeEvents.js';
 
 function denied():never{throw new DomainError('SHIPPING_OUTBOUND_NOT_AUTHORIZED','微信发货同步权限待核验，本地发货记录已保留',503);}
@@ -120,7 +121,7 @@ export function fulfillmentRuntime(config:AppConfig,pool:pg.Pool,
   const logistics=new WechatLogisticsClient(token,authorize,fetch,()=>{cached=undefined;});
   const service=new OrderFulfillmentService(pool,authority,addresses,sync,true,logistics,messages,
     queryChannel.carriers?()=>queryChannel.carriers!({appId:profile.appId,merchantId:profile.merchantId}):undefined,
-    jdLookup);
+    jdLookup,kuaidiDetailCodec(config.contacts.encryptionKey!,config.contacts.keyVersion));
   const logisticsView=new LogisticsViewService(pool,new DeliveryAddressService(pool,config),sync,
     queryChannel,{appId:profile.appId,merchantId:profile.merchantId,
       encryptionKey:derive(config.contacts.encryptionKey!,'cisme-logistics-query-encryption-v1'),
