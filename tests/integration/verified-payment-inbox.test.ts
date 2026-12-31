@@ -1763,6 +1763,10 @@ it("reconciles a historical WeChat discount with the original signed query and n
     expect(await refunds.processOne(receipt.inboxId)).toBe("applied");
     expect((await pool.query("SELECT gross_cents,payer_refund_cents FROM commerce_refund_amount WHERE refund_intent_id=$1",[intent])).rows)
       .toEqual([{gross_cents:"5000",payer_refund_cents:String(cash)}]);
+    // Preserve cash paid separately from the platform promotion and refunded face value.
+    expect(await orders.detailMine(buyer,order.id)).toMatchObject({
+      actualPaidCents:9990,paymentDiscountCents:10,refundedCents:5000*(index+1),payerRefundCents:index===0?4994:9990
+    });
   }
   expect((await pool.query("SELECT sum(amount_cents)::text AS net FROM commission_ledger_entry WHERE order_id=$1",[order.id])).rows)
     .toEqual([{net:"0"}]);

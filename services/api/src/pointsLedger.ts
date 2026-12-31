@@ -215,12 +215,15 @@ export async function quoteMemberPoints(client:DbClient,owner:string,skuId:strin
   const policy=await activePointPolicy(client,now);
   const offer=(await client.query<{version:number;points_discount_enabled:boolean}>('SELECT pr.version,p.points_discount_enabled FROM catalog_price pr JOIN catalog_sku s ON s.id=pr.sku_id JOIN catalog_product p ON p.id=s.product_id WHERE pr.sku_id=$1 FOR SHARE OF pr,p',[skuId])).rows[0];
   await sweepMemberPoints(client,owner,now);const wallet=await lockPointWallet(client,owner,true);
-  const allowed=Boolean(policy&&offer&&offer.points_discount_enabled&&(!pointRulesV2(policy.rules)||Number(pointDay(now).slice(8))===policy.rules.memberDay));
+  const dateBlocked=policy&&pointRulesV2(policy.rules)&&Number(pointDay(now).slice(8))!==policy.rules.memberDay;
+  const allowed=Boolean(policy&&offer?.points_discount_enabled&&!dateBlocked);
   const maximum=allowed&&policy&&!wallet.debt
     ?Math.min(wallet.available,Number(BigInt(subtotal)*BigInt(policy.rules.discountBps)*BigInt(policy.rules.pointsPerYuan)/1000000n)):0;
   if(requested>maximum)throw new DomainError('POINTS_DISCOUNT_UNAVAILABLE','本次可抵扣积分不足或规则已更新，请重新确认',409);
   const discount=requested&&policy?Number(BigInt(requested)*100n/BigInt(policy.rules.pointsPerYuan)):0;
   if(requested&&!discount)throw new DomainError('POINTS_DISCOUNT_TOO_SMALL','本次积分不足以抵扣一分钱',422);
   return {policyVersion:policy?.version??null,offerVersion:offer?.version??null,maximum,discount,points:requested,
+    ...(dateBlocked&&offer?.points_discount_enabled&&policy&&!wallet.debt&&wallet.available>0&&policy.rules.discountBps>0
+      ?{pointsMemberDay:policy.rules.memberDay}:{}),
     enabled:allowed,pointsPerYuan:policy?.rules.pointsPerYuan??null,capBps:policy?.rules.discountBps??null};
 }
