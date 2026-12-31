@@ -1,5 +1,5 @@
 import {baseRule,checkoutRule,referencePrice} from "./checkoutPrice.js";
-import {checkOffer,offerImage,unverifiedReleases} from './aigerongCatalog.js';
+import {checkOffer,mappedEdition,offerImage,unverifiedReleases} from './aigerongCatalog.js';
 import {recoverCheckoutContentVisits} from './shareVisitRecovery.js';
 import {managementDates} from './managementDates.js';
 import {pageScope,cursorTimestamp} from './keysetPage.js';
@@ -209,6 +209,8 @@ export class CommerceOrderService {
     const row = result.rows[0];
     if (!row) throw new DomainError("CATALOG_SKU_NOT_FOUND", "商品规格不存在", 404);
     if(requireSellable)checkOffer(row.product_code,row.sku_code,row.amount_cents);
+    if(requireSellable&&row.product_code==='aigerong-v4-04'&&!mappedEdition(row.product_code,row.sku_code,row.sku_label,row.amount_cents,row.price_version))
+      throw new DomainError("CATALOG_PRODUCT_NOT_SELLABLE","洗护组合已更新，请重新选择",409);
     if(requireSellable&&this.options.formalPayment&&row.source_kind!=="admin")
       throw new DomainError("COMMERCE_FORMAL_PRODUCT_REQUIRED","正式订单只能使用已审核的正式商品",409);
     if (requireSellable && !this.options.formalPayment && row.source_kind !== "synthetic_test") throw new DomainError("COMMERCE_ORDER_SYNTHETIC_ONLY", "当前待支付订单流程仅供隔离合成测试", 409);
@@ -605,7 +607,7 @@ export class CommerceOrderService {
       const inventory = await client.query<{reserved_quantity:number}>("SELECT reserved_quantity FROM catalog_inventory_level WHERE sku_id=$1 FOR UPDATE", [reservation.sku_id]);
       if (!inventory.rows[0] || inventory.rows[0].reserved_quantity < reservation.quantity) throw new DomainError("INVENTORY_RESERVATION_DRIFT", "库存预留状态不一致", 500);
       await client.query("UPDATE catalog_inventory_level SET reserved_quantity=reserved_quantity-$2,version=version+1,updated_by=$3,updated_at=$4 WHERE sku_id=$1", [reservation.sku_id,reservation.quantity,actor,now]);
-      await client.query("UPDATE commerce_inventory_reservation SET status='released',released_at=CASE WHEN quantity>1 AND EXISTS(SELECT FROM catalog_sku s WHERE s.id=commerce_inventory_reservation.sku_id AND s.code~'^AIGERONG_V4_0[1-6]$') THEN clock_timestamp() ELSE $2::timestamptz END,release_reason=$3 WHERE id=$1", [reservation.id,now,reason]);
+      await client.query("UPDATE commerce_inventory_reservation SET status='released',released_at=CASE WHEN quantity>1 AND EXISTS(SELECT FROM catalog_sku s WHERE s.id=commerce_inventory_reservation.sku_id AND s.code~'^AIGERONG_V4_(0[1-6]|04_(SS|CC))$') THEN clock_timestamp() ELSE $2::timestamptz END,release_reason=$3 WHERE id=$1", [reservation.id,now,reason]);
     }
   }
 
@@ -754,7 +756,7 @@ export async function expirePendingOrders(pool: pg.Pool, now = new Date(), limit
           const inventory=await client.query<{reserved_quantity:number}>("SELECT reserved_quantity FROM catalog_inventory_level WHERE sku_id=$1 FOR UPDATE",[reservation.sku_id]);
           if(!inventory.rows[0]||inventory.rows[0].reserved_quantity<reservation.quantity)throw new DomainError("INVENTORY_RESERVATION_DRIFT","Inventory reservation drift",500);
           await client.query("UPDATE catalog_inventory_level SET reserved_quantity=reserved_quantity-$2,version=version+1,updated_by='worker:order-expiry',updated_at=$3 WHERE sku_id=$1",[reservation.sku_id,reservation.quantity,now]);
-          await client.query("UPDATE commerce_inventory_reservation SET status='released',released_at=CASE WHEN quantity>1 AND EXISTS(SELECT FROM catalog_sku s WHERE s.id=commerce_inventory_reservation.sku_id AND s.code~'^AIGERONG_V4_0[1-6]$') THEN clock_timestamp() ELSE $2::timestamptz END,release_reason='PAYMENT_WINDOW_EXPIRED' WHERE id=$1",[reservation.id,now]);
+          await client.query("UPDATE commerce_inventory_reservation SET status='released',released_at=CASE WHEN quantity>1 AND EXISTS(SELECT FROM catalog_sku s WHERE s.id=commerce_inventory_reservation.sku_id AND s.code~'^AIGERONG_V4_(0[1-6]|04_(SS|CC))$') THEN clock_timestamp() ELSE $2::timestamptz END,release_reason='PAYMENT_WINDOW_EXPIRED' WHERE id=$1",[reservation.id,now]);
         }
         const nextVersion=order.version+1;
         await client.query("UPDATE commerce_order SET status='expired',expired_at=$2,terminal_reason='PAYMENT_WINDOW_EXPIRED',version=$3,updated_at=$2,expiry_retry_at=NULL,expiry_last_error_code=NULL WHERE id=$1",[order.id,now,nextVersion]);

@@ -1,4 +1,4 @@
-import {publicStockSql,offerImage,checkOffer,mappedOffer} from './aigerongCatalog.js';
+import {publicStockSql,offerImage,checkOffer,mappedOffer,mappedEdition,pairChoices} from './aigerongCatalog.js';
 import { createHash, randomUUID } from "node:crypto";
 import type pg from "pg";
 import type { Capability } from "@cisme/contracts";
@@ -110,7 +110,16 @@ function mapSku(row: SkuRow, checkoutEnabled = false, discloseReserved = false) 
 }
 function mapProduct(env:AppEnvironment,row: ProductRow, skus: SkuRow[], orderFlowEnabled = false, discloseReserved = false, formal = false) {
   const checkoutEnabled = orderFlowEnabled && row.source_kind === (formal?"admin":"synthetic_test") && row.qualification_status === "eligible" && row.publication_status === "published";
-  const variants = skus.filter((sku) => sku.product_id === row.id).map((sku) => mapSku(sku, checkoutEnabled && mappedOffer(row.code,sku.code,sku.price_cents), discloseReserved));
+  const paired=row.code==='aigerong-v4-04';
+  const entries=skus.filter(s=>s.product_id===row.id);
+  // Installed clients require exactly one offer here, including in the editor.
+  // Never substitute a same-item pair for the buyer's original mixed selection.
+  const complete=paired&&entries.length===pairChoices.length&&pairChoices.every(choice=>
+    entries.some(s=>s.active&&s.code===choice.code&&s.currency==='CNY'&&mappedEdition(row.code,s.code,s.label,s.price_cents,s.price_version)));
+  const all=entries.map(s=>mapSku(s,checkoutEnabled&&mappedOffer(row.code,s.code,s.price_cents)&&
+    (!paired||mappedEdition(row.code,s.code,s.label,s.price_cents,s.price_version)),discloseReserved));
+  const variants=paired?all.filter(s=>s.code===pairChoices[0].code):all;
+  const extra=complete?{pairVariants:pairChoices.map(choice=>all.find(s=>s.code===choice.code)!)}:{};
   const defaultSku = variants.find((sku) => sku.active) ?? null;
   const purchaseEnabled = Boolean(variants.some((sku) => sku.purchaseEnabled));
   return { id: row.code, productId: row.id, code: row.code, name: row.name, subtitle: row.subtitle, description: row.description,
@@ -118,7 +127,7 @@ function mapProduct(env:AppEnvironment,row: ProductRow, skus: SkuRow[], orderFlo
     shoppingPointsMultiplier:row.shopping_points_multiplier,publicationStatus: row.publication_status, version: row.version, publishedAt: iso(row.published_at),
     unpublishedAt: iso(row.unpublished_at), createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(),
     currency: "CNY" as const, price: defaultSku?.priceCents ?? null, stockOnHand: defaultSku?.stockOnHand ?? 0, inStock: defaultSku?.inStock ?? false,
-    purchaseEnabled, sellability: purchaseEnabled ? "purchasable" : defaultSku?.inStock ? "browse_only" : "out_of_stock", variants };
+    purchaseEnabled, sellability: purchaseEnabled ? "purchasable" : defaultSku?.inStock ? "browse_only" : "out_of_stock", variants,...extra };
 }
 
 export class CommerceCatalogService {
@@ -258,6 +267,8 @@ export class CommerceCatalogService {
       if (!skuBefore) throw new DomainError("CATALOG_SKU_NOT_FOUND", "SKU was not found", 404);
       if (skuBefore.version !== normalized.sku.expectedVersion) throw new DomainError("CATALOG_VERSION_CONFLICT", "SKU changed; reload before saving", 409);
       checkOffer(before.code,normalized.sku.code,normalized.sku.priceCents,false);
+      if(before.code==='aigerong-v4-04'&&this.environment==='production')
+        throw new DomainError("CATALOG_WAREHOUSE_BOUND","洗护组合与云仓配货绑定，不可单独修改",409);
       if(normalized.sku.code!==skuBefore.code && (skuBefore.code.startsWith("AIGERONG_V4_") ||
          ["AIGERONG_MOISTURE_280","AIGERONG_SCALP_ESSENCE_100"].includes(skuBefore.code)))
         throw new DomainError("CATALOG_WAREHOUSE_BOUND","云仓已绑定该规格，不能直接修改编码",409);

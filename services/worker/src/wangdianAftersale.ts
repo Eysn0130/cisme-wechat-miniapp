@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { DomainError } from '@cisme/domain';
 import type { WdtCall } from './wangdianClient.js';
 import type { WdtTradeCheck } from './wangdianTrade.js';
+import { cismeWdtV4PairMapping } from './wangdianProducts.js';
 
 type Case = {
   id: string; version: number; kind: 'refund_only' | 'return_refund'; state: string; created_at: Date;
@@ -35,11 +36,17 @@ function claimLines(row: Case, trade: WdtTradeCheck) {
   for (const { line, claimed, ordered, product, sku, price } of row.lines) {
     const oid = trade.tid + '-' + line;
     const bought = trade.order_list.find(item => item.oid === oid);
-    // An order line counts sets. The fixed two-bottle offer is identified
-    // by its immutable product and SKU, not the reused 298 price or today's grant.
-    const pair=product==='aigerong-v4-06'||sku==='AIGERONG_V4_06';
-    check(!pair || (product==='aigerong-v4-06' && sku==='AIGERONG_V4_06' && price===29800));
-    const units=pair?2:1;
+    // Count sets from the immutable sale identity. A mixed pair has one B
+    // component, while a same-item pair has two units on its primary OID.
+    const sameKind=sku==='AIGERONG_V4_04_SS'||sku==='AIGERONG_V4_04_CC';
+    if(product==='aigerong-v4-04'||sku?.startsWith('AIGERONG_V4_04')){
+      check(product==='aigerong-v4-04' && price===19800 && (sku==='AIGERONG_V4_04'||sameKind));
+      if(sameKind)check(bought?.spec_no===cismeWdtV4PairMapping[sku]!.specNo &&
+        !trade.order_list.some(item=>item.oid.startsWith(oid+'B')));
+    }
+    const doubleEssence=product==='aigerong-v4-06'||sku==='AIGERONG_V4_06';
+    check(!doubleEssence || (product==='aigerong-v4-06' && sku==='AIGERONG_V4_06' && price===29800));
+    const units=doubleEssence||sameKind?2:1;
     check(Number.isSafeInteger(line) && line > 0 && bought && Number.isSafeInteger(ordered) && ordered*units === bought.num &&
       Number.isSafeInteger(claimed) && claimed > 0 && claimed <= ordered && identifier(bought.spec_no));
     selected.push({ oid, num: claimed*units, specNo: bought.spec_no });

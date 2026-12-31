@@ -6,12 +6,14 @@ const memberB1 = [
   ['02', '280 mL', 1, 12800, 19800],
   ['03', '280 mL', 1, 12800, 19800],
   ['04', '洗护各 280 mL', 1, 19800, 29800],
+  ['04_SS', '洗发水 280 mL × 2', 1, 19800, 29800],
+  ['04_CC', '护发乳 280 mL × 2', 1, 19800, 29800],
   ['05', '洗护各 280 mL · 精华 100 mL', 1, 32800, 45800],
   ['06', '100 mL × 2', 2, 29800, 52800]
 ] as const;
 type Sku = {product_code:string;sku_code:string;sku_label:string};
 function match(item:Sku) {
-  return memberB1.find(([id,label])=>item.product_code==='aigerong-v4-'+id &&
+  return memberB1.find(([id,label])=>item.product_code==='aigerong-v4-'+id.slice(0,2) &&
     item.sku_code==='AIGERONG_V4_'+id && item.sku_label===label);
 }
 const baseRules = ['launch-base-price-free-shipping-v1','activity-coupon-v1','member-points-discount-v1','r4b-synthetic-base-price-v1'];

@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, expect, it, vi } from 'vitest';
 import { resetDatabase, testPool } from '@cisme/testkit';
 import type { WdtCall } from '../../services/worker/src/wangdianClient.js';
-import { applyWdtStock, refreshWdtInventory, reviewWdtV4OpeningStock, reviewWdtV4DoubleStock, type WdtInventoryTarget } from '../../services/worker/src/wangdianInventory.js';
+import { applyWdtStock, refreshWdtInventory, reviewWdtV4OpeningStock, reviewWdtV4DoubleStock, reviewWdtV4PairStock, type WdtInventoryTarget } from '../../services/worker/src/wangdianInventory.js';
 import { transaction } from '../../services/api/src/db.js';
-import { cismeWdtMapping, cismeWdtStockProducts, cismeWdtV4Mapping, wdtV4KitSha256, cismeWdtV4DoubleMapping, wdtV4DoubleKitSha256 } from '../../services/worker/src/wangdianProducts.js';
+import { cismeWdtMapping, cismeWdtStockProducts, cismeWdtV4Mapping, wdtV4KitSha256, cismeWdtV4DoubleMapping, wdtV4DoubleKitSha256, cismeWdtV4PairMapping, wdtV4PairKitSha256 } from '../../services/worker/src/wangdianProducts.js';
 import { syncWdtStock } from '../../services/worker/src/wangdianSync.js';
 
 const pool = testPool();
@@ -183,6 +183,53 @@ it('uses the approved V4 composition while preserving unshipped and reserved leg
   expect((await levels()).map(([n,r])=>[n,r])).toEqual([[1,1],[1,1]]);
   await pool.query("UPDATE commerce_wdt_stock SET observed_at=now()-interval '6 minutes'");
   await expect(review()).rejects.toThrow('WDT_STOCK_WAREHOUSE_INCOMPLETE');
+});
+
+it('admits SS and CC together under a new grant, retaining the mixed SKU and all existing physical holds',async()=>{
+  const current={...target,approvedKitSha256:wdtV4DoubleKitSha256};
+  const next={...target,approvedKitSha256:wdtV4PairKitSha256};
+  const mixed='AIGERONG_V4_04',ss=mixed+'_SS',cc=mixed+'_CC',ids=new Map<string,string>();
+  const caps:Record<string,number>={[ss]:4,[cc]:4};
+  await pool.query('UPDATE catalog_sku SET active=false WHERE id=ANY($1::uuid[])',[[shampooId,essenceId]]);
+  for(const [code,sku] of Object.entries(cismeWdtV4PairMapping)){
+    if(!sku.offer)continue;
+    const id=randomUUID();
+    ids.set(code,id);
+    await pool.query(`INSERT INTO catalog_sku(id,product_id,code,label,created_by,updated_by)
+      VALUES($1,$2,$3,$3,'fixture','fixture')`,[id,product,code]);
+    await pool.query(`INSERT INTO catalog_inventory_level(sku_id,stock_on_hand,updated_by)
+      VALUES($1,$2,'fixture')`,[id,code===mixed?4:0]);
+  }
+  const review=(t:WdtInventoryTarget,proposed=caps)=>transaction(pool,db=>reviewWdtV4PairStock(db,t,proposed),'SERIALIZABLE');
+  await expect(review(current)).rejects.toThrow('WDT_OPENING_PLAN_INVALID');
+  for(const bad of [{[ss]:4},{...caps,[cc]:-1},{...caps,[ss]:1.2},{...caps,[mixed]:4}])
+    await expect(review(next,bad)).rejects.toThrow('WDT_OPENING_PLAN_INVALID');
+  await expect(review(next)).rejects.toThrow('WDT_STOCK_WAREHOUSE_INCOMPLETE');
+  const call=inventory([16,16,100,100,100,100]);
+  expect((await refreshWdtInventory(pool,call,current)).warnings).toEqual(['WDT_STOCK_PENDING_DISPATCH']);
+  await transaction(pool,async db=>{
+    const plan=await reviewWdtV4PairStock(db,next,caps);
+    expect(plan.targets.size).toBe(10);
+    for(const code of [mixed,ss,cc]){
+      expect(plan.targets.get(code)).toBe(4);
+      await db.query(`UPDATE catalog_inventory_level SET stock_on_hand=$2,version=version+1
+        WHERE sku_id=$1`,[ids.get(code),plan.targets.get(code)]);
+    }
+  },'SERIALIZABLE');
+  await expect(review(next)).rejects.toThrow('WDT_OPENING_ALREADY_ALLOCATED');
+  expect((await refreshWdtInventory(pool,call,current)).warnings).toContain('WDT_STOCK_MAPPING_INCOMPLETE');
+  expect((await refreshWdtInventory(pool,call,next)).lowered).toBe(0);
+  // Four legacy holds consume one of each bottle per set. Six of each remain.
+  const tight=inventory([10,10,100,100,100,100],'2025-12-30 10:45:00');
+  expect((await refreshWdtInventory(pool,tight,next)).lowered).toBe(3);
+  const rows=(await pool.query(`SELECT s.code,i.stock_on_hand FROM catalog_sku s
+    JOIN catalog_inventory_level i ON i.sku_id=s.id WHERE s.code=ANY($1::text[])`,[[mixed,ss,cc]])).rows;
+  const remaining=Object.fromEntries(rows.map(row=>[row.code,row.stock_on_hand]));
+  for(const code of [ss,cc]){
+    expect(remaining[code]).toBeGreaterThan(0);
+    expect(remaining[mixed]+2*remaining[code]).toBeLessThanOrEqual(6);
+  }
+  expect((await evidence()).snapshots).toBe(6);
 });
 
 it('opens 06 once, sharing the same six components with the live five offers and their legacy holds',async()=>{

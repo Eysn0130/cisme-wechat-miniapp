@@ -22,6 +22,19 @@ it('enrols only the six approved, sellable recipes on creation, without querying
   expect(query.mock.calls[0]![1]).toEqual([now]);
   expect(marker.tid).toEqual('CP67F0354E380B4738BF2F3D5F50559D69');
 });
+it('preserves the exact 04 choice and never infers two identical bottles from the price',async()=>{
+  const query=vi.fn().mockResolvedValue({rows:[{scope,start_at:now}]}),db={query} as unknown as DbClient;
+  const pair={product_code:'aigerong-v4-04',unit_price_cents:19800};
+  for(const sku_code of ['','AIGERONG_V4_04_SC','AIGERONG_V4_02'])
+    await expect(pointsWarehouseSeed(db,'production',id,{...pair,sku_code},now)).rejects.toMatchObject({code:'POINTS_GIFT_UNAVAILABLE'});
+  expect(query).not.toHaveBeenCalled();
+  for(const sku_code of ['AIGERONG_V4_04','AIGERONG_V4_04_SS','AIGERONG_V4_04_CC']){
+    const seed=await pointsWarehouseSeed(db,'production',id,{...pair,sku_code},now);
+    expect(seed).toEqual({wdt:{...marker,productCode:pair.product_code,skuCode:sku_code}});
+    const item_snapshot={cashPriceCents:19800,productCode:pair.product_code,...seed};
+    expect(isPointsWarehouseBinding({id,created_at:now,item_snapshot},scope,startAt)).toBe(true);
+  }
+});
 it('fails closed on absent production routing while retaining standalone fixture support',async()=>{
   const db={query:vi.fn().mockResolvedValue({rows:[]})} as unknown as DbClient;
   await expect(pointsWarehouseSeed(db,'production',id,offer,now)).rejects.toMatchObject({code:'POINTS_WAREHOUSE_UNAVAILABLE'});

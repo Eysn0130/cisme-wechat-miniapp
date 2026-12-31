@@ -16,6 +16,11 @@ export const aigerongCatalog=[
   offer('07','净润洗护旅行套装','10 mL × 10',3990,'每单赠洗护体验装各 1 条及化妆包 1 只',false)
 ] as const;
 const byCode=new Map(aigerongCatalog.map(item=>[item.code,item]));
+export const pairChoices=[
+  aigerongCatalog[3].sku,
+  {code:'AIGERONG_V4_04_SS',label:'洗发水 280 mL × 2',priceCents:19800},
+  {code:'AIGERONG_V4_04_CC',label:'护发乳 280 mL × 2',priceCents:19800}
+] as const;
 
 // Only these exact product codes can resolve to first-party media. No user-
 // supplied hosts, arbitrary catalog paths, or archived originals are served.
@@ -29,8 +34,15 @@ export function offerImage(code:string,original:string|null,env:string){
 }
 export function mappedOffer(code:string,sku:string,priceCents:number,requireStock=true){
   if(!code.startsWith('aigerong-v4-')&&!sku.startsWith('AIGERONG_V4_'))return true;
+  if(code==='aigerong-v4-04')return pairChoices.some(s=>s.code===sku&&s.priceCents===priceCents);
   const item=byCode.get(code);
   return !!item&&item.sku.code===sku&&item.sku.priceCents===priceCents&&(!requireStock||item.stockMapped);
+}
+export function mappedEdition(code:string,sku:string,label:string,price:number,version:number){
+  if(!mappedOffer(code,sku,price))return false;
+  if(code==='aigerong-v4-04')return version===1&&pairChoices.some(s=>s.code===sku&&s.label===label);
+  const current=byCode.get(code);
+  return !current||current.sku.label===label&&version===(current.id==='06'?2:1);
 }
 export function checkOffer(code:string,sku:string,priceCents:number,requireStock=true){
   if(!mappedOffer(code,sku,priceCents,requireStock))
@@ -61,7 +73,7 @@ function heldSql(sku:'s.id'|'$1'){
 
 // For buyer-facing catalog and points offer projections. Management sees the
 // original ledger balance. Checkout independently rechecks under the SKU lock.
-export const publicStockSql=`CASE WHEN s.code~'^AIGERONG_V4_0[1-6]$'
+export const publicStockSql=`CASE WHEN s.code~'^AIGERONG_V4_(0[1-6]|04_(SS|CC))$'
   THEN greatest(i.reserved_quantity,i.stock_on_hand-${heldSql('s.id')})::int ELSE i.stock_on_hand END`;
 
 export async function unverifiedReleases(db:import('./db.js').DbClient,code:string,skuId:string){
