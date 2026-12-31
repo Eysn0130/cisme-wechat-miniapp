@@ -449,6 +449,24 @@ it('dials only the tapped visible contact, never an arbitrary, hidden or stale n
   expect(open).not.toHaveBeenCalled();
 });
 
+it('binds bracketed courier mobiles before the delivery verb and skips caller-ID prefixes and staff IDs',async()=>{
+  const detail='【示例站】测试员（13800000001）正在为您派件（95554号段），网点电话：021-23456789。';
+  const events=[detail,'快件已揽收，揽收人:123456（021-23456789）','取件码（13800000001）正在为您派件']
+    .map(detail=>({time:scanTime,state:'unknown',detail,message:''}));
+  const makePhoneCall=vi.fn((o:any)=>o.complete());
+  Object.assign((globalThis as any).wx,{makePhoneCall});
+  mocks.request.mockResolvedValueOnce({...observation,source:'kuaidi100',events});
+  await page.loadTracking();
+  const [first,next,last]=page.data.tracking.events;
+  expect(first.parts.map((p:any)=>p.text).join('')).toBe(detail);
+  const numbers=(e:any)=>e.parts.filter((p:any)=>p.ref);
+  expect(numbers(first).map((p:any)=>p.text)).toEqual(['13800000001','021-23456789']);
+  expect(numbers(next).map((p:any)=>p.text)).toEqual(['021-23456789']);
+  expect(last.parts).toBeUndefined();
+  page.callCourier({currentTarget:{dataset:{ref:numbers(first)[0].ref}}});
+  expect(makePhoneCall).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({phoneNumber:'13800000001'}));
+});
+
 it('does not make identifiers, codes, masks, URLs or incomplete numbers actionable',async()=>{
   const examples=['取件码 95554','提货码 13800000001','运单号：13800000001','包裹号：13800000001','2026-01-01 09:55:54',
     '138****0001','13800000001*','YT13800000001','95555','021-123','138000000012','13800000001-5',
