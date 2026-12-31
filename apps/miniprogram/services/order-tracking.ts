@@ -26,7 +26,11 @@ function description(event:DeliveryEvent,label:string):{info?:string;parts?:Frag
     if(/[\w+*#=.%＠@＊Ｘ－\-]$/i.test(left)||/^[\w+*#=%＠@＊Ｘ－\-]|^\.\d|^转\d/i.test(right)||
       /(?:https?:|www\.|tel:|[a-z0-9]\.[a-z]{2,}\/|<)[^\s，。；、【】]*$/i.test(left)||
       /(?:单号|运单|订单|编号|编码|验证码|取件码|提货码|自提码|取货码|口令|尾号|取件号|柜号|包裹号|密码|时间)[^，。；、【】\n]{0,12}$/.test(left))continue;
-    if(!/(?:电话|手机|联系|派件|派送|揽件|揽收|快递员|配送员|业务员|小哥|网点|客服|热线|咨询|拨打|致电|投诉|服务站|驿站)[^。；\n]{0,28}$/.test(left)
+    // A courier's mobile can precede the action. Caller-ID prefixes are not contacts.
+    if(/^\s*(?:号段|开头)/.test(right))continue;
+    const courier=/^1[3-9]\d{9}$/.test(text.replace(/[ -]/g,'').replace(/^(?:\+86|0086)/,''))&&
+      /[（(]\s*$/.test(left)&&/^\s*[）)]\s*(?:正在|正)?(?:为您)?(?:派件|派送|配送)/.test(right);
+    if(!courier&&!/(?:电话|手机|联系|派件|派送|揽件|揽收|快递员|配送员|业务员|小哥|网点|客服|热线|咨询|拨打|致电|投诉|服务站|驿站)[^。；\n]{0,28}$/.test(left)
       &&!(end&&/^[、，,；;或\/\s]+$/.test(detail.slice(end,i))))continue;
     if(i>end)parts.push({key:end,text:detail.slice(end,i)});
     parts.push({key:i,text,ref:'p'+ ++sequence});
