@@ -224,9 +224,12 @@ export async function queryWdtTrade(call: WdtCall, shopId: string, trade: WdtTra
   if (result.trades.length !== 1 || !record(remote) || remote.src_tids !== trade.tid
     || scalar(remote.shop_id) !== shopId || scalar(remote.platform_id) !== '127'
     || (warehouseNo !== undefined && remote.warehouse_no !== warehouseNo)
+    || (parcelCheck && remote.warehouse_id !== undefined && scalar(remote.warehouse_id) !== parcelCheck.warehouseId)
     || !decimal(remote.paid, trade.paid) || !Array.isArray(remote.goods_list)
     || !trade.order_list.length || remote.goods_list.length !== trade.order_list.length) return 'conflict';
   const status = scalar(remote.trade_status);
+  if (shipment?.logisticsName && remote.logistics_name !== undefined && remote.logistics_name !== shipment.logisticsName)
+    return 'conflict';
   if (wdtPointsNumber.test(trade.tid) && shipment &&
       (!shipment.logisticsName || remote.logistics_name !== shipment.logisticsName)) return 'conflict';
   // A submitted return changes both header and line refund flags. This
@@ -236,7 +239,9 @@ export async function queryWdtTrade(call: WdtCall, shopId: string, trade: WdtTra
   for (const row of remote.goods_list) {
     if (!record(row) || row.src_tid !== trade.tid || typeof row.src_oid !== 'string') return 'conflict';
     const line = expected.get(row.src_oid);
-    if (!line || row.spec_no !== line.spec_no || !decimal(row.num, line.num)
+    // Goods quantities may use six decimal places. Only integral units are sold.
+    if (!line || row.spec_no !== line.spec_no || !/^[1-9]\d{0,8}(?:\.0{1,6})?$/.test(scalar(row.num))
+      || Number(row.num)!==line.num
       || (row.platform_id !== undefined && scalar(row.platform_id) !== '127')
       || (status !== '5' && row.refund_status !== undefined && !['0', '1'].includes(scalar(row.refund_status))
         && !(pendingRefund && ['2','3','4'].includes(scalar(row.refund_status))))

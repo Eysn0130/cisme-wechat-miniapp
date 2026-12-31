@@ -2354,7 +2354,7 @@ paths:
       description: Creates an expiring server-authoritative CNY quote for one eligible published SKU (admin source for explicitly approved formal commands; synthetic_test otherwise) and an owned versioned address. Optional creditCents is test-only, requires a positive cash leg and is checked again at order creation. No inventory or credit is reserved by a quote.
       parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CommerceQuoteInput'}}}}
-      responses: {'200': {description: Quote or exact replay}, '409': {description: stock, sellability or idempotency conflict}, '422': {$ref: '#/components/responses/Problem'}, '503': {description: order-flow or exact-environment commerce approval closed}}
+      responses: {'200': {description: Quote or exact replay. Optional referenceUnitPriceCents is display-only. Optional pointsPerYuan and pointsCapBps describe the quote. pointsMemberDay is a day-of-month hint only for date-limited redemption.}, '409': {description: stock, sellability or idempotency conflict}, '422': {$ref: '#/components/responses/Problem'}, '503': {description: order-flow or exact-environment commerce approval closed}}
   /v1/me/orders:
     get:
       tags: [Commerce]
@@ -2401,7 +2401,7 @@ paths:
       operationId: myCommerceOrderDetail
       security: [{session: []}]
       parameters: [{$ref: '#/components/parameters/OrderId'}]
-      responses: {'200': {description: 'Owner-only order line and address snapshots, verified paidAt, paymentMethod (wechat_pay, wechat_pay_and_credit, shopping_credit, or null), actualPaidCents, and paymentDiscountCents.'}, '404': {$ref: '#/components/responses/Problem'}}
+      responses: {'200': {description: 'Owner-only order line and address snapshots, verified paidAt, paymentMethod (wechat_pay, wechat_pay_and_credit, shopping_credit, or null), actualPaidCents, paymentDiscountCents, and payerRefundCents for verified payer refunds. Optional referenceUnitPriceCents is a frozen retail comparison and does not affect settlement.'}, '404': {$ref: '#/components/responses/Problem'}}
   /v1/me/orders/{orderId}/cancel:
     post:
       tags: [Commerce]

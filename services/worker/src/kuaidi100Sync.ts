@@ -4,6 +4,7 @@ import {migrationReadOnly,protectedText,type AppConfig} from '@cisme/config';
 import {DomainError} from '@cisme/domain';
 import {AuthorityService} from '../../api/src/authority.js';
 import {transaction,type DbClient} from '../../api/src/db.js';
+import {shipmentAftersaleHold,shipmentRefundHold} from '../../api/src/fulfillmentPolicy.js';
 import {reportBinding} from '../../api/src/huiceTracking.js';
 import {shippingPayment} from '../../api/src/shippingPayment.js';
 import {sharingDisputeSql} from '../../api/src/sharingOfficerV2.js';
@@ -85,6 +86,10 @@ export function kuaidi100WatchTag(hashKey:string,wdtScope:string,trackingNumber:
   return createHmac('sha256',Buffer.from(hashKey,'hex')).update('cisme-kd100:'+wdtScope+':YTO:'+trackingNumber).digest('hex');
 }
 
+// A declined claim or a closed, unsuccessful refund no longer holds the parcel.
+// Active or successful refunds, including partial ones, still block tracking.
+export const kuaidi100FulfillmentHold=`(${shipmentAftersaleHold} OR ${shipmentRefundHold})`;
+
 // New dispatches require a WDT whole-order receipt. Only explicitly approved,
 // already-seeded pre-cutover parcels may follow the separate historical path.
 // Only already-followed parcels can continue beyond WDT's 72h admission window.
@@ -114,9 +119,7 @@ const eligible=`
     AND o.transaction_source_kind='verified_commerce' AND o.status='paid' AND m.status='active'
     AND s.delivery_method='express' AND s.logistics_state='shipped' AND s.receipt_confirmed_at IS NULL
     AND NOT EXISTS(SELECT FROM commerce_wdt_review v WHERE v.order_id=o.id)
-    AND NOT EXISTS(SELECT FROM commerce_aftersale_case a WHERE a.order_id=o.id AND a.state NOT IN ('cancelled','rejected'))
-    AND NOT EXISTS(SELECT FROM commerce_refund_request a WHERE a.order_id=o.id)
-    AND NOT EXISTS(SELECT FROM commission_refund_intent i WHERE i.order_id=o.id)
+    AND NOT ${kuaidi100FulfillmentHold}
     AND NOT ${sharingDisputeSql('s')}
     AND NOT EXISTS(SELECT FROM commerce_courier_tracking t WHERE t.shipment_id=s.id AND t.signed_at IS NOT NULL)
     AND NOT EXISTS(SELECT FROM commerce_shipment_tracking_snapshot t WHERE t.shipment_id=s.id

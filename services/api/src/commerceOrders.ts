@@ -1,3 +1,4 @@
+import {baseRule,checkoutRule,referencePrice} from "./checkoutPrice.js";
 import {checkOffer,offerImage,unverifiedReleases} from './aigerongCatalog.js';
 import {recoverCheckoutContentVisits} from './shareVisitRecovery.js';
 import {managementDates} from './managementDates.js';
@@ -182,15 +183,16 @@ export class CommerceOrderService {
 
   private requireFormalRefundableQuote(quote:QuoteRow):void {
     if(!this.options.formalPayment)return;
-    if(quote.coupon_id&&quote.pricing_rule_version==='activity-coupon-v1'&&quote.coupon_discount_cents===2000&&
+    const rule=baseRule(quote.pricing_rule_version);
+    if(quote.coupon_id&&rule==='activity-coupon-v1'&&quote.coupon_discount_cents===2000&&
       money(quote.subtotal_cents)>=19800&&money(quote.member_discount_cents)>=2000&&
       (quote.points_spent===0||quote.points_spent>0&&Boolean(quote.points_policy_version))&&
       money(quote.shipping_cents)===0&&money(quote.credit_tender_cents)===0&&
       money(quote.subtotal_cents)-money(quote.member_discount_cents)===money(quote.total_cents))return;
-    if(quote.pricing_rule_version==='member-points-discount-v1'&&quote.points_spent>0&&quote.points_policy_version&&
+    if(rule==='member-points-discount-v1'&&quote.points_spent>0&&quote.points_policy_version&&
       money(quote.member_discount_cents)>0&&money(quote.shipping_cents)===0&&money(quote.credit_tender_cents)===0&&
       money(quote.subtotal_cents)-money(quote.member_discount_cents)===money(quote.total_cents))return;
-    if(quote.pricing_rule_version!=="launch-base-price-free-shipping-v1"||
+    if(rule!=="launch-base-price-free-shipping-v1"||
       money(quote.member_discount_cents)!==0||money(quote.shipping_cents)!==0||
       money(quote.credit_tender_cents)!==0||money(quote.subtotal_cents)!==money(quote.total_cents))
       throw new DomainError("COMMERCE_QUOTE_POLICY_CHANGED","结算规则已更新，请重新获取报价",409);
@@ -218,7 +220,8 @@ export class CommerceOrderService {
   }
 
   private quoteView(row: QuoteRow, item: CatalogCheckoutRow) {
-    return { id: row.id, status: row.status, currency: row.currency, quantity: row.quantity, unitPriceCents: row.unit_price_cents,
+    const reference=referencePrice(row.pricing_rule_version,[{...item,unit_price_cents:row.unit_price_cents}]);
+    return { ...(reference?{referenceUnitPriceCents:reference}:{}),id: row.id, status: row.status, currency: row.currency, quantity: row.quantity, unitPriceCents: row.unit_price_cents,
       ...(row.coupon_id?{couponId:row.coupon_id,couponDiscountCents:row.coupon_discount_cents}:{}),
       subtotalCents: money(row.subtotal_cents), memberDiscountCents: money(row.member_discount_cents), shippingCents: money(row.shipping_cents),
       totalCents: money(row.total_cents),creditTenderCents:money(row.credit_tender_cents),
@@ -269,7 +272,7 @@ export class CommerceOrderService {
       const coupon=normalized.couponId?await quotePurchaseCoupon(client,owner,normalized.couponId,item.product_id,subtotal,now):null;
       const couponDiscount=coupon?.discount_cents??0;
       const pointsQuote=await quoteMemberPoints(client,owner,item.sku_id,subtotal-couponDiscount,requestedPoints,now);
-      const pricingRuleVersion = coupon?'activity-coupon-v1':requestedPoints?'member-points-discount-v1':this.options.formalPayment?"launch-base-price-free-shipping-v1":"r4b-synthetic-base-price-v1";
+      const pricingRuleVersion = checkoutRule(coupon?'activity-coupon-v1':requestedPoints?'member-points-discount-v1':this.options.formalPayment?"launch-base-price-free-shipping-v1":"r4b-synthetic-base-price-v1",item);
       const total=subtotal-pointsQuote.discount-couponDiscount;
       const expiresAt = new Date(now.getTime() + this.options.quoteTtlMinutes * 60_000);
       // Login/onboarding can replace the original product page. Only recover the
@@ -288,7 +291,9 @@ export class CommerceOrderService {
       await client.query(`INSERT INTO audit_log(principal_id,action,object_type,object_id,after_state,trace_id)
         VALUES($1,'commerce.quote.create','commerce_checkout_quote',$2,$3,gen_random_uuid()::text)`, [actor, inserted.rows[0]!.id,
         { skuId: item.sku_id, quantity: normalized.quantity, totalCents: total, expiresAt: expiresAt.toISOString() }]);
-      return {...this.quoteView(inserted.rows[0]!, item),pointsMaximum:pointsQuote.maximum,pointsEnabled:pointsQuote.enabled};
+      return {...this.quoteView(inserted.rows[0]!, item),pointsMaximum:pointsQuote.maximum,pointsEnabled:pointsQuote.enabled,
+        ...(pointsQuote.pointsMemberDay?{pointsMemberDay:pointsQuote.pointsMemberDay}:{}),
+        ...(pointsQuote.pointsPerYuan?{pointsPerYuan:pointsQuote.pointsPerYuan,pointsCapBps:pointsQuote.capBps}:{})};
     }, "SERIALIZABLE");
   }
 
@@ -308,15 +313,23 @@ export class CommerceOrderService {
       province: addressPayload.province, city: addressPayload.city, district: addressPayload.district
     };
     const paymentFacts=audience==='member'&&row.status==='paid'&&row.transaction_source_kind==='verified_commerce'&&row.paid_at
-      ? (await client.query<{payer_total_cents:string;discount_cents:string}>(`
-        SELECT a.payer_total_cents,a.discount_cents FROM commerce_verified_payment_amount a
-        JOIN commission_payment_inbox i ON i.id=a.payment_inbox_id WHERE i.order_id=$1 AND i.state='applied' LIMIT 2`,[row.id])).rows
+      ? (await client.query<{payer_total_cents:string;discount_cents:string;payer_refund:string|null}>(`
+        SELECT a.payer_total_cents,a.discount_cents,
+          (SELECT sum(ra.payer_refund_cents) FROM commission_refund_intent ri
+           JOIN commerce_refund_amount ra ON ra.refund_intent_id=ri.id
+           WHERE ri.order_id=i.order_id AND ri.state='succeeded') AS payer_refund
+        FROM commerce_verified_payment_amount a
+        JOIN commission_payment_inbox i ON i.id=a.payment_inbox_id WHERE i.order_id=$1 AND i.state='applied'
+          AND i.amount_cents=$2 AND a.payer_total_cents+a.discount_cents=i.amount_cents LIMIT 2`,
+        [row.id,money(row.total_cents)-money(row.credit_tender_cents)])).rows
       : [];
     const verifiedPayment=paymentFacts.length===1?paymentFacts[0]:undefined;
     const creditAmount=money(row.credit_tender_cents);
     const paymentMethod=verifiedPayment?(creditAmount>0?'wechat_pay_and_credit':'wechat_pay')
       : row.status==='paid'&&creditAmount>0&&creditAmount===money(row.total_cents)?'shopping_credit':null;
     const actualPaidCents=verifiedPayment?money(verifiedPayment.payer_total_cents):paymentMethod==='shopping_credit'?0:null;
+    const payerRefundCents=verifiedPayment?money(verifiedPayment.payer_refund??0):null;
+    const reference=referencePrice(row.pricing_rule_version,lines.rows);
     const paymentDiscountCents=verifiedPayment?money(verifiedPayment.discount_cents):0;
     return { id: row.id, orderNumber: row.order_number, status: row.status, refundedCents, currency: row.currency, subtotalCents: money(row.subtotal_cents),
       ...(paymentReview?{paymentReview}:{}),
@@ -330,7 +343,10 @@ export class CommerceOrderService {
       cancelledAt: row.cancelled_at?.toISOString() ?? null, expiredAt: row.expired_at?.toISOString() ?? null,
       terminalReason: row.terminal_reason, createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), paymentAvailable: this.status().paymentAvailable,
       transactionSourceKind:row.transaction_source_kind,
-      ...(audience==='member'?{paidAt:row.status==='paid'?row.paid_at?.toISOString()??null:null,paymentMethod,actualPaidCents,paymentDiscountCents}:{}),
+      ...(audience==='member'?{paidAt:row.status==='paid'?row.paid_at?.toISOString()??null:null,paymentMethod,actualPaidCents,paymentDiscountCents,
+        ...(reference?{referenceUnitPriceCents:reference}:{}),
+        ...(payerRefundCents!==null&&actualPaidCents!==null&&payerRefundCents<=actualPaidCents&&payerRefundCents<=refundedCents
+          ?{payerRefundCents}:{})}:{}),
       lines: lines.rows.map(line => ({ id: line.id, lineNumber: line.line_number, productCode: line.product_code, productName: line.product_name,
         skuCode: line.sku_code, skuLabel: line.sku_label, image: offerImage(line.product_code,line.image_path,this.options.catalogEnvironment??"test"), quantity: line.quantity,
         unitPriceCents: line.unit_price_cents, subtotalCents: money(line.line_subtotal_cents), discountCents: money(line.line_discount_cents),

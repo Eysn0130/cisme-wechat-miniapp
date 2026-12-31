@@ -127,6 +127,19 @@ describe('Wangdiantong Y reconciliation', () => {
   const query = (trades: unknown[], expected?: typeof shipment) => queryWdtTrade(
     async () => ({ code: 0, trades }), '123', trade, 'WAREHOUSE', expected);
 
+  it('rechecks the same trade after ERP rerouting and requires exact physical quantities and carrier',async()=>{
+    const goods_list=remote.goods_list.map(line=>({...line,num:Number(line.num).toFixed(6)}));
+    const candidate={...remote,warehouse_id:'5',trade_status:30,goods_list};
+    const read=(patch:object)=>queryWdtTrade(async()=>({code:0,trades:[{...candidate,...patch}]}),
+      '123',trade,'WAREHOUSE',undefined,false,{warehouseId:'5'});
+    expect(await read({warehouse_no:'WRONG'})).toBe('conflict');
+    expect(await read({warehouse_id:6})).toBe('conflict');
+    expect(await read({})).toBe('matched');
+    expect(await read({goods_list:goods_list.map(l=>({...l,num:'1.000001'}))})).toBe('conflict');
+    expect(await queryWdtTrade(async()=>({code:0,trades:[{...sent,logistics_name:'Another carrier'}]}),
+      '123',trade,'WAREHOUSE',{...shipment,logisticsName:'Expected carrier'})).toBe('conflict');
+  });
+
   it('never resends on missing, ambiguous, cancelled or unsuccessful lookups', async () => {
     const call = vi.fn().mockResolvedValue({ code: '0', message: '', trades: [] });
     expect(await queryWdtTrade(call, '123', trade)).toBe('missing');
