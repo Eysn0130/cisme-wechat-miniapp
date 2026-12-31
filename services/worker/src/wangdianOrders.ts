@@ -109,9 +109,8 @@ export class WdtOrders {
   private async exportCandidate(candidate:Candidate,deadline:number) {
       const {pool,cfg}=this;
       const params=[cfg.startAt,cfg.orderNumbers??null,cfg.scope];
-      const checkedPayment=await this.checkPayment(candidate,deadline);
-      // Check the external ID before exporting personal data. Never overwrite
-      // an existing platform order, including one created by an operator.
+      // A warehouse order already present also protects refunds and stock.
+      // Its ownership must not be hidden by an unrelated WeChat read error.
       const prior = await this.call('trade_query',{shop_id:cfg.shopId,src_tid:candidate.order_number});
       if ((prior.code!==0 && prior.code!=='0') || prior.message ||
           (prior.error_count!=null && Number(prior.error_count)!==0))throw new Error('WDT_QUERY_FAILED');
@@ -128,6 +127,7 @@ export class WdtOrders {
         if(raw==='exists')throw new DomainError('WDT_ORDER_EXISTS','云仓已有此订单',409);
         if(raw!=='missing')throw new Error('WDT_QUERY_AMBIGUOUS');
       }
+      const checkedPayment=await this.checkPayment(candidate,deadline);
       const trade = await transaction(pool, async db => {
         await this.authority.requireWithClient(db,cfg.actorId,'commerce.fulfillment.manage');
         const order = (await db.query(`SELECT o.*,a.encrypted_payload,a.payload_hmac,a.key_version FROM commerce_order o

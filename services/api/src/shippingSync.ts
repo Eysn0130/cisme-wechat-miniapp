@@ -318,8 +318,9 @@ export class ShippingSyncService {
       if(error instanceof DomainError && ['WDT_PARCEL_REVIEW','WECHAT_SHIPPING_ORDER_BINDING_MISMATCH',
         'SHIPPING_RECOVERY_BINDING_CHANGED','SHIPPING_FINANCIAL_REVIEW_REQUIRED','CAPABILITY_REQUIRED'].includes(error.code))
         return finish('manual_review',error.code);
-      const missing=error instanceof DomainError&&error.code==='WECHAT_SHIPPING_ORDER_NOT_FOUND';
-      return retryRead(missing?'WECHAT_SHIPPING_ORDER_NOT_FOUND':'QUERY_UNAVAILABLE');
+      if(error instanceof DomainError && ['WECHAT_SHIPPING_ORDER_NOT_FOUND','WECHAT_SHIPPING_AMOUNT_UNVERIFIED'].includes(error.code))
+        return retryRead(error.code);
+      return retryRead('QUERY_UNAVAILABLE');
     }
   }
 }

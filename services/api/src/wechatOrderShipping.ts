@@ -94,9 +94,12 @@ export function shippingObservation(raw: unknown, binding: ShippingBinding, parc
   const order = object(raw);
   if (order.transaction_id !== binding.transactionId || order.merchant_id !== binding.merchantId
     || order.merchant_trade_no !== binding.merchantOrderNumber || order.openid !== binding.payerOpenid
-    || !matchesShippingAmount(order.paid_amount,binding) || (order.sub_merchant_id !== undefined && order.sub_merchant_id !== '')
+    || (order.sub_merchant_id !== undefined && order.sub_merchant_id !== '')
     || ![1, 2, 3, 4, 5, 6].includes(Number(order.order_state)) || typeof order.order_state !== 'number'
     || typeof order.in_complaint !== 'boolean') fail('WECHAT_SHIPPING_ORDER_BINDING_MISMATCH', 502);
+  // The amount can lag on a discounted order. Only another read can resolve
+  // this discrepancy, never an upload with an unverified total.
+  if(!matchesShippingAmount(order.paid_amount,binding))fail('WECHAT_SHIPPING_AMOUNT_UNVERIFIED',502);
   const result = { platformOrderState: order.order_state, inComplaint: order.in_complaint };
   if (order.order_state === 5 || order.in_complaint) return { ...result, decision: 'conflict' };
   const shipping = order.shipping === undefined ? undefined : object(order.shipping);

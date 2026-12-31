@@ -1819,6 +1819,8 @@ it('binds a verified WeChat coupon to first shipping and receipt queries without
     verifiedDiscount:{paymentTotalCents:10000,discountCents:10}};
   expect(await sync.processOne(job)).toBe('prepared');
   expect(uploads).toBe(0);
+  expect((await pool.query('SELECT last_code,dispatched_at FROM commerce_shipping_sync WHERE id=$1',[job])).rows[0])
+    .toEqual({last_code:'WECHAT_SHIPPING_AMOUNT_UNVERIFIED',dispatched_at:null});
   paidAmount=10000;await due();
   expect(await sync.processOne(job)).toBe('verifying');
   expect(authorize).toHaveBeenCalledWith('shipping.upload',expected);
@@ -2096,7 +2098,8 @@ it('sends a verified order to Wangdiantong once, reconciles a lost reply, and pr
     expect(await review(candidate.id)).toEqual({reason:code,external_order:false,deferred:true});
     expect(await worker.exportNext()).toBe(false);
     expect(await journal(candidate.id)).toBeUndefined();
-    expect(call).not.toHaveBeenCalled();
+    expect(call.mock.calls.every(([method])=>method==='trade_query')).toBe(true);
+    expect(orders).toHaveLength(0);
     await retryCheck(candidate.id);
   }
   // Once the provider can verify this exact payment, two concurrent workers
@@ -2147,6 +2150,17 @@ it('sends a verified order to Wangdiantong once, reconciles a lost reply, and pr
   // An earlier payment already shipped, signed, or in dispute at WeChat
   // stays local while the next eligible order makes progress in this pass.
   const blocked=await paid('WDTHOLD',40_000,25_000);
+  // A manual ERP order must retain its external hold even if the WeChat
+  // preflight would fail. No second push, address read or stock release.
+  const external=await paid('WDTEXIST',40_000,25_000);
+  const existingCall=vi.fn(async()=>({code:0,message:'',trades:[{src_tids:external.number}]}));
+  const alreadyShipped=vi.fn(async()=>{throw new DomainError('WECHAT_SHIPPING_NOT_AWAITING_DISPATCH','Synthetic');});
+  const existingWorker=new WdtOrders(pool,{...cfg,orderNumbers:[external.number]},existingCall,authority,addresses,service,alreadyShipped);
+  await expect(existingWorker.exportNext()).rejects.toMatchObject({code:'WDT_ORDER_EXISTS'});
+  expect(existingCall).toHaveBeenCalledExactlyOnceWith('trade_query',{shop_id:cfg.shopId,src_tid:external.number});
+  expect(alreadyShipped).not.toHaveBeenCalled();
+  expect(await review(external.id)).toEqual({reason:'WDT_ORDER_EXISTS',external_order:true,deferred:true});
+  expect(await journal(external.id)).toBeUndefined();
   verifyShipping.mockImplementation(async binding=>{
     if(binding.merchantOrderNumber===blocked.number)
       throw new DomainError('WECHAT_SHIPPING_NOT_AWAITING_DISPATCH','Synthetic WeChat conflict');
