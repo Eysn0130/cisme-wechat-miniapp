@@ -3205,15 +3205,21 @@ paths:
                   refreshDue: {type: boolean}
                   events:
                     type: array
-                    maxItems: 200
+                    maxItems: 400
+                    description: Up to 200 carrier scans and 200 additional normalized observations. Repeated carrier rows are preserved.
                     items:
                       type: object
+                      additionalProperties: false
                       required: [time, message]
+                      dependentRequired: {status: [detail], location: [detail]}
                       properties:
                         time: {type: string, format: date-time}
                         message: {type: string, const: '', description: Compatibility field. Carrier remarks are omitted.}
                         state: {type: string}
                         label: {type: string}
+                        detail: {$ref: '#/components/schemas/ShipmentScanDetail'}
+                        status: {type: string, description: Carrier display status only.}
+                        location: {type: string, description: Location reported for this scan.}
         '403': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
         '409': {$ref: '#/components/responses/Problem'}
@@ -5725,6 +5731,9 @@ components:
         replayed: {type: boolean}
         current: {type: boolean, description: False acknowledges a superseded operation without restoring old answers}
         appliedVersion: {type: integer, minimum: 1}
+    ShipmentScanDetail:
+      type: string
+      description: Kuaidi100 scan context for the current waybill. May include contact details or a pickup code. Visible only in active owner or authorized fulfillment detail views. Never evidence of buyer receipt or payment settlement.
     ShipmentDeliveryDetail:
       type: object
       required: [orderId, logisticsState]
@@ -5736,13 +5745,14 @@ components:
           description: A disputed parcel number is withheld from buyer views until reconciliation.
         deliveryEvents:
           type: array
-          description: Newest-first scan times and normalized statuses for the current undisputed waybill. Omitted when unavailable. A carrier scan does not confirm buyer receipt or payment settlement.
+          description: Newest-first carrier scans and additional normalized observations for the current undisputed waybill. Repeated carrier rows are preserved. Omitted when unavailable. A carrier scan does not confirm buyer receipt or payment settlement.
           minItems: 1
-          maxItems: 200
+          maxItems: 400
           items:
             type: object
             additionalProperties: false
             required: [time]
+            dependentRequired: {status: [detail], location: [detail]}
             oneOf:
               - required: [state]
               - required: [label]
@@ -5750,6 +5760,9 @@ components:
               time: {type: string, format: date-time}
               state: {type: string, enum: [assigned, collected, collect_failed, in_transit, out_for_delivery, delivered, delivery_failed, cancelled, held, unknown]}
               label: {type: string, enum: [待揽收, 揽收中, 已揽收, 运输中, 派送中, 已签收, 部分签收, 待自提, 运输异常, 已拒收, 退回途中, 已退回, 已取消, 物流更新]}
+              detail: {$ref: '#/components/schemas/ShipmentScanDetail'}
+              status: {type: string, description: Carrier display status only.}
+              location: {type: string, description: Location reported for this scan.}
     ShipmentDispatchInput:
       oneOf:
         - allOf: [{$ref: '#/components/schemas/CourierShipmentDispatchInput'}]

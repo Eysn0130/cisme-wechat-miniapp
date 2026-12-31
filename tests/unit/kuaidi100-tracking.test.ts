@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {describe,expect,it,vi} from 'vitest';
-import {Kuaidi100Error,queryKuaidi100,type Kuaidi100Parcel} from '../../services/api/src/kuaidi100Tracking.js';
+import {kuaidiDetailCodec} from '../../services/api/src/kuaidi100Detail.js';
+import {kuaidi100Scans,Kuaidi100Error,queryKuaidi100,type Kuaidi100Parcel} from '../../services/api/src/kuaidi100Tracking.js';
 import {OperationBudget,runWithOperationBudget} from '../../services/api/src/operationBudget.js';
 
 const grant={customer:'TEST_customer-001',key:'TEST_key-001'};
@@ -16,6 +17,44 @@ const provider=(body:unknown)=>vi.fn<typeof fetch>(async()=>Response.json(body))
 const send=(data:unknown,p:Kuaidi100Parcel=parcel)=>queryKuaidi100(grant,p,provider(data));
 
 describe('Kuaidi100 ordinary tracking',()=>{
+  it('keeps each verified YTO scan intact without using its text as proof of delivery',async()=>{
+    const data=[node(newest,{context:'快件到达【示例网点】 电话 0000-00000000',status:'在途'}),
+      node(newest,{context:'第二条同秒记录'}),node(oldest,{context:'取件信息：\n'+ '示例'.repeat(500)}),node(oldest)];
+    const result=await send(tracked({data}));
+    const rows=kuaidi100Scans(result);
+    expect(rows.map(e=>e.context)).toEqual(data.map(e=>e.context));
+    expect(rows[0]).toMatchObject({status:'在途',location:'PRIVATE-ADDRESS'});
+    expect(result.events).toEqual([{time:'2025-01-01T00:15:33.000Z',state:'in_transit',message:''}]);
+    expect(JSON.stringify(result)).not.toMatch(/电话|取件|PRIVATE/);
+    expect(kuaidi100Scans({...result})).toEqual([]);
+    expect(kuaidi100Scans(await send(tracked({com:'zhongtong'}),{...parcel,carrierCode:'ZTO',phoneSuffix:'1234'}))).toEqual([]);
+  });
+
+  it('retains an unfamiliar historic carrier label without interpreting it or its remark',async()=>{
+    const result=await send(tracked({data:[node(newest),
+      node(oldest,{status:'新区服务',statusCode:'999',context:'快件已揽收'})]}));
+    expect(result.events.map(e=>e.state)).toEqual(['in_transit']);
+    expect(kuaidi100Scans(result)[1]).toMatchObject({status:'新区服务',context:'快件已揽收'});
+    await expect(send(tracked({data:[node(newest),node(oldest,{status:'在途',statusCode:'3'})]}))).rejects.toMatchObject({kind:'invalid'});
+  });
+
+  it('binds encrypted text to one shipment, revision and key version, with no plaintext fallback',async()=>{
+    const codec=kuaidiDetailCodec('b'.repeat(64),'v1');
+    const id={shipmentId:'first',parcelRevision:'revision'};
+    const rows=kuaidi100Scans(await send(tracked()));
+    const box=codec.seal(id,rows);
+    expect(box).not.toMatch(/PRIVATE|00000000000/);
+    expect(codec.seal(id,rows)).not.toEqual(box);
+    expect(codec.open(id,box)).toEqual(rows);
+    for(const changed of [{shipmentId:'second'},{parcelRevision:'corrected'}])
+      expect(codec.open({...id,...changed},box)).toEqual([]);
+    for(const changed of [null,'',rows,JSON.stringify(rows),box.slice(0,-5),box+'$',box.slice(0,20)+'x'+box.slice(20)])
+      expect(codec.open(id,changed)).toEqual([]);
+    expect(kuaidiDetailCodec('b'.repeat(64),'v2').open(id,box)).toEqual([]);
+    expect(kuaidiDetailCodec('a'.repeat(64),'v1').open(id,box)).toEqual([]);
+    expect(()=>codec.seal(id,[{...rows[0]!,customer:'PRIVATE'} as typeof rows[number]])).toThrow('INVALID_TRACKING_SCANS');
+  });
+
   it('uses a single signed form, omitting the YTO phone and every optional paid or personal field',async()=>{
     const fetcher=provider(tracked());
     const result=await queryKuaidi100(grant,{...parcel,phoneSuffix:'9876'},fetcher);

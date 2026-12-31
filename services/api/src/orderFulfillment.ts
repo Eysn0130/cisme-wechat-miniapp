@@ -11,6 +11,7 @@ import type { ParcelLookup, ParcelTracking } from './parcelTracking.js';
 import { validateShippingBinding, type NoCourierDelivery, type UnifiedParcel } from './wechatOrderShipping.js';
 import {queryCarrierObservation,rememberCourierTracking} from './commerceCourierTracking.js';
 import {readTrackingSnapshot,saveTrackingSnapshot,type TrackingObservation,type TrackingProvider,type ShipmentTracking} from './shipmentTrackingSnapshot.js';
+import type {KuaidiDetailCodec} from './kuaidi100Detail.js';
 import { receiptView } from './wechatReceipt.js';
 import { recordShipmentReceipt,courierReceiptHold,parcelReview } from './shipmentReceipt.js';
 import {deliveryParcel} from './deliveryCarrier.js';
@@ -64,7 +65,7 @@ export class OrderFulfillmentService {
     private logistics?:Pick<WechatLogisticsClient,'query'|'capabilities'>,
     private messages?:{enqueue(client:DbClient,owner:string,orderId:string,shipmentId:string):Promise<void>},
     private carrierList?:()=>Promise<Array<{id:string;name:string}>>,
-    private queryParcel?:ParcelLookup) {}
+    private queryParcel?:ParcelLookup,private trackingCodec?:KuaidiDetailCodec) {}
   private gate(){if(!this.enabled)fail('FULFILLMENT_NOT_ENABLED',503);}
   async carriers(actor:string|undefined){
     this.gate();await this.authority.require(actor,'commerce.fulfillment.manage');
@@ -88,8 +89,11 @@ export class OrderFulfillmentService {
       WHERE operation='commerce.logistics.message' AND idempotency_key=$1 AND business_key=$2`,[row.id,row.order_id])).rows[0]?.state;
     const snapshot=!closedRights&&row.delivery_method==='express'&&parcel.trackingNumber&&!sync.parcel_review
       ?await readTrackingSnapshot(client,{shipmentId:row.id,version:row.version,
-        parcelRevision:parcel.correctionId??row.shipping_sync_id},!!row.receipt_confirmed_at):null;
-    const deliveryEvents=snapshot?.events.map(({time,state,label})=>({time,...(state?{state}:{}),...(label?{label}:{})}));
+        parcelRevision:parcel.correctionId??row.shipping_sync_id},!!row.receipt_confirmed_at,this.trackingCodec):null;
+    const deliveryEvents=snapshot?.events.map(({time,state,label,detail,status,location})=>({
+      time,...(state?{state}:{}),...(label?{label}:{}),...(detail!==undefined?{detail}:{}),
+      ...(status!==undefined?{status}:{}),...(location!==undefined?{location}:{})
+    }));
     return {id:row.id,orderId:row.order_id,deliveryMethod:row.delivery_method,carrierCode:parcel.carrierCode??null,carrierName:parcel.correctedCarrierName??row.carrier_name,
       // A disputed number may identify another customer's parcel. Keep it
       // available only to the fulfillment operator for reconciliation.
@@ -209,7 +213,7 @@ export class OrderFulfillmentService {
       const parcel=await this.sync.parcelWithClient(client,row.shipping_sync_id);
       if(parcel.deliveryMethod)fail('LOGISTICS_NO_COURIER',404);
       const identity={shipmentId:row.id,version:row.version,warehouse:row.warehouse,parcelRevision:parcel.correctionId??row.shipping_sync_id};
-      const snapshot=await readTrackingSnapshot(client,identity,Boolean(row.receipt_confirmed_at));
+      const snapshot=await readTrackingSnapshot(client,identity,Boolean(row.receipt_confirmed_at),this.trackingCodec);
       return {...identity,owner,binding,snapshot,parcel:{...parcel,carrierName:parcel.correctedCarrierName??row.carrier_name}};
     });
     const {snapshot}=source;
@@ -231,7 +235,7 @@ export class OrderFulfillmentService {
         [`member:${source.owner}`,source.shipmentId,{source:provider,eventCount:result.events.length},`tracking:${source.shipmentId}`]);
       // A concurrent reader may have advanced the timeline. Use the same
       // sanitized projection even on the first successful live response.
-      const latest=await readTrackingSnapshot(client,source,false);
+      const latest=await readTrackingSnapshot(client,source,false,this.trackingCodec);
       if(!latest)fail('LOGISTICS_BINDING_CHANGED');
       return {orderId,shipmentId:source.shipmentId,...latest};
     });
@@ -274,7 +278,7 @@ export class OrderFulfillmentService {
         'PARCEL_TRACKING_UNAVAILABLE','SHIPPING_TOKEN_UNAVAILABLE'].includes(error.code))throw error;
       const latest=await transaction(this.pool,async client=>{
         await recheck(client);
-        return readTrackingSnapshot(client,source,false);
+        return readTrackingSnapshot(client,source,false,this.trackingCodec);
       });
       if(!latest?.events.length)throw error;
       return {orderId,shipmentId:source.shipmentId,...latest};

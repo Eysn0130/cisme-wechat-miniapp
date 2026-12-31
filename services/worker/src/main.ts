@@ -90,7 +90,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     error=>console.error('CISME_UGC_SAFETY_TICK_FAILED',safeFailureFields(error)));
   const shipping=fulfillmentRuntime(config,pool);
   const carrierTracking=startKuaidi100(config,pool,shipping?.sync,process.env.CISME_KUAIDI100_PROFILE_FILE);
-  const warehouse=startWdt(config,pool,shipping?.service,process.env.CISME_WANGDIAN_PROFILE_FILE);
+  const warehouse=startWdt(config,pool,shipping?.service,process.env.CISME_WANGDIAN_PROFILE_FILE,shipping?.verifyWarehousePayment);
   const shippingWorker=shipping?startWorkerLoop(async()=>{await shipping.runCycle();return false;},
     error=>console.error('CISME_SHIPPING_WORKER_FAILED',safeFailureFields(error)),5000):null;
   const pickupChannel=formalJdReturnPickup(config.env);

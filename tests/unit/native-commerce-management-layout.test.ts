@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { nativePageComponents, nativePageTemplate } from '../helpers/native-page-template';
+import { trackingView } from '../../apps/miniprogram/services/order-tracking';
 
 const simulate = createRequire(import.meta.url)('miniprogram-simulate');
 const pagePath=(name:string)=>'apps/miniprogram/pages/'+name+'/index';
@@ -23,8 +24,18 @@ beforeAll(async()=>{
   }finally{vi.unstubAllGlobals();}
 });
 let view:any;
+// miniprogram-simulate's inline loader does not expand imported templates.
+const trackingTemplates=nativePageTemplate('apps/miniprogram/templates/shipment-tracking.wxml');
+function withScanDetails(source:string){
+  const body=trackingTemplates.match(/<template name="scan-detail">([\s\S]*?)<\/template>/)![1]!;
+  return source.replace(/<template(?: wx:if="([^"]+)")? is="scan-detail" data="{{scan:([^,]+),styleName:'([^']+)'}}"\/>/g,
+    (_tag,condition:string,scan:string,name:string)=>{
+      const text=body.replaceAll('scan.',scan+'.').replace('{{styleName}}',name);
+      return condition?'<block wx:if="'+condition+'">'+text+'</block>':text;
+    });
+}
 function render(name:string,data:object,methods:object={}){
-  const template=nativePageTemplate(pagePath(name)+'.wxml');
+  const template=withScanDetails(nativePageTemplate(pagePath(name)+'.wxml'));
   view=simulate.render(simulate.load({template,data,methods,usingComponents}));
   view.attach(document.body);
   return view;
@@ -79,7 +90,7 @@ it('shows warehouse ownership without manual dispatch and blocks only the refund
 it('keeps the buyer timeline above the carrier row and copies from the separate waybill row',async()=>{
   const copyWaybill=vi.fn(),carrierName='配送服务'.repeat(14),trackingNumber='SF'+'1234567890'.repeat(6)+'89';
   const shipment={id:'parcel',carrierName,trackingNumber,mark:'/assets/commerce/sf-express-mark.png'};
-  const event={key:'scan',label:'已揽收',shortDate:'12月30日 09:00'};
+  const event={key:'scan',pos:0,label:'已揽收',shortDate:'12月30日 09:00'};
   const page=render('order-detail',{order:{status:'paid',lines:[]},shipment,coreReady:true,logisticsOpen:true,
     tracking:{events:[event],preview:[event]}},{copyWaybill});
   const card=page.querySelector('.shipment-card');
@@ -172,12 +183,14 @@ it('shows real handoff time without inventing a scan or duplicating a populated 
 });
 
 it('reveals the managed timeline in place only to the operator with shipment access',async()=>{
-  const scans=[{key:'a',label:'派送中',date:'2026.12.30 09:05'},{key:'b',label:'已揽收',date:'2026.12.29 19:08'}];
+  const scans=[{key:'a',label:'派送中',date:'2026.12.30 09:05',detail:'上海正在派送'},
+    {key:'b',label:'已揽收',date:'2026.12.29 19:08',detail:'杭州已揽收'}];
   const toggleManagedTracking=vi.fn();
   const page=render('management-order-detail',{order:{id:'ord',status:'paid',lines:[]},canReadShipment:true,
     shipment:{id:'parcel',trackingNumber:'YT000000123456',scans,scansOpen:false}},{toggleManagedTracking});
   const text=()=>page.querySelector('.shipment-scans').dom.textContent;
   expect(text()).toContain('派送中');
+  expect(page.querySelector('.shipment-scan__detail').dom.textContent).toBe('上海正在派送');
   expect(text()).not.toContain('已揽收');
   page.querySelector('.shipment-scans__toggle').dispatchEvent('tap');
   await simulate.sleep(20);
@@ -185,7 +198,70 @@ it('reveals the managed timeline in place only to the operator with shipment acc
   page.setData({'shipment.scansOpen':true});
   expect(text()).toContain('收起轨迹');
   expect(text()).toContain('已揽收');
+  expect(text()).toContain('杭州已揽收');
   expect(text()).not.toContain('北京时间');
   page.setData({canReadShipment:false});
   expect(page.querySelector('.shipment-scans')).toBeFalsy();
+});
+
+it('places a wrapped courier action under its own time, including the newest one when folded',()=>{
+  const preview=[{key:'a',pos:0,label:'运输中',shortDate:'12月30日 09:05',detail:'已从宁波转运中心发出，下一站上海'},
+    {key:'b',pos:1,label:'已揽收',shortDate:'12月29日 19:08',detail:'杭州已揽收'}];
+  const page=render('order-detail',{order:{status:'paid',lines:[]},shipment:{id:'p'},logisticsOpen:true,
+    tracking:{events:preview,preview}});
+  const card=()=>page.querySelector('.shipment-card').dom.textContent;
+  expect(card()).toContain(preview[0]!.detail);
+  expect(card()).toContain(preview[1]!.detail);
+  expect(card().indexOf('12月30日 09:05')).toBeLessThan(card().indexOf(preview[0]!.detail));
+  page.setData({logisticsOpen:false});
+  expect(card()).toContain(preview[0]!.detail);
+  expect(card()).not.toContain(preview[1]!.detail);
+  page.setData({tracking:null});
+  expect(page.querySelector('.tracking-preview__detail')).toBeFalsy();
+  expect(style('order-detail')).toContain('.tracking-preview__detail{flex:00100%;');
+  expect(style('management-order-detail')).toMatch(/\.shipment-scan__detail\{[^}]*overflow-wrap:anywhere/);
+});
+
+it('uses the shared timeline for each buyer action without enabling the field on unrelated pages',()=>{
+  const template=withScanDetails(trackingTemplates.match(/<template name="shipment-tracking">([\s\S]*?)<\/template>/)![1]!);
+  expect(nativePageTemplate(pagePath('order-detail')+'.wxml')).toMatch(/<template is="shipment-tracking"[^>]*showScanDetail:true/);
+  const events=[{key:'a',label:'运输中',date:'2026.12.30 09:05',detail:'【杭州营业部】<a>测试</a> 00000000000'},
+    {key:'b',label:'物流更新',date:'2026.12.30 09:05',detail:'派送进度 '.repeat(55)},
+    {key:'c',label:'已揽收',date:'2026.12.29 19:08'}];
+  view=simulate.render(simulate.load({template,data:{events,hideHeading:true,showScanDetail:true}}));
+  view.attach(document.body);
+  const timeline=view.querySelector('.parcel-timeline');
+  expect(timeline.dom.textContent).toContain(events[0]!.detail);
+  expect(timeline.dom.textContent).toContain(events[1]!.detail);
+  expect(timeline.dom.querySelector('a,wx-navigator,wx-rich-text')).toBeNull();
+  expect(timeline.dom.textContent).toContain('已揽收');
+  expect(view.querySelectorAll('.parcel-detail')).toHaveLength(2);
+  view.setData({showScanDetail:false});
+  expect(view.querySelector('.parcel-detail')).toBeFalsy();
+  expect(timeline.dom.textContent).not.toContain(events[0]!.detail);
+});
+
+it.each(['preview','folded','drawer','manager'])('renders each courier phone as its own text target in %s',async mode=>{
+  const callCourier=vi.fn(),toggleManagedTracking=vi.fn(),detail='快递员 13800000001，网点:021-2345 6789。';
+  const tracking=trackingView([{time:'2026-01-01T00:00:00Z',state:'unknown',detail,location:'上海'}]);
+  const methods={callCourier,toggleManagedTracking};
+  if(mode==='drawer'){
+    const template=withScanDetails(trackingTemplates.match(/<template name="shipment-tracking">([\s\S]*?)<\/template>/)![1]!);
+    view=simulate.render(simulate.load({template,data:{events:tracking.events,showScanDetail:true},methods}));
+    view.attach(document.body);
+  }else{
+    render(mode==='manager'?'management-order-detail':'order-detail',{order:{status:'paid',lines:[]},
+      shipment:{id:'parcel',scans:tracking.events},tracking,canReadShipment:true,logisticsOpen:mode!=='folded'},methods);
+  }
+  const phones=view.querySelectorAll('.tracking-phone');
+  expect(phones.map((p:any)=>p.dom.textContent)).toEqual(['13800000001','021-2345 6789']);
+  const node=phones[0].dom.parentNode;
+  expect(node.textContent).toContain('上海');
+  expect(node.textContent).toContain(detail);
+  expect(node.tagName).toBe('WX-VIEW');
+  phones[1].dispatchEvent('tap');
+  await simulate.sleep(20);
+  expect(callCourier).toHaveBeenCalledOnce();
+  expect(callCourier.mock.calls[0]![0].currentTarget.dataset).toEqual({ref:tracking.events[0]!.parts![3]!.ref});
+  expect(toggleManagedTracking).not.toHaveBeenCalled();
 });

@@ -347,3 +347,115 @@ it.each(['huice_logistics','kuaidi100'])('preserves an authenticated %s delivery
   expect(page.data.shipment).toMatchObject({fulfillmentLabel:'已签收',receiptConfirmedAt:null});
   expect(open).not.toHaveBeenCalled();
 });
+
+it('keeps authorized carrier detail in the buyer preview and timeline without crossing a waybill change',async()=>{
+  const scans=[
+    {time:'2026-01-01T00:10:00Z',state:'in_transit',detail:'已从【宁波转运中心】发出，下一站【上海】'},
+    {time:'2026-01-01T00:05:00Z',state:'in_transit',detail:'已到达宁波转运中心'},
+    {time:scanTime,state:'collected',detail:'宁波已揽收'}
+  ];
+  const parcel={...expressParcel,carrierCode:'YTO',carrierName:'圆通速递',trackingNumber:'YT1000000000000'};
+  const response=deferred();
+  mocks.request.mockResolvedValueOnce({...parcel,deliveryEvents:scans}).mockReturnValueOnce(response.promise);
+  const read=page.loadShipment();
+  await vi.waitFor(()=>expect(page.data.tracking?.events[0].detail).toBe(scans[0]!.detail));
+  const events=scans.map(e=>({...e,message:'private carrier remark'}));
+  response.resolve({...observation,source:'kuaidi100',observedAt:scans[0]!.time,events});
+  await read;
+  expect(page.data.tracking.preview.map((e:any)=>page.data.tracking.events[e.pos].detail)).toEqual([scans[0]!.detail,scans[2]!.detail]);
+  expect(page.data.tracking.events.map((e:any)=>e.detail)).toEqual(scans.map(s=>s.detail));
+  expect(page.data.tracking.events.map((e:any)=>e.message)).toEqual(['','','']);
+  expect(page.data.shipment).toMatchObject({stateLabel:'运输中',receiptConfirmedAt:null});
+  expect(JSON.stringify(page.data)).not.toContain('private carrier remark');
+  page.showTrackingHistory();
+  expect(page.data.trackingSheetOpen).toBe(true);
+  mocks.request.mockResolvedValueOnce({...parcel,version:3,trackingNumber:'YT2000000000000'})
+    .mockResolvedValueOnce({...observation,source:'kuaidi100',events:[]});
+  await page.loadShipment();
+  expect(page.data.trackingSheetOpen).toBe(false);
+  expect(JSON.stringify(page.data)).not.toContain('宁波');
+});
+
+it('retains distinct same-second details, unknown history and long original text without inferring signed delivery',async()=>{
+  const details=['已签收','【上海营业部】 快递员 00000000000\n取件码 0-123','<a>测试</a> '+'完整快递反馈 '.repeat(180)];
+  const events=details.map(detail=>({time:scanTime,state:'unknown',message:'',detail,privateNote:'hidden-field'}));
+  mocks.request.mockResolvedValueOnce({...observation,source:'kuaidi100',events:[...events,
+    {time:scanTime,state:'unknown',message:'',detail:{text:'hidden-field'}}]});
+  await page.loadTracking();
+  const timeline=page.data.tracking.events;
+  expect(timeline.map((e:any)=>e.detail)).toEqual([...details,undefined]);
+  expect(new Set(timeline.map((e:any)=>e.key)).size).toBe(4);
+  expect(timeline.every((e:any)=>e.label==='物流更新')).toBe(true);
+  expect(page.data.shipment).toMatchObject({stateLabel:'物流更新',receiptConfirmedAt:null,fulfillmentLabel:'已发货'});
+  expect(JSON.stringify(page.data)).not.toContain('hidden-field');
+  expect(open).not.toHaveBeenCalled();
+  page.onHide();
+  expect(page.data.tracking).toBeNull();
+});
+
+it('keeps status and location without repeating the title, context or a second copy in the preview',async()=>{
+  const events=Array.from({length:400},(_,i)=>({time:scanTime,state:'unknown',message:'',detail:'在上海 '+i,
+    status:i?'物流更新':'已到站',location:i?'上海':'上海浦东'}));
+  mocks.request.mockResolvedValueOnce({...observation,source:'kuaidi100',events});
+  await page.loadTracking();
+  expect(page.data.tracking.events).toHaveLength(400);
+  expect(page.data.tracking.events[0].info).toBe('已到站 · 上海浦东');
+  expect(page.data.tracking.events[1].info).toBeUndefined();
+  expect(JSON.stringify(page.data.tracking.preview)).not.toContain('在上海');
+});
+
+it('dials only the tapped visible contact, never an arbitrary, hidden or stale number',async()=>{
+  const detail='正在派件快递员：+86 138 0000 0001，网点:021-2345 6789、400-123-4567。\n官方客服：95554。';
+  const events=[detail,'揽收人 13800000002','【网点服务电话：0571-2345678】'].map(detail=>({time:scanTime,state:'unknown',detail,message:''}));
+  const makePhoneCall=vi.fn(),showToast=vi.fn();
+  Object.assign((globalThis as any).wx,{makePhoneCall,showToast});
+  mocks.request.mockResolvedValueOnce({...observation,source:'kuaidi100',events});
+  await page.loadTracking();
+  const [first,middle,last]=page.data.tracking.events;
+  const refs=(scan:any)=>scan.parts.map((p:any)=>p.ref).filter(Boolean);
+  const tap=(ref:string)=>page.callCourier({currentTarget:{dataset:{ref,phone:'13800000003'}}});
+  expect(first.parts.map((p:any)=>p.text).join('')).toBe(detail);
+  expect(refs(first)).toHaveLength(4);
+  expect(makePhoneCall).not.toHaveBeenCalled();
+  tap('13800000003');tap(refs(middle)[0]);
+  page.setData({logisticsOpen:false});
+  tap(refs(last)[0]);
+  expect(makePhoneCall).not.toHaveBeenCalled();
+  for(const [i,phoneNumber] of ['13800000001','02123456789','4001234567','95554'].entries()){
+    tap(refs(first)[i]);tap(refs(first)[i]);
+    expect(makePhoneCall).toHaveBeenCalledTimes(i+1);
+    const call=makePhoneCall.mock.lastCall![0];
+    expect(call.phoneNumber).toBe(phoneNumber);
+    call.fail({errMsg:'makePhoneCall:fail cancel'});call.complete();
+  }
+  expect(showToast).not.toHaveBeenCalled();
+  expect(page.data).toMatchObject({logisticsOpen:false,trackingSheetOpen:false});
+  page.setData({logisticsOpen:true});
+  tap(refs(last)[0]);
+  const call=makePhoneCall.mock.lastCall![0];
+  expect(call.phoneNumber).toBe('05712345678');
+  call.fail({errMsg:'makePhoneCall:fail'});call.complete();
+  expect(showToast).toHaveBeenCalledWith(expect.objectContaining({title:expect.stringContaining('手动拨号')}));
+  page.showTrackingHistory();
+  tap(refs(middle)[0]);
+  expect(makePhoneCall.mock.lastCall![0].phoneNumber).toBe('13800000002');
+  makePhoneCall.mock.lastCall![0].complete();
+  expect(page.data.trackingSheetOpen).toBe(true);
+  mocks.request.mockResolvedValueOnce({...observation,source:'kuaidi100',events});
+  await page.loadTracking();
+  tap(refs(first)[0]);
+  mocks.token='other-member';tap(refs(page.data.tracking.events[0])[0]);
+  expect(makePhoneCall).toHaveBeenCalledTimes(6);
+  expect(open).not.toHaveBeenCalled();
+});
+
+it('does not make identifiers, codes, masks, URLs or incomplete numbers actionable',async()=>{
+  const examples=['取件码 95554','提货码 13800000001','运单号：13800000001','包裹号：13800000001','2026-01-01 09:55:54',
+    '138****0001','13800000001*','YT13800000001','95555','021-123','138000000012','13800000001-5',
+    'https://invalid.example/13800000001','<a href="tel:95554">链接</a>','tel:13800000001'];
+  const events=examples.map(v=>({time:scanTime,state:'unknown',detail:'派送员提醒，'+v,message:''}));
+  mocks.request.mockResolvedValueOnce({...observation,source:'kuaidi100',events});
+  await page.loadTracking();
+  expect(page.data.tracking.events.map((e:any)=>e.detail)).toEqual(events.map(e=>e.detail));
+  expect(page.data.tracking.events.every((e:any)=>!e.parts)).toBe(true);
+});

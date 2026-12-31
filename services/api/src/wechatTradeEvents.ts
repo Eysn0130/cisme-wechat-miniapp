@@ -49,15 +49,22 @@ export class WechatTradeEvents {
   const r=await this.account.read();
   await this.pool.query(`INSERT INTO wechat_trade_account_state(app_id,managed,settlement_confirmed,checked_at,order_detail_path,path_verified,checks)
    VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(app_id) DO UPDATE SET
-   managed=COALESCE($2,wechat_trade_account_state.managed),settlement_confirmed=COALESCE($3,wechat_trade_account_state.settlement_confirmed),
+   managed=COALESCE($2,NULLIF(wechat_trade_account_state.managed,true)),
+   settlement_confirmed=COALESCE($3,NULLIF(wechat_trade_account_state.settlement_confirmed,true)),
    checked_at=$4,order_detail_path=CASE WHEN $6 THEN $5 ELSE wechat_trade_account_state.order_detail_path END,path_verified=$6,checks=$7
    WHERE wechat_trade_account_state.checked_at IS NULL OR wechat_trade_account_state.checked_at<$4`,
    [this.appId,r.managed,r.settlementConfirmed,r.observedAt,r.orderDetailPath,r.pathVerified,JSON.stringify(r.checks)]);
-  return {...r,...await this.restriction()};
+  return {...r,...await this.restriction(true)};
  }
  async restriction(requireVerified=false){
-  const row=(await this.pool.query(`SELECT managed,settlement_confirmed,restricted_at,restriction_cleared_at FROM wechat_trade_account_state WHERE app_id=$1`,[this.appId])).rows[0];
-  const verified=row?.managed===true&&row?.settlement_confirmed===true;
+  // A partial read must not renew an older positive result. Only the latest
+  // complete pair of official checks can authorize a new formal payment.
+  const row=(await this.pool.query(`SELECT managed,settlement_confirmed,restricted_at,restriction_cleared_at,
+    checked_at BETWEEN statement_timestamp()-interval '30 minutes' AND statement_timestamp()+interval '30 seconds'
+    AND checks @> '[{"operation":"is_trade_managed","verified":true,"httpStatus":200,"errcode":0},
+                    {"operation":"is_trade_management_confirmation_completed","verified":true,"httpStatus":200,"errcode":0}]'::jsonb
+    AS fresh_pair FROM wechat_trade_account_state WHERE app_id=$1`,[this.appId])).rows[0];
+  const verified=row?.managed===true&&row.settlement_confirmed===true&&row.fresh_pair===true;
   const restricted=(requireVerified&&!verified)||Boolean(row&&(row.managed===false||row.settlement_confirmed===false||row.restricted_at&&(!row.restriction_cleared_at||row.restricted_at>row.restriction_cleared_at)));
   return {restricted,reason:restricted?'wechat_trade_management':null};
  }

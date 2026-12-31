@@ -1659,8 +1659,16 @@ it("assembles pinned formal trust through isolated payment, callback, refund and
     try{
       expect((await commandApp.inject({method:'GET',url:'/v1/commerce/orders/status'})).json())
         .toMatchObject({paymentAvailable:false,formalRecoveryAvailable:true,paymentRestriction:'wechat_trade_management'});
-      await pool.query(`INSERT INTO wechat_trade_account_state(app_id,managed,settlement_confirmed,checked_at)
-        VALUES($1,true,true,clock_timestamp())`,[appId]);
+      const checks=['is_trade_managed','is_trade_management_confirmation_completed'].map(operation=>
+        ({operation,verified:true,httpStatus:200,errcode:0}));
+      await pool.query(`INSERT INTO wechat_trade_account_state(app_id,managed,settlement_confirmed,checked_at,checks)
+        VALUES($1,true,true,clock_timestamp()-interval '31 minutes',$2)`,[appId,JSON.stringify(checks)]);
+      const status=async()=>(await commandApp.inject({method:'GET',url:'/v1/commerce/orders/status'})).json();
+      expect(await status()).toMatchObject({paymentAvailable:false,paymentRestriction:'wechat_trade_management'});
+      await pool.query('UPDATE wechat_trade_account_state SET checked_at=clock_timestamp(),checks=$2 WHERE app_id=$1',
+        [appId,JSON.stringify([checks[0],{...checks[1],verified:false,errcode:48001}])]);
+      expect(await status()).toMatchObject({paymentAvailable:false,paymentRestriction:'wechat_trade_management'});
+      await pool.query('UPDATE wechat_trade_account_state SET checks=$2 WHERE app_id=$1',[appId,JSON.stringify(checks)]);
       expect((await commandApp.inject({method:'GET',url:'/v1/commerce/orders/status'})).json())
         .toMatchObject({version:2,scope:'formal_commerce',paymentAvailable:true,formalMoneyOperationsAvailable:true,isolatedMoneyOperationsAvailable:false,isolatedTransferAvailable:false});
       await pool.query("UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+1 WHERE sku_id=$1",[skuId]);

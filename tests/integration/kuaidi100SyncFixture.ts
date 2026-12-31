@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {createHash,createHmac,randomUUID} from 'node:crypto';
 import type pg from 'pg';
 import type {AppConfig} from '@cisme/config';
-import {Kuaidi100Error,type queryKuaidi100} from '../../services/api/src/kuaidi100Tracking.js';
+import {Kuaidi100Error,queryKuaidi100} from '../../services/api/src/kuaidi100Tracking.js';
+import {kuaidiDetailCodec} from '../../services/api/src/kuaidi100Detail.js';
 import {reportBinding} from '../../services/api/src/huiceTracking.js';
 import {transaction} from '../../services/api/src/db.js';
 import {saveTrackingSnapshot} from '../../services/api/src/shipmentTrackingSnapshot.js';
@@ -10,11 +11,13 @@ import {kuaidi100Profile,kuaidi100WatchTag,runKuaidi100Cycle,startKuaidi100} fro
 
 type Query=typeof queryKuaidi100;
 const appId='wx-synthetic',merchantId='1234567890',wdtScope='1'.repeat(64);
-const config={env:'test',commerce:{fulfillment:{appId,merchantId}},contacts:{hashKey:'b'.repeat(64)}} as AppConfig;
+const config={env:'test',commerce:{fulfillment:{appId,merchantId}},contacts:{hashKey:'b'.repeat(64),encryptionKey:'a'.repeat(64),keyVersion:'test'}} as AppConfig;
 const hour=3600000,ago=(hours:number)=>new Date(Date.now()-hours*hour).toISOString();
-const observed=(state='in_transit')=>({observedAt:ago(0),events:state?[{time:ago(0.25),state,message:''}]:[]});
+// The carrier timestamps events to the second. Distinct status changes must
+// have distinct scan times even when a fast fixture runs within one second.
+const observed=(state='in_transit')=>({observedAt:ago(0),events:state?[{time:ago(state==='delivered'?0.1:0.25),state,message:''}]:[]});
 
-export async function kdScenario(pool:pg.Pool,scenario:'worker'|'conflicts'|'denied'|'prior'|'quota'|'revoked'|'age'|'historical'|'historyHold'|'parcels'|
+export async function kdScenario(pool:pg.Pool,scenario:'details'|'worker'|'conflicts'|'denied'|'prior'|'quota'|'revoked'|'age'|'historical'|'historyHold'|'parcels'|
   'invalid'|'interrupted'|'merge'|'config'|'limited'){
   const actorId=randomUUID(),buyer=randomUUID(),product=randomUUID(),sku=randomUUID(),address=randomUUID();
   const history=scenario==='historical'||scenario==='historyHold';
@@ -150,6 +153,24 @@ export async function kdScenario(pool:pg.Pool,scenario:'worker'|'conflicts'|'den
       for(let i=0;i<=denied.length;i++)assert.equal(await run(),'idle');
       assert.equal(calls,0);assert.equal((await budget()).used_queries,0);
     }
+    return;
+  }
+  if(scenario==='details'){
+    const item=await seed(18);
+    const at=(age:number)=>new Date(Date.parse(ago(age))+8*hour).toISOString().slice(0,19).replace('T',' ');
+    const data=[{time:at(0.1),context:'合成派件信息，联系电话 0000-00000000'},
+      {time:at(0.3),context:'转运站一'},{time:at(0.3),context:'转运站二'},
+      {time:at(2.5),context:'旧运单内容不可见'}];
+    data[2]!.time=data[1]!.time;
+    assert.equal(await run((credentials,parcel)=>queryKuaidi100(credentials,parcel,async()=>Response.json({
+      status:'200',state:'5',nu:parcel.trackingNumber,com:'yuantong',data}))), 'saved');
+    const [snapshot]=await snapshots();
+    assert.equal(calls,1);
+    assert.doesNotMatch(JSON.stringify(snapshot),/合成|转运站|0000-00000000|旧运单/);
+    const codec=kuaidiDetailCodec(config.contacts.encryptionKey!,config.contacts.keyVersion);
+    const rows=codec.open({shipmentId:item.id,parcelRevision:item.sync},snapshot.events[0].encryptedDetails);
+    assert.deepEqual(rows.map(e=>e.context),data.slice(0,3).map(e=>e.context));
+    assert.equal(snapshot.events[0].state,'out_for_delivery');
     return;
   }
   if(scenario==='conflicts'){

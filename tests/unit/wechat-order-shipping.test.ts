@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { shippingReadDelaySeconds } from '../../services/api/src/shippingSync.js';
 import { receiptObservation, shippingObservation, shippingSyncAction, unifiedShippingPayload, WechatOrderShippingClient,
   type ShippingBinding, type UnifiedParcel } from '../../services/api/src/wechatOrderShipping.js';
 
@@ -16,6 +17,32 @@ function observed(patch: Record<string, unknown> = {}) {
 }
 
 describe('WeChat shipping protocol: PRD §8.2 / WX-PAY-MAKE-01', () => {
+  it('permits warehouse export only after a read-only check of the paid, unshipped order', async()=>{
+    const calls:string[]=[];
+    let reply:unknown;
+    const check=new WechatOrderShippingClient(async()=>'fixture',
+      capability=>{expect(capability).toBe('shipping.query');},
+      async(url,init)=>{
+        calls.push(new URL(String(url)).pathname);
+        expect(JSON.parse(String(init?.body))).toEqual({transaction_id:binding.transactionId,
+          merchant_id:binding.merchantId,merchant_trade_no:binding.merchantOrderNumber});
+        return Response.json(reply);
+      });
+    for(const shipping of [undefined,{}, {finish_shipping:false,finish_shipping_count:0,shipping_list:[]}]){
+      reply={errcode:0,order:observed({order_state:1,shipping})};
+      await expect(check.assertAwaitingDispatch(binding)).resolves.toBeUndefined();
+    }
+    reply={errcode:10060001};
+    await expect(check.assertAwaitingDispatch(binding)).rejects.toMatchObject({code:'WECHAT_SHIPPING_ORDER_NOT_FOUND'});
+    for(const patch of [{order_state:2},{order_state:3},{order_state:4},{order_state:5},{order_state:6},
+      {order_state:99},{in_complaint:true},{shipping:observed().shipping},{shipping:{finish_shipping_count:1}},
+      {shipping:null},{paid_amount:1},{openid:'other'},{merchant_id:'1234567'},{transaction_id:'other'},
+      {merchant_trade_no:'other'},{sub_merchant_id:'1234567'}]){
+      reply={errcode:0,order:observed({order_state:1,shipping:{},...patch})};
+      await expect(check.assertAwaitingDispatch(binding)).rejects.toThrow();
+    }
+    expect(new Set(calls)).toEqual(new Set(['/wxa/sec/order/get_order']));
+  });
   it('constructs a single physical parcel with the persisted timestamp and masked contact', () => {
     const payload = unifiedShippingPayload(binding, parcel, uploadTime);
     expect(payload).toMatchObject({ order_key: { order_number_type: 2, transaction_id: binding.transactionId },
@@ -136,6 +163,31 @@ describe('WeChat shipping protocol: PRD §8.2 / WX-PAY-MAKE-01', () => {
     const client=new WechatOrderShippingClient(async()=>"synthetic-token",()=>{},transport);
     await expect(client.query(binding,parcel)).rejects.toMatchObject({code:"WECHAT_SHIPPING_ORDER_NOT_FOUND"});
     expect(transport).toHaveBeenCalledOnce();
+  });
+
+  it('backs off by phase age after the durable query counter saturates and stops at one day',()=>{
+    expect([1,2,3,4].map(n=>shippingReadDelaySeconds(n,0))).toEqual([10,20,40,80]);
+    expect([0,900,3600,14400,86399,86400].map(seconds=>shippingReadDelaySeconds(5,seconds*1000)))
+      .toEqual([300,900,3600,14400,1,null]);
+    expect(shippingReadDelaySeconds(1,86400_000)).toBeNull();
+    expect(shippingReadDelaySeconds(5,Number.NaN)).toBeNull();
+    expect(shippingReadDelaySeconds(5,-1)).toBeNull();
+  });
+
+  it('extends reads only and rejects conflicting, disputed or inconsistent upload observations',()=>{
+    const pending={decision:'not_uploaded' as const,platformOrderState:1,inComplaint:false};
+    for (const state of ['dispatching','verifying'] as const) {
+      expect(shippingSyncAction(state,5,pending,true)).toEqual({state:'verifying',action:'query'});
+      expect(shippingSyncAction(state,5,{...pending,decision:'conflict'},true)).toEqual({state:'manual_review',action:'none'});
+    }
+    for(const state of ['prepared','dispatching','verifying'] as const){
+      for(const bad of [{...pending,inComplaint:true},{...pending,platformOrderState:2},
+        {...pending,decision:'matched' as const,platformOrderState:5}]){
+        expect(shippingSyncAction(state,5,bad,true)).toEqual({state:'manual_review',action:'none'});
+      }
+    }
+    for (const state of ['manual_review','synced'] as const)
+      expect(shippingSyncAction(state,5,pending,true)).toEqual({state,action:'none'});
   });
 
   it('never retries uploads or leaks token URLs on timeout, rejection or oversized response', async () => {

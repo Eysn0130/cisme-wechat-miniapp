@@ -644,13 +644,13 @@ it('durably fences shipping dispatch, reconciles uncertain uploads and preserves
   const crashEvent=notification(crashed.number,'42000000000000000000SHIP03','EV-SHIPPING-000003',new Date().toISOString());
   const crashPaid=await processor.receive(crashEvent.rawBody,crashEvent.headers);expect(await processor.processOne(crashPaid.inboxId)).toBe('applied');
   const crashJob=await service.prepare(actor,crashed.id,'shipping-crash-recovery-01',parcel,'carrier-proof-fixture');
-  await pool.query(`UPDATE commerce_shipping_sync SET state='dispatching',dispatched_at=now(),
+  // The worker died after the durable dispatch fence. Even after five
+  // queries, it can leave the read-only lane only on proof or expiry.
+  await pool.query(`UPDATE commerce_shipping_sync SET state='dispatching',dispatched_at=now()-interval '25 hours',query_attempts=4,
     claim_token=gen_random_uuid(),lease_until=now()-interval '1 minute' WHERE id=$1`,[crashJob.id]);
   seen=false; // Even a lagging provider read must never authorize a second upload.
-  for(let attempt=1;attempt<=5;attempt++){
-    await pool.query("UPDATE commerce_shipping_sync SET next_attempt_at=now()-interval '1 second' WHERE id=$1",[crashJob.id]);
-    expect(await service.processOne(crashJob.id)).toBe(attempt<5?'verifying':'manual_review');
-  }
+  expect(await service.processOne(crashJob.id)).toBe('manual_review');
+  expect(await service.processOne(crashJob.id)).toBe('idle');
   expect(uploaded).toBe(1);
 
   await expect(service.reconcile(buyer,crashed.id,'manual-query-denied-01',{evidenceReference:'synthetic-case-001'})).rejects.toMatchObject({code:'CAPABILITY_REQUIRED'});
@@ -686,6 +686,81 @@ it('durably fences shipping dispatch, reconciles uncertain uploads and preserves
   const pending=await service.prepare(actor,next.id,'shipping-revoke-role-01',parcel,'carrier-proof-fixture');
   await pool.query("UPDATE authority_grant SET revoked_at=now(),revoked_by='fixture',revoke_reason='Synthetic revocation' WHERE member_id=$1 AND capability='commerce.fulfillment.manage' AND revoked_at IS NULL",[actor]);
   expect(await service.processOne(pending.id)).toBe('manual_review');expect(uploaded).toBe(1);
+});
+
+it('waits for WeChat visibility without losing the first upload or resending a disputed parcel',async()=>{
+  const {ShippingSyncService}=await import('../../services/api/src/shippingSync.js');
+  const {DomainError}=await import('@cisme/domain');
+  const actor=(await pool.query("INSERT INTO member(display_name) VALUES('Synthetic visibility operator') RETURNING id")).rows[0].id;
+  await pool.query(`INSERT INTO authority_grant(member_id,capability,granted_by,grant_reason,environment,grant_source)
+    VALUES($1,'commerce.fulfillment.manage','fixture','Synthetic visibility check','test','integration_fixture')`,[actor]);
+  const options={enabled:true,appId,merchantId,encryptionKey:'71'.repeat(32),hashKey:'82'.repeat(32),keyVersion:'shipping-test-v1'};
+  const parcel={trackingNumber:'SYNTHETIC-SHIP-0101',carrierCode:'YTO',description:'合成商品 × 1'};
+  const pending={decision:'not_uploaded' as const,platformOrderState:1,inComplaint:false};
+  const matched={decision:'matched' as const,platformOrderState:2,inComplaint:false};
+  const missing=async()=>{throw new DomainError('WECHAT_SHIPPING_ORDER_NOT_FOUND','Synthetic missing order',409);};
+  const query=vi.fn<() => Promise<typeof pending|typeof matched>>(missing);
+  const uploadOnce=vi.fn(async()=>{throw new Error('Synthetic timeout after dispatch');});
+  const service=new ShippingSyncService(pool,new AuthorityService(pool,'test'),options,{query,uploadOnce});
+  await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+4 WHERE sku_id=$1',[sku]);
+  const prepare=async(suffix:string)=>{
+    const order=await seedOrder(suffix,null);
+    const event=notification(order.number,'42000000000000000000'+suffix,'EV-SHIPPING-'+suffix,new Date().toISOString());
+    const received=await processor.receive(event.rawBody,event.headers);
+    expect(await processor.processOne(received.inboxId)).toBe('applied');
+    return service.prepare(actor,order.id,'shipping-visibility-'+suffix,{...parcel,trackingNumber:'SYNTHETIC-'+suffix},'carrier-proof-fixture');
+  };
+  const due=(id:string)=>pool.query('UPDATE commerce_shipping_sync SET next_attempt_at=now() WHERE id=$1',[id]);
+  const read=async(id:string)=>(await pool.query(`SELECT state,query_attempts,last_code,dispatched_at,
+    extract(epoch FROM next_attempt_at-updated_at)::int AS delay FROM commerce_shipping_sync WHERE id=$1`,[id])).rows[0];
+  const delayed=await prepare('VIS01');
+  query.mockRejectedValueOnce(new Error('Synthetic connection lost'));
+  for (let n=1;n<=6;n++){
+    await due(delayed.id);
+    expect(await service.processOne(delayed.id)).toBe('prepared');
+    expect(await service.processOne(delayed.id)).toBe('idle');
+    expect(await read(delayed.id)).toMatchObject({dispatched_at:null,query_attempts:Math.min(5,n),
+      last_code:n===1?'QUERY_UNAVAILABLE':'WECHAT_SHIPPING_ORDER_NOT_FOUND',delay:n<5?5*2**n:300});
+  }
+  expect(query).toHaveBeenCalledTimes(6);expect(uploadOnce).not.toHaveBeenCalled();
+  query.mockResolvedValueOnce(pending);
+  await due(delayed.id);
+  const race=await Promise.all([service.processOne(delayed.id),service.processOne(delayed.id)]);
+  expect(race.sort()).toEqual(['idle','verifying']);
+  expect(uploadOnce).toHaveBeenCalledOnce();
+  const sent=await read(delayed.id);
+  expect(sent).toMatchObject({query_attempts:5,dispatched_at:expect.any(Date),last_code:'UPLOAD_OUTCOME_UNKNOWN_QUERY_REQUIRED'});
+  // Once dispatched, a missing order and then a lagging "not uploaded"
+  // observation must both keep checking this exact parcel, even on restart.
+  const resumed=new ShippingSyncService(pool,new AuthorityService(pool,'test'),options,{query,uploadOnce});
+  for (const code of ['WECHAT_SHIPPING_ORDER_NOT_FOUND','NOT_UPLOADED']){
+    if (code==='NOT_UPLOADED') query.mockResolvedValueOnce(pending);
+    await due(delayed.id);expect(await resumed.processOne(delayed.id)).toBe('verifying');
+    expect(await read(delayed.id)).toMatchObject({last_code:code,dispatched_at:sent.dispatched_at,query_attempts:5,delay:300});
+  }
+  query.mockResolvedValueOnce(matched);await due(delayed.id);
+  expect(await resumed.processOne(delayed.id)).toBe('synced');
+  expect(await read(delayed.id)).toMatchObject({last_code:'MATCHED',dispatched_at:sent.dispatched_at});
+
+  const expired=await prepare('VIS02');
+  await pool.query(`UPDATE commerce_shipping_sync SET state='dispatching',dispatched_at=now()-interval '25 hours',
+    query_attempts=5,claim_token=gen_random_uuid(),lease_until=now()-interval '1 minute' WHERE id=$1`,[expired.id]);
+  expect(await resumed.processOne(expired.id)).toBe('manual_review');
+  expect(await read(expired.id)).toMatchObject({last_code:'WECHAT_SHIPPING_ORDER_NOT_FOUND'});
+  expect(await resumed.processOne(expired.id)).toBe('idle');
+  const wrong=await prepare('VIS03');
+  query.mockRejectedValueOnce(new DomainError('WECHAT_SHIPPING_ORDER_BINDING_MISMATCH','Synthetic mismatch',502));
+  expect(await resumed.processOne(wrong.id)).toBe('manual_review');
+  expect(await read(wrong.id)).toMatchObject({last_code:'WECHAT_SHIPPING_ORDER_BINDING_MISMATCH',dispatched_at:null});
+  const revoked=await prepare('VIS04');
+  query.mockImplementationOnce(async()=>{
+    await pool.query(`UPDATE authority_grant SET revoked_at=clock_timestamp(),revoked_by='fixture',revoke_reason='Synthetic withdrawal'
+      WHERE member_id=$1 AND capability='commerce.fulfillment.manage' AND revoked_at IS NULL`,[actor]);
+    return pending;
+  });
+  expect(await resumed.processOne(revoked.id)).toBe('manual_review');
+  expect((await read(revoked.id)).dispatched_at).toBeNull();
+  expect(uploadOnce).toHaveBeenCalledOnce();
 });
 
 it('commits local shipment and WeChat intent together without network I/O; receipt stays independent',async()=>{
@@ -1258,6 +1333,32 @@ it('persists trade restriction across service restart and never clears it from a
  expect(await service.restriction()).toMatchObject({restricted:true});
 });
 
+it('never combines partial WeChat account checks into a formal permission, then recovers on a fresh pair',async()=>{
+ const {WechatTradeEvents}=await import('../../services/api/src/wechatTradeEvents');
+ const isolatedApp='wx0000000000000003';
+ let next=Date.now()-10_000;
+ const observe=async(managed:boolean|null,settlementConfirmed:boolean|null)=>{
+  const service=new WechatTradeEvents(pool,isolatedApp,merchantId,undefined,{read:async()=>({
+   appId:isolatedApp,observedAt:new Date(++next).toISOString(),managed,settlementConfirmed,
+   checks:['is_trade_managed','is_trade_management_confirmation_completed'].map((operation,i)=>{
+    const verified=(i===0?managed:settlementConfirmed)!==null;
+    return {operation,verified,httpStatus:200,errcode:verified?0:48001};
+   }),orderDetailPath:null,pathVerified:false,pathCheck:{httpStatus:null,errcode:null},
+   expectedOrderDetailPath:'',paymentPermissionVerified:false as const
+  })});
+  const check=await service.refreshAccount();
+  if(check.restricted)await expect(service.requirePaymentsAllowed(true)).rejects.toMatchObject({code:'WECHAT_TRADE_RESTRICTED'});
+  else await service.requirePaymentsAllowed(true);
+  return check.restricted;
+ };
+ expect(await observe(true,true)).toBe(false);
+ expect(await observe(true,null)).toBe(true);
+ expect(await observe(null,true)).toBe(true);
+ expect(await observe(false,true)).toBe(true);
+ expect(await observe(null,true)).toBe(true);
+ expect(await observe(true,true)).toBe(false);
+});
+
 it('preserves a previously verified false on UNKNOWN and fences concurrent control notices during explicit clearance',async()=>{
  const {WechatTradeEvents}=await import('../../services/api/src/wechatTradeEvents');
  const isolatedApp='wx0000000000000002';
@@ -1718,6 +1819,8 @@ it('binds a verified WeChat coupon to first shipping and receipt queries without
     verifiedDiscount:{paymentTotalCents:10000,discountCents:10}};
   expect(await sync.processOne(job)).toBe('prepared');
   expect(uploads).toBe(0);
+  expect((await pool.query('SELECT last_code,dispatched_at FROM commerce_shipping_sync WHERE id=$1',[job])).rows[0])
+    .toEqual({last_code:'WECHAT_SHIPPING_AMOUNT_UNVERIFIED',dispatched_at:null});
   paidAmount=10000;await due();
   expect(await sync.processOne(job)).toBe('verifying');
   expect(authorize).toHaveBeenCalledWith('shipping.upload',expected);
@@ -1886,6 +1989,7 @@ it("applies a complete coupon payment and accepts a signed full coupon refund wi
 });
 
 it('sends a verified order to Wangdiantong once, reconciles a lost reply, and protects shipment and refund ownership',async()=>{
+  const {DomainError}=await import('@cisme/domain');
   const {loadConfig}=await import('@cisme/config');
   const {TEST_DATABASE_URL}=await import('@cisme/testkit');
   const {ShippingSyncService}=await import('../../services/api/src/shippingSync.js');
@@ -1909,15 +2013,15 @@ it('sends a verified order to Wangdiantong once, reconciles a lost reply, and pr
     hashKey:'42'.repeat(32),keyVersion:'local-shipping-v1'},{query:noWechatIo,uploadOnce:noWechatIo});
   const service=new OrderFulfillmentService(pool,authority,addresses,sync,true);
   const now=Date.now(),startAt=new Date(now-60_000).toISOString(),shippedAt=new Date(now-10_000);
-  await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+4 WHERE sku_id=$1',[sku]);
-  async function paid(suffix:string,age:number){
+  await pool.query('UPDATE catalog_inventory_level SET stock_on_hand=stock_on_hand+5 WHERE sku_id=$1',[sku]);
+  async function paid(suffix:string,age:number,paidAge=20_000){
     const order=await seedOrder(suffix,null,new Date(now-age),'AIGERONG_SCALP_ESSENCE_100');
     const sealed=addresses.sealOrderSnapshot(buyer,order.id,{recipientName:'合成收件人',phone:'13800000000',
       province:'上海市',city:'上海市',district:'浦东新区',detail:'测试地址1号',postalCode:'200000',
       nationalCode:'310115',provinceCode:'310000',cityCode:'310100',districtCode:'310115'});
     await pool.query(`INSERT INTO commerce_order_address(order_id,encrypted_payload,payload_hmac,key_version,source_address_id,source_address_version)
       VALUES($1,$2,$3,$4,$5,1)`,[order.id,sealed.encryptedPayload,sealed.payloadHmac,sealed.keyVersion,addressId]);
-    const event=notification(order.number,'WX-ERP-'+suffix,'EV-ERP-'+suffix,new Date(now-20_000).toISOString());
+    const event=notification(order.number,'WX-ERP-'+suffix,'EV-ERP-'+suffix,new Date(now-paidAge).toISOString());
     const receipt=await processor.receive(event.rawBody,event.headers);
     expect(await processor.processOne(receipt.inboxId)).toBe('applied');
     return order;
@@ -1962,13 +2066,16 @@ it('sends a verified order to Wangdiantong once, reconciles a lost reply, and pr
     }
     throw Error('Unexpected ERP method');
   });
-  const worker=new WdtOrders(pool,cfg,call,authority,addresses,service);
+  type ShippingCheck=import('../../services/worker/src/wangdianOrders.js').WdtShippingCheck;
+  const verifyShipping=vi.fn<ShippingCheck>(async()=>{});
+  const worker=new WdtOrders(pool,cfg,call,authority,addresses,service,verifyShipping);
   expect(await worker.exportNext()).toBe(false);
   expect(call).not.toHaveBeenCalled();
   await pool.query('INSERT INTO commerce_wdt_route(scope,start_at) VALUES($1,$2)',[cfg.scope,startAt]);
-  expect(await new WdtOrders(pool,{...cfg,startAt:new Date(now-120_000).toISOString()},call,authority,addresses,service)
+  expect(await new WdtOrders(pool,{...cfg,startAt:new Date(now-120_000).toISOString()},call,authority,addresses,service,verifyShipping)
     .exportNext()).toBe(false);
   expect(call).not.toHaveBeenCalled();
+  expect(verifyShipping).not.toHaveBeenCalled();
   expect(await service.detailManagement(actor,candidate.id)).toMatchObject({holdReason:'warehouse',warehouseState:'processing'});
   expect(await service.managementList(actor,{orderNumber:candidate.number})).toMatchObject({items:[]});
   await service.managementList(actor,{orderNumber:candidate.number},true);
@@ -1977,6 +2084,26 @@ it('sends a verified order to Wangdiantong once, reconciles a lost reply, and pr
   await expect(service.dispatch(actor,candidate.id,'manual-before-poll',{carrierName:'顺丰速运',carrierCode:'SF',
     trackingNumber:row.trackingNumber,evidenceReference:'manual-before-poll',expectedOrderVersion:2}))
     .rejects.toMatchObject({code:'WDT_DISPATCH_OWNED'});
+  const review=async(id:string)=>(await pool.query(`SELECT reason,external_order,next_check_at>clock_timestamp() AS deferred
+    FROM commerce_wdt_review WHERE order_id=$1`,[id])).rows[0];
+  const retryCheck=(id:string)=>pool.query('UPDATE commerce_wdt_review SET next_check_at=clock_timestamp() WHERE order_id=$1',[id]);
+  const noGuard=new WdtOrders(pool,cfg,call,authority,addresses,service);
+  await expect(noGuard.exportNext()).rejects.toMatchObject({code:'WDT_WECHAT_CHECK_REQUIRED'});
+  await retryCheck(candidate.id);
+  for(const code of ['WECHAT_SHIPPING_ORDER_NOT_FOUND','WECHAT_RECEIPT_ORDER_BINDING_MISMATCH','WECHAT_TRADE_RESTRICTED']){
+    verifyShipping.mockRejectedValueOnce(new DomainError(code,'Synthetic WeChat hold'));
+    await expect(worker.exportNext()).rejects.toMatchObject({code});
+    expect(verifyShipping).toHaveBeenLastCalledWith({merchantId,merchantOrderNumber:candidate.number,
+      transactionId:'WX-ERP-WDTNEW',payerOpenid:'verified-buyer-openid',payerTotalCents:10000});
+    expect(await review(candidate.id)).toEqual({reason:code,external_order:false,deferred:true});
+    expect(await worker.exportNext()).toBe(false);
+    expect(await journal(candidate.id)).toBeUndefined();
+    expect(call.mock.calls.every(([method])=>method==='trade_query')).toBe(true);
+    expect(orders).toHaveLength(0);
+    await retryCheck(candidate.id);
+  }
+  // Once the provider can verify this exact payment, two concurrent workers
+  // may read it, but only one can own the first send.
   // Park manual dispatch at its real transaction lock, after its SERIALIZABLE
   // snapshot has been taken but before it can lock the order. Both exporters
   // now race to commit ownership before the old snapshot is allowed to run.
@@ -2009,6 +2136,7 @@ it('sends a verified order to Wangdiantong once, reconciles a lost reply, and pr
   expect(orders[0]).toMatchObject({receiver_name:'合成收件人',paid:'100.00'});
   const accepted=await journal(candidate.id);
   expect(accepted.state).toBe('accepted');
+  expect(await review(candidate.id)).toBeUndefined();
   expect(await service.detailManagement(actor,candidate.id)).toMatchObject({holdReason:'warehouse',warehouseState:'processing'});
   expect(await service.detailMine(buyer,candidate.id)).toMatchObject({logisticsState:'awaiting_dispatch'});
   expect(await service.managementList(actor,{orderNumber:candidate.number})).toMatchObject({items:[]});
@@ -2019,8 +2147,29 @@ it('sends a verified order to Wangdiantong once, reconciles a lost reply, and pr
     trackingNumber:row.trackingNumber,evidenceReference:'manual-erp-owned',expectedOrderVersion:2}))
     .rejects.toMatchObject({code:'WDT_DISPATCH_OWNED'});
 
-  const retryWorker=new WdtOrders(pool,{...cfg,orderNumbers:[lost.number]},call,authority,addresses,service);
+  // An earlier payment already shipped, signed, or in dispute at WeChat
+  // stays local while the next eligible order makes progress in this pass.
+  const blocked=await paid('WDTHOLD',40_000,25_000);
+  // A manual ERP order must retain its external hold even if the WeChat
+  // preflight would fail. No second push, address read or stock release.
+  const external=await paid('WDTEXIST',40_000,25_000);
+  const existingCall=vi.fn(async()=>({code:0,message:'',trades:[{src_tids:external.number}]}));
+  const alreadyShipped=vi.fn(async()=>{throw new DomainError('WECHAT_SHIPPING_NOT_AWAITING_DISPATCH','Synthetic');});
+  const existingWorker=new WdtOrders(pool,{...cfg,orderNumbers:[external.number]},existingCall,authority,addresses,service,alreadyShipped);
+  await expect(existingWorker.exportNext()).rejects.toMatchObject({code:'WDT_ORDER_EXISTS'});
+  expect(existingCall).toHaveBeenCalledExactlyOnceWith('trade_query',{shop_id:cfg.shopId,src_tid:external.number});
+  expect(alreadyShipped).not.toHaveBeenCalled();
+  expect(await review(external.id)).toEqual({reason:'WDT_ORDER_EXISTS',external_order:true,deferred:true});
+  expect(await journal(external.id)).toBeUndefined();
+  verifyShipping.mockImplementation(async binding=>{
+    if(binding.merchantOrderNumber===blocked.number)
+      throw new DomainError('WECHAT_SHIPPING_NOT_AWAITING_DISPATCH','Synthetic WeChat conflict');
+  });
+  const retryWorker=new WdtOrders(pool,{...cfg,orderNumbers:[blocked.number,lost.number]},call,authority,addresses,service,verifyShipping);
   await expect(retryWorker.exportNext()).rejects.toThrow('Simulated ERP timeout');
+  expect(await review(blocked.id)).toEqual({reason:'WECHAT_SHIPPING_NOT_AWAITING_DISPATCH',external_order:false,deferred:true});
+  expect(await journal(blocked.id)).toBeUndefined();
+  expect(verifyShipping.mock.calls.slice(-2).map(([b])=>b.merchantOrderNumber)).toEqual([blocked.number,lost.number]);
   expect((await journal(lost.id)).state).toBe('unknown');
   const due=()=>pool.query('UPDATE commerce_wdt_trade SET next_check_at=clock_timestamp() WHERE order_id=$1',[lost.id]);
   await due();

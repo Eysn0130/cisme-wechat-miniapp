@@ -94,20 +94,22 @@ export function shippingObservation(raw: unknown, binding: ShippingBinding, parc
   const order = object(raw);
   if (order.transaction_id !== binding.transactionId || order.merchant_id !== binding.merchantId
     || order.merchant_trade_no !== binding.merchantOrderNumber || order.openid !== binding.payerOpenid
-    || !matchesShippingAmount(order.paid_amount,binding) || (order.sub_merchant_id !== undefined && order.sub_merchant_id !== '')
+    || (order.sub_merchant_id !== undefined && order.sub_merchant_id !== '')
     || ![1, 2, 3, 4, 5, 6].includes(Number(order.order_state)) || typeof order.order_state !== 'number'
     || typeof order.in_complaint !== 'boolean') fail('WECHAT_SHIPPING_ORDER_BINDING_MISMATCH', 502);
+  // The amount can lag on a discounted order. Only another read can resolve
+  // this discrepancy, never an upload with an unverified total.
+  if(!matchesShippingAmount(order.paid_amount,binding))fail('WECHAT_SHIPPING_AMOUNT_UNVERIFIED',502);
   const result = { platformOrderState: order.order_state, inComplaint: order.in_complaint };
   if (order.order_state === 5 || order.in_complaint) return { ...result, decision: 'conflict' };
   const shipping = order.shipping === undefined ? undefined : object(order.shipping);
-  if (!shipping || Object.keys(shipping).length===0) return { ...result, decision: order.order_state === 1 ? 'not_uploaded' : 'conflict' };
+  if (order.order_state === 1) return { ...result, decision: emptyShipment(shipping) ? 'not_uploaded' : 'conflict' };
+  if (!shipping) return { ...result, decision: 'conflict' };
   const parcels = shipping.shipping_list;
-  if (order.order_state === 1 && shipping.finish_shipping === false && shipping.finish_shipping_count === 0
-    && Array.isArray(parcels) && parcels.length === 0) return { ...result, decision: 'not_uploaded' };
   const logisticsType = parcel.deliveryMethod ? logisticsTypes[parcel.deliveryMethod] : 1;
   if (shipping.delivery_mode !== 1 || shipping.logistics_type !== logisticsType || shipping.finish_shipping !== true
     || !Number.isInteger(shipping.finish_shipping_count) || Number(shipping.finish_shipping_count) < 1
-    || Number(shipping.finish_shipping_count) > 2 || order.order_state === 1) return { ...result, decision: 'conflict' };
+    || Number(shipping.finish_shipping_count) > 2) return { ...result, decision: 'conflict' };
   if (parcel.deliveryMethod) {
     // Non-courier uploads may be returned with the goods description and no waybill entry.
     if ((shipping.goods_desc !== undefined && shipping.goods_desc !== '' && shipping.goods_desc !== parcel.description)
@@ -126,6 +128,12 @@ export function shippingObservation(raw: unknown, binding: ShippingBinding, parc
     || (uploaded.goods_desc !== undefined && uploaded.goods_desc !== parcel.description))
     return { ...result, decision: 'conflict' };
   return { ...result, decision: 'matched' };
+}
+
+function emptyShipment(shipping: JsonObject | undefined) {
+  return !shipping || Object.keys(shipping).length===0 ||
+    shipping.finish_shipping===false && shipping.finish_shipping_count===0 &&
+    Array.isArray(shipping.shipping_list) && shipping.shipping_list.length===0;
 }
 
 export function receiptObservation(raw: unknown, binding: ShippingBinding): ReceiptObservation {
@@ -234,6 +242,18 @@ export class WechatOrderShippingClient {
     return shippingObservation(body.order, binding, parcel);
   }
 
+  /** Before a warehouse has a parcel, only a verified, unshipped order can
+   * proceed. The later upload independently verifies the actual waybill. */
+  async assertAwaitingDispatch(binding: ShippingBinding): Promise<void> {
+    validateShippingBinding(binding);
+    const order=object((await this.readOrder(binding)).order);
+    const observed=receiptObservation(order,binding);
+    this.authorize('shipping.query',binding);
+    if(observed.platformOrderState!==1 || observed.inComplaint ||
+       !emptyShipment(order.shipping===undefined?undefined:object(order.shipping)))
+      fail('WECHAT_SHIPPING_NOT_AWAITING_DISPATCH',409);
+  }
+
   /** Isolated, query-only receipt verification. It never calls uploadOnce. */
   async queryOrder(binding: ShippingBinding): Promise<ReceiptObservation> {
     validateShippingBinding(binding);
@@ -266,11 +286,18 @@ export type ShippingSyncState = 'prepared' | 'dispatching' | 'verifying' | 'sync
 /** Only read-only query retries are automatic after dispatch, even when a
  * lagging query reports no shipment. A new upload requires an explicit review. */
 export function shippingSyncAction(state: ShippingSyncState, queryAttempts: number,
-  observation?: ShippingObservation): { state: ShippingSyncState; action: 'upload_once' | 'query' | 'none' } {
+  observation?: ShippingObservation, extendReadOnly = false): { state: ShippingSyncState; action: 'upload_once' | 'query' | 'none' } {
   if (!Number.isSafeInteger(queryAttempts) || queryAttempts < 0) fail('WECHAT_SHIPPING_ATTEMPT_INVALID');
   if (state === 'synced' || state === 'manual_review') return { state, action: 'none' };
-  if (observation?.decision === 'matched') return { state: 'synced', action: 'none' };
-  if (observation?.decision === 'conflict' || state!=='prepared' && observation?.decision==='not_uploaded' && queryAttempts>=5) return { state: 'manual_review', action: 'none' };
-  if (state === 'prepared' && observation?.decision === 'not_uploaded') return { state: 'dispatching', action: 'upload_once' };
+  if (observation) {
+    if (observation.inComplaint === false && observation.decision === 'matched' && [2,3,4,6].includes(observation.platformOrderState))
+      return { state: 'synced', action: 'none' };
+    if (observation.inComplaint !== false || observation.decision !== 'not_uploaded' || observation.platformOrderState !== 1)
+      return { state: 'manual_review', action: 'none' };
+    if (state === 'prepared') return { state: 'dispatching', action: 'upload_once' };
+    // The durable journal may have used all five slots before its first
+    // upload. Only the post-dispatch read window can extend verification.
+    if (queryAttempts >= 5 && !extendReadOnly) return { state: 'manual_review', action: 'none' };
+  }
   return { state: state === 'prepared' ? 'prepared' : 'verifying', action: 'query' };
 }

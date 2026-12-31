@@ -7,7 +7,9 @@ import { AftersaleService } from '../../api/src/aftersale.js';
 import type { DeliveryAddressService } from '../../api/src/deliveryAddress.js';
 import type { OrderFulfillmentService } from '../../api/src/orderFulfillment.js';
 import { shipmentAftersaleHold, shipmentRefundHold } from '../../api/src/fulfillmentPolicy.js';
+import { OperationBudget, runWithOperationBudget } from '../../api/src/operationBudget.js';
 import { shippingPayment } from '../../api/src/shippingPayment.js';
+import type { ShippingBinding } from '../../api/src/wechatOrderShipping.js';
 import { buildWdtTrade, pushWdtTrade, queryWdtTrade, type WdtTradeCheck } from './wangdianTrade.js';
 import { cismeWdtMapping, approvedV4Mapping } from './wangdianProducts.js';
 import type { WdtCall } from './wangdianClient.js';
@@ -36,23 +38,30 @@ const eligible = `o.status='paid' AND o.transaction_source_kind='verified_commer
     AND (external_order OR next_check_at>clock_timestamp()))`;
 
 type Journal = {order_id:string; state:string; expected:WdtTradeCheck; version:number; logistics_rec_id:string|null};
+type Candidate = {id:string; order_number:string; member_id:string};
+export type WdtShippingCheck = (binding:ShippingBinding)=>Promise<void>;
 
 export class WdtOrders {
   constructor(private pool: pg.Pool, private cfg: WdtOrdersConfig, private call: WdtCall,
     private authority: AuthorityService, private addresses: DeliveryAddressService,
-    private service: Pick<OrderFulfillmentService,'dispatch'|'warehouseParcel'>) {}
+    private service: Pick<OrderFulfillmentService,'dispatch'|'warehouseParcel'>,
+    private verifyShipping?: WdtShippingCheck) {}
 
   // Scan only orders created after the switch. A paid legacy order may already
   // have been handed to the warehouse manually under another reference.
   async exportNext() {
     const {pool,cfg} = this;
     const params = [cfg.startAt, cfg.orderNumbers ?? null,cfg.scope];
-    const candidates = (await pool.query(`SELECT o.id,o.order_number FROM commerce_order o
+    const candidates = (await pool.query<Candidate>(`SELECT o.id,o.order_number,o.member_id FROM commerce_order o
       WHERE ${eligible} ORDER BY o.paid_at,o.id LIMIT 10`, params)).rows;
     let deferred:unknown;
+    // Bound the additional wait for WeChat in a pass, so a provider outage
+    // cannot starve the separate shipment, return and points lanes.
+    const deadline=performance.now()+15_000;
     for (const candidate of candidates) {
+      if(performance.now()>=deadline)break;
       try {
-        if(await this.exportCandidate(candidate))return true;
+        if(await this.exportCandidate(candidate,deadline))return true;
       } catch(error) {
         deferred=error;
         const exists=error instanceof DomainError && error.code==='WDT_ORDER_EXISTS';
@@ -72,11 +81,36 @@ export class WdtOrders {
     return false;
   }
 
-  private async exportCandidate(candidate:{id:string;order_number:string}) {
+  private async checkPayment(candidate:Candidate,deadline:number) {
+    const {pool,cfg,verifyShipping}=this;
+    if(!verifyShipping)throw new DomainError('WDT_WECHAT_CHECK_REQUIRED','微信发货查询未配置',503);
+    await this.authority.require(cfg.actorId,'commerce.fulfillment.manage');
+    const payment=await shippingPayment(pool,{orderId:candidate.id},cfg.appId,cfg.merchantId);
+    if(!payment||payment.owner!==candidate.member_id||payment.binding.merchantOrderNumber!==candidate.order_number)
+      throw new Error('WDT_PAYMENT_UNVERIFIED');
+    // Never hold a transaction or reserve a send while the order is missing
+    // from WeChat. A late read may finish, but cannot initiate any export.
+    const snapshot=JSON.stringify(payment);
+    const budget=new OperationBudget(Math.max(1,Math.min(5_000,deadline-performance.now())));
+    try {
+      budget.check();
+      await Promise.race([
+        runWithOperationBudget(budget,()=>verifyShipping(payment.binding)),
+        new Promise<never>((_,reject)=>budget.signal.addEventListener('abort',()=>reject(budget.signal.reason),{once:true}))
+      ]);
+      budget.check();
+    } catch(error) {
+      if(error instanceof DomainError && /^WECHAT_[A-Z0-9_]{1,56}$/.test(error.code))throw error;
+      throw new DomainError('WDT_WECHAT_CHECK_UNAVAILABLE','微信发货查询暂不可用',503);
+    } finally {budget.dispose();}
+    return snapshot;
+  }
+
+  private async exportCandidate(candidate:Candidate,deadline:number) {
       const {pool,cfg}=this;
       const params=[cfg.startAt,cfg.orderNumbers??null,cfg.scope];
-      // Check the external ID before exporting personal data. Never overwrite
-      // an existing platform order, including one created by an operator.
+      // A warehouse order already present also protects refunds and stock.
+      // Its ownership must not be hidden by an unrelated WeChat read error.
       const prior = await this.call('trade_query',{shop_id:cfg.shopId,src_tid:candidate.order_number});
       if ((prior.code!==0 && prior.code!=='0') || prior.message ||
           (prior.error_count!=null && Number(prior.error_count)!==0))throw new Error('WDT_QUERY_FAILED');
@@ -93,6 +127,7 @@ export class WdtOrders {
         if(raw==='exists')throw new DomainError('WDT_ORDER_EXISTS','云仓已有此订单',409);
         if(raw!=='missing')throw new Error('WDT_QUERY_AMBIGUOUS');
       }
+      const checkedPayment=await this.checkPayment(candidate,deadline);
       const trade = await transaction(pool, async db => {
         await this.authority.requireWithClient(db,cfg.actorId,'commerce.fulfillment.manage');
         const order = (await db.query(`SELECT o.*,a.encrypted_payload,a.payload_hmac,a.key_version FROM commerce_order o
@@ -100,7 +135,8 @@ export class WdtOrders {
           FOR UPDATE OF o SKIP LOCKED`, [...params,candidate.id])).rows[0];
         if (!order) return;
         const payment = await shippingPayment(db,{orderId:order.id},cfg.appId,cfg.merchantId);
-        if (!payment || payment.owner!==order.member_id) throw new Error('WDT_PAYMENT_UNVERIFIED');
+        if (!payment || payment.owner!==order.member_id || JSON.stringify(payment)!==checkedPayment)
+          throw new Error('WDT_PAYMENT_UNVERIFIED');
         const lines = (await db.query('SELECT * FROM commerce_order_line WHERE order_id=$1 ORDER BY line_number',[order.id])).rows;
         const address = this.addresses.openOrderSnapshot(order.member_id,order.id,order.encrypted_payload,order.payload_hmac,order.key_version);
         const mapping=approvedV4Mapping(cfg.approvedKitSha256)??cismeWdtMapping;

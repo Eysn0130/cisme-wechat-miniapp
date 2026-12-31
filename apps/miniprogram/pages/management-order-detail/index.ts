@@ -1,5 +1,5 @@
 import {carrierMark} from "../../services/carrier-mark";
-import {sameWaybill,shipmentTracking} from "../../services/order-tracking";
+import {dialCourier,sameWaybill,shipmentTracking} from "../../services/order-tracking";
 import { dismissNativeKeyboardOnTap } from "../../services/native-keyboard";
 import { authorityProjection } from "../../services/authority";
 import { watchSessionRejection, stopWatchingSessionRejection } from "../../services/session-rejection";
@@ -576,6 +576,14 @@ Page({
    else if(!background)this.setData({...emptyWarehouse,shipment:null,deliveryAddress:null,canDispatch:false,shipmentError:(error as {title?:string}).title??"暂时无法核验履约状态，请稍后重试。"});}
    return false;
   }finally{if(!background&&this.current(epoch,token))this.setData({shipmentLoading:false});}
+ },
+ callCourier(event:WechatMiniprogram.TouchEvent){
+  const {shipment,epoch,id}=this.data,token=this.lastReadToken;
+  if(!shipment||!token||shipment.orderId!==id||shipment.holdReason)return;
+  dialCourier(event.currentTarget.dataset.ref,shipment.scansOpen?shipment.scans:shipment.scans.slice(0,1),
+   ()=>this.current(epoch,token)&&this.data.canReadShipment&&this.data.order?.id===id&&this.data.shipment===shipment
+    &&!this.data.shipmentLoading&&!this.data.shipmentError&&!this.data.navigating&&!this.data.correcting
+    &&!this.data.dispatchBusy&&!this.pendingDispatch&&!this.data.loading);
  },
  toggleManagedTracking(){
   const {shipment,epoch,canReadShipment,shipmentLoading}=this.data;

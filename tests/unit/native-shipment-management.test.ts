@@ -316,15 +316,16 @@ it('discards a scan if a different operator returns from the camera or the order
  }
 });
 
-it('refreshes redacted courier scans on the authorized shipment read without re-reading the address',async()=>{
-  const events=[{time:'2026-01-02T03:05:00Z',state:'in_transit',message:'private annotation'},
-    {time:'2026-01-02T02:00:00Z',state:'collected'}];
+it('refreshes courier details on the authorized shipment read without re-reading the address',async()=>{
+  const events=[{time:'2026-01-02T03:05:00Z',state:'in_transit',detail:'已发往杭州',message:'private annotation'},
+    {time:'2026-01-02T02:00:00Z',state:'collected',detail:'【上海】快件已揽收，联系电话 00000000000'}];
   const parcel={id:'parcel',orderId:fixture.id,logisticsState:'shipped',deliveryMethod:'express',version:1,
     carrierCode:'YTO',trackingNumber:'SYNTHETIC123',receiptConfirmedAt:null,shippedAt:'2026-01-03T00:00:00Z',deliveryEvents:events};
   calls.shipment.mockResolvedValueOnce(parcel);
   const page=mount();await page.onShow();
   expect(page.data.shipment).toMatchObject({scansOpen:false,registeredLater:true});
   expect(page.data.shipment.scans.map((v:any)=>v.label)).toEqual(['运输中','已揽收']);
+  expect(page.data.shipment.scans.map((v:any)=>v.detail)).toEqual(events.map(e=>e.detail));
   expect(JSON.stringify(page.data)).not.toContain('private annotation');
   page.toggleManagedTracking();
   expect(page.data.shipment.scansOpen).toBe(true);
@@ -337,6 +338,7 @@ it('refreshes redacted courier scans on the authorized shipment read without re-
   calls.shipment.mockResolvedValueOnce({...parcel,version:2,trackingNumber:'REPLACED123',deliveryEvents:[]});
   await page.recheckOrder();
   expect(page.data.shipment).toMatchObject({scans:[],scansOpen:false});
+  expect(JSON.stringify(page.data)).not.toContain('已发往杭州');
   calls.shipment.mockResolvedValueOnce(parcel);
   await page.recheckOrder();
   expect(page.data.shipment).toMatchObject({trackingNumber:'REPLACED123',scans:[]});
@@ -344,4 +346,33 @@ it('refreshes redacted courier scans on the authorized shipment read without re-
   await page.recheckOrder();
   expect(page.data).toMatchObject({canReadShipment:false,shipment:null});
   page.onHide();
+});
+
+it('only calls a displayed courier contact for the authorized managed parcel revision',async()=>{
+ const makePhoneCall=vi.fn((options:any)=>options.complete());
+ (globalThis as any).wx.makePhoneCall=makePhoneCall;
+ const events=['【网点服务电话：021-23456789】','揽收人 13800000001'].map(detail=>({time:'2026-01-02T03:05:00Z',detail,state:'unknown'}));
+ const parcel={id:'parcel',orderId:fixture.id,logisticsState:'shipped',deliveryMethod:'express',version:1,
+   carrierCode:'YTO',trackingNumber:'SYNTHETIC123',receiptConfirmedAt:null,shippedAt:'2026-01-03T00:00:00Z',deliveryEvents:events};
+ calls.shipment.mockResolvedValueOnce(parcel);
+ const page=mount();await page.onShow();
+ const refs=()=>page.data.shipment.scans.map((s:any)=>s.parts.find((p:any)=>p.ref).ref);
+ const [first,second]=refs();
+ const tap=(ref:string)=>page.callCourier({currentTarget:{dataset:{ref,phoneNumber:'13800000003'}}});
+ tap('13800000003');tap(second);
+ expect(makePhoneCall).not.toHaveBeenCalled();
+ tap(first);
+ expect(makePhoneCall).toHaveBeenCalledWith(expect.objectContaining({phoneNumber:'02123456789'}));
+ expect(page.data.shipment.scansOpen).toBe(false);
+ page.toggleManagedTracking();tap(second);
+ expect(makePhoneCall).toHaveBeenLastCalledWith(expect.objectContaining({phoneNumber:'13800000001'}));
+ expect(page.data.shipment.scansOpen).toBe(true);
+ calls.shipment.mockResolvedValueOnce({...parcel,version:2,trackingNumber:'REPLACED123'});
+ await page.recheckOrder();
+ tap(first);
+ const [latest]=refs();
+ page.data.canReadShipment=false;tap(latest);
+ page.data.canReadShipment=true;page.onHide();tap(latest);
+ expect(makePhoneCall).toHaveBeenCalledTimes(2);
+ expect(calls.dispatch).not.toHaveBeenCalled();
 });

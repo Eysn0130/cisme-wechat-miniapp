@@ -84,7 +84,7 @@
   <view wx:else class="tracking-sheet" aria-role="dialog" aria-modal="{{true}}" aria-label="全部物流轨迹">
     <view class="tracking-sheet__header"><text class="detail-heading">物流轨迹</text><button class="detail-link" bindtap="closeTrackingHistory" aria-label="关闭物流轨迹">关闭</button></view>
     <scroll-view scroll-y enhanced class="tracking-sheet__scroll">
-      <template is="shipment-tracking" data="{{events:tracking.events,message:trackingError,hideHeading:true}}"/>
+      <template is="shipment-tracking" data="{{events:tracking.events,message:trackingError,hideHeading:true,showScanDetail:true}}"/>
     </scroll-view>
   </view>
 </page-container>
@@ -168,11 +168,13 @@
         <view class="tracking-preview__dot {{index===0?'tracking-preview__dot--latest':''}}"/>
         <text class="tracking-preview__label {{index===0?'tracking-preview__label--latest':''}}">{{item.label}}</text>
         <text class="tracking-preview__time">{{item.shortDate}}</text>
+        <template is="scan-detail" data="{{scan:tracking.events[item.pos],styleName:'tracking-preview__detail'}}"/>
       </view>
     </view>
     <view wx:else class="tracking-preview__row" aria-live="polite">
       <text class="tracking-preview__label tracking-preview__label--latest">{{tracking.preview[0].label || shipment.stateLabel}}</text>
       <text wx:if="{{tracking.preview[0].shortDate}}" class="tracking-preview__time">{{tracking.preview[0].shortDate}}</text>
+      <template is="scan-detail" data="{{scan:tracking.events[0],styleName:'tracking-preview__detail'}}"/>
     </view>
     <block wx:if="{{logisticsOpen}}">
       <view wx:if="{{shipment.id && shipment.trackingNumber}}" class="shipment-card__waybill">
