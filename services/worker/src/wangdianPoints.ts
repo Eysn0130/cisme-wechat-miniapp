@@ -9,7 +9,7 @@ import { launchFulfillmentPolicy } from '../../api/src/fulfillmentPolicy.js';
 import { isPointsWarehouseBinding, pointsWarehouseTid } from '../../api/src/pointsWarehouse.js';
 import type { WdtCall } from './wangdianClient.js';
 import type { WdtOrdersConfig } from './wangdianOrders.js';
-import { approvedV4Mapping, wdtV4DoubleKitSha256 } from './wangdianProducts.js';
+import { approvedV4Mapping, wdtV4PairKitSha256 } from './wangdianProducts.js';
 import type { WdtShipment } from './wangdianSync.js';
 import {
   pushWdtTrade, queryWdtTrade, wdtBeijingTime, wdtPointsNumber, wdtReceiver,
@@ -69,7 +69,7 @@ function check(row:Redemption,cfg:WdtOrdersConfig,claimed=true):WdtTradeCheck {
   requirePoints(marker.productCode===row.product_code && marker.skuCode===row.sku_code);
   // Drain mode may no longer carry a live export approval. Compare the exact
   // committed OIDs, quantities and spec numbers against the original recipe.
-  const {tid,order_list}=lines(row,wdtV4DoubleKitSha256);
+  const {tid,order_list}=lines(row,claimed?wdtV4PairKitSha256:cfg.approvedKitSha256??'');
   const expected={tid,paid:'0.00',order_list:order_list.map(({oid,spec_no,num})=>({oid,spec_no,num}))};
   requirePoints(tid===marker.tid && (!cfg.orderNumbers || cfg.orderNumbers.includes(tid)) &&
     (claimed?isDeepStrictEqual(marker.expected,expected):marker.expected===undefined));

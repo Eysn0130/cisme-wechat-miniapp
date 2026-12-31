@@ -6,7 +6,7 @@ import { pointsWarehouseTid } from '../../services/api/src/pointsWarehouse.js';
 import type { WdtCall } from '../../services/worker/src/wangdianClient.js';
 import { refreshWdtInventory, wdtInventoryPlan } from '../../services/worker/src/wangdianInventory.js';
 import { buildWdtPointsTrade, WdtPointsOrders } from '../../services/worker/src/wangdianPoints.js';
-import { cismeWdtProducts, cismeWdtV4DoubleMapping, wdtV4KitSha256, wdtV4DoubleKitSha256 }
+import { cismeWdtProducts, cismeWdtV4DoubleMapping, wdtV4KitSha256, wdtV4DoubleKitSha256, wdtV4PairKitSha256 }
   from '../../services/worker/src/wangdianProducts.js';
 import { pushWdtTrade, wdtBeijingTime } from '../../services/worker/src/wangdianTrade.js';
 
@@ -59,6 +59,16 @@ function receiving(options:{remote?:Record<string,unknown>;marker?:Record<string
 }
 
 describe('zero-due WDT points redemptions',()=>{
+  it.each(['SS','CC'])('honours explicit %s choices only with the added grant, without gifts',kind=>{
+    const pair={...request('04',19800,3),sku_code:'AIGERONG_V4_04_'+kind};
+    const body=buildWdtPointsTrade(pair,recipient,wdtV4PairKitSha256);
+    expect(body.order_list).toHaveLength(1);
+    expect(body.order_list[0]).toMatchObject({num:6,price:'0.00',spec_no:cismeWdtProducts[kind==='SS'?0:1]!.specNo});
+    expect(()=>buildWdtPointsTrade(pair,recipient,approval)).toThrow();
+    expect(()=>buildWdtPointsTrade({...pair,product_code:'aigerong-v4-02'},recipient,wdtV4PairKitSha256)).toThrow();
+    const original=request('04',19800,3);
+    expect(buildWdtPointsTrade(original,recipient,wdtV4PairKitSha256)).toEqual(buildWdtPointsTrade(original,recipient,approval));
+  });
   it.each([
     ['01',16800,[0,0,1,0,0,0]],['02',12800,[1,0,0,0,0,0]],['03',12800,[0,1,0,0,0,0]],
     ['04',19800,[1,1,0,0,0,0]],['05',32800,[1,1,1,0,0,0]],['06',29800,[0,0,2,0,0,0]]
@@ -142,8 +152,9 @@ describe('zero-due WDT points redemptions',()=>{
     expect(JSON.stringify(query.mock.calls)).not.toContain('合成地址');
   });
 
-  it('rejects a rolled-back approval when 06 has stock or an outstanding points dispatch',async()=>{
-    const code='AIGERONG_V4_06';
+  it.each(['AIGERONG_V4_06','AIGERONG_V4_04_SS','AIGERONG_V4_04_CC'])(
+    'rejects a rolled-back approval when %s has stock or an outstanding points dispatch',async code=>{
+    const previous=code==='AIGERONG_V4_06'?wdtV4KitSha256:wdtV4DoubleKitSha256;
     const stocks=cismeWdtProducts.map((p,i)=>({spec_no:p.specNo,warehouse_id:cfg.warehouseId,
       stock_num:99,available_num:99,modified:'2025-01-01 08:00:00',rec_id:String(i+1),defect:0}));
     for(const [stock,held] of [[0,0],[1,0],[0,1]] as const){
@@ -158,7 +169,7 @@ describe('zero-due WDT points redemptions',()=>{
         return {rows:[]};
       };
       const outcome=await refreshWdtInventory({query} as unknown as pg.Pool,
-        async()=>({code:0,total_count:stocks.length,stocks}),{...cfg,env:'test',approvedKitSha256:wdtV4KitSha256});
+        async()=>({code:0,total_count:stocks.length,stocks}),{...cfg,env:'test',approvedKitSha256:previous});
       expect(outcome.warnings).toEqual(stock||held?['WDT_STOCK_MAPPING_INCOMPLETE']:[]);
     }
   });

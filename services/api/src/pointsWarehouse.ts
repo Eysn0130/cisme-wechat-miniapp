@@ -1,11 +1,11 @@
 import {DomainError} from '@cisme/domain';
-import {aigerongCatalog} from './aigerongCatalog.js';
+import {aigerongCatalog,mappedOffer} from './aigerongCatalog.js';
 import type {DbClient} from './db.js';
 
 type Offer={product_code:string;sku_code:string;unit_price_cents:number};
 type Snapshot=Record<string,unknown>;
 type Redemption={id:string;created_at:Date|string;item_snapshot:Snapshot};
-const approved=new Map(aigerongCatalog.filter(p=>p.stockMapped).map(p=>[p.code,p.sku]));
+const approved=new Set(aigerongCatalog.filter(p=>p.stockMapped).map(p=>p.code));
 
 export function pointsWarehouseTid(id:string):string{
   if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))throw Error('POINTS_REDEMPTION_ID_INVALID');
@@ -17,9 +17,8 @@ export function pointsBodyOnly(code:string){return approved.has(code);}
 // Capture the active route only at creation, never on a listing or a retry.
 // A warehouse worker can only claim a redemption explicitly tagged here.
 export async function pointsWarehouseSeed(c:DbClient,environment:string,id:string,offer:Offer,now:Date){
-  const sku=approved.get(offer.product_code);
-  if(!sku)return {};
-  if(offer.sku_code!==sku.code||offer.unit_price_cents!==sku.priceCents)
+  if(!approved.has(offer.product_code))return {};
+  if(!mappedOffer(offer.product_code,offer.sku_code,offer.unit_price_cents))
     throw new DomainError('POINTS_GIFT_UNAVAILABLE','商品当前不可兑换',409);
   const route=(await c.query<{scope:string;start_at:Date}>(`SELECT scope,start_at FROM commerce_wdt_route
     WHERE active AND start_at<=$1 AND start_at<=clock_timestamp() FOR SHARE`,[now])).rows[0];
@@ -40,9 +39,9 @@ export function isPointsWarehouseBinding(row:Redemption,scope:string,startAt:str
   const w=marker(row);
   if(!w||w.v!==1||w.scope!==scope||!/^[a-f0-9]{64}$/.test(scope)||typeof w.startAt!=='string'||
     typeof w.productCode!=='string'||typeof w.skuCode!=='string'||typeof w.tid!=='string')return false;
-  const sku=approved.get(w.productCode),start=Date.parse(startAt);
+  const start=Date.parse(startAt),price=row.item_snapshot.cashPriceCents;
   const created=row.created_at instanceof Date?row.created_at.getTime():Date.parse(row.created_at);
-  return !!sku&&sku.code===w.skuCode&&sku.priceCents===row.item_snapshot.cashPriceCents&&
+  return approved.has(w.productCode)&&typeof price==='number'&&mappedOffer(w.productCode,w.skuCode,price)&&
     row.item_snapshot.productCode===w.productCode&&Number.isFinite(start)&&Date.parse(w.startAt)===start&&
     created>=start&&w.tid===pointsWarehouseTid(row.id);
 }

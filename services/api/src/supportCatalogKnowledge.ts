@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { ApprovedKnowledgeSource } from './supportAiBoundary.js';
 
 type PublicVariant = { label: string; priceCents: number; currency: string; inStock: boolean; purchaseEnabled: boolean };
-type PublicProduct = { name: string; subtitle: string; description: string; shoppingPointsMultiplier: number; variants: PublicVariant[] };
+type PublicProduct = { name: string; subtitle: string; description: string; shoppingPointsMultiplier: number; variants: PublicVariant[]; pairVariants?: PublicVariant[] };
 type PublicCatalog = { nextCursor?: string | null; checkoutEnabled: boolean; items: PublicProduct[] };
 type CatalogSnapshot = { available: boolean; complete?: boolean; checkoutEnabled?: boolean; products?: (PublicProduct & { variantsComplete: boolean })[] };
 const text = (value: string, max: number) => Array.from(value ?? '').slice(0, max).join('');
@@ -20,6 +20,10 @@ function measurements(value:string) {
 function matchingProducts<T extends {name:string}>(products:readonly T[],query:string):T[] {
   const exact=products.filter(item=>item.name.length>=3&&query.includes(compact(item.name)));
   if(exact.length)return exact;
+  if(/两件套|洗护套装|双洗|双护|[2两]瓶(洗发水|护发乳)|(洗发水|护发乳)[2两]瓶/.test(query)){
+    const pairs=products.filter(item=>item.name==='净润强韧洗护两件套');
+    if(pairs.length)return pairs;
+  }
   const named=aliases.filter(([term])=>query.includes(term));
   if(named.length)return products.filter(item=>named.some(([,name])=>name.test(item.name)));
   return /洗发水|洗发露/.test(query)?products.filter(item=>/洗发水|洗发露|净润小紫瓶/.test(item.name)):[];
@@ -39,7 +43,7 @@ function overview(product:PublicProduct) {
 /** Only approved public catalog fields. No identifiers, customer data or tools. */
 export function supportCatalogKnowledge(page: PublicCatalog | null, question=''): ApprovedKnowledgeSource {
   const query=compact(question);
-  const items=page?.items??[];
+  const items=(page?.items??[]).map(p=>({...p,variants:p.pairVariants??p.variants}));
   const matches=listQuestion.test(query)?[]:matchingProducts(items,query);
   const selected=(matches.length?matches:items).slice(0,8);
   const snapshot = page ? { available: true, complete: !page.nextCursor && selected.length===page.items.length, checkoutEnabled: page.checkoutEnabled,
@@ -82,12 +86,16 @@ export function catalogAnswer(source:ApprovedKnowledgeSource,question:string):st
   }
   const product=matches.length===1?matches[0]:undefined;
   if(!product)return '你想查商城里的哪款商品？告诉我商品名和规格，我可以帮你核对公开信息。';
-  const size=measurements(question);
+  const paired=product.name==='净润强韧洗护两件套'&&product.variants.length===3;
+  const size=measurements(question).filter(m=>!paired||m!=='2瓶');
   const offered=new Set(product.variants.flatMap(variant=>measurements(variant.label)));
   if(size.some(value=>!offered.has(value)))return '商城当前资料未能确认这个规格。可打开对应商品查看「选择规格与数量」，或请人工核对。';
   const requested=product.variants.filter(variant=>size.length?measurements(variant.label).some(value=>size.includes(value)):
     compact(variant.label).length>=2&&query.includes(compact(variant.label)));
-  const variants=(requested.length?requested:product.variants).slice(0,2).map(variant=>{
+  const sameWash=/双洗|[2两]瓶洗发水|洗发水[2两]瓶/.test(query);
+  const sameCare=/双护|[2两]瓶护发乳|护发乳[2两]瓶/.test(query);
+  const same=paired&&sameWash!==sameCare?product.variants.filter(v=>v.label.startsWith(sameWash?'洗发水':'护发乳')):[];
+  const variants=(same.length?same:requested.length?requested:product.variants).slice(0,paired?3:2).map(variant=>{
     const price=wantsPrice?displayPrice(variant):'';
     const stock=wantsStock?(variant.inStock?(variant.purchaseEnabled||snapshot.checkoutEnabled===false?'有货':'显示有货，暂不可下单'):'暂时缺货'):'';
     const label=variant.label.trim();

@@ -6,8 +6,9 @@ import { transaction, type DbClient } from '../../api/src/db.js';
 import { enqueue } from '../../api/src/outbox.js';
 import type { WdtCall } from './wangdianClient.js';
 import {
-  approvedV4Mapping, cismeWdtMapping, cismeWdtV4Mapping, cismeWdtV4DoubleMapping, cismeWdtProducts,
-  cismeWdtStockProducts, wdtV4KitSha256, wdtV4DoubleKitSha256, wdtBindingsConfigured
+  approvedV4Mapping, cismeWdtMapping, cismeWdtV4Mapping, cismeWdtProducts,
+  cismeWdtStockProducts, wdtV4KitSha256, wdtV4DoubleKitSha256, wdtBindingsConfigured,
+  cismeWdtV4PairMapping, wdtV4PairKitSha256
 } from './wangdianProducts.js';
 import type { WdtStock } from './wangdianSync.js';
 
@@ -170,10 +171,9 @@ async function lower(client: DbClient, actor: string, level: LockedLevel, after:
 
 async function readCapacity(client:DbClient, rows:Snapshot[], mapping:typeof cismeWdtMapping) {
   const required = requiredSpecs(mapping);
-  // A rolled-back five-offer grant must also see any residual stock or
-  // outstanding dispatches for 06. Only a completely idle unapproved offer
-  // can be omitted from the plan after acquiring the same inventory locks.
-  const codes = [...new Set([...Object.keys(mapping), ...Object.keys(cismeWdtV4DoubleMapping)])];
+  // Rollback must still see remaining stock, reservations and paid holds for
+  // every newer SKU. Only idle, unapproved rows can be omitted after locking.
+  const codes = Object.keys(cismeWdtV4PairMapping);
   const physicalCodes = cismeWdtStockProducts.filter(p => required.includes(p.specNo)).map(p => p.specId);
   const physical = rows.filter(r => r.source === 'warehouse' && required.includes(r.spec_no));
   const at = physical[0]?.observed_at;
@@ -205,8 +205,8 @@ async function readCapacity(client:DbClient, rows:Snapshot[], mapping:typeof cis
     UNION ALL
     SELECT g.sku_id,g.quantity,g.quantity AS orders,CASE WHEN
       g.item_snapshot @> '{"wdt":{"v":1}}' AND g.item_snapshot#>>'{wdt,tid}'='CP'||upper(replace(g.id::text,'-',''))
-      AND g.item_snapshot#>>'{wdt,skuCode}'=s.code AND s.code ~ '^AIGERONG_V4_0[1-6]$'
-      AND g.item_snapshot#>>'{wdt,productCode}'='aigerong-v4-'||right(s.code,2)
+      AND g.item_snapshot#>>'{wdt,skuCode}'=s.code
+      AND g.item_snapshot#>>'{wdt,productCode}'=($3::jsonb->>s.code)
       AND g.item_snapshot->>'productCode'=g.item_snapshot#>>'{wdt,productCode}'
       AND EXISTS(SELECT FROM commerce_wdt_route b WHERE b.active AND b.scope=g.item_snapshot#>>'{wdt,scope}'
         AND b.start_at<=g.created_at AND g.item_snapshot#>>'{wdt,startAt}'=
@@ -214,7 +214,8 @@ async function readCapacity(client:DbClient, rows:Snapshot[], mapping:typeof cis
       THEN g.quantity ELSE 0 END AS body_only
     FROM member_points_redemption g JOIN catalog_sku s ON s.id=g.sku_id WHERE g.sku_id=ANY($1::uuid[])
       AND (g.state='placed' OR (g.state IN ('shipped','received','return_requested') AND g.updated_at>$2))
-    ) held GROUP BY sku_id`, [skuIds, at])).rows;
+    ) held GROUP BY sku_id`, [skuIds, at, Object.fromEntries(Object.entries(mapping)
+      .filter(([,item])=>item.offer).map(([code,item])=>[code,item.offer!.productCode]))])).rows;
   const reserved = (await client.query<{ sku_id:string; quantity:string; orders:string }>(`
     SELECT sku_id,sum(quantity) AS quantity,count(*) AS orders FROM commerce_inventory_reservation
     WHERE sku_id=ANY($1::uuid[]) AND status='active' GROUP BY sku_id`,[skuIds])).rows;
@@ -259,17 +260,29 @@ export async function reviewWdtV4OpeningStock(client:DbClient, target:WdtInvento
  * including reservations) in the same serializable transaction, lowering the
  * existing quotas before assigning the new one. No override of paid holds. */
 export async function reviewWdtV4DoubleStock(client:DbClient,target:WdtInventoryTarget,cap:number) {
-  if(target.approvedKitSha256!==wdtV4DoubleKitSha256 || (target.env==='production'&&!wdtBindingsConfigured) ||
-    !Number.isSafeInteger(cap) || cap<1 || cap>2_000_000_000)throw new Error('WDT_OPENING_PLAN_INVALID');
-  const snapshot=await readCapacity(client,await lockSnapshots(client,scope(target)),cismeWdtV4DoubleMapping);
+  return reviewAdditionalStock(client,target,wdtV4DoubleKitSha256,['AIGERONG_V4_06'],{AIGERONG_V4_06:cap});
+}
+
+/** SS and CC share both bottle pools and both sample pools with the existing
+ * catalog. Apply every resulting target in the same serializable transaction. */
+export async function reviewWdtV4PairStock(client:DbClient,target:WdtInventoryTarget,caps:Readonly<Record<string,number>>){
+  return reviewAdditionalStock(client,target,wdtV4PairKitSha256,['AIGERONG_V4_04_SS','AIGERONG_V4_04_CC'],caps);
+}
+
+async function reviewAdditionalStock(client:DbClient,target:WdtInventoryTarget,approval:string,added:string[],caps:Readonly<Record<string,number>>){
+  const mapping=approvedV4Mapping(approval);
+  if(!mapping||target.approvedKitSha256!==approval || (target.env==='production'&&!wdtBindingsConfigured) ||
+    !caps || Object.keys(caps).length!==added.length || added.some(code=>!Object.hasOwn(caps,code)||
+      !Number.isSafeInteger(caps[code]) || caps[code]!<1 || caps[code]!>2_000_000_000))throw new Error('WDT_OPENING_PLAN_INVALID');
+  const snapshot=await readCapacity(client,await lockSnapshots(client,scope(target)),mapping);
   if(!snapshot)throw new Error('WDT_STOCK_WAREHOUSE_INCOMPLETE');
   const proposed=snapshot.levels.map(level=>{
-    if(level.code!=='AIGERONG_V4_06')return retiredFloor(level);
+    if(!added.includes(level.code))return retiredFloor(level);
     if(level.stock_on_hand || level.reserved_quantity || level.pending || level.version!==1)
       throw new Error('WDT_OPENING_ALREADY_ALLOCATED');
-    return {...level,stock_on_hand:cap};
+    return {...level,stock_on_hand:caps[level.code]!};
   });
-  const plan=wdtInventoryPlan(proposed,snapshot.available,cismeWdtV4DoubleMapping);
+  const plan=wdtInventoryPlan(proposed,snapshot.available,mapping);
   const blocked=plan.warnings.find(code=>code!=='WDT_STOCK_PENDING_DISPATCH');
   if(blocked||!plan.targets.size)throw new Error(blocked??'WDT_OPENING_PLAN_INVALID');
   return plan;

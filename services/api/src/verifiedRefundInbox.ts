@@ -23,7 +23,7 @@ async function restoreUnshippedStock(client:pg.PoolClient,orderId:string){
     JOIN commerce_order_line l ON l.order_id=o.id AND l.sku_id=r.sku_id AND l.quantity=r.quantity
     JOIN catalog_sku s ON s.id=r.sku_id AND s.code=l.sku_code AND s.product_id=l.product_id
     JOIN catalog_inventory_level i ON i.sku_id=r.sku_id
-    WHERE r.order_id=$1 AND r.status='consumed' AND l.sku_code~'^AIGERONG_V4_0[1-6]$'
+    WHERE r.order_id=$1 AND r.status='consumed' AND l.sku_code~'^AIGERONG_V4_(0[1-6]|04_(SS|CC))$'
       AND NOT EXISTS(SELECT FROM commerce_shipment WHERE order_id=o.id)
       AND NOT EXISTS(SELECT FROM commerce_shipping_sync WHERE order_id=o.id)
       AND NOT EXISTS(SELECT FROM commerce_wdt_review WHERE order_id=o.id AND external_order)

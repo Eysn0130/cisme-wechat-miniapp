@@ -2279,14 +2279,14 @@ paths:
       operationId: catalog
       security: []
       parameters: [{$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/PageLimit'}]
-      responses: {'200': {description: Cursor-paged eligible and published first-party products; checkout is enabled only for isolated synthetic non-production products when the server gate is open}}
+      responses: {'200': {description: Cursor-paged eligible published products. The two-bottle wash and care offer keeps its original variants entry for compatibility and may include pairVariants with the full set of independently purchasable SKUs. Use each SKU purchaseEnabled and availableQuantity.}}
   /v1/catalog/{productCode}:
     get:
       tags: [Read models, Commerce]
       operationId: catalogProductDetail
       security: []
       parameters: [{name: productCode, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9][a-z0-9-]{2,63}$'}}]
-      responses: {'200': {description: One eligible and published product with integer CNY cents and current stock}, '404': {$ref: '#/components/responses/Problem'}}
+      responses: {'200': {description: One eligible published product with integer CNY cents and current stock. Optional pairVariants includes the original and both same-product pairs in the same shape as variants. Quote the selected SKU by its own ID.}, '404': {$ref: '#/components/responses/Problem'}}
   /v1/catalog/{productCode}/reviews:
     parameters: [{name: productCode, in: path, required: true, schema: {type: string, pattern: '^[a-z0-9][a-z0-9-]{2,63}$'}}]
     get:

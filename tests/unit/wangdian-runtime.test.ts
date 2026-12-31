@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '@cisme/config';
 import { wdtProfile, verifyWdtCarriers, wdtStockReady } from '../../services/worker/src/wangdianRuntime.js';
-import { cismeWdtMapping, cismeWdtStockProducts, wdtKitSha256, wdtV4KitSha256, wdtV4DoubleKitSha256, approvedV4Mapping } from '../../services/worker/src/wangdianProducts.js';
+import { cismeWdtMapping, cismeWdtStockProducts, wdtKitSha256, wdtV4KitSha256, wdtV4DoubleKitSha256, wdtV4PairKitSha256, approvedV4Mapping } from '../../services/worker/src/wangdianProducts.js';
 import { wdtInventoryPlan } from '../../services/worker/src/wangdianInventory.js';
 
 const binding={appId:'fixture-app',merchantId:'fixture-merchant'};
@@ -55,6 +55,11 @@ describe('WDT outbound activation and kit limits',()=>{
     expect(approvedV4Mapping(old.approvedKitSha256)).toBeUndefined();
     expect(approvedV4Mapping(upgraded.approvedKitSha256)?.AIGERONG_V4_06).toBeUndefined();
     expect(approvedV4Mapping(pair.approvedKitSha256)?.AIGERONG_V4_06?.offer?.primaryUnits).toBe(2);
+    expect(profile({approvedKitSha256:wdtV4PairKitSha256})).toEqual({...old,approvedKitSha256:wdtV4PairKitSha256});
+    for(const code of ['AIGERONG_V4_04_SS','AIGERONG_V4_04_CC']){
+      expect(approvedV4Mapping(pair.approvedKitSha256)?.[code]).toBeUndefined();
+      expect(approvedV4Mapping(wdtV4PairKitSha256)?.[code]?.offer?.primaryUnits).toBe(2);
+    }
     expect(()=>profile({approvedKitSha256:wdtV4KitSha256.slice(0,-1)})).toThrow('WDT_PROFILE_INVALID');
   });
 

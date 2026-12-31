@@ -77,7 +77,17 @@ export const cismeWdtV4DoubleMapping:Record<string,WdtSku>={
   AIGERONG_V4_06:v4('06',29800,essence,[],samples(5),2)
 };
 export const wdtV4DoubleKitSha256=createHash('sha256').update(JSON.stringify([cismeWdtProducts,cismeWdtV4DoubleMapping])).digest('hex');
+
+// Each choice is an explicit sales SKU. The original 04 still picks one of
+// each. No new physical bindings and no expansion of an existing live grant.
+export const cismeWdtV4PairMapping:Record<string,WdtSku>={
+  ...cismeWdtV4DoubleMapping,
+  AIGERONG_V4_04_SS:v4('04',19800,shampoo,[],samples(3),2),
+  AIGERONG_V4_04_CC:v4('04',19800,conditioner,[],samples(3),2)
+};
+export const wdtV4PairKitSha256=createHash('sha256').update(JSON.stringify([cismeWdtProducts,cismeWdtV4PairMapping])).digest('hex');
 export function approvedV4Mapping(hash?:string){
+  if(hash===wdtV4PairKitSha256)return cismeWdtV4PairMapping;
   if(hash===wdtV4DoubleKitSha256)return cismeWdtV4DoubleMapping;
   if(hash===wdtV4KitSha256)return cismeWdtV4Mapping;
 }
